@@ -58,10 +58,17 @@ priv fn redirect_to(url: str, location: str, origin: str, hops: u64) -> str fail
 
 priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    policy_with_pool(origin, opts, mut pool)?
+}
+
+priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>) -> Policy
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = "$origin/robots.txt"
     let hops = 0u64
     loop {
-        let outputs = request_wave([url.clone()], opts, opts.delay_ms, true)?
+        let outputs = transfer_wave([url.clone()], opts, opts.delay_ms, true, .None, mut pool)?
         let reply = outputs[0]
         if redirect_status(reply.status) {
             url = redirect_to(url, reply.location, origin, hops)?

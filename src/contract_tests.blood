@@ -39,7 +39,7 @@ test "unverified and malformed fixtures cannot become references" {
     assert restored.expected == snap.expected
     let edited = data.replace("\"value\":\"29\"", "\"value\":\"not a price\"")
     assert (try read_snapshot(edited)) is .Err(InputError.Snapshot)
-    let old = data.replace("\"version\":1", "\"version\":2")
+    let old = data.replace("\"version\":2", "\"version\":3")
     assert (try read_snapshot(old)) is .Err(InputError.Version)
 }
 
@@ -82,4 +82,18 @@ test "encoded tables protect quotes markdown pipes and spreadsheet formulas" {
     assert csv_cell("=1+1") == "\"'=1+1\""
     assert csv_cell("Tea, \"green\"") == "\"Tea, \"\"green\"\"\""
     assert markdown_cell("A|B\n<i>") == "A\\|B &lt;i&gt;"
+}
+
+test "version one snapshots gain identity from HTML and keep saved expectations" {
+    let old = r#"{"version":1,"schema":{"fields":[{"name":"x","css":".price"}]},"html":"<b class=price data-test=due>29</b>","expected":[{"key":"0","fields":[{"name":"x","value":"28","fingerprint":{"tag":"b","parent":"body","classes":"price"}}]}]}"#
+    let snap = read_snapshot(old)?
+    assert snap.expected[0].fields[0].value == "28"
+    assert snap.expected[0].fields[0].fingerprint.markers[0].value == "due"
+    let spec = parse_contract(snap.schema.encode())?
+    let result = recover("<em data-test=due>31</em>", spec, snap.expected.view_of(), 75)?
+    assert result[0].fields[0].value == "31" && result[0].fields[0].status == "recovered"
+    let current = record(snap.html, snap.schema.encode())?
+    assert current.version == 2
+    let malformed = std.json.encode(current).replace("\"name\":\"data-test\"", "\"name\":\"href\"")
+    assert (try read_snapshot(malformed)) is .Err(InputError.Snapshot)
 }

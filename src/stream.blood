@@ -14,11 +14,12 @@ priv fn live_browser(path: str) -> u8 needs { std.sys.Process, std.sys.Stdio } f
 
 priv fn stream_pages(cfg: Options, spec: Contract, direct: bool) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    let stream = try { open_crawl(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+    let stream = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+    defer CrawlSession.close(move stream)
     let any = false
     let issues = false
     loop {
-        let item = try { next_page(mut stream)? } catch { e => fail problem("crawl failed ($e)") }
+        let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
         let writer = Writer { format: .Jsonl }
         if direct { emit_values(mut writer, page, spec)? }

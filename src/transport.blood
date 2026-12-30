@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.2.0"
+priv const USER_AGENT: str = "BloodSpider/0.3.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -32,13 +32,17 @@ priv fn timeout_arg(ms: u64) -> str {
 // decompression. Each request gets a child deadline as well as curl's clock.
 priv fn curl_command(opts: CrawlOptions, max: u64, jar: str, headers: bool) -> std.sys.Command {
     let command = std.sys.command("curl")
-    let report = "%{stderr}%{response_code}\\n%{size_download}\\n%header{content-type}\\n%header{location}\\n%header{retry-after}\\n%header{content-encoding}\\n"
-    if headers { report.push("%{header_json}") }
+    let report = "%{stderr}%{response_code}\\n%{size_download}\\n%{header_json}"
+    // curl reads user configuration unless --disable is the first argument.
     for arg in ["--disable", "--silent", "--globoff", "--proto", "=http,https",
         "--disallow-username-in-url", "--user-agent", USER_AGENT,
         "--max-time", timeout_arg(opts.timeout_ms), "--max-filesize", "$max",
         "--write-out", report] {
         std.sys.arg(mut command, arg)
+    }
+    if !headers {
+        std.sys.arg(mut command, "--header")
+        std.sys.arg(mut command, "Accept-Encoding: gzip, deflate")
     }
     if !jar.is_empty() {
         std.sys.arg(mut command, "--cookie")
@@ -52,7 +56,18 @@ priv fn curl_command(opts: CrawlOptions, max: u64, jar: str, headers: bool) -> s
     command
 }
 
-priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
+// curl reports each header as a list under its lower-case field name.
+// Reject ambiguous policy fields before publishing a body or cookie jar.
+priv fn curl_header(obj: std.json.Value, key: str) -> str fails { CrawlError } {
+    let .Some(list) = obj.get_view(key) else { return "" }
+    let .List { items } = list else { fail .Transport }
+    if items.len() != 1 { fail .Transport }
+    let .Str { value } = items.get(0) else { fail .Transport }
+    if value.len() > 8192 { fail .Transport }
+    attribute_text(value)?
+}
+
+priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str, head: bool, explicit: bool) -> Reply
     needs { std.sys.Fs } fails { CrawlError } {
     if output.timed_out || output.status is .Code { code: 28 } { fail .Timeout }
     if output.truncated || output.status is .Code { code: 63 } { fail .Limit }
@@ -60,7 +75,7 @@ priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
     let report = std.text.from_utf8_lossy(output.stderr.view_of())
     let bytes_meta: [u8] = report
     let offset = 0u64
-    for _ in 0..6 {
+    for _ in 0..2 {
         let end = std.bytes.find_byte(bytes_meta, offset, report.len(), '\n')
         if end == report.len() { fail .Transport }
         offset = end + 1
@@ -75,15 +90,20 @@ priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
     // A successful transfer can still be only a range. We never ask for
     // ranges, and must not persist a partial document or partial policy.
     if status == 206 { fail .Status(status) }
+    let obj = std.json.decode_value_bytes(header_json, 4) ?? fail CrawlError.Transport
+    if !(obj is .Object { .. }) { fail .Transport }
+    let content_type = curl_header(obj, "content-type")?
+    let location = curl_header(obj, "location")?
+    let retry_after = curl_header(obj, "retry-after")?
+    let encoding = curl_header(obj, "content-encoding")?
+    let body = response_body(bytes[..size].to_vec(), encoding, max, status, head, explicit)?
     if !jar.is_empty() {
         if !private_file(jar, JAR_BYTES) { fail .Cookies }
         let data = bytes[size..bytes.len()]
         if data.len() > JAR_BYTES || !std.bytes.starts_with(data, "# Netscape HTTP Cookie File") { fail .Cookies }
         std.sys.Fs.write(jar, data.to_vec()) ?? fail CrawlError.Cookies
     } else if size != bytes.len() { fail .Transport }
-    if !meta[5].is_empty() && !meta[5].eq_ignore_ascii_case("identity") { fail .Content }
-    Reply { status, content_type: meta[2].clone(), location: meta[3].clone(),
-        retry_after: meta[4].clone(), header_json, body: bytes[..size].to_vec() }
+    Reply { status, content_type, location, retry_after, header_json, body: move body }
 }
 
 priv fn retryable(status: u64) -> bool {
@@ -125,8 +145,10 @@ priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
 priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar: str,
     transfer: Option<Transfer>, can_retry: bool) -> Vec<Option<Reply>>
     needs { std.sys.Process, std.sys.Fs } fails { CrawlError } {
+    let head = false
     let outputs: Vec<std.sys.BytesOutput> = []
     if transfer is .Some(request) {
+        head = request.method == "HEAD"
         outputs.push(send_transfer(urls[0], opts, request)?)
     } else {
         let commands: Vec<std.sys.Command> = []
@@ -142,7 +164,7 @@ priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar
     for output in outputs {
         let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
         if ephemeral && can_retry { replies.push(.None) }
-        else { replies.push(.Some(unpack(output, max, jar)?)) }
+        else { replies.push(.Some(unpack(output, max, jar, head, transfer.is_some())?)) }
     }
     move replies
 }
@@ -155,6 +177,14 @@ priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) 
 }
 
 priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, transfer: Option<Transfer>)
+    -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    transfer_wave(urls, opts, delay, robots, transfer, mut pool)?
+}
+
+priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
+    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>)
     -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let jar = if robots { "" } else { opts.cookies.clone() }
     let max = if robots { 524288u64 } else { PAGE_BYTES }
@@ -176,7 +206,9 @@ priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, 
     while !pending.is_empty() {
         sleep_ms(wait)
         if !jar.is_empty() && !private_file(jar, JAR_BYTES) { fail .Cookies }
-        let outputs = if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
+        let outputs = if pool.is_some() {
+            pool_wave(mut pool, urls, pending.view_of(), opts.timeout_ms, max, attempt < retries)?
+        } else if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
             native_wave(urls, pending.view_of(), opts.timeout_ms, max, attempt < retries)?
         } else {
             curl_wave(urls, pending.view_of(), opts, max, jar, transfer, attempt < retries)?

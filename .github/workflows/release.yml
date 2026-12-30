@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "scripts/package.py", "scripts/formula.py", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/formula.py", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -30,6 +30,8 @@ jobs:
           Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
           Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
           python scripts/package.py windows-x86_64
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
       - if: runner.os != 'Windows'
         run: python3 scripts/package.py ${{ matrix.target }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

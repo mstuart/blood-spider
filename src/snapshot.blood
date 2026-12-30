@@ -16,7 +16,7 @@ pub fn record(html: str, schema: str) -> Snapshot fails { InputError, ExtractErr
     let rows = extract(html, contract, [])?
     if !verified(rows.view_of()) { fail InputError.Unverified }
     if rows.len() > 1 && contract.key.is_empty() { fail InputError.Unverified }
-    let data = Snapshot { version: 1, schema: json_input(schema)?, html: html.clone(), expected: move rows }
+    let data = Snapshot { version: 2, schema: json_input(schema)?, html: html.clone(), expected: move rows }
     if std.json.encode(data).len() > 16777216 { fail InputError.Limit }
     move data
 }
@@ -26,7 +26,7 @@ pub fn record(html: str, schema: str) -> Snapshot fails { InputError, ExtractErr
 pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
     if text.len() > 16777216 { fail .Limit }
     let snap = try { std.json.decode<Snapshot>(text)? } catch { _ => fail InputError.Snapshot }
-    if snap.version != 1 { fail .Version }
+    if snap.version != 1 && snap.version != 2 { fail .Version }
     let contract = parse_contract(snap.schema.encode())?
     if snap.html.len() > 2097152 || snap.expected.len() > 1000 { fail .Limit }
     if !verified(snap.expected.view_of()) || (snap.expected.len() > 1 && contract.key.is_empty()) { fail .Unverified }
@@ -41,12 +41,41 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
             if value.status == "ok" && !valid_data(spec.kind, value.value) { fail .Snapshot }
             if !value.witness_value.is_empty() { fail .Snapshot }
             let fp = value.fingerprint
-            if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
-                fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 { fail .Snapshot }
+            if !bounded_fingerprint(fp) { fail .Snapshot }
             if spec.name == contract.key && value.value != row.key { fail .Snapshot }
         }
     }
+    if snap.version == 1 { upgrade_fingerprints(mut snap, contract)? }
     move snap
+}
+
+// Version 1 lacked identity markers and stored projected attributes in
+// fingerprints. Rebuild only the new metadata from the embedded document.
+// Preserve saved values and the original structure for test and diff.
+priv fn upgrade_fingerprints(mut snap: Snapshot, contract: Contract) fails { InputError } {
+    let columns = compile_contract(contract) ?? fail InputError.Snapshot
+    let rows = extract(snap.html, contract, []) ?? fail InputError.Snapshot
+    let positions = row_positions(rows.view_of())
+    for i in 0..snap.expected.len() {
+        let .Some(at) = positions.get_cloned(snap.expected[i].key) else { continue }
+        for j in 0..contract.fields.len() {
+            let observed = rows[at].fields[j]
+            if observed.status != "ok" || snap.expected[i].fields[j].status != "ok" { continue }
+            let fp = snap.expected[i].fields[j].fingerprint.clone()
+            match columns.columns[j].attr {
+                "id" => fp.id = "",
+                "class" => fp.classes = "",
+                "itemprop" => fp.itemprop = "",
+                "aria-label" => fp.label = "",
+                _ => (),
+            }
+            fp.prefix = observed.fingerprint.prefix.clone()
+            fp.markers = observed.fingerprint.markers.clone()
+            fp.anchor = observed.fingerprint.anchor.clone()
+            fp.repeated = observed.fingerprint.repeated
+            snap.expected[i].fields[j].fingerprint = move fp
+        }
+    }
 }
 
 @derive(std.Json)

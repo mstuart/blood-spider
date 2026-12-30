@@ -20,9 +20,10 @@ def digest(path):
                 raise ValueError(f"Invalid Windows package {path}")
     else:
         with tarfile.open(path, "r:gz") as archive:
-            entry = archive.getmember("spider")
-            if not entry.isfile() or not entry.size or not entry.mode & 0o111:
-                raise ValueError(f"Missing executable in {path}")
+            for name in ("spider", "spider-pool"):
+                entry = archive.getmember(name)
+                if not entry.isfile() or not entry.size or not entry.mode & 0o111:
+                    raise ValueError(f"Missing {name} in {path}")
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -63,6 +64,7 @@ class BloodSpider < Formula
   end
 
   def install
+    bin.install "spider-pool"
     libexec.install "spider"
     (bin/"spider").write_env_script libexec/"spider", PATH: "#{{Formula["curl"].opt_bin}}:$PATH"
     doc.install "THIRD-PARTY-NOTICES.md", "notices"

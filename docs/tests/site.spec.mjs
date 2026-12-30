@@ -2,6 +2,8 @@ import { access, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const topics = [
+  "adaptive",
+  "https",
   "query",
   "request",
   "browser",
@@ -419,6 +421,41 @@ test("the loopback table reports independent medians for complete runs", async (
   );
   await expect(table.locator("tbody td")).toHaveText(
     rows.map(([, ms]) => ms.toFixed(3))
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+});
+
+test("the HTTPS comparison shows all four clients and verified raw medians", async ({
+  page,
+  request,
+}) => {
+  const data = await (await request.get("/spiders.json")).json();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/benchmarks.html#https");
+  const rows = page
+    .getByRole("table", { name: "Sequential HTTPS crawls" })
+    .locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  const cases = [
+    "https-pool",
+    "https-current",
+    "https-baseline",
+    "https-scrapling",
+  ];
+  await Promise.all(
+    cases.map(async (key, i) => {
+      const samples = data.samples[key];
+      expect(samples).toHaveLength(11);
+      const median = (field) =>
+        samples.map((sample) => sample[field]).toSorted((a, b) => a - b)[5];
+      await expect(rows.nth(i).locator("td")).toHaveText([
+        (median("cold_ns") / 1e6).toFixed(3),
+        (median("request_span_ns") / 1e6).toFixed(3),
+        String(median("connections")),
+      ]);
+    })
   );
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320

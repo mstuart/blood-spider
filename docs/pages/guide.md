@@ -51,7 +51,7 @@ Use [query plans](../query.md) for text and regex search, similarity, DOM traver
 
 Both commands exit with `1`. In the first result, look at the price check's `detail` and `confidence`. In the second, look at the `before` and `after` values. For a conflict, use `extract --baseline` to see both observations in the current page.
 
-When the original selector disappears, Spider first looks for a unique witness. Otherwise it searches inside the same row for an element that resembles the saved element. It compares the tag, parent tag, classes, ID, `itemprop` and `aria-label`. The old price itself never influences the score.
+When the original selector disappears, Spider first looks for a unique witness. Otherwise it searches inside the same row for an element that resembles the saved element. Spider compares tags, classes, accessible labels, stable attributes and the nearest marked container. A change in a short label immediately before the field can also block a match. The old price never influences the score. See [adaptive matching](../adaptive.md) for a complete example and the snapshot upgrade path.
 
 Confidence measures structural evidence on a scale of 0 to 100. A unique witness alone scores 80. A structural candidate needs at least 48 points and a lead of at least 10 over the next match. The score is a heuristic. By default, the CLI withholds each candidate for review.
 
@@ -63,9 +63,9 @@ Pass `--recover-at` with an integer from 75 through 100 to opt in for a single e
 ./spider extract examples/moved.html --baseline examples/regression.json --recover-at 75
 ```
 
-Expect `data.price` of `29.00` and a price check with `status` of `recovered`. The witness scores 80, and the relocated element retains its `itemprop`. At a threshold of 81 the price remains `null`. The score measures evidence, not a probability of correctness.
+Expect `data.price` of `29.00` and a price check with `status` of `recovered`. The witness scores 80, and the relocated element retains its `itemprop`. At a threshold of 81 the price remains `null`. The score ranks evidence. A score of 80 does not imply an 80% chance of correctness.
 
-Both the proposal and its structural match must meet the threshold. Spider requires an unchanged set of row keys, a valid field type and a unique match. If the schema names a witness, it must still be available. A conflicting value, an ambiguous selector or a changed identity blocks recovery. A threshold of 100 effectively disables replacements.
+Both the proposal and its structural match must meet the threshold. Styling alone cannot authorize a replacement. Spider requires an unchanged set of row keys, a valid field type and a unique match. If the schema names a witness, it must still be available. A conflicting value, an ambiguous selector or a changed identity blocks recovery. A threshold of 100 effectively disables replacements.
 
 Recovered values appear in exports. JSON keeps the decision in `checks`, XML records it on the field, and tabular exports include it in `_status`. The CLI never rewrites the snapshot. `spider.verified` remains strict, so a recovered row cannot silently establish a new reference.
 
@@ -89,6 +89,8 @@ Replace the example URL with a site you have permission to crawl. Start with a s
 
 The second command allows 20 total page attempts, including the original five. Spider returns all saved pages plus new results. Replace the prior export to avoid duplicates. To refresh pages already visited, start a fresh crawl with a new state file.
 
+On Linux and macOS, add `--https-pool ./spider-pool` to [reuse HTTPS connections](../https.md). The worker requires an HTTPS site and a crawl without cookies.
+
 Spider follows `a[href]` and `area[href]` in breadth-first order. It resolves relative links, removes fragments, deduplicates URLs and stays within the seed's scheme, host and port. It respects page and link `nofollow`, checks `robots.txt` for `BloodSpider`, and checks each redirect before following it. Set `--jobs 1` for strictly sequential requests. The delay applies between batches. A positive robots crawl delay or a cookie jar forces a single worker.
 
 Use `--schema examples/product.json` on a catalog to export only product rows. Pages without a matching row are skipped. Review rows that have `ok: false`. If no page produces a match, the command exits with `1`.
@@ -101,7 +103,7 @@ To save a collection as a single readable file, run `./spider crawl https://exam
 ./spider crawl https://example.com --follow 'a[rel=next]' --auto-throttle --stream --css h1
 ```
 
-`--stream` writes one JSON line per row to stdout as each batch finishes. The first result can arrive while other pages remain pending. A later failure leaves earlier lines in place. The crawler retains the same bounded history for replay. When resuming, replace the previous export or deduplicate by URL and row key.
+`--stream` writes one JSON line per row to stdout as each batch finishes. The first result can arrive while other pages remain pending. A later failure leaves earlier lines in place. Without `--state`, Spider releases each batch of HTML before fetching the next. With `--state`, Spider keeps up to 32 MiB of HTML for replay. When resuming, replace the previous export or deduplicate by URL and row key.
 
 `--auto-throttle` averages the current delay and the last batch's elapsed time after subtracting the scheduled wait. Retries and rendering contribute to that duration. It respects both `--delay-ms` and the robots delay. To control consumption from Blood, pull one page at a time.
 

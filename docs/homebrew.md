@@ -1,15 +1,15 @@
 # Install Blood Spider with Homebrew
 
-The release workflow builds a Homebrew formula for Apple silicon Macs and for Linux on x86-64 and ARM64. It installs the native `spider` CLI and uses Homebrew's curl for HTTPS, cookies and request plans. Spider requires curl 8.4 or later. Windows x86-64 users can download the separate ZIP from the same [GitHub release](https://github.com/mstuart/blood-spider/releases).
+The release workflow builds a Homebrew formula for Apple silicon Macs and for Linux on x86-64 and ARM64. It installs the native `spider` CLI and the optional [`spider-pool` helper](https.md) and uses Homebrew's curl for HTTPS, cookies and request plans. Spider requires curl 8.4 or later. Windows x86-64 users can download the separate ZIP from the same [GitHub release](https://github.com/mstuart/blood-spider/releases).
 
 ## Install from a release
 
-Once the v0.2.0 release includes `blood-spider.rb` and `SHA256SUMS.txt`, use [GitHub CLI](https://cli.github.com/) to download them into a new directory. Verify the formula against the release checksum and review it before installing it. A formula runs Ruby code on your machine.
+Use [GitHub CLI](https://cli.github.com/) to download the formula and checksums into a new directory. Verify the formula against the release checksum and review it before installing it. A formula runs Ruby code on your machine.
 
 ```sh
 mkdir spider-release
 cd spider-release
-gh release download v0.2.0 --repo mstuart/blood-spider \
+gh release download v0.3.0 --repo mstuart/blood-spider \
   --pattern blood-spider.rb --pattern SHA256SUMS.txt
 grep '  blood-spider\.rb$' SHA256SUMS.txt | shasum -a 256 -c -
 cat blood-spider.rb
@@ -27,7 +27,7 @@ brew test local/spider-tools/blood-spider
 spider --version
 ```
 
-Expect `spider 0.2.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
+Expect `spider 0.3.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
 
 ## Add browser support
 

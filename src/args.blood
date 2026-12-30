@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.2.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.3.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -27,7 +27,7 @@ INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
 Use --output FILE to save the result instead of writing stdout.
-Network options: --cookies FILE --timeout-ms N --retries N --delay-ms N.
+Network options: --https-pool FILE or --cookies FILE, --timeout-ms N --retries N --delay-ms N.
 Use --renderer FILE.mjs for inline JavaScript on fetch, extract, record or crawl.
 Exit 0 success, 1 no match, changed fixture or review needed, 2 invalid input or operational failure.
 "#
@@ -117,6 +117,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             }
         } else if key == "--state" && cmd == "crawl" { cfg.net.state = v.clone() }
         else if live && web_url(cfg.input) {
+            if key == "--https-pool" { cfg.net.https_pool = v.clone(); continue }
             if key == "--cookies" { cfg.net.cookies = v.clone(); continue }
             let n = std.num.parse_u64(v) ?? fail Usage.Value
             if key == "--delay-ms" { cfg.net.delay_ms = n }
@@ -160,7 +161,7 @@ priv fn distinct_paths(cfg: Options) -> bool needs { std.sys.Fs } {
         }
     }
     if paths.is_empty() { return true }
-    for file in [cfg.input.clone(), cfg.schema.clone(), cfg.baseline.clone(), cfg.extra.clone(), cfg.net.renderer.clone()] {
+    for file in [cfg.input.clone(), cfg.schema.clone(), cfg.baseline.clone(), cfg.extra.clone(), cfg.net.renderer.clone(), cfg.net.https_pool.clone()] {
         if file.is_empty() || web_url(file) { continue }
         let full = std.sys.Fs.resolve(file) ?? return false
         if paths.contains(full) { return false }

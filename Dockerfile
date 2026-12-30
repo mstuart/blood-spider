@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 
 FROM base AS build
-RUN apt-get update && apt-get install -y --no-install-recommends clang git libc6-dev \
+RUN apt-get update && apt-get install -y --no-install-recommends clang git libc6-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/*
 RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
     curl --fail --location --retry 3 --output /tmp/blood.tar.gz \
@@ -12,6 +12,8 @@ RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
     && mkdir /opt/blood && tar xzf /tmp/blood.tar.gz -C /opt/blood
 ENV PATH="/opt/blood:${PATH}" BLOOD_TOOLCHAIN=local BLOOD_CC=clang
 WORKDIR /build
+COPY pool/main.c ./pool/main.c
+RUN clang -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o /usr/local/bin/spider-pool
 COPY package.blood package.lock ./
 COPY src/*.blood ./src/
 RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
@@ -25,6 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 /work
 COPY --from=build --chmod=755 /usr/local/bin/spider /usr/local/bin/spider
+COPY --from=build --chmod=755 /usr/local/bin/spider-pool /usr/local/bin/spider-pool
 COPY --chmod=644 pipeline/*.py /opt/spider/pipeline/
 COPY --chmod=644 LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/blood-spider/
 COPY --chmod=644 notices/* /usr/share/doc/blood-spider/notices/

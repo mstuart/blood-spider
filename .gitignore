@@ -29,3 +29,4 @@ __pycache__/
 /bridge/node_modules/
 
 /crawl.db*
+/spider-pool

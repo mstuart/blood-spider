@@ -2,6 +2,7 @@
 !package.blood
 !package.lock
 !src/*.blood
+!pool/main.c
 !pipeline/*.py
 !LICENSE
 !THIRD-PARTY-NOTICES.md

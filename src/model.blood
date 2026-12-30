@@ -22,6 +22,13 @@ pub struct Contract {
 
 @derive(std.Json, std.Eq)
 @std.Json(deny_unknown_fields)
+pub struct Marker {
+    pub name: str = ""
+    pub value: str = ""
+}
+
+@derive(std.Json, std.Eq)
+@std.Json(deny_unknown_fields)
 pub struct Fingerprint {
     pub tag: str = ""
     pub id: str = ""
@@ -29,6 +36,10 @@ pub struct Fingerprint {
     pub itemprop: str = ""
     pub parent: str = ""
     pub label: str = ""
+    pub prefix: str = ""
+    pub markers: Vec<Marker> = []
+    pub anchor: Marker = Marker {}
+    pub repeated: bool = false
 }
 
 @derive(std.Json, std.Eq)

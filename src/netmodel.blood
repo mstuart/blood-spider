@@ -7,6 +7,7 @@ pub struct CrawlOptions {
     pub delay_ms: u64 = 250
     pub timeout_ms: u64 = 15000
     pub retries: u64 = 2
+    pub https_pool: str = ""
     pub cookies: str = ""
     pub state: str = ""
     pub resume: bool = false

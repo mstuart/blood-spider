@@ -1,35 +1,14 @@
 namespace spider
 
-// Do not learn prices, names or other changing field values as identity.
-// Keep only small HTML signals. An overlong signal contributes no evidence.
-priv fn signal(page: bsoup.Soup, node: bsoup.Node, attr: str) -> str {
-    let .Some(s) = page.attr(node, attr) else { return "" }
-    if s.len() > 256 { return "" }
-    s.to_owned()
-}
-
-priv fn tag_name(page: bsoup.Soup, node: bsoup.Node) -> str {
-    if page.name(node).len() > 128 { return "" }
-    page.name(node).to_owned()
-}
-
-priv fn identify(page: bsoup.Soup, node: bsoup.Node) -> Fingerprint {
-    let parent = if page.parent(node) is .Some(p) { tag_name(page, p) } else { "" }
-    Fingerprint {
-        tag: tag_name(page, node), parent: move parent,
-        id: signal(page, node, "id"), classes: signal(page, node, "class"),
-        itemprop: signal(page, node, "itemprop"), label: signal(page, node, "aria-label"),
-    }
-}
-
-priv fn same_class(a: str, b: str) -> bool {
+// One shared utility class does not establish a match.
+priv fn retains_classes(a: str, b: str) -> bool {
     if a.is_empty() || b.is_empty() { return false }
     if a == b { return true }
-    let tokens = b.split(" ")
-    for word in a.split(" ") {
-        if !word.is_empty() && tokens.any({ token => token == word }) { return true }
+    let tokens = b.split_whitespace()
+    for word in a.split_whitespace() {
+        if !tokens.any({ token => token == word }) { return false }
     }
-    false
+    true
 }
 
 @derive(Copy)
@@ -44,7 +23,7 @@ priv struct Similarity {
 priv fn similarity(old: Fingerprint, now: Fingerprint) -> Similarity {
     let tag = !old.tag.is_empty() && old.tag == now.tag
     let parent = !old.parent.is_empty() && old.parent == now.parent
-    let classes = same_class(old.classes, now.classes)
+    let classes = retains_classes(old.classes, now.classes)
     let score = 0u64
     let total = 25u64
     if tag { score += 25 }
@@ -56,35 +35,28 @@ priv fn similarity(old: Fingerprint, now: Fingerprint) -> Similarity {
         total += 35
         if classes { score += 35 }
     }
-    let strong = 0u64
-    let lost = false
-    if !old.id.is_empty() {
-        if old.id == now.id { strong += 1 } else { lost = true }
-    }
-    if !old.itemprop.is_empty() {
-        if old.itemprop == now.itemprop { strong += 1 } else { lost = true }
-    }
-    if !old.label.is_empty() {
-        if old.label == now.label { strong += 1 } else { lost = true }
-    }
-    if lost { return Similarity { confidence: 25, changed: true } }
-    if strong > 0 {
+    if marked(old) || !old.anchor.name.is_empty() {
+        if !same_identity(old, now) { return Similarity { confidence: 25, changed: true } }
         return Similarity { confidence: 75 + score * 25 / total, changed: false }
     }
     // Tag and parent alone are weak evidence even if both agree.
     let max_score: u64 = if old.classes.is_empty() { 60 } else { 90 }
     Similarity { confidence: score * max_score / total,
-        changed: !tag || (!old.classes.is_empty() && !classes) || (!classes && !parent && !old.parent.is_empty()) }
+        changed: !tag || (!old.classes.is_empty() && !classes) || (!parent && !old.parent.is_empty()) }
 }
 
 priv fn suggested_css(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> str {
     if node == scope { return ":scope" }
     let selectors: Vec<str> = []
     if !fp.id.is_empty() { selectors.push("#${bsoup.Selector.escape(fp.id)}") }
+    for m in fp.markers { selectors.push("[${m.name}=${bsoup.Selector.escape(m.value)}]") }
     if !fp.itemprop.is_empty() { selectors.push("[itemprop=${bsoup.Selector.escape(fp.itemprop)}]") }
     if !fp.label.is_empty() { selectors.push("[aria-label=${bsoup.Selector.escape(fp.label)}]") }
     let tag = bsoup.Selector.escape(fp.tag)
-    for word in fp.classes.split(" ") {
+    if !fp.anchor.name.is_empty() {
+        selectors.push("[${fp.anchor.name}=${bsoup.Selector.escape(fp.anchor.value)}] $tag")
+    }
+    for word in fp.classes.split_whitespace() {
         if word.is_empty() { continue }
         selectors.push("${tag}.${bsoup.Selector.escape(word)}")
         if selectors.len() >= 8 { break }
@@ -103,28 +75,45 @@ priv fn problem_field(field: Field, status: str, detail: str) -> Finding {
 }
 
 priv fn candidate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: Field,
-    col: CompiledField, confidence: u64, why: str) -> Finding fails { ExtractError } {
-    let fp = identify(page, node)
+    col: CompiledField, confidence: u64, why: str, prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
+    let fp = identify(page, scope, node, col.attr)
     let value = read_data(page, node, col.attr)?
     if !valid_data(field.kind, value) {
         return problem_field(field, "invalid", "proposed value fails field validation")
     }
+    let status = "candidate"
+    let reason = why.clone()
+    if prior is .Some(old) {
+        if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
+        if !same_identity(old, fp) {
+            reason.push(", no matching identity marker")
+        } else {
+            if old.repeated || repeated_identity(page, scope, node, old) {
+                return problem_field(field, "ambiguous", "identity is not unique in both pages")
+            }
+            if minimum > 0 && confidence >= minimum {
+                if similarity(old, fp).confidence >= minimum { status = "recovered" }
+                else { reason.push(", structural score below threshold") }
+            }
+        }
+    }
     let css = suggested_css(page, scope, node, fp)
-    let detail = if css.is_empty() { "$why, review element" } else { "$why, review CSS $css" }
-    Finding { name: field.name.clone(), status: "candidate", detail: move detail,
+    let detail = if css.is_empty() { "$reason, review element" } else { "$reason, review CSS $css" }
+    if status == "recovered" { detail = "recovered at threshold $minimum, $detail" }
+    Finding { name: field.name.clone(), status: move status, detail: move detail,
         value: move value, confidence, fingerprint: move fp }
 }
 
 // Search inside this row only. Do not rank by text or use the old value
 // as a tiebreaker. Close scores require review, as do exact ties.
 priv fn relocate(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
-    old: Fingerprint, original: Option<bsoup.Node>) -> Finding fails { ExtractError } {
+    old: Fingerprint, original: Option<bsoup.Node>, minimum: u64) -> Finding fails { ExtractError } {
     let best: Option<bsoup.Node> = .None
     let score = 0u64
     let second = 0u64
     for n in page.select(scope, "*") ?? fail ExtractError.Selector {
         if !col.attr.is_empty() && !page.has_attr(n, col.attr) { continue }
-        let rank = similarity(old, identify(page, n)).confidence
+        let rank = similarity(old, identify(page, scope, n, col.attr)).confidence
         if rank > score {
             best = .Some(n)
             second = score
@@ -137,14 +126,15 @@ priv fn relocate(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: Compile
         }
         if original is .Some(previous) {
             if node != previous {
-                let proposal = candidate(page, scope, node, field, col, score, "different element resembles baseline")?
+                let proposal = candidate(page, scope, node, field, col, score, "different element resembles baseline", .Some(old.clone()), 0)?
                 if proposal.status != "candidate" { return move proposal }
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
                     value: read_data(page, previous, col.attr)?, witness_value: move proposal.value,
-                    detail: move proposal.detail, fingerprint: identify(page, previous) }
+                    detail: move proposal.detail, fingerprint: identify(page, scope, previous, col.attr) }
             }
         } else {
-            return candidate(page, scope, node, field, col, std.num.min<u64>(score, 95), "structural match")?
+            let why = if col.witness is .Some(_) { "structural match, witness unavailable" } else { "structural match" }
+            return candidate(page, scope, node, field, col, std.num.min<u64>(score, 95), why, .Some(old.clone()), minimum)?
         }
     }
     if original is .Some(_) { return problem_field(field, "drift", "matched element changed structure") }

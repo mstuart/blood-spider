@@ -79,6 +79,45 @@ function plots(report) {
     })
     .join("");
 }
+async function spiderTable(repo, icon) {
+  const raw = await readFile("../benchmarks/real_spider/results.json", "utf8");
+  const data = JSON.parse(raw);
+  const cases = [
+    ["https-pool", "Spider 0.3 · pooled"],
+    ["https-current", "Spider 0.3 · default"],
+    ["https-baseline", "Spider 0.2"],
+    ["https-scrapling", "Scrapling 0.5.4"],
+  ];
+  const rows = cases.map(([key, name]) => {
+    const { cold_ms, request_span_ms, connections } = data.summary[key];
+    if (
+      !(
+        cold_ms > request_span_ms &&
+        request_span_ms > 0 &&
+        connections >= 1 &&
+        data.samples[key].length === 11
+      )
+    ) {
+      throw new Error(`Missing HTTPS timings for ${name}`);
+    }
+    return `<tr><th scope="row">${name}</th><td>${cold_ms.toFixed(3)}</td><td>${request_span_ms.toFixed(3)}</td><td>${connections}</td></tr>`;
+  });
+  await writeFile("dist/spiders.json", raw);
+  return `<section aria-labelledby="https">
+    <h2 id="https"><a href="#https">HTTPS with connection reuse</a></h2>
+    <p>Each crawler requests a robots file, an index and 24 product pages from a local HTTPS server. The harness checks all 720 titles and their source URLs in order. Each row shows medians from 11 fresh processes with one active request at a time.</p>
+    <table class="spider-runs" aria-label="Sequential HTTPS crawls">
+     <thead><tr><th scope="col">Client</th><th scope="col">Process (ms)</th><th scope="col">Span (ms)</th><th scope="col">Sockets</th></tr></thead>
+     <tbody>${rows.join("")}</tbody>
+    </table>
+    <div class="resources"><a href="spiders.json">All HTTP and HTTPS data (JSON) ${icon("up")}</a><a href="${repo}/tree/main/benchmarks/real_spider">Run the experiment ${icon("up")}</a></div>
+    <div class="method">
+     <p><strong>Process</strong> includes imports, TLS, crawling, output and exit. <strong>Span</strong> runs from the first to the last request arriving at the server. It excludes startup, the initial handshake and the last response. <strong>Sockets</strong> counts accepted connections.</p>
+     <p>Spider 0.3 can <a href="https.html">reuse TLS connections</a> with a separate libcurl helper. The default starts curl for each request. Scrapling uses its Spider scheduler and a shared HTTP session. Python startup and scheduler waits contribute to the elapsed time. Network latency, parallelism and browser rendering can change the results.</p>
+    </div>
+  </section>`;
+}
+
 async function crawlTable(repo, icon, esc) {
   const raw = await readFile("../benchmarks/crawl-results.json", "utf8");
   const data = JSON.parse(raw);
@@ -92,7 +131,7 @@ async function crawlTable(repo, icon, esc) {
     });
   await writeFile("dist/crawl-results.json", raw);
   return `<section aria-labelledby="crawl">
-    <h2 id="crawl"><a href="#crawl">Loopback crawl</a></h2>
+    <h2 id="crawl"><a href="#crawl">HTTP without keep-alive · 0.2</a></h2>
     <div class="loopback">
      <div><table aria-label="Time per complete local crawl">
       <thead><tr><th scope="col">Client stack</th><th scope="col">Median (ms)</th></tr></thead>
@@ -130,7 +169,7 @@ export async function benchmarks(repo, icon, esc) {
   return `<article class="bench">
  <div class="eyebrow"><span class="slashes"></span>Blood Spider <i>/</i> Benchmarks</div>
  <h1>Selector benchmarks</h1>
- <p>Compare how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
+ <p>Compare <a href="#https">HTTPS crawls in Spider 0.3 and Scrapling</a>. The earlier Spider 0.2 chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
  <section class="comparison" aria-label="Compare libraries">
   <div class="settings">
    <div class="workload" role="group" aria-label="Workload">${buttons}</div>
@@ -141,6 +180,7 @@ export async function benchmarks(repo, icon, esc) {
  </section>
  <div class="resources"><a href="results.json">Open data (JSON) ${icon("up")}</a>
  <a href="${repo}/blob/main/benchmarks/run.py">View benchmark source ${icon("up")}</a></div>
+ ${await spiderTable(repo, icon)}
  ${await crawlTable(repo, icon, esc)}
  <div class="method">
  <h2 id="method"><a href="#method">How the selector test works</a></h2>

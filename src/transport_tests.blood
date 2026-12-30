@@ -18,13 +18,16 @@ test "body cannot forge curl metadata" {
     let data: [u8] = "200\n6\n"
     let output = std.sys.BytesOutput { status: .Code { code: 0 }, stdout: data.to_vec(), stderr: data.to_vec() }
     provide { std.sys.SystemFs } {
-        assert (try unpack(output, PAGE_BYTES, "")) is .Err(.Transport)
-        let metadata: [u8] = "200\n6\ntext/html\n\n\n\n"
+        assert (try unpack(output, PAGE_BYTES, "", false, false)) is .Err(.Transport)
+        let duplicate: [u8] = "200\n6\n{\"location\":[\"/a\",\"/b\"]}"
+        output.stderr = duplicate.to_vec()
+        assert (try unpack(output, PAGE_BYTES, "", false, false)) is .Err(.Transport)
+        let metadata: [u8] = "200\n6\n{\"content-type\":[\"text/html\"]}"
         output.stderr = metadata.to_vec()
-        assert unpack(output, PAGE_BYTES, "")?.status == 200
-        assert (try unpack(output, 5, "")) is .Err(.Limit)
+        assert unpack(output, PAGE_BYTES, "", false, false)?.status == 200
+        assert (try unpack(output, 5, "", false, false)) is .Err(.Limit)
         output.timed_out = true
-        assert (try unpack(output, PAGE_BYTES, "")) is .Err(.Timeout)
+        assert (try unpack(output, PAGE_BYTES, "", false, false)) is .Err(.Timeout)
     }
 }
 
@@ -52,8 +55,55 @@ test "native response rejects partial documents, unexpected encodings and ambigu
     let compressed = http.ClientResponse { status: 200 }
     compressed.headers.append("Content-Encoding", "gzip")?
     assert (try native_reply(move compressed, PAGE_BYTES)) is .Err(.Content)
+    for code in [204u16, 304u16] {
+        let empty = http.ClientResponse { status: code }
+        empty.headers.append("Content-Encoding", "gzip")?
+        assert native_reply(move empty, PAGE_BYTES)?.body.is_empty()
+    }
     let ambiguous = http.ClientResponse { status: 301 }
     ambiguous.headers.append("Location", "/a")?
     ambiguous.headers.append("location", "/b")?
     assert (try native_reply(move ambiguous, PAGE_BYTES)) is .Err(.Transport)
+}
+
+test "compressed replies enforce both limits and validate checksums" {
+    let plain: [u8] = "a repeated value, a repeated value, a repeated value, a repeated value, a repeated value"
+    let data = std.compress.gzip.compress(plain)
+    let zipped = std.compress.deflate.deflate_zlib(plain)
+    assert decoded_body(data.clone(), "GZip", plain.len())? == plain.to_vec()
+    assert decoded_body(zipped.clone(), "deflate", plain.len())? == plain.to_vec()
+    assert (try decoded_body(data.clone(), "gzip", plain.len() - 1)) is .Err(.Limit)
+    assert (try decoded_body(zipped, "deflate", plain.len() - 1)) is .Err(.Limit)
+    assert (try decoded_body(data.clone(), "gzip, gzip", PAGE_BYTES)) is .Err(.Content)
+    let at = data.len() - 8
+    data[at] = data[at] ^ 1
+    assert (try decoded_body(data, "gzip", PAGE_BYTES)) is .Err(.Content)
+    assert (try decoded_body(plain.to_vec(), "", 1)) is .Err(.Limit)
+}
+
+test "a HEAD reply can advertise a compressed body without sending one" {
+    let metadata: [u8] = "200\n0\n{\"content-encoding\":[\"gzip\"]}"
+    let output = std.sys.BytesOutput { status: .Code { code: 0 }, stdout: [], stderr: metadata.to_vec() }
+    provide { std.sys.SystemFs } {
+        assert unpack(output, PAGE_BYTES, "", true, true)?.body.is_empty()
+        assert (try unpack(output, PAGE_BYTES, "", false, false)) is .Err(.Content)
+    }
+}
+
+test "a session drains each wave before scheduling the next one" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on_get("/robots.txt", 404, "")
+        http.ClientStubCtrl.on_get("/", 200, "<a href=/a>A</a><a href=/b>B</a>")
+        http.ClientStubCtrl.on_get("/a", 200, "<a href=/>home</a>")
+        http.ClientStubCtrl.on_get("/b", 200, "second")
+        let session = open_session("http://example.test/", CrawlOptions { jobs: 1, delay_ms: 0 })?
+        defer CrawlSession.close(move session)
+        for i in 0..3 {
+            assert session.next_page()? is .Some(_)
+            assert http.ClientStubCtrl.requests().len() == i + 2
+            assert session.stream.state.pages.len() == 1
+        }
+        assert session.next_page()? is .None
+        assert session.next_page()? is .None
+    }
 }

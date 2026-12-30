@@ -3,6 +3,8 @@
 
 import collections
 import contextlib
+import gzip
+import zlib
 import http.server
 import json
 import os
@@ -86,6 +88,20 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         elif path == "/huge":
             body = "x" * (2 * 1024 * 1024 + 1)
         data = body.encode()
+        if getattr(site, "coding", False):
+            if "X-User-Config" in self.headers or self.headers.get("Accept-Encoding") != "gzip, deflate":
+                self.send_error(406)
+                return
+            if path == "/robots.txt" and site.coding == "oversized":
+                data = b" " * (512 * 1024 + 1)
+            if path == "/deflate":
+                headers["Content-Encoding"] = "deflate"
+                data = zlib.compress(data)
+            else:
+                headers["Content-Encoding"] = "gzip"
+                data = gzip.compress(data)
+                if path == "/broken":
+                    data = data[:-1]
         try:
             self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=UTF-8")
@@ -155,6 +171,21 @@ def main():
                 assert error.lower() in run.stderr.lower(), (command, run.stderr)
                 assert not run.stdout.strip(), (command, run.stdout[:200])
             return run.stdout.strip()
+
+        Path(folder, ".curlrc").write_text('header = "X-User-Config: loaded"\n')
+        env["CURL_HOME"] = folder
+        # The native and cookie transports must both check the decoded policy.
+        for options in ([], ["--cookies", "compression.jar"]):
+            site.coding = True
+            assert call("fetch", "/gzip", *options) == "<title>/gzip</title>"
+            assert call("fetch", "/deflate", *options) == "<title>/deflate</title>"
+            call("fetch", "/broken", *options, error="Content")
+            call("fetch", "/blocked", *options, error="Robots")
+            call("fetch", "/huge", *options, error="Limit")
+            site.coding = "oversized"
+            call("fetch", "/must-not-fetch", *options, error="Limit")
+            assert site.visits["/must-not-fetch"] == 0
+        site.coding = False
 
         # A partial run must save discovered links even at the page limit.
         flags = ["--depth", "2", "--state", "progress.json", "--jobs", "2"]

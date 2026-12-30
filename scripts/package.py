@@ -3,13 +3,14 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -52,6 +53,10 @@ def main(target):
         run(exe, "test", "examples/regression.json")
         run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
         files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]
+        if not windows:
+            run("cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "pool/main.c",
+                "-lcurl", "-o", "spider-pool")
+            files.extend(["spider-pool", "pool/README.md"])
         files.extend(str(file) for file in Path("notices").rglob("*") if file.is_file())
         Path("dist").mkdir(exist_ok=True)
         out = Path("dist") / f"blood-spider-{VERSION}-{target}{suffix}"
@@ -65,6 +70,12 @@ def main(target):
                     archive.add(file)
         shutil.unpack_archive(out, tmp)
         run(Path(tmp) / binary, "test", "examples/regression.json")
+        if not windows:
+            probe = subprocess.run([Path(tmp) / "spider-pool"], check=True, timeout=5,
+                                   input=b"BSP1 1 1000 524288\nhttp://example.invalid/\n",
+                                   capture_output=True)
+            if probe.stdout != struct.pack("<7I", 4, 0, 0, 0, 0, 0, 0) or probe.stderr:
+                raise ValueError("HTTPS worker failed its offline protocol check")
 
 
 if __name__ == "__main__":

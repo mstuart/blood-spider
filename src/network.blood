@@ -27,16 +27,43 @@ priv fn single_header(headers: http.ClientHeaders, name: str) -> str fails { Cra
     move value
 }
 
+priv fn decoded_body(move payload: Vec<u8>, encoding: str, max: u64) -> Vec<u8> fails { CrawlError } {
+    if payload.len() > max { fail .Limit }
+    if encoding.is_empty() || encoding.eq_ignore_ascii_case("identity") { return move payload }
+    if encoding.eq_ignore_ascii_case("gzip") {
+        return try { std.compress.gzip.decompress(payload.view_of(), max)? } catch {
+            std.compress.gzip.Error.OutputTooLarge => fail CrawlError.Limit,
+            _ => fail CrawlError.Content,
+        }
+    }
+    if encoding.eq_ignore_ascii_case("deflate") {
+        return try { std.compress.deflate.inflate_zlib(payload.view_of(), std.compress.deflate.Options { max_out: max })? } catch {
+            std.compress.deflate.Error.OutputTooLarge => fail CrawlError.Limit,
+            _ => fail CrawlError.Content,
+        }
+    }
+    fail .Content
+}
+
+// A 204, a 304 or a HEAD can describe a coding without carrying a body.
+priv fn response_body(move payload: Vec<u8>, encoding: str, max: u64, status: u64,
+    head: bool, explicit: bool) -> Vec<u8> fails { CrawlError } {
+    if payload.is_empty() && (head || status == 204 || status == 304) { return move payload }
+    // The explicit plan transport captures UTF-8. It cannot decode binary data.
+    if explicit && !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") { fail .Content }
+    decoded_body(move payload, encoding, max)?
+}
+
 priv fn native_reply(move response: http.ClientResponse, max: u64) -> Reply fails { CrawlError } {
     let status = response.status.to_u64()
     if status < 200 || status > 599 { fail .Transport }
     if status == 206 { fail .Status(status) }
     if response.body.len() > max { fail .Limit }
     let encoding = single_header(response.headers, "content-encoding")?
-    if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") { fail .Content }
     Reply { status, content_type: single_header(response.headers, "content-type")?,
         location: single_header(response.headers, "location")?,
-        retry_after: single_header(response.headers, "retry-after")?, body: move response.body }
+        retry_after: single_header(response.headers, "retry-after")?,
+        body: response_body(move response.body, encoding, max, status, false, false)? }
 }
 
 priv fn native_error(error: http.ClientError) -> CrawlError {
@@ -56,7 +83,8 @@ priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64, can_ret
             .with_timeout(http.ClientTimeout { total_ms: timeout, connect_ms: timeout, headers_ms: timeout, idle_ms: timeout })
             .with_max_response_bytes(max)
             .with_header("User-Agent", USER_AGENT) ?? fail CrawlError.Transport
-        requests.push(move req)
+        let encoded = req.with_header("Accept-Encoding", "gzip, deflate") ?? fail CrawlError.Transport
+        requests.push(move encoded)
     }
     let results = http.Client.execute_all(requests.view_of(), requests.len())
     let outputs: Vec<Option<Reply>> = []

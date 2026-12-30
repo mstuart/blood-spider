@@ -1,6 +1,33 @@
 # Benchmark Blood Spider
 
-Use the selector benchmark to estimate the cost of parsing a saved HTML page and reading a list of values. Use the loopback crawl to estimate the cost of a short CLI run that makes real HTTP requests. Both benchmarks verify every output before recording a result.
+Start with the [0.3.0 comparison against Scrapling’s Spider scheduler](real_spider/). It measures both HTTP and HTTPS, including a fresh process per run, connection counts and the time between the first and last requests reaching the server. The saved HTML and connection-per-request measurements below are from 0.2.0.
+
+## Extraction accuracy
+
+These offline tests run `extract --baseline … --recover-at 75`. They score the exported values, including correct direct matches. A wrong export is a value that differs from the known answer or a value supplied where no unique answer exists. Withholding an answer means Spider left the value empty for review. A rejected field had no unique answer and Spider correctly left it empty.
+
+| Fixture | Reader | Correct | Wrong | Valid withheld | Correctly rejected |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [24 price changes](../scripts/mutations.py) | 0.2.0 | 5 | 8 | 7 | 4 |
+| 24 price changes | 0.3.0 | 10 | 0 | 3 | 11 |
+| [Catalog, no witnesses](catalog_drift.py) | 0.2.0 | 63 | 15 | 27 | 39 |
+| Catalog, no witnesses | 0.3.0 | 87 | 0 | 9 | 48 |
+| Catalog, with witnesses | 0.2.0 | 63 | 9 | 33 | 39 |
+| Catalog, with witnesses | 0.3.0 | 87 | 0 | 9 | 48 |
+| [Event schedules](schedules.py) | 0.2.0 | 6 | 3 | 7 | 0 |
+| Event schedules | 0.3.0 | 4 | 0 | 12 | 0 |
+
+Each catalog run checks 16 pages with three products and three fields each. The same fixtures run twice, with and without witnesses. The first 0.3 prototype accepted all nine obsolete values when only their labels changed. These cases informed the new [label and marker checks](../docs/adaptive.md). The price and catalog suites now serve as regression tests.
+
+The event schedules were held out from development. All 16 pages contain a valid talk start time. This test uses an attribute selector without a witness. Spider 0.3 withheld all three previously wrong exports, plus two previously correct results. If missing results are expensive, record stable identifiers and measure coverage on your own representative fixtures. These are small synthetic tests. They cannot establish an error rate on other sites.
+
+To reproduce the comparison, extract the [0.2.0 binary](https://github.com/mstuart/blood-spider/releases/tag/v0.2.0) separately as `./spider-0.2.0` and run these commands from the project root with Python 3.10 or newer.
+
+```sh
+python3 scripts/mutations.py ./spider --before ./spider-0.2.0 --verbose
+python3 benchmarks/catalog_drift.py --details ./spider-0.2.0 ./spider
+python3 benchmarks/schedules.py ./spider-0.2.0 ./spider
+```
 
 ## Saved HTML
 

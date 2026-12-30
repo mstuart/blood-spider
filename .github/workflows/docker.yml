@@ -15,6 +15,7 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - 'src/**'
+      - 'pool/**'
       - 'pipeline/**'
       - 'package.*'
 
@@ -50,6 +51,7 @@ jobs:
             --tag blood-spider:check .
       - name: Check extraction, snapshots, XPath, and the worker package offline
         run: |
+          docker run --rm --network none --entrypoint /usr/local/bin/spider-pool blood-spider:check
           examples=/usr/share/doc/blood-spider/examples
           docker run --rm --network none blood-spider:check test "$examples/regression.json"
           docker run --rm --network none blood-spider:check extract "$examples/original.html" \

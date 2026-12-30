@@ -152,9 +152,10 @@ priv fn keep_row(row: Row, seed: JobSeed, deduplicate: bool, mut seen: std.Set<s
 
 priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut stats: JobStats)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    let stream = try { open_crawl(seed.url, seed.opts)? } catch { e => fail problem("crawl failed ($e)") }
+    let stream = try { open_session(seed.url, seed.opts)? } catch { e => fail problem("crawl failed ($e)") }
+    defer CrawlSession.close(move stream)
     loop {
-        let item = try { next_page(mut stream)? } catch { e => fail problem("crawl failed ($e)") }
+        let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
         stats.pages += 1
         let rows = try { extract(page.html, seed.schema, [])? } catch {

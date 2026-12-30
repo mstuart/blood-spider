@@ -89,3 +89,101 @@ test "recovery respects score, matching keys and a strict baseline" {
     let conflict = "<article id=a><b class=old>1</b><b itemprop=price>2</b></article>"
     assert recover(conflict, spec, saved.view_of(), 75)?[0].fields[1].status == "conflict"
 }
+
+test "data markers recover a moved field without preferring the old value" {
+    let spec = Contract { rows: "article", fields: [Field { name: "price", css: ".price", kind: "number" }] }
+    for name in ["data-testid", "data-test-id", "data-test", "data-qa", "data-cy", "data-field", "aria-labelledby", "name"] {
+        let saved = extract("<article><b class=price $name=due>29</b></article>", spec, [])?
+        let moved = "<article><b $name=list>29</b><div><em $name=due>31</em></div></article>"
+        let proposed = extract(moved, spec, saved.view_of())?[0].fields[0]
+        assert proposed.status == "candidate" && proposed.value == "31"
+        assert proposed.detail.contains("[$name=due]") && proposed.confidence == 75
+        assert recover(moved, spec, saved.view_of(), 75)?[0].fields[0].status == "recovered"
+        assert recover(moved, spec, saved.view_of(), 76)?[0].fields[0].status == "candidate"
+        let stale = "<article><b class=price $name=list>29</b><div><em $name=due>31</em></div></article>"
+        let conflict = recover(stale, spec, saved.view_of(), 75)?[0].fields[0]
+        assert conflict.status == "conflict" && conflict.value == "29" && conflict.witness_value == "31"
+    }
+}
+
+test "keyed rows retain their own anchors through reordered containers and added wrappers" {
+    let spec = Contract { rows: "li", key: "id", fields: [
+        Field { name: "id", css: ":scope", attr: "data-id" },
+        Field { name: "price", xpath: ".//b[@class='old']", kind: "number" },
+    ] }
+    let saved = extract("<li data-id=A><div data-field=due><b class=old>3</b></div></li><li data-id=B><div data-field=due><b class=old>5</b></div></li>", spec, [])?
+    let now = "<li data-id=B><div data-field=tax><b>5</b></div><div data-field=due><i><b>7</b></i></div></li><li data-id=A><div data-field=other><b class=old>3</b></div></li>"
+    let rows = recover(now, spec, saved.view_of(), 75)?
+    assert rows[0].key == "B" && rows[0].fields[1].status == "recovered" && rows[0].fields[1].value == "7"
+    assert rows[0].fields[1].detail.contains("[data-field=due] b")
+    assert rows[1].key == "A" && rows[1].fields[1].status == "drift"
+    assert (try recover(now.replace("data-id=B", "data-id=C"), spec, saved.view_of(), 75)) is .Err(ExtractError.Key)
+}
+
+test "duplicate identities in either document defeat even a perfect style match" {
+    let spec = Contract { fields: [Field { name: "price", css: ".price", kind: "number" }] }
+    let html = "<b class=price data-qa=price>29</b>"
+    let other = "<div><em data-qa=price>30</em></div>"
+    let single = extract(html, spec, [])?
+    let both = extract("$html$other", spec, [])?
+    assert both[0].fields[0].fingerprint.repeated
+    assert verified(extract("$html$other", spec, both.view_of())?.view_of())
+    for mutation in ["$html$other", "<b data-qa=price>29</b>$other", "$other<b data-qa=price>29</b>"] {
+        assert recover(mutation, spec, single.view_of(), 75)?[0].fields[0].status == "ambiguous"
+    }
+    assert recover(other, spec, both.view_of(), 75)?[0].fields[0].status == "ambiguous"
+}
+
+test "missing or stale witness cannot authorize a structural replacement" {
+    let spec = Contract { fields: [Field { name: "price", css: ".price", witness: ".proof" }] }
+    let saved = extract("<b class='price proof' data-cy=due>29</b>", spec, [])?
+    for mutation in [
+        "<strong data-cy=due>33</strong>",
+        "<strong class=proof data-cy=tax>3</strong><b data-cy=due>33</b>",
+    ] {
+        let rows = recover(mutation, spec, saved.view_of(), 75)?
+        assert rows[0].fields[0].status == "candidate"
+        assert export_rows("test", rows.view_of(), spec, .Json)?.contains("\"price\":null")
+    }
+}
+
+test "projected attributes and changing data do not identify their own values" {
+    let spec = Contract { fields: [
+        Field { name: "status", css: ".current::attr(data-field)" },
+        Field { name: "slug", xpath: "//b/@id" },
+    ] }
+    let saved = extract("<a class=current data-field=before data-price=29></a><b id=blue></b>", spec, [])?
+    assert saved[0].fields[0].fingerprint.markers.is_empty()
+    assert saved[0].fields[1].fingerprint.id.is_empty()
+    let changed = extract("<a class=current data-field=after data-price=31></a><b id=green></b>", spec, saved.view_of())?
+    assert verified(changed.view_of())
+    assert changed[0].fields[0].value == "after" && changed[0].fields[1].value == "green"
+}
+
+test "a lost class token and weak fallback require review" {
+    let spec = Contract { fields: [Field { name: "price", css: ".price" }] }
+    let saved = extract("<b class='price current'>29</b>", spec, [])?
+    let stale = recover("<b class='price list'>49</b>", spec, saved.view_of(), 75)?
+    assert stale[0].fields[0].status == "drift"
+    let alternate = Contract { fields: [Field { name: "price", css: ".total .price" }] }
+    let plain = extract("<div class=total><b class=price>29</b></div>", alternate, [])?
+    let moved = recover("<div class=shipping><b class=price>7</b></div>", alternate, plain.view_of(), 75)?
+    assert moved[0].fields[0].status == "candidate"
+}
+
+test "adjacent labels can veto a direct hit or recovery, even if the witness agrees" {
+    let contract = Contract { rows: "article", fields: [
+        Field { name: "dispatch", css: ".ship", witness: "[data-role=dispatch]", attr: "datetime" },
+    ] }
+    let old = extract("<article>Ships on <time data-role=dispatch class=ship datetime=Monday></time></article>", contract, [])?
+    let current = recover("<article> SHIPS  on <time data-role=dispatch class=ship datetime=Tuesday></time></article>", contract, old.view_of(), 75)?
+    assert verified(current.view_of()) && current[0].fields[0].value == "Tuesday"
+    for page in [
+        "<article>Last shipment <time data-role=dispatch class=ship datetime=Monday></time></article>",
+        "<article>Last shipment <time data-role=dispatch datetime=Monday></time></article>",
+        "<article><time data-role=dispatch datetime=Monday></time></article>",
+    ] {
+        let result = recover(page, contract, old.view_of(), 75)?
+        assert result[0].fields[0].status == "drift"
+    }
+}

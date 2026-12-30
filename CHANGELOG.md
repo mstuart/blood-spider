@@ -1,15 +1,24 @@
-# Blood Spider 0.2.0
+# Blood Spider 0.3.0
 
-Spider now reuses plain HTTP connections during a crawl. The [benchmark suite](https://github.com/mstuart/blood-spider/tree/v0.2.0/benchmarks) includes saved-page and loopback measurements, raw samples and the previous release's results.
+Spider can reuse HTTPS connections, stream larger crawls and detect more cases where a selector still matches the wrong field.
 
-- Evaluate XPath 1.0 with `spider xpath` and Python 3 with lxml. Existing inline selectors continue to use the native subset.
-- Accept a validated replacement for a missing selector with `extract --baseline FILE --recover-at 75`. Leave the option out to review all candidates.
-- Keep a Chromium page open over JSON Lines or MCP. The operator controls the allowed origin.
-- Process seeds asynchronously and resume workers through a SQLite coordinator. The optional pipeline requires Python 3.11 or newer.
-- Install a native binary on Windows x86-64, macOS ARM64 or Linux x86-64 and ARM64. Verify the selected archive against `SHA256SUMS.txt`. The [Homebrew guide](https://github.com/mstuart/blood-spider/blob/v0.2.0/docs/homebrew.md) explains the included formula.
+## What changed
 
-## Upgrade from 0.1.0
+- Use [`--https-pool ./spider-pool`](https://github.com/mstuart/blood-spider/blob/v0.3.0/docs/https.md) on Linux and macOS for HTTPS without cookies. The release archives include a libcurl helper. The default transport and Windows builds continue to use curl for HTTPS.
+- Crawl gzip and zlib-wrapped deflate responses. Spider checks the size limits on both compressed and decoded bytes, including robots files.
+- Stream a collection larger than 32 MiB with `--stream` and no state file. The crawler releases completed batches. Buffered crawls and checkpoints keep the 32 MiB HTML limit.
+- Check stable attributes, container markers and short adjacent labels against a saved page. A style match alone can no longer authorize automatic recovery. See [adaptive matching](https://github.com/mstuart/blood-spider/blob/v0.3.0/docs/adaptive.md) for the new checks.
 
-CLI users can keep existing schemas, snapshots and commands. Plain HTTP fetches now connect directly. For a mandatory proxy, review network policy before upgrading. HTTPS, cookie jars and explicit request plans still require curl 8.4 or newer.
+## Upgrading
 
-Blood consumers must update the grants in their [package manifest](https://github.com/mstuart/blood-spider/blob/v0.2.0/examples/client/package.blood). Network calls now require `http.Client`. Scope the reactor around the whole crawl as in the [hooks example](https://github.com/mstuart/blood-spider/blob/v0.2.0/examples/hooks/src/main.blood). Build with Blood 0.0.27.
+Verify the chosen archive against `SHA256SUMS.txt`. For Homebrew, follow the [formula instructions](https://github.com/mstuart/blood-spider/blob/v0.3.0/docs/homebrew.md). Linux and macOS users need libcurl 7.88 or later with TLS support only for the optional worker.
+
+The CLI reads version 1 and 2 snapshots. New recordings use version 2, which older readers cannot open. Keep your original fixtures during the upgrade. Blood clients using the helper should use `open_session` and defer `CrawlSession.close`. Existing callers of `open_crawl` can continue without a helper.
+
+## Measurements
+
+The [sequential HTTPS comparison](https://github.com/mstuart/blood-spider/tree/v0.3.0/benchmarks/real_spider) checks every request and all 720 titles. The median was 31 ms with pooling, 516 ms with the 0.3 default and 432 ms with 0.2. These are local measurements including startup.
+
+The [extraction suites](https://github.com/mstuart/blood-spider/tree/v0.3.0/benchmarks#extraction-accuracy) count missed answers alongside wrong ones. On 16 held-out schedule pages, Spider 0.3 returned four correct times and withheld twelve. Version 0.2 returned six correct times, three wrong times and seven empty results. Review coverage on your own pages before enabling automatic recovery.
+
+[Previous release](https://github.com/mstuart/blood-spider/releases/tag/v0.2.0)

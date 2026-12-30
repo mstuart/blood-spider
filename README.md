@@ -23,7 +23,7 @@ Use the [native releases](https://github.com/mstuart/blood-spider/releases) for 
 
 ## Build and run
 
-Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or newer and Git. The tested target is Linux x86-64. HTTPS, cookie jars and request plans use curl 8.4 or later. The optional renderer needs Node.js and Chromium.
+Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or newer and Git. Install curl 8.4 or later for HTTPS, cookie jars and request plans. The optional renderer needs Node.js and Chromium.
 
 ```sh
 git clone https://github.com/mstuart/blood-spider.git
@@ -60,6 +60,10 @@ quit
 
 The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a count and a list of values. See [query plans](docs/query.md) to search by text or regex, walk the DOM, find similar elements or remove navigation before extraction.
 
+## Check a redesign
+
+Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.3 reads existing version 1 recordings in memory. Older readers need their original fixtures.
+
 ## Choose a workflow
 
 | Task | Command |
@@ -91,7 +95,13 @@ Only crawl sites you have permission to access. The CLI accepts private addresse
 
 Spider checks robots rules, stays on the original origin, and saves each completed batch. The second command returns previously saved pages and any new ones. The default is two concurrent requests. Set `--jobs 1` for sequential requests or `--cookies site.cookies` to persist a session. Keep state files private because they contain page bodies. See [how to resume a crawl](docs/pages/guide.md#crawl-one-origin).
 
-For a large collection, use `--stream` to write JSONL as batches finish. Set `--follow 'a[rel=next]'` to follow pagination and `--auto-throttle` to adjust the delay based on batch latency. The [guide](docs/pages/guide.md#stream-each-page) explains partial results and checkpoint replay.
+For a large collection, use `--stream` to write JSONL as batches finish. Without `--state`, Spider releases each batch of HTML before fetching the next. Checkpointed runs keep up to 32 MiB to replay saved pages. Set `--follow 'a[rel=next]'` to follow pagination and `--auto-throttle` to adjust the delay based on batch latency. The [guide](docs/pages/guide.md#stream-each-page) explains partial results and checkpoint replay.
+
+On Linux or macOS, the release archive includes a helper for [reusing TLS connections](docs/https.md). Pass a trusted path when crawling an HTTPS site without cookies.
+
+```sh
+./spider crawl https://example.com/ --https-pool ./spider-pool --limit 10 --stream
+```
 
 ### Choose an integration
 
@@ -131,7 +141,20 @@ blood test --engine native --frozen
 
 ## Performance
 
-On a shared Linux x86-64 host, the median time to parse and read 1,000 titles was 0.3494 ms for Blood Spider, 4.1389 ms for goquery and 6.9634 ms for Scrapling. The CLI took 16.755 ms for a 26-request local crawl with 720 checked titles. Go with goquery took 26.451 ms and Python with urllib and Scrapling took 197.000 ms. The fixture closes each connection, so the comparison captures the cost of running the clients without connection reuse.
+The [HTTPS comparison](benchmarks/real_spider/) uses a local server, one active request, 26 requests per crawl and 720 checked titles. The medians include startup, output and exit across 11 fresh processes per client.
+
+| Client | Time per crawl | Connections |
+| --- | ---: | ---: |
+| Spider 0.3.0 with `--https-pool` | 31 ms | 1 |
+| Spider 0.3.0 default | 516 ms | 26 |
+| Spider 0.2.0 | 432 ms | 26 |
+| Scrapling 0.5.4 Spider | 1,268 ms | 1 |
+
+Both unpooled versions launch curl per request. The 0.3 default was slower in this run. The Scrapling run includes Python imports and scheduler waits. These measurements exclude public network latency and browser rendering.
+
+The [accuracy tests](benchmarks/#extraction-accuracy) also count withheld values. In a separate 16-page event schedule test, Spider 0.3 returned four correct times, withheld twelve and returned no wrong times. Spider 0.2 returned six correct and three wrong times. Review missing fields before relying on the results.
+
+In the earlier 0.2.0 run on a shared Linux x86-64 host, the median time to parse and read 1,000 titles was 0.3494 ms for Blood Spider, 4.1389 ms for goquery and 6.9634 ms for Scrapling. The CLI took 16.755 ms for a 26-request local crawl with 720 checked titles. Go with goquery took 26.451 ms and Python with urllib and Scrapling took 197.000 ms. The fixture closes each connection, so the comparison captures the cost of running the clients without connection reuse.
 
 See [the measurements, exact workloads and reproduction commands](benchmarks/) for all six libraries, cold starts, p95 and raw samples. These workloads omit JavaScript and public network latency.
 
@@ -155,11 +178,16 @@ python3 scripts/network.py ./spider
 python3 scripts/query.py ./spider
 python3 scripts/workflows.py ./spider
 python3 scripts/request.py ./spider
-python3 scripts/jobs.py ./spider\npython3 scripts/storefront.py ./spider\npython3 benchmarks/verify.py
+python3 scripts/jobs.py ./spider
+python3 scripts/storefront.py ./spider
+python3 scripts/mutations.py ./spider
+python3 scripts/stream_limits.py ./spider
+python3 benchmarks/verify.py
+python3 benchmarks/spiders.py --verify
 python3 scripts/webmcp.py ./spider
 ```
 
-The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
+The [HTTPS tests](pool/README.md) also cover certificate verification and connection reuse. The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
 
 The optional [MCP bridge tests](docs/webmcp.md#give-an-agent-one-browser-plan) require Node.js 24, Chromium and the locked dependencies in `bridge/` and `renderer/`. For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
 

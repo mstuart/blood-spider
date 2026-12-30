@@ -66,7 +66,7 @@ priv fn select_wave(mut state: Checkpoint, index: Index, origin: str, policy: Po
 }
 
 priv fn finish_request(urls: [str], at: u64, first: Reply, depth: u64, origin: str,
-    policy: Policy, opts: CrawlOptions, index: Index) -> Option<Page>
+    policy: Policy, opts: CrawlOptions, index: Index, mut pool: Option<std.sys.PipeChild>) -> Option<Page>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = urls[at].clone()
     let response = first.clone()
@@ -78,7 +78,7 @@ priv fn finish_request(urls: [str], at: u64, first: Reply, depth: u64, origin: s
         for i in 0..urls.len() {
             if i != at && urls[i] == url { return .None }
         }
-        let replies = request_wave([url.clone()], opts, std.num.max<u64>(opts.delay_ms, policy.delay_ms), false)?
+        let replies = transfer_wave([url.clone()], opts, std.num.max<u64>(opts.delay_ms, policy.delay_ms), false, .None, mut pool)?
         response = replies[0].clone()
         hops += 1
     }
@@ -94,17 +94,17 @@ priv fn skippable(error: CrawlError) -> bool {
 }
 
 priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: Policy, opts: CrawlOptions,
-    mut state: Checkpoint, mut index: Index)
+    mut state: Checkpoint, mut index: Index, mut pool: Option<std.sys.PipeChild>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let delay = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
-    let replies = request_wave(urls, opts, delay, false)?
+    let replies = transfer_wave(urls, opts, delay, false, .None, mut pool)?
     let next = start
     for i in 0..urls.len() {
         while next < state.cursor && !state.queue[next].attempted { next += 1 }
         if next >= state.cursor || state.queue[next].url != urls[i] { fail .State }
         let slot = next
         next += 1
-        let result = try { finish_request(urls, i, replies[i], depth, origin, policy, opts, index)? }
+        let result = try { finish_request(urls, i, replies[i], depth, origin, policy, opts, index, mut pool)? }
             catch { e => {
                 if depth > 0 && skippable(e) { continue }
                 fail e
@@ -138,6 +138,38 @@ pub struct CrawlStream {
 /// Open a resumable crawl. Saved pages are replayed before fresh results.
 pub fn open_crawl(url: str, opts: CrawlOptions) -> CrawlStream
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    if !opts.https_pool.is_empty() { fail .Options }
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    begin_crawl(url, opts, mut pool)?
+}
+
+/// A pull-based crawl owning its optional HTTPS helper. Always close the
+/// session, even when the consumer stops early or a page fails.
+pub struct CrawlSession {
+    priv stream: CrawlStream
+    priv pool: Option<std.sys.PipeChild>
+}
+
+pub fn open_session(url: str, opts: CrawlOptions) -> CrawlSession
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let pool = start_pool(url, opts)?
+    errdefer close_pool(move pool)
+    let stream = begin_crawl(url, opts, mut pool)?
+    CrawlSession { stream: move stream, pool: move pool }
+}
+
+pub fn CrawlSession.close(move session: CrawlSession) needs { std.sys.Process } {
+    close_pool(move session.pool)
+}
+
+pub fn CrawlSession.next_page(mut session: CrawlSession) -> Option<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    pull_page(mut session.stream, mut session.pool)?
+}
+
+priv fn begin_crawl(url: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>) -> CrawlStream
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let seed = start_url(url)?
     let origin = (std.url.parse(seed) ?? fail CrawlError.Url).origin()
     if !opts.follow.is_empty() {
@@ -147,7 +179,7 @@ pub fn open_crawl(url: str, opts: CrawlOptions) -> CrawlStream
     let index = build_index(state, origin)?
     let policy = if state.attempts >= opts.limit || state.cursor == state.queue.len() {
         Policy {}
-    } else { site_policy(origin, opts)? }
+    } else { policy_with_pool(origin, opts, mut pool)? }
     if !opts.resume { save_checkpoint(state, opts.state)? }
     let minimum = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
     CrawlStream { state: move state, index: move index, origin: move origin,
@@ -159,7 +191,7 @@ priv fn adaptive_delay(current: u64, minimum: u64, elapsed_ms: u64) -> u64 {
     std.num.max<u64>(minimum, (current + latency) / 2)
 }
 
-priv fn advance_wave(mut stream: CrawlStream)
+priv fn advance_wave(mut stream: CrawlStream, mut pool: Option<std.sys.PipeChild>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let start = stream.state.cursor
     let depth = stream.state.queue[start].depth
@@ -167,7 +199,7 @@ priv fn advance_wave(mut stream: CrawlStream)
     if !urls.is_empty() {
         let started = std.sys.Clock.now()
         collect_wave(urls.view_of(), start, depth, stream.origin, stream.policy, stream.opts,
-            mut stream.state, mut stream.index)?
+            mut stream.state, mut stream.index, mut pool)?
         if stream.opts.auto_throttle {
             let elapsed = (std.sys.Clock.now() - started) / 1000000
             let wait = std.num.max<u64>(stream.policy.delay_ms, stream.opts.delay_ms)
@@ -181,13 +213,27 @@ priv fn advance_wave(mut stream: CrawlStream)
 /// Return the next completed page. After an error open the last saved state again.
 pub fn next_page(mut stream: CrawlStream) -> Option<Page>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    pull_page(mut stream, mut pool)?
+}
+
+priv fn pull_page(mut stream: CrawlStream, mut pool: Option<std.sys.PipeChild>) -> Option<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     if stream.failed { fail .State }
     while stream.offset >= stream.state.pages.len() {
         if stream.state.cursor >= stream.state.queue.len() || stream.state.attempts >= stream.opts.limit {
             return .None
         }
+        // Only a checkpoint needs the HTML of previous waves to replay.
+        // Keep the frontier and deduplication sets across the whole crawl.
+        if stream.opts.state.is_empty() {
+            stream.state.pages = []
+            stream.offset = 0
+            stream.index.bytes = 0
+        }
         stream.failed = true
-        advance_wave(mut stream)?
+        advance_wave(mut stream, mut pool)?
         stream.failed = false
     }
     stream.offset += 1
@@ -197,9 +243,11 @@ pub fn next_page(mut stream: CrawlStream) -> Option<Page>
 /// Crawl one origin breadth-first. Commit whole batches in discovery order.
 pub fn crawl(url: str, opts: CrawlOptions) -> Vec<Page>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
-    let stream = open_crawl(url, opts)?
+    let pool = start_pool(url, opts)?
+    defer close_pool(move pool)
+    let stream = begin_crawl(url, opts, mut pool)?
     while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < opts.limit {
-        advance_wave(mut stream)?
+        advance_wave(mut stream, mut pool)?
     }
     move stream.state.pages
 }

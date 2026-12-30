@@ -1,0 +1,124 @@
+namespace spider
+
+// Do not use arbitrary data-* values, text, or the attribute being read.
+// Discard oversized signals instead of matching their prefixes.
+priv fn signal(page: bsoup.Soup, node: bsoup.Node, attr: str, projection: str) -> str {
+    if attr == projection { return "" }
+    let .Some(s) = page.attr(node, attr) else { return "" }
+    if s.len() > 256 { return "" }
+    let value = s.to_owned()
+    if value.trim().is_empty() { return "" }
+    move value
+}
+
+priv fn tag_name(page: bsoup.Soup, node: bsoup.Node) -> str {
+    if page.name(node).len() > 128 { return "" }
+    page.name(node).to_owned()
+}
+
+priv fn marker_names() -> Vec<str> {
+    ["data-testid", "data-test-id", "data-test", "data-qa", "data-cy", "data-field", "data-role", "aria-labelledby", "name"]
+}
+
+priv fn bounded_fingerprint(fp: Fingerprint) -> bool {
+    if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
+        fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 || fp.prefix.len() > 96 { return false }
+    let allowed = marker_names()
+    if fp.markers.len() > allowed.len() { return false }
+    let seen = Set.new<str>()
+    for m in fp.markers {
+        if m.value.is_empty() || m.value.len() > 256 || !allowed.any({ n => n == m.name }) ||
+            !seen.insert(m.name.clone()) { return false }
+    }
+    let a = fp.anchor
+    if a.name.is_empty() { return a.value.is_empty() }
+    !a.value.is_empty() && a.value.len() <= 256 && (a.name == "id" || allowed.any({ n => n == a.name }))
+}
+
+// The closest marked container distinguishes a subtotal from an amount
+// due. Skip unmarked wrappers and never cross the row boundary.
+priv fn container_marker(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> Marker {
+    let child = node
+    for _ in 0..4 {
+        if child == scope { break }
+        let .Some(p) = page.parent(child) else { break }
+        if p == scope { break }
+        let id = signal(page, p, "id", "")
+        if !id.is_empty() { return Marker { name: "id", value: move id } }
+        for name in marker_names() {
+            let value = signal(page, p, name, "")
+            if !value.is_empty() { return Marker { name: name.clone(), value: move value } }
+        }
+        child = p
+    }
+    Marker {}
+}
+
+// A label such as "Ships" can change to "Last shipment" while every
+// attribute stays put. Short leading text can veto a match. It never adds
+// points, identifies a node, or breaks a tie between candidates.
+priv fn leading_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> str {
+    if node == scope { return "" }
+    let .Some(previous) = page.previous_sibling(node) else { return "" }
+    if !(page.kind(previous) is .Text) || page.data(previous).len() > 96 { return "" }
+    let words = page.data(previous).to_owned().split_whitespace()
+    if words.is_empty() || words.len() > 6 { return "" }
+    let prefix = std.text.join(words, " ")
+    let bytes: [u8] = prefix
+    for b in bytes {
+        if std.text.is_ascii_alpha(b) || b >= 128 { return std.text.ascii_lower_str(prefix) }
+    }
+    ""
+}
+
+priv fn changed_label(old: Fingerprint, now: Fingerprint) -> bool {
+    !old.prefix.is_empty() && old.prefix != now.prefix
+}
+
+priv fn identify(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, attr: str) -> Fingerprint {
+    let parent = if page.parent(node) is .Some(p) { tag_name(page, p) } else { "" }
+    let markers: Vec<Marker> = []
+    for name in marker_names() {
+        let value = signal(page, node, name, attr)
+        if !value.is_empty() { markers.push(Marker { name: name.clone(), value: move value }) }
+    }
+    Fingerprint {
+        tag: tag_name(page, node), parent: move parent,
+        id: signal(page, node, "id", attr), classes: signal(page, node, "class", attr),
+        itemprop: signal(page, node, "itemprop", attr), label: signal(page, node, "aria-label", attr),
+        prefix: leading_label(page, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
+    }
+}
+
+priv fn marked(fp: Fingerprint) -> bool {
+    !fp.id.is_empty() || !fp.itemprop.is_empty() || !fp.label.is_empty() || !fp.markers.is_empty()
+}
+
+// An ancestor identifies a region, so also require the original tag.
+// A marker on the target itself survives tag changes.
+priv fn same_identity(old: Fingerprint, now: Fingerprint) -> bool {
+    if !old.anchor.name.is_empty() && old.anchor != now.anchor { return false }
+    if !marked(old) { return !old.anchor.name.is_empty() && !old.tag.is_empty() && old.tag == now.tag }
+    if (!old.id.is_empty() && old.id != now.id) || (!old.itemprop.is_empty() && old.itemprop != now.itemprop) ||
+        (!old.label.is_empty() && old.label != now.label) { return false }
+    for m in old.markers {
+        if !now.markers.any({ current => current == m }) { return false }
+    }
+    true
+}
+
+// Check the cheapest discriminator before allocating a full fingerprint.
+// A duplicate may have different styling, an invalid value, or no value.
+priv fn repeated_identity(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
+    if node == scope || (!marked(fp) && fp.anchor.name.is_empty()) { return false }
+    let discriminator = if !fp.id.is_empty() { "id" } else if !fp.markers.is_empty() { fp.markers[0].name.clone() }
+        else if !fp.itemprop.is_empty() { "itemprop" } else if !fp.label.is_empty() { "aria-label" } else { "" }
+    for other in page.descendants(scope) {
+        if other == node || !(page.kind(other) is .Tag) { continue }
+        if discriminator.is_empty() {
+            if page.name(other) != fp.tag { continue }
+        } else if !page.has_attr(other, discriminator) { continue }
+        if same_identity(fp, identify(page, scope, other, "")) { return true }
+    }
+    false
+}

@@ -211,7 +211,7 @@ pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError }
 }
 
 priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
-    prior: Option<Fingerprint>) -> Finding fails { ExtractError } {
+    prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
     let matches = targets(page, scope, col)
     if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
     let found = !matches.is_empty() && (col.attr.is_empty() || page.has_attr(matches[0], col.attr))
@@ -225,33 +225,43 @@ priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: Co
         if proof.is_empty() || (!col.attr.is_empty() && !page.has_attr(proof[0], col.attr)) {
             if found { return problem_field(field, "drift", "witness disappeared") }
         } else {
-            if !found { return candidate(page, scope, proof[0], field, col, 80, "witness only")? }
+            if !found { return candidate(page, scope, proof[0], field, col, 80, "witness only", prior, minimum)? }
             let check = read_data(page, proof[0], col.attr)?
             if value != check {
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
                     value: move value, witness_value: move check, detail: "selector and witness disagree",
-                    fingerprint: identify(page, matches[0]) }
+                    fingerprint: identify(page, scope, matches[0], col.attr) }
             }
         }
     }
 
     if !found {
         if prior is .Some(old) {
-            let result = relocate(page, scope, field, col, old, .None)?
+            // Without a required witness we may suggest a match for review only.
+            let threshold: u64 = if col.witness is .Some(_) { 0 } else { minimum }
+            let result = relocate(page, scope, field, col, old, .None, threshold)?
             if field.required || result.status != "missing" { return move result }
         }
         if !field.required { return problem_field(field, "absent", "optional field not present") }
         return problem_field(field, "missing", "no element or attribute")
     }
     let node = matches[0]
-    let fp = identify(page, node)
+    let fp = identify(page, scope, node, col.attr)
     let confidence = 100u64
     if prior is .Some(old) {
+        if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         let rank = similarity(old, fp)
-        if rank.changed { return relocate(page, scope, field, col, old, .Some(node))? }
+        if rank.changed { return relocate(page, scope, field, col, old, .Some(node), 0)? }
+        if same_identity(old, fp) {
+            let repeated = repeated_identity(page, scope, node, old)
+            if old.repeated != repeated || (repeated && rank.confidence != 100) {
+                return problem_field(field, "ambiguous", "repeated identity changed in row")
+            }
+        }
         confidence = rank.confidence
     }
     if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
+    fp.repeated = repeated_identity(page, scope, node, fp)
     Finding { name: field.name.clone(), value: move value, fingerprint: move fp, confidence }
 }
 
@@ -295,8 +305,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         if key.len() > 512 || baseline[i].fields.len() > 64 { fail .Limit }
         for saved in baseline[i].fields {
             let fp = saved.fingerprint
-            if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
-                fp.label.len() > 256 || fp.id.len() > 256 || fp.itemprop.len() > 256 { fail .Limit }
+            if !bounded_fingerprint(fp) { fail .Limit }
         }
         prior.insert(key.clone(), i)
     }
@@ -309,7 +318,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         if visits > 200000 { fail .Limit }
         let row = Row { key: "${out.len()}" }
         if compiled.key is .Some(i) {
-            let id = inspect_field(page, scope, contract.fields[i], compiled.columns[i], .None)?
+            let id = inspect_field(page, scope, contract.fields[i], compiled.columns[i], .None, 0)?
             if id.value.len() > 512 { fail .Limit }
             if id.status != "ok" || !seen.insert(id.value.clone()) { fail .Key }
             row.key = move id.value
@@ -317,17 +326,8 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         let index = prior.get_cloned(row.key)
         for i in 0..contract.fields.len() {
             let old = previous_signal(baseline, index, contract.fields[i].name)
-            let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old)?
-            if minimum > 0 && finding.status == "candidate" && finding.confidence >= minimum &&
-                contract.fields[i].name != contract.key && old is .Some(saved) {
-                let has_witness = !contract.fields[i].witness.is_empty()
-                let rank = similarity(saved, finding.fingerprint)
-                if (!has_witness || finding.detail.starts_with("witness only,")) && !rank.changed &&
-                    rank.confidence >= minimum {
-                    finding.status = "recovered"
-                    finding.detail = "recovered at threshold $minimum, ${finding.detail}"
-                }
-            }
+            let threshold: u64 = if contract.fields[i].name == contract.key { 0 } else { minimum }
+            let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old, threshold)?
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }
             row.fields.push(move finding)

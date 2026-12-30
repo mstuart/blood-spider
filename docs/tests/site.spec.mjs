@@ -487,15 +487,14 @@ test("accuracy counts and pipeline rates match the measured runs", async ({
   await expect(rows.nth(1).locator("td")).toHaveText(["16", "12", "12"]);
   await Promise.all(
     [false, true].map(async (witness, index) => {
-      const correct = Object.values(runs)
-        .slice(-2)
-        .map((series) =>
+      const correct = [runs["spider 0.4.0"], runs["spider 0.5.0"]].map(
+        (series) =>
           String(
             series.find(
               (run) => run.threshold === 75 && run.witness === witness
             ).counts.correct
           )
-        );
+      );
       await expect(rows.nth(index + 3).locator("td")).toHaveText([
         "12",
         ...correct,
@@ -529,7 +528,7 @@ test("the portable report includes every schedule and fits on a phone", async ({
     .getByRole("link", { name: "Read the offline report", exact: false })
     .click();
   await page.getByText("Compare all 16 outcomes").click();
-  await expect(page.locator("details tbody tr")).toHaveCount(16);
+  await expect(page.locator("#history details tbody tr")).toHaveCount(16);
   await expect(page.locator(".score")).toHaveCount(4);
   await expect(page.locator(".score").first()).toContainText(
     "12 correct · 0 wrong · 4 missing"

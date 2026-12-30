@@ -154,7 +154,7 @@ Both unpooled versions launch curl per request. The 0.3 default was slower in th
 
 The [accuracy tests](benchmarks/#extraction-accuracy) also count withheld values. In a separate 16-page event schedule test, Spider 0.3 returned four correct times, withheld twelve and returned no wrong times. Spider 0.2 returned six correct and three wrong times. Review missing fields before relying on the results.
 
-In the earlier 0.2.0 run on a shared Linux x86-64 host, the median time to parse and read 1,000 titles was 0.3494 ms for Blood Spider, 4.1389 ms for goquery and 6.9634 ms for Scrapling. The CLI took 16.755 ms for a 26-request local crawl with 720 checked titles. Go with goquery took 26.451 ms and Python with urllib and Scrapling took 197.000 ms. The fixture closes each connection, so the comparison captures the cost of running the clients without connection reuse.
+On the saved HTML benchmark, Spider 0.3 parsed and read 1,000 titles in a median of 0.3654 ms. Go with goquery took 3.7588 ms and Scrapling took 7.0062 ms. This test uses local HTML and excludes network and browser time.
 
 See [the measurements, exact workloads and reproduction commands](benchmarks/) for all six libraries, cold starts, p95 and raw samples. These workloads omit JavaScript and public network latency.
 

@@ -131,7 +131,7 @@ async function crawlTable(repo, icon, esc) {
     });
   await writeFile("dist/crawl-results.json", raw);
   return `<section aria-labelledby="crawl">
-    <h2 id="crawl"><a href="#crawl">HTTP without keep-alive · 0.2</a></h2>
+    <h2 id="crawl"><a href="#crawl">HTTP without keep-alive · 0.3</a></h2>
     <div class="loopback">
      <div><table aria-label="Time per complete local crawl">
       <thead><tr><th scope="col">Client stack</th><th scope="col">Median (ms)</th></tr></thead>
@@ -169,7 +169,7 @@ export async function benchmarks(repo, icon, esc) {
   return `<article class="bench">
  <div class="eyebrow"><span class="slashes"></span>Blood Spider <i>/</i> Benchmarks</div>
  <h1>Selector benchmarks</h1>
- <p>Compare <a href="#https">HTTPS crawls in Spider 0.3 and Scrapling</a>. The earlier Spider 0.2 chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
+ <p>Compare <a href="#https">HTTPS crawls in Spider 0.3 and Scrapling</a>. The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
  <section class="comparison" aria-label="Compare libraries">
   <div class="settings">
    <div class="workload" role="group" aria-label="Workload">${buttons}</div>

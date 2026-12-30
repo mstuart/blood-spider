@@ -46,11 +46,11 @@ jobs:
           blood check --frozen
           blood test --engine native --frozen --offline
   renderer:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       BLOOD_TOOLCHAIN: local
-      BLOOD_CC: clang-16
+      BLOOD_CC: clang
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -68,14 +68,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: renderer/package-lock.json
-      - run: command -v clang-16 || (sudo apt-get update && sudo apt-get install -y clang-16)
       - run: blood pkg fetch
       - run: blood build --frozen -o spider
       - run: npm ci --prefix renderer --ignore-scripts
-      - run: renderer/node_modules/.bin/playwright-core install --with-deps chromium
       - name: Check inline rendering and offline isolation with the Chromium sandbox enabled
         run: |
-          export CHROMIUM_PATH="$(node --input-type=module -e 'import { chromium } from "./renderer/node_modules/playwright-core/index.mjs"; console.log(chromium.executablePath())')"
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          "$CHROMIUM_PATH" --version
           python3 scripts/render.py ./spider
   docs:
     runs-on: ubuntu-24.04

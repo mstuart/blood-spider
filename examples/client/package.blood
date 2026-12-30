@@ -1,12 +1,16 @@
 Package {
     name: "examples"
     toolchain: "0.0.27"
-    caps: [.Stdio]
-    test_caps: [.Env, .Clock, .Fs, .Process]
+    caps: [.Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler]
+    test_caps: [.Env]
     test_deps: [
-        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "9d1f0ee4b11628a2502fb05a647c9b039d93ab80" }, caps: [.Env, .Stdio, .Clock, .Fs, .Process] }
+        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "b02fc8db06f98b57afa7ff35e42fcdf814543d50" }, caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
     grants: [
+        Grant { via: ["spider", "http"], source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { via: ["spider", "http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["spider", "http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+        Grant { via: ["spider", "tls"], source: .Blood, caps: [.Fs] }
         Grant { via: ["spider", "mcp.stdio"], source: .Blood, caps: [.Stdio] }
     ]
 }

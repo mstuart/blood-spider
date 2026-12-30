@@ -1,0 +1,102 @@
+# Distribute crawls across workers
+
+Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite stores the queue, leases, and committed results on one machine. Each worker runs [a native Spider job](jobs.md) for one seed at a time. The scheduler requires Python 3.11 or later with SQLite and uses only the standard library.
+
+## Run the example locally
+
+1. Build `./spider` and start the example site from the repository root.
+
+   ```sh
+   python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
+   ```
+
+2. In another terminal, create a queue from the [example plan](../examples/pipeline.json) and start the workers. Use a fresh database path for each plan. Keep the database and its WAL files in a private local directory.
+
+   ```sh
+   umask 077
+   python3 -m pipeline init crawl.db examples/pipeline.json
+   python3 -m pipeline work crawl.db --workers 4 --spider ./spider
+   python3 -m pipeline status crawl.db
+   python3 -m pipeline export crawl.db > products.jsonl
+   ```
+
+3. Check that `status` reports `done` of 2, `records` of 1, and `duplicates` of 1. Both pages contain the same SKU. The plan allows one lease for this origin, so the higher priority seed finishes first. The second stage lowercases the title.
+
+   ```json
+   {"key":"FN-01","source":"http://127.0.0.1:8765/original.html","data":{"sku":"FN-01","title":"field notes","price":29.0}}
+   ```
+
+Run additional `work` processes on the same host against the same file. Each process runs up to `--workers` asynchronous tasks (1–32, default 4). Each task awaits the next row and its middleware before reading more output. All processes exit once the queue has no pending or active seeds.
+
+## Configure a queue
+
+Use trusted plans for sites you have permission to crawl. Workers can reach local services. The UTF-8 JSON plan can contain up to 8 MiB, with up to 120 KiB of settings excluding seeds. Spider validates the extraction schema and link selector when it starts each seed.
+
+| Field           | Behavior                                                                                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`        | Required [extraction schema](../examples/product.json) shared by every seed. Set `key` to a required field that identifies a record across all sites.                                                                                 |
+| `seeds`         | Supply 1–100,000 objects with an HTTP(S) `url` and optional integer `priority` (0–2147483647, default 0). Use ASCII hostnames without credentials. Higher priorities run first among eligible seeds. Ties follow input order.         |
+| `crawl`         | Shared [job settings](jobs.md#configure-a-job) for `depth`, `limit`, `follow`, `delay_ms`, `timeout_ms`, `retries`, and `auto_throttle`. Each seed runs with `jobs` of 1 and its own robots policy. Cookie sessions aren't supported. |
+| `per_origin`    | Concurrent live leases for one scheme, host, and port across all workers. Defaults to 1, up to 16. Leave it at 1 for sites with crawl delays. Separate crawls don't share delay timers.                                               |
+| `max_attempts`  | Total leases per seed, including the first. Defaults to 3, from 1 to 10.                                                                                                                                                              |
+| `lease_seconds` | Time a worker can go without renewing its lease. Defaults to 30, from 3 to 3600 seconds.                                                                                                                                              |
+| `stages`        | Up to 32 ordered row filters and transformations. Defaults to an empty list.                                                                                                                                                          |
+
+The queue ignores URL fragments, folds host case, removes default ports, and treats an empty path as `/`. Duplicate seeds keep the highest priority. Each seed has an independent link history, so overlapping crawls can fetch the same page. Spider follows same-origin links and enforces robots rules inside each crawl.
+
+## Process verified records
+
+Use `{"op":"keep","field":"title","equals":"Field Notes"}` to keep a matching value of the same JSON type. Use `lower`, `upper`, or `strip` with a string field and omit `equals` to transform text. Transformations skip null values. The original record key controls deduplication even when middleware changes the data.
+
+For custom processing, save this trusted Python file as `tag.py`. Each `process` coroutine receives a data dictionary, the page URL, and the original key. Return a JSON-compatible dictionary to continue or `None` to drop the row.
+
+```python
+async def process(data, source, key):
+    if data["price"] <= 0:
+        return None
+    return {**data, "tag": "product"}
+```
+
+Pass the same files in the same order to every worker. The queue checks a digest of their contents before issuing leases. Only load code you trust. Modules execute with the worker's permissions.
+
+```sh
+python3 -m pipeline init tagged.db examples/pipeline.json --middleware tag.py
+python3 -m pipeline work tagged.db --middleware tag.py
+python3 -m pipeline export tagged.db
+```
+
+Repeat `--middleware FILE` to chain modules after the built-in stages. Calls run in order per row and can overlap across seeds. Use nonblocking I/O so other tasks can renew leases. Keep external writes idempotent because a retry can run the same middleware again.
+
+## Connect another host
+
+Keep SQLite on the coordinator's local disk. Sharing the file over NFS can break locking. The coordinator listens only on IPv4 loopback. Give the same secret to trusted workers through a secret manager. Set `SPIDER_PIPELINE_TOKEN` to a random token of 32–256 visible ASCII characters on both machines. Anyone with the token can claim seeds and submit results.
+
+On the coordinator, initialize a new queue with URLs reachable from every worker and start the server.
+
+```sh
+python3 -m pipeline serve crawl.db --port 9786
+```
+
+On the worker, replace `user@queue.example` with your SSH destination and keep the tunnel open. Each worker needs a local copy of Spider, the pipeline package, and any middleware files. Loopback URLs in a plan refer to the worker's own machine.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:9786:127.0.0.1:9786 user@queue.example
+```
+
+In another terminal on the worker, run the following command with the token set.
+
+```sh
+python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4
+```
+
+Run `status` and `export` on the coordinator. If the connection drops, restore the tunnel and restart the worker.
+
+## Recover an interrupted run
+
+Run `work` again against the same database. Workers renew leases every third of the lease period. The next claim or status check requeues an expired lease unless the seed exhausted its attempts. The replacement worker starts that seed from the beginning. A late result from the previous worker can't overwrite a committed batch.
+
+A worker retries transport failures, timeouts, or a terminated native process with exponential delays starting at 1 second and capped at 60 seconds. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
+
+Each attempt can process up to 10,000 rows, with a 1 MiB limit per native JSON line and an 8 MiB result budget including envelope space. Lower `crawl.limit` or split large seeds to stay within those bounds. SQLite commits results and completion together. The first commit wins for each key. Concurrent origins can finish in any order.
+
+`work` exits 0 when all seeds complete, 1 if any failed, or 2 for a setup or coordinator error. Check `status` for the first 20 failures by seed ID. Correct the plan or middleware and use a new database to rerun failed seeds. `export` writes committed records in key order even if other seeds failed or remain in progress.

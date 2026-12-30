@@ -1,9 +1,17 @@
 import { access, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-const topics = ["query", "request", "browser", "webmcp", "jobs"].map(
-  (id) => `/${id}.html`
-);
+const topics = [
+  "query",
+  "request",
+  "browser",
+  "webmcp",
+  "jobs",
+  "homebrew",
+  "docker",
+  "xpath",
+  "pipeline",
+].map((id) => `/${id}.html`);
 const routes = [
   "/index.html",
   "/start.html",

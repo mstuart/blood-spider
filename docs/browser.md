@@ -1,6 +1,6 @@
 # Capture a JavaScript application
 
-Use a browser plan for a site you control or have permission to access. The live command runs external scripts, lets you interact with the page and saves the rendered DOM for extraction. For inline scripts in a saved page, use the [offline renderer](pages/guide.md#render-inline-javascript).
+Use a browser plan for a repeatable sequence or [keep a page open](#keep-a-page-open) to choose each action as you go. Only access sites you control or have permission to use. The live command runs external scripts, lets you interact with the page and saves the rendered DOM for extraction. For inline scripts in a saved page, use the [offline renderer](pages/guide.md#render-inline-javascript).
 
 ## Try it locally
 
@@ -67,6 +67,42 @@ Success writes a JSON object with a `pages` array to stdout. Each entry includes
 - `block` defaults to `["media"]`. Choose from `image`, `font`, `media`, `stylesheet`, `script`, `xhr` and `fetch`. Use `[]` to permit all these types.
 - `capture` defaults to `"off"`. Use `"metadata"` for a record of completed responses with URL, resource type, method, status and MIME type. Use `"text"` to include UTF-8 `body` strings for text, JSON and XML responses to XHR and fetch calls. The adapter omits API bodies over 512 KiB or beyond 2 MiB in aggregate and records `"omitted":"limit"`. Pending requests at page close may be absent.
 - The plan deadline `timeoutMs` defaults to 30,000 ms with a maximum of 120,000 ms plus cleanup time. Limits include 256 KiB per plan, 256 intercepted requests in total, 12 document requests per page, 4 MiB per decoded response, 32 MiB of decoded responses, 2 MiB of DOM per page and 8 MiB of JSON output. These bounds do not cap Chromium's memory use.
+
+## Keep a page open
+
+Use the session CLI when your next action depends on what you see. Keep the [local example server](#try-it-locally) running and start the CLI in a second terminal.
+
+```sh
+node renderer/session.mjs --browser-origin http://127.0.0.1:8765
+```
+
+Enter one JSON object per line. Wait for each reply before sending the next command. You can also run the [same sequence](../examples/session.jsonl) with `node renderer/session.mjs --browser-origin http://127.0.0.1:8765 < examples/session.jsonl`.
+
+```jsonl
+{"op":"open","url":"http://127.0.0.1:8765/live.html"}
+{"op":"wait","selector":"html:not([data-spider-pending]) h1"}
+{"op":"capture"}
+{"op":"close"}
+```
+
+The first reply includes a random `session` ID, the current URL, HTTP status, and counts of blocked requests and script errors. The CLI automatically uses that session for later commands. The third reply contains `<h1>In stock</h1>` in `html`. The last reports `{"closed":true,"saved":false}`. Press Ctrl+D to end the CLI on Linux.
+
+| Operation  | Arguments and effect                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `open`     | Pass an absolute `url` on the configured origin. Starts an isolated browser and waits for DOMContentLoaded.                      |
+| `navigate` | Pass another absolute `url` on that origin. Loads it in the same tab and retains cookies and storage.                            |
+| `wait`     | Pass a CSS `selector` and optional `state`. The default is `visible`. The other states are `attached`, `hidden`, and `detached`. |
+| `fill`     | Pass a CSS `selector` and `text` of up to 1,024 characters to replace one field's value.                                         |
+| `click`    | Pass a CSS `selector` for one actionable element. Wait for a visible result before capturing asynchronous updates.               |
+| `scroll`   | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                    |
+| `capture`  | Returns the current DOM and cumulative `network` history. Set `"screenshot":true` to include a base64 viewport PNG in `png`.     |
+| `close`    | Ends the session and saves a snapshot only if you configured `--state-out`.                                                      |
+
+Set the network policy at startup. Use `--block media,image` for a comma-separated list of [resource types](#read-the-results). Sessions block media by default and record response metadata across navigations. Use `--capture off` to disable recording or `--capture text` to include eligible API bodies.
+
+To resume [private state](#reuse-a-private-session), pass `--state-in /private/shop.json`. To save it on explicit close, add `--state-out /private/shop-next.json`. Replace these paths with private local paths. An error, timeout, or end of input before close discards unsaved state. On failure, the CLI exits with a nonzero status and leaves earlier replies on stdout.
+
+Each process supports one active session and up to 10 open attempts, or one attempt with `--state-out`. A session lasts up to five minutes, including idle time. Set `--session-ms` to a shorter lifetime in milliseconds. Allow up to 30 seconds per command plus cleanup. The session accepts 64 commands including open, plus close. Each command fits in 32 KiB. The [browser limits](#read-the-results) apply across the session, with 12 document requests in total, up to 2 MiB each for the DOM and PNG, and 8 MiB of JSON per reply.
 
 ## Reuse a private session
 

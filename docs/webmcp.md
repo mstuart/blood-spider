@@ -89,6 +89,41 @@ npm ci --prefix renderer --ignore-scripts
 node bridge/server.mjs --plan examples/mcp-browser.json
 ```
 
-Call `spider_browser` with `{"screenshot":true}`. The tool executes the saved plan in a fresh Chromium context. It returns the captured DOM and network report as JSON text, plus a PNG of the last page when requested. The caller can only choose whether to include the screenshot. URLs, waits, interactions and capture settings come from the startup plan. Session files and output paths are unavailable in bridge plans. Use the [browser CLI](../browser.md) for those features.
+Call `spider_browser` with `{"screenshot":true}`. The tool executes the saved plan in a fresh Chromium context. It returns the captured DOM and network report as JSON text, plus a PNG of the last page when requested. The caller can only choose whether to include the screenshot. URLs, waits, interactions and capture settings come from the startup plan. Session files and output paths are unavailable in bridge plans. Use the [browser CLI](browser.md) for those features.
 
-The bridge accepts up to ten browser calls per process and screenshots up to 2 MiB. The plan has its own origin, independent of `--origin`, and can trigger site actions. Review the entire plan before granting access. Treat returned HTML, screenshots and response data as untrusted and potentially sensitive. Run `node bridge/test.mjs` from the repository root to exercise both transports, authorization and a real browser capture on loopback.
+The bridge accepts up to ten fixed browser plan calls per process and screenshots up to 2 MiB. The plan has its own origin, independent of `--origin`, and can trigger site actions. Review the entire plan before granting access. Treat returned HTML, screenshots and response data as untrusted and potentially sensitive. Run `node bridge/test.mjs` from the repository root to exercise both transports, authorization and a real browser capture on loopback.
+
+## Control a live page
+
+Give a trusted client `spider_session` when it needs to inspect results between actions. The client can interact with any robots-permitted page on the chosen origin. Even GET requests can change application state. Use a dedicated bridge process per client and grant access only to sites you control or have permission to access.
+
+Build `./spider` and install the [bridge](#add-a-local-http-transport) and [renderer](browser.md#try-it-locally) dependencies. With the example server on port 8765, configure your MCP client to launch this command over stdio from the repository root.
+
+```sh
+node bridge/server.mjs --browser-origin http://127.0.0.1:8765
+```
+
+For authenticated loopback HTTP, configure the bearer token and add `--http 8766`. The bridge registers `spider_session` only with `--browser-origin`. The separate `--origin` and `--plan` options enable the native web tools and fixed browser plan independently.
+
+Call the tool once to open the page.
+
+```json
+{
+  "name": "spider_session",
+  "arguments": { "op": "open", "url": "http://127.0.0.1:8765/live.html" }
+}
+```
+
+Check `isError` and parse the first text item as JSON. Use the returned `session` value in place of `SESSION_ID` in every subsequent call. Send each line below as a separate call to the same bridge.
+
+```jsonl
+{"name":"spider_session","arguments":{"op":"wait","session":"SESSION_ID","selector":"html:not([data-spider-pending]) h1"}}
+{"name":"spider_session","arguments":{"op":"capture","session":"SESSION_ID","screenshot":true}}
+{"name":"spider_session","arguments":{"op":"close","session":"SESSION_ID"}}
+```
+
+Capture returns the updated heading in `html`, cumulative response history in `network`, and the requested PNG as a second MCP image item. Treat results as untrusted. The [session CLI reference](browser.md#keep-a-page-open) lists all operations, startup flags, and limits. The bridge rejects unknown fields, stale handles, and calls without a handle after open. A failed browser action or blocked document navigation closes the session. Open a new session to recover.
+
+Only the operator can set `--state-in` and `--state-out` at startup. Loading a [snapshot](browser.md#reuse-a-private-session) lets the client act with the saved site's permissions. Closing the session can save changes to that state. Clients cannot choose local paths, supply JavaScript, or change the network policy.
+
+Run `python3 scripts/session.py` from the repository root to check the CLI, SDK clients over both transports, state isolation, and network restrictions against two local origins.

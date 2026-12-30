@@ -29,6 +29,7 @@ COPY --chmod=644 pipeline/*.py /opt/spider/pipeline/
 COPY --chmod=644 LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/blood-spider/
 COPY --chmod=644 notices/* /usr/share/doc/blood-spider/notices/
 COPY --chmod=644 examples/original.html examples/product.json examples/regression.json /usr/share/doc/blood-spider/examples/
+RUN chmod 755 /opt/spider /opt/spider/pipeline /usr/share/doc/blood-spider /usr/share/doc/blood-spider/*/
 ENV PYTHONPATH=/opt/spider PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 HOME=/work
 USER 10001:10001
 WORKDIR /work

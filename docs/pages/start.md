@@ -4,7 +4,7 @@ A store redesign can leave a selector pointing at a crossed-out price. In this e
 
 ## Build the CLI
 
-Use [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang and Git. Linux x86-64 is the tested target. Live requests also need curl 8.4 or later on your `PATH`. If you downloaded the source ZIP, open the extracted directory and start at `blood pkg fetch`.
+Use [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang and Git. Linux x86-64 is the tested target. For HTTPS, cookie jars and request plans, install curl 8.4 or later. See the [Homebrew](../homebrew.md) and [Docker](../docker.md) guides for other installation options. If you downloaded the source ZIP, open the extracted directory and start at `blood pkg fetch`.
 
 ```sh
 git clone https://github.com/mstuart/blood-spider.git
@@ -14,7 +14,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.1.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.2.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
 
 ## Try one selector
 

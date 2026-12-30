@@ -17,9 +17,13 @@ A store moves the current price into a new element and keeps the old CSS class o
 
 The selector `.price` still returns exactly one number. The [product schema](examples/product.json) checks it against `[itemprop=price]` on the same product. When they disagree, Spider sets `data.price` to `null`, keeps both observations in `checks` and exits with code `1`. A downstream importer can reject the row.
 
+## Install Spider
+
+Use the [native releases](https://github.com/mstuart/blood-spider/releases) for Linux x86-64 or ARM64, Apple silicon and Windows x86-64. Check the selected archive against `SHA256SUMS.txt` before extracting it. See the [Homebrew](docs/homebrew.md) and [Docker](docs/docker.md) guides for alternative installations. Browser adapters and examples live in the source tree.
+
 ## Build and run
 
-Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or newer and Git. The tested target is Linux x86-64. Live HTTP(S) requests use system curl 8.4 or later. The optional renderer needs Node.js and Chromium.
+Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or newer and Git. The tested target is Linux x86-64. HTTPS, cookie jars and request plans use curl 8.4 or later. The optional renderer needs Node.js and Chromium.
 
 ```sh
 git clone https://github.com/mstuart/blood-spider.git
@@ -61,6 +65,8 @@ The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a c
 | Task | Command |
 | --- | --- |
 | Read all headings | `./spider extract examples/original.html --css h1` |
+| [Recover a moved price](docs/pages/guide.md#accept-a-replacement-automatically) | `./spider extract examples/moved.html --baseline examples/regression.json --recover-at 75` |
+| [Count products with XPath 1.0](docs/xpath.md) | `./spider xpath examples/original.html --xpath 'count(//article)'` with Python 3 and lxml |
 | Read an attribute with XPath | `./spider extract examples/original.html --xpath '//article/@data-sku'` |
 | Export a table | `./spider extract examples/original.html --schema examples/product.json --format csv` |
 | Generate a regression fixture | `./spider record examples/original.html --schema examples/product.json --output baseline.json` |
@@ -93,6 +99,8 @@ For a large collection, use `--stream` to write JSONL as batches finish. Set `--
 | --- | --- |
 | Read an HTTP API or submit a form | [Request plans](docs/request.md) support methods, query parameters, headers, JSON, forms, multipart file uploads, cookies and response metadata. |
 | Wait for JavaScript or inspect an XHR response | [Browser plans](docs/browser.md) run in sandboxed Chromium. Try the [local example](examples/browser.json) with a real page, session state and screenshot. |
+| Keep a page open across actions | Use an [interactive browser session](docs/browser.md#keep-a-page-open) over JSON Lines or [MCP](docs/webmcp.md#control-a-live-page). |
+| Distribute work across processes or hosts | Use the [async pipeline](docs/pipeline.md) with SQLite, leases, retries and configurable middleware. |
 | Schedule more than one starting URL | [Job plans](docs/jobs.md) support named sessions, priority, filters, key deduplication, summary counts and streaming verified records. |
 | Collect a public storefront catalog | [The storefront example](examples/storefront/) reads Shopify-compatible collection and product feeds and deduplicates variants. |
 | Control the crawl in your application | [Implement the Spider trait](examples/hooks/) to filter, edit or keep pages and stop early. |
@@ -123,13 +131,13 @@ blood test --engine native --frozen
 
 ## Performance
 
-On a shared Linux x86-64 machine, the median time to parse an in-memory catalog and read 1,000 titles was 0.52 ms with Blood Spider, 6.14 ms with goquery and 9.55 ms with Scrapling. The full CLI took 369 ms for a 26-request loopback crawl, compared with 35 ms for Go net/http with goquery and 210 ms for Python urllib with Scrapling. Process startup, HTTP transport and output costs matter. The CLI invokes curl for each request and returns diagnostics with the data.
+On a shared Linux x86-64 host, the median time to parse and read 1,000 titles was 0.3494 ms for Blood Spider, 4.1389 ms for goquery and 6.9634 ms for Scrapling. The CLI took 16.755 ms for a 26-request local crawl with 720 checked titles. Go with goquery took 26.451 ms and Python with urllib and Scrapling took 197.000 ms. The fixture closes each connection, so the comparison captures the cost of running the clients without connection reuse.
 
 See [the measurements, exact workloads and reproduction commands](benchmarks/) for all six libraries, cold starts, p95 and raw samples. These workloads omit JavaScript and public network latency.
 
 ## Scope
 
-Spider uses [bsoup](https://github.com/dallas-ng/bsoup) for HTML and CSS, Blood's MCP packages for stdio, and curl for HTTP and TLS. The [optional Chromium adapter](docs/pages/guide.md#render-inline-javascript) renders inline scripts from a captured document with external requests blocked. For a site that fetches data dynamically, use the [live adapter](docs/browser.md) for same-origin GET requests or a [request plan](docs/request.md) for an approved endpoint.
+Spider uses [bsoup](https://github.com/dallas-ng/bsoup) for HTML and CSS, Blood's MCP packages for stdio, the native HTTP reactor for pooled plain HTTP requests, and curl for HTTPS, cookie jars and explicit request plans. The [optional Chromium adapter](docs/pages/guide.md#render-inline-javascript) renders inline scripts from a captured document with external requests blocked. For a site that fetches data dynamically, use the [live adapter](docs/browser.md) for same-origin GET requests or a [request plan](docs/request.md) for an approved endpoint.
 
 The [Scrapling comparison](CAPABILITIES.md) explains the supported workflows and remaining differences. The adaptive checks use structural signals within each row. They can miss an error if both selectors point to the same wrong value. Review a representative set of pages before adopting a new schema.
 

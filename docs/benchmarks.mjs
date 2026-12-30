@@ -100,7 +100,7 @@ async function crawlTable(repo, icon, esc) {
      </table>
      <div class="resources"><a href="crawl-results.json">Crawl data (JSON) ${icon("up")}</a><a href="${repo}/blob/main/benchmarks/crawl.py">Crawl source ${icon("up")}</a></div></div>
      <div class="crawl-copy"><p>Each time covers a complete local crawl, including process startup and output. After one practice run, the harness timed ${data.trials} fresh processes per stack. Each client made ${data.requests} sequential requests for <code>robots.txt</code>, the index, and ${data.pages} product pages. The harness checked the request order and all ${data.values} titles in sequence.</p>
-     <p>Blood Spider runs the full CLI, starts curl for each page, and emits row diagnostics. The other clients use short drivers that return title arrays. The Python script uses urllib for requests and Scrapling only for selection. These results compare complete clients, including their different output formats.</p></div>
+     <p>Blood Spider runs the full CLI, uses the native HTTP client on a server that closes each connection, and emits row diagnostics. The other clients use short drivers that return title arrays. The Python script uses urllib for requests and Scrapling only for selection. These results compare complete clients, including their different output formats.</p></div>
     </div>
   </section>`;
 }

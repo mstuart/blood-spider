@@ -1,29 +1,30 @@
 # Reference
 
-Blood Spider 0.1.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.2.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
 `INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
 
-| Command                         | Result                                                                                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `catalog URL`                   | Collect variants from a [public storefront](../../examples/storefront/README.md)                                    |
-| `request PLAN.json`             | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                |
-| `browser PLAN.json`             | [Interact with a JavaScript application](../browser.md) in Chromium                                                 |
-| `run PLAN.json`                 | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                          |
-| `seeds FILE --from sitemap`     | List canonical seed URLs from a sitemap, feed or CSV file. See [seed imports](../../examples/import/README.md)      |
-| `query INPUT --query PLAN.json` | [Chain selectors and projections](../query.md)                                                                      |
-| `shell INPUT`                   | Try CSS, XPath or JSON queries interactively                                                                        |
-| `markdown INPUT`                | Convert the body of a document to Markdown                                                                          |
-| `fetch URL`                     | Decoded page HTML, with optional rendering                                                                          |
-| `extract INPUT`                 | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
-| `record INPUT --schema FILE`    | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
-| `replay SNAPSHOT`               | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
-| `test SNAPSHOT`                 | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
-| `diff BEFORE AFTER`             | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
-| `crawl URL`                     | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
-| `mcp [--origin URL]`            | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)          |
+| Command                                  | Result                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                    |
+| `request PLAN.json`                      | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                |
+| `browser PLAN.json`                      | [Interact with a JavaScript application](../browser.md) in Chromium                                                 |
+| `run PLAN.json`                          | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                          |
+| `seeds FILE --from sitemap`              | List canonical seed URLs from a sitemap, feed or CSV file. See [seed imports](../../examples/import/README.md)      |
+| `query INPUT --query PLAN.json`          | [Chain selectors and projections](../query.md)                                                                      |
+| `xpath INPUT --xpath EXPRESSION [--xml]` | Return a JSON scalar or node values with [lxml](../xpath.md)                                                        |
+| `shell INPUT`                            | Try CSS, XPath or JSON queries interactively                                                                        |
+| `markdown INPUT`                         | Convert the body of a document to Markdown                                                                          |
+| `fetch URL`                              | Decoded page HTML, with optional rendering                                                                          |
+| `extract INPUT`                          | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
+| `record INPUT --schema FILE`             | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
+| `replay SNAPSHOT`                        | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
+| `test SNAPSHOT`                          | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
+| `diff BEFORE AFTER`                      | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
+| `crawl URL`                              | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
+| `mcp [--origin URL]`                     | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)          |
 
 A direct selector returns one row per match. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
@@ -78,6 +79,8 @@ Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither perm
 
 ### XPath coverage
 
+For unions, arbitrary axes, scalar functions and XML, use the separate [XPath 1.0 command](../xpath.md).
+
 XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, a final sibling position or `last()` per step, and terminal attributes. Paths run within the current row. Terminal `/text()` and `//text()` projections work in query plans and the shell. Unions, parent steps and arbitrary functions are unsupported. See the [selector guide](../query.md) for exact semantics and CSS projections.
 
 ```sh
@@ -87,20 +90,21 @@ XPath fields support element names, `*`, child and descendant steps, attributes,
 
 ### Field status
 
-Only `ok` populates the corresponding data field. `absent` is acceptable for an optional field. Every other status requires attention.
+By default, only `ok` populates a data field. With [automatic recovery](guide.md#accept-a-replacement-automatically), `recovered` also supplies a value. `absent` is acceptable for an optional field. Every other status requires attention.
 
-| Status      | Interpretation                                                       |
-| ----------- | -------------------------------------------------------------------- |
-| `candidate` | A possible replacement. Inspect the suggested CSS and value          |
-| `conflict`  | Independent observations disagree. Check `value` and `witness_value` |
-| `ambiguous` | Multiple matches or closely ranked alternatives                      |
-| `drift`     | A witness disappeared or the matched element changed structure       |
-| `missing`   | No usable match                                                      |
-| `invalid`   | The value failed its type or presence check                          |
+| Status      | Interpretation                                                               |
+| ----------- | ---------------------------------------------------------------------------- |
+| `recovered` | Accepted replacement after `--recover-at`. Review `confidence` and `detail`. |
+| `candidate` | A possible replacement. Inspect the suggested CSS and value                  |
+| `conflict`  | Independent observations disagree. Check `value` and `witness_value`         |
+| `ambiguous` | Multiple matches or closely ranked alternatives                              |
+| `drift`     | A witness disappeared or the matched element changed structure               |
+| `missing`   | No usable match                                                              |
+| `invalid`   | The value failed its type or presence check                                  |
 
 ## Network and crawl options
 
-The HTTP client and crawler invoke curl 8.4 or later directly, using its TLS trust store and environment. The user agent is `BloodSpider/0.1.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. It requests no compressed content.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. HTTPS, requests with a cookie jar and explicit request plans use curl 8.4 or later. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.2.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. It requests no compressed content.
 
 | Flag              | Default | Behavior                                                                                  |
 | ----------------- | ------- | ----------------------------------------------------------------------------------------- |
@@ -159,10 +163,12 @@ test "read a heading" {
 | `validate_contract(contract)`                          | Check a programmatically constructed schema                                                         |
 | `select_values(html, field)`                           | Return direct matches in document order                                                             |
 | `extract(html, contract, baseline)`                    | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison |
+| `recover(html, contract, baseline, minimum)`           | Apply [automatic recovery](guide.md#accept-a-replacement-automatically) to a verified baseline.     |
+| `xpath_json(input, expression, xml)`                   | Evaluate XPath 1.0 with Python 3 and lxml. Requires `std.sys.Process`.                              |
 | `verified(rows)`                                       | Require a nonempty result and only `ok` or `absent` fields                                          |
 | `export_rows(source, rows, contract, format)`          | Format records as `.Json`, `.Jsonl`, `.Csv`, `.Xml` or `.Markdown`                                  |
 | `record(html, schema)` and `read_snapshot(text)`       | Create a regression fixture or read one from JSON                                                   |
 | `compare(before, after)`                               | Return field and membership changes, matched by key                                                 |
 | `fetch(url, options)` and `crawl(url, options)`        | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                             |
 
-`fetch` and `crawl` need `std.sys.Process`, `std.sys.Clock` and `std.sys.Fs`. See [CrawlOptions](../../src/netmodel.blood) and [extraction types](../../src/model.blood) for the exact declarations.
+`fetch` and `crawl` need `std.sys.Process`, `std.sys.Clock`, `std.sys.Fs` and `http.Client`. Provide `spider.Network` and `http.Client.Reactor(spider.pool_config())` around the entire crawl as in the [hooks example](../../examples/hooks/src/main.blood). See [CrawlOptions](../../src/netmodel.blood) and [extraction types](../../src/model.blood) for the exact declarations.

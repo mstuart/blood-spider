@@ -53,7 +53,21 @@ Both commands exit with `1`. In the first result, look at the price check's `det
 
 When the original selector disappears, Spider first looks for a unique witness. Otherwise it searches inside the same row for an element that resembles the saved element. It compares the tag, parent tag, classes, ID, `itemprop` and `aria-label`. The old price itself never influences the score.
 
-Confidence measures structural evidence on a scale of 0 to 100. A unique witness alone scores 80. A structural candidate needs at least 48 points and a lead of at least 10 over the next match. The score is a heuristic. A candidate always requires review, even with a high score.
+Confidence measures structural evidence on a scale of 0 to 100. A unique witness alone scores 80. A structural candidate needs at least 48 points and a lead of at least 10 over the next match. The score is a heuristic. By default, the CLI withholds each candidate for review.
+
+### Accept a replacement automatically
+
+Pass `--recover-at` with an integer from 75 through 100 to opt in for a single extraction.
+
+```sh
+./spider extract examples/moved.html --baseline examples/regression.json --recover-at 75
+```
+
+Expect `data.price` of `29.00` and a price check with `status` of `recovered`. The witness scores 80, and the relocated element retains its `itemprop`. At a threshold of 81 the price remains `null`. The score measures evidence, not a probability of correctness.
+
+Both the proposal and its structural match must meet the threshold. Spider requires an unchanged set of row keys, a valid field type and a unique match. If the schema names a witness, it must still be available. A conflicting value, an ambiguous selector or a changed identity blocks recovery. A threshold of 100 effectively disables replacements.
+
+Recovered values appear in exports. JSON keeps the decision in `checks`, XML records it on the field, and tabular exports include it in `_status`. The CLI never rewrites the snapshot. `spider.verified` remains strict, so a recovered row cannot silently establish a new reference.
 
 ### Update a baseline
 
@@ -100,7 +114,9 @@ while spider.next_page(mut stream)? is .Some(page) {
 }
 ```
 
-For programmable control, [implement the Spider trait](../../examples/hooks/README.md) on your own state object. The callbacks run at startup, on each delivered page and on completion or failure.\n\nFor several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
+For programmable control, [implement the Spider trait](../../examples/hooks/README.md) on your own state object. The callbacks run at startup, on each delivered page and on completion or failure.
+
+For several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
 
 ### Resume after interruption
 

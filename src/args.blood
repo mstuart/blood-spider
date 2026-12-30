@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.4.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.5.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -12,13 +12,15 @@ priv const HELP: str = r#"spider 0.4.0 — extract web data and detect selector 
   spider shell INPUT
   spider inspect FILE [--schema FILE | --baseline FILE [--recover-at N]] --output REPORT.html
   spider worker
+  spider jsonld INPUT [--type NAME] [--output FILE]
+  spider article INPUT [--text] [--output FILE]
   spider markdown INPUT [--output FILE]
   spider fetch URL [network options]
   spider extract INPUT (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
                         | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100])
   spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE] [--resume]
                    [--schema FILE | --css CSS | --xpath PATH]
-                   [--follow CSS] [--auto-throttle] [--stream]
+                   [--follow CSS] [--auto-throttle] [--stream] [--articles]
   spider record INPUT --schema FILE [--output SNAPSHOT]
   spider replay SNAPSHOT [--schema FILE]
   spider test SNAPSHOT [--against FILE]
@@ -43,6 +45,9 @@ priv struct Options {
     baseline: str = ""
     recover_at: u64 = 0
     xml: bool = false
+    jsonld_type: str = ""
+    text: bool = false
+    articles: bool = false
     direct: Field = Field { name: "value" }
     format: Format = .Json
     stream: bool = false
@@ -73,7 +78,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         return Options { command: cmd.clone(), input: args[1].clone() }
     }
     let inspect = cmd == "inspect"
-    let live = cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
+    let live = cmd == "jsonld" || cmd == "article" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
     let query = cmd == "extract" || cmd == "crawl"
     if !live && !inspect && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
     let cfg = Options { command: cmd.clone(), input: args[1].clone() }
@@ -88,6 +93,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         let key = args[i]
         if !seen.insert(key.clone()) { fail .Duplicate }
         i += 1
+        if cmd == "article" && key == "--text" { cfg.text = true; continue }
+        if cmd == "crawl" && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
         if cmd == "crawl" && key == "--auto-throttle" { cfg.net.auto_throttle = true; continue }
@@ -99,6 +106,10 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         let v = args[i]
         i += 1
         if key == "--output" && cmd != "shell" { cfg.output = v.clone() }
+        else if key == "--type" && cmd == "jsonld" {
+            if v.trim() != v { fail .Value }
+            cfg.jsonld_type = v.clone()
+        }
         else if key == "--follow" && cmd == "crawl" { cfg.net.follow = v.clone() }
         else if key == "--query" && cmd == "query" { cfg.extra = v.clone() }
         else if key == "--against" && cmd == "test" { cfg.extra = v.clone() }
@@ -148,6 +159,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     for selector in ["--css", "--xpath", "--schema", "--baseline"] {
         if seen.contains(selector) { choices += 1 }
     }
+    if cfg.articles && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
     if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
     if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
     if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl && cfg.format != .Markdown { fail .Format }

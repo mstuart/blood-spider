@@ -21,6 +21,7 @@ priv fn marker_names() -> Vec<str> {
 }
 
 priv fn bounded_fingerprint(fp: Fingerprint) -> bool {
+    if fp.column.len() > 96 || fp.reference.len() > 96 { return false }
     if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
         fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 || fp.prefix.len() > 96 { return false }
     if !fp.context.is_empty() && fp.context != "inactive" && fp.context != "deep" &&
@@ -71,7 +72,7 @@ priv fn changed_label(old: Fingerprint, now: Fingerprint) -> bool {
     !old.prefix.is_empty() && old.prefix != now.prefix
 }
 
-priv fn identify(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, attr: str) -> Fingerprint {
+priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, attr: str) -> Fingerprint {
     let parent = if page.parent(node) is .Some(p) { tag_name(page, p) } else { "" }
     let markers: Vec<Marker> = []
     for name in marker_names() {
@@ -83,7 +84,8 @@ priv fn identify(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, attr: st
         id: signal(page, node, "id", attr), classes: signal(page, node, "class", attr),
         itemprop: signal(page, node, "itemprop", attr), label: signal(page, node, "aria-label", attr),
         context: field_context(page, scope, node),
-        prefix: leading_label(page, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
+        column: column_label(page, labels, scope, node), reference: linked_label(page, labels, node, attr),
+        prefix: leading_label(page, labels, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
     }
 }
 
@@ -115,12 +117,12 @@ priv fn possible_marker(page: bsoup.Soup, node: bsoup.Node, fp: Fingerprint) -> 
 }
 
 // A duplicate may have different styling, an invalid value, or no value.
-priv fn repeated_identity(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
+priv fn repeated_identity(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
     if node == scope || (!marked(fp) && fp.anchor.name.is_empty()) { return false }
     for other in page.descendants(scope) {
         if other == node || !(page.kind(other) is .Tag) { continue }
         if !possible_marker(page, other, fp) { continue }
-        if same_identity(fp, identify(page, scope, other, "")) { return true }
+        if same_identity(fp, identify(page, labels, scope, other, "")) { return true }
     }
     false
 }

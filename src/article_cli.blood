@@ -1,0 +1,42 @@
+namespace spider
+
+priv fn page_article(page: Page) -> Article fails { Problem } {
+    try { article(page.html)? } catch { e => fail problem("cannot read article ($e)") }
+}
+
+priv fn read_article(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let story = page_article(one_page(cfg)?)?
+    let empty = story.text.is_empty()
+    let output = if !cfg.text { "${std.json.encode(story)}\n" } else if empty { "" } else { "${story.text}\n" }
+    write_result(cfg.output, output, if empty { 1 } else { 0 })?
+}
+
+priv fn crawl_articles(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let stream = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+    defer CrawlSession.close(move stream)
+    let list = cfg.format == .Json
+    let output = if list { "[" } else { "" }
+    let any = false
+    loop {
+        let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
+        let .Some(page) = item else { break }
+        let story = page_article(page)?
+        if story.text.is_empty() { continue }
+        let row = "{\"source\":${std.json.encode(page.url)},\"article\":${std.json.encode(story)}}"
+        if cfg.stream {
+            std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
+        } else {
+            if list && any { output.push(",") }
+            output.push(row)
+            if !list { output.push("\n") }
+            if output.len() > 67108862 { fail problem("article export exceeds 64 MiB, use --stream") }
+        }
+        any = true
+    }
+    if list { output.push("]\n") }
+    let code: u8 = if any { 0 } else { 1 }
+    if cfg.stream { return code }
+    write_result(cfg.output, output, code)?
+}

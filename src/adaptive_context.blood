@@ -57,10 +57,12 @@ priv fn label_text(text: str) -> str {
 
 // Follow a few empty wrappers, or the explicit relationship between a
 // term and its definition, without flattening arbitrary neighboring values.
-priv fn leading_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> str {
+priv fn leading_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> str {
     let target = node
     for _ in 0..4 {
-        if target == scope { break }
+        // A row header next to a data cell identifies the row. A column
+        // heading already identifies this field within that row.
+        if target == scope || (page.name(scope) == "tr" && labels.columns.contains(target)) { break }
         let cursor = target
         for _ in 0..6 {
             let .Some(prev) = page.previous_sibling(cursor) else { break }
@@ -77,10 +79,7 @@ priv fn leading_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> 
             if tag != "label" && tag != "dt" && tag != "th" && tag != "span" &&
                 tag != "b" && tag != "strong" && tag != "em" && tag != "small" { return "" }
             if inactive_markup(page, prev) { return "" }
-            let .Some(only) = page.first_child(prev) else { return "" }
-            if page.next_sibling(only) is .Some(_) || !(page.kind(only) is .Text) ||
-                page.data(only).len() > 96 { return "" }
-            return label_text(page.data(only))
+            return inline_label(page, prev)
         }
         let .Some(parent) = page.parent(target) else { break }
         let wrapper = page.name(parent)
@@ -92,13 +91,29 @@ priv fn leading_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> 
     ""
 }
 
-// The fallback uses the tag and the exact saved label. Even an invalid
+priv fn punctuation_change(a: str, b: str) -> bool {
+    a != b && (a == "$b:" || b == "$a:")
+}
+
+// The fallback uses the tag and the saved label. Even an invalid
 // duplicate with a different marker or missing projection blocks it.
-priv fn repeated_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
-    if node == scope || fp.prefix.is_empty() || fp.tag.is_empty() { return false }
+priv fn repeated_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
+    if node == scope || fp.tag.is_empty() ||
+        (fp.column.is_empty() && fp.prefix.is_empty() && fp.reference.is_empty()) { return false }
+    // The index only stores unique headers in rectangular rows. Each
+    // heading has one direct cell, regardless of the number of columns.
+    if !fp.column.is_empty() && labels.columns.contains(node) { return false }
     for other in page.descendants(scope) {
         if other == node || !(page.kind(other) is .Tag) || page.name(other) != fp.tag { continue }
-        if leading_label(page, scope, other) == fp.prefix && field_context(page, scope, other) == fp.context { return true }
+        if !fp.column.is_empty() {
+            if column_label(page, labels, scope, other) == fp.column { return true }
+            continue
+        }
+        if !fp.reference.is_empty() && fp.reference == linked_label(page, labels, other, "") { return true }
+        if fp.prefix.is_empty() { continue }
+        let prefix = leading_label(page, labels, scope, other)
+        if (prefix == fp.prefix || punctuation_change(prefix, fp.prefix)) &&
+            field_context(page, scope, other) == fp.context { return true }
     }
     false
 }

@@ -1,0 +1,216 @@
+namespace spider
+
+// Resolve relationships once, not once per selector, row or candidate.
+// Keys in this index refer to the parsed document and never leave it.
+priv struct Labels {
+    columns: Map<bsoup.Node, str> = Map.new()
+    names: Map<str, str> = Map.new()
+    sources: Map<str, bsoup.Node> = Map.new()
+}
+
+// A short inline label can contain formatting. Ignore complex markup,
+// hidden fragments, and text runs that would exceed the fingerprint bound.
+priv fn inline_label(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let text = ""
+    let cursor = node
+    for _ in 0..16 {
+        if page.kind(cursor) is .Text {
+            if page.data(cursor).len() + text.len() > 96 { return "" }
+            text.push(page.data(cursor).to_owned())
+        } else if page.kind(cursor) is .Tag {
+            let tag = page.name(cursor)
+            if cursor != node && tag != "span" && tag != "b" && tag != "strong" &&
+                tag != "em" && tag != "i" && tag != "small" && tag != "abbr" { return "" }
+            if inactive_markup(page, cursor) { return "" }
+            if page.first_child(cursor) is .Some(child) {
+                cursor = child
+                continue
+            }
+        }
+        while cursor != node {
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            let .Some(parent) = page.parent(cursor) else { return "" }
+            cursor = parent
+        }
+        if cursor == node { return label_text(text) }
+    }
+    ""
+}
+
+// Read only flat, rectangular tables. A rowspan in an earlier row can
+// change the apparent position of every cell in a later row.
+priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
+    let rows: Vec<bsoup.Node> = []
+    for child in page.children(table) {
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "tr" { rows.push(child) }
+        else if tag == "thead" || tag == "tbody" {
+            let start = rows.len()
+            for row in page.children(child) {
+                if !(page.kind(row) is .Tag) { continue }
+                if page.name(row) != "tr" { return }
+                rows.push(row)
+            }
+            if tag == "thead" && (start != 0 || rows.len() != 1 || inactive_markup(page, child)) { return }
+        } else if tag != "caption" && tag != "colgroup" && tag != "tfoot" { return }
+    }
+    if rows.len() < 2 || inactive_markup(page, rows[0]) { return }
+    // The first row can also belong to an implicit header group in a
+    // tbody. Do not use a hidden group's headings in a visible group.
+    if page.parent(rows[0]) is .Some(group) {
+        if group != table && inactive_markup(page, group) { return }
+    }
+    let headers: Vec<str> = []
+    let seen = Set.new<str>()
+    let repeated = Set.new<str>()
+    let cells: Vec<bsoup.Node> = []
+    for row in rows {
+        let start = cells.len()
+        for cell in page.children(row) {
+            if !(page.kind(cell) is .Tag) { continue }
+            if page.has_attr(cell, "rowspan") || page.has_attr(cell, "colspan") ||
+                page.has_attr(cell, "headers") { return }
+            let tag = page.name(cell)
+            if row == rows[0] {
+                if tag != "th" || (page.has_attr(cell, "scope") &&
+                    std.text.ascii_lower_str(signal(page, cell, "scope", "")) != "col") { return }
+                let name = inline_label(page, cell)
+                if !seen.insert(name.clone()) { let _ = repeated.insert(name.clone()) }
+                headers.push(move name)
+            } else {
+                if tag != "td" && (tag != "th" || cells.len() != start || page.has_attr(cell, "scope") &&
+                    std.text.ascii_lower_str(signal(page, cell, "scope", "")) != "row") { return }
+                cells.push(cell)
+            }
+        }
+        if headers.is_empty() || (row != rows[0] && cells.len() - start != headers.len()) { return }
+    }
+    for i in 0..cells.len() {
+        let label = headers[i % headers.len()]
+        if !label.is_empty() && !repeated.contains(label) { labels.columns.insert(cells[i], label.clone()) }
+    }
+}
+
+priv fn index_labels(page: bsoup.Soup) -> Labels {
+    let labels = Labels {}
+    let references = Set.new<str>()
+    let nodes = page.descendants(page.root())
+    for n in nodes {
+        if !(page.kind(n) is .Tag) { continue }
+        if page.name(n) == "table" { index_table(page, n, mut labels) }
+        if !page.has_attr(n, "aria-labelledby") { continue }
+        let id = signal(page, n, "aria-labelledby", "")
+        if id.split_whitespace().len() == 1 { let _ = references.insert(move id) }
+    }
+    if references.is_empty() { return move labels }
+    for n in nodes {
+        if !(page.kind(n) is .Tag) || !page.has_attr(n, "id") { continue }
+        let id = signal(page, n, "id", "")
+        if !references.contains(id) { continue }
+        // Never disambiguate duplicate IDs by their order or their text.
+        let text = if labels.names.contains(id) || field_context(page, page.root(), n) == "inactive" {
+            ""
+        } else { inline_label(page, n) }
+        labels.sources.insert(id.clone(), n)
+        labels.names.insert(move id, move text)
+    }
+    move labels
+}
+
+priv fn column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> str {
+    if labels.columns.is_empty() || page.name(scope) != "tr" { return "" }
+    if page.name(node) == "td" || page.name(node) == "th" {
+        if page.parent(node) != .Some(scope) { return "" }
+        return labels.columns.get_cloned(node) ?? ""
+    }
+    let n = node
+    for _ in 0..8 {
+        if n == scope || page.name(n) == "tr" { break }
+        let .Some(parent) = page.parent(n) else { break }
+        if parent == scope { return labels.columns.get_cloned(n) ?? "" }
+        n = parent
+    }
+    ""
+}
+
+priv fn linked_label(page: bsoup.Soup, labels: Labels, node: bsoup.Node, attr: str) -> str {
+    if labels.names.is_empty() { return "" }
+    let id = signal(page, node, "aria-labelledby", attr)
+    let .Some(source) = labels.sources.get_cloned(id) else { return "" }
+    // A self-reference or a label enclosing the data would accidentally
+    // turn a changing value into identity evidence.
+    let cursor = node
+    for _ in 0..16 {
+        if cursor == source { return "" }
+        let .Some(parent) = page.parent(cursor) else { break }
+        cursor = parent
+    }
+    labels.names.get_cloned(id) ?? ""
+}
+
+priv fn changed_relationship(old: Fingerprint, now: Fingerprint) -> bool {
+    (!old.column.is_empty() && old.column != now.column) ||
+        (!old.reference.is_empty() && old.reference != now.reference)
+}
+
+// A positional selector may still return a valid value in the wrong
+// column. Look for the saved tag under exactly one matching heading.
+// Count even invalid or hidden duplicates before validating the value.
+priv fn column_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field,
+    col: CompiledField, old: Fingerprint, hits: [bsoup.Node]) -> Option<Finding> fails { ExtractError } {
+    if hits.len() > 1 || old.column.len() < 2 { return .None }
+    let found: Option<bsoup.Node> = .None
+    let direct = old.tag == "td" || old.tag == "th"
+    let search = if direct { page.children(scope) } else { page.descendants(scope) }
+    for n in search {
+        if !(page.kind(n) is .Tag) || page.name(n) != old.tag { continue }
+        if column_label(page, labels, scope, n) != old.column { continue }
+        if found is .Some(_) { return .None }
+        found = .Some(n)
+    }
+    let .Some(node) = found else { return .None }
+    if !hits.is_empty() && hits[0] != node {
+        let other = column_label(page, labels, scope, hits[0])
+        if other.is_empty() || other == old.column { return .None }
+    }
+    if col.attr.is_empty() {
+        // A whole cell can project the text of an unrelated nested table
+        // or a stale, hidden value. Do not merge it into a replacement.
+        for child in page.descendants(node) {
+            if page.kind(child) is .Tag && (page.name(child) == "table" || inactive_markup(page, child)) {
+                return .None
+            }
+        }
+    }
+    let fp = identify(page, labels, scope, node, col.attr)
+    if old.context != fp.context || changed_label(old, fp) || changed_relationship(old, fp) ||
+        old.anchor != fp.anchor || (marked(old) && !same_identity(old, fp)) ||
+        repeated_identity(page, labels, scope, node, old) { return .None }
+    return corroborate(page, scope, node, field, col, fp, "unique column header and tag")?
+}
+
+// Generated IDs can change on every render. Only relax the reference
+// token, and only for the original selector with independent evidence.
+priv fn renewed_reference(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node,
+    field: Field, col: CompiledField, old: Fingerprint) -> Option<Finding> fails { ExtractError } {
+    let fp = identify(page, labels, scope, node, col.attr)
+    if old.reference.len() < 2 || old.reference != fp.reference || old.tag != fp.tag ||
+        old.anchor != fp.anchor || changed_label(old, fp) || !retains_classes(old.classes, fp.classes) ||
+        repeated_label(page, labels, scope, node, fp) { return .None }
+    let updated = old.clone()
+    for i in 0..updated.markers.len() {
+        let m = old.markers[i]
+        if m.name != "aria-labelledby" { continue }
+        // Another target retaining a dangling reference still competes
+        // with the replacement even if the old label itself is gone.
+        if labels.sources.contains(m.value) || repeated_identity(page, labels, scope, node, old) { return .None }
+        updated.markers[i].value = signal(page, node, m.name, col.attr)
+        if !same_identity(updated, fp) { return .None }
+        return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID")?
+    }
+    .None
+}

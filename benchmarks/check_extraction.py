@@ -41,7 +41,7 @@ if __name__ == "__main__":
         raise SystemExit("Departure results changed. Review each returned platform")
     for case in cases:
         counts = case["counts"]
-        minimum = {(False, None): 2, (True, None): 2, (False, 75): 9, (True, 75): 5}
+        minimum = {(False, None): 2, (True, None): 2, (False, 75): 11, (True, 75): 8}
         if (counts["wrong"] or counts["rejected"] != 6 or case["controls"] != 18
                 or counts["correct"] < minimum[case["witness"], case["threshold"]]
                 or counts["correct"] + counts["withheld"] != 12):

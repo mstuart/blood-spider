@@ -210,7 +210,7 @@ pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError }
     move result
 }
 
-priv fn inspect_direct(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
     prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
     let matches = targets(page, scope, col)
     if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
@@ -225,12 +225,12 @@ priv fn inspect_direct(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: C
         if proof.is_empty() || (!col.attr.is_empty() && !page.has_attr(proof[0], col.attr)) {
             if found { return problem_field(field, "drift", "witness disappeared") }
         } else {
-            if !found { return candidate(page, scope, proof[0], field, col, 80, "witness only", prior, minimum)? }
+            if !found { return candidate(page, labels, scope, proof[0], field, col, 80, "witness only", prior, minimum)? }
             let check = read_data(page, proof[0], col.attr)?
             if value != check {
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
                     value: move value, witness_value: move check, detail: "selector and witness disagree",
-                    fingerprint: identify(page, scope, matches[0], col.attr) }
+                    fingerprint: identify(page, labels, scope, matches[0], col.attr) }
             }
         }
     }
@@ -239,21 +239,22 @@ priv fn inspect_direct(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: C
         if prior is .Some(old) {
             // Without a required witness we may suggest a match for review only.
             let threshold: u64 = if col.witness is .Some(_) { 0 } else { minimum }
-            let result = relocate(page, scope, field, col, old, .None, threshold)?
+            let result = relocate(page, labels, scope, field, col, old, .None, threshold)?
             if field.required || result.status != "missing" { return move result }
         }
         if !field.required { return problem_field(field, "absent", "optional field not present") }
         return problem_field(field, "missing", "no element or attribute")
     }
     let node = matches[0]
-    let fp = identify(page, scope, node, col.attr)
+    let fp = identify(page, labels, scope, node, col.attr)
     let confidence = 100u64
     if prior is .Some(old) {
+        if changed_relationship(old, fp) { return problem_field(field, "drift", "column header or accessible name changed") }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         let rank = similarity(old, fp)
-        if rank.changed { return relocate(page, scope, field, col, old, .Some(node), 0)? }
+        if rank.changed { return relocate(page, labels, scope, field, col, old, .Some(node), 0)? }
         if same_identity(old, fp) {
-            let repeated = repeated_identity(page, scope, node, old)
+            let repeated = repeated_identity(page, labels, scope, node, old)
             if old.repeated != repeated || (repeated && rank.confidence != 100) {
                 return problem_field(field, "ambiguous", "repeated identity changed in row")
             }
@@ -261,17 +262,17 @@ priv fn inspect_direct(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: C
         confidence = rank.confidence
     }
     if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
-    if repeated_label(page, scope, node, fp) { fp.repeated_label = .Some(true) }
-    fp.repeated = repeated_identity(page, scope, node, fp)
+    if repeated_label(page, labels, scope, node, fp) { fp.repeated_label = .Some(true) }
+    fp.repeated = repeated_identity(page, labels, scope, node, fp)
     Finding { name: field.name.clone(), value: move value, fingerprint: move fp, confidence }
 }
 
-priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+priv fn inspect_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
     prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
-    let direct = inspect_direct(page, scope, field, col, prior, minimum)?
+    let direct = inspect_direct(page, labels, scope, field, col, prior, minimum)?
     if minimum == 75 && direct.status != "ok" && direct.status != "recovered" && direct.status != "invalid" {
         if prior is .Some(old) {
-            if label_replacement(page, scope, field, col, old)? is .Some(replacement) { return move replacement }
+            if label_replacement(page, labels, scope, field, col, old)? is .Some(replacement) { return move replacement }
         }
     }
     move direct
@@ -323,6 +324,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
     }
     let out: Vec<Row> = []
     let seen = Set.new<str>()
+    let labels = index_labels(page)
     let visits = 0u64
     let size = 0u64
     for scope in scopes {
@@ -330,7 +332,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         if visits > 200000 { fail .Limit }
         let row = Row { key: "${out.len()}" }
         if compiled.key is .Some(i) {
-            let id = inspect_field(page, scope, contract.fields[i], compiled.columns[i], .None, 0)?
+            let id = inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], .None, 0)?
             if id.value.len() > 512 { fail .Limit }
             if id.status != "ok" || !seen.insert(id.value.clone()) { fail .Key }
             row.key = move id.value
@@ -339,7 +341,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         for i in 0..contract.fields.len() {
             let old = previous_signal(baseline, index, contract.fields[i].name)
             let threshold: u64 = if contract.fields[i].name == contract.key { 0 } else { minimum }
-            let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old, threshold)?
+            let finding = inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], old, threshold)?
             if minimum > 0 && contract.fields[i].name == contract.key && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }

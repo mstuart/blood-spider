@@ -1,0 +1,151 @@
+namespace spider
+
+test "positional CSS and XPath follow unique column headers only after opt in" {
+    let c = Contract { rows: "tbody tr", key: "sku", fields: [
+        Field { name: "sku", css: ":scope", attr: "data-id" },
+        Field { name: "stock", css: "td:nth-child(2)", kind: "integer" },
+        Field { name: "orders", xpath: "./td[3]", kind: "integer" },
+    ] }
+    let before = "<table><thead><tr><th>Item</th><th>In stock</th><th>Orders</th></tr></thead><tbody><tr data-id=a><td>Pen</td><td>4</td><td>5</td></tr><tr data-id=b><td>Pad</td><td>1</td><td>2</td></tr></tbody></table>"
+    let saved = extract(before, c, [])?
+    assert saved[0].fields[1].fingerprint.column == "in stock"
+    let after = "<table><thead><tr><th>Item</th><th>Orders</th><th scope=col>IN <b>stock</b></th></tr></thead><tbody><tr data-id=b><td>Pad</td><td>10</td><td>20</td></tr><tr data-id=a><td>Pen</td><td>30</td><td>40</td></tr></tbody></table>"
+    let review = extract(after, c, saved.view_of())?
+    assert review[0].fields[1].status == "drift" && review[0].fields[2].status == "drift"
+    assert recover(after, c, saved.view_of(), 76)?[1].fields[1].status == "drift"
+    let now = recover(after, c, saved.view_of(), 75)?
+    assert now[0].key == "b" && now[0].fields[1].value == "20" && now[0].fields[2].value == "10"
+    assert now[1].key == "a" && now[1].fields[1].value == "40" && now[1].fields[2].value == "30"
+    assert now[0].fields[1].status == "recovered" && now[0].fields[1].confidence == 75
+    assert now[1].fields[2].detail.contains("column header")
+}
+
+test "missing, duplicate or malformed headers cannot authorize a positional match" {
+    let c = Contract { rows: "tr[data-id]", fields: [Field { name: "count", css: "td:nth-child(2)", kind: "integer" }] }
+    let html = "<table><tr><th>Code</th><th>Count</th><th>Cost</th></tr><tr data-id=x><td>X</td><td>3</td><td>7</td></tr></table>"
+    let saved = extract(html, c, [])?
+    assert saved[0].fields[0].fingerprint.column == "count"
+    for page in [
+        html.replace("Count", "Other"),
+        "<table><tbody hidden><tr><th>Code</th><th>Cost</th><th>Count</th></tr></tbody><tbody><tr data-id=x><td>X</td><td>7</td><td>3</td></tr></tbody></table>",
+        html.replace("Cost", "COUNT"),
+        html.replace("<th>Count", "<th hidden>Count"),
+        html.replace("<th>Count", "<th colspan=2>Count"),
+        html.replace("<td>X", "<td rowspan=2>X"),
+        html.replace("<td>7</td>", ""),
+        html.replace("<td>3", "<td headers=unknown>3"),
+        html.replace("Count</th><th>Cost", "Cost</th><th>Count").replace(">7</td>", "><table><tr><td>7</td></tr></table></td>"),
+        html.replace("Count</th><th>Cost", "Cost</th><th>Count").replace(">7</td>", "><span hidden>7</span></td>"),
+        html.replace("<tr data-id", "<tr><th>Group</th></tr><tr data-id"),
+        html.replace("<tr><th>Code</th><th>Count</th><th>Cost</th></tr>", ""),
+    ] {
+        let rows = recover(page, c, saved.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"count\":null")
+    }
+}
+
+test "legacy snapshots recover projected data under a moved header and check the witness" {
+    let schema = r#"{"rows":"tbody tr","fields":[{"name":"link","css":"td:nth-child(1) a","attr":"href","witness":".more","type":"url"}]}"#
+    let before = "<table><thead><tr><th>Details</th><th>Help</th></tr></thead><tbody><tr><td><a class=more href=/a></a></td><td><a href=/help></a></td></tr></tbody></table>"
+    let recorded = record(before, schema)?
+    let legacy = std.json.encode(recorded).replace(",\"column\":\"details\"", "")
+    assert !legacy.contains("\"column\"")
+    let saved = read_snapshot(legacy)?
+    assert saved.expected == recorded.expected
+    let after = "<table><thead><tr><th>Help</th><th>Details</th></tr></thead><tbody><tr><td><a href=/help></a></td><td><a class=more href=/b></a></td></tr></tbody></table>"
+    let c = parse_contract(schema)?
+    let f = recover(after, c, saved.expected.view_of(), 75)?[0].fields[0]
+    assert f.status == "recovered" && f.value == "/b"
+    for page in [
+        after.replace("class=more ", ""),
+        after.replace("href=/help", "class=more href=/help"),
+        after.replace("href=/b", "href=/b></a><a"),
+        after.replace("href=/b", "href=relative"),
+    ] {
+        let rows = recover(page, c, saved.expected.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"link\":null")
+    }
+}
+
+test "a linked label can veto a stale ID even with a witness" {
+    let c = Contract { rows: "article", fields: [Field { name: "size", css: ".value", witness: "[aria-labelledby]" }] }
+    let before = "<h3 id=name>Serving <b>size</b></h3><article><i class=value aria-labelledby=name>10</i></article>"
+    let saved = extract(before, c, [])?
+    assert saved[0].fields[0].fingerprint.reference == "serving size"
+    let changed = before.replace("10", "11").replace("class=value", "class=new")
+    assert recover(changed, c, saved.view_of(), 75)?[0].fields[0].value == "11"
+    for html in [
+        before.replace("Serving", "Package"),
+        changed.replace("Serving", "Package"),
+        before.replace("id=name", "id=gone"),
+        "$changed<i id=name>Size</i>",
+    ] {
+        let rows = recover(html, c, saved.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"size\":null")
+    }
+}
+
+test "an exact label and stable marker distinguish punctuation and inactive witness copies" {
+    let c = Contract { fields: [Field { name: "due", css: ".v", witness: "[data-qa=due]", kind: "integer" }] }
+    let html = "<p>Total <b class=v data-qa=due>5</b></p>"
+    let saved = extract(html, c, [])?
+    let updated = html.replace("5", "8").replace("Total ", "<span><strong>Total</strong>:</span>")
+    for page in [updated.clone(), "<del>$html</del>$updated", "$updated<div hidden>$html</div>"] {
+        let field = recover(page, c, saved.view_of(), 75)?[0].fields[0]
+        assert field.status == "recovered" && field.value == "8"
+        assert recover(page, c, saved.view_of(), 76)?[0].fields[0].status != "recovered"
+    }
+    for page in ["$html$updated", "<aside>$html</aside>$updated", updated.replace("Total", "Subtotal")] {
+        let rows = recover(page, c, saved.view_of(), 75)?
+        assert !verified(rows.view_of()) && rows[0].fields[0].status != "recovered"
+    }
+}
+
+test "a repeated marker needs the original selector and an unambiguous label" {
+    let c = Contract { fields: [Field { name: "unit", css: ".v" }] }
+    let html = "<p>Units <b class=v data-test=unit>kg</b></p>"
+    let saved = extract(html, c, [])?
+    let second = "<p>Volume <b data-test=unit>ml</b></p>"
+    let good = "$second$html"
+    assert recover(good, c, saved.view_of(), 75)?[0].fields[0].status == "recovered"
+    for page in [
+        good.replace("Volume ", ""),
+        good.replace("Volume", "Units"),
+        good.replace("Volume", "Units:"),
+        good.replace("class=v", "class=other"),
+        good.replace("Volume <b", "Volume <b class=v"),
+    ] {
+        let rows = recover(page, c, saved.view_of(), 75)?
+        assert !verified(rows.view_of()) && rows[0].fields[0].status != "recovered"
+    }
+}
+
+test "generated label IDs can change while linked text and independent evidence survive" {
+    let c = Contract { fields: [Field { name: "tax", css: ".amount", kind: "integer" }] }
+    let before = "<p id=t1>Tax</p><b class=amount aria-labelledby=t1 data-role=tax>3</b>"
+    let after = before.replace("t1", "t2").replace(">3", ">7")
+    let saved = extract(before, c, [])?
+    let now = recover(after, c, saved.view_of(), 75)?[0].fields[0]
+    assert now.status == "recovered" && now.value == "7" && now.detail.contains("accessible name")
+    for bad in [
+        after.replace("Tax", "Shipping"),
+        after.replace("data-role=tax", "data-role=shipping"),
+        after.replace("id=t2", "id=other"),
+        "$after<p id=t3>Tax</p><b aria-labelledby=t3>22</b>",
+        "$after<p id=t2>Tax</p>",
+        "$after<b aria-labelledby=t1 data-role=tax>8</b>",
+        "$after<i aria-labelledby=t1>3</i><p id=t1>Tax</p>",
+    ] {
+        let rows = recover(bad, c, saved.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"tax\":null")
+    }
+}
+
+test "column order can change beside row headers" {
+    let c = Contract { rows: "tbody tr", fields: [Field { name: "cost", css: "td:nth-child(2)" }] }
+    let before = "<table><thead><tr><th>Plan</th><th>Cost</th><th>Tax</th></tr></thead><tbody><tr><th scope=row>Monthly</th><td>5</td><td>1</td></tr></tbody></table>"
+    let saved = extract(before, c, [])?
+    let after = before.replace("Cost</th><th>Tax", "Tax</th><th>Cost").replace("5</td><td>1", "2</td><td>8")
+    let f = recover(after, c, saved.view_of(), 75)?[0].fields[0]
+    assert f.status == "recovered" && f.value == "8"
+}

@@ -66,6 +66,12 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, contract: Contract) fails { Inp
             // An inactive duplicate may have been counted in an earlier
             // revision. Recompute both uniqueness checks consistently.
             fp.context = observed.fingerprint.context.clone()
+            if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
+                // A neighboring row header was previously stored as a field label.
+                fp.column = observed.fingerprint.column.clone()
+                fp.prefix = observed.fingerprint.prefix.clone()
+            }
+            if fp.reference.is_empty() { fp.reference = observed.fingerprint.reference.clone() }
             fp.repeated = observed.fingerprint.repeated
             fp.anchor = observed.fingerprint.anchor.clone()
             fp.repeated_label = observed.fingerprint.repeated_label

@@ -75,9 +75,9 @@ priv fn problem_field(field: Field, status: str, detail: str) -> Finding {
     Finding { name: field.name.clone(), status: status.clone(), confidence: 0, detail: detail.clone() }
 }
 
-priv fn candidate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: Field,
+priv fn candidate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, field: Field,
     col: CompiledField, confidence: u64, why: str, prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
-    let fp = identify(page, scope, node, col.attr)
+    let fp = identify(page, labels, scope, node, col.attr)
     let value = read_data(page, node, col.attr)?
     if !valid_data(field.kind, value) {
         return problem_field(field, "invalid", "proposed value fails field validation")
@@ -86,11 +86,12 @@ priv fn candidate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: 
     let reason = why.clone()
     if prior is .Some(old) {
         if old.context != fp.context { return problem_field(field, "drift", "replacement changed visibility or region") }
+        if changed_relationship(old, fp) { return problem_field(field, "drift", "column header or accessible name changed") }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         if !same_identity(old, fp) {
             reason.push(", no matching identity marker")
         } else {
-            if old.repeated || repeated_identity(page, scope, node, old) {
+            if old.repeated || repeated_identity(page, labels, scope, node, old) {
                 return problem_field(field, "ambiguous", "identity is not unique in both pages")
             }
             if minimum > 0 && confidence >= minimum {
@@ -108,14 +109,14 @@ priv fn candidate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: 
 
 // Search inside this row only. Do not rank by text or use the old value
 // as a tiebreaker. Close scores require review, as do exact ties.
-priv fn relocate(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+priv fn relocate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
     old: Fingerprint, original: Option<bsoup.Node>, minimum: u64) -> Finding fails { ExtractError } {
     let best: Option<bsoup.Node> = .None
     let score = 0u64
     let second = 0u64
     for n in page.select(scope, "*") ?? fail ExtractError.Selector {
         if !col.attr.is_empty() && !page.has_attr(n, col.attr) { continue }
-        let rank = similarity(old, identify(page, scope, n, col.attr)).confidence
+        let rank = similarity(old, identify(page, labels, scope, n, col.attr)).confidence
         if rank > score {
             best = .Some(n)
             second = score
@@ -128,15 +129,15 @@ priv fn relocate(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: Compile
         }
         if original is .Some(previous) {
             if node != previous {
-                let proposal = candidate(page, scope, node, field, col, score, "different element resembles baseline", .Some(old.clone()), 0)?
+                let proposal = candidate(page, labels, scope, node, field, col, score, "different element resembles baseline", .Some(old.clone()), 0)?
                 if proposal.status != "candidate" { return move proposal }
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
                     value: read_data(page, previous, col.attr)?, witness_value: move proposal.value,
-                    detail: move proposal.detail, fingerprint: identify(page, scope, previous, col.attr) }
+                    detail: move proposal.detail, fingerprint: identify(page, labels, scope, previous, col.attr) }
             }
         } else {
             let why = if col.witness is .Some(_) { "structural match, witness unavailable" } else { "structural match" }
-            return candidate(page, scope, node, field, col, std.num.min<u64>(score, 95), why, .Some(old.clone()), minimum)?
+            return candidate(page, labels, scope, node, field, col, std.num.min<u64>(score, 95), why, .Some(old.clone()), minimum)?
         }
     }
     if original is .Some(_) { return problem_field(field, "drift", "matched element changed structure") }

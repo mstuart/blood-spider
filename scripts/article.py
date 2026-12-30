@@ -1,0 +1,77 @@
+"""Exercise the public article entry points with no external network dependencies."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+
+BINARY = Path(sys.argv[1]).resolve()
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples/article.html"
+TEXT = ("The ferry will leave West Pier at 21:30 on Fridays from July.\n\n"
+        "Tickets for the new crossing go on sale on Monday.")
+PAGES = {
+    "/": '<a href="/a">A</a> <a href="/b">B</a> <a href="/menu">C</a>',
+    "/a": EXAMPLE.read_text(),
+    "/b": "<article><h1>Ειδήσεις</h1><p>Ενημέρωση για την απογευματινή αναχώρηση.</p></article>",
+    "/menu": "<nav>Useful links</nav>",
+    "/robots.txt": "User-agent: *\nAllow: /\n",
+}
+
+
+class Site(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.server.calls.append(self.path)
+        data = PAGES.get(self.path, "").encode()
+        self.send_response(200 if data else 404)
+        self.send_header("Content-Type", "text/plain" if self.path == "/robots.txt" else "text/html")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def run(*args, status=0):
+    p = subprocess.run([BINARY, *args], capture_output=True, timeout=15)
+    assert p.returncode == status, (args, p.returncode, p.stderr)
+    return p.stdout.decode()
+
+
+story = json.loads(run("article", EXAMPLE))
+assert story == dict(title="Harbor ferry adds an evening crossing", author="Ada Lane",
+                     published="2026-06-18T09:00:00Z", canonical="https://example.org/harbor/ferry",
+                     text=TEXT, blocks=2)
+with tempfile.TemporaryDirectory() as tmp:
+    file = Path(tmp) / "out.txt"
+    assert run("article", EXAMPLE, "--text", "--output", file) == ""
+    assert file.read_text() == TEXT + "\n"
+    file.write_text("<nav>Menu</nav>")
+    assert run("article", file, "--text", status=1) == ""
+    run("article", file, "--output", file, status=2)
+    assert file.read_text() == "<nav>Menu</nav>"
+    file.write_bytes(b"\xff")
+    run("article", file, status=2)
+
+with ThreadingHTTPServer(("127.0.0.1", 0), Site) as site:
+    site.calls = []
+    root = f"http://127.0.0.1:{site.server_port}"
+    thread = threading.Thread(target=site.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert json.loads(run("article", root + "/a")) == story
+        assert json.loads(run("article", root + "/menu", status=1))["blocks"] == 0
+        run("crawl", root + "/", "--articles", "--schema", "bad", status=2)
+        for flags in ((), ("--format", "jsonl"), ("--stream",)):
+            site.calls.clear()
+            out = run("crawl", root + "/", "--articles", "--delay-ms", "0", "--depth", "1", *flags)
+            rows = [json.loads(line) for line in out.splitlines()] if flags else json.loads(out)
+            assert [row["source"] for row in rows] == [root + "/a", root + "/b"]
+            assert rows[0]["article"] == story and rows[1]["article"]["title"] == "Ειδήσεις"
+            assert sorted(site.calls) == sorted(PAGES), site.calls
+    finally:
+        site.shutdown()
+        thread.join()
+print("Article checks passed for saved HTML, live HTML, buffered exports and streams")

@@ -1,0 +1,257 @@
+namespace spider
+
+// Text and publisher-supplied metadata from a single document. Metadata is
+// descriptive only. It never changes the crawl scope or triggers a fetch.
+@derive(std.Json)
+pub struct Article {
+    pub title: str = ""
+    pub author: str = ""
+    pub published: str = ""
+    pub canonical: str = ""
+    pub text: str = ""
+    pub blocks: u64 = 0
+}
+
+priv struct Passage {
+    text: str
+    links: u64
+    tag: str
+}
+
+@derive(Copy)
+priv struct Region {
+    start: u64 = 0
+    end: u64 = 0
+    rank: u64 = 0
+}
+
+priv struct Reading {
+    story: Article = Article {}
+    title: str = ""
+    heading: str = ""
+    lines: Vec<Passage> = []
+    best: Region = Region {}
+    story_depth: u64 = 0
+    largest: u64 = 0
+    runner_up: u64 = 0
+    primary: Region = Region {}
+    buffer: str = ""
+    linked: u64 = 0
+    mass: u64 = 0
+    noise: u64 = 0
+}
+
+priv fn reading_attr(page: bsoup.Soup, node: bsoup.Node, key: str) -> str {
+    let .Some(value) = page.attr(node, key) else { return "" }
+    if value.len() > 2048 { return "" }
+    clean_spaces(value.to_owned())
+}
+
+priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, mut state: Reading) {
+    let tag = page.name(node)
+    if tag == "meta" {
+        let name = reading_attr(page, node, "property")
+        if name.is_empty() { name = reading_attr(page, node, "name") }
+        let value = reading_attr(page, node, "content")
+        if value.is_empty() { return }
+        let key = std.text.ascii_lower_str(name)
+        if key == "og:title" { state.story.title = move value }
+        else if key == "twitter:title" && state.story.title.is_empty() { state.story.title = move value }
+        else if (key == "author" || key == "byl") && state.story.author.is_empty() { state.story.author = move value }
+        else if key == "article:published_time" || key == "datepublished" { state.story.published = move value }
+        else if key == "og:url" && state.story.canonical.is_empty() { state.story.canonical = move value }
+    } else if tag == "link" && reading_attr(page, node, "rel").eq_ignore_ascii_case("canonical") {
+        state.story.canonical = reading_attr(page, node, "href")
+    } else if tag == "title" && state.title.is_empty() {
+        state.title = clean_spaces(page.text(node))
+    } else if tag == "h1" && state.heading.is_empty() {
+        state.heading = clean_spaces(page.text(node))
+    }
+}
+
+// Group inline fragments before deciding whether the enclosing block is
+// prose. Splitting on every tag would corrupt punctuation and linked words.
+priv fn finish_passage(mut state: Reading, tag: str) fails { ExtractError } {
+    if state.buffer.is_empty() { return }
+    let text = clean_spaces(state.buffer)
+    state.buffer = ""
+    let links = std.num.min<u64>(text.len(), state.linked)
+    state.linked = 0
+    if text.is_empty() { return }
+    if state.lines.len() >= 20000 { fail .Limit }
+    let plain = text.len() - links
+    if plain >= 40 && links <= plain {
+        let weight = std.num.min<u64>(plain, 800)
+        if tag == "p" { weight += 50 }
+        state.mass += weight
+    } else if text.len() >= 20 && plain >= links && tag == "p" {
+        state.mass += plain
+    } else {
+        state.noise += 18 + std.num.min<u64>(links, 180)
+    }
+    state.lines.push(Passage { text: move text, links, tag: tag.clone() })
+}
+
+priv fn article_marker(page: bsoup.Soup, n: bsoup.Node) -> str {
+    let classes = signal(page, n, "class", "")
+    let id = signal(page, n, "id", "")
+    if classes.is_empty() && id.is_empty() { return "" }
+    std.text.ascii_lower_str("$classes $id").replace("_", "-")
+}
+
+priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
+    if tag == "nav" || tag == "footer" || tag == "figure" || tag == "figcaption" || tag == "aside" ||
+        tag == "button" || tag == "iframe" || tag == "svg" || tag == "video" ||
+        tag == "audio" || tag == "canvas" || tag == "select" || tag == "dialog" ||
+        role == "navigation" || role == "complementary" || role == "dialog" || role == "contentinfo" { return true }
+    if mark.is_empty() || tag == "body" || tag == "html" || tag == "article" || tag == "main" { return false }
+    // Layout classes such as "with-sidebar" often surround the entire story.
+    // Match whole tokens before looking for more specific compound markers.
+    for token in mark.split_whitespace() {
+        if token == "sidebar" || token == "side-bar" || token == "related" || token == "comments" ||
+            token == "caption" || token == "relatedposts" || token == "readmore" || token == "read-more" ||
+            token == "advert" || token == "share" || token == "tags" || token == "social" ||
+            token == "advertisement" || token == "advertising" || token == "newsletter" || token == "subscribe" || token == "promo" ||
+            token == "meta" || token == "cookie" || token == "menu" || token == "ad" { return true }
+    }
+    for key in ["comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
+        "newsletter-", "cookie-", "outbrain", "share-", "social-share", "social-buttons", "sharing", "byline", "tags-list",
+        "breadcrumb", "footer", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
+        "read-next", "recirculat", "most-read", "promo-", "pagination", "post-meta", "article-meta",
+        "breaking-news", "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
+        "ad-slot", "sub-head", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
+        if mark.contains(key) { return true }
+    }
+    false
+}
+
+priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
+    if prop == "articleBody" { return 88 }
+    let s = mark.replace("-", "")
+    for hint in ["articlebody", "detailbody", "storybody", "postbody", "entrycontent", "storycontent",
+        "articlecontent", "articledetail", "postcontent", "bodycopy", "articletext",
+        "fulltext", "storytext", "fieldnamebody", "articlecopy", "richtext"] {
+        if s.contains(hint) { return 65 }
+    }
+    if tag == "article" || prop == "text" || mark.trim() == "article" { return 35 }
+    if tag == "main" || s.contains("article") || s.contains("content") || s.contains("entry") ||
+        s.contains("post") || s.contains("story") { return 18 }
+    0
+}
+
+priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
+    linked: bool, mut state: Reading) fails { ExtractError } {
+    if depth > 128 { fail .Limit }
+    for child in page.children(node) {
+        if page.kind(child) is .Text | .CData {
+            let raw = page.data(child)
+            if linked { state.linked += clean_spaces(raw).len() }
+            state.buffer.push(raw)
+            continue
+        }
+        if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
+        let tag = tag_name(page, child)
+        if tag == "meta" || tag == "link" || tag == "title" || tag == "h1" {
+            story_meta(page, child, mut state)
+            continue
+        }
+        if tag == "head" {
+            for item in page.children(child) {
+                if page.kind(item) is .Tag { story_meta(page, item, mut state) }
+            }
+            continue
+        }
+        if tag == "br" { state.buffer.push("\n"); continue }
+        let mark = article_marker(page, child)
+        if reading_skip(tag, mark, signal(page, child, "role", "")) { continue }
+        // A table row can consist entirely of one-digit cells. Keep cell
+        // boundaries while scoring and selecting the row as a unit.
+        if tag == "td" || tag == "th" {
+            state.buffer.push(" ")
+            read_blocks(page, child, depth+1, parent, linked, mut state)?
+            state.buffer.push(" ")
+            continue
+        }
+        let block = md_block(tag) || tag == "li" || tag == "address"
+        if !block {
+            read_blocks(page, child, depth+1, parent, linked || tag == "a", mut state)?
+            continue
+        }
+        finish_passage(mut state, parent)?
+        let start = state.lines.len()
+        if tag == "article" { state.story_depth += 1 }
+        let before = state.mass
+        let cost = state.noise
+        read_blocks(page, child, depth+1, tag, linked, mut state)?
+        finish_passage(mut state, tag)?
+        if tag == "article" { state.story_depth -= 1 }
+        if tag == "p" || tag == "li" || tag == "tr" { continue }
+        let mass = state.mass - before
+        if mass == 0 { continue }
+        let bonus = article_bonus(tag, mark, signal(page, child, "itemprop", ""))
+        if mark.contains("article--summary") || mark.contains("article-summary") { bonus = 0 }
+        let penalty = std.num.min<u64>(mass * 60, (state.noise - cost) * 70)
+        let rank = mass * (100 + bonus) - penalty
+        // Two substantial, independent article elements are usually an
+        // index. Never present them as one story. A dominant article can
+        // still contain several nested sections or short related cards.
+        if tag == "article" && state.story_depth == 0 {
+            if mass > state.largest {
+                state.runner_up = state.largest
+                state.largest = mass
+                state.primary = Region { start, end: state.lines.len(), rank }
+            } else if mass > state.runner_up { state.runner_up = mass }
+        }
+        if rank > state.best.rank {
+            state.best = Region { start, end: state.lines.len(), rank }
+        }
+    }
+}
+
+priv fn useful_passage(line: Passage) -> bool {
+    let n = line.text.len()
+    if n < 2 || line.links * 4 > n * 3 { return false }
+    if line.tag == "header" || line.tag == "address" || line.text == "Advert" { return false }
+    if n < 220 {
+        let lower = std.text.ascii_lower_str(line.text)
+        for prefix in ["read more:", "see also:", "also read:", "more from ", "related:", "follow us ",
+            "sign up for ", "subscribe to ", "advertisement", "share this", "click here to ",
+            "like this story?", "get breaking news alerts ", "related roundup:"] {
+            if lower.starts_with(prefix) { return false }
+        }
+    }
+    true
+}
+
+pub fn article(html: str) -> Article fails { ExtractError } {
+    let page = parse_page(html)?
+    let state = Reading {}
+    read_blocks(page, page.root(), 0, "body", false, mut state)?
+    finish_passage(mut state, "body")?
+    if state.story.title.is_empty() {
+        state.story.title = if state.heading.is_empty() { state.title.clone() } else { state.heading.clone() }
+    }
+    let span = state.best
+    if state.runner_up != 0 {
+        if state.runner_up * 2 >= state.largest { return move state.story }
+        if span.start < state.primary.start || span.end > state.primary.end { span = state.primary }
+    }
+    if span.rank == 0 && state.mass > 0 { span.end = state.lines.len() }
+    let end = span.end
+    while end > span.start {
+        let last = state.lines[end-1]
+        if useful_passage(last) && (last.text.len() >= 32 || last.tag == "p" || last.tag == "li" || last.tag == "tr") &&
+            last.tag != "h2" && last.tag != "h3" { break }
+        end -= 1
+    }
+    for i in span.start..end {
+        let line = state.lines[i]
+        if !useful_passage(line) { continue }
+        if state.story.blocks == 0 && (line.text.len() < 15 || line.text == state.story.title ||
+            line.text == state.heading || (line.tag != "p" && line.text.len() < 45)) { continue }
+        if !state.story.text.is_empty() { state.story.text.push("\n\n") }
+        state.story.text.push(line.text)
+        state.story.blocks += 1
+    }
+    move state.story
+}

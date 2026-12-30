@@ -1,0 +1,69 @@
+# Extract an article
+
+Use `spider article` when you need the text of a story and sites use different layouts. It reads the HTML and selects a region of prose. You can also [extract embedded JSON-LD](jsonld.md) when a publisher supplies structured data, or use a [schema](pages/guide.md) when each value needs a specific selector and validation.
+
+## Read a saved page
+
+From the repository root, run these commands against the [sample ferry announcement](../examples/article.html).
+
+```sh
+./spider article examples/article.html
+./spider article examples/article.html --text
+```
+
+The JSON includes a title, the publisher's metadata, the body and the number of text blocks. Empty metadata fields are empty strings.
+
+```json
+{
+  "title": "Harbor ferry adds an evening crossing",
+  "author": "Ada Lane",
+  "published": "2026-06-18T09:00:00Z",
+  "canonical": "https://example.org/harbor/ferry",
+  "text": "The ferry will leave West Pier at 21:30 on Fridays from July.\n\nTickets for the new crossing go on sale on Monday.",
+  "blocks": 2
+}
+```
+
+The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
+
+Spider prefers the Open Graph title, then the Twitter card title, the first visible `h1` and finally the document title. It reads author and publication metadata when present. A canonical link takes precedence over `og:url`. The values come from the page, can be relative or inaccurate, and never change which URL Spider fetches.
+
+## Stream a collection
+
+In one terminal, start a local server.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
+```
+
+In another terminal, run the crawler.
+
+```sh
+./spider crawl http://127.0.0.1:8765/article.html --articles --depth 0 --stream
+```
+
+Expect one JSON line with `source` set to the requested URL and `article` set to the record shown above. For an index of stories, increase `--depth` and choose a `--follow` selector that matches the story links. Spider discovers links in the original page even if it skips that page in the article output.
+
+Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buffered line per record. Use `--articles` on its own, without field selectors or a schema. A stream can contain earlier records if a later request fails. Check the process exit code before marking a job complete.
+
+## Handle missing or noisy results
+
+- Exit `0` means Spider emitted a body. The reader can include extra text or miss a paragraph. Check a sample before importing many articles.
+- Exit `1` means no body qualified. A single-page JSON result can still contain metadata. Plain text is empty. A crawl skips those pages and returns `1` if it found no stories at all.
+- Exit `2` indicates invalid input, a limit or an operational failure. Input must be UTF-8 HTML of at most 2 MiB. The reader limits nesting to 128 levels and collects up to 20,000 nonempty blocks.
+
+The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
+
+## Use the Blood API
+
+```blood
+test "read the main story" {
+    let result = spider.article("<article><h1>Harbor</h1><p>The last ferry leaves the pier at 21:30 tonight.</p></article>")?
+    assert result.title == "Harbor"
+    assert result.blocks == 1 && result.text.contains("21:30")
+}
+```
+
+`spider.article(html)` returns an `Article` or fails with `ExtractError`. Check `result.text.is_empty()` before inserting a record. The library performs no network requests.
+
+See [the article benchmark](../benchmarks/articles/README.md) for the reference pages, exact scoring rules and held-out results.

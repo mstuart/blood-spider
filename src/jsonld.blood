@@ -1,0 +1,166 @@
+namespace spider
+
+@derive(Copy, Eq, Show)
+pub enum JsonLdError { Html, Limit, Filter }
+
+/// Script numbers start at 1. The JSON Pointer is relative to the script body.
+@derive(std.Json)
+pub struct JsonLdItem {
+    pub script: u64
+    pub pointer: str
+    pub value: std.json.Value
+}
+
+@derive(std.Json)
+pub struct JsonLdIssue {
+    pub script: u64
+    pub reason: str
+}
+
+@derive(std.Json)
+pub struct JsonLdReport {
+    pub scripts: u64 = 0
+    pub items: Vec<JsonLdItem> = []
+    pub issues: Vec<JsonLdIssue> = []
+}
+
+@derive(Copy)
+priv enum LdProblem { Duplicate, Type, Schema, Limit }
+
+priv struct LdScan {
+    report: JsonLdReport = JsonLdReport {}
+    nodes: u64 = 0
+    bytes: u64 = 0
+}
+
+// Check the entire script before emitting any part of it. Context definitions
+// can contain @type mappings of their own and never represent data nodes.
+priv fn ld_validate(node: std.json.DocNode, entity: bool, context: bool, mut scan: LdScan)
+    fails { LdProblem } {
+    scan.nodes += 1
+    if scan.nodes > 100000 { fail .Limit }
+    if node.is_array() {
+        let it = node.elems()
+        while it.next(node) is .Some(child) { ld_validate(child, entity, context, mut scan)? }
+    } else if node.is_object() {
+        let seen = Set.new<str>()
+        let it = node.fields()
+        while it.next(node) is .Some(field) {
+            let key = field.key_str()
+            if !seen.insert(key.clone()) { fail .Duplicate }
+            if !context && key == "@type" {
+                if field.value.is_array() {
+                    let types = field.value.elems()
+                    while types.next(field.value) is .Some(t) {
+                        if !t.is_str() { fail .Type }
+                    }
+                } else if !field.value.is_str() { fail .Type }
+            }
+            ld_validate(field.value, !context && key == "@graph", context || key == "@context", mut scan)?
+        }
+    } else if entity { fail .Schema }
+}
+
+priv fn ld_type_name(actual: str, want: str) -> bool {
+    if actual == want { return true }
+    for prefix in ["https://schema.org/", "http://schema.org/"] {
+        if actual.starts_with(prefix) { return actual[prefix.len()..actual.len()] == want }
+    }
+    false
+}
+
+priv fn ld_matches(node: std.json.DocNode, want: str) -> bool {
+    let .Some(t) = node.get("@type") else { return false }
+    if t.as_str() is .Some(name) { return ld_type_name(name, want) }
+    let it = t.elems()
+    while it.next(t) is .Some(child) {
+        if child.as_str() is .Some(name) && ld_type_name(name, want) { return true }
+    }
+    false
+}
+
+// Without a filter, keep nested properties in their containing object. With
+// a filter, search inside properties too, for example ItemList entries.
+priv fn ld_collect(node: std.json.DocNode, path: str, want: str, mut scan: LdScan)
+    fails { JsonLdError } {
+    if path.len() > 4096 { fail .Limit }
+    if node.is_array() {
+        let it = node.elems()
+        let i = 0u64
+        while it.next(node) is .Some(child) {
+            if child.is_object() || child.is_array() { ld_collect(child, "$path/$i", want, mut scan)? }
+            i += 1
+        }
+        return
+    }
+    if want.is_empty() && node.get("@graph") is .Some(graph) {
+        ld_collect(graph, "$path/@graph", want, mut scan)?
+        return
+    }
+    if want.is_empty() || ld_matches(node, want) {
+        // A nested match can repeat a subtree already returned by its parent.
+        scan.bytes += node.raw_bytes().len() + path.len()
+        if scan.bytes > 4194304 || scan.report.items.len() >= 10000 { fail .Limit }
+        // DocNode.to_value rounds decimals through f64. Decode the original
+        // bytes so prices and long numeric identifiers survive the round trip.
+        let value = std.json.decode_value_bytes(node.raw_bytes(), 32) ?? fail JsonLdError.Limit
+        scan.report.items.push(JsonLdItem { script: scan.report.scripts, pointer: path.clone(), value: move value })
+    }
+    if want.is_empty() { return }
+    let it = node.fields()
+    while it.next(node) is .Some(field) {
+        if field.key_eq("@context") || (!field.value.is_array() && !field.value.is_object()) { continue }
+        let part = field.key_str().replace("~", "~0").replace("/", "~1")
+        ld_collect(field.value, "$path/$part", want, mut scan)?
+    }
+}
+
+priv fn ld_issue(mut scan: LdScan, reason: str) {
+    scan.report.issues.push(JsonLdIssue { script: scan.report.scripts, reason: reason.clone() })
+}
+
+priv fn ld_script(raw: str, want: str, mut scan: LdScan) fails { JsonLdError } {
+    let body = raw.trim()
+    if body.is_empty() { ld_issue(mut scan, "empty"); return }
+    let options = std.json.ParseOptions { max_depth: 32, surrogates: .Reject }
+    let .Ok(doc) = try std.json.Doc.parse_with(body, options) else {
+        ld_issue(mut scan, "invalid_json")
+        return
+    }
+    try { ld_validate(doc.root(), true, false, mut scan)? } catch {
+        LdProblem.Duplicate => { ld_issue(mut scan, "duplicate_key"); return },
+        LdProblem.Type => { ld_issue(mut scan, "invalid_type"); return },
+        LdProblem.Limit => fail JsonLdError.Limit,
+        LdProblem.Schema => { ld_issue(mut scan, "invalid_node"); return },
+    }
+    ld_collect(doc.root(), "", want, mut scan)?
+}
+
+/// Read embedded JSON-LD in document order without executing scripts or
+/// fetching contexts. Pass "" for root objects and graph members.
+pub fn jsonld(html: str, type_name: str) -> JsonLdReport fails { JsonLdError } {
+    if type_name.len() > 8192 || type_name.trim() != type_name { fail .Filter }
+    let page = try { parse_page(html)? } catch {
+        ExtractError.Limit => fail JsonLdError.Limit,
+        _ => fail JsonLdError.Html,
+    }
+    let scan = LdScan {}
+    for script in page.select(page.root(), "script[type]") ?? fail JsonLdError.Html {
+        let .Some(mime) = page.attr(script, "type") else { continue }
+        let media = if (try std.text.split_once(mime, ";")) is .Ok(pair) { pair.before.trim() } else { mime.trim() }
+        if !media.eq_ignore_ascii_case("application/ld+json") { continue }
+        scan.report.scripts += 1
+        if scan.report.scripts > 256 { fail .Limit }
+        if page.has_attr(script, "src") { ld_issue(mut scan, "external"); continue }
+        ld_script(page.text(script), type_name, mut scan)?
+    }
+    move scan.report
+}
+
+priv fn jsonld_cli(cfg: Options) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
+    let page = one_page(cfg)?
+    let result = try { jsonld(page.html, cfg.jsonld_type)? } catch { e => fail problem("JSON-LD extraction failed ($e)") }
+    let code: u8 = if result.items.is_empty() || !result.issues.is_empty() { 1 } else { 0 }
+    write_result(cfg.output, "${std.json.encode(result)}\n", code)?
+}

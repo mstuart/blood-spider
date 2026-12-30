@@ -1,0 +1,79 @@
+namespace spider
+
+priv const LD_HTML: str = r#"
+<script type="application/json">{"@type":"Ignored"}</script>
+<!-- <script type="application/ld+json">{}</script> -->
+<SCRIPT TYPE=" Application/LD+JSON ; charset=utf-8 ">
+[{"@context":"https://example.invalid/context","@graph":[
+  {"@type":"Brand","name":"Ink"},
+  {"@type":["Book","https://schema.org/Product"],"name":"A &amp; B < C","offers":{"@type":"Offer","price":9.00}}
+]}]
+</SCRIPT>
+<script type='application/ld+json'>{"@type":"NewsArticle","headline":"Dawn"}</script>"#
+
+test "JSON-LD extracts objects, arrays and graphs in script order" {
+    let report = jsonld(LD_HTML, "")?
+    assert report.scripts == 2 && report.issues.is_empty()
+    assert report.items.len() == 3
+    assert report.items[0].pointer == "/0/@graph/0"
+    assert report.items[1].script == 1 && report.items[1].pointer == "/0/@graph/1"
+    assert report.items[2].script == 2 && report.items[2].pointer == ""
+    assert read_string(report.items[1].value, "name", "")? == "A &amp; B < C"
+    assert read_string(report.items[2].value, "headline", "")? == "Dawn"
+}
+
+test "JSON-LD matches types once and searches nested properties without expanding contexts" {
+    assert jsonld(LD_HTML, "Book")?.items.len() == 1
+    assert jsonld(LD_HTML, "Product")?.items.len() == 1
+    assert jsonld(LD_HTML, "https://schema.org/Product")?.items.len() == 1
+    assert jsonld(LD_HTML, "product")?.items.is_empty()
+    let offers = jsonld(LD_HTML, "Offer")?
+    assert offers.items.len() == 1 && offers.items[0].pointer == "/0/@graph/1/offers"
+    assert offers.items[0].value.encode() == r#"{"@type":"Offer","price":9.00}"#
+    let html = r#"<script type="application/ld+json">{"@context":{"x":{"@type":"Product"}},"a/~b":[
+        {"@type":["Product","Product"]},{"@type":"http://schema.org/Product"},{"@type":"https://other.invalid/Product"}
+    ]}</script>"#
+    let report = jsonld(html, "Product")?
+    assert report.items.len() == 2 && report.items[0].pointer == "/a~1~0b/0"
+    assert report.items[1].pointer == "/a~1~0b/1"
+}
+
+test "JSON-LD discards a whole invalid script while keeping its neighbors" {
+    let bad = r#"
+    <script type="application/ld+json"></script>
+    <script type="application/ld+json" src="https://example.invalid/data">{}</script>
+    <script type="application/ld+json">{"name":</script>
+    <script type="application/ld+json">[{},{"data":{"a":1,"\u0061":2}}]</script>
+    <script type="application/ld+json">{"@graph":[{},true]}</script>
+    <script type="application/ld+json">{"@type":["Product",false]}</script>"#
+    let report = jsonld("$bad$LD_HTML", "")?
+    assert report.scripts == 8 && report.items.len() == 3
+    assert report.items[0].script == 7 && report.issues.len() == 6
+    let expected = ["empty", "external", "invalid_json", "duplicate_key", "invalid_node", "invalid_type"]
+    for i in 0..expected.len() {
+        assert report.issues[i].script == i+1 && report.issues[i].reason == expected[i]
+    }
+}
+
+test "JSON-LD limits fail without returning a partial report" {
+    let html = ""
+    for _ in 0..257 { html.push("<script type='application/ld+json'>{}</script>") }
+    assert (try jsonld(html, "")) is .Err(JsonLdError.Limit)
+    assert (try jsonld("", " ")) is .Err(JsonLdError.Filter)
+}
+
+test "JSON-LD preserves numeric precision and rejects invalid Unicode" {
+    let item = r#"{"price":1.567890123456789012345,"sku":123456789012345678901234567890}"#
+    let report = jsonld("<script type='application/ld+json'>$item</script>", "")?
+    assert report.items[0].value.encode() == item
+    let bad = r#"<script type="application/ld+json">{"name":"\uD800"}</script>"#
+    assert jsonld(bad, "")?.issues[0].reason == "invalid_json"
+}
+
+test "JSON-LD reads a single product from a graph" {
+    let html = r#"<script type="application/ld+json">{"@graph":{"@type":"Product","sku":"FN-18"}}</script>"#
+    let report = jsonld(html, "Product")?
+    assert report.issues.is_empty() && report.items.len() == 1
+    let product = report.items[0].value
+    assert product.get("sku")?.as_str() is .Some(_)
+}

@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.7.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.8.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -16,6 +16,7 @@ Blood Spider 0.7.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 | `inspect FILE --output REPORT.html`      | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                           |
 | `worker`                                 | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes. |
 | `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                                    |
+| `refresh URL --cache FILE`               | [Check a saved representation](../refresh.md). Add `--output FILE` to save HTML even if the server returns a 304.                   |
 | `request PLAN.json`                      | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                                |
 | `browser PLAN.json`                      | [Interact with a JavaScript application](../browser.md) in Chromium                                                                 |
 | `run PLAN.json`                          | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                                          |
@@ -111,7 +112,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.7.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.8.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                               |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,6 +125,9 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--depth N`         | 2       | Crawl only. 0–32, with the seed at depth zero                                                                                          |
 | `--jobs N`          | 2       | Crawl only. 1–16 simultaneous requests on the same origin                                                                              |
 | `--limit N`         | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                                                                   |
+| `--allow-path PATH` | All     | [Queue links under a path prefix](../filters.md). Repeat to allow more prefixes.                                                       |
+| `--deny-path PATH`  | None    | Exclude this prefix even when it matches an allowed prefix.                                                                            |
+| `--drop-query KEY`  | None    | Remove a specific query key before deduplicating discovered links.                                                                     |
 | `--journal DIR`     | Off     | Use a [private directory](../journal.md) with `--stream`. Keep `--state` unset.                                                        |
 | `--keep-going`      | Off     | Record failed child requests and continue. The CLI exits with `1` for a partial crawl.                                                 |
 | `--stats FILE`      | Off     | Save [request counts and errors](../journal.md#inspect-missing-pages) as JSON.                                                         |
@@ -182,6 +186,8 @@ test "read a heading" {
 | `seed_urls(input, kind)`                                           | Read a list of starting URLs from saved content                                                                         |
 | `open_session(url, options)` and `session.next_page()`             | Pull pages with an optional HTTPS worker. Always `defer spider.CrawlSession.close(move session)`                        |
 | `open_crawl(url, options)` and `next_page(mut stream)`             | Pull pages in discovery order without an HTTPS worker                                                                   |
+| `request(req)`                                                     | [Send an in-memory HTTP request](../requests-api.md). Check `ok()`, then read `document()` or `json()`.                 |
+| `refresh(url, options)`                                            | Use [conditional requests](../refresh.md) and return the current HTML with its change status.                           |
 | `request_from_file(path)`                                          | Execute a trusted HTTP request plan and return response JSON                                                            |
 | `parse_contract(text)`                                             | Validate schema JSON and return a `Contract`                                                                            |
 | `validate_contract(contract)`                                      | Check a programmatically constructed schema                                                                             |

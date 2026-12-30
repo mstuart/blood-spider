@@ -1,0 +1,39 @@
+namespace examples
+
+test "validate a typed form without sending data" {
+    let req = spider.Request {
+        url: "https://shop.example/search",
+        method: .Post,
+        params: [spider.RequestField { name: "lang", value: "en" }],
+        headers: [spider.RequestField { name: "Accept", value: "application/json" }],
+        body: .Form([spider.RequestField { name: "query", value: "field notes" }]),
+    }
+    req.validate()?
+    req.method = .Get
+    assert (try req.validate()) is .Err(.Schema)
+}
+
+test "read request options and use both response parsers offline" {
+    let req = spider.parse_request(r#"{"url":"https://shop.example/search","method":"post","json":{"id":2}}"#)?
+    assert req.method is .Post && req.body is .Json(_)
+    let reply = spider.Response {
+        url: req.url.clone(), method: "POST", status: 200, redirects: 0,
+        headers: std.json.decode_value_bytes(r#"{"x-item":["one","two"]}"#, 4)?,
+        text: r#"{"id":2}"#,
+    }
+    assert reply.ok() && reply.header_values("X-Item")[1] == "two"
+    assert reply.json()?.get("id")?.as_u64() is .Some(2)
+    reply.text = "<h1>Field notes</h1>"
+    assert reply.document()?.css("h1::text")?[0] == "Field notes"
+    reply.status = 404
+    assert !reply.ok()
+}
+
+test "response JSON parser rejects ambiguous and invalid payloads" {
+    let reply = spider.Response { url: "https://example.test/", method: "GET", status: 404, redirects: 0,
+        headers: .Null, text: r#"{"n":1,"n":2}"# }
+    assert !reply.ok() && reply.header_values("none").is_empty()
+    assert (try reply.json()) is .Err(.Duplicate)
+    reply.text = "not JSON"
+    assert (try reply.json()) is .Err(.Json)
+}

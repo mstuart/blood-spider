@@ -1,0 +1,100 @@
+namespace spider
+
+test "refresh accepts only a single bounded quoted entity tag" {
+    for tag in [r#""""#, r#""abc""#, r#"W/"etag,2""#, r#""a\b""#] { assert refresh_tag(tag) }
+    for tag in ["", "*", "unquoted", "W/", "w/\"x\"", "\"a\",\"b\"", "\"a b\"",
+        "\"a\r\nX-Other: 1\"", "\"a\u{7f}\"", "\"你好\""] { assert !refresh_tag(tag) }
+}
+
+test "refresh validates the calendar, weekday, time and fixed width of Last-Modified" {
+    assert refresh_date("Thu, 29 Feb 2024 12:31:00 GMT")
+    for value in ["Fri, 29 Feb 2024 12:31:00 GMT", "Thu, 29 Feb 2023 12:31:00 GMT",
+        "Thu, 29 Feb 2024 24:31:00 GMT", "Thu, 29 Feb 2024 12:31:00 UTC",
+        "Thu, 29 Feb 2024 12:31:00\nGMT", "Thu, 9 Feb 2024 12:31:00 GMT"] {
+        assert !refresh_date(value)
+    }
+}
+
+test "refresh refuses malformed validators, non-storable and partial responses" {
+    for headers in [r#"{"etag":["*"]}"#, r#"{"etag":[""]}"#, r#"{"etag":["\"a\"","\"b\""]}"#,
+        r#"{"last-modified":["not-a-date"]}"#, r#"{"cache-control":["private","No-Store"]}"#,
+        r#"{"vary":["Accept, *"]}"#, r#"{"content-range":["bytes 0-3/100"]}"#] {
+        assert (try refresh_headers(headers)) is .Err(_)
+    }
+}
+
+test "refresh merges a 304 only with compatible validators" {
+    let empty = Validators { etag: "", modified: "" }
+    let weak = Validators { etag: "W/\"abc\"", modified: "Thu, 29 Feb 2024 12:31:00 GMT" }
+    let strong = Validators { etag: "\"abc\"", modified: "" }
+    let other = Validators { etag: "\"def\"", modified: "" }
+    assert (try merge_validators(empty, weak)) is .Err(_)
+    assert (try merge_validators(weak, other)) is .Err(_)
+    assert merge_validators(weak, empty)? == weak
+    let merged = merge_validators(weak, strong)?
+    assert merged.etag == strong.etag && merged.modified == weak.modified
+}
+
+test "refresh binds validators to one redirect target and a checked cache" {
+    let page = RefreshPage { seed: refresh_key("https://example.test/latest"),
+        target: refresh_key("https://example.test/new"), html: "<p>Story</p>",
+        tags: Validators { etag: "\"abc\"", modified: "" } }
+    assert refresh_transfer(page, page.seed).headers.is_empty()
+    assert refresh_transfer(page, page.target).headers[0] == "If-None-Match: \"abc\""
+    let cache = RefreshCache { version: 1, page: page.clone(), checksum: refresh_checksum(page) }
+    let data = std.json.encode(cache)
+    assert read_refresh(data, page.seed)?.html == page.html
+    assert (try read_refresh(data, page.target)) is .Err(_)
+    assert (try read_refresh(data.replace("Story", "Altered"), page.seed)) is .Err(_)
+    assert (try read_refresh("$data ", page.seed)) is .Err(_)
+    cache.page.tags.etag = "*"
+    cache.checksum = refresh_checksum(cache.page)
+    assert (try read_refresh(std.json.encode(cache), page.seed)) is .Err(_)
+}
+
+test "refresh separates script churn from reading changes" {
+    let html = "<h1>Report</h1><script>counter = 2</script>"
+    assert refresh_markdown(html, "<h1>Report</h1>") is .Some(false)
+    assert refresh_markdown(html, "<h1>Revised</h1>") is .Some(true)
+}
+
+test "refresh rejects unsafe options before making any HTTP requests" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.MemFs, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        let url = "http://example.test/news"
+        let defaults = RefreshOptions { cache: "news.json" }
+        let net = refresh_options(defaults)?
+        assert net.timeout_ms == 15000 && net.delay_ms == 250 && net.retries == 2
+        assert (try refresh("file:///news", defaults)) is .Err(.Url)
+        for opts in [
+            RefreshOptions { cache: "" }, RefreshOptions { cache: "-" },
+            RefreshOptions { cache: "news.json", output: "./news.json" },
+            RefreshOptions { cache: "news.json", output: "https://example.test/" },
+            RefreshOptions { cache: "news.json", retries: 6 },
+            RefreshOptions { cache: "news.json", timeout_ms: 0 },
+            RefreshOptions { cache: "news.json", delay_ms: 60001 },
+        ] { assert (try refresh(url, opts)) is .Err(.Options) }
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}
+
+test "refresh returns typed changes and keeps HTML out of command reports" {
+    let old = RefreshPage { seed: "seed", target: "target", html: "<p>Private</p>",
+        tags: Validators { etag: "\"token\"", modified: "" } }
+    let cached = refresh_result(old, RefreshResponse { page: old.clone(), status: 304, conditional: true })
+    assert cached.status == 304 && cached.conditional && cached.html == old.html
+    assert cached.reason == .NotModified && !cached.changed && cached.bytes == old.html.len()
+    assert cached.markdown_changed is .Some(false)
+    assert refresh_report(cached) == "{\"status\":304,\"conditional\":true,\"changed\":false,\"reason\":\"not_modified\",\"markdown_changed\":false,\"bytes\":14}\n"
+    let same = refresh_result(old, RefreshResponse { page: old.clone(), status: 200, conditional: false })
+    assert same.reason == .Identical && !same.changed
+    let next = old.clone()
+    next.html = "<p>Changed</p>"
+    let changed = refresh_result(old, RefreshResponse { page: next.clone(), status: 200, conditional: true })
+    assert changed.reason == .Content && changed.changed && changed.markdown_changed is .Some(true)
+    assert changed.html == next.html
+    old.target = ""
+    let first = refresh_result(old, RefreshResponse { page: next.clone(), status: 200, conditional: false })
+    assert first.reason == .Initial && first.changed && first.markdown_changed is .Some(true)
+    first.markdown_changed = .None
+    assert refresh_report(first).contains("\"markdown_changed\":null")
+}

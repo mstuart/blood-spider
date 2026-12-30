@@ -136,6 +136,7 @@ priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.s
 priv fn run_cli(cfg: Options) -> u8
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "refresh" { return refresh_cli(cfg)? }
     if cfg.command == "inspect" { return inspect_file(cfg)? }
     if cfg.command == "learn" || !cfg.memory.is_empty() { return memory_cli(cfg)? }
     if cfg.command == "discover" { return discover_cli(cfg)? }
@@ -251,7 +252,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     std.sys.Net, std.sys.Poll, std.sys.Random, Network } {
     let args: Vec<str> = []
     while std.sys.Env.arg(args.len()) is .Some(arg) {
-        if args.len() >= 40 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
+        if args.len() >= 144 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
         args.push(arg.clone())
     }
     if args.len() == 3 && args[0] == "mcp" && args[1] == "--origin" {
@@ -260,7 +261,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.7.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.8.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

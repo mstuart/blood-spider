@@ -1,5 +1,9 @@
 namespace spider
 
+priv fn plan_object(root: std.json.Value) -> RequestPlan fails { InputError } {
+    prepare_request(read_request(root)?)?
+}
+
 test "request plans default to bounded GET and keep writes explicit" {
     let read = plan_object(json_input(r#"{"url":"https://example.test/p?q=1","params":{"a":"b&c"}} "#)?)?
     assert read.url == "https://example.test/p?q=1&a=b%26c"
@@ -58,4 +62,43 @@ test "multipart delimiters avoid file content" {
     let item = json_input(r#"[{"name":"item","text":"BloodSpiderBoundary-0-"}]"#)?
     let parts = upload_parts(item)?
     assert upload_boundary(parts.view_of())? == "BloodSpiderBoundary-1-"
+}
+
+test "typed requests match JSON plans and preserve unescaped parameters" {
+    let req = Request {
+        url: "https://example.test/start?one=1",
+        method: .Post,
+        params: [RequestField { name: "two", value: "1+2" }],
+        headers: [RequestField { name: "X-Id", value: "42" }],
+        body: .Form([RequestField { name: "q", value: "a&b" }]),
+    }
+    let plan = prepare_request(req)?
+    assert plan.url == "https://example.test/start?one=1&two=1%2B2"
+    assert !plan.follow_redirects && plan.transfer.method == "POST"
+    assert plan.transfer.headers[0] == "x-id: 42"
+    assert plan.transfer.body == "q=a%26b"
+    assert plan.transfer.content_type == "application/x-www-form-urlencoded"
+    req.follow_redirects = .Some(true)
+    assert prepare_request(req)?.follow_redirects
+}
+
+test "typed validation rejects duplicates controls and oversized limits" {
+    let req = Request { url: "https://example.test" }
+    let _ = prepare_request(req)?
+    req.max_bytes = 2097153
+    assert (try prepare_request(req)) is .Err(.Limit)
+    req.max_bytes = PAGE_BYTES
+    req.headers = [RequestField { name: "X-Token", value: "bad\nvalue" }]
+    assert (try prepare_request(req)) is .Err(.Schema)
+    req.headers = [RequestField { name: "Foo", value: "a" }, RequestField { name: "foo", value: "b" }]
+    assert (try prepare_request(req)) is .Err(.Schema)
+    req.headers = []
+    req.params = [RequestField { name: "q", value: "a" }, RequestField { name: "q", value: "b" }]
+    assert (try prepare_request(req)) is .Err(.Duplicate)
+    req.params = []
+    req.method = .Post
+    req.body = .Text("a\0b")
+    assert (try prepare_request(req)) is .Err(.Schema)
+    req.body = .Json(std.json.decode_value_bytes(r#"{"n":1,"n":2}"#, 4)?)
+    assert (try prepare_request(req)) is .Err(.Duplicate)
 }

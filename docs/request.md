@@ -1,5 +1,7 @@
 # Send a request from a JSON file
 
+For an application that builds requests in memory, see [the Blood request and response API](requests-api.md).
+
 Use this command for a service you control. A plan can upload local files, change server data and update a local cookie file. Review plans before running them. Private network and loopback URLs are supported.
 
 Save the following as `plan.json` and replace the example URL with your endpoint.

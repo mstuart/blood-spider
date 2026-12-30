@@ -1,0 +1,213 @@
+namespace spider
+
+/// File paths and per-request limits for one conditional GET.
+/// Leave output empty to keep only the cache and the in-memory result.
+pub struct RefreshOptions {
+    pub cache: str
+    pub output: str = ""
+    pub timeout_ms: u64 = 15000
+    pub delay_ms: u64 = 250
+    pub retries: u64 = 2
+}
+
+@derive(Copy, Eq, Show)
+pub enum RefreshReason { Initial, Content, Identical, NotModified }
+
+/// The decoded page, including the saved body on a 304. A missing
+/// markdown_changed value indicates that Markdown conversion failed.
+pub struct RefreshResult {
+    pub html: str
+    pub status: u64
+    pub conditional: bool
+    pub changed: bool
+    pub markdown_changed: Option<bool>
+    pub reason: RefreshReason
+    pub bytes: u64
+}
+
+// Keep only digests of the canonical URLs. Validators belong to the last
+// representation, never to an intermediate redirect or to another seed.
+@derive(std.Json)
+priv struct RefreshPage {
+    priv seed: str
+    priv target: str
+    priv tags: Validators
+    priv html: str
+}
+
+@derive(std.Json)
+priv struct RefreshCache {
+    priv version: u64
+    priv page: RefreshPage
+    priv checksum: str
+}
+
+priv fn refresh_key(url: str) -> str {
+    std.enc.hex_32(std.crypto.sha256("$USER_AGENT\n$url"))
+}
+
+priv fn refresh_checksum(page: RefreshPage) -> str {
+    std.enc.hex_32(std.crypto.sha256(std.json.encode(page)))
+}
+
+priv fn read_refresh(data: [u8], seed: str) -> RefreshPage fails { CrawlError } {
+    let cache = std.json.decode_bytes<RefreshCache>(data) ?? fail CrawlError.State
+    if cache.version != 1 || cache.page.seed != seed || cache.page.target.len() != 64 ||
+        cache.page.html.len() > PAGE_BYTES || !valid_validators(cache.page.tags) ||
+        cache.checksum != refresh_checksum(cache.page) ||
+        !std.bytes.eq(data, std.json.encode(cache)) { fail .State }
+    let bytes: [u8] = cache.page.target
+    for b in bytes { if !std.text.is_ascii_hexdigit(b) || b > 'f' { fail .State } }
+    move cache.page
+}
+
+// Reserve lock names so that neither output can replace a sibling sentinel.
+// Atomic replacement also requires a regular file with no other hard links.
+priv fn refresh_exists(file: str, limit: u64) -> bool needs { std.sys.Fs } fails { CrawlError } {
+    let leaf = std.path.file_name_in(std.path.host_flavor(), file) ?? fail CrawlError.State
+    if leaf.starts_with(".") && std.text.ascii_lower_str(leaf).ends_with(".lock") { fail .State }
+    if !private_file(file, limit) { fail .State }
+    if !(std.sys.Fs.exists(file) ?? fail CrawlError.State) { return false }
+    let meta = std.sys.Fs.lstat(file) ?? fail CrawlError.State
+    if meta.nlink != 1 { fail .State }
+    true
+}
+
+priv fn refresh_transfer(old: RefreshPage, target: str) -> Transfer {
+    let request = Transfer {}
+    if target == old.target {
+        if !old.tags.etag.is_empty() { request.headers.push("If-None-Match: ${old.tags.etag}") }
+        if !old.tags.modified.is_empty() { request.headers.push("If-Modified-Since: ${old.tags.modified}") }
+    }
+    move request
+}
+
+priv struct RefreshResponse {
+    priv page: RefreshPage
+    priv status: u64
+    priv conditional: bool
+}
+
+priv fn refresh_get(seed: str, opts: CrawlOptions, old: RefreshPage) -> RefreshResponse
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let url = seed.clone()
+    let origin = (std.url.parse(url) ?? fail CrawlError.Url).origin()
+    let policy = site_policy(origin, opts)?
+    let delay = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
+    let hops = 0u64
+    loop {
+        if !allowed(policy, origin, url) { fail .Robots }
+        let target = refresh_key(url)
+        let request = refresh_transfer(old, target)
+        let conditional = !request.headers.is_empty()
+        let replies = perform_wave([url.clone()], opts, delay, false, .Some(move request))?
+        let reply = replies[0]
+        let status = reply.status
+        if redirect_status(status) {
+            url = redirect_to(url, reply.location, origin, hops)?
+            hops += 1
+            continue
+        }
+        if status != 200 && status != 304 { fail .Status(status) }
+        let tags = refresh_headers(reply.header_json)?
+        let html = ""
+        if status == 304 {
+            if !conditional || !reply.body.is_empty() { fail .Status(status) }
+            tags = merge_validators(old.tags, tags)?
+            html = old.html.clone()
+        } else {
+            html = decode_page(reply, url, 0, opts)?.html
+        }
+        let page = RefreshPage { seed: old.seed.clone(), target, tags, html }
+        return RefreshResponse { page, status, conditional }
+    }
+}
+
+// A second comparison lets callers skip script, style and markup churn.
+// Report an unavailable projection explicitly if conversion hits its limits.
+priv fn refresh_markdown(before: str, after: str) -> Option<bool> {
+    let first = markdown(before) ?? return .None
+    let second = markdown(after) ?? return .None
+    .Some(first != second)
+}
+
+priv fn refresh_result(old: RefreshPage, move response: RefreshResponse) -> RefreshResult {
+    let initial = old.target.is_empty()
+    let changed = initial || old.html != response.page.html
+    let markdown_changed: Option<bool> = if initial || !changed { .Some(changed) }
+        else { refresh_markdown(old.html, response.page.html) }
+    let reason: RefreshReason = if initial { .Initial } else if response.status == 304 { .NotModified }
+        else if changed { .Content } else { .Identical }
+    let bytes = response.page.html.len()
+    RefreshResult { status: response.status, conditional: response.conditional, changed,
+        markdown_changed, reason, bytes, html: move response.page.html }
+}
+
+priv fn refresh_options(cfg: RefreshOptions) -> CrawlOptions needs { std.sys.Fs } fails { CrawlError } {
+    let net = CrawlOptions { timeout_ms: cfg.timeout_ms, delay_ms: cfg.delay_ms, retries: cfg.retries }
+    if !options_valid(net) || cfg.cache.is_empty() { fail .Options }
+    for path in [cfg.cache.clone(), cfg.output.clone()] {
+        if path == "-" || path.contains("://") || path.contains("\u{0}") { fail .Options }
+    }
+    let cache = std.sys.Fs.resolve(cfg.cache) ?? fail CrawlError.State
+    if !cfg.output.is_empty() {
+        let output = std.sys.Fs.resolve(cfg.output) ?? fail CrawlError.State
+        if output == cache { fail .Options }
+    }
+    move net
+}
+
+/// Revalidate a single page against its private cache. A successful call
+/// commits the new baseline before returning the page and change flags.
+pub fn refresh(url: str, cfg: RefreshOptions) -> RefreshResult
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let net = refresh_options(cfg)?
+    let seed = start_url(url)?
+    let guard = std.sys.Fs.try_lock_path(cfg.cache) ?? fail CrawlError.State
+    defer unlock_journal(move guard)
+    if guard is .None { fail .State }
+    let key = refresh_key(seed)
+    let old = if refresh_exists(cfg.cache, SEGMENT_BYTES)? {
+        let data = journal_read(cfg.cache, SEGMENT_BYTES)?
+        read_refresh(data.view_of(), key)?
+    } else {
+        RefreshPage { seed: key, target: "", tags: Validators { etag: "", modified: "" }, html: "" }
+    }
+    if !cfg.output.is_empty() { let _ = refresh_exists(cfg.output, PAGE_BYTES)? }
+    let result = refresh_get(seed, net, old)?
+    // Commit the extraction input first. An output error must leave the
+    // previous baseline in place so the next attempt can observe the change.
+    if !cfg.output.is_empty() {
+        let _ = refresh_exists(cfg.output, PAGE_BYTES)?
+        journal_write(cfg.output, result.page.html, PAGE_BYTES)?
+    }
+    if old.target != result.page.target || old.html != result.page.html || old.tags != result.page.tags {
+        let _ = refresh_exists(cfg.cache, SEGMENT_BYTES)?
+        let checksum = refresh_checksum(result.page)
+        let cache = RefreshCache { version: 1, page: result.page.clone(), checksum }
+        journal_write(cfg.cache, std.json.encode(cache), SEGMENT_BYTES)?
+    }
+    refresh_result(old, move result)
+}
+
+// Deliberately serialize only the public summary. The body stays local.
+priv fn refresh_report(result: RefreshResult) -> str {
+    let reason = match result.reason {
+        .Initial => "initial", .Content => "content", .Identical => "identical", .NotModified => "not_modified",
+    }
+    let projected = if result.markdown_changed is .Some(value) { "$value" } else { "null" }
+    let out = "{\"status\":${result.status},\"conditional\":${result.conditional},\"changed\":${result.changed},"
+    out.push("\"reason\":\"$reason\",\"markdown_changed\":$projected,\"bytes\":${result.bytes}}\n")
+    move out
+}
+
+priv fn refresh_cli(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let opts = RefreshOptions { cache: cfg.cache.clone(), output: cfg.output.clone(),
+        timeout_ms: cfg.net.timeout_ms, delay_ms: cfg.net.delay_ms, retries: cfg.net.retries }
+    let result = try { refresh(cfg.input, opts)? } catch {
+        CrawlError.State => fail problem("refresh requires private, distinct files and a valid unlocked cache for this URL"),
+        e => fail problem("refresh failed ($e)"),
+    }
+    write_result("", refresh_report(result), 0)?
+}

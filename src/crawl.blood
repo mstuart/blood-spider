@@ -7,7 +7,8 @@ priv fn nofollow(value: str) -> bool {
     false
 }
 
-priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, paginate: bool, mut queue: Vec<Visit>, mut index: Index)
+priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, paginate: bool, mut queue: Vec<Visit>, mut index: Index,
+    filters: UrlFilters = UrlFilters {})
     fails { CrawlError } {
     let soup = try { parse_page(page.html)? } catch { ExtractError.Limit => fail CrawlError.Limit, _ => fail CrawlError.Content }
     let base = std.url.parse(page.url) ?? fail CrawlError.Url
@@ -27,10 +28,8 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
     }
     if paginate {
         if queue.len() >= QUEUE_LIMIT { return }
-        let next = pagination_target(soup, base, origin)?
-        if next.is_empty() || index.known.contains_str(next) || !allowed(policy, origin, next) { return }
-        let _ = index.known.insert(next.clone())
-        queue.push(Visit { url: move next, depth: page.depth + 1 })
+        let next = pagination_target(soup, base, origin, policy, filters)?
+        if !next.is_empty() { enqueue_link(next, page.depth + 1, origin, policy, filters, mut queue, mut index) }
         return
     }
     let css = if follow.is_empty() { "a[href], area[href]" } else { follow.clone() }
@@ -40,9 +39,7 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
         if nofollow(soup.attr(node, "rel") ?? "") { continue }
         let href = soup.attr(node, "href") ?? continue
         let url = link_to(base, href, origin) ?? continue
-        if index.known.contains_str(url) || !allowed(policy, origin, url) { continue }
-        let _ = index.known.insert(url.clone())
-        queue.push(Visit { url, depth: page.depth + 1 })
+        enqueue_link(url, page.depth + 1, origin, policy, filters, mut queue, mut index)
     }
 }
 
@@ -62,7 +59,8 @@ priv fn select_wave(mut state: Checkpoint, index: Index, origin: str, policy: Po
         if visit.depth != depth { break }
         state.cursor += 1
         if index.finished.contains_str(visit.url) { continue }
-        if !allowed(policy, origin, visit.url) {
+        if !allowed(policy, origin, visit.url) ||
+            (!visit.original.is_empty() && !allowed(policy, origin, visit.original)) {
             if depth == 0 { fail .Robots }
             continue
         }
@@ -80,8 +78,8 @@ priv fn finish_request(urls: [str], at: u64, first: Reply, depth: u64, origin: s
     let response = first.clone()
     let hops = 0u64
     while redirect_status(response.status) {
-        url = redirect_to(url, response.location, origin, hops)?
-        if !allowed(policy, origin, url) { fail .Robots }
+        let target = redirect_to(url, response.location, origin, hops)?
+        url = filter_destination(target, origin, policy, opts.filters)?
         if index.finished.contains_str(url) { return .None }
         for i in 0..urls.len() {
             if i != at && urls[i] == url { return .None }
@@ -141,7 +139,7 @@ priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: P
         index.bytes += page.html.len()
         if index.bytes > HTML_BYTES { fail .Limit }
         if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
-            discover_links(page, origin, policy, opts.follow, opts.paginate, mut state.queue, mut index)?
+            discover_links(page, origin, policy, opts.follow, opts.paginate, mut state.queue, mut index, opts.filters)?
         }
         state.pages.push(page)
     }

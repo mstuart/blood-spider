@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+The [five-library catalog comparison](catalog/) measures parsing and tree reuse separately. Every timed pass must reproduce all 200 labels.
+
 Spider 0.7 reproduced the full text and status of every Spider 0.6 run on all 1,333 pages. [Replay the reader](replay_reader.py) using the inputs from [the paired comparison](quality/) and [Readability](readability/). The executable hash will depend on your build. Use the pinned Python dependencies in `articles/requirements.txt`. Replace the sample paths with your corpus directories.
 
 ```sh

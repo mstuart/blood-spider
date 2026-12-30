@@ -6,6 +6,18 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 [Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
 
+## Check what changed
+
+Save a page you have permission to read, then repeat the command to check it again. Use a new private directory for the cache and the exported HTML.
+
+```sh
+dir=$(mktemp -d)
+spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
+spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
+```
+
+The [refresh report](docs/refresh.md) distinguishes a changed page, an identical HTTP 200 response and an HTTP 304 that reuses your saved copy. Check `markdown_changed` to see whether the Markdown also changed. To read an API or submit a form from Blood, use the [typed HTTP client](docs/requests-api.md).
+
 ## Run a crawl you can resume
 
 Use a private journal to stream results without keeping the whole site in memory. Replace the example URL with a catalog you can crawl.
@@ -14,6 +26,8 @@ Use a private journal to stream results without keeping the whole site in memory
 spider crawl https://example.org/shop --paginate --discover --depth 10 \
   --stream --journal shop-run --keep-going --stats visits.json > products.jsonl
 ```
+
+For a wider crawl, [filter links](docs/filters.md) with `--allow-path /shop/ --deny-path /shop/cart --drop-query utm_source`. Use only keys you know the site ignores when selecting content.
 
 If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
 
@@ -179,6 +193,20 @@ cd examples/client
 blood pkg lock
 blood test --engine native --frozen
 ```
+
+## Catalog extraction speed
+
+On [40 saved album reviews](benchmarks/catalog/), five libraries returned the same 200 values on every pass. Median times include five queries for artist, album, score, review URL and cover URL.
+
+| Library | Parse and query | Reuse a parsed tree |
+| --- | ---: | ---: |
+| Blood Spider 0.7.0 | 0.1857 ms | 0.0489 ms |
+| goquery 1.14.0 | 1.4406 ms | 0.2417 ms |
+| lxml 6.2.1 | 1.8577 ms | 0.9926 ms |
+| Scrapling 0.5.4 | 2.4325 ms | 1.3373 ms |
+| Cheerio 1.2.0 | 8.0762 ms | 1.3814 ms |
+
+These are warm runs on one saved page on a shared Linux host. The benchmark excludes startup and network time. See [all samples and p95](benchmarks/catalog/results.json).
 
 ## Extraction accuracy
 

@@ -28,9 +28,10 @@ priv fn page_turn(soup: bsoup.Soup, link: bsoup.Node) -> u64 {
     0
 }
 
-priv fn pagination_target(soup: bsoup.Soup, base: std.url.Url, origin: str) -> str fails { CrawlError } {
+priv fn pagination_target(soup: bsoup.Soup, base: std.url.Url, origin: str, policy: Policy, filters: UrlFilters) -> str fails { CrawlError } {
     let nodes = soup.query("a[href], link[href], area[href]") ?? fail CrawlError.Content
     let top = 0u64
+    let destination = ""
     let chosen = ""
     let conflict = false
     for node in nodes {
@@ -38,11 +39,19 @@ priv fn pagination_target(soup: bsoup.Soup, base: std.url.Url, origin: str) -> s
         if weight == 0 || weight < top { continue }
         let href = soup.attr(node, "href") ?? continue
         let url = link_to(base, href, origin) ?? continue
+        // Compare the URL we would actually request. Preserve an allowed
+        // original spelling for a fresh robots check on checkpoint replay.
+        // A blocked higher-priority link still prevents a weaker fallback.
+        let target = remove_query_keys(url, filters.drop_query.view_of())
         if weight > top {
             top = weight
-            chosen = move url
+            destination = target.clone()
+            chosen = ""
             conflict = false
-        } else if chosen != url { conflict = true }
+        } else if destination != target { conflict = true }
+        if !conflict && chosen.is_empty() && (try filter_destination(url, origin, policy, filters)) is .Ok(_) {
+            chosen = move url
+        }
     }
     if conflict { return "" }
     move chosen
@@ -76,4 +85,20 @@ test "discovery and memory CLI keep selection modes separate" {
     assert (try read_args(["learn", "a", "b"])) is .Err(_)
     assert (try read_args(["learn", "a", "--approve"])) is .Err(_)
     assert (try read_args(["extract", "page", "--baseline", "f", "--memory", "m"])) is .Err(_)
+}
+
+test "pagination compares stripped destinations without losing robots evidence" {
+    let origin = "https://example.test"
+    let filters = UrlFilters { drop_query: ["utm"] }
+    let policy = policy_for("User-agent: *\nDisallow: /two?utm=blocked")?
+    let page = Page { url: "$origin/one", html: r#"<a rel=next href="/two?utm=blocked">Next</a>
+        <a rel=next href="/two?utm=footer">Next</a><a href="/other">Next</a>"# }
+    let queue: Vec<Visit> = []
+    let index = Index {}
+    discover_links(page, origin, policy, "", true, mut queue, mut index, filters)?
+    assert queue.len() == 1
+    assert queue[0].url == "$origin/two" && queue[0].original == "$origin/two?utm=footer"
+    page.html = "<a rel=next href='/a?utm=x'>Next</a><a rel=next href='/b?utm=x'>Next</a>"
+    discover_links(page, origin, policy, "", true, mut queue, mut index, filters)?
+    assert queue.len() == 1
 }

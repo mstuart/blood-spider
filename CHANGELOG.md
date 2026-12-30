@@ -1,9 +1,8 @@
-# Blood Spider 0.7.0
+# Blood Spider 0.8.0
 
-- [Resume a large crawl](https://github.com/mstuart/blood-spider/blob/v0.7.0/docs/journal.md) with `--stream --journal DIR`. Spider saves page segments before committing a batch and replays the committed pages on resume. Write to a fresh destination to avoid duplicates. Existing `--state` files still work.
-- Add `--keep-going --stats requests.json` to finish other pages after a child request fails. Check the exit code and the report for missed requests. A failed seed still stops the run.
-- [Reuse prepared selectors](https://github.com/mstuart/blood-spider/blob/v0.7.0/docs/prepared.md) across pages, or use one parsed document to read article text, JSON-LD, Markdown and discovered records.
-- Validate cookie files before contacting the server. Use empty private files or valid Netscape cookie jars.
-- Reject oversized link trees and incomplete HTTP 206 responses. The article reader reproduced the previous output and status on 1,333 pages across three corpora.
+- [Revisit a page](https://github.com/mstuart/blood-spider/blob/v0.8.0/docs/refresh.md) with `spider refresh URL --cache FILE`. Spider checks HTTP validators, reuses the saved body on a 304 and reports whether HTML or Markdown changed. Use a new private cache for each URL and Spider version.
+- [Filter paths](https://github.com/mstuart/blood-spider/blob/v0.8.0/docs/filters.md) with `--allow-path` and `--deny-path`. Strip known tracking keys with `--drop-query` before deduplication. The crawler checks robots policy on both the original and cleaned URLs. Two next links differing only by a removed key lead to one visit.
+- [Send requests from Blood](https://github.com/mstuart/blood-spider/blob/v0.8.0/docs/requests-api.md) using `Request`, `Response` and `request`. Retrieve repeated headers or parse HTML and JSON directly. Existing request files use the same transport.
+- [Compare five libraries](https://github.com/mstuart/blood-spider/tree/v0.8.0/benchmarks/catalog) on a saved album catalog. The Spider 0.7 benchmark checked all 200 fields on every pass. The 0.8 reader also reproduced 0.6 text and status on 1,333 saved pages.
 
-Blood consumers using `CrawlSession.close` now need the `std.sys.Fs` capability as well as `std.sys.Process` to release the journal lock. Use `crawl_report` to receive buffered results when `keep_going` is enabled.
+The CLI and library target Blood 0.0.27. Install curl 8.4 or later for refresh and explicit requests.

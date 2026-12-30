@@ -14,6 +14,8 @@ priv struct Visit {
     priv error: str = ""
     priv status: u64 = 0
     priv sha256: str = ""
+    @std.Json(omit_empty)
+    priv original: str = ""
 }
 
 // Cursor separates completed from pending visits. Include the collected
@@ -28,6 +30,8 @@ priv struct Checkpoint {
     priv follow: str = ""
     priv paginate: bool = false
     priv keep_going: bool = false
+    @std.Json(omit_empty)
+    priv filters: Option<UrlFilters> = .None
     priv cursor: u64 = 0
     priv attempts: u64 = 0
     priv queue: Vec<Visit> = []
@@ -41,7 +45,7 @@ priv struct Index {
 }
 
 priv fn options_valid(opts: CrawlOptions) -> bool {
-    (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
+    valid_filters(opts.filters) && (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
         opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
         opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&
         (opts.journal.is_empty() || opts.state.is_empty()) &&
@@ -59,16 +63,18 @@ priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
         let state = std.sys.Fs.resolve(opts.state) ?? fail CrawlError.State
         if jar == state { fail .Options }
     }
-    let version = if opts.journal.is_empty() { 1u64 } else { 2u64 }
+    let filters = saved_filters(opts.filters)
+    let version = if !opts.journal.is_empty() { 2u64 } else if filters is .Some(_) { 3u64 } else { 1u64 }
     if !opts.resume {
-        return Checkpoint { version, keep_going: opts.keep_going, seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(), paginate: opts.paginate,
+        return Checkpoint { version, filters: move filters, keep_going: opts.keep_going, seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(), paginate: opts.paginate,
             queue: [Visit { url: seed.clone(), depth: 0 }] }
     }
     let bytes = if opts.journal.is_empty() {
         std.sys.Fs.read_regular_bounded_nofollow(opts.state, STATE_BYTES) ?? fail CrawlError.State
     } else { journal_read(manifest_path(opts.journal), MANIFEST_BYTES)? }
     let state = std.json.decode_bytes<Checkpoint>(bytes.view_of()) ?? fail CrawlError.State
-    if state.version != version || state.keep_going != opts.keep_going || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
+    if state.version != version || std.json.encode(state.filters) != std.json.encode(filters) ||
+        state.keep_going != opts.keep_going || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
         state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate ||
         state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT || state.queue[0].url != seed ||
         state.queue[0].depth != 0 || state.cursor > state.queue.len() || state.attempts > state.cursor ||
@@ -137,6 +143,7 @@ priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError 
         completed += 1
     }
     if attempted != state.attempts || completed != state.pages.len() { fail .State }
+    validate_filtered_queue(state, origin, state.filters.clone() ?? UrlFilters {})?
     // A redirect target may also have been queued in the same wave.
     for visit in state.queue {
         if !visit.result.is_empty() { let _ = index.known.insert(visit.result.clone()) }

@@ -6,6 +6,28 @@ const read = async (file) =>
 const f1 = (x) => x.f1.toFixed(4);
 const rate = (x) => x.pages_per_second.toFixed(1);
 
+const names = ["Blood Spider", "goquery", "lxml", "Scrapling", "Cheerio"];
+
+async function catalogTable(repo) {
+  const { summary } = await read("catalog/results");
+  const entries = names.map((name) => {
+    const cells = ["parse", "reuse"].map((mode) => {
+      const run = summary.results[`${name}/${mode}`];
+      if (run.exact !== 200 || run.checked !== 200) {
+        throw new Error(`Incomplete album catalog for ${name}`);
+      }
+      return `<td>${run.median_ms.toFixed(4)}</td>`;
+    });
+    return `<tr><th scope="row">${name}</th>${cells.join("")}</tr>`;
+  });
+  return `<section id="catalog" aria-label="Album catalog">
+<h2>Five fields from 40 reviews</h2>
+<p>All five libraries returned the same 200 values on every pass over a saved album catalog. The first column includes parsing the HTML. The second starts with a parsed document. Both include five queries for the artist, album, score and two links.</p>
+<table aria-label="Catalog median in milliseconds"><thead><tr><th>Library</th><th>Parse (ms)</th><th>Reuse (ms)</th></tr></thead><tbody>${entries.join("")}</tbody></table>
+<p>These medians cover 100 measured runs per mode on a shared Linux host. The Spider build was 0.7.0. The test excludes process startup, network and browser work. Results on this one layout cannot predict whole-crawl speed.</p>
+<p><a href="${repo}/tree/v0.8.0/benchmarks/catalog">Inspect the labels, versions, p95 and raw samples</a></p></section>`;
+}
+
 export async function qualityOverview(repo) {
   const [paired, fresh, timing] = await Promise.all([
     read("quality/results"),
@@ -55,5 +77,5 @@ export async function qualityOverview(repo) {
 <p>Each row shows the bounds of a 95% paired bootstrap interval for Spider F1 minus Trafilatura F1. An interval crossing zero leaves the ranking uncertain. Resampling cannot remove the effect of developing against the same pages.</p>
 <table aria-label="F1 differences for Spider 0.6"><thead><tr><th>Test</th><th>Lower</th><th>Upper</th></tr></thead><tbody>${intervals}</tbody></table></details>
 <p>Across six timed passes on the 181 articles, Spider processed ${rate(timing.results.article)} pages/s and Trafilatura ${rate(timing.results.trafilatura_live)}. These medians include a fresh CLI process per Spider page. Python reused its interpreter. Both read local files, and every pass reproduced the scored output.</p>
-<p><a href="${link}/readability">Check the fresh fixtures</a> · <a href="${link}/quality">Reproduce the paired tests and timing</a></p></section>`;
+<p><a href="${link}/readability">Check the fresh fixtures</a> · <a href="${link}/quality">Reproduce the paired tests and timing</a></p></section>${await catalogTable(repo)}`;
 }

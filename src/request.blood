@@ -63,17 +63,7 @@ priv fn response_headers(text: str) -> std.json.Value fails { CrawlError } {
     public_headers.finish()
 }
 
-@derive(std.Json)
-priv struct RequestResult {
-    priv url: str
-    priv method: str
-    priv status: u64
-    priv headers: std.json.Value
-    priv text: str
-    priv redirects: u64
-}
-
-priv fn run_request(plan: RequestPlan) -> RequestResult
+priv fn run_request(plan: RequestPlan) -> Response
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = plan.url.clone()
     let origin = (std.url.parse(url) ?? fail CrawlError.Url).origin()
@@ -88,7 +78,7 @@ priv fn run_request(plan: RequestPlan) -> RequestResult
         if !plan.follow_redirects || !redirect_status(reply.status) {
             let headers = response_headers(reply.header_json)?
             let text = std.bytes.to_str(reply.body.view_of()) ?? fail CrawlError.Content
-            return RequestResult { url, method: transfer.method.clone(), status: reply.status, headers, text, redirects }
+            return Response { url, method: transfer.method.clone(), status: reply.status, headers, text, redirects }
         }
         if redirects >= plan.max_redirects { fail .Redirect }
         url = redirect_to(url, reply.location, origin, redirects)?
@@ -109,13 +99,8 @@ pub fn request_from_file(path: str) -> str
     let raw = std.sys.Fs.read_regular_bounded(path, 1048576) ?? fail CrawlError.Options
     let text = std.bytes.to_str(raw.view_of()) ?? fail CrawlError.Options
     let root = json_input(text) ?? fail CrawlError.Options
-    let plan = plan_object(root) ?? fail CrawlError.Options
-    check_cookie_jar(plan.opts.cookies)?
-    if !plan.parts.is_empty() {
-        prepare_upload(mut plan.transfer, mut plan.parts)?
-        plan.parts = []
-    }
-    let result = std.json.encode(run_request(plan)?)
+    let req = read_request(root) ?? fail CrawlError.Options
+    let result = std.json.encode(request(req)?)
     result.push("\n")
     result
 }

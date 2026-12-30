@@ -1,0 +1,93 @@
+namespace spider
+
+@derive(Eq, Copy)
+pub enum RequestMethod { Get, Head, Post, Put, Patch, Delete }
+
+/// One query parameter, HTTP header or form field. Pass the unescaped value.
+pub struct RequestField {
+    pub name: str
+    pub value: str
+}
+
+pub enum RequestBody {
+    Empty
+    Text(str)
+    Json(std.json.Value)
+    Form(Vec<RequestField>)
+    Multipart(std.json.Value)
+}
+
+/// A single operator-approved request. Only GET and HEAD follow redirects by default.
+pub struct Request {
+    pub url: str
+    pub method: RequestMethod = .Get
+    pub params: Vec<RequestField> = []
+    pub headers: Vec<RequestField> = []
+    pub body: RequestBody = .Empty
+    pub cookies: str = ""
+    pub timeout_ms: u64 = 15000
+    pub delay_ms: u64 = 250
+    pub retries: u64 = 2
+    pub max_bytes: u64 = 2097152
+    pub follow_redirects: Option<bool> = .None
+    pub max_redirects: u64 = 5
+}
+
+/// Final response, including error statuses. Cookie-setting headers are omitted.
+@derive(std.Json)
+pub struct Response {
+    pub url: str
+    pub method: str
+    pub status: u64
+    pub headers: std.json.Value
+    pub text: str
+    pub redirects: u64
+}
+
+pub fn Response.ok(reply: Response) -> bool {
+    reply.status >= 200 && reply.status < 300
+}
+
+pub fn Response.document(reply: Response) -> Document fails { ExtractError } {
+    Document.parse(reply.text)?
+}
+
+pub fn Response.json(reply: Response) -> std.json.Value fails { InputError } {
+    json_input(reply.text)?
+}
+
+/// Header lookup is case insensitive and retains all values in wire order.
+pub fn Response.header_values(reply: Response, name: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let .Some(list) = reply.headers.get_view(std.text.ascii_lower_str(name)) else { return [] }
+    let .List { items } = list else { return [] }
+    for i in 0..items.len() {
+        if items.get(i).as_str() is .Some(value) { result.push(value.clone()) }
+    }
+    move result
+}
+
+/// Validate options without opening files or making network requests.
+pub fn Request.validate(req: Request) fails { InputError } {
+    let _ = prepare_request(req)?
+}
+
+/// Parse a trusted local JSON plan without performing the request.
+pub fn parse_request(text: str) -> Request fails { InputError } {
+    if text.len() > 1048576 { fail .Limit }
+    let req = read_request(json_input(text)?)?
+    req.validate()?
+    move req
+}
+
+/// Use the caller's HTTP client for robots checks and curl for the explicit request.
+pub fn request(req: Request) -> Response
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let plan = prepare_request(req) ?? fail CrawlError.Options
+    check_cookie_jar(plan.opts.cookies)?
+    if !plan.parts.is_empty() {
+        prepare_upload(mut plan.transfer, mut plan.parts)?
+        plan.parts = []
+    }
+    run_request(plan)?
+}

@@ -1,0 +1,122 @@
+namespace spider
+
+/// Rules for discovered links and redirects. The explicit seed is unchanged.
+@derive(std.Json)
+pub struct UrlFilters {
+    pub allow: Vec<str> = []
+    pub deny: Vec<str> = []
+    pub drop_query: Vec<str> = []
+}
+
+priv fn valid_prefix(prefix: str) -> bool {
+    if prefix.len() > 256 || !prefix.starts_with("/") || prefix.starts_with("//") ||
+        prefix.contains("?") || prefix.contains("#") || prefix.contains("*") || robots_key(prefix) != prefix { return false }
+    let url = "https://example.invalid$prefix"
+    (start_url(url) ?? return false) == url
+}
+
+priv fn valid_query_key(key: [u8]) -> bool {
+    if key.len() == 0 || key.len() > 64 { return false }
+    for b in key {
+        if !std.text.is_ascii_alnum(b) && b != '_' && b != '-' && b != '~' && b != '.' { return false }
+    }
+    true
+}
+
+priv fn valid_list(values: [str], query: bool) -> bool {
+    if values.len() > 16 { return false }
+    let seen = Set.new<str>()
+    for value in values {
+        if query {
+            if !valid_query_key(value) { return false }
+        } else if !valid_prefix(value) { return false }
+        if !seen.insert(value.clone()) { return false }
+    }
+    true
+}
+
+priv fn valid_filters(filters: UrlFilters) -> bool {
+    valid_list(filters.allow.view_of(), false) && valid_list(filters.deny.view_of(), false) &&
+        valid_list(filters.drop_query.view_of(), true)
+}
+
+priv fn saved_filters(filters: UrlFilters) -> Option<UrlFilters> {
+    if filters.allow.is_empty() && filters.deny.is_empty() && filters.drop_query.is_empty() { return .None }
+    .Some(filters.clone())
+}
+
+priv fn permitted_path(url: str, origin: str, filters: UrlFilters) -> bool {
+    if filters.deny.is_empty() && filters.allow.is_empty() { return true }
+    let end = std.text.find_byte_in(url, origin.len(), url.len(), '?')
+    let path = robots_key(url[origin.len()..end])
+    for prefix in filters.deny {
+        if path.starts_with(prefix) { return false }
+    }
+    for prefix in filters.allow {
+        if path.starts_with(prefix) { return true }
+    }
+    filters.allow.is_empty()
+}
+
+// URL form decoding would change plus signs, percent escapes and bare keys.
+// Keep each retained component byte for byte, including empty components.
+priv fn remove_query_keys(url: str, keys: [str]) -> str {
+    if keys.len() == 0 { return url.clone() }
+    let q = std.text.find_byte_in(url, 0, url.len(), '?')
+    if q == url.len() { return url.clone() }
+    let out = url[..q].clone()
+    let start = q + 1
+    let first = true
+    while start <= url.len() {
+        let end = std.text.find_byte_in(url, start, url.len(), '&')
+        let equals = std.text.find_byte_in(url, start, end, '=')
+        let drop = for key in keys {
+            if key == url[start..equals] { break true }
+        } else { false }
+        if !drop {
+            out.push(if first { "?" } else { "&" })
+            out.push(url[start..end])
+            first = false
+        }
+        start = end + 1
+    }
+    move out
+}
+
+priv fn filter_destination(raw: str, origin: str, policy: Policy, filters: UrlFilters) -> str fails { CrawlError } {
+    if !allowed(policy, origin, raw) { fail .Robots }
+    if !permitted_path(raw, origin, filters) { fail .Redirect }
+    let url = remove_query_keys(raw, filters.drop_query.view_of())
+    if url != raw && !allowed(policy, origin, url) { fail .Robots }
+    move url
+}
+
+priv fn enqueue_link(raw: str, depth: u64, origin: str, policy: Policy, filters: UrlFilters,
+    mut queue: Vec<Visit>, mut index: Index) {
+    if index.known.contains_str(raw) { return }
+    let url = filter_destination(raw, origin, policy, filters) ?? return
+    if !index.known.insert(url.clone()) { return }
+    let original = if url == raw { "" } else { raw.clone() }
+    queue.push(Visit { url: move url, depth, original: move original })
+}
+
+// The original link is retained only when a key was removed. On resume
+// the fresh robots policy must still permit that original URL.
+priv fn validate_filtered_queue(state: Checkpoint, origin: str, filters: UrlFilters) fails { CrawlError } {
+    for i in 0..state.queue.len() {
+        let visit = state.queue[i]
+        if i == 0 {
+            if !visit.original.is_empty() { fail .State }
+        } else {
+            if !permitted_path(visit.url, origin, filters) { fail .State }
+            let original = if visit.original.is_empty() { visit.url.clone() } else {
+                if visit.original == visit.url { fail .State }
+                checkpoint_url(visit.original, origin)?
+            }
+            if remove_query_keys(original, filters.drop_query.view_of()) != visit.url { fail .State }
+        }
+        if !visit.result.is_empty() && visit.result != visit.url &&
+            (!permitted_path(visit.result, origin, filters) ||
+            remove_query_keys(visit.result, filters.drop_query.view_of()) != visit.result) { fail .State }
+    }
+}

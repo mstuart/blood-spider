@@ -1,0 +1,54 @@
+namespace spider
+
+test "query removal keeps ordering, duplicate values, escapes, empty keys and bare fields" {
+    let keys = ["utm_source", "ref"]
+    let url = "https://example.test/path?utm_source=1&x=a+b&x=a%20b&&ref&bare&=val&x=%2f%3D&"
+    assert remove_query_keys(url, keys) == "https://example.test/path?x=a+b&x=a%20b&&bare&=val&x=%2f%3D&"
+    assert remove_query_keys("/?ref=one&ref=two&ref", keys) == "/"
+    assert remove_query_keys("/?ref&", keys) == "/?"
+    assert remove_query_keys("/?Ref=1&%72ef=2&referrer&v=?ref", keys) == "/?Ref=1&%72ef=2&referrer&v=?ref"
+}
+
+test "path filters reject invalid prefixes and use case-sensitive RFC 9309 paths" {
+    for bad in ["", "docs/", "//host/", "/one/../two", "/docs?x", "/docs#y", "/docs/*", "/a b"] {
+        assert !valid_filters(UrlFilters { allow: [bad.clone()] })
+    }
+    for key in ["", "bad key", "a&b", "a=b", "a%b", "x+y"] {
+        assert !valid_filters(UrlFilters { drop_query: [key.clone()] })
+    }
+    let filters = UrlFilters { allow: ["/docs/", "/store/"], deny: ["/docs/private"] }
+    let origin = "https://example.test"
+    assert valid_filters(filters)
+    assert permitted_path("$origin/docs/ok?x=/docs/private", origin, filters)
+    assert permitted_path("$origin/store/item", origin, filters)
+    assert !permitted_path("$origin/Docs/ok", origin, filters)
+    assert !permitted_path("$origin/docs/%70rivate", origin, filters)
+    assert !permitted_path("$origin/docs%2Fok", origin, filters)
+}
+
+test "filtered queue verifies original and normalized URLs on resume" {
+    let origin = "https://example.test"
+    let filters = UrlFilters { allow: ["/shop/"], drop_query: ["ref"] }
+    let page = Page { url: "$origin/", html: "<a href='/shop/a?ref=abc'>A</a><a href='/shop/a?ref=def'>B</a>" }
+    let queue: Vec<Visit> = [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/" }]
+    let index = Index {}
+    discover_links(page, origin, Policy {}, "", false, mut queue, mut index, filters)?
+    assert queue.len() == 2
+    assert queue[1].url == "$origin/shop/a" && queue[1].original == "$origin/shop/a?ref=abc"
+    let state = Checkpoint { version: 3, seed: "$origin/", depth: 1, renderer: "", filters: .Some(filters.clone()),
+        cursor: 1, attempts: 1, pages: [move page], queue: move queue }
+    let _ = build_index(state, origin)?
+    state.queue[1].original = "$origin/shop/b?ref=abc"
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[1].original = "$origin/shop/a?ref=abc"
+    state.queue[1].result = "$origin/denied"
+    assert (try validate_filtered_queue(state, origin, filters)) is .Err(.State)
+}
+
+test "empty filter state keeps previous checkpoint wire format" {
+    let state = Checkpoint { seed: "https://example.test/", depth: 2, renderer: "",
+        queue: [Visit { url: "https://example.test/", depth: 0 }] }
+    let text = std.json.encode(state)
+    assert !text.contains("filters") && !text.contains("original")
+    assert std.json.encode(std.json.decode<Checkpoint>(text)?) == text
+}

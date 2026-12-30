@@ -14,6 +14,7 @@ pub struct CrawlOptions {
     pub keep_going: bool = false
     pub resume: bool = false
     pub renderer: str = ""
+    pub filters: UrlFilters = UrlFilters {}
     pub follow: str = ""
     pub paginate: bool = false
     pub auto_throttle: bool = false

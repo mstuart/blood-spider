@@ -1,0 +1,10 @@
+Package {
+    name: "requests"
+    src: "src"
+    entry: "requests.main"
+    caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler]
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "spider", source: .Path { path: "../.." }, caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

@@ -44,6 +44,10 @@ jobs:
       - run: python3 scripts/pagination.py ./spider
       - run: python3 scripts/resilience.py ./spider
       - run: python3 scripts/journal.py ./spider
+      - run: python3 scripts/filters.py ./spider
+      - run: python3 scripts/refresh.py ./spider
+      - run: python3 scripts/request_api.py
+      - run: python3 -I -B benchmarks/catalog/run.py --verify
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify

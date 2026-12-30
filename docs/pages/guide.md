@@ -94,6 +94,8 @@ Use `extract --baseline` when values can legitimately change. It checks identity
 
 ## Crawl one origin
 
+[Filter links](../filters.md) before they enter the queue to skip unrelated pages and duplicate tracking URLs. For a page you revisit, [save validators](../refresh.md) to avoid downloading the same HTML twice. A Blood application can also [send a request from memory](../requests-api.md) and pass the response directly to the document reader.
+
 Replace the example URL with a site you have permission to crawl. Start with a small limit.
 
 ```sh

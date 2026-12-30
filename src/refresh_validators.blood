@@ -1,0 +1,81 @@
+namespace spider
+
+@derive(std.Json, Eq)
+priv struct Validators {
+    priv etag: str
+    priv modified: str
+}
+
+// RFC 9110 entity-tag, restricted to printable ASCII. A wildcard, a list
+// or a malformed weak tag would change the meaning of If-None-Match.
+priv fn refresh_tag(tag: str) -> bool {
+    let quote = if tag.starts_with("W/") { 2u64 } else { 0u64 }
+    if tag.len() < quote + 2 || tag.len() > 1024 || tag.byte(quote) != '"' || !tag.ends_with("\"") { return false }
+    for i in quote + 1..tag.len() - 1 {
+        let b = tag.byte(i)
+        if b < 33 || b == '"' || b > 126 { return false }
+    }
+    true
+}
+
+// Accept only IMF-fixdate, including the correct weekday. Check ASCII
+// before slicing at the byte offsets of the fixed-width fields.
+priv fn refresh_date(value: str) -> bool {
+    if value.len() != 29 { return false }
+    let bytes: [u8] = value
+    for b in bytes { if b < 32 || b > 126 { return false } }
+    if value[3..5] != ", " || value.byte(7) != ' ' || value.byte(11) != ' ' ||
+        value.byte(16) != ' ' || !value.ends_with(" GMT") { return false }
+    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    for i in 0..months.len() {
+        if months[i] != value[8..11] { continue }
+        let n = i + 1
+        let month = if n < 10 { "0$n" } else { "$n" }
+        let iso = "${value[12..16]}-$month-${value[5..7]}T${value[17..25]}Z"
+        let time = std.time.parse_rfc3339(iso) ?? return false
+        return std.time.format_rfc3339(time) == iso &&
+            std.time.weekday_short(std.time.weekday(std.time.utc(time).date)) == value[..3]
+    }
+    false
+}
+
+priv fn valid_validators(tags: Validators) -> bool {
+    (tags.etag.is_empty() || refresh_tag(tags.etag)) &&
+        (tags.modified.is_empty() || refresh_date(tags.modified))
+}
+
+priv fn refresh_headers(json: str) -> Validators fails { CrawlError } {
+    let obj = response_headers(json)?
+    let tags = Validators { etag: curl_header(obj, "etag")?, modified: curl_header(obj, "last-modified")? }
+    if !valid_validators(tags) || (obj.get_view("etag").is_some() && tags.etag.is_empty()) ||
+        (obj.get_view("last-modified").is_some() && tags.modified.is_empty()) ||
+        obj.get_view("content-range").is_some() { fail .Transport }
+    for name in ["cache-control", "vary"] {
+        let .Some(list) = obj.get_view(name) else { continue }
+        let .List { items } = list else { fail .Transport }
+        for i in 0..items.len() {
+            let field = items.get(i).as_str() ?? fail CrawlError.Transport
+            for part in field.split(",") {
+                let key = part.split("=")[0].trim()
+                if (name == "cache-control" && key.eq_ignore_ascii_case("no-store")) ||
+                    (name == "vary" && key == "*") { fail .Content }
+            }
+        }
+    }
+    move tags
+}
+
+priv fn weak_tag(tag: str) -> str {
+    if tag.starts_with("W/") { return tag[2..tag.len()].clone() }
+    tag.clone()
+}
+
+priv fn merge_validators(old: Validators, fresh: Validators) -> Validators fails { CrawlError } {
+    if old.etag.is_empty() && old.modified.is_empty() { fail .Status(304) }
+    if !old.etag.is_empty() && !fresh.etag.is_empty() && weak_tag(old.etag) != weak_tag(fresh.etag) { fail .Transport }
+    if old.etag.is_empty() && !fresh.modified.is_empty() && old.modified != fresh.modified { fail .Transport }
+    let next = old.clone()
+    if !fresh.etag.is_empty() { next.etag = fresh.etag.clone() }
+    if !fresh.modified.is_empty() { next.modified = fresh.modified.clone() }
+    move next
+}

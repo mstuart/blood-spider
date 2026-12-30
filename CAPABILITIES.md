@@ -1,9 +1,12 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.7.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.8.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Avoid a redundant download | [Conditional requests](docs/refresh.md) | Revalidate a private page cache with ETag and Last-Modified. Read change flags and use the cached body on 304. |
+| Filter before scheduling | [Link filters](docs/filters.md) | Keep or exclude path prefixes. Remove known tracking keys before deduplication. |
+| Send a typed request | [HTTP from Blood](docs/requests-api.md) | Build requests and read headers, JSON or HTML without a plan file. |
 | Continue a long crawl | [Journals](docs/journal.md) | Replay saved pages and continue queued visits. Count failed requests and return partial results in discovery order. |
 | Reuse native readers | [Prepared contracts](docs/prepared.md) | Compile selectors once and share a parsed document between readers. |
 | Find records before writing selectors | [discover](docs/discover.md) | Review table headers, structured data, cards and field evidence. Follow one unambiguous next link per page with `crawl --paginate`. |

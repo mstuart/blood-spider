@@ -29,17 +29,30 @@ priv fn safe_method(method: str) -> bool {
     method == "GET" || method == "HEAD"
 }
 
-priv fn request_fields(obj: std.json.Value) -> str fails { InputError } {
+priv fn read_request_fields(obj: std.json.Value) -> Vec<RequestField> fails { InputError } {
     let .Object { keys, values } = obj else { fail .Type }
-    let result = ""
+    let fields: Vec<RequestField> = []
     for i in 0..keys.len() {
-        let value = values.get(i).as_str_view() ?? fail InputError.Type
-        if i > 0 { result.push("&") }
-        std.url.encode_form(mut result, keys.get(i))
-        result.push("=")
-        std.url.encode_form(mut result, value)
+        let value = values.get(i).as_str() ?? fail InputError.Type
+        fields.push(RequestField { name: keys.get(i).clone(), value })
     }
-    result
+    move fields
+}
+
+priv fn request_fields(fields: [RequestField], limit: u64) -> str fails { InputError } {
+    if fields.len() > 128 { fail .Limit }
+    let seen = Set.new<str>()
+    let result = ""
+    for field in fields {
+        if field.name.len() + field.value.len() > limit { fail .Limit }
+        if !seen.insert(field.name.clone()) { fail .Duplicate }
+        if !result.is_empty() { result.push("&") }
+        std.url.encode_form(mut result, field.name)
+        result.push("=")
+        std.url.encode_form(mut result, field.value)
+        if result.len() > limit { fail .Limit }
+    }
+    move result
 }
 
 priv fn request_header_name(name: str) -> bool {
@@ -58,84 +71,104 @@ priv fn request_header_name(name: str) -> bool {
     }
 }
 
-priv fn request_headers(mut transfer: Transfer, obj: std.json.Value) fails { InputError } {
-    let .Object { keys, values } = obj else { fail .Type }
+priv fn request_headers(mut transfer: Transfer, fields: [RequestField]) fails { InputError } {
+    if fields.len() > 128 { fail .Limit }
     let seen = Set.new<str>()
     let size = 0u64
-    for i in 0..keys.len() {
-        let name = std.text.ascii_lower_str(keys.get(i))
-        let value = values.get(i).as_str_view() ?? fail InputError.Type
-        size += name.len() + value.len()
-        if !request_header_name(name) || !seen.insert(name.clone()) ||
-            value.trim().is_empty() || size > 32768 { fail .Schema }
+    for field in fields {
+        size += field.name.len() + field.value.len()
+        if size > 32768 { fail .Limit }
+        let name = std.text.ascii_lower_str(field.name)
+        let value = field.value
+        if !request_header_name(name) || !seen.insert(name.clone()) || value.trim().is_empty() { fail .Schema }
         let bytes: [u8] = value
         for b in bytes {
             if b < 32 || b == 127 { fail .Schema }
         }
-        if name == "content-type" { transfer.content_type = value.to_owned() }
+        if name == "content-type" { transfer.content_type = value.clone() }
         else { transfer.headers.push("$name: $value") }
     }
 }
 
-priv fn request_transfer(root: std.json.Value) -> Transfer fails { InputError } {
-    let method = std.text.ascii_upper_str(read_string(root, "method", "GET")?)
-    if !safe_method(method) && method != "POST" && method != "PUT" &&
-        method != "PATCH" && method != "DELETE" { fail .Schema }
-    let max_bytes = request_number(root, "max_bytes", PAGE_BYTES)?
-    if max_bytes < 1 || max_bytes > PAGE_BYTES { fail .Limit }
-    let transfer = Transfer { method, max_bytes }
-    let has_body = false
-    for key in ["json", "form", "text"] {
-        let .Some(value) = root.get_view(key) else { continue }
-        if has_body || safe_method(transfer.method) { fail .Schema }
-        has_body = true
-        if key == "json" {
-            transfer.content_type = "application/json"
-            transfer.body = value.encode()
-        } else if key == "form" {
-            transfer.content_type = "application/x-www-form-urlencoded"
-            transfer.body = request_fields(value)?
-        } else {
-            transfer.content_type = "text/plain;charset=utf-8"
-            transfer.body = value.as_str() ?? fail InputError.Type
-            if transfer.body.contains("\u{0}") { fail .Schema }
-        }
-    }
-    if transfer.body.len() > 1048576 { fail .Limit }
-    if root.get_view("headers") is .Some(obj) { request_headers(mut transfer, obj)? }
-    move transfer
-}
-
-priv fn plan_object(root: std.json.Value) -> RequestPlan fails { InputError } {
+priv fn read_request(root: std.json.Value) -> Request fails { InputError } {
     only_members(root, ["url", "params", "method", "headers", "json", "form", "text", "multipart", "cookies",
         "max_bytes", "timeout_ms", "delay_ms", "retries", "follow_redirects", "max_redirects"])?
-    let transfer = request_transfer(root)?
-    let parts: Vec<UploadPart> = []
-    if root.get_view("multipart") is .Some(list) {
-        if safe_method(transfer.method) || !transfer.content_type.is_empty() { fail .Schema }
-        parts = upload_parts(list)?
+    let method: RequestMethod = match std.text.ascii_upper_str(read_string(root, "method", "GET")?) {
+        "GET" => .Get, "HEAD" => .Head, "POST" => .Post, "PUT" => .Put,
+        "PATCH" => .Patch, "DELETE" => .Delete, _ => fail .Schema,
     }
-    let opts = CrawlOptions {
+    let req = Request {
+        url: read_string(root, "url", "")?, method,
+        max_bytes: request_number(root, "max_bytes", PAGE_BYTES)?,
         timeout_ms: request_number(root, "timeout_ms", 15000)?,
         delay_ms: request_number(root, "delay_ms", 250)?,
         retries: request_number(root, "retries", 2)?,
         cookies: read_string(root, "cookies", "")?,
+        max_redirects: request_number(root, "max_redirects", 5)?,
     }
-    let max_redirects = request_number(root, "max_redirects", 5)?
-    if !options_valid(opts) || opts.cookies.contains("\u{0}") || max_redirects > 5 { fail .Limit }
-    let follow_redirects = safe_method(transfer.method)
     if root.get_view("follow_redirects") is .Some(value) {
-        follow_redirects = value.as_bool() ?? fail InputError.Type
+        req.follow_redirects = .Some(value.as_bool() ?? fail InputError.Type)
     }
-    let url = start_url(read_string(root, "url", "")?) ?? fail InputError.Schema
-    if root.get_view("params") is .Some(value) {
-        let pairs = request_fields(value)?
-        if !pairs.is_empty() {
-            if !url.contains("?") { url.push("?") }
-            else if !url.ends_with("?") && !url.ends_with("&") { url.push("&") }
-            url.push(pairs)
-            url = start_url(url) ?? fail InputError.Schema
-        }
+    if root.get_view("params") is .Some(value) { req.params = read_request_fields(value)? }
+    if root.get_view("headers") is .Some(value) { req.headers = read_request_fields(value)? }
+    for key in ["json", "form", "text", "multipart"] {
+        let .Some(value) = root.get_view(key) else { continue }
+        if !(req.body is .Empty) { fail .Schema }
+        if key == "json" { req.body = .Json(value.to_owned()) }
+        else if key == "form" { req.body = .Form(read_request_fields(value)?) }
+        else if key == "multipart" { req.body = .Multipart(value.to_owned()) }
+        else { req.body = .Text(value.as_str() ?? fail InputError.Type) }
     }
-    RequestPlan { url, transfer, opts, parts, follow_redirects, max_redirects }
+    move req
+}
+
+priv fn prepare_request(req: Request) -> RequestPlan fails { InputError } {
+    let method = match req.method {
+        .Get => "GET", .Head => "HEAD", .Post => "POST", .Put => "PUT", .Patch => "PATCH", .Delete => "DELETE",
+    }
+    if req.max_bytes < 1 || req.max_bytes > PAGE_BYTES || req.cookies.len() > 1048576 { fail .Limit }
+    let transfer = Transfer { method, max_bytes: req.max_bytes }
+    if safe_method(transfer.method) && !(req.body is .Empty) { fail .Schema }
+    let parts: Vec<UploadPart> = []
+    match req.body {
+        .Empty => (),
+        .Json(value) => {
+            transfer.content_type = "application/json"
+            transfer.body = value.encode()
+            if transfer.body.len() > 1048576 { fail .Limit }
+            let checked = std.json.decode_value_bytes(transfer.body, 15) ?? fail InputError.Json
+            unique_keys(checked)?
+        },
+        .Form(fields) => {
+            transfer.content_type = "application/x-www-form-urlencoded"
+            transfer.body = request_fields(fields.view_of(), 1048576)?
+        },
+        .Text(value) => {
+            if value.len() > 1048576 { fail .Limit }
+            if value.contains("\u{0}") { fail .Schema }
+            transfer.content_type = "text/plain;charset=utf-8"
+            transfer.body = value.clone()
+        },
+        .Multipart(list) => {
+            if list.encode().len() > 1048576 { fail .Limit }
+            unique_keys(list)?
+            parts = upload_parts(list)?
+        },
+    }
+    request_headers(mut transfer, req.headers.view_of())?
+    if !parts.is_empty() && !transfer.content_type.is_empty() { fail .Schema }
+    let opts = CrawlOptions {
+        timeout_ms: req.timeout_ms, delay_ms: req.delay_ms, retries: req.retries, cookies: req.cookies.clone(),
+    }
+    if !options_valid(opts) || opts.cookies.contains("\u{0}") || req.max_redirects > 5 { fail .Limit }
+    let follow_redirects = req.follow_redirects ?? safe_method(transfer.method)
+    let url = start_url(req.url) ?? fail InputError.Schema
+    let pairs = request_fields(req.params.view_of(), 8192)?
+    if !pairs.is_empty() {
+        if !url.contains("?") { url.push("?") }
+        else if !url.ends_with("?") && !url.ends_with("&") { url.push("&") }
+        url.push(pairs)
+        url = start_url(url) ?? fail InputError.Schema
+    }
+    RequestPlan { url, transfer, opts, parts, follow_redirects, max_redirects: req.max_redirects }
 }

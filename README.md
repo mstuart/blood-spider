@@ -215,13 +215,13 @@ On [40 saved album reviews](benchmarks/catalog/), five libraries returned the sa
 
 | Library | Parse and query | Reuse a parsed tree |
 | --- | ---: | ---: |
-| Blood Spider 0.7.0 | 0.1857 ms | 0.0489 ms |
-| goquery 1.14.0 | 1.4406 ms | 0.2417 ms |
-| lxml 6.2.1 | 1.8577 ms | 0.9926 ms |
-| Scrapling 0.5.4 | 2.4325 ms | 1.3373 ms |
-| Cheerio 1.2.0 | 8.0762 ms | 1.3814 ms |
+| Blood Spider 0.9.0 | 0.1485 ms | 0.0508 ms |
+| goquery 1.14.0 | 0.9268 ms | 0.1851 ms |
+| lxml 6.2.1 | 1.2232 ms | 0.5774 ms |
+| Scrapling 0.5.4 | 1.6244 ms | 0.8149 ms |
+| Cheerio 1.2.0 | 4.5739 ms | 0.9059 ms |
 
-These are warm runs on one saved page on a shared Linux host. The benchmark excludes startup and network time. See [all samples and p95](benchmarks/catalog/results.json).
+These are warm runs on one saved page on a shared Linux host. The benchmark excludes startup and network time. See [all samples and p95](benchmarks/catalog/spider-0.9.0.json).
 
 ## Extraction accuracy
 
@@ -235,7 +235,7 @@ We froze Spider 0.6 before evaluating 134 new fixtures. Spider scored **0.9733 p
 | [1,018 multilingual pages](benchmarks/quality/) | 0.9331 | 0.9230 | +0.0011 to +0.0192 |
 | [181 Scrapinghub articles](benchmarks/quality/) | 0.9787 | 0.9597 | +0.0105 to +0.0288 |
 
-The last two sets informed development. On multilingual pages Spider dropped 75 more unwanted snippets than Trafilatura but missed seven more required ones. Five pages yielded no text and one reached a resource limit. On the 181 saved articles [six timed passes](benchmarks/quality/throughput.json) yielded 247 pages/s for Spider and 44 for Trafilatura. Each Spider page started a process. Python reused its interpreter.
+The last two sets informed development. On multilingual pages Spider dropped 75 more unwanted snippets than Trafilatura but missed seven more required ones. Five pages yielded no text and one reached a resource limit. Spider 0.9 reproduced the [recorded text and statuses](benchmarks/quality/replay-0.9.0.json) on all 1,333 pages. On the 181 saved articles, [six timed passes](benchmarks/quality/throughput-0.9.0.json) yielded 372.0 pages/s for Spider 0.9 and 49.6 for Trafilatura. Each Spider page started a process. Python reused its interpreter.
 
 ### Earlier comparisons for Spider 0.5
 

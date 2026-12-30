@@ -6,13 +6,13 @@ Each cell shows the median and 95th percentile in milliseconds for all five quer
 
 | Library | Parse and query | Reuse the tree |
 | --- | ---: | ---: |
-| Blood Spider 0.7.0 | 0.1857 / 0.7734 | 0.0489 / 0.1464 |
-| goquery 1.14.0 | 1.4406 / 5.6548 | 0.2417 / 2.1584 |
-| lxml 6.2.1 | 1.8577 / 4.2865 | 0.9926 / 3.7099 |
-| Scrapling 0.5.4 | 2.4325 / 7.9840 | 1.3373 / 2.7098 |
-| Cheerio 1.2.0 | 8.0762 / 38.3179 | 1.3814 / 4.5959 |
+| Blood Spider 0.9.0 | 0.1485 / 0.2123 | 0.0508 / 0.0977 |
+| goquery 1.14.0 | 0.9268 / 2.0718 | 0.1851 / 0.3298 |
+| lxml 6.2.1 | 1.2232 / 1.9767 | 0.5774 / 1.3931 |
+| Scrapling 0.5.4 | 1.6244 / 2.8234 | 0.8149 / 1.4012 |
+| Cheerio 1.2.0 | 4.5739 / 22.3246 | 0.9059 / 2.7017 |
 
-The [raw measurements](results.json) come from a shared Linux x86-64 host reporting an AMD EPYC 9V74. Other builds ran on the host during the benchmark. Scheduling and garbage collection can affect individual samples. This is one page with regular cards and short strings. Differences here say little about other layouts, network requests, browser rendering, or recovery after a site changes.
+The [raw measurements](spider-0.9.0.json) come from a shared Linux x86-64 host reporting an AMD EPYC 9V74. See the [earlier 0.7 comparison](results.json) for a separate run on the same fixture. Scheduling and garbage collection can affect individual samples. This is one page with regular cards and short strings. Differences here say little about other layouts, network requests, browser rendering, or recovery after a site changes.
 
 ## What the workers extract
 
@@ -36,12 +36,12 @@ The timers exclude process startup, file reads, JSON encoding, and output checks
 From the repository root, run the following command with Python 3.12. It uses only the standard library. It checks the recorded input identity, reference table hash, worker order, pass counts, output values, and timing summaries. It doesn't rebuild the workers or require a local copy of Metal Review.
 
 ```sh
-python3 -I -B benchmarks/catalog/run.py --verify
+python3 -I -B benchmarks/catalog/run.py --verify benchmarks/catalog/spider-0.9.0.json
 ```
 
 ## Run the comparison
 
-For the reported versions, use Spider 0.7.0, Blood 0.0.27, Clang 19, Git, Python 3.12, Go 1.27.5, and Node.js 24 on Linux. The dependency installation and Blood build can require network access. The workers read only local HTML.
+For the reported versions, use Spider 0.9.0, Blood 0.0.27, Clang 19, Git, Python 3.12, Go 1.27.5, and Node.js 24 on Linux. The dependency installation and Blood build can require network access. The workers read only local HTML.
 
 ```sh
 cd benchmarks

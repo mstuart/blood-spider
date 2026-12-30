@@ -45,7 +45,15 @@ test("the offline report separates first, revised, and archived results on a pho
     replay.summary.export_median_ms.toFixed(2),
     "0",
   ]);
-  const catalog = await benchmark("catalog/results");
+  const currentSpeed = await benchmark("quality/throughput-0.9.0");
+  await Promise.all(
+    Object.values(currentSpeed.results).map((run) =>
+      expect(page.locator("#paired")).toContainText(
+        run.pages_per_second.toFixed(1)
+      )
+    )
+  );
+  const catalog = await benchmark("catalog/spider-0.9.0");
   await expect(page.locator("#catalog tbody td")).toHaveText(
     ["Blood Spider", "goquery", "lxml", "Scrapling", "Cheerio"].flatMap(
       (name) =>

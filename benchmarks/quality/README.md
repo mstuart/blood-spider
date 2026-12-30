@@ -117,3 +117,22 @@ python3 benchmarks/articles/throughput.py --current --verify
 ```
 
 To time your own build, point `--quality` at its paired results. The second command verifies the committed timing archive offline. After one warm-up, six randomized passes alternate which reader runs first. The median time to read all 181 saved articles was 731.7 ms for Spider and 4,083.4 ms for Trafilatura. Spider starts a fresh process per file. Python imports Trafilatura once. The harness checks output digests and exit statuses on every pass. The run excludes network and browser work.
+
+## Repeat the timing with Spider 0.9
+
+Spider 0.9 reproduced the same text and status on all 1,333 pages across three corpora. On a separate [timing run](throughput-0.9.0.json), the median for the 181 articles was 486.546 ms for Spider 0.9 and 3,649.212 ms for Trafilatura 2.4. That is 372.0 and 49.6 pages/s on this shared Linux host. Machine load differed between runs. Comparing these times with the earlier 0.6 run cannot isolate a version effect.
+
+Check the [recorded replay](replay-0.9.0.json), build identities and all output digests offline.
+
+```sh
+python3 -I -B benchmarks/time_reader.py --verify
+```
+
+To time a new local build, follow the input instructions above and the [Readability guide](../readability/). Use the same interpreter for both commands. The first command checks every output and status. The timer checks the executable hash, then requires the scored text and failures on every pass.
+
+```sh
+python -I -B benchmarks/replay_reader.py --spider ./spider \
+  --articles /data/articles --snippets /data/snippets --readability /data/test-pages > replay-local.json
+python -I -B benchmarks/time_reader.py /data/articles --spider ./spider \
+  --replay replay-local.json --output timing-local.json
+```

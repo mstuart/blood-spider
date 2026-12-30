@@ -51,6 +51,8 @@ jobs:
       - run: python3 scripts/request_api.py
       - run: python3 -I -B benchmarks/catalog/run.py --verify
       - run: python3 -I -B benchmarks/replay/run.py --verify
+      - run: python3 -I -B benchmarks/catalog/run.py --verify benchmarks/catalog/spider-0.9.0.json
+      - run: python3 -I -B benchmarks/time_reader.py --verify
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify

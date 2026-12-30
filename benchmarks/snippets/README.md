@@ -1,5 +1,7 @@
 # Multilingual article extraction
 
+See the [four-reader comparison](readers/) for fresh runs of Mozilla Readability and Readeck Go Readability on these inputs.
+
 ## Release comparison
 
 We checked the final reader on the same 1,018 pages after adjusting extraction on a 388-page subset. The following table shows passage F1. The [per-page results](reviewed.json) include the development indices and both readers’ counts.

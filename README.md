@@ -168,6 +168,13 @@ On [116 previously unseen articles](benchmarks/articles/), the first reader scor
 
 On [1,018 different pages in 28 languages](benchmarks/snippets/), Spider first scored **0.9006 F1** against Trafilatura’s **0.9230**. We used 388 of those pages to improve the reader. On the remaining 630, Spider improved from **0.9018** to **0.9144** and Trafilatura scored **0.9216**. Spider kept nine fewer unwanted passages but missed 33 more required ones. This test checks specific passages to keep or exclude. The first test compares full word sequences. The scores measure different things. Check a sample from your own sources, especially pages with little continuous prose.
 
+| [Reader](benchmarks/snippets/readers/) | F1 on the 630 remaining pages | F1 on all 1,018 pages |
+| --- | ---: | ---: |
+| Trafilatura 2.4.0 (Python) | 0.9216 | 0.9230 |
+| Blood Spider 0.5.0 (Blood) | 0.9144 | 0.9167 |
+| Readeck Readability 2.1.3 (Go) | 0.8983 | 0.8971 |
+| Mozilla Readability 0.6.0 (JavaScript) | 0.8969 | 0.8955 |
+
 ### Typed fields
 
 In the [table test](benchmarks/columns.py), we changed every value, reversed three rows and tried all 24 orders of four numeric columns. Spider 0.4 returned 216 wrong values out of 288. With the same snapshot, 0.5 withheld those 216 by default. At `--recover-at 75` it returned all 288 correctly. This requires clear column labels and stable row identity. See [which tables qualify](docs/adaptive.md).

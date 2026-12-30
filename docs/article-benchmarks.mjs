@@ -35,6 +35,11 @@ function panel(data, split, id, description, pages, esc) {
 export async function articleComparison(repo, esc) {
   const load = async (name) =>
     JSON.parse(await readFile(`../benchmarks/articles/${name}.json`, "utf8"));
+  const { live } = JSON.parse(
+    await readFile("../benchmarks/snippets/results.json", "utf8")
+  );
+  const spider = live.article.scores.all;
+  const other = live.trafilatura_live.scores.all;
   const [initial, reviewed] = await Promise.all([
     load("results"),
     load("reviewed"),
@@ -52,6 +57,9 @@ export async function articleComparison(repo, esc) {
     ${panel(reviewed, "all", "all", "All 181 pages, including 65 development pages. Spider had access to the answers during development and review. This ranking cannot predict who wins on new sites.", 181, esc)}
     </div>
     <p class="score-key">* Archived output from Scrapinghub. We ran three readers locally and rescored 34 archived outputs. Small differences in F1 may come from the sample of pages.</p>
+    <h3 id="languages"><a href="#languages">Does it generalize across languages?</a></h3>
+    <p>On 1,018 different pages in 28 languages, Spider scored <strong>${spider.f1.toFixed(4)} F1</strong> and Trafilatura scored <strong>${other.f1.toFixed(4)}</strong>. Spider missed ${spider.fn} required snippets and kept ${spider.fp} unwanted ones. Trafilatura missed ${other.fn} and kept ${other.fp}. We counted every page, including ${spider.abstained} abstentions and ${spider.errors} resource-limit errors from Spider.</p>
+    <p>These pages were new to Spider. Trafilatura uses them for regression testing. This test checks selected passages, so compare its scores separately from the full articles above.</p>
     <div class="resources"><a href="${repo}/tree/main/benchmarks/articles">Scores and method</a><a href="${repo}/tree/main/benchmarks/snippets">Independent multilingual test</a><a href="articles.html">Read an article</a></div>
   </section>`;
 }

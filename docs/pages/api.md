@@ -34,11 +34,11 @@ A direct selector returns one row per match. The field is `value`. Add `--attr N
 
 ## Exit codes and output
 
-| Code | Meaning                                                                                           |
-| ---- | ------------------------------------------------------------------------------------------------- |
-| `0`  | No checks failed                                                                                  |
+| Code | Meaning                                                                                                          |
+| ---- | ---------------------------------------------------------------------------------------------------------------- |
+| `0`  | No checks failed                                                                                                 |
 | `1`  | No match, JSON-LD issue, invalid row identity, field needing review, unverified recording or snapshot difference |
-| `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure             |
+| `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure                            |
 
 Read the exit status before consuming an export. An `inspect` run that finds a field needing review writes the report and exits with `1`. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
 
@@ -157,8 +157,8 @@ test "read a heading" {
 
 | Function                                               | Use                                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `article(html)` | [Read an article](../articles.md). Check for an empty `text` field. |
-| `jsonld(html, type_name)` | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects. |
+| `article(html)`                                        | [Read an article](../articles.md). Check for an empty `text` field.                                  |
+| `jsonld(html, type_name)`                              | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects.       |
 | `run_spider(url, options, mut handler)`                | Use [lifecycle callbacks](../../examples/hooks/README.md) for page editing and early stopping        |
 | `catalog(url)`                                         | Return a JSON array of public storefront variants                                                    |
 | `Document.parse(html)`                                 | Parse once for repeated `css`, `xpath` and `query` calls                                             |

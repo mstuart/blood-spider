@@ -4,7 +4,7 @@ Package {
     caps: [.Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler]
     test_caps: [.Env]
     test_deps: [
-        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "2c6df1f18028e0e32393800d1f335b5d5a8e8e7e" }, caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "a9f4a3d340c82397e0600ea8606b072778435738" }, caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
     grants: [
         Grant { via: ["spider", "http"], source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }

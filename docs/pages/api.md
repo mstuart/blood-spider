@@ -1,0 +1,144 @@
+# Reference
+
+Blood Spider 0.1.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+
+## CLI commands
+
+`INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
+
+| Command                      | Result                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `fetch URL`                  | Decoded page HTML, with optional rendering                                                                          |
+| `extract INPUT`              | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
+| `record INPUT --schema FILE` | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
+| `replay SNAPSHOT`            | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
+| `test SNAPSHOT`              | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
+| `diff BEFORE AFTER`          | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
+| `crawl URL`                  | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
+| `mcp`                        | Serve the two offline [MCP tools](guide.md#connect-an-mcp-client) over stdio                                        |
+
+A direct selector returns one row per match. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
+
+## Exit codes and output
+
+| Code | Meaning                                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------- |
+| `0`  | No checks failed                                                                                  |
+| `1`  | No match, invalid row identity, field needing review, unverified recording or snapshot difference |
+| `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure             |
+
+Read the exit status before consuming an export. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
+
+`extract`, `replay` and `crawl` accept `--format`. JSON is the default.
+
+| Format     | Output                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| `json`     | Array of rows with `source`, `key`, `ok`, typed `data` and per-field `checks`                     |
+| `jsonl`    | One JSON object per line, emitted after processing                                                |
+| `csv`      | Quoted columns for source, key, status and fields. Formula-like cells get a protective apostrophe |
+| `markdown` | Escaped table with the same columns as CSV                                                        |
+
+A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. It supports JSON and JSONL only. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
+
+`test` and `diff` produce a JSON object with `ok` and `changes`. Changes identify a key, field, reason, and the before and after text. The reasons include `added`, `removed`, `schema`, `structure`, `presence`, `value` and the failed field's status. A schema change can produce a diff even if the values match.
+
+## Extraction contracts
+
+The [sample schema](../../examples/product.json) is a JSON object. Unknown and duplicate keys are errors.
+
+| Key      | Meaning                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `rows`   | Optional CSS selector. The whole document is one row when omitted                                                               |
+| `key`    | Required field name to use for row identity. Omit for positional keys in a single extraction. Required for multi-row recordings |
+| `fields` | Array of 1–64 field definitions. Field names must be unique                                                                     |
+
+| Field option     | Meaning                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `name`           | Output name, 1–80 bytes                                                                       |
+| `css` or `xpath` | Supply exactly one query. CSS `:scope` alone and XPath `.` select the current row             |
+| `attr`           | Read a trimmed attribute instead of cleaned text                                              |
+| `witness`        | Optional independent CSS check in the same row                                                |
+| `type`           | `text` by default. Also `integer`, `number`, `boolean` or `url`                               |
+| `required`       | Defaults to `true`. An absent optional field yields `null`. Invalid present values still fail |
+
+Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither permits thousands separators, a leading plus sign, units or exponents. Boolean values must be `true` or `false`. URL fields accept HTTP(S) without credentials and root-relative paths. Use `checks[].value` when you need original decimal precision. Use `text` for values like account codes.
+
+### XPath coverage
+
+Use tag names, `*`, child steps (`/`), descendant steps (`//`), `[@name]`, `[@name='value']`, a final one-based sibling position per step (`[2]`), and a terminal attribute (`/@href`). A path runs within the current row. A terminal attribute replaces `attr`. Functions such as `text()`, unions, parent axes and general predicate expressions are unsupported. Unsupported syntax fails validation.
+
+```sh
+./spider extract examples/original.html --xpath '//article[@data-sku]/h1'
+./spider extract examples/original.html --xpath '//article/@data-sku'
+```
+
+### Field status
+
+Only `ok` populates the corresponding data field. `absent` is acceptable for an optional field. Every other status requires attention.
+
+| Status      | Interpretation                                                       |
+| ----------- | -------------------------------------------------------------------- |
+| `candidate` | A possible replacement. Inspect the suggested CSS and value          |
+| `conflict`  | Independent observations disagree. Check `value` and `witness_value` |
+| `ambiguous` | Multiple matches or closely ranked alternatives                      |
+| `drift`     | A witness disappeared or the matched element changed structure       |
+| `missing`   | No usable match                                                      |
+| `invalid`   | The value failed its type or presence check                          |
+
+## Network and crawl options
+
+Live commands invoke curl 8.4 or later directly, using its TLS trust store and environment. The user agent is `BloodSpider/0.1.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. It requests no compressed content.
+
+| Flag              | Default | Behavior                                                                              |
+| ----------------- | ------- | ------------------------------------------------------------------------------------- |
+| `--timeout-ms N`  | 15000   | 1–120000 per request and per renderer invocation                                      |
+| `--retries N`     | 2       | 0–5 retries for transient transport failures and HTTP 408, 429, 500, 502, 503 and 504 |
+| `--delay-ms N`    | 250     | 0–60000 between request batches                                                       |
+| `--cookies FILE`  | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                 |
+| `--renderer FILE` | Off     | Run a trusted Node.js adapter after fetching or reading HTML                          |
+| `--depth N`       | 2       | Crawl only. 0–32, with the seed at depth zero                                         |
+| `--jobs N`        | 2       | Crawl only. 1–16 simultaneous requests on the same origin                             |
+| `--limit N`       | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                  |
+| `--state FILE`    | Off     | Crawl only. Save a checkpoint after each completed batch                              |
+| `--resume`        | Off     | Crawl only. Continue the specified state file                                         |
+
+Robots rules support groups, wildcards, end anchors, longest matches and `Crawl-delay`. A robots 404 or 410 allows access. A denial or unavailable policy stops the run. Retries use exponential backoff starting at 500 ms and honor `Retry-After` seconds or an HTTP date. A requested wait over 60 seconds stops the run. Non-retryable client errors, unsupported content and disallowed redirects on child pages can yield fewer pages than the attempt limit.
+
+### Limits
+
+- Each page is at most 2 MiB. Extraction permits 100,000 DOM descendants, 1,000 rows and 200,000 total descendant visits across row scopes.
+- Selectors are at most 512 bytes. XPath supports up to 32 steps. Each field value is at most 16 KiB and a key at most 512 bytes.
+- A schema is at most 128 KiB, a snapshot 16 MiB and a robots response 512 KiB.
+- The queue holds at most 1,000 distinct visits. The crawler retains up to 32 MiB of decoded HTML. Checkpoints and exports have a 64 MiB size budget each. The result writer accepts at most 100,000 rows.
+- MCP tool arguments have a 6 MiB budget. The text returned by a tool is limited to 4 MiB.
+
+## Blood library
+
+The [consumer tests](../../examples/client/client_tests.blood) import the `spider` package. Use the native engine with Blood 0.0.27. The extraction API takes strings and performs no file or network operations.
+
+```blood
+namespace examples
+
+test "read a heading" {
+    let spec = spider.parse_contract(
+        r#"{"fields":[{"name":"title","css":"h1"}]}"#
+    )?
+    let rows = spider.extract("<h1>Field Notes</h1>", spec, [])?
+    assert spider.verified(rows.view_of())
+    assert rows[0].fields[0].value == "Field Notes"
+}
+```
+
+| Function                                         | Use                                                                                                 |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `parse_contract(text)`                           | Validate schema JSON and return a `Contract`                                                        |
+| `validate_contract(contract)`                    | Check a programmatically constructed schema                                                         |
+| `select_values(html, field)`                     | Return direct matches in document order                                                             |
+| `extract(html, contract, baseline)`              | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison |
+| `verified(rows)`                                 | Require a nonempty result and only `ok` or `absent` fields                                          |
+| `export_rows(source, rows, contract, format)`    | Format records as `.Json`, `.Jsonl`, `.Csv` or `.Markdown`                                          |
+| `record(html, schema)` and `read_snapshot(text)` | Create a regression fixture or read one from JSON                                                   |
+| `compare(before, after)`                         | Return field and membership changes, matched by key                                                 |
+| `fetch(url, options)` and `crawl(url, options)`  | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                             |
+
+`fetch` and `crawl` need `std.sys.Process`, `std.sys.Clock` and `std.sys.Fs`. See [CrawlOptions](../../src/netmodel.blood) and [extraction types](../../src/model.blood) for the exact declarations.

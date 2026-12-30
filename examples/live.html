@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en" data-spider-pending="true">
+<head><meta charset="utf-8"><title>Live inventory</title></head>
+<body>
+  <h1>Checking stock</h1>
+  <script>
+    setTimeout(() => {
+      document.querySelector("h1").textContent = "In stock";
+      delete document.documentElement.dataset.spiderPending;
+    }, 50);
+  </script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Exercise a compiled spider without networking. Run python3 scripts/offline.py ./spider."""
+
+import csv
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+PRODUCT = EXAMPLES / "product.json"
+ORIGINAL = EXAMPLES / "original.html"
+BASELINE = EXAMPLES / "regression.json"
+UNCHANGED = {"ok": True, "changes": []}
+
+CATALOG = {
+    "rows": "article",
+    "key": "sku",
+    "fields": [
+        {"name": "sku", "css": ":scope", "attr": "id"},
+        {"name": "title", "css": "a"},
+        {"name": "price", "css": "b", "type": "number"},
+        {"name": "qty", "css": "i", "type": "integer"},
+        {"name": "active", "css": "em", "type": "boolean"},
+        {"name": "url", "xpath": ".//a/@href", "type": "url"},
+        {"name": "note", "css": "small", "required": False},
+    ],
+}
+A = """<article id="A"><a href="/a?x=1&amp;y=2">=Café, "青" | [x] &lt;t&gt; &amp; \\ *a_b* `OK`</a>
+       <b>29.00</b><i>4</i><em>true</em></article>"""
+B = """<article id="B"><a href="/b">Pen</a><b>3.15</b><i>0</i><em>false</em><small>新</small></article>"""
+
+
+class Offline(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.write("page.html", A + B)
+        self.write("catalog.json", CATALOG)
+
+    def write(self, path, data):
+        if not isinstance(data, str):
+            data = json.dumps(data, ensure_ascii=False)
+        (self.folder / path).write_text(data, encoding="utf-8")
+
+    def cli(self, *args, code=0, stdin=""):
+        proc = subprocess.run([self.binary, *args], cwd=self.folder, input=stdin.encode(),
+                              capture_output=True, timeout=15)
+        output = proc.stdout.decode()
+        error = proc.stderr.decode()
+        self.assertEqual(proc.returncode, code, (args, error, output[:500]))
+        if code == 2 or (code == 1 and not output):
+            self.assertTrue(error.strip(), args)
+            self.assertEqual(output, "", args)
+        else:
+            self.assertEqual(error, "", args)
+        return output
+
+    def result(self, *args, **kwargs):
+        return json.loads(self.cli(*args, **kwargs))
+
+    def test_direct_selectors(self):
+        self.write("links.html", '<a>plain</a><a href="/a">A &amp; B</a><a href="/b">二</a>')
+        args = ("extract", "links.html")
+        rows = self.result(*args, "--css", "a")
+        self.assertEqual([r["data"]["value"] for r in rows], ["plain", "A & B", "二"])
+        links = self.result(*args, "--xpath", "//a/@href")
+        self.assertEqual(links, self.result(*args, "--css", "a", "--attr", "href"))
+        self.assertEqual([r["data"]["value"] for r in links], ["/a", "/b"])
+        self.assertEqual(self.result(*args, "--css", "h1", code=1), [])
+
+    def test_exports(self):
+        args = ("extract", "page.html", "--schema", "catalog.json", "--format")
+        rows = self.result(*args, "json")
+        title = '=Café, "青" | [x] <t> & \\ *a_b* `OK`'
+        self.assertEqual([r["key"] for r in rows], ["A", "B"])
+        self.assertTrue(all(r["ok"] and r["source"] == "file" for r in rows))
+        self.assertEqual(rows[0]["data"], dict(sku="A", title=title, price=29, qty=4,
+                                              active=True, url="/a?x=1&y=2", note=None))
+        self.assertIs(rows[0]["data"]["active"], True)
+        self.assertEqual(rows[0]["checks"][-1]["status"], "absent")
+        self.assertIs(rows[1]["data"]["active"], False)
+        self.assertIs(type(rows[1]["data"]["qty"]), int)
+        self.assertEqual(rows[1]["data"]["price"], 3.15)
+        self.assertEqual(self.cli(*args, "jsonl", "--output", "rows out.jsonl"), "")
+        lines = (self.folder / "rows out.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([json.loads(line) for line in lines], rows)
+
+        raw = self.cli(*args, "csv")
+        self.assertEqual(raw.count("\r\n"), 3)
+        header, first, second = csv.reader(io.StringIO(raw), strict=True)
+        self.assertEqual(header, ["_source", "_key", "_status", *rows[0]["data"]])
+        self.assertEqual(first, ["file", "A", "ok", "A", "'" + title, "29.00", "4", "true", "/a?x=1&y=2", ""])
+        self.assertEqual(second[-4:], ["0", "false", "/b", "新"])
+
+        header, separator, first, second = self.cli(*args, "markdown").splitlines()
+        self.assertIn(" | title | price | ", header)
+        self.assertEqual(separator, "|" + " --- |" * 10)
+        self.assertIn(r'=Café, "青" \| \[x\] &lt;t&gt; &amp; \\ \*a\_b\* \`OK\`', first)
+        self.assertIn(" | 29.00 | 4 | true | /a?x=1&amp;y=2 |  |", first)
+        self.assertIn(" | false | /b | 新 |", second)
+
+    def test_invalid_types(self):
+        bad = A.replace("29.00", "29 USD").replace(">4<", ">01<").replace("true", "yes")
+        self.write("bad.html", bad.replace("/a?", "javascript:"))
+        row, = self.result("extract", "bad.html", "--schema", "catalog.json", code=1)
+        self.assertFalse(row["ok"])
+        for check in row["checks"][2:6]:
+            self.assertEqual(check["status"], "invalid")
+            self.assertIsNone(row["data"][check["name"]])
+        self.cli("record", "bad.html", "--schema", "catalog.json", code=1)
+
+    def test_schema_errors(self):
+        field = {"name": "title", "css": "a"}
+        invalid = [
+            '{"fields":', '{"fields":[],"fields":[{"name":"x","css":"a"}]}',
+            r'{"fields":[{"name":"x","css":"a","\u0063ss":"b"}]}',
+            {"fields": [field], "unexpected": True}, {"fields": []},
+            {"fields": [field, field]}, {"fields": [dict(field, type="money")]},
+            {"fields": [dict(field, xpath="//a")]}, {"fields": [dict(field, required="false")]},
+            {"fields": [dict(field, required=False)], "key": "title"},
+            {"fields": [dict(field, selector="a")]}, {"fields": [field], "key": "missing"},
+        ]
+        for data in invalid:
+            with self.subTest(schema=data):
+                self.write("bad.json", data)
+                self.cli("extract", "page.html", "--schema", "bad.json", code=2)
+
+    def test_snapshots(self):
+        args = ("record", "page.html", "--schema", "catalog.json")
+        self.assertEqual(self.cli(*args, "--output", "before.json"), "")
+        self.assertEqual(self.result("test", "before.json"), UNCHANGED)
+        self.write("page.html", B + A)
+        test = ("test", "before.json", "--against", "page.html")
+        self.assertEqual(self.result(*test), UNCHANGED)
+        self.write("page.html", B.replace("3.15", "4.05") + A)
+        expected = {"ok": False, "changes": [
+            dict(key="B", field="price", before="3.15", after="4.05", reason="value")
+        ]}
+        self.assertEqual(self.result(*test, code=1), expected)
+        self.cli(*args, "--output", "after.json")
+        self.assertEqual(self.result("diff", "before.json", "after.json", code=1), expected)
+        self.write("catalog.json", {})
+        self.write("page.html", "")
+        self.assertEqual(self.result("test", "before.json"), UNCHANGED)
+        rows = self.result("replay", "before.json")
+        self.assertEqual([(r["source"], r["data"]["price"]) for r in rows],
+                         [("snapshot", 29), ("snapshot", 3.15)])
+        self.write("other.json", {"fields": [{"name": "link", "xpath": "//article[@id='B']/a/@href"}]})
+        row, = self.result("replay", "before.json", "--schema", "other.json")
+        self.assertEqual(row["data"], {"link": "/b"})
+
+    def test_keys_and_schema_drift(self):
+        args = ("record", "page.html", "--schema", "catalog.json")
+        self.cli(*args, "--output", "before.json")
+        self.write("catalog.json", dict(CATALOG, rows="article[id]"))
+        self.cli(*args, "--output", "after.json")
+        delta = self.result("diff", "before.json", "after.json", code=1)
+        self.assertEqual([c["reason"] for c in delta["changes"]], ["schema"])
+        self.write("page.html", A + B.replace('id="B"', 'id="C"'))
+        delta = self.result("test", "before.json", "--against", "page.html", code=1)
+        self.assertCountEqual([(c["key"], c["reason"]) for c in delta["changes"]],
+                              [("B", "removed"), ("C", "added")])
+        self.cli("extract", "page.html", "--baseline", "before.json", code=1)
+        for html in (A + A, A.replace('id="A"', ""), "<p>empty</p>"):
+            self.write("page.html", html)
+            self.cli(*args, code=1)
+        self.write("page.html", A + B)
+        self.write("catalog.json", dict(CATALOG, key=""))
+        self.cli(*args, code=1)
+
+    def test_snapshot_errors(self):
+        raw = BASELINE.read_text(encoding="utf-8")
+        snap = json.loads(raw)
+        row, = snap["expected"]
+        bad_number = json.loads(raw)
+        bad_number["expected"][0]["fields"][-1]["value"] = "29 USD"
+        cases = {
+            "truncated": raw[:50],
+            "duplicate version": '{"version":1,' + raw[1:],
+            "unsupported version": dict(snap, version=999),
+            "no rows": dict(snap, expected=[]),
+            "duplicate row": dict(snap, expected=[row, row]),
+            "key mismatch": dict(snap, expected=[dict(row, key="wrong")]),
+            "missing field": dict(snap, expected=[dict(row, fields=row["fields"][:-1])]),
+            "unverified": raw.replace('"status":"ok"', '"status":"candidate"', 1),
+            "invalid number": bad_number,
+        }
+        for name, invalid in cases.items():
+            with self.subTest(snapshot=name):
+                self.write("bad.json", invalid)
+                self.cli("test", "bad.json", code=2)
+
+    def test_review(self):
+        self.assertEqual(self.result("test", BASELINE), UNCHANGED)
+        for file, status in [("changed.html", "conflict"), ("moved.html", "candidate")]:
+            html = EXAMPLES / file
+            args = ("extract", html, "--baseline", BASELINE)
+            row, = self.result(*args, code=1)
+            self.assertFalse(row["ok"])
+            self.assertIsNone(row["data"]["price"])
+            check = row["checks"][-1]
+            self.assertEqual(check["status"], status)
+            if status == "candidate":
+                self.assertEqual(check["value"], "29.00")
+                self.assertTrue(0 < check["confidence"] < 100)
+                self.assertIn("[itemprop=price]", check["detail"])
+            else:
+                self.assertEqual((check["value"], check["witness_value"]), ("49.00", "29.00"))
+            _, cells = csv.reader(io.StringIO(self.cli(*args, "--format", "csv", code=1)))
+            self.assertEqual((cells[2], cells[-1]), ("price=" + status, ""))
+            delta = self.result("test", BASELINE, "--against", html, code=1)
+            self.assertEqual([(c["field"], c["reason"]) for c in delta["changes"]], [("price", status)])
+            self.cli("record", html, "--schema", PRODUCT, "--output", "unverified.json", code=1)
+            self.assertFalse((self.folder / "unverified.json").exists())
+
+    def test_structural_review_without_witness(self):
+        spec = json.loads(PRODUCT.read_text(encoding="utf-8"))
+        del spec["fields"][-1]["witness"]
+        self.write("single.json", spec)
+        self.cli("record", ORIGINAL, "--schema", "single.json", "--output", "single.snap")
+        # The value has changed too. Evidence of identity must come from markup.
+        moved = (EXAMPLES / "moved.html").read_text(encoding="utf-8").replace("29.00", "35.00")
+        self.write("new.html", moved)
+        args = ("extract", "new.html", "--baseline", "single.snap")
+        row, = self.result(*args, code=1)
+        check = row["checks"][-1]
+        self.assertEqual((check["status"], check["value"]), ("candidate", "35.00"))
+        self.assertIsNone(row["data"]["price"])
+        self.assertIn("[itemprop=price]", check["detail"])
+        # A second equally plausible element with the old value cannot break a tie.
+        self.write("new.html", moved.replace("</div>", '<strong itemprop="price">29.00</strong></div>'))
+        row, = self.result(*args, code=1)
+        self.assertEqual(row["checks"][-1]["status"], "ambiguous")
+        self.assertIsNone(row["data"]["price"])
+
+    def test_arguments_and_limits(self):
+        self.assertIn("extract", self.cli("--help"))
+        self.assertTrue(self.cli("--version").startswith("spider "))
+        extract = ("extract", "page.html")
+        for args in [
+            (), ("unknown", "page.html"), ("fetch", "page.html"), ("mcp", "--output", "bad"),
+            ("record", "page.html"), ("diff", BASELINE), ("replay", BASELINE, "--css", "a"),
+            extract, (*extract, "--css"), (*extract, "--css", "a", "--css", "b"),
+            (*extract, "--attr", "href"), (*extract, "--css", "a", "--xpath", "//a"),
+            (*extract, "--schema", "catalog.json", "--baseline", BASELINE),
+            (*extract, "--css", "["), (*extract, "--xpath", "//a/text()"),
+            (*extract, "--xpath", "//a/@href", "--attr", "href"),
+            (*extract, "--css", "a", "--format", "xml"), (*extract, "--css", "a", "--timeout-ms", "500"),
+            (*extract, "--css", "a", "--output", "./page.html"),
+            (*extract, "--schema", "catalog.json", "--output", "catalog.json"),
+        ]:
+            with self.subTest(args=args):
+                self.cli(*args, code=2)
+        self.assertEqual((self.folder / "page.html").read_text(encoding="utf-8"), A + B)
+        for data in [b"<a>\xff</a>", b"<a>x</a>" * 1001, b"x" * (2 * 1024 * 1024 + 1)]:
+            (self.folder / "page.html").write_bytes(data)
+            self.cli(*extract, "--css", "a", code=2)
+
+    def test_mcp(self):
+        schema = json.loads(PRODUCT.read_text(encoding="utf-8"))
+        before = ORIGINAL.read_text(encoding="utf-8").replace("Field Notes", "東京 🐍")
+        extract = dict(html=before, schema=schema)
+        compare = dict(before=before, after=before.replace("29.00", "30.00"), schema=schema)
+        init = dict(protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="offline", version="1"))
+        requests = [
+            dict(id=1, method="initialize", params=init),
+            dict(method="notifications/initialized"),
+            dict(id="list", method="tools/list"),
+        ]
+
+        def call(id_, name, arguments):
+            requests.append(dict(id=id_, method="tools/call", params=dict(name=name, arguments=arguments)))
+
+        call(2, "spider_extract", extract)
+        call(3, "spider_compare", compare)
+        call(4, "spider_extract", dict(extract, file="page.html"))
+        call(5, "spider_compare", dict(compare, url="https://example.invalid/"))
+        call(6, "spider_extract", dict(extract, schema={"fields": []}))
+        call(7, "spider_compare", dict(compare, before=before.replace("29.00", "USD")))
+        call(8, "spider_unknown", {})
+        call(9, "spider_extract", dict(extract, html=(EXAMPLES / "changed.html").read_text(encoding="utf-8")))
+
+        wire = "".join(json.dumps(dict(req, jsonrpc="2.0"), ensure_ascii=False) + "\n" for req in requests)
+        replies = [json.loads(line) for line in self.cli("mcp", stdin=wire).splitlines()]
+        self.assertTrue(all(msg["jsonrpc"] == "2.0" for msg in replies))
+        self.assertEqual([msg["id"] for msg in replies], [r["id"] for r in requests if "id" in r])
+        by_id = {msg["id"]: msg for msg in replies}
+        hello = by_id[1]["result"]
+        self.assertEqual(hello["protocolVersion"], init["protocolVersion"])
+        self.assertIn("tools", hello["capabilities"])
+        tools = {tool["name"]: tool["inputSchema"] for tool in by_id["list"]["result"]["tools"]}
+        self.assertEqual(set(tools), {"spider_extract", "spider_compare"})
+        for name, args in [("spider_extract", extract), ("spider_compare", compare)]:
+            self.assertEqual(set(tools[name]["properties"]), set(args))
+            self.assertFalse(tools[name]["additionalProperties"])
+
+        def payload(id_):
+            result = by_id[id_]["result"]
+            self.assertFalse(result.get("isError"))
+            item, = result["content"]
+            self.assertEqual(item["type"], "text")
+            return json.loads(item["text"])
+
+        row, = payload(2)
+        self.assertEqual(row["data"], dict(sku="FN-01", title="東京 🐍", price=29))
+        delta = payload(3)
+        self.assertEqual(delta["changes"], [
+            dict(key="FN-01", field="price", reason="value", before="29.00", after="30.00")
+        ])
+        self.assertEqual(delta["rows"][0]["data"]["price"], 30)
+        for id_ in (4, 5, 6, 7):
+            self.assertIs(by_id[id_]["result"]["isError"], True)
+        self.assertEqual(by_id[8]["error"]["code"], -32602)
+        row, = payload(9)
+        self.assertIsNone(row["data"]["price"])
+        self.assertEqual(row["checks"][-1]["status"], "conflict")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python3 scripts/offline.py ./spider")
+    Offline.binary = Path(sys.argv.pop()).resolve(strict=True)
+    unittest.main()

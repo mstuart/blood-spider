@@ -1,0 +1,24 @@
+namespace examples
+
+test "read a heading" {
+    let spec = spider.parse_contract(
+        r#"{"fields":[{"name":"title","css":"h1"}]}"#
+    )?
+    let rows = spider.extract("<h1>Field Notes</h1>", spec, [])?
+    assert spider.verified(rows.view_of())
+    assert rows[0].fields[0].value == "Field Notes"
+}
+
+test "withhold an obsolete price" {
+    let schema = r#"{"fields":[{"name":"price","type":"number","css":".price","witness":"[itemprop=price]"}]}"#
+    let original = "<b class=price itemprop=price>29.00</b>"
+    let baseline = spider.record(original, schema)?
+    let spec = spider.parse_contract(schema)?
+    let changed = "<s class=price>49.00</s><strong itemprop=price>29.00</strong>"
+    let rows = spider.extract(changed, spec, baseline.expected.view_of())?
+    assert !spider.verified(rows.view_of())
+    let changes = spider.compare(baseline.expected.view_of(), rows.view_of())
+    assert changes.len() == 1 && changes[0].reason == "conflict"
+    let report = spider.export_rows("store", rows.view_of(), spec, .Json)?
+    assert report.contains("\"price\":null")
+}

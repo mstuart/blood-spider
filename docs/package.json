@@ -1,0 +1,26 @@
+{
+  "name": "blood-spider-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "ultracite check",
+    "format": "ultracite fix",
+    "prestart": "npm run build",
+    "start": "node serve.mjs",
+    "test": "npm run build && playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@fontsource-variable/geist": "6.0.1",
+    "@fontsource-variable/geist-mono": "6.0.1",
+    "@fontsource-variable/newsreader": "6.0.2",
+    "@playwright/test": "1.66.1",
+    "marked": "18.4.5",
+    "ultracite": "8.4.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

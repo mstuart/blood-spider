@@ -1,0 +1,96 @@
+name: Blood checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BLOOD_TOOLCHAIN: local
+      BLOOD_TEST_CC: clang
+      BLOOD_CC: clang
+      BLOOD_NO_VERDICT_CACHE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Blood 0.0.27
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --output blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
+          echo "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  blood.tar.gz" | sha256sum --check
+          mkdir toolchain
+          tar xzf blood.tar.gz -C toolchain
+          echo "$PWD/toolchain" >> "$GITHUB_PATH"
+      - run: blood --version
+      - run: curl --version
+      - run: blood pkg fetch
+      - run: blood check --frozen
+      - run: blood lint
+      - run: blood test --engine native --frozen
+      - run: git diff --exit-code -- package.lock
+      - run: blood test --engine native --guard --frozen
+      - run: blood test --engine native --asan --frozen
+      - run: blood test --engine native --ubsan --frozen
+      - run: blood test --engine native --release --frozen
+      - run: blood build --release --frozen -o spider
+      - run: python3 scripts/offline.py ./spider
+      - run: python3 scripts/network.py ./spider
+      - run: ./spider test examples/regression.json
+      - name: Test the documented public dependencies
+        working-directory: examples/client
+        run: |
+          blood pkg lock
+          blood check --frozen
+          blood test --engine native --frozen --offline
+  renderer:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      BLOOD_TOOLCHAIN: local
+      BLOOD_CC: clang
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Blood 0.0.27
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --output blood.tar.gz https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz
+          echo "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  blood.tar.gz" | sha256sum --check
+          mkdir toolchain
+          tar xzf blood.tar.gz -C toolchain
+          echo "$PWD/toolchain" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: renderer/package-lock.json
+      - run: blood pkg fetch
+      - run: blood build --frozen -o spider
+      - run: npm ci --prefix renderer --ignore-scripts
+      - run: renderer/node_modules/.bin/playwright-core install --with-deps chromium
+      - name: Check inline rendering and offline isolation with the Chromium sandbox enabled
+        run: |
+          export CHROMIUM_PATH="$(node --input-type=module -e 'import { chromium } from "./renderer/node_modules/playwright-core/index.mjs"; console.log(chromium.executablePath())')"
+          python3 scripts/render.py ./spider
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npx playwright install --with-deps chromium
+      - run: npm test

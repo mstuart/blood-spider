@@ -1,0 +1,9 @@
+{
+  "rows": "article",
+  "key": "sku",
+  "fields": [
+    { "name": "sku", "css": ":scope", "attr": "data-sku" },
+    { "name": "title", "css": "h1" },
+    { "name": "price", "css": ".price", "witness": "[itemprop=price]", "type": "number" }
+  ]
+}

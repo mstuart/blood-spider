@@ -1,0 +1,282 @@
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { marked } from "marked";
+import { home } from "./index.mjs";
+import { notebook } from "./notebook.mjs";
+
+const read = (path) => readFile(path, "utf8");
+await mkdir("dist", { recursive: true });
+await cp("public", "dist", { recursive: true });
+await Promise.all(
+  ["geist", "geist-mono", "newsreader"].map(async (font) => {
+    const root = `node_modules/@fontsource-variable/${font}`;
+    const variant = font === "newsreader" ? "standard-italic" : "wght-normal";
+    await cp(
+      `${root}/files/${font}-latin-${variant}.woff2`,
+      `dist/${font}.woff2`
+    );
+    await cp(`${root}/LICENSE`, `dist/${font}-license.txt`);
+  })
+);
+await cp("../LICENSE", "dist/license.txt");
+await writeFile("dist/notebook.svg", notebook);
+const paths = {
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  warn: "M10 4a2.3 2.3 0 0 1 4 0l8 14a2 2 0 0 1-2 3H4a2 2 0 0 1-2-3ZM12 9v4m0 3v.5",
+  move: "M6 17V8h13m-4-4 4 4-4 4M3 17h6v5H3Z",
+  check: "M3 12l6 6L21 5",
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  up: "M5 19 19 5M5 5h14v14",
+  github:
+    "M9 22v-3c-3.5 1-3.5-1.5-5-2m11 5v-4a2.9 2.9 0 0 0-.85-2.25C17 15.4 20 14.3 20 9.5a4.9 4.9 0 0 0-1.25-3.4 4.6 4.6 0 0 0-.15-3.35s-1-.35-3.6 1.2a12 12 0 0 0-6 0C6.4 2.4 5.4 2.75 5.4 2.75A4.6 4.6 0 0 0 5.25 6.1 4.9 4.9 0 0 0 4 9.5c0 4.8 3 5.9 5.85 6.25A2.9 2.9 0 0 0 9 18v1",
+
+  moon: "M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M20 4l-1.5 1.5m-13 13L4 20",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6",
+
+  clipboard: "M8 8h12v13H8zM4 16H3V3h12v1",
+  close: "M5 5l14 14m0-14L5 19",
+  menu: "M3 6h18M3 12h18M3 18h18",
+  code: "m8 7-5 5 5 5m8-10 5 5-5 5m-2-14-4 18",
+};
+const icon = (key) =>
+  `<svg class="icon ${key}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+const repo = "https://github.com/mstuart/blood-spider";
+const pages = [
+  {
+    id: "index",
+    title: "Overview",
+    description:
+      "Extract typed fields from HTML and detect selector drift with Blood Spider.",
+  },
+  {
+    id: "start",
+    title: "Get started",
+    description: "Build the CLI and extract your first fields from HTML.",
+  },
+  {
+    id: "guide",
+    title: "Guide",
+    description: "Record a baseline, check for drift, and resume a crawl.",
+  },
+  {
+    id: "api",
+    title: "Reference",
+    description: "Look up commands, schema fields, and the Blood API.",
+  },
+];
+const esc = (s) =>
+  s
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const token =
+  /(?<token>\/\/[^\n]*|"(?:\\.|[^"\\])*"|\b(?:namespace|let|test|provide|assert|pub|fn|needs|fails|return|move|mut|if|else|true|false)\b|\b\d+(?:u\d+)?\b|\b[A-Za-z_]\w*(?=\()|\b(?:spider|bsoup|http|match|for|in|std)\b)/gu;
+const number = /^\d/u;
+const keyword =
+  /^(?:test|let|assert|namespace|provide|pub|fn|needs|fails|return|move|mut|if|else|true|false)$/u;
+function color(value) {
+  if (value.startsWith('"')) {
+    return "string";
+  }
+  if (value.startsWith("//")) {
+    return "comment";
+  }
+  if (number.test(value)) {
+    return "num";
+  }
+  if (keyword.test(value)) {
+    return "keyword";
+  }
+  return "fn";
+}
+function highlight(s) {
+  return s
+    .split(token)
+    .map((v, i) =>
+      i % 2 ? `<span class="${color(v)}">${esc(v)}</span>` : esc(v)
+    )
+    .join("");
+}
+function htmlSource(source) {
+  return source
+    .split(/(?<markup>"[^"]*"|<\/?[a-z0-9]+|>)/gu)
+    .map((v, i) =>
+      i % 2
+        ? `<span class="${v.startsWith('"') ? "string" : "fn"}">${esc(v)}</span>`
+        : esc(v)
+    )
+    .join("");
+}
+const shellToken =
+  /(?<token>^(?:\.\/spider|spider|blood|git|npm|cd|curl|node)\b|(?<=\s)--?[a-z0-9-]+|"[^"\n]*"|'[^'\n]*'|#[^\n]*)/gmu;
+function shellSource(source) {
+  return source
+    .split(shellToken)
+    .map((v, i) => {
+      if (i % 2 === 0) {
+        return esc(v);
+      }
+      if (v.startsWith("#")) {
+        return `<span class="comment">${esc(v)}</span>`;
+      }
+      if (v.startsWith("-")) {
+        return `<span class="fn option">${esc(v)}</span>`;
+      }
+      const style = v.startsWith('"') || v.startsWith("'") ? "string" : "num";
+      return `<span class="${style}">${esc(v)}</span>`;
+    })
+    .join("");
+}
+function formatted(source, lang) {
+  if (lang === "sh" || lang === "bash" || lang === "shell") {
+    return shellSource(source);
+  }
+  if (lang === "html") {
+    return htmlSource(source);
+  }
+  return lang === "blood" || lang === "json" ? highlight(source) : esc(source);
+}
+const block = (source, lang = "text", label = lang) =>
+  `<div class="snippet"><div class="bar"><span>${esc(label)}</span><button type="button" class="copy" aria-label="Copy code">${icon("clipboard")}<span>Copy</span></button></div><pre tabindex="0"><code>${formatted(source.trimEnd(), lang)}</code></pre></div>`;
+const pageLinks = (page) =>
+  pages
+    .map(
+      (p) =>
+        `<a href="${p.id}.html" ${p === page ? 'aria-current="page"' : ""}>${p.title}</a>`
+    )
+    .join("");
+const search = [];
+const outerHyphens = /^-|-$/gu;
+const pagePath = /^(?:\.\/)?(?<name>start|guide|api)\.md(?<fragment>#.*)?$/u;
+const relativePath = /^(?:\.\.\/){2}(?<path>.+)$/u;
+function docPage(source) {
+  const headings = [];
+  const ids = new Set(["main", "site-nav", "find", "theme", "menu", "results"]);
+  const renderer = new marked.Renderer();
+  renderer.link = function (link) {
+    const href = link.href
+      .replace(pagePath, "$<name>.html$<fragment>")
+      .replace(relativePath, `${repo}/blob/main/$<path>`);
+    return marked.Renderer.prototype.link.call(this, { ...link, href });
+  };
+  renderer.code = ({ text, lang }) => block(text, lang);
+  renderer.heading = ({ depth, text, tokens }) => {
+    const title = renderer.parser.parseInline(tokens);
+    if (depth === 1) {
+      return `<h1>${title}</h1>`;
+    }
+    const slug = text
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9]+/gu, "-")
+      .replace(outerHyphens, "");
+    let id = slug;
+    let count = 0;
+    while (ids.has(id)) {
+      count += 1;
+      id = `${slug}-${count}`;
+    }
+    ids.add(id);
+    if (depth === 2) {
+      headings.push({ id, title });
+    }
+    return `<h${depth} id="${id}"><a href="#${id}">${title}</a></h${depth}>`;
+  };
+  renderer.table = ({ header, rows }) => {
+    const inline = ({ tokens }) => renderer.parser.parseInline(tokens);
+    const labels = header.map(inline);
+    const titles = labels
+      .map((label) => `<th scope="col">${label}</th>`)
+      .join("");
+    const values = rows.map((row) => {
+      const cells = row
+        .map(
+          (cell, index) =>
+            `<td><span aria-hidden="true" class="field-name">${labels[index]}</span>${inline(cell)}</td>`
+        )
+        .join("");
+      return `<tr>${cells}</tr>`;
+    });
+    return `<div class="matrix"><table><thead><tr>${titles}</tr></thead><tbody>${values.join("")}</tbody></table></div>`;
+  };
+  const html = marked.parse(source, { renderer });
+  const toc = headings
+    .map(({ id, title }) => `<a href="#${id}">${title}</a>`)
+    .join("");
+  return `<div class="docs"><article><div class="eyebrow"><span class="slashes"></span> Blood Spider <i>/</i> v0.1.0</div><details class="jump"><summary>On this page</summary>${toc}</details>${html}</article>
+ <aside><div class="eyebrow">On this page</div>${toc}</aside></div>`;
+}
+const markup = await Promise.all(
+  pages.map(async (p) => {
+    const content =
+      p.id === "index"
+        ? await home(icon, block, pages)
+        : docPage(await read(`pages/${p.id}.md`));
+    return [p, content];
+  })
+);
+const sections =
+  /<h2 id="(?<id>[^"]+)">(?<title>.+?)<\/h2>(?<body>[\s\S]*?)(?=<h2 |<\/article>)/gu;
+const plain = (html) =>
+  html
+    .replaceAll(/<[^>]+>/gu, " ")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+for (const [p, content] of markup) {
+  search.push({
+    title: p.title,
+    href: `${p.id}.html`,
+    text: `${p.description} ${plain(content.split("</details>").at(-1).split("<h2", 1)[0])}`,
+    area: "Blood Spider",
+  });
+  for (const {
+    groups: { id, title, body },
+  } of content.matchAll(sections)) {
+    search.push({
+      title: plain(title),
+      href: `${p.id}.html#${id}`,
+      text: plain(body),
+      area: p.title,
+    });
+  }
+}
+search.push({
+  title: "Check the price",
+  area: "Offline example",
+  href: "index.html#example",
+  text: "witness selector conflict record price drift",
+});
+await writeFile(
+  "dist/index-data.js",
+  `window.docIndex = ${JSON.stringify(search)};`
+);
+await Promise.all(
+  markup.map(([page, content]) => {
+    const title =
+      page.id === "index"
+        ? "Blood Spider | Typed web scraping for Blood"
+        : `${page.title} | Blood Spider`;
+    return writeFile(
+      `dist/${page.id}.html`,
+      `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><meta name="description" content="${page.description}"><link rel="icon" href="logo.svg">
+<link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
+<script src="theme.js"></script><script defer src="index-data.js"></script><script defer src="app.js"></script>${page.id === "index" ? '<script defer src="demo.js"></script>' : ""}</head>
+<body><a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.1.0</span></a>
+<nav id="site-nav">${pageLinks(page)}<a class="github-mobile" href="${repo}">GitHub ${icon("up")}</a></nav>
+<div class="utils"><button aria-label="Search docs" id="find" type="button">${icon("search")} <span>Search docs</span> <kbd>/</kbd></button><button class="tool" aria-label="Switch theme" id="theme" type="button">${icon("moon")}${icon("sun")}</button><a href="${repo}" class="tool github-link" aria-label="GitHub repository">${icon("github")}</a><button class="tool" id="menu" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">${icon("menu")}</button></div></div></header>
+<main class="wrap" id="main">${content}</main>
+<footer class="wrap"><a class="brand" href="index.html"><img width="22" height="22" src="logo.svg" alt="">Blood Spider</a><div><a href="${repo}">GitHub ${icon("up")}</a> <i>/</i> <a href="license.txt">MIT license</a> <i>/</i> <a href="https://blood-lang.org/">Blood language </a></div></footer>
+<dialog aria-label="Search documentation"><div class="searchbox">${icon("search")}<input autofocus type="search" placeholder="Search documentation" aria-label="Search documentation"><button type="button" class="tool" aria-label="Close search">${icon("close")}</button></div><div id="results"></div></dialog>
+</body></html>`
+    );
+  })
+);
+
+await import("./distribute.mjs");

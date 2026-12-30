@@ -19,6 +19,8 @@ These offline tests run `extract --baseline … --recover-at 75`. They score the
 
 Each catalog run checks 16 pages with three products and three fields each. The same fixtures run twice, with and without witnesses. The first 0.3 prototype accepted all nine obsolete values when only their labels changed. These cases informed the new [label and marker checks](../docs/adaptive.md). The price and catalog suites now serve as regression tests.
 
+See the [per-page schedule comparison with Scrapling](real_spider/schedules.md) for all 16 results. With adaptive CSS, Scrapling returned six correct and six wrong times and left four empty. All six wrong times came from direct selector hits.
+
 The event schedules were held out from development. All 16 pages contain a valid talk start time. This test uses an attribute selector without a witness. Spider 0.3 withheld all three previously wrong exports, plus two previously correct results. If missing results are expensive, record stable identifiers and measure coverage on your own representative fixtures. These are small synthetic tests. They cannot establish an error rate on other sites.
 
 To reproduce the comparison, extract the [0.2.0 binary](https://github.com/mstuart/blood-spider/releases/tag/v0.2.0) separately as `./spider-0.2.0` and run these commands from the project root with Python 3.10 or newer.

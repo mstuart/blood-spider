@@ -211,7 +211,7 @@ python3 scripts/webmcp.py ./spider
 
 The [HTTPS tests](pool/README.md) also cover certificate verification and connection reuse. The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
 
-The optional [MCP bridge tests](docs/webmcp.md#give-an-agent-one-browser-plan) require Node.js 24, Chromium and the locked dependencies in `bridge/` and `renderer/`. For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
+The optional [MCP bridge tests](docs/webmcp.md#give-an-agent-one-browser-plan) require Node.js 24, Chromium and the locked dependencies in `bridge/` and `renderer/`. For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts` and `npm run check`. Set `CHROMIUM_PATH` to an installed Chrome or Chromium executable, or run `npx playwright install chromium`. Then run `npm test`. Run `npm start` to read the site locally.
 
 ## License
 

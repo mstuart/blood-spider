@@ -121,5 +121,8 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - name: Run the site and inspector tests with the runner's Chrome
+        run: |
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          "$CHROMIUM_PATH" --version
+          npm test

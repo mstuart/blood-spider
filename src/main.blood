@@ -98,8 +98,21 @@ priv fn emit_rows(mut writer: Writer, source: str, html: str, spec: Contract, pr
     }
 }
 
-priv fn emit_values(mut writer: Writer, page: Page, spec: Contract) fails { Problem } {
-    let values = try { select_values(page.html, spec.fields[0])? } catch { e => fail problem("selection failed ($e)") }
+priv enum CliSelection { Pages, Direct(PreparedField), Rows(PreparedContract) }
+
+priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fails { Problem } {
+    if !cfg.schema.is_empty() {
+        let json = read_file(cfg.schema, 131072)?
+        let plan = try { parse_prepared(json)? } catch { e => fail problem("invalid schema ($e)") }
+        return .Rows(move plan)
+    }
+    if cfg.direct.css.is_empty() && cfg.direct.xpath.is_empty() { return .Pages }
+    let field = prepare_field(cfg.direct) ?? fail problem("invalid CSS, XPath or attribute")
+    .Direct(move field)
+}
+
+priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField) fails { Problem } {
+    let values = try { prepared.select_values(page.html)? } catch { e => fail problem("selection failed ($e)") }
     for i in 0..values.len() {
         let field = Finding { name: "value", value: values[i].clone() }
         let row = Row { key: "$i", fields: [move field] }
@@ -188,33 +201,40 @@ priv fn run_cli(cfg: Options) -> u8
             }
         }
     } else {
-        let direct = !cfg.direct.css.is_empty() || !cfg.direct.xpath.is_empty()
-        let spec = if cfg.schema.is_empty() { Contract { fields: [cfg.direct.clone()] } }
-            else { read_spec(read_file(cfg.schema, 131072)?)? }
-        if direct && (try validate_contract(spec)) is .Err(_) { fail problem("invalid CSS, XPath or attribute") }
+        let selection = prepare_selection(cfg)?
+        let spec = if selection is .Rows(plan) { plan.contract() } else { Contract { fields: [cfg.direct.clone()] } }
         let pages: Vec<Page> = []
-        if cfg.command == "crawl" && !direct && cfg.schema.is_empty() && cfg.format == .Markdown {
+        if cfg.command == "crawl" && selection is .Pages && cfg.format == .Markdown {
             return crawl_markdown(cfg)?
         }
-        if cfg.stream { return stream_pages(cfg, spec, direct)? }
+        if cfg.stream { return stream_pages(cfg, spec, selection)? }
         if cfg.command == "crawl" {
-            pages = try { crawl(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
-            if !direct && cfg.schema.is_empty() { return plain_pages(cfg, pages.view_of())? }
+            let report = try { crawl_report(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+            let partial = report_crawl(cfg, report.stats)?
+            pages = move report.pages
+            if selection is .Pages {
+                let code = plain_pages(cfg, pages.view_of())?
+                return if partial { 1 } else { code }
+            }
+            if partial { writer.issues += 1 }
         } else { pages.push(one_page(cfg)?) }
         for page in pages {
-            if direct { emit_values(mut writer, page, spec)? }
-            else if cfg.command == "crawl" {
+            if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
+            else if selection is .Rows(plan) {
                 // Index pages often have no product rows. Skip those pages only.
                 // A matching row with a failed contract must still fail the run.
-                let rows = try { extract(page.html, spec, [])? } catch {
-                    ExtractError.Rows => continue,
+                let rows = try { plan.extract(page.html, [])? } catch {
+                    ExtractError.Rows => {
+                        if cfg.command == "crawl" { continue }
+                        fail Problem { message: "no rows matched", code: 1 }
+                    },
                     ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
                     e => fail problem("cannot extract fields ($e)"),
                 }
                 for row in rows {
                     append_row(mut writer, page.url, row, spec) ?? fail problem("result too large")
                 }
-            } else { emit_rows(mut writer, page.url, page.html, spec, [])? }
+            }
         }
     }
     finish_table(mut writer)
@@ -240,7 +260,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.6.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.7.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

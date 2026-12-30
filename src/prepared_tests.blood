@@ -1,0 +1,86 @@
+namespace spider
+
+priv const PLAN_JSON: str = r#"{"rows":"article","key":"sku","fields":[{"name":"name","xpath":".//a"},{"name":"sku","css":"::attr(data-sku)"},{"name":"price","css":"b","witness":"[itemprop=price]","type":"number"}]}"#
+
+test "prepared contracts own selectors and field definitions across pages, failures and caller changes" {
+    let spec = parse_contract(PLAN_JSON)?
+    let plan = prepare(spec)?
+    let parsed = parse_prepared(PLAN_JSON)?
+    let first = "<article data-sku=A><a>Red</a><b itemprop=price>4</b></article>"
+    let second = "<article data-sku=B><a>Blue</a><b itemprop=price>8</b></article>"
+    let saved = extract("$first$second", spec, [])?
+    let html = "$second$first"
+    let expected = recover(html, spec, saved.view_of(), 75)?
+    let doc = Document.parse(html)?
+    assert expected[0].key == "B" && expected[1].key == "A" && verified(expected.view_of())
+    spec.fields[0].xpath = ".//b"
+    spec.fields[1].name = "different"
+    let copy = plan.contract()
+    copy.fields[2].kind = "boolean"
+    assert copy != plan.contract() && plan.contract() == parsed.contract()
+    assert plan.extract("$first$second", [])? == saved
+    assert (try plan.extract("", [])) is .Err(ExtractError.Rows)
+    assert (try parsed.extract("$first$first", [])) is .Err(ExtractError.Key)
+    assert (try plan.recover(first, saved.view_of(), 75)) is .Err(ExtractError.Key)
+    assert (try doc.recover(plan, saved.view_of(), 74)) is .Err(ExtractError.Contract)
+    assert (try doc.recover(plan, [], 75)) is .Err(ExtractError.Contract)
+    assert doc.recover(parsed, saved.view_of(), 75)? == expected
+    assert plan.recover(html, saved.view_of(), 75)? == expected
+    let changed = doc.extract(plan, saved.view_of())?
+    changed[0].fields[0].value = "mutated"
+    assert changed != expected && doc.extract(plan, saved.view_of())? == expected
+    assert saved == parsed.extract("$first$second", [])?
+}
+
+test "prepared selectors validate before matching and preserve projections and typed failures" {
+    assert (try prepare(Contract { fields: [Field { name: "bad", css: "[" }] })) is .Err(ExtractError.Selector)
+    assert (try parse_prepared(PLAN_JSON.replace("number", "money"))) is .Err(InputError.Schema)
+    assert (try parse_prepared(r#"{"fields":[],"fields":[]}"#)) is .Err(InputError.Duplicate)
+    assert (try prepare_field(Field { name: "f", css: "a", witness: "b" })) is .Err(ExtractError.Contract)
+    let field = Field { name: "url", xpath: "//a/@href", kind: "url" }
+    let plan = prepare_field(field)?
+    let html = "<a href='/ok'></a><a></a><a href='/two'></a>"
+    let doc = Document.parse(html)?
+    let expected = select_values(html, field)?
+    assert expected.len() == 2 && expected[0] == "/ok" && expected[1] == "/two"
+    field.kind = "text"
+    assert (try plan.select_values("<a href='bad'></a>")) is .Err(ExtractError.Value)
+    assert doc.select(plan)? == expected
+    assert plan.select_values(html)? == expected
+}
+
+test "prepared recovery keeps direct, candidate, conflict and approved history independent" {
+    let plan = parse_prepared(MEMORY_SCHEMA)?
+    let memory = read_memory(two_layouts()?)?
+    let saved = plan.extract("<b class=price data-field=due>9</b>", [])?
+    let html = "<b data-field=due>15</b>"
+    let doc = Document.parse(html)?
+    let strict = doc.extract(plan, saved.view_of())?
+    assert strict[0].fields[0].status == "candidate"
+    assert doc.recover(plan, saved.view_of(), 75)?[0].fields[0].status == "recovered"
+    assert doc.extract_memory(memory, 75)? == extract_memory(html, memory, 75)?
+    assert doc.extract_memory(memory, 0)? == extract_memory(html, memory, 0)?
+    assert (try doc.extract_memory(memory, 101)) is .Err(ExtractError.Contract)
+    assert doc.extract(plan, saved.view_of())? == strict
+    let proof = parse_prepared(SAMPLE_SCHEMA)?
+    let conflict = Document.parse("<s class=price>7</s><b itemprop=price>9</b>")?
+    assert conflict.extract(proof, [])?[0].fields[0].status == "conflict"
+}
+
+test "document readers use the same filtered tree without altering the source or one another" {
+    let html = r#"<script type="application/ld+json">{"@type":"Product","name":"Pen"}</script><article><h1>Harbor</h1><p>The last ferry leaves the pier at 21:30 tonight.</p></article>"#
+    let doc = Document.parse(html)?
+    let clean = Document.without(html, "script,h1")?
+    let plan = prepare(Contract { fields: [Field { name: "title", css: "h1" }] })?
+    assert clean.jsonld("Product")?.scripts == 0 && clean.css("h1")?.is_empty()
+    assert clean.extract(plan, [])?[0].fields[0].status == "missing"
+    assert !clean.markdown()?.contains("Harbor") && clean.article()?.title.is_empty()
+    assert clean.discover()?.items.is_empty()
+    assert (try doc.jsonld(" Product")) is .Err(JsonLdError.Filter)
+    assert std.json.encode(doc.jsonld("Product")?) == std.json.encode(jsonld(html, "Product")?)
+    assert std.json.encode(doc.article()?) == std.json.encode(article(html)?)
+    assert std.json.encode(doc.discover()?) == std.json.encode(discover(html)?)
+    assert doc.markdown()? == markdown(html)?
+    assert doc.extract(plan, [])?[0].fields[0].value == "Harbor"
+    assert doc.css("h1")?[0] == "Harbor"
+}

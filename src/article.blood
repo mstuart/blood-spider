@@ -352,7 +352,12 @@ priv fn reading_notice(line: Passage) -> bool {
 }
 
 pub fn article(html: str) -> Article fails { ExtractError } {
-    let page = parse_page(html)?
+    let doc = Document.parse(html)?
+    doc.article()?
+}
+
+pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
+    let page = doc.page
     let state = Reading {}
     read_blocks(page, page.root(), 0, "body", false, mut state)?
     finish_passage(mut state, "body")?

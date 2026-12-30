@@ -45,7 +45,7 @@ priv fn read_string(v: std.json.Value, name: str, fallback: str) -> str fails { 
     value.clone()
 }
 
-priv fn schema_object(root: std.json.Value) -> Contract fails { InputError } {
+priv fn schema_fields(root: std.json.Value) -> Contract fails { InputError } {
     only_members(root, ["rows", "key", "fields"])?
     let .Some(list) = root.get_view("fields") else { fail .Schema }
     let .List { items } = list else { fail .Type }
@@ -65,8 +65,25 @@ priv fn schema_object(root: std.json.Value) -> Contract fails { InputError } {
         })
     }
     let contract = Contract { rows: read_string(root, "rows", "")?, key: read_string(root, "key", "")?, fields: move specs }
-    if (try validate_contract(contract)) is .Err(_) { fail .Schema }
     move contract
+}
+
+priv fn schema_plan(root: std.json.Value) -> PreparedContract fails { InputError } {
+    let contract = schema_fields(root)?
+    let compiled = compile_contract(contract) ?? fail InputError.Schema
+    PreparedContract { spec: move contract, compiled: move compiled }
+}
+
+priv fn schema_object(root: std.json.Value) -> Contract fails { InputError } {
+    let contract = schema_fields(root)?
+    validate_contract(contract) ?? fail InputError.Schema
+    move contract
+}
+
+/// Parse strict schema JSON and retain the validated selectors.
+pub fn parse_prepared(text: str) -> PreparedContract fails { InputError } {
+    if text.len() > 131072 { fail .Limit }
+    schema_plan(json_input(text)?)?
 }
 
 /// Parse the same strict schema the CLI accepts. No network or files are read.

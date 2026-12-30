@@ -46,7 +46,7 @@ priv fn attribute_text(bytes: [u8]) -> str fails { CrawlError } {
 // Read an entire wave in order. A read can cross a frame boundary. Validate
 // all declared sizes before using them as offsets or requesting more bytes.
 priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64],
-    timeout: u64, max: u64, can_retry: bool) -> Vec<Option<Reply>>
+    timeout: u64, max: u64) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let input = "BSP1 ${pending.len()} $timeout $max\n"
     for i in pending {
@@ -56,7 +56,7 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     let deadline = std.sys.Clock.now() + (timeout + 1000) * 1000000
     child.write_all(input) ?? fail CrawlError.Transport
     let bytes = std.bytes.Bytes.new()
-    let replies: Vec<Option<Reply>> = []
+    let replies: Vec<Result<Reply, CrawlError>> = []
     let at = 0u64
     for _ in pending {
         read_until(mut child, mut bytes, at + 28, deadline)?
@@ -71,8 +71,8 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
         at += 28
         if code != 0 {
             if status + ct + loc + retry + enc + len != 0 { fail .Transport }
-            if can_retry && (code == 1 || code == 2) { replies.push(.None); continue }
-            if code == 2 { fail .Timeout }
+            if code == 1 { replies.push(.Err(.Transport)); continue }
+            if code == 2 { replies.push(.Err(.Timeout)); continue }
             if code == 3 { fail .Limit }
             if code == 5 { fail .Content }
             fail .Transport
@@ -91,7 +91,7 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
         at += retry
         let encoding = attribute_text(data[at..at + enc])?
         let body = response_body(data[at + enc..end].to_vec(), encoding, max, status, false, false)?
-        replies.push(.Some(Reply { status, content_type, location, retry_after, body: move body }))
+        replies.push(.Ok(Reply { status, content_type, location, retry_after, body: move body }))
         at = end
     }
     if at != bytes.len() { fail .Transport }
@@ -99,10 +99,10 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
 }
 
 priv fn pool_wave(mut pool: Option<std.sys.PipeChild>, urls: [str], pending: [u64],
-    timeout: u64, max: u64, can_retry: bool) -> Vec<Option<Reply>>
+    timeout: u64, max: u64) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let child = pool.take() ?? fail CrawlError.Transport
-    let result = try worker_exchange(mut child, urls, pending, timeout, max, can_retry)
+    let result = try worker_exchange(mut child, urls, pending, timeout, max)
     close_pool(std.mem.replace(mut pool, .Some(move child)))
     match move result {
         .Ok(replies) => move replies,

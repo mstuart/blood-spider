@@ -1,8 +1,9 @@
-# Blood Spider 0.6.0
+# Blood Spider 0.7.0
 
-- Find products, listings and table rows with [`discover`](https://github.com/mstuart/blood-spider/blob/v0.6.0/docs/discover.md). Trace individual fields to their source. Add `--paginate` to a crawl to follow a single next link.
-- [Save multiple reviewed layouts](https://github.com/mstuart/blood-spider/blob/v0.6.0/docs/memory.md) with `learn`. Check the latest layout and use earlier ones to propose replacements for the same row key. Automatic recovery stays off by default.
-- [Collect growing lists](https://github.com/mstuart/blood-spider/blob/v0.6.0/docs/browser.md) in Chromium with a bounded click or scroll loop. Wait for stable counts and capture open shadow roots. Browser support requires the separate Node package.
-- Extract story sections split across multiple article elements and keep the opening post of a discussion. On [134 new pages](https://github.com/mstuart/blood-spider/tree/v0.6.0/benchmarks/readability), Spider scored 0.9393 F1 and Trafilatura scored 0.9329. The paired interval includes zero. Spider missed more text and returned fewer unrelated passages.
+- [Resume a large crawl](https://github.com/mstuart/blood-spider/blob/v0.7.0/docs/journal.md) with `--stream --journal DIR`. Spider saves page segments before committing a batch and replays the committed pages on resume. Write to a fresh destination to avoid duplicates. Existing `--state` files still work.
+- Add `--keep-going --stats requests.json` to finish other pages after a child request fails. Check the exit code and the report for missed requests. A failed seed still stops the run.
+- [Reuse prepared selectors](https://github.com/mstuart/blood-spider/blob/v0.7.0/docs/prepared.md) across pages, or use one parsed document to read article text, JSON-LD, Markdown and discovered records.
+- Validate cookie files before contacting the server. Use empty private files or valid Netscape cookie jars.
+- Reject oversized link trees and incomplete HTTP 206 responses. The article reader reproduced the previous output and status on 1,333 pages across three corpora.
 
-Download the archive for your platform and verify it against `SHA256SUMS.txt`. Run `spider --version` to check the installation. Source builds use Blood 0.0.27.
+Blood consumers using `CrawlSession.close` now need the `std.sys.Fs` capability as well as `std.sys.Process` to release the journal lock. Use `crawl_report` to receive buffered results when `keep_going` is enabled.

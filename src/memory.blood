@@ -13,8 +13,7 @@ priv struct MemoryFile {
 }
 
 priv struct Revision {
-    spec: Contract
-    compiled: CompiledContract
+    plan: PreparedContract
     rows: Vec<Row>
     positions: Map<str, u64>
 }
@@ -26,20 +25,20 @@ pub struct Memory {
 }
 
 pub fn memory_contract(memory: Memory) -> Contract {
-    memory.revisions[memory.revisions.len()-1].spec.clone()
+    memory.revisions[memory.revisions.len()-1].plan.contract()
 }
 
 // Only the non-key locator may change. Compare the compiled projection too,
 // since CSS and XPath both support embedded attribute projections.
 priv fn compatible_layout(first: Revision, next: Revision) -> bool {
-    let a = first.spec
-    let b = next.spec
+    let a = first.plan.spec
+    let b = next.plan.spec
     if a.rows != b.rows || a.key != b.key || a.fields.len() != b.fields.len() { return false }
     for i in 0..a.fields.len() {
         let x = a.fields[i]
         let y = b.fields[i]
         if x.name != y.name || x.kind != y.kind || x.required != y.required ||
-            x.witness != y.witness || first.compiled.columns[i].attr != next.compiled.columns[i].attr ||
+            x.witness != y.witness || first.plan.compiled.columns[i].attr != next.plan.compiled.columns[i].attr ||
             (x.name == a.key && x != y) { return false }
     }
     true
@@ -54,7 +53,8 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         if snap.version != 2 { fail .Version }
         if snap.html.len() > 2097152 || snap.expected.len() > 1000 { fail .Limit }
         if !seen.insert(snap.html.clone()) { fail .Duplicate }
-        let spec = parse_contract(snap.schema.encode()) ?? fail MemoryError.Schema
+        let plan = parse_prepared(snap.schema.encode()) ?? fail MemoryError.Schema
+        let spec = plan.spec
         count += snap.expected.len() * spec.fields.len()
         if count > 16384 { fail .Limit }
         if !verified(snap.expected.view_of()) || (spec.key.is_empty() && snap.expected.len() != 1) {
@@ -62,11 +62,10 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         }
         // A status string alone is not evidence. Reproduce every check,
         // including fingerprints, against the embedded HTML from scratch.
-        let rows = extract(snap.html, spec, []) ?? fail MemoryError.Unverified
+        let rows = plan.extract(snap.html, []) ?? fail MemoryError.Unverified
         if rows != snap.expected { fail .Unverified }
         let revision = Revision {
-            compiled: compile_contract(spec) ?? fail MemoryError.Schema,
-            positions: row_positions(rows.view_of()), spec: move spec, rows: move rows,
+            plan: move plan, positions: row_positions(rows.view_of()), rows: move rows,
         }
         if !revisions.is_empty() {
             if !compatible_layout(revisions[0], revision) { fail .Schema }

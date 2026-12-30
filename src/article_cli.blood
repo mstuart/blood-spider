@@ -47,7 +47,8 @@ priv fn crawl_articles(cfg: Options) -> u8
         any = true
     }
     if list { output.push("]\n") }
-    let code: u8 = if found && !review { 0 } else { 1 }
+    let partial = report_crawl(cfg, stream.stats() ?? fail problem("missing crawl report"))?
+    let code: u8 = if found && !review && !partial { 0 } else { 1 }
     if cfg.stream { return code }
     write_result(cfg.output, output, code)?
 }

@@ -1,9 +1,11 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.6.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.7.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Continue a long crawl | [Journals](docs/journal.md) | Replay saved pages and continue queued visits. Count failed requests and return partial results in discovery order. |
+| Reuse native readers | [Prepared contracts](docs/prepared.md) | Compile selectors once and share a parsed document between readers. |
 | Find records before writing selectors | [discover](docs/discover.md) | Review table headers, structured data, cards and field evidence. Follow one unambiguous next link per page with `crawl --paginate`. |
 | Reuse approved layouts | [learn](docs/memory.md) | Review two to eight snapshots. Recover only supported matches for the same key. |
 | Read a growing list | [browser](docs/browser.md) | Wait for stable counts, collect by scrolling or clicking, and inspect open shadow roots. Closed roots remain inaccessible. |

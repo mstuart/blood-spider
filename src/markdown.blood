@@ -147,7 +147,12 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -
 
 /// Convert an HTML document or fragment into readable Markdown without fetching resources.
 pub fn markdown(html: str) -> str fails { ExtractError } {
-    let page = parse_page(html)?
+    let doc = Document.parse(html)?
+    doc.markdown()?
+}
+
+pub fn Document.markdown(doc: Document) -> str fails { ExtractError } {
+    let page = doc.page
     let work = 0u64
     let out = md_join(page, page.root(), 0, mut work)?
     if !out.is_empty() { out.push("\n") }

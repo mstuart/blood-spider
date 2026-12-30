@@ -110,16 +110,7 @@ pub fn request_from_file(path: str) -> str
     let text = std.bytes.to_str(raw.view_of()) ?? fail CrawlError.Options
     let root = json_input(text) ?? fail CrawlError.Options
     let plan = plan_object(root) ?? fail CrawlError.Options
-    let jar = plan.opts.cookies
-    if !jar.is_empty() {
-        if !private_file(jar, JAR_BYTES) { fail .Cookies }
-        if std.sys.Fs.exists(jar) ?? fail CrawlError.Cookies {
-            let previous = std.sys.Fs.read_regular_bounded_nofollow(jar, JAR_BYTES) ?? fail CrawlError.Cookies
-            if !previous.is_empty() && !std.bytes.starts_with(previous.view_of(), "# Netscape HTTP Cookie File") {
-                fail .Cookies
-            }
-        }
-    }
+    check_cookie_jar(plan.opts.cookies)?
     if !plan.parts.is_empty() {
         prepare_upload(mut plan.transfer, mut plan.parts)?
         plan.parts = []

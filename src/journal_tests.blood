@@ -1,0 +1,43 @@
+namespace spider
+
+test "segmented checkpoints bind each result digest to a completed visit" {
+    let origin = "https://example.test"
+    let digest = std.enc.hex_32(std.crypto.sha256("example"))
+    let state = Checkpoint { version: 2, seed: "$origin/", depth: 2, renderer: "",
+        cursor: 1, attempts: 1, paginate: true,
+        queue: [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/", sha256: digest.clone() },
+            Visit { url: "$origin/b", depth: 1 }] }
+    let index = build_index(state, origin)?
+    assert index.finished.contains_str("$origin/")
+    assert index.known.contains_str("$origin/b")
+    assert index.bytes == 0
+    state.queue[0].sha256 = ""
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[0].sha256 = digest.clone()
+    state.queue[1].sha256 = digest.clone()
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[1].sha256 = ""
+    state.queue.push(Visit { url: "$origin/c", depth: 1 })
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.paginate = false
+    state.queue[0].result = "https://other.test/"
+    assert (try build_index(state, origin)) is .Err(.State)
+}
+
+test "only attempted child errors can carry failure metadata" {
+    let visit = Visit { url: "https://example.test/b", depth: 1, error: "http", status: 502 }
+    assert !valid_failure(visit, true)
+    visit.attempted = true
+    assert valid_failure(visit, true)
+    assert !valid_failure(visit, false)
+    visit.status = 200
+    assert !valid_failure(visit, true)
+    visit.error = "timeout"
+    assert !valid_failure(visit, true)
+    visit.status = 0
+    assert valid_failure(visit, true)
+    visit.error = "transport"
+    assert valid_failure(visit, true)
+    visit.result = visit.url.clone()
+    assert !valid_failure(visit, true)
+}

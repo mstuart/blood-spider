@@ -21,8 +21,8 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     key: str, index: u64, minimum: u64) -> Finding fails { ExtractError } {
     let n = memory.revisions.len()
     let latest = memory.revisions[n-1]
-    let field = latest.spec.fields[index]
-    let col = latest.compiled.columns[index]
+    let field = latest.plan.spec.fields[index]
+    let col = latest.plan.compiled.columns[index]
     let at = latest.positions.get_cloned(key) ?? fail ExtractError.Key
     let prior = previous_signal(latest.rows.view_of(), .Some(at), field.name)
     let direct = inspect_direct(page, labels, scope, field, col, prior, 0)?
@@ -32,7 +32,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
         let old = rev.rows[pos].fields[index]
         let source = i + 1
-        let hits = targets(page, scope, rev.compiled.columns[index])
+        let hits = targets(page, scope, rev.plan.compiled.columns[index])
         if hits.len() > 1 {
             return problem_field(field, "ambiguous", "snapshot $source selector has multiple hits, review the row")
         }
@@ -101,10 +101,20 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
 /// Check the latest contract and all approved layouts in the same keyed
 /// row. Set minimum to 0 for review only or 75..100 to accept replacements.
 pub fn extract_memory(html: str, memory: Memory, minimum: u64) -> Vec<Row> fails { ExtractError } {
+    check_memory_threshold(minimum)?
+    let doc = Document.parse(html)?
+    doc.extract_memory(memory, minimum)?
+}
+
+priv fn check_memory_threshold(minimum: u64) fails { ExtractError } {
     if minimum != 0 && (minimum < 75 || minimum > 100) { fail .Contract }
+}
+
+pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> Vec<Row> fails { ExtractError } {
+    check_memory_threshold(minimum)?
+    let page = doc.page
     let latest = memory.revisions[memory.revisions.len()-1]
-    let compiled = latest.compiled
-    let page = parse_page(html)?
+    let compiled = latest.plan.compiled
     let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
     if scopes.is_empty() { fail .Rows }
     if scopes.len() != latest.rows.len() { fail .Key }
@@ -118,7 +128,7 @@ pub fn extract_memory(html: str, memory: Memory, minimum: u64) -> Vec<Row> fails
         if visits > 2000000 { fail .Limit }
         let row = Row { key: "0" }
         if compiled.key is .Some(i) {
-            let id = inspect_direct(page, labels, scope, latest.spec.fields[i], compiled.columns[i], .None, 0)?
+            let id = inspect_direct(page, labels, scope, latest.plan.spec.fields[i], compiled.columns[i], .None, 0)?
             if id.status != "ok" || !latest.positions.contains(id.value) || !seen.insert(id.value.clone()) { fail .Key }
             row.key = move id.value
         }

@@ -10,6 +10,8 @@ pub struct CrawlOptions {
     pub https_pool: str = ""
     pub cookies: str = ""
     pub state: str = ""
+    pub journal: str = ""
+    pub keep_going: bool = false
     pub resume: bool = false
     pub renderer: str = ""
     pub follow: str = ""

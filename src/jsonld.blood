@@ -139,11 +139,21 @@ priv fn ld_script(raw: str, want: str, mut scan: LdScan) fails { JsonLdError } {
 /// Read embedded JSON-LD in document order without executing scripts or
 /// fetching contexts. Pass "" for root objects and graph members.
 pub fn jsonld(html: str, type_name: str) -> JsonLdReport fails { JsonLdError } {
-    if type_name.len() > 8192 || type_name.trim() != type_name { fail .Filter }
-    let page = try { parse_page(html)? } catch {
+    check_ld_filter(type_name)?
+    let doc = try { Document.parse(html)? } catch {
         ExtractError.Limit => fail JsonLdError.Limit,
         _ => fail JsonLdError.Html,
     }
+    doc.jsonld(type_name)?
+}
+
+priv fn check_ld_filter(type_name: str) fails { JsonLdError } {
+    if type_name.len() > 8192 || type_name.trim() != type_name { fail .Filter }
+}
+
+pub fn Document.jsonld(doc: Document, type_name: str) -> JsonLdReport fails { JsonLdError } {
+    check_ld_filter(type_name)?
+    let page = doc.page
     let scan = LdScan {}
     for script in page.select(page.root(), "script[type]") ?? fail JsonLdError.Html {
         let .Some(mime) = page.attr(script, "type") else { continue }

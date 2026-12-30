@@ -6,6 +6,19 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 [Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
 
+## Run a crawl you can resume
+
+Use a private journal to stream results without keeping the whole site in memory. Replace the example URL with a catalog you can crawl.
+
+```sh
+spider crawl https://example.org/shop --paginate --discover --depth 10 \
+  --stream --journal shop-run --keep-going --stats visits.json > products.jsonl
+```
+
+If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
+
+For a native Blood integration, [prepare a contract once](docs/prepared.md) or reuse a parsed document for queries, discovery, article text and Markdown.
+
 ## Choose a reader
 
 Run these examples from a source checkout after [building the CLI](#build-and-run). These commands read local files.
@@ -248,6 +261,8 @@ python3 scripts/article.py ./spider
 python3 scripts/jsonld.py ./spider
 python3 scripts/discover.py ./spider
 python3 scripts/pagination.py ./spider
+python3 scripts/resilience.py ./spider
+python3 scripts/journal.py ./spider
 python3 scripts/memory.py ./spider
 python3 -I benchmarks/quality/run.py --verify
 python3 -I benchmarks/readability/run.py --verify

@@ -1,0 +1,49 @@
+namespace spider
+
+// Compare complete materialized outputs outside the timed interval.
+@derive(std.Json)
+priv struct ReadingResult {
+    story: Article
+    discovery: Discovery
+    metadata: JsonLdReport
+    markdown: str
+}
+
+priv fn read_all(html: str, reuse: bool) -> ReadingResult fails { ExtractError, JsonLdError } {
+    if reuse {
+        let doc = Document.parse(html)?
+        return ReadingResult { story: doc.article()?, discovery: doc.discover()?,
+            metadata: doc.jsonld("")?, markdown: doc.markdown()? }
+    }
+    ReadingResult { story: article(html)?, discovery: discover(html)?,
+        metadata: jsonld(html, "")?, markdown: markdown(html)? }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
+    let path = std.sys.Env.arg(0) ?? return 2
+    let schema = std.sys.Env.arg(1) ?? return 2
+    let count = std.num.parse_u64(std.sys.Env.arg(2) ?? "") ?? return 2
+    let data = std.sys.Fs.read_regular_bounded(path, 2097152) ?? return 2
+    let html = std.bytes.to_str(data.view_of()) ?? return 2
+    let plan = parse_prepared(schema) ?? return 2
+    let spec = plan.contract()
+    let expected = extract(html, spec, []) ?? return 2
+    let report = read_all(html, false) ?? return 2
+    let encoded = std.json.encode(report)
+    for i in 0..count {
+        for j in 0..2 {
+            let reuse = (i + j) % 2 == 0
+            let start = std.sys.Clock.now()
+            let rows = if reuse { plan.extract(html, []) ?? return 1 }
+                else { extract(html, spec, []) ?? return 1 }
+            let elapsed = std.sys.Clock.now() - start
+            if rows != expected { return 1 }
+            let before = std.sys.Clock.now()
+            let result = read_all(html, reuse) ?? return 1
+            let ns = std.sys.Clock.now() - before
+            if std.json.encode(result) != encoded { return 1 }
+            std.sys.Stdio.write_out_no_sigpipe("[$reuse,$elapsed,$ns]\n") ?? return 1
+        }
+    }
+    0
+}

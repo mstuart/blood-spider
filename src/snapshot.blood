@@ -12,10 +12,10 @@ pub struct Snapshot {
 }
 
 pub fn record(html: str, schema: str) -> Snapshot fails { InputError, ExtractError } {
-    let contract = parse_contract(schema)?
-    let rows = extract(html, contract, [])?
+    let plan = parse_prepared(schema)?
+    let rows = plan.extract(html, [])?
     if !verified(rows.view_of()) { fail InputError.Unverified }
-    if rows.len() > 1 && contract.key.is_empty() { fail InputError.Unverified }
+    if rows.len() > 1 && plan.spec.key.is_empty() { fail InputError.Unverified }
     let data = Snapshot { version: 2, schema: json_input(schema)?, html: html.clone(), expected: move rows }
     if std.json.encode(data).len() > 16777216 { fail InputError.Limit }
     move data
@@ -27,7 +27,8 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
     if text.len() > 16777216 { fail .Limit }
     let snap = try { std.json.decode<Snapshot>(text)? } catch { _ => fail InputError.Snapshot }
     if snap.version != 1 && snap.version != 2 { fail .Version }
-    let contract = parse_contract(snap.schema.encode())?
+    let plan = parse_prepared(snap.schema.encode())?
+    let contract = plan.spec
     if snap.html.len() > 2097152 || snap.expected.len() > 1000 { fail .Limit }
     if !verified(snap.expected.view_of()) || (snap.expected.len() > 1 && contract.key.is_empty()) { fail .Unverified }
     let keys = Set.new<str>()
@@ -45,7 +46,7 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
             if spec.name == contract.key && value.value != row.key { fail .Snapshot }
         }
     }
-    upgrade_fingerprints(mut snap, contract)?
+    upgrade_fingerprints(mut snap, plan)?
     move snap
 }
 
@@ -53,9 +54,9 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
 // fingerprints. Early version 2 files lacked context and label uniqueness.
 // Rebuild only the extra metadata from the embedded document.
 // Preserve saved values and the original structure for test and diff.
-priv fn upgrade_fingerprints(mut snap: Snapshot, contract: Contract) fails { InputError } {
-    let columns = compile_contract(contract) ?? fail InputError.Snapshot
-    let rows = extract(snap.html, contract, []) ?? fail InputError.Snapshot
+priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails { InputError } {
+    let contract = plan.spec
+    let rows = plan.extract(snap.html, []) ?? fail InputError.Snapshot
     let positions = row_positions(rows.view_of())
     for i in 0..snap.expected.len() {
         let .Some(at) = positions.get_cloned(snap.expected[i].key) else { continue }
@@ -80,7 +81,7 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, contract: Contract) fails { Inp
                 snap.expected[i].fields[j].fingerprint = move fp
                 continue
             }
-            match columns.columns[j].attr {
+            match plan.compiled.columns[j].attr {
                 "id" => fp.id = "",
                 "class" => fp.classes = "",
                 "itemprop" => fp.itemprop = "",

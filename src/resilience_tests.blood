@@ -1,0 +1,59 @@
+namespace spider
+
+test "retrying a mixed HTTP wave preserves order and never repeats successes" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on_get("/a", 200, "first")
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/b" }, .Timeout { phase: .Idle })
+        http.ClientStubCtrl.on_get("/c", 404, "")
+        http.ClientStubCtrl.on_get("/d", 503, "")
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/e" }, .Connect { detail: "refused" })
+        http.ClientStubCtrl.on_get("/f", 200, "last")
+        let urls = ["http://example.test/a", "http://example.test/b", "http://example.test/c",
+            "http://example.test/d", "http://example.test/e", "http://example.test/f"]
+        let pool: Option<std.sys.PipeChild> = .None
+        defer close_pool(move pool)
+        let results = transfer_results(urls, CrawlOptions { retries: 1 }, 0, false, .None, mut pool)?
+        assert results.len() == 6
+        assert results[0] is .Ok(a) && std.bytes.starts_with(a.body.view_of(), "first")
+        assert results[1] is .Err(.Timeout)
+        assert results[2] is .Ok(c) && c.status == 404
+        assert results[3] is .Ok(d) && d.status == 503
+        assert results[4] is .Err(.Transport)
+        assert results[5] is .Ok(f) && std.bytes.starts_with(f.body.view_of(), "last")
+        let requests = http.ClientStubCtrl.requests()
+        assert requests.len() == 9
+        assert requests[6].url == urls[1] && requests[7].url == urls[3] && requests[8].url == urls[4]
+        assert (try request_wave(urls, CrawlOptions { retries: 0 }, 0, false)) is .Err(.Timeout)
+    }
+}
+
+test "client policy failures abort a wave even after a retryable failure" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/a" }, .Timeout { phase: .Total })
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/b" }, .Insecure)
+        let pool: Option<std.sys.PipeChild> = .None
+        defer close_pool(move pool)
+        let urls = ["http://example.test/a", "http://example.test/b"]
+        assert (try transfer_results(urls, CrawlOptions {}, 0, false, .None, mut pool)) is .Err(.Transport)
+        assert http.ClientStubCtrl.requests().len() == 2
+    }
+}
+
+test "cookie jars need an exact Netscape header before reading or replacing data" {
+    assert jar_header("# Netscape HTTP Cookie File\n")
+    assert jar_header("# Netscape HTTP Cookie File\r\n# Comment\r\n")
+    assert !jar_header("# Netscape HTTP Cookie File backup\n")
+    assert !jar_header("Set-Cookie: private=data")
+    provide { std.sys.MemFs } {
+        check_cookie_jar("jar")?
+        std.sys.write_text("jar", "")?
+        check_cookie_jar("jar")?
+        std.sys.write_text("jar", "private")?
+        assert (try check_cookie_jar("jar")) is .Err(.Cookies)
+        let data: [u8] = "# Netscape HTTP Cookie File\n"
+        let report: [u8] = "200\n0\n{}"
+        let output = std.sys.BytesOutput { status: .Code { code: 0 }, stdout: data.to_vec(), stderr: report.to_vec() }
+        assert (try unpack(output, PAGE_BYTES, "jar", false, false)) is .Err(.Cookies)
+        assert std.sys.Fs.read_text("jar")? == "private"
+    }
+}

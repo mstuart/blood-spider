@@ -46,6 +46,7 @@ export async function qualityOverview(repo) {
   const link = `${repo}/tree/v0.6.0/benchmarks`;
   return `<section id="paired" aria-label="Reader comparison for version 0.6">
 <h2>Article extraction in 0.6</h2>
+<p>Spider 0.7 reproduced the complete 0.6 text and status on all 1,333 pages. The tables and timings below describe the original 0.6 comparison.</p>
 <p>We froze Spider before testing it on 134 new Readability pages. Spider kept less unrelated text. Trafilatura 2.4 retained more of the reference and returned text on every page. The difference in F1 on these pages is too small to call a winner.</p>
 <table aria-label="Reader F1 for Spider 0.6"><thead><tr><th>Test</th><th>Spider</th><th>Trafilatura</th></tr></thead><tbody>${scores}</tbody></table>
 <p>On those new pages Spider scored ${live.precision.toFixed(4)} precision and ${live.recall.toFixed(4)} recall. Trafilatura scored ${alternative.precision.toFixed(4)} and ${alternative.recall.toFixed(4)}. Spider abstained on ${live.abstained} pages. The reference is the expected output of Go Readability, which can favor its editorial choices.</p>

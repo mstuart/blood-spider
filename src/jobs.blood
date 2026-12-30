@@ -115,13 +115,8 @@ priv fn check_job_files(path: str, sessions: [JobSession]) needs { std.sys.Fs } 
     for session in sessions {
         let jar = session.cookies
         let full = std.sys.Fs.resolve(jar) ?? fail problem("cannot resolve session file")
-        if !paths.insert(move full) || !private_file(jar, JAR_BYTES) { fail problem("use distinct private session files") }
-        if std.sys.Fs.exists(jar) ?? fail problem("cannot inspect session file") {
-            let data = std.sys.Fs.read_regular_bounded_nofollow(jar, JAR_BYTES) ?? fail problem("cannot read session file")
-            if !data.is_empty() && !std.bytes.starts_with(data.view_of(), "# Netscape HTTP Cookie File") {
-                fail problem("expected a Netscape cookie jar")
-            }
-        }
+        if !paths.insert(move full) { fail problem("use distinct private session files") }
+        check_cookie_jar(jar) ?? fail problem("expected a private Netscape cookie jar")
     }
 }
 

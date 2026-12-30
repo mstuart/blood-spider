@@ -1,0 +1,24 @@
+namespace examples
+
+test "check a price and read a title from the same document" {
+    let schema = r#"{"fields":[{"name":"price","css":".price","type":"number","witness":"[itemprop=price]"}]}"#
+    let plan = spider.parse_prepared(schema)?
+    let original = "<b class=price itemprop=price>29.00</b>"
+    let saved = plan.extract(original, [])?
+    assert spider.verified(saved.view_of())
+
+    let html = "<h1>Field Notes</h1><s class=price>49.00</s><b itemprop=price>29.00</b>"
+    let doc = spider.Document.parse(html)?
+    let rows = doc.extract(plan, saved.view_of())?
+    assert doc.article()?.title == "Field Notes"
+    assert rows[0].fields[0].status == "conflict"
+    assert !spider.verified(rows.view_of())
+}
+
+test "collect every link from two pages" {
+    let links = spider.prepare_field(spider.Field { name: "link", css: "a::attr(href)", kind: "url" })?
+    assert links.select_values("<a href='/1'>One</a>")?[0] == "/1"
+    let doc = spider.Document.parse("<a href='/2'>Two</a><a href='/3'>Three</a>")?
+    let targets = doc.select(links)?
+    assert targets.len() == 2 && targets[1] == "/3"
+}

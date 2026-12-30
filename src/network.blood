@@ -74,9 +74,9 @@ priv fn native_error(error: http.ClientError) -> CrawlError {
     }
 }
 
-// None marks a retryable slot. Keep it in place even when siblings succeed.
-priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64, can_retry: bool)
-    -> Vec<Option<Reply>> needs { http.Client } fails { CrawlError } {
+// Only retryable client errors belong to individual slots.
+priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64)
+    -> Vec<Result<Reply, CrawlError>> needs { http.Client } fails { CrawlError } {
     let requests: Vec<http.ClientRequest> = []
     for index in pending {
         let req = http.ClientRequest.get(urls[index])
@@ -87,13 +87,13 @@ priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64, can_ret
         requests.push(move encoded)
     }
     let results = http.Client.execute_all(requests.view_of(), requests.len())
-    let outputs: Vec<Option<Reply>> = []
+    let outputs: Vec<Result<Reply, CrawlError>> = []
     for result in move results {
         match move result {
-            .Ok(response) => outputs.push(.Some(native_reply(move response, max)?)),
+            .Ok(response) => outputs.push(.Ok(native_reply(move response, max)?)),
             .Err(error) => {
-                if !can_retry || !error.is_retryable() { fail native_error(error) }
-                outputs.push(.None)
+                if !error.is_retryable() { fail native_error(error) }
+                outputs.push(.Err(native_error(error)))
             },
         }
     }

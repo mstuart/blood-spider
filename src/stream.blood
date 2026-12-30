@@ -12,7 +12,7 @@ priv fn live_browser(path: str) -> u8 needs { std.sys.Process, std.sys.Stdio } f
     0
 }
 
-priv fn stream_pages(cfg: Options, spec: Contract, direct: bool) -> u8
+priv fn stream_pages(cfg: Options, spec: Contract, selection: CliSelection) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let stream = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
     defer CrawlSession.close(move stream)
@@ -22,10 +22,10 @@ priv fn stream_pages(cfg: Options, spec: Contract, direct: bool) -> u8
         let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
         let writer = Writer { format: .Jsonl }
-        if direct { emit_values(mut writer, page, spec)? }
-        else if cfg.schema.is_empty() { writer.text = "${std.json.encode(page)}\n" }
-        else {
-            let rows = try { extract(page.html, spec, [])? } catch {
+        if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
+        else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
+        else if selection is .Rows(plan) {
+            let rows = try { plan.extract(page.html, [])? } catch {
                 ExtractError.Rows => continue,
                 ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
                 e => fail problem("cannot extract fields ($e)"),
@@ -37,5 +37,6 @@ priv fn stream_pages(cfg: Options, spec: Contract, direct: bool) -> u8
         if writer.issues > 0 { issues = true }
         std.sys.Stdio.write_out_no_sigpipe(writer.text) ?? fail problem("cannot write to stdout")
     }
-    if issues || !any { 1 } else { 0 }
+    let partial = report_crawl(cfg, stream.stats() ?? fail problem("missing crawl report"))?
+    if issues || !any || partial { 1 } else { 0 }
 }

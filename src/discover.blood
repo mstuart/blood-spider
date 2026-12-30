@@ -203,7 +203,12 @@ priv fn discovery_emit(row: DiscoveryRow, source: str, kind: str, mut scan: Disc
 
 /// Find structured records and pagination hints without fetching any links.
 pub fn discover(html: str) -> Discovery fails { ExtractError } {
-    let page = parse_page(html)?
+    let doc = Document.parse(html)?
+    doc.discover()?
+}
+
+pub fn Document.discover(doc: Document) -> Discovery fails { ExtractError } {
+    let page = doc.page
     let scan = DiscoveryScan {}
     discover_scripts(page, mut scan)?
     let labels = index_labels(page)

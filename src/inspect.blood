@@ -2,11 +2,12 @@ namespace spider
 
 // Always use the same native extraction path as the CLI. A broken selector
 // or changed key is a reason to inspect the document, not to lose the report.
-priv fn inspect_rows(html: str, spec: Contract, prior: [Row], threshold: u64)
+priv fn inspect_rows(html: str, plan: PreparedContract, prior: [Row], threshold: u64)
     -> (str, str, u8) fails { Problem } {
     let rows = try {
-        if threshold > 0 { recover(html, spec, prior, threshold)? }
-        else { extract(html, spec, prior)? }
+        let doc = Document.parse(html)?
+        if threshold > 0 { doc.recover(plan, prior, threshold)? }
+        else { doc.extract(plan, prior)? }
     } catch {
         ExtractError.Rows => return ("[]", "No rows matched the row selector.", 1),
         ExtractError.Key => return ("[]", "A row key changed, is missing, or occurs more than once.", 1),
@@ -17,7 +18,7 @@ priv fn inspect_rows(html: str, spec: Contract, prior: [Row], threshold: u64)
     }
     let writer = Writer { format: .Json }
     for row in rows {
-        append_row(mut writer, "file", row, spec) ?? fail problem("inspector results too large")
+        append_row(mut writer, "file", row, plan.spec) ?? fail problem("inspector results too large")
         if writer.text.len() > 8388608 { fail problem("inspector checks exceed 8 MiB") }
     }
     finish_table(mut writer)
@@ -40,7 +41,8 @@ priv fn inspect_file(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fai
         let _ = parse_page(html) ?? fail problem("cannot parse HTML for inspection")
         ("[]", "", 0u8)
     } else {
-        inspect_rows(html, read_spec(schema)?, prior.view_of(), cfg.recover_at)?
+        let plan = try { parse_prepared(schema)? } catch { e => fail problem("invalid schema ($e)") }
+        inspect_rows(html, plan, prior.view_of(), cfg.recover_at)?
     }
     // Only data goes into the inert script block. No interpolation into JS,
     // CSS or an attribute. Escape every '<', including closing script tags.
@@ -59,7 +61,7 @@ test "inspect accepts only saved inputs, an explicit destination and optional ch
     assert (try read_args(["inspect", "page.html", "--output", "x", "--recover-at", "75"])) is .Err(_)
     let cfg = read_args(["inspect", "page.html", "--output", "x", "--baseline", "b", "--recover-at", "75"])?
     assert cfg.recover_at == 75 && cfg.baseline == "b"
-    let spec = read_spec(r#"{"rows":"article","fields":[{"name":"title","css":"h1"}]}"#)?
+    let spec = parse_prepared(r#"{"rows":"article","fields":[{"name":"title","css":"h1"}]}"#)?
     let (rows, note, code) = inspect_rows("<section></section>", spec, [], 0)?
     assert rows == "[]" && !note.is_empty() && code == 1
 }

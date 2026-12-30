@@ -17,6 +17,8 @@ pub struct SpiderStats {
 pub trait Spider {
     fn on_start(mut _state: Self, _seed: str) {}
     fn on_page(mut state: Self, mut page: Page) -> PageAction
+    /// Committed request outcomes, including errors and any unconsumed siblings.
+    fn on_crawl(mut _state: Self, _requests: CrawlStats) {}
     fn on_finish(mut _state: Self, _stats: SpiderStats) {}
     fn on_error(mut _state: Self, _error: CrawlError, _stats: SpiderStats) {}
 }
@@ -49,6 +51,7 @@ priv fn drive_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut han
         let .Some(page) = stream.next_page()? else { break }
         dispatch_page(mut handler, move page, mut output)?
     }
+    Spider.on_crawl(mut handler, stream.stats()?)
 }
 
 /// Process pages in crawl order with caller-owned state. Page edits affect

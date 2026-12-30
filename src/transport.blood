@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.6.0"
+priv const USER_AGENT: str = "BloodSpider/0.7.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -17,6 +17,24 @@ priv fn private_file(path: str, limit: u64) -> bool needs { std.sys.Fs } {
     if !(std.sys.Fs.exists(path) ?? return false) { return true }
     let meta = std.sys.Fs.stat(path) ?? return false
     meta.kind is .File && meta.len <= limit && (std.os.windows() || (meta.mode & 63) == 0)
+}
+
+priv fn jar_header(data: [u8]) -> bool {
+    let marker = "# Netscape HTTP Cookie File"
+    if !std.bytes.starts_with(data, marker) { return false }
+    let rest = data[marker.len()..data.len()]
+    rest.is_empty() || rest[0] == '\n' || std.bytes.starts_with(rest, "\r\n")
+}
+
+// Never pass unrelated local files to curl as cookie sources or replace
+// them with its output. Repeat the check just before publishing a jar.
+priv fn check_cookie_jar(jar: str) needs { std.sys.Fs } fails { CrawlError } {
+    if jar.is_empty() { return }
+    if jar == "-" || jar.contains("=") || jar.contains("\u{0}") || !private_file(jar, JAR_BYTES) { fail .Cookies }
+    if std.sys.Fs.exists(jar) ?? fail CrawlError.Cookies {
+        let data = std.sys.Fs.read_regular_bounded_nofollow(jar, JAR_BYTES) ?? fail CrawlError.Cookies
+        if !data.is_empty() && !jar_header(data.view_of()) { fail .Cookies }
+    }
 }
 
 priv fn timeout_arg(ms: u64) -> str {
@@ -98,9 +116,9 @@ priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str, head: bool, expl
     let encoding = curl_header(obj, "content-encoding")?
     let body = response_body(bytes[..size].to_vec(), encoding, max, status, head, explicit)?
     if !jar.is_empty() {
-        if !private_file(jar, JAR_BYTES) { fail .Cookies }
+        check_cookie_jar(jar)?
         let data = bytes[size..bytes.len()]
-        if data.len() > JAR_BYTES || !std.bytes.starts_with(data, "# Netscape HTTP Cookie File") { fail .Cookies }
+        if data.len() > JAR_BYTES || !jar_header(data) { fail .Cookies }
         std.sys.Fs.write(jar, data.to_vec()) ?? fail CrawlError.Cookies
     } else if size != bytes.len() { fail .Transport }
     Reply { status, content_type, location, retry_after, header_json, body: move body }
@@ -143,7 +161,7 @@ priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
 }
 
 priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar: str,
-    transfer: Option<Transfer>, can_retry: bool) -> Vec<Option<Reply>>
+    transfer: Option<Transfer>) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Fs } fails { CrawlError } {
     let head = false
     let outputs: Vec<std.sys.BytesOutput> = []
@@ -160,11 +178,12 @@ priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar
         }
         outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
     }
-    let replies: Vec<Option<Reply>> = []
+    let replies: Vec<Result<Reply, CrawlError>> = []
     for output in outputs {
-        let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
-        if ephemeral && can_retry { replies.push(.None) }
-        else { replies.push(.Some(unpack(output, max, jar, head, transfer.is_some())?)) }
+        if output.truncated { fail .Limit }
+        if output.timed_out || output.status is .Code { code: 28 } { replies.push(.Err(.Timeout)) }
+        else if output.status is .Code { code: 6 | 7 | 18 | 52 | 55 | 56 | 92 } { replies.push(.Err(.Transport)) }
+        else { replies.push(.Ok(unpack(output, max, jar, head, transfer.is_some())?)) }
     }
     move replies
 }
@@ -186,6 +205,22 @@ priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, 
 priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
     transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>)
     -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let results = transfer_results(urls, opts, delay, robots, transfer, mut pool)?
+    let replies: Vec<Reply> = []
+    for result in move results {
+        match move result {
+            .Ok(reply) => replies.push(move reply),
+            .Err(error) => fail error,
+        }
+    }
+    move replies
+}
+
+// Slot errors represent exhausted transient transfers. Protocol and policy
+// failures escape via fails, so callers cannot mistake them for missed pages.
+priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
+    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>)
+    -> Vec<Result<Reply, CrawlError>> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let jar = if robots { "" } else { opts.cookies.clone() }
     let max = if robots { 524288u64 } else { PAGE_BYTES }
     let retries = opts.retries
@@ -194,10 +229,10 @@ priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
         max = request.max_bytes
         if !safe_method(request.method) { retries = 0 }
     }
-    let answers: Vec<Reply> = []
+    let answers: Vec<Result<Reply, CrawlError>> = []
     let pending: Vec<u64> = []
     for i in 0..urls.len() {
-        answers.push(Reply {})
+        answers.push(.Ok(Reply {}))
         pending.push(i)
     }
     let attempt = 0u64
@@ -205,13 +240,13 @@ priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
     let backoff = 500u64
     while !pending.is_empty() {
         sleep_ms(wait)
-        if !jar.is_empty() && !private_file(jar, JAR_BYTES) { fail .Cookies }
+        check_cookie_jar(jar)?
         let outputs = if pool.is_some() {
-            pool_wave(mut pool, urls, pending.view_of(), opts.timeout_ms, max, attempt < retries)?
+            pool_wave(mut pool, urls, pending.view_of(), opts.timeout_ms, max)?
         } else if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
-            native_wave(urls, pending.view_of(), opts.timeout_ms, max, attempt < retries)?
+            native_wave(urls, pending.view_of(), opts.timeout_ms, max)?
         } else {
-            curl_wave(urls, pending.view_of(), opts, max, jar, transfer, attempt < retries)?
+            curl_wave(urls, pending.view_of(), opts, max, jar, transfer)?
         }
         if outputs.len() != pending.len() { fail .Transport }
         let retry: Vec<u64> = []
@@ -220,17 +255,19 @@ priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
         for output in move outputs {
             let index = pending[i]
             i += 1
-            let .Some(reply) = move output else {
-                retry.push(index)
-                continue
+            if attempt < retries {
+                if output is .Err(_) {
+                    retry.push(index)
+                    continue
+                }
+                if output is .Ok(reply) && retryable(reply.status) {
+                    let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
+                    wait = std.num.max<u64>(wait, hint)
+                    retry.push(index)
+                    continue
+                }
             }
-            if retryable(reply.status) && attempt < retries {
-                let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
-                wait = std.num.max<u64>(wait, hint)
-                retry.push(index)
-            } else {
-                answers[index] = move reply
-            }
+            answers[index] = move output
         }
         pending = move retry
         backoff *= 2

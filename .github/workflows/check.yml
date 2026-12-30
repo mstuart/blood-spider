@@ -42,6 +42,8 @@ jobs:
       - run: python3 scripts/discover.py ./spider
       - run: python3 scripts/memory.py ./spider
       - run: python3 scripts/pagination.py ./spider
+      - run: python3 scripts/resilience.py ./spider
+      - run: python3 scripts/journal.py ./spider
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify

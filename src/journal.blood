@@ -1,0 +1,126 @@
+namespace spider
+
+// A manifest contains the bounded frontier and visit metadata, never bodies.
+// A JSON string can use six bytes per escaped byte of HTML or URL.
+priv const MANIFEST_BYTES: u64 = 25165824
+priv const SEGMENT_BYTES: u64 = 6 * (PAGE_BYTES + 8192) + 1024
+
+priv fn manifest_path(dir: str) -> str {
+    std.path.join_in(std.path.host_flavor(), dir, "manifest.json")
+}
+
+priv fn segment_path(dir: str, slot: u64) -> str {
+    std.path.join_in(std.path.host_flavor(), dir, "page-$slot.json")
+}
+
+priv fn unlock_journal(move guard: Option<std.sys.Fs.Lock>) needs { std.sys.Fs } {
+    match move guard {
+        .Some(lock) => std.sys.Fs.Lock.release(move lock),
+        .None => (),
+    }
+}
+
+priv fn lock_journal(opts: CrawlOptions) -> Option<std.sys.Fs.Lock>
+    needs { std.sys.Fs } fails { CrawlError } {
+    if opts.journal.is_empty() { return .None }
+    if !options_valid(opts) || opts.journal.contains("\u{0}") { fail .Options }
+    let flavor = std.path.host_flavor()
+    let dir = std.path.trim_dir_in(flavor, opts.journal)
+    let _ = std.path.file_name_in(flavor, dir) ?? fail CrawlError.Options
+    if dir == "-" { fail .Options }
+    let full = std.sys.Fs.resolve(dir) ?? fail CrawlError.State
+    for other in [opts.cookies.clone(), opts.renderer.clone(), opts.https_pool.clone()] {
+        if other.is_empty() { continue }
+        let path = std.sys.Fs.resolve(other) ?? fail CrawlError.Options
+        if path == full || (std.path.parent_in(flavor, path) ?? "") == full { fail .Options }
+    }
+    if !opts.resume && !(std.sys.Fs.exists(dir) ?? fail CrawlError.State) {
+        std.sys.Fs.create_dir_mode(dir, 448) ?? fail CrawlError.State
+        let parent = std.path.parent_in(flavor, full) ?? fail CrawlError.State
+        std.sys.Fs.sync_dir_os(std.path.OsPath.from_str(parent)) ?? fail CrawlError.State
+    }
+    let meta = std.sys.Fs.lstat(dir) ?? fail CrawlError.State
+    if !(meta.kind is .Dir) || (!std.os.windows() && (meta.mode & 63) != 0) { fail .State }
+    let guard = std.sys.Fs.try_lock_path(manifest_path(dir)) ?? fail CrawlError.State
+    errdefer unlock_journal(move guard)
+    if guard is .None { fail .State }
+    if !opts.resume {
+        let entries = std.sys.Fs.list(dir) ?? fail CrawlError.State
+        for entry in entries {
+            if entry.name != ".manifest.json.lock" { fail .State }
+        }
+    }
+    move guard
+}
+
+priv fn journal_read(path: str, limit: u64) -> std.bytes.Bytes needs { std.sys.Fs } fails { CrawlError } {
+    if !private_file(path, limit) { fail .State }
+    std.sys.Fs.read_regular_bounded_nofollow(path, limit) ?? fail CrawlError.State
+}
+
+priv fn journal_write(path: str, data: [u8], limit: u64) needs { std.sys.Fs } fails { CrawlError } {
+    if data.len > limit { fail .Limit }
+    if !private_file(path, limit) { fail .State }
+    let file = std.sys.AtomicFile.create(path, 384) ?? fail CrawlError.State
+    std.sys.AtomicFile.write_all(file, data) catch {
+        _ => {
+            std.sys.AtomicFile.abort(move file)
+            fail CrawlError.State
+        },
+    }
+    std.sys.AtomicFile.commit_durable(move file, .Stable) ?? fail CrawlError.State
+}
+
+priv fn segment_page(dir: str, slot: u64, visit: Visit) -> Page needs { std.sys.Fs } fails { CrawlError } {
+    let data = journal_read(segment_path(dir, slot), SEGMENT_BYTES)?
+    if std.enc.hex_32(std.crypto.sha256(data.view_of())) != visit.sha256 { fail .State }
+    let page = std.json.decode_bytes<Page>(data.view_of()) ?? fail CrawlError.State
+    if !matches_visit(page, visit) || !std.bytes.eq(data.view_of(), std.json.encode(page)) { fail .State }
+    move page
+}
+
+priv fn replay_page(state: Checkpoint, dir: str, mut cursor: u64) -> Option<Page>
+    needs { std.sys.Fs } fails { CrawlError } {
+    while cursor < state.cursor {
+        let slot = cursor
+        cursor += 1
+        if !state.queue[slot].result.is_empty() {
+            return .Some(segment_page(dir, slot, state.queue[slot])?)
+        }
+    }
+    .None
+}
+
+// Validate every committed segment before requesting robots.txt or producing
+// any output. Replay verifies each file again as the caller pulls it.
+priv fn restore_index(state: Checkpoint, origin: str, opts: CrawlOptions) -> Index
+    needs { std.sys.Fs } fails { CrawlError } {
+    let index = build_index(state, origin)?
+    if !opts.journal.is_empty() {
+        let cursor = 0u64
+        while cursor < state.cursor { let _ = replay_page(state, opts.journal, mut cursor)? }
+    }
+    move index
+}
+
+priv fn commit_checkpoint(mut state: Checkpoint, opts: CrawlOptions) needs { std.sys.Fs } fails { CrawlError } {
+    if opts.journal.is_empty() {
+        save_checkpoint(state, opts.state)?
+        return
+    }
+    // Only the current wave lacks hashes. A failure may leave orphan segments,
+    // but no previously published slot is rewritten.
+    let pages = std.mem.replace(mut state.pages, [])
+    let next = 0u64
+    for slot in 0..state.cursor {
+        if state.queue[slot].result.is_empty() || !state.queue[slot].sha256.is_empty() { continue }
+        if next >= pages.len() || !matches_visit(pages[next], state.queue[slot]) { fail .State }
+        let data = std.json.encode(pages[next])
+        journal_write(segment_path(opts.journal, slot), data, SEGMENT_BYTES)?
+        state.queue[slot].sha256 = std.enc.hex_32(std.crypto.sha256(data))
+        next += 1
+    }
+    if next != pages.len() { fail .State }
+    journal_write(manifest_path(opts.journal), std.json.encode(state), MANIFEST_BYTES)?
+    state.pages = move pages
+}

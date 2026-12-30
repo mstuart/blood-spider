@@ -195,16 +195,18 @@ priv fn read_data(page: bsoup.Soup, node: bsoup.Node, attr: str) -> str fails { 
 /// Return all direct matches in document order. A witness applies to a
 /// single field in a row, so it belongs in extract(), never in this API.
 pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError } {
-    if !field.witness.is_empty() { fail .Contract }
-    let col = compile_field(field)?
-    let page = parse_page(html)?
+    let prepared = prepare_field(field)?
+    prepared.select_values(html)?
+}
+
+priv fn selected_values(page: bsoup.Soup, col: CompiledField, kind: str) -> Vec<str> fails { ExtractError } {
     let matches = targets(page, page.root(), col)
     if matches.len() > 1000 { fail .Limit }
     let result = Vec.with_capacity<str>(matches.len())
     for n in matches {
         if !col.attr.is_empty() && !page.has_attr(n, col.attr) { continue }
         let value = read_data(page, n, col.attr)?
-        if field.kind != "text" && !valid_data(field.kind, value) { fail .Value }
+        if kind != "text" && !valid_data(kind, value) { fail .Value }
         result.push(move value)
     }
     move result
@@ -292,21 +294,24 @@ priv fn previous_signal(baseline: [Row], index: Option<u64>, name: str) -> Optio
 /// Resolve a contract inside each row. Keep the current document order and
 /// match saved rows by unique key, never by position in a collection.
 pub fn extract(html: str, contract: Contract, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
-    resolve_fields(html, contract, baseline, 0)?
+    let compiled = compile_contract(contract)?
+    resolve_fields(parse_page(html)?, contract, compiled, baseline, 0)?
 }
 
 /// Accept a uniquely ranked, validated replacement at or above a confidence
 /// threshold. Keep the decision visible in the finding and the baseline intact.
 pub fn recover(html: str, contract: Contract, baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
-    if minimum < 75 || minimum > 100 || !verified(baseline) { fail .Contract }
-    let rows = resolve_fields(html, contract, baseline, minimum)?
-    if !same_keys(baseline, rows.view_of()) { fail .Key }
-    move rows
+    check_recovery(baseline, minimum)?
+    let plan = prepare(contract)?
+    plan.recover(html, baseline, minimum)?
 }
 
-priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
-    let compiled = compile_contract(contract)?
-    let page = parse_page(html)?
+priv fn check_recovery(baseline: [Row], minimum: u64) fails { ExtractError } {
+    if minimum < 75 || minimum > 100 || !verified(baseline) { fail .Contract }
+}
+
+priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledContract,
+    baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
     let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
     if scopes.is_empty() { fail .Rows }
     if scopes.len() > 1000 || baseline.len() > 1000 { fail .Limit }
@@ -322,7 +327,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         }
         prior.insert(key.clone(), i)
     }
-    let out: Vec<Row> = []
+    let out = Vec.with_capacity<Row>(scopes.len())
     let seen = Set.new<str>()
     let labels = index_labels(page)
     let visits = 0u64
@@ -330,18 +335,26 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
     for scope in scopes {
         visits += page.descendants(scope).len()
         if visits > 200000 { fail .Limit }
-        let row = Row { key: "${out.len()}" }
+        let row = Row { key: "${out.len()}", fields: Vec.with_capacity<Finding>(contract.fields.len()) }
+        let key_finding: Option<Finding> = .None
         if compiled.key is .Some(i) {
             let id = inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], .None, 0)?
             if id.value.len() > 512 { fail .Limit }
             if id.status != "ok" || !seen.insert(id.value.clone()) { fail .Key }
-            row.key = move id.value
+            row.key = id.value.clone()
+            key_finding = .Some(move id)
         }
         let index = prior.get_cloned(row.key)
         for i in 0..contract.fields.len() {
             let old = previous_signal(baseline, index, contract.fields[i].name)
             let threshold: u64 = if contract.fields[i].name == contract.key { 0 } else { minimum }
-            let finding = inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], old, threshold)?
+            // The key was already checked while locating the baseline row.
+            // Recheck it only when a saved fingerprint adds evidence.
+            let finding = if compiled.key == .Some(i) && old is .None {
+                key_finding.take() ?? fail ExtractError.Key
+            } else {
+                inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], old, threshold)?
+            }
             if minimum > 0 && contract.fields[i].name == contract.key && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }
@@ -349,5 +362,6 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
         }
         out.push(move row)
     }
+    if minimum > 0 && !same_keys(baseline, out.view_of()) { fail .Key }
     move out
 }

@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.6.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.7.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -21,7 +21,8 @@ priv const HELP: str = r#"spider 0.6.0 — extract web data and detect selector 
   spider extract INPUT (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
                         | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100]
                         | --memory MEMORY [--recover-at 75..100])
-  spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE] [--resume]
+  spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE | --journal DIR] [--resume]
+                   [--keep-going] [--stats FILE]
                    [--schema FILE | --css CSS | --xpath PATH]
                    [--follow CSS | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
   spider record INPUT --schema FILE [--output SNAPSHOT]
@@ -56,6 +57,7 @@ priv struct Options {
     approved: Vec<str> = []
     direct: Field = Field { name: "value" }
     format: Format = .Json
+    stats: str = ""
     stream: bool = false
     net: CrawlOptions = CrawlOptions {}
 }
@@ -116,6 +118,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
         if cmd == "crawl" && key == "--paginate" { cfg.net.paginate = true; continue }
         if cmd == "crawl" && key == "--auto-throttle" { cfg.net.auto_throttle = true; continue }
+        if cmd == "crawl" && key == "--keep-going" { cfg.net.keep_going = true; continue }
         if cmd == "crawl" && key == "--resume" {
             cfg.net.resume = true
             continue
@@ -152,6 +155,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
                 _ => fail Usage.Format,
             }
         } else if key == "--state" && cmd == "crawl" { cfg.net.state = v.clone() }
+        else if key == "--journal" && cmd == "crawl" { cfg.net.journal = v.clone() }
+        else if key == "--stats" && cmd == "crawl" { cfg.stats = v.clone() }
         else if live && web_url(cfg.input) {
             if key == "--https-pool" { cfg.net.https_pool = v.clone(); continue }
             if key == "--cookies" { cfg.net.cookies = v.clone(); continue }
@@ -175,7 +180,9 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         cfg.format = .Jsonl
     }
     if cfg.net.paginate && !cfg.net.follow.is_empty() { fail .Option }
-    if cfg.net.resume && cfg.net.state.is_empty() { fail .State }
+    if !cfg.net.journal.is_empty() && (!cfg.stream || !cfg.net.state.is_empty()) { fail .State }
+    if cfg.net.resume && cfg.net.state.is_empty() && cfg.net.journal.is_empty() { fail .State }
+    if cfg.stats == "-" { fail .Value }
     if cfg.net.timeout_ms < 1 || cfg.net.timeout_ms > 120000 ||
         (seen.contains("--timeout-ms") && !web_url(cfg.input) && cfg.net.renderer.is_empty()) { fail .Value }
     if cmd == "record" && cfg.schema.is_empty() { fail .Schema }
@@ -195,7 +202,15 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
 // through another role, including a second spelling of the same path.
 priv fn distinct_paths(cfg: Options) -> bool needs { std.sys.Fs } {
     let paths = Set.new<str>()
-    for file in [cfg.output.clone(), cfg.net.state.clone(), cfg.net.cookies.clone()] {
+    if !cfg.net.journal.is_empty() {
+        let dir = std.sys.Fs.resolve(cfg.net.journal) ?? return false
+        for file in [cfg.stats.clone(), cfg.schema.clone(), cfg.baseline.clone()] {
+            if file.is_empty() { continue }
+            let path = std.sys.Fs.resolve(file) ?? return false
+            if path == dir || (std.path.parent(path) ?? "") == dir { return false }
+        }
+    }
+    for file in [cfg.stats.clone(), cfg.output.clone(), cfg.net.state.clone(), cfg.net.cookies.clone()] {
         if !file.is_empty() {
             let full = std.sys.Fs.resolve(file) ?? return false
             if !paths.insert(full.clone()) { return false }

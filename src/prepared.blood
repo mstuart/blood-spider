@@ -1,0 +1,60 @@
+namespace spider
+
+/// A validated contract and its compiled row, field and witness selectors.
+/// Each call takes its own page and baseline.
+pub struct PreparedContract {
+    priv spec: Contract
+    priv compiled: CompiledContract
+}
+
+/// Validate before copying so preparation retains only a bounded spec.
+pub fn prepare(contract: Contract) -> PreparedContract fails { ExtractError } {
+    let compiled = compile_contract(contract)?
+    PreparedContract { spec: contract.clone(), compiled: move compiled }
+}
+
+/// Return an independent copy for export or inspection.
+pub fn PreparedContract.contract(plan: PreparedContract) -> Contract {
+    plan.spec.clone()
+}
+
+pub fn PreparedContract.extract(plan: PreparedContract, html: str, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
+    let doc = Document.parse(html)?
+    doc.extract(plan, baseline)?
+}
+
+pub fn Document.extract(doc: Document, plan: PreparedContract, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
+    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, 0)?
+}
+
+pub fn PreparedContract.recover(plan: PreparedContract, html: str, baseline: [Row], minimum: u64)
+    -> Vec<Row> fails { ExtractError } {
+    check_recovery(baseline, minimum)?
+    resolve_fields(parse_page(html)?, plan.spec, plan.compiled, baseline, minimum)?
+}
+
+pub fn Document.recover(doc: Document, plan: PreparedContract, baseline: [Row], minimum: u64)
+    -> Vec<Row> fails { ExtractError } {
+    check_recovery(baseline, minimum)?
+    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, minimum)?
+}
+
+/// A direct selector returns every match and cannot have a witness.
+pub struct PreparedField {
+    priv col: CompiledField
+    priv kind: str
+}
+
+pub fn prepare_field(field: Field) -> PreparedField fails { ExtractError } {
+    if !field.witness.is_empty() { fail .Contract }
+    PreparedField { col: compile_field(field)?, kind: field.kind.clone() }
+}
+
+pub fn PreparedField.select_values(field: PreparedField, html: str) -> Vec<str> fails { ExtractError } {
+    let doc = Document.parse(html)?
+    doc.select(field)?
+}
+
+pub fn Document.select(doc: Document, field: PreparedField) -> Vec<str> fails { ExtractError } {
+    selected_values(doc.page, field.col, field.kind)?
+}

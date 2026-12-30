@@ -1,0 +1,75 @@
+namespace spider
+
+/// A child request that exhausted its retries. Index is the zero-based
+/// discovery position, not an output offset. URLs and response text stay private.
+@derive(std.Json)
+pub struct CrawlFailure {
+    pub index: u64
+    pub depth: u64
+    pub kind: str
+    pub status: u64
+}
+
+/// Counts refer to committed visits, including those restored on resume.
+/// Skipped attempts include duplicates after redirects and rejected content.
+@derive(std.Json)
+pub struct CrawlStats {
+    pub attempted: u64
+    pub succeeded: u64 = 0
+    pub skipped: u64 = 0
+    pub failed: u64 = 0
+    pub pending: u64
+    pub failures: Vec<CrawlFailure> = []
+}
+
+pub struct CrawlReport {
+    pub pages: Vec<Page>
+    pub stats: CrawlStats
+}
+
+priv fn crawl_stats(state: Checkpoint) -> CrawlStats {
+    let stats = CrawlStats { attempted: state.attempts, pending: state.queue.len() - state.cursor }
+    for i in 0..state.cursor {
+        let visit = state.queue[i]
+        if !visit.attempted { continue }
+        if !visit.error.is_empty() {
+            stats.failed += 1
+            stats.failures.push(CrawlFailure { index: i, depth: visit.depth, kind: visit.error.clone(), status: visit.status })
+        } else if !visit.result.is_empty() { stats.succeeded += 1 }
+        else { stats.skipped += 1 }
+    }
+    move stats
+}
+
+pub fn CrawlSession.stats(session: CrawlSession) -> CrawlStats fails { CrawlError } {
+    session.stream.stats()?
+}
+
+pub fn CrawlStream.stats(stream: CrawlStream) -> CrawlStats fails { CrawlError } {
+    if stream.failed { fail .State }
+    crawl_stats(stream.state)
+}
+
+priv fn report_crawl(cfg: Options, stats: CrawlStats) -> bool
+    needs { std.sys.Stdio, std.sys.Fs } fails { Problem } {
+    if !cfg.stats.is_empty() {
+        let _ = write_result(cfg.stats, "${std.json.encode(stats)}\n", 0)?
+    }
+    if stats.failed == 0 { return false }
+    std.sys.Stdio.eprintln("spider: ${stats.failed} child requests failed out of ${stats.attempted} attempts")
+    true
+}
+
+priv fn slot_failure(why: CrawlError, mut visit: Visit, opts: CrawlOptions) fails { CrawlError } {
+    if !opts.keep_going || visit.depth == 0 { fail why }
+    match why {
+        .Transport => { visit.error = "transport" },
+        .Timeout => { visit.error = "timeout" },
+        .Status(code) => {
+            if code < 400 || code > 599 { fail why }
+            visit.error = "http"
+            visit.status = code
+        },
+        _ => fail why,
+    }
+}

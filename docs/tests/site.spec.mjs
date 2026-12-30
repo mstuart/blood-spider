@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const topics = [
   "inspect",
+  "journal",
+  "prepared",
   "discover",
   "memory",
   "articles",

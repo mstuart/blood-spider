@@ -2,12 +2,16 @@ namespace spider
 
 // Reuse the lifecycle API to leave link discovery and saved HTML intact.
 // A failed conversion stops the run and never publishes a partial anthology.
-@derive(Copy)
 priv struct ContentSpider {
+    requests: Option<CrawlStats> = .None
     failed: Option<ExtractError> = .None
 }
 
 impl Spider for ContentSpider {
+    fn on_crawl(mut content_spider: Self, requests: CrawlStats) {
+        content_spider.requests = .Some(requests.clone())
+    }
+
     fn on_page(mut content_spider: Self, mut page: Page) -> PageAction {
         let content = try { markdown(page.html)? } catch {
             e => { content_spider.failed = .Some(e); return .Stop },
@@ -25,6 +29,8 @@ priv fn crawl_markdown(cfg: Options) -> u8
         e => fail problem("crawl failed ($e)"),
     }
     if handler.failed is .Some(e) { fail problem("cannot convert a crawled page to Markdown ($e)") }
+    let stats = handler.requests ?? fail problem("missing crawl report")
+    let partial = report_crawl(cfg, stats)?
     let text = ""
     for page in pages {
         if !text.is_empty() { text.push("\n---\n\n") }
@@ -32,5 +38,5 @@ priv fn crawl_markdown(cfg: Options) -> u8
         text.push(page.html)
         if text.len() > 67108864 { fail problem("Markdown crawl exceeds 64 MiB") }
     }
-    write_result(cfg.output, text, if pages.is_empty() { 1 } else { 0 })?
+    write_result(cfg.output, text, if pages.is_empty() || partial { 1 } else { 0 })?
 }

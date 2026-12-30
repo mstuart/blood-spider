@@ -21,22 +21,62 @@ priv fn stream_pages(cfg: Options, spec: Contract, selection: CliSelection) -> u
     loop {
         let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
-        let writer = Writer { format: .Jsonl }
-        if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
-        else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
-        else if selection is .Rows(plan) {
-            let rows = try { plan.extract(page.html, [])? } catch {
-                ExtractError.Rows => continue,
-                ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
-                e => fail problem("cannot extract fields ($e)"),
-            }
-            for row in rows { append_row(mut writer, page.url, row, spec) ?? fail problem("result too large") }
-        }
-        if writer.text.is_empty() { continue }
-        any = true
-        if writer.issues > 0 { issues = true }
-        std.sys.Stdio.write_out_no_sigpipe(writer.text) ?? fail problem("cannot write to stdout")
+        emit_page(page, spec, selection, mut any, mut issues)?
     }
     let partial = report_crawl(cfg, stream.stats() ?? fail problem("missing crawl report"))?
     if issues || !any || partial { 1 } else { 0 }
+}
+
+priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: bool, mut issues: bool)
+    needs { std.sys.Stdio } fails { Problem } {
+    let writer = Writer { format: .Jsonl }
+    if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
+    else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
+    else if selection is .Rows(plan) {
+        let rows = try { plan.extract(page.html, [])? } catch {
+            ExtractError.Rows => return,
+            ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+            e => fail problem("cannot extract fields ($e)"),
+        }
+        for row in rows { append_row(mut writer, page.url, row, spec) ?? fail problem("result too large") }
+    }
+    if writer.text.is_empty() { return }
+    any = true
+    if writer.issues > 0 { issues = true }
+    std.sys.Stdio.write_out_no_sigpipe(writer.text) ?? fail problem("cannot write to stdout")
+}
+
+/// Replay the committed prefix without constructing an HTTP client. Journal
+/// settings never select a process, network request or mutable cookie jar.
+priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } fails { Problem } {
+    if !distinct_paths(cfg) { fail problem("keep the schema and stats outside the journal") }
+    let selection = prepare_selection(cfg)?
+    let spec = if selection is .Rows(plan) { plan.contract() } else { Contract { fields: [cfg.direct.clone()] } }
+    let reader = try { open_journal(cfg.input)? } catch { e => fail problem("cannot open journal ($e)") }
+    defer JournalReader.close(move reader)
+    let any = false
+    let issues = false
+    loop {
+        let item = reader.next_page() ?? fail problem("cannot read committed page")
+        let .Some(page) = item else { break }
+        if cfg.discovery || cfg.articles {
+            let row = reader_record(page, cfg.discovery, mut any, mut issues)?
+            if !row.is_empty() {
+                std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
+            }
+        } else { emit_page(page, spec, selection, mut any, mut issues)? }
+    }
+    let partial = report_crawl(cfg, reader.stats())?
+    if issues || !any || partial { 1 } else { 0 }
+}
+
+test "journal exports are local projections and reject live options" {
+    let args = read_args(["export", "saved", "--css", "a", "--attr", "href", "--stats", "report"])?
+    assert args.stream && args.net.journal == "saved" && args.format == .Jsonl
+    assert (try read_args(["export", "https://example.com/"])) is .Err(_)
+    for key in ["--journal", "--renderer", "--timeout-ms", "--cookies", "--depth", "--output", "--drop-query", "--state"] {
+        assert (try read_args(["export", "saved", key.clone(), "1"])) is .Err(_)
+    }
+    assert (try read_args(["export", "saved", "--articles", "--discover"])) is .Err(_)
+    assert (try read_args(["export", "saved", "--schema", "file", "--discover"])) is .Err(_)
 }

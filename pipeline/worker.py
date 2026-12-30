@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import sys
 import tempfile
 
 from .plan import decode, encode, integer, normalize, validate_settings, MAX_BODY, MAX_ROWS
@@ -152,10 +153,12 @@ async def read_records(stream, job, hooks, request_id=None):
         if record is None:
             filtered += 1
             continue
-        size += len(encode(record)) + 1
+        wire = encode(record)
+        size += len(wire) + 1
         if size > MAX_BODY - 1024:
             raise ValueError("batch exceeds result limit")
-        records.append(record)
+        # Freeze middleware output with the same JSON types as a remote finish.
+        records.append(decode(wire))
     return {"records": records, "filtered": filtered}
 
 
@@ -302,12 +305,13 @@ async def worker(queue, slot, signature, args):
     try:
         while True:
             job = await call("claim", {"hooks": signature})
-            if job.keys() == {"failed"}:
+            if job.keys() in ({"failed"}, {"failed", "conflicts"}):
                 integer(job["failed"], 0, 100000)
+                conflicts = integer(job.get("conflicts", 0), 0, 100000 * MAX_ROWS)
                 if idle is None:
                     idle = loop.time() + args.idle_timeout
                 if loop.time() >= idle:
-                    return bool(job["failed"])
+                    return job["failed"], conflicts
                 await asyncio.sleep(min(0.5, idle - loop.time()))
                 continue
             idle = None
@@ -337,4 +341,8 @@ async def work(queue, args):
     signature, hooks = middleware(args.middleware, load=True)
     results = await asyncio.gather(*(worker(queue, Slot(binary, args.persistent, hooks), signature, args)
                                      for _ in range(args.workers)))
-    return int(any(results))
+    conflicts = max(count for _, count in results)
+    if conflicts:
+        print(f"pipeline: {conflicts} {'key has' if conflicts == 1 else 'keys have'} conflicting values. "
+              "Run python3 -m pipeline conflicts DATABASE.", file=sys.stderr)
+    return int(any(failed or count for failed, count in results))

@@ -1,0 +1,21 @@
+{
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/browser-rows.html",
+      "includeHtml": false,
+      "actions": [
+        {
+          "collect": "li",
+          "keyAttr": "data-id",
+          "fields": {
+            "name": { "selector": "a" },
+            "href": { "selector": "a", "attr": "href" },
+            "price": { "selector": ".price" }
+          },
+          "scroll": true,
+          "timeoutMs": 1200
+        }
+      ]
+    }
+  ]
+}

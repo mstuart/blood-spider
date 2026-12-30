@@ -1,13 +1,14 @@
 """Transactional seed leases. Only the coordinator or same-host processes open SQLite."""
 
 from contextlib import closing, contextmanager
+from itertools import groupby
 import json
 import os
 import secrets
 import sqlite3
 import time
 
-from .plan import encode, load_plan, normalize, MAX_ROWS
+from .plan import decode, encode, load_plan, normalize, MAX_ROWS
 
 
 DDL = """
@@ -20,8 +21,71 @@ CREATE TABLE seeds(
 );
 CREATE INDEX ordering ON seeds(state, priority DESC, id);
 CREATE INDEX active ON seeds(state, origin, deadline);
-CREATE TABLE records(key TEXT PRIMARY KEY, record TEXT NOT NULL);
 """
+
+
+def create_results(db):
+    db.execute("""CREATE TABLE observations(
+        key TEXT NOT NULL, data TEXT NOT NULL, source TEXT NOT NULL,
+        priority INTEGER NOT NULL, occurrences INTEGER NOT NULL DEFAULT 1,
+        PRIMARY KEY(key, data, source)
+    ) WITHOUT ROWID""")
+    db.execute("""CREATE TABLE results(
+        key TEXT PRIMARY KEY, variants INTEGER NOT NULL, duplicates INTEGER NOT NULL
+    ) WITHOUT ROWID""")
+    db.execute("CREATE INDEX disputed ON results(key) WHERE variants>1")
+    db.execute("PRAGMA user_version=1")
+
+
+def observe(db, record, priority, origin=None):
+    if (not isinstance(record, dict) or record.keys() != {"key", "source", "data"}
+            or not isinstance(record["key"], str) or not record["key"]
+            or not isinstance(record["data"], dict)):
+        raise ValueError("invalid result")
+    key, source = record["key"], record["source"]
+    if normalize(source)[0] != origin and origin is not None:
+        raise ValueError("invalid source origin")
+    # Compare typed JSON after middleware, independent of object member order.
+    data = json.dumps(record["data"], sort_keys=True, allow_nan=False,
+                      ensure_ascii=False, separators=(",", ":"))
+    repeated = db.execute("SELECT 1 FROM observations WHERE key=? AND data=? LIMIT 1",
+                          (key, data)).fetchone() is not None
+    db.execute("""INSERT INTO observations(key, data, source, priority) VALUES (?,?,?,?)
+                  ON CONFLICT(key, data, source) DO UPDATE SET occurrences=occurrences+1,
+                  priority=max(priority, excluded.priority)""", (key, data, source, priority))
+    db.execute("""INSERT INTO results VALUES (?,?,?)
+                  ON CONFLICT(key) DO UPDATE SET variants=variants+excluded.variants,
+                  duplicates=duplicates+excluded.duplicates""", (key, not repeated, repeated))
+
+
+def upgrade(db):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version == 1:
+        return
+    if version != 0:
+        raise ValueError("unsupported queue version")
+    # The caller holds a write transaction. Avoid executescript, which can
+    # commit before the last legacy row has been validated.
+    expected = {"settings": "plan hooks",
+                "seeds": "id url origin priority state attempts token deadline error filtered duplicates",
+                "records": "key record"}
+    for table, columns in expected.items():
+        if [row["name"] for row in db.execute(f"PRAGMA table_info({table})")] != columns.split():
+            raise ValueError("unrecognized queue schema")
+    create_results(db)
+    for key, raw in db.execute("SELECT key, record FROM records"):
+        if not isinstance(raw, str):
+            raise ValueError("invalid legacy record")
+        record = decode(raw.encode())
+        if not isinstance(record, dict) or record.get("key") != key:
+            raise ValueError("invalid legacy record")
+        # Older versions didn't retain the originating seed's priority.
+        observe(db, record, -1)
+    db.execute("DROP TABLE records")
+
+
+def conflict_count(db):
+    return db.execute("SELECT count(*) FROM results WHERE variants>1").fetchone()[0]
 
 
 def initialize(path, plan_path, hooks):
@@ -30,6 +94,7 @@ def initialize(path, plan_path, hooks):
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript("BEGIN IMMEDIATE; " + DDL)
+        create_results(db)
         db.execute("INSERT INTO settings VALUES (?, ?)", (encode(plan).decode(), hooks))
         db.executemany("INSERT INTO seeds(url, origin, priority) VALUES (?,?,?)", seeds)
 
@@ -38,8 +103,10 @@ class Queue:
     def __init__(self, path):
         self.uri = path.resolve(strict=True).as_uri() + "?mode=rw"
         with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
             config, self.hooks = db.execute("SELECT plan, hooks FROM settings").fetchone()
             self.plan = json.loads(config)
+            upgrade(db)
 
     @contextmanager
     def connection(self):
@@ -74,7 +141,8 @@ class Queue:
             if db.execute("SELECT 1 FROM seeds WHERE state IN ('leased','queued') LIMIT 1").fetchone():
                 return {"wait": True}
             failed = db.execute("SELECT count(*) FROM seeds WHERE state='failed'").fetchone()[0]
-            return {"failed": failed}
+            conflicts = conflict_count(db)
+            return {"failed": failed, "conflicts": conflicts} if conflicts else {"failed": failed}
         token = secrets.token_hex(24)
         db.execute("""UPDATE seeds SET state='leased', attempts=attempts+1, token=?, deadline=?
                       WHERE id=?""", (token, now + self.plan["lease_seconds"], row["id"]))
@@ -111,17 +179,10 @@ class Queue:
         if (not isinstance(records, list) or type(filtered) is not int or
                 filtered < 0 or len(records) + filtered > MAX_ROWS):
             raise ValueError("invalid batch")
-        duplicates = 0
         for record in records:
-            key = record["key"]
-            if (not isinstance(key, str) or not key or not isinstance(record["data"], dict)
-                    or normalize(record["source"])[0] != seed["origin"]):
-                raise ValueError("invalid result")
-            saved = db.execute("INSERT INTO records VALUES (?,?) ON CONFLICT(key) DO NOTHING",
-                               (key, encode(record).decode()))
-            duplicates += 1 - saved.rowcount
-        db.execute("""UPDATE seeds SET state='done', token=NULL, error=NULL, filtered=?, duplicates=?
-                      WHERE id=?""", (filtered, duplicates, seed["id"]))
+            observe(db, record, seed["priority"], seed["origin"])
+        db.execute("""UPDATE seeds SET state='done', token=NULL, error=NULL, filtered=?
+                      WHERE id=?""", (filtered, seed["id"]))
 
     def status(self):
         with self.connection() as db:
@@ -129,14 +190,35 @@ class Queue:
             self.recover(db, time.time())
             counts = dict.fromkeys(("queued", "leased", "done", "failed"), 0)
             counts.update(db.execute("SELECT state,count(*) FROM seeds GROUP BY state"))
-            counts["records"] = db.execute("SELECT count(*) FROM records").fetchone()[0]
-            counts.update(dict(db.execute("""SELECT sum(attempts) attempts, sum(filtered) filtered,
-                                             sum(duplicates) duplicates FROM seeds""").fetchone()))
+            counts["records"], counts["conflicts"], counts["duplicates"] = db.execute(
+                "SELECT coalesce(sum(variants=1),0), coalesce(sum(variants>1),0), "
+                "coalesce(sum(duplicates),0) FROM results").fetchone()
+            counts["attempts"], counts["filtered"], legacy = db.execute(
+                "SELECT sum(attempts), sum(filtered), sum(duplicates) FROM seeds").fetchone()
+            if legacy:
+                counts["legacy_duplicates"] = legacy
             counts["errors"] = [dict(row) for row in db.execute(
                 "SELECT id,attempts,error FROM seeds WHERE state='failed' ORDER BY id LIMIT 20")]
             return counts
 
-    def export(self):
+    def export(self, *, conflicts=False):
         with self.connection() as db:
-            for row in db.execute("SELECT record FROM records ORDER BY key"):
-                print(row[0])
+            # Read the exit status and rows from the same committed snapshot.
+            db.execute("BEGIN")
+            count = conflict_count(db)
+            condition = "variants>1" if conflicts else "variants=1"
+            rows = db.execute(f"""SELECT key, source, data, occurrences, priority FROM observations
+                                  WHERE EXISTS (SELECT 1 FROM results
+                                                WHERE results.key=observations.key AND {condition})
+                                  ORDER BY key, data, source""")
+            if not conflicts:
+                # max keeps the first URL on a priority tie. Each exported
+                # key has exactly one data value and sources are in URL order.
+                rows = (max(group, key=lambda row: row["priority"])
+                        for _, group in groupby(rows, key=lambda row: row["key"]))
+            for row in rows:
+                result = dict(key=row["key"], source=row["source"], data=json.loads(row["data"]))
+                if conflicts:
+                    result["occurrences"] = row["occurrences"]
+                print(encode(result).decode())
+            return count

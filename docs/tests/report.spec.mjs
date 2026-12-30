@@ -36,6 +36,15 @@ test("the offline report separates first, revised, and archived results on a pho
     benchmark("articles/reviewed-throughput"),
   ]);
   await page.setContent(html);
+  const replay = await benchmark("replay/results");
+  await expect(page.locator("#replay tbody td")).toHaveText([
+    replay.summary.record_ms.toFixed(2),
+    "101",
+    replay.summary.live_median_ms.toFixed(2),
+    "101",
+    replay.summary.export_median_ms.toFixed(2),
+    "0",
+  ]);
   const catalog = await benchmark("catalog/results");
   await expect(page.locator("#catalog tbody td")).toHaveText(
     ["Blood Spider", "goquery", "lxml", "Scrapling", "Cheerio"].flatMap(

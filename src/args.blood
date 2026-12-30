@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.8.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -27,6 +27,8 @@ priv const HELP: str = r#"spider 0.8.0 — extract web data and detect selector 
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
                    [--follow CSS | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
+  spider audit DIR --schema FILE [--min-coverage 0..100]
+  spider export DIR [--css CSS | --xpath PATH | --schema FILE | --articles | --discover] [--stats FILE]
   spider record INPUT --schema FILE [--output SNAPSHOT]
   spider replay SNAPSHOT [--schema FILE]
   spider test SNAPSHOT [--against FILE]
@@ -60,6 +62,7 @@ priv struct Options {
     direct: Field = Field { name: "value" }
     format: Format = .Json
     cache: str = ""
+    coverage: u64 = 0
     stats: str = ""
     stream: bool = false
     net: CrawlOptions = CrawlOptions {}
@@ -90,9 +93,15 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     }
     let inspect = cmd == "inspect"
     let live = cmd == "refresh" || cmd == "discover" || cmd == "jsonld" || cmd == "article" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
-    let query = cmd == "extract" || cmd == "crawl"
-    if !live && !inspect && cmd != "learn" && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
+    let offline = cmd == "export" || cmd == "audit"
+    let query = cmd == "extract" || cmd == "crawl" || offline
+    if !live && !inspect && !offline && cmd != "learn" && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
     let cfg = Options { command: cmd.clone(), input: args[1].clone() }
+    if offline {
+        if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
+        cfg.net.journal = cfg.input.clone()
+        cfg.stream = true
+    }
     let i = 2u64
     if cmd == "learn" {
         i = 1
@@ -111,13 +120,14 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     let seen = Set.new<str>()
     while i < args.len() {
         let key = args[i]
+        if cmd == "audit" && key != "--schema" && key != "--min-coverage" { fail .Option }
         let repeat = cmd == "crawl" && (key == "--allow-path" || key == "--deny-path" || key == "--drop-query")
         if !repeat && !seen.insert(key.clone()) { fail .Duplicate }
         i += 1
         if cmd == "learn" && key == "--approve" { continue }
-        if cmd == "crawl" && key == "--discover" { cfg.discovery = true; continue }
+        if (cmd == "crawl" || offline) && key == "--discover" { cfg.discovery = true; continue }
         if cmd == "article" && key == "--text" { cfg.text = true; continue }
-        if cmd == "crawl" && key == "--articles" { cfg.articles = true; continue }
+        if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
         if cmd == "crawl" && key == "--paginate" { cfg.net.paginate = true; continue }
@@ -130,7 +140,11 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if i >= args.len() || args[i].is_empty() || args[i].starts_with("--") { fail .Value }
         let v = args[i]
         i += 1
-        if key == "--output" && cmd != "shell" { cfg.output = v.clone() }
+        if key == "--output" && cmd != "shell" && !offline { cfg.output = v.clone() }
+        else if key == "--min-coverage" && cmd == "audit" {
+            cfg.coverage = std.num.parse_u64(v) ?? fail Usage.Value
+            if cfg.coverage > 100 { fail .Value }
+        }
         else if key == "--type" && cmd == "jsonld" {
             if v.trim() != v { fail .Value }
             cfg.jsonld_type = v.clone()
@@ -164,7 +178,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         } else if key == "--state" && cmd == "crawl" { cfg.net.state = v.clone() }
         else if key == "--cache" && cmd == "refresh" { cfg.cache = v.clone() }
         else if key == "--journal" && cmd == "crawl" { cfg.net.journal = v.clone() }
-        else if key == "--stats" && cmd == "crawl" { cfg.stats = v.clone() }
+        else if key == "--stats" && (cmd == "crawl" || offline) { cfg.stats = v.clone() }
         else if live && web_url(cfg.input) {
             if key == "--https-pool" { cfg.net.https_pool = v.clone(); continue }
             if key == "--cookies" { cfg.net.cookies = v.clone(); continue }
@@ -197,7 +211,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     if cfg.stats == "-" { fail .Value }
     if cfg.net.timeout_ms < 1 || cfg.net.timeout_ms > 120000 ||
         (seen.contains("--timeout-ms") && !web_url(cfg.input) && cfg.net.renderer.is_empty()) { fail .Value }
-    if cmd == "record" && cfg.schema.is_empty() { fail .Schema }
+    if (cmd == "record" || cmd == "audit") && cfg.schema.is_empty() { fail .Schema }
     let choices = 0u64
     for selector in ["--css", "--xpath", "--schema", "--baseline", "--memory"] {
         if seen.contains(selector) { choices += 1 }

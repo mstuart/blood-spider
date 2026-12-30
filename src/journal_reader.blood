@@ -1,0 +1,60 @@
+namespace spider
+
+/// A locked snapshot of the committed pages in an existing crawl journal.
+pub struct JournalReader {
+    priv guard: Option<std.sys.Fs.Lock>
+    priv dir: str
+    priv state: Checkpoint
+    priv cursor: u64 = 0
+    priv failed: bool = false
+}
+
+// Treat saved paths as inert metadata. Never pass them to the filesystem,
+// lock setup, or a crawl session, even when the frontier contains more work.
+priv fn validate_journal_options(state: Checkpoint) fails { CrawlError } {
+    if state.cookies.len() > 4096 || state.renderer.len() > 4096 ||
+        state.cookies.contains("\u{0}") || state.renderer.contains("\u{0}") { fail .State }
+    let opts = CrawlOptions { depth: state.depth, cookies: state.cookies.clone(), follow: state.follow.clone(),
+        paginate: state.paginate, filters: state.filters.clone() ?? UrlFilters {} }
+    if !options_valid(opts) || (state.filters is .Some(_) && saved_filters(opts.filters) is .None) { fail .State }
+    if !state.follow.is_empty() {
+        let _ = compile_css(state.follow) ?? fail CrawlError.State
+    }
+}
+
+/// Validate the manifest and every committed segment before returning a reader.
+/// No requests are scheduled. Keep the lock until JournalReader.close.
+pub fn open_journal(dir: str) -> JournalReader needs { std.sys.Fs } fails { CrawlError } {
+    if dir.is_empty() || dir.len() > 4096 || dir.contains("://") { fail .Options }
+    let opts = CrawlOptions { journal: dir.clone(), resume: true }
+    let guard = lock_journal(opts)?
+    errdefer unlock_journal(move guard)
+    let bytes = journal_read(manifest_path(dir), MANIFEST_BYTES)?
+    let state = decode_checkpoint(bytes.view_of(), 2)?
+    validate_journal_options(state)?
+    let seed = start_url(state.seed) ?? fail CrawlError.State
+    let origin = (std.url.parse(seed) ?? fail CrawlError.State).origin()
+    let _ = restore_index(state, origin, opts)?
+    JournalReader { guard: move guard, dir: dir.clone(), state: move state }
+}
+
+/// Recheck and return the next saved page in discovery order. After an error
+/// the reader rejects further pulls, even if the damaged file is replaced.
+pub fn JournalReader.next_page(mut reader: JournalReader) -> Option<Page>
+    needs { std.sys.Fs } fails { CrawlError } {
+    if reader.failed { fail .State }
+    reader.failed = true
+    let item = replay_page(reader.state, reader.dir, mut reader.cursor)?
+    reader.failed = false
+    move item
+}
+
+/// Report the entire saved crawl, including pending visits, at any point.
+pub fn JournalReader.stats(reader: JournalReader) -> CrawlStats {
+    crawl_stats(reader.state)
+}
+
+/// Release the journal lock, including after an error or an early stop.
+pub fn JournalReader.close(move reader: JournalReader) needs { std.sys.Fs } {
+    unlock_journal(move reader.guard)
+}

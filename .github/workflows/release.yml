@@ -52,11 +52,13 @@ jobs:
           pattern: binary-*
           merge-multiple: true
           path: dist
+      - name: Replay the Linux archive on 1,333 saved pages
+        run: bash scripts/check_release.sh dist/blood-spider-*-linux-x86_64.tar.gz dist/reader.json
       - run: |
           python3 scripts/formula.py dist > dist/blood-spider.rb
           ruby -c dist/blood-spider.rb
           cd dist
-          sha256sum blood-spider* > SHA256SUMS.txt
+          sha256sum blood-spider* reader.json > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

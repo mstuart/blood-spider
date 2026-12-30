@@ -35,7 +35,8 @@ def main():
         command.add_argument("--middleware", type=Path, action="append", default=[],
                              help="trusted local Python module, repeat in execution order")
     for name, help_text in [("status", "show counts and the first 20 failures"),
-                            ("export", "write committed records to stdout as JSON Lines")]:
+                            ("export", "write uncontested records as JSON Lines"),
+                            ("conflicts", "write all observations for disputed keys as JSON Lines")]:
         commands.add_parser(name, help=help_text).add_argument("database", type=Path)
     server = commands.add_parser("serve", help="serve leases and accept results on loopback")
     server.add_argument("database", type=Path)
@@ -56,8 +57,12 @@ def main():
         queue.enqueue(seed_rows(read_json(args.seeds)))
     if args.command == "serve":
         serve(queue, integer(args.port, 0, 65535))
-    elif args.command == "export":
-        queue.export()
+    elif args.command in ("export", "conflicts"):
+        count = queue.export(conflicts=args.command == "conflicts")
+        if count and args.command == "export":
+            print(f"pipeline: excluded {count} disputed {'key' if count == 1 else 'keys'}. "
+                  "Run python3 -m pipeline conflicts DATABASE.", file=sys.stderr)
+        return int(bool(count))
     else:
         print(json.dumps(queue.status()))
 

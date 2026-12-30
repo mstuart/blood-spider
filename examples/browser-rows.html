@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Stationery prices</title>
+  <style>
+    body { min-height: 200vh }
+    main { position: sticky; top: 0 }
+  </style>
+  <main>
+    <h1>Stationery prices</h1>
+    <p>Scroll to the bottom to see the next pair.</p>
+    <ul>
+      <li><a></a> <span class="price"></span></li>
+      <li><a></a> <span class="price"></span></li>
+    </ul>
+  </main>
+  <script>
+    const rows = document.querySelectorAll("li");
+    const items = [
+      ["101", "Ink", "$10"], ["102", "Pen", "$10"],
+      ["103", "Paper", "$10"], ["104", "Notebook", "$20"],
+    ];
+    const pairs = [[0, 1], [1, 2], [2, 3], [2, 3]];
+    function render() {
+      if (!pairs.length) return;
+      if (pairs.length === 1) items[2][2] = "$12";
+      pairs.shift().forEach((index, slot) => {
+        const [id, name, price] = items[index];
+        const row = rows[slot];
+        row.dataset.id = id;
+        const link = row.querySelector("a");
+        link.href = "/items/" + id;
+        link.textContent = name;
+        row.querySelector(".price").textContent = price;
+      });
+      document.body.style.minHeight = (600 - pairs.length * 100) + "vh";
+    }
+    render();
+    window.onscroll = () => {
+      if (scrollY + innerHeight >= document.scrollingElement.scrollHeight - 1) render();
+    };
+  </script>
+</html>

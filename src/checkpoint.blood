@@ -53,6 +53,18 @@ priv fn options_valid(opts: CrawlOptions) -> bool {
         !opts.cookies.contains("=") && (opts.cookies.is_empty() || opts.cookies != opts.state)
 }
 
+// Both resume and offline readers must validate the header before using the
+// cursor or indexing the queue. Only version 2 stores pages in separate files.
+priv fn decode_checkpoint(bytes: [u8], version: u64) -> Checkpoint fails { CrawlError } {
+    let state = std.json.decode_bytes<Checkpoint>(bytes) ?? fail CrawlError.State
+    if state.version != version || state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT ||
+        state.queue[0].url != state.seed || state.queue[0].depth != 0 ||
+        state.cursor > state.queue.len() || state.attempts > state.cursor ||
+        state.pages.len() > state.attempts { fail .State }
+    if version == 2 && (!state.pages.is_empty() || !std.bytes.eq(bytes, std.json.encode(state))) { fail .State }
+    move state
+}
+
 priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
     needs { std.sys.Fs } fails { CrawlError } {
     if !options_valid(opts) { fail .Options }
@@ -72,14 +84,10 @@ priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
     let bytes = if opts.journal.is_empty() {
         std.sys.Fs.read_regular_bounded_nofollow(opts.state, STATE_BYTES) ?? fail CrawlError.State
     } else { journal_read(manifest_path(opts.journal), MANIFEST_BYTES)? }
-    let state = std.json.decode_bytes<Checkpoint>(bytes.view_of()) ?? fail CrawlError.State
-    if state.version != version || std.json.encode(state.filters) != std.json.encode(filters) ||
+    let state = decode_checkpoint(bytes.view_of(), version)?
+    if std.json.encode(state.filters) != std.json.encode(filters) || state.attempts > opts.limit ||
         state.keep_going != opts.keep_going || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
-        state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate ||
-        state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT || state.queue[0].url != seed ||
-        state.queue[0].depth != 0 || state.cursor > state.queue.len() || state.attempts > state.cursor ||
-        state.pages.len() > state.attempts || state.attempts > opts.limit { fail .State }
-    if version == 2 && (!state.pages.is_empty() || !std.bytes.eq(bytes.view_of(), std.json.encode(state))) { fail .State }
+        state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate { fail .State }
     if state.cursor > 0 && !opts.cookies.is_empty() && !(std.sys.Fs.exists(opts.cookies) ?? fail CrawlError.Cookies) {
         fail .Cookies
     }

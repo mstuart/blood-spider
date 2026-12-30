@@ -6,33 +6,6 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 [Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
 
-## Check what changed
-
-Save a page you have permission to read, then repeat the command to check it again. Use a new private directory for the cache and the exported HTML.
-
-```sh
-dir=$(mktemp -d)
-spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
-spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
-```
-
-The [refresh report](docs/refresh.md) distinguishes a changed page, an identical HTTP 200 response and an HTTP 304 that reuses your saved copy. Check `markdown_changed` to see whether the Markdown also changed. To read an API or submit a form from Blood, use the [typed HTTP client](docs/requests-api.md).
-
-## Run a crawl you can resume
-
-Use a private journal to stream results without keeping the whole site in memory. Replace the example URL with a catalog you can crawl.
-
-```sh
-spider crawl https://example.org/shop --paginate --discover --depth 10 \
-  --stream --journal shop-run --keep-going --stats visits.json > products.jsonl
-```
-
-For a wider crawl, [filter links](docs/filters.md) with `--allow-path /shop/ --deny-path /shop/cart --drop-query utm_source`. Use only keys you know the site ignores when selecting content.
-
-If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
-
-For a native Blood integration, [prepare a contract once](docs/prepared.md) or reuse a parsed document for queries, discovery, article text and Markdown.
-
 ## Choose a reader
 
 Run these examples from a source checkout after [building the CLI](#build-and-run). These commands read local files.
@@ -50,6 +23,48 @@ The [article reader](docs/articles.md) returns two paragraphs about a ferry cros
 The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offers` in script 1. Keep the pointer and inspect `issues` before trusting a price. If a site omits structured data or you need to detect a redesign, use a field schema.
 
 If the page needs JavaScript, [wait for a stable list and collect rows](docs/browser.md) while a button or scroll action reveals more. The [example plan](examples/browser-collection.json) runs against a local fixture.
+
+## Run a crawl you can resume
+
+Use a private journal to stream results without keeping the whole site in memory. Replace the example URL with a catalog you can crawl.
+
+```sh
+spider crawl https://example.org/shop --paginate --discover --depth 10 \
+  --stream --journal shop-run --keep-going --stats visits.json > products.jsonl
+```
+
+For a wider crawl, [filter links](docs/filters.md) with `--allow-path /shop/ --deny-path /shop/cart --drop-query utm_source`. Use only keys you know the site ignores when selecting content.
+
+If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
+
+For a native Blood integration, [prepare a contract once](docs/prepared.md) or reuse a parsed document for queries, discovery, article text and Markdown.
+
+## Test a scraper without another request
+
+Once you have a [crawl journal](docs/journal.md), you can test a schema and extract new fields while the original site is offline.
+
+```sh
+spider audit shop-run --schema examples/product.json --min-coverage 80 &&
+  spider export shop-run --schema examples/product.json > prices.jsonl
+```
+
+The [audit](docs/audit.md) fails if fewer than 80% of the saved pages have fully verified rows. It also fails on key errors and conflicting fields, even above that threshold. Check `pending` before treating an interrupted crawl as complete. [Offline export](docs/offline.md) streams the saved pages in discovery order.
+
+In a [100-product loopback test](benchmarks/replay/), exporting saved pages took 6.58 ms and a fresh crawl took 23.80 ms. Recording the journal cost 315.16 ms up front. Reuse is useful when you need to try several schemas or check the same data without contacting the server.
+
+For JavaScript lists, [collect by product ID](docs/browser.md#collect-rows-by-key) to keep different products even when they cost the same. When two seeds return different prices for one SKU, the [pipeline](docs/pipeline.md) keeps that SKU out of the export. Use `python3 -m pipeline conflicts crawl.db` to inspect the competing records.
+
+## Check what changed
+
+Save a page you have permission to read, then repeat the command to check it again. Use a new private directory for the cache and the exported HTML.
+
+```sh
+dir=$(mktemp -d)
+spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
+spider refresh https://example.org/ --cache "$dir/home.json" --output "$dir/home.html"
+```
+
+The [refresh report](docs/refresh.md) distinguishes a changed page, an identical HTTP 200 response and an HTTP 304 that reuses your saved copy. Check `markdown_changed` to see whether the Markdown also changed. To read an API or submit a form from Blood, use the [typed HTTP client](docs/requests-api.md).
 
 ## When the selector still matches
 
@@ -291,6 +306,11 @@ python3 scripts/discover.py ./spider
 python3 scripts/pagination.py ./spider
 python3 scripts/resilience.py ./spider
 python3 scripts/journal.py ./spider
+python3 scripts/filters.py ./spider
+python3 scripts/refresh.py ./spider
+python3 scripts/offline_journal.py ./spider
+python3 scripts/audit.py ./spider
+python3 scripts/request_api.py
 python3 scripts/memory.py ./spider
 python3 -I benchmarks/quality/run.py --verify
 python3 -I benchmarks/readability/run.py --verify

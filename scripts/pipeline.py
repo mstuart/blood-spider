@@ -21,7 +21,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pipeline.store import Queue
+from pipeline.store import DDL, Queue
 from pipeline.worker import Slot, attempt, middleware, read_frame, spawn, worker as run_worker
 
 
@@ -37,9 +37,11 @@ class Fixture(BaseHTTPRequestHandler):
         else:
             if path in ("/one", "/two"):
                 self.server.barrier.wait(timeout=8)
-            sku = "A" if path == "/duplicate" else path[1:].upper()
+            prices = {"/ten": "10", "/also-ten": "10", "/twenty": "20"}
+            sku = "A" if path == "/duplicate" or path in prices else path[1:].upper()
+            price = prices.get(path, "29")
             title = "Out" if path == "/drop" else "Field Notes"
-            text = f'<article data-sku="{sku}"><h1>{title}</h1><div itemprop="price">29</div></article>'
+            text = f'<article data-sku="{sku}"><h1>{title}</h1><div itemprop="price">{price}</div></article>'
             if path == "/a":
                 text += '<a href="/blocked">No</a><a href="/drop">Skip</a>'
             if path == "/partial":
@@ -195,6 +197,97 @@ async def interruptions(exe, queue, frames):
     assert child.returncode == 0
 
 
+def transactions(db, url, run):
+    queue = Queue(db)
+    params = {"hooks": middleware([])[0]}
+    first = queue.call("claim", params)
+    initial = dict(key="A", source=url + "/a", data={"list": [1, None], "price": 10})
+    same = dict(initial, source=url + "/b", data={"price": 10, "list": [1, None]})
+    other = dict(initial, data={"list": [True, None], "price": 10})
+    assert queue.call("finish", first | dict(records=[initial], filtered=0))["accepted"]
+    second = queue.call("claim", params)
+    before = queue.status()
+    assert before["records"] == 1 and before["leased"] == 1
+    # The last row is invalid. Roll back the provisional conflict, repeats
+    # and new key, and keep the lease available for a valid submission.
+    invalid = [other, same, dict(same, key="B"), dict(same, source="https://wrong.example/")]
+    try:
+        queue.call("finish", second | dict(records=invalid, filtered=3))
+        raise AssertionError("accepted a different origin")
+    except ValueError:
+        assert queue.status() == before and json.loads(run("export", db)) == initial
+    records = [same, other, other, dict(other, data={"list": [None, 1], "price": 10})]
+    assert queue.call("finish", second | dict(records=records, filtered=3))["accepted"]
+    assert not queue.call("finish", second | dict(records=records, filtered=3))["accepted"]
+    status = queue.status()
+    assert status["duplicates"] == 2 and status["conflicts"] == 1 and status["records"] == 0
+    assert status["filtered"] == 3 and status["done"] == 2
+    assert not run("export", db, code=1)
+    review = [json.loads(line) for line in run("conflicts", db, code=1).splitlines()]
+    assert len(review) == 4 and sum(row["occurrences"] for row in review) == 5
+    assert dict(other, occurrences=2) in review
+
+
+def finish_order(directory, plan, path, origin, run):
+    # Claim all four leases before committing any, then reverse the order.
+    # A low-priority source sorts first and the two preferred URLs tie.
+    seeds = [dict(url=origin + suffix, priority=priority) for suffix, priority in
+             [("/a", 0), ("/c", 9), ("/b", 9), ("/d", 0)]]
+    path.write_text(json.dumps(dict(plan, seeds=seeds, per_origin=4)))
+    outputs = []
+    for reverse in (False, True):
+        db = Path(directory, f"order-{reverse}.db")
+        run("init", db, path)
+        queue = Queue(db)
+        jobs = [queue.call("claim", {"hooks": middleware([])[0]}) for _ in seeds]
+        for job in reversed(jobs) if reverse else jobs:
+            stable = dict(key="A", source=job["url"], data={"price": 10})
+            price = 20 if job["url"].endswith("/d") else 10
+            disputed = dict(stable, key="B", data={"price": price})
+            assert queue.call("finish", job | dict(records=[stable, disputed], filtered=0))["accepted"]
+        exported = run("export", db, code=1)
+        assert json.loads(exported)["source"] == origin + "/b"
+        assert queue.status()["duplicates"] == 5
+        outputs.append((queue.status(), exported, run("conflicts", db, code=1)))
+    assert outputs[0] == outputs[1]
+
+
+def legacy_queue(db, plan, origin, run):
+    # Build an unversioned queue with one surviving row, one lost repeat,
+    # one pending seed and a malformed old record.
+    params = {"hooks": middleware([])[0]}
+    old = dict(key="A", source=origin + "/ten", data={"price": 10})
+    with sqlite3.connect(db) as conn:
+        conn.executescript(DDL + "CREATE TABLE records(key TEXT PRIMARY KEY, record TEXT NOT NULL);")
+        conn.execute("INSERT INTO settings VALUES (?,?)",
+                     (json.dumps({k: v for k, v in plan.items() if k != "seeds"}), params["hooks"]))
+        conn.execute("""INSERT INTO seeds(url, origin, priority, state, attempts, duplicates)
+                        VALUES (?,?,0,'done',1,1),(?,?,0,'queued',0,0)""",
+                     (old["source"], origin, origin + "/twenty", origin))
+        conn.execute("INSERT INTO records VALUES ('A', ?), ('B', 'invalid')", (json.dumps(old),))
+    run("status", db, code=2)
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM records").fetchone() == (2,)
+        assert not conn.execute("SELECT 1 FROM sqlite_master WHERE name='observations'").fetchone()
+        conn.execute("DELETE FROM records WHERE key='B'")
+    assert json.loads(run("export", db)) == old
+    queue = Queue(db)
+    report = queue.status()
+    assert report["legacy_duplicates"] == 1 and not report["duplicates"] and not report["conflicts"]
+    assert report["done"] == report["queued"] == report["records"] == 1
+    job = queue.call("claim", params)
+    new = dict(old, source=job["url"], data={"price": 20})
+    assert queue.call("finish", job | dict(records=[new], filtered=0))["accepted"]
+    assert not run("export", db, code=1)
+    assert [json.loads(line) for line in run("conflicts", db, code=1).splitlines()] == [
+        dict(old, occurrences=1), dict(new, occurrences=1)]
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        conn.execute("PRAGMA user_version=99")
+    run("status", db, code=2)
+
+
 def main(binary):
     exe = Path(binary).resolve(strict=True)
     barrier = threading.Barrier(2)
@@ -267,6 +360,43 @@ async def process(data, source, key):
         run(*worker, db, *extra)
         assert status() == report and run("export", db) == exported
 
+        assert report["conflicts"] == 0 and not run("conflicts", db)
+
+        # Reverse the seed order between a local persistent worker and a
+        # remote one-shot worker. Both must publish byte-identical results.
+        urls = [left.url + suffix for suffix in ("/ten", "/twenty", "/also-ten", "/clean")]
+        db = Path(directory, "local.db")
+        init(*urls)
+        run(*worker, db, code=1)
+        local = status(), run("export", db, code=1), run("conflicts", db, code=1)
+        counts, safe, review = local
+        assert counts["done"] == 4 and counts["failed"] == 0
+        assert counts["records"] == counts["conflicts"] == counts["duplicates"] == 1
+        assert json.loads(safe)["key"] == "CLEAN"
+        entries = [json.loads(line) for line in review.splitlines()]
+        assert [(r["source"], r["data"]["price"]) for r in entries] == [
+            (urls[2], 10), (urls[0], 10), (urls[1], 20)]
+        assert all(r["key"] == "A" and r["occurrences"] == 1 for r in entries)
+        db = Path(directory, "remote.db")
+        init(*reversed(urls))
+        coordinator = subprocess.Popen([*base, "serve", db, "--port", "0"], stdout=subprocess.PIPE,
+                                       text=True, env=env, cwd=ROOT)
+        try:
+            url = coordinator.stdout.readline().strip()
+            run("work", "--coordinator", url, "--workers", "1", "--spider", exe, code=1)
+        finally:
+            coordinator.terminate()
+            coordinator.wait(timeout=5)
+            coordinator.stdout.close()
+        run(*worker, db, code=1)
+        assert local == (status(), run("export", db, code=1), run("conflicts", db, code=1))
+
+        db = Path(directory, "transactions.db")
+        init(left.url + "/a", left.url + "/b")
+        transactions(db, left.url, run)
+        finish_order(directory, plan, path, left.url, run)
+        legacy_queue(Path(directory, "old.db"), plan, left.url, run)
+
         frames = protocol(exe, env, plan, left)
         db = Path(directory, "interruptions.db")
         init(left.url + "/safe")
@@ -334,7 +464,7 @@ async def process(data, source, key):
         assert status()["attempts"] == 4 and status()["records"] == 1
         with sqlite3.connect(db) as conn:
             assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
-        print("pipeline checks passed (persistent and one-shot workers, coordinator, enqueue, leases, restarts)")
+        print("pipeline checks passed (persistent and one-shot workers, coordinator, conflicts, migration, enqueue, leases, restarts)")
 
 
 if __name__ == "__main__":

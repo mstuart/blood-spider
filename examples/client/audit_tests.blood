@@ -1,0 +1,10 @@
+namespace examples
+
+test "coverage decision distinguishes unfinished crawl from unverified data" {
+    let report = spider.JournalAudit { pages: 10, covered: 8, unmatched: 2,
+        rows: 12, verified: 12, pending: 3, failed: 0, skipped: 0 }
+    assert report.passes(80) && !report.passes(81)
+    assert report.pending == 3
+    report.verified = 11
+    assert !report.passes(0)
+}

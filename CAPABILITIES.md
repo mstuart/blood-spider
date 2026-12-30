@@ -1,9 +1,12 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.8.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.9.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Recheck stored pages | [Offline export](docs/offline.md) and [schema coverage](docs/audit.md) | Validate a partial journal and test new selectors with no browser, network, or active session. |
+| Retain separate items with matching prices | [Keyed collections](docs/browser.md#collect-rows-by-key) | Read multiple fields together. Compare observations by key and report conflicting values. |
+| Resolve disagreements between seeds | [Pipeline](docs/pipeline.md) | Quarantine disputed keys and inspect their sources and values in a separate review stream. |
 | Avoid a redundant download | [Conditional requests](docs/refresh.md) | Revalidate a private page cache with ETag and Last-Modified. Read change flags and use the cached body on 304. |
 | Filter before scheduling | [Link filters](docs/filters.md) | Keep or exclude path prefixes. Remove known tracking keys before deduplication. |
 | Send a typed request | [HTTP from Blood](docs/requests-api.md) | Build requests and read headers, JSON or HTML without a plan file. |

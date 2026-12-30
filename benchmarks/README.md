@@ -2,7 +2,11 @@
 
 The [five-library catalog comparison](catalog/) measures parsing and tree reuse separately. Every timed pass must reproduce all 200 labels.
 
-Spider 0.7 reproduced the full text and status of every Spider 0.6 run on all 1,333 pages. [Replay the reader](replay_reader.py) using the inputs from [the paired comparison](quality/) and [Readability](readability/). The executable hash will depend on your build. Use the pinned Python dependencies in `articles/requirements.txt`. Replace the sample paths with your corpus directories.
+The [journal export comparison](replay/) checks the output of 100 saved product pages against fresh local crawls. It separates the cost of recording the journal from its reuse.
+
+Starting with 0.9, the native distribution workflow checks the packaged Linux x86-64 executable against all three pinned reader corpora before publishing. Download `reader.json` with the release or run `bash scripts/check_release.sh ARCHIVE NEW_JSON_FILE` from a checkout with Python 3.12, Go 1.23 or newer, and Git. The script downloads the pinned inputs. It compares complete UTF-8 output hashes and per-page statuses, including abstentions and errors. An intentional reader change requires a new scored comparison before replacing this reference.
+
+Spider 0.7, 0.8 and 0.9 reproduced the full text and status of every Spider 0.6 run on all 1,333 pages. [Replay the reader](replay_reader.py) using the inputs from [the paired comparison](quality/) and [Readability](readability/). The executable hash will depend on your build. Use the pinned Python dependencies in `articles/requirements.txt`. Replace the sample paths with your corpus directories.
 
 ```sh
 python -I -B benchmarks/replay_reader.py --spider ./spider \

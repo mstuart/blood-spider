@@ -21,16 +21,36 @@ export const states = ["visible", "attached", "hidden", "detached", "enabled", "
 export const keys = ["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"];
 export const attributePattern = "^[A-Za-z_:][A-Za-z0-9_.:-]{0,127}$";
 
+export const maxFields = 16;
+export const fieldNamePattern = "^(?!(?:constructor|prototype)$)[A-Za-z][A-Za-z0-9_]{0,63}$";
+
 // Plan and session selectors share the same argument names and validation.
 export const selectors = new Map([
   ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
-  ["collect", ["attr", "limit", "loadMore", "scroll", "maxRounds", "stableMs", "timeoutMs"]],
+  ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
   ["select", ["value"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
 
 function checkSelector(selector) {
   check(typeof selector === "string" && selector.trim() && selector.length <= 2048 && !selector.includes(">>"));
+}
+
+function checkAttribute(attr) {
+  check(typeof attr === "string" && new RegExp(attributePattern).test(attr));
+}
+
+function checkRow({ attr, keyAttr, fields: columns }) {
+  check(attr === undefined);
+  checkAttribute(keyAttr);
+  check(columns && typeof columns === "object" && !Array.isArray(columns));
+  number(Object.keys(columns).length, maxFields);
+  for (const [name, column] of Object.entries(columns)) {
+    check(new RegExp(fieldNamePattern).test(name));
+    fields(column, ["selector", "attr"]);
+    if (column.selector !== undefined) checkSelector(column.selector);
+    if (column.attr !== undefined) checkAttribute(column.attr);
+  }
 }
 
 export function validate(action, origin) {
@@ -45,7 +65,7 @@ export function validate(action, origin) {
   if (key === "load") return check(["load", "domcontentloaded", "networkidle"].includes(action.load));
   checkSelector(action[key]);
   const { attr, value, text, state, limit, timeoutMs, stableMs, minCount } = action;
-  if (attr !== undefined) check(typeof attr === "string" && new RegExp(attributePattern).test(attr));
+  if (attr !== undefined) checkAttribute(attr);
   if (limit !== undefined) number(limit, 100);
   if (key === "type" || text !== undefined) check(typeof text === "string" && text.length <= 1024);
   if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
@@ -54,6 +74,7 @@ export function validate(action, origin) {
   if (timeoutMs !== undefined) number(timeoutMs, 30000);
   if (stableMs !== undefined) number(stableMs, 5000);
   if (key === "collect") {
+    if (action.keyAttr !== undefined || action.fields !== undefined) checkRow(action);
     check((action.loadMore !== undefined) !== (action.scroll !== undefined));
     if (action.loadMore !== undefined) checkSelector(action.loadMore);
     else check(action.scroll === true);

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Replay the built Linux archive. Corpus files remain outside the source tree.
+set -euo pipefail
+if [[ $# != 2 || ! -f $1 || -e $2 ]]; then
+  echo "Usage: bash scripts/check_release.sh LINUX_ARCHIVE NEW_JSON_FILE" >&2
+  exit 2
+fi
+archive=$1
+output=$2
+work=$(mktemp -d)
+trap 'python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$work"' EXIT
+tar -xzf "$archive" -C "$work" spider
+python3.12 -m venv "$work/python"
+py=$work/python/bin/python
+"$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt
+git init -q "$work/articles"
+git -C "$work/articles" fetch -q --depth 1 https://github.com/scrapinghub/article-extraction-benchmark.git 4a3bc979f76c0df73cb95fe272e2fc1b96f9f010
+git init -q "$work/snippets"
+git -C "$work/snippets" fetch -q --depth 1 https://github.com/adbar/trafilatura.git e61339457c096b7efb090dc22ea6fd543a73b4e6
+module=codeberg.org/readeck/go-readability/v2@v2.1.3
+go mod download "$module"
+"$py" -I -B benchmarks/replay_reader.py --spider "$work/spider" --articles "$work/articles" \
+  --snippets "$work/snippets" --readability "$(go env GOMODCACHE)/$module/test-pages" > "$work/report.json"
+cp "$work/report.json" "$output"
+cat "$output"

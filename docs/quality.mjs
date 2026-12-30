@@ -28,6 +28,19 @@ async function catalogTable(repo) {
 <p><a href="${repo}/tree/v0.8.0/benchmarks/catalog">Inspect the labels, versions, p95 and raw samples</a></p></section>`;
 }
 
+async function reuseTable(repo) {
+  const { summary, record } = await read("replay/results");
+  return `<section id="replay" aria-label="Journal replay">
+<h2>Extract again without a network request</h2>
+<p>Spider 0.9 returned the same 100 records on every pass. Recording the journal took ${summary.record_ms.toFixed(2)} ms. After that, an offline export made zero requests. A new crawl made ${record.requests}, including the robots check.</p>
+<table aria-label="One hundred saved products"><thead><tr><th>Operation</th><th>Time (ms)</th><th>Requests</th></tr></thead><tbody>
+<tr><th scope="row">Record once</th><td>${summary.record_ms.toFixed(2)}</td><td>${record.requests}</td></tr>
+<tr><th scope="row">Crawl</th><td>${summary.live_median_ms.toFixed(2)}</td><td>${record.requests}</td></tr>
+<tr><th scope="row">Export</th><td>${summary.export_median_ms.toFixed(2)}</td><td>0</td></tr></tbody></table>
+<p>The crawl and export times are medians of ten paired runs on loopback. Recording plus one export cost more than two live crawls. Export only reads the data you saved. <a href="${repo}/tree/v0.9.0/benchmarks/replay">Reproduce the measurements</a>.</p>
+</section>`;
+}
+
 export async function qualityOverview(repo) {
   const [paired, fresh, timing] = await Promise.all([
     read("quality/results"),
@@ -68,7 +81,7 @@ export async function qualityOverview(repo) {
   const link = `${repo}/tree/v0.6.0/benchmarks`;
   return `<section id="paired" aria-label="Reader comparison for version 0.6">
 <h2>Article extraction in 0.6</h2>
-<p>Spider 0.7 reproduced the complete 0.6 text and status on all 1,333 pages. The tables and timings below describe the original 0.6 comparison.</p>
+<p>Spider 0.7, 0.8 and 0.9 reproduced the complete 0.6 text and status on all 1,333 pages. The tables and timings below describe the original 0.6 comparison.</p>
 <p>We froze Spider before testing it on 134 new Readability pages. Spider kept less unrelated text. Trafilatura 2.4 retained more of the reference and returned text on every page. The difference in F1 on these pages is too small to call a winner.</p>
 <table aria-label="Reader F1 for Spider 0.6"><thead><tr><th>Test</th><th>Spider</th><th>Trafilatura</th></tr></thead><tbody>${scores}</tbody></table>
 <p>On those new pages Spider scored ${live.precision.toFixed(4)} precision and ${live.recall.toFixed(4)} recall. Trafilatura scored ${alternative.precision.toFixed(4)} and ${alternative.recall.toFixed(4)}. Spider abstained on ${live.abstained} pages. The reference is the expected output of Go Readability, which can favor its editorial choices.</p>
@@ -77,5 +90,5 @@ export async function qualityOverview(repo) {
 <p>Each row shows the bounds of a 95% paired bootstrap interval for Spider F1 minus Trafilatura F1. An interval crossing zero leaves the ranking uncertain. Resampling cannot remove the effect of developing against the same pages.</p>
 <table aria-label="F1 differences for Spider 0.6"><thead><tr><th>Test</th><th>Lower</th><th>Upper</th></tr></thead><tbody>${intervals}</tbody></table></details>
 <p>Across six timed passes on the 181 articles, Spider processed ${rate(timing.results.article)} pages/s and Trafilatura ${rate(timing.results.trafilatura_live)}. These medians include a fresh CLI process per Spider page. Python reused its interpreter. Both read local files, and every pass reproduced the scored output.</p>
-<p><a href="${link}/readability">Check the fresh fixtures</a> · <a href="${link}/quality">Reproduce the paired tests and timing</a></p></section>${await catalogTable(repo)}`;
+<p><a href="${link}/readability">Check the fresh fixtures</a> · <a href="${link}/quality">Reproduce the paired tests and timing</a></p></section>${await catalogTable(repo)}${await reuseTable(repo)}`;
 }

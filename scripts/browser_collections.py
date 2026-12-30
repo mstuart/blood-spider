@@ -11,6 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 def fixture(path, remote):
     if path == "/browser-collection.html":
         return (ROOT / "examples/browser-collection.html").read_text(encoding="utf-8")
+    if path == "/browser-rows.html":
+        return (ROOT / "examples/browser-rows.html").read_text(encoding="utf-8")
+    if path == "/duplicates":
+        return ('<p data-id="__proto__" title="">First</p>' * 2 +
+                '<p data-id="constructor">Second</p>' +
+                '<p data-id="__proto__">Changed</p>' * 2)
+    if path == "/blank-key":
+        return '<p data-id=" ">Missing</p>'
+    if path == "/conflicts":
+        return "".join(f'<p data-id="same">{i}</p>' for i in range(102))
     if path == "/replace":
         return """<!doctype html><html lang="en"><body>
           <x-list></x-list><aside></aside>
@@ -77,7 +87,7 @@ def fixture(path, remote):
     if path == "/many":
         return "<i>a</i>" * 1001
     if path == "/replace-large":
-        return """<p></p><button>More</button><script>
+        return """<p data-id="A"></p><button>More</button><script>
           const row = document.querySelector('p');
           row.textContent = 'x'.repeat(140000);
           document.querySelector('button').onclick = () => row.textContent = 'y'.repeat(140000);
@@ -141,11 +151,54 @@ def check_collections(run, site, origin, folder, binary):
     assert quiet["extractions"][0]["values"] == ["Ready", "Pending"]
     assert [item["stopReason"] for item in quiet["collections"]] == ["control-hidden", "empty"]
 
+    example = json.loads((ROOT / "examples/browser-rows.json").read_text())["pages"][0]
+    path = "/browser-rows.html"
+    example.update(url=origin + path)
+    keyed, = example["actions"]
+    price = dict(keyed, fields={"price": {"selector": ".price"}})
+    details = dict(scroll, keyAttr="data-id", fields={"text": {}, "title": {"attr": "title"},
+                                                     "missing": {"selector": "a"}})
+    products, prices, capped, short, repeated = run(
+        example,
+        page(path, dict(scroll, collect=".price")),
+        page(path, dict(price, limit=3)),
+        page(path, dict(price, maxRounds=2)),
+        page("/duplicates", dict(details, limit=2)))
+    rows = [dict(key=key, fields=dict(name=name, price=value, href="/items/" + key),
+                 conflicted=key == "103")
+            for key, name, value in [("101", "Ink", "$10"), ("102", "Pen", "$10"),
+                                     ("103", "Paper", "$10"), ("104", "Notebook", "$20")]]
+    conflicts = [dict(key="103", fields=dict(rows[2]["fields"], price="$12"))]
+    assert products["collections"] == [dict(url=example["url"], rows=rows, conflicts=conflicts,
+                                             rounds=3, stopReason="no-new-keys")], products
+    assert prices["collections"] == [dict(url=example["url"], values=["$10"], rounds=1,
+                                           stopReason="no-new-values")], prices
+    amounts = [dict(key=r["key"], fields=dict(price=r["fields"]["price"]), conflicted=False) for r in rows]
+    assert capped["collections"] == [dict(url=example["url"], rows=amounts[:3], conflicts=[],
+                                           rounds=1, stopReason="limit")], capped
+    assert short["collections"] == [dict(url=example["url"], rows=amounts, conflicts=[],
+                                          rounds=2, stopReason="max-rounds")], short
+    duplicate, = repeated["collections"]
+    assert duplicate["rounds"] == 0 and duplicate["stopReason"] == "limit"
+    assert duplicate["rows"] == [
+        dict(key="__proto__", fields=dict(text="First", title="", missing=None), conflicted=True),
+        dict(key="constructor", fields=dict(text="Second", title=None, missing=None), conflicted=False)]
+    assert duplicate["conflicts"] == [
+        dict(key="__proto__", fields=dict(text="Changed", title=None, missing=None))]
+
     # Invalid actions must fail before the robots check, even on a later page.
     before = len(site.requests)
     for action in [dict(collect="p"), dict(scroll, loadMore="button"), dict(scroll, scroll=1),
                    dict(scroll, maxRounds=21), dict(scroll, limit=101), dict(scroll, stableMs=800),
                    dict(collect, loadMore="button >> secret"), dict(collect, attr="bad attr"),
+                   dict(scroll, keyAttr="data-id"), dict(scroll, fields={"title": {}}),
+                   dict(details, attr="title"), dict(details, keyAttr="bad attr"),
+                   dict(details, fields={}), dict(details, fields=[]), dict(details, fields={"x": None}),
+                   dict(details, fields={"x": {"evaluate": "secret"}}),
+                   dict(details, fields={"x": {"selector": "a >> secret"}}),
+                   dict(details, fields={"x": {"attr": "bad attr"}}),
+                   dict(details, fields={"__proto__": {}}), dict(details, fields={"constructor": {}}),
+                   dict(details, fields={"x" * 65: {}}), dict(details, fields={f"x{i}": {} for i in range(17)}),
                    dict(wait="p", minCount=0), dict(wait="p", stableMs=1, text="secret"),
                    dict(wait="p", stableMs=5001)]:
         run(page("/session"), page("/quiet", action), success=False)
@@ -158,6 +211,9 @@ def check_collections(run, site, origin, folder, binary):
     for path, action in [("/ambiguous", dict(collect="i", loadMore="button")),
                          ("/many", dict(collect="i", scroll=True)), ("/large", scroll),
                          ("/replace-large", dict(collect="p", loadMore="button")),
+                         ("/quiet", details), ("/blank-key", details), ("/conflicts", details),
+                         ("/replace-large", dict(collect="p", keyAttr="data-id",
+                                                 fields={"text": {}}, loadMore="button")),
                          ("/leave", dict(collect="p", loadMore="a")),
                          ("/quiet", dict(wait="p", minCount=3, timeoutMs=200)),
                          ("/quiet", dict(wait="aside", stableMs=150, timeoutMs=400))]:
@@ -169,12 +225,17 @@ def check_collections(run, site, origin, folder, binary):
                 dict(op="wait", selector="x-list i", stableMs=100, minCount=2),
                 dict(op="collect", selector="x-list i", loadMore="x-list button", timeoutMs=1500),
                 dict(op="capture", includeShadow=True), dict(op="capture", includeShadow="flatten"),
+                dict(op="navigate", url=example["url"]),
+                dict(op="collect", selector="li", keyAttr="data-id", fields=keyed["fields"],
+                     scroll=True, timeoutMs=1200),
                 dict(op="close")]
     proc = subprocess.run(["node", "renderer/session.mjs", "--browser-origin", origin],
                           input="".join(json.dumps(cmd) + "\n" for cmd in commands), cwd=ROOT,
                           capture_output=True, encoding="utf-8", check=True, timeout=20,
                           env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
-    opened, waited, found, saved, flat, closed = [json.loads(line) for line in proc.stdout.splitlines()]
+    opened, waited, found, saved, flat, _, observed, closed = [json.loads(line) for line in proc.stdout.splitlines()]
+    assert observed["rows"] == rows and observed["conflicts"] == conflicts, observed
+    assert observed["stopReason"] == "no-new-keys" and observed["rounds"] == 3
     assert found["session"] == opened["session"] == waited["session"] == saved["session"]
     assert found["values"] == expected and found["rounds"] == 2 and found["stopReason"] == "control-disabled"
     assert "<i>Three ✓</i>" in saved["html"] and closed["closed"]

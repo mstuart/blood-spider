@@ -136,6 +136,10 @@ For programmable control, [implement the Spider trait](../../examples/hooks/READ
 
 For several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
 
+### Check the data before resuming
+
+If you started with `--journal`, [audit a schema](../audit.md) and [export the saved pages](../offline.md) first. Both commands work offline. A positive `pending` count means the saved pages cover only part of the queue. Use [keyed browser rows](../browser.md#collect-rows-by-key) if scrolling replaces products in the same HTML nodes. For multiple seeds, [review conflicting values](../pipeline.md) before importing records.
+
 ### Resume after interruption
 
 The checkpoint contains the pending queue, attempted visits and HTML for completed pages. Spider saves each completed batch. An interruption can repeat requests from the unfinished batch. Keep the same URL, depth, renderer and cookie path. Keep the limit at least as high as the number already attempted. A new batch uses a fresh robots check on resume.

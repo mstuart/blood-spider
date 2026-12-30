@@ -98,7 +98,7 @@ Set `limit` from 1 to 100 (default 100). If more elements match, `truncated` is 
 
 ## Collect a changing list
 
-Use `collect` when a page loads more items in place. Spider keeps distinct values across updates, even when the page discards earlier rows. Choose a control that only loads more results. Spider can click it repeatedly.
+Use `collect` when a page loads more items in place. By default, Spider keeps distinct values across updates, even when the page discards earlier rows. To distinguish items with the same value, [collect rows by key](#collect-rows-by-key). Choose a control that only loads more results. Spider can click it repeatedly.
 
 With the [local server](#try-it-locally) running, run the [field notes plan](../examples/browser-collection.json) from the repository root. Use a fresh output path if `observations.html` already exists.
 
@@ -122,6 +122,51 @@ The plan waits for 2 links, then clicks **Load more sightings** twice. Its `page
 The page lists the heron twice. The collection reports it once. The plan uses [`"includeShadow":"flatten"`](#read-open-shadow-roots) to save the story and sightings from two web components as ordinary HTML. The saved file contains the final DOM, including duplicates.
 
 Expect `discover` to find 5 listings and [`article`](articles.md) to print 2 paragraphs, ending with the sighting of an egret. Both commands read the file locally. If the page recycles rows, use `values` to recover items that have left the DOM.
+
+### Collect rows by key
+
+Use `keyAttr` and `fields` together when several products share a price. The [example page](../examples/browser-rows.html) reuses two list elements for four products. Start the [local server](#try-it-locally), then run the [plan](../examples/browser-rows.json) from the repository root.
+
+```sh
+./spider browser examples/browser-rows.json
+```
+
+This action reads each product's ID, name, link, and price.
+
+```json
+{
+  "collect": "li",
+  "keyAttr": "data-id",
+  "fields": {
+    "name": { "selector": "a" },
+    "href": { "selector": "a", "attr": "href" },
+    "price": { "selector": ".price" }
+  },
+  "scroll": true,
+  "timeoutMs": 1200
+}
+```
+
+The first three products cost `$10`. Collecting only `.price` stops after one scroll because the price hasn't changed. With `keyAttr`, each new product ID counts as progress. Look for keys `101`, `102`, `103`, and `104` in `pages[0].collections[0].rows`, in that order.
+
+On the third scroll, the price for `103` changes to `$12`. Spider keeps the first stable observation in `rows` and marks it for review.
+
+```json
+{
+  "key": "103",
+  "fields": { "name": "Paper", "href": "/items/103", "price": "$10" },
+  "conflicted": true
+}
+```
+
+Check `conflicts` for the same key before using its fields. Each distinct alternative appears once with its `key` and `fields`. In this example, `conflicts[0].fields.price` is `"$12"`. The update doesn't introduce a new key, so Spider stops after three scrolls with `"stopReason": "no-new-keys"`.
+
+When you adapt the action to another list, follow these rules.
+
+- Set `collect` to the row selector and `keyAttr` to an attribute on that row. Spider compares literal strings. A missing or blank key in a stable sample fails the action. Exclude loading placeholders from the selector.
+- Define 1 to 16 named fields. Start each name with an ASCII letter and use up to 64 letters, digits, or underscores in total. The names `constructor` and `prototype` are reserved.
+- Use `{}` for row text or `{"attr":"title"}` for a literal row attribute. Add `selector` to read the first matching descendant with the row's native CSS `querySelector`. This lookup stays within the row's DOM tree and can't cross a shadow boundary. A missing descendant or attribute returns `null`. Empty strings stay empty. Omit the action's top-level `attr`.
+- Spider reads each key and all its fields in one browser task per sample. Stability covers the ordered keys and all field values. The `limit` counts distinct keys. The action fails above 100 distinct alternatives across all keys or if the JSON for `rows` and `conflicts` together exceeds 256 KiB.
 
 ### Choose how to load more
 
@@ -148,16 +193,16 @@ Use `loadMore` for a CSS selector matching one control. For a feed that loads at
 }
 ```
 
-Spider samples all matches together before the first click or scroll and after each one. It compares ordered DOM text content, including hidden descendants, or literal attribute values when you specify `attr`. It skips missing attributes and keeps the first occurrence of each exact string, including empty strings. Use a stable identifier such as `data-id` to distinguish items that share a label.
+Spider samples all matches together before the first click or scroll and after each one. Without `keyAttr`, it compares ordered DOM text content, including hidden descendants, or literal attribute values when you specify `attr`. It skips missing attributes and keeps the first occurrence of each exact string, including empty strings. Use a stable identifier such as `data-id` to distinguish items that share a label.
 
 | Option      | Default | Effect                                                                                               |
 | ----------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `limit`     | 100     | Set the maximum number of distinct values, from 1 to 100.                                            |
+| `limit`     | 100     | Set the maximum number of distinct values or keys, from 1 to 100.                                    |
 | `maxRounds` | 5       | Allow 1 to 20 clicks or scrolls after the initial sample.                                            |
 | `stableMs`  | 200     | Require the selected values to stay unchanged for 1 to 5,000 ms.                                     |
 | `timeoutMs` | 3,000   | Allow up to 30,000 ms per sampling window. Set it longer than `stableMs`. It also bounds each click. |
 
-Spider gives each update the full sampling window to produce a new value. It also waits for a missing, hidden, or disabled control to become available again within that window. The plan or session deadline still applies across all rounds.
+Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. The plan or session deadline still applies across all rounds.
 
 Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if the page navigates during collection, multiple controls match, the selected values never settle, or a sample exceeds either limit.
 
@@ -170,7 +215,8 @@ Each `collect` appends one entry to `collections` in action order. `rounds` coun
 | `control-missing`, `control-hidden`, `control-disabled` | The control disappeared, became hidden, or was disabled. Check its selector and whether the app was still loading. |
 | `empty`                                                 | The initial window yielded no values. Check the selector, attribute, and blocked requests.                         |
 | `no-new-values`                                         | A full window passed without a new stable value. Check for duplicates or increase `timeoutMs` for slow requests.   |
-| `limit`, `max-rounds`                                   | The value or interaction budget ran out. More items may remain.                                                    |
+| `no-new-keys`                                           | A full window passed without a new stable key. Check `conflicts` for changes to known keys.                        |
+| `limit`, `max-rounds`                                   | The value, key, or interaction limit was reached. More items may remain.                                           |
 
 A stop reason doesn't establish that the list is complete. Scrolling moves directly to the document bottom and can skip rows in virtualized lists. Use a more specific selector if a loading placeholder appears in `values`.
 
@@ -218,7 +264,7 @@ The first reply includes a random `session` ID, the current URL, HTTP status, an
 | `fill`, `click`, `hover`, `select`, `check`, `press` | Pass a CSS `selector` and the same arguments as the [control actions](#interact-with-controls). Use `fill` for the plan's `type` action.                                          |
 | `scroll`                                             | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                                                                     |
 | `extract`                                            | Pass a CSS `selector` and optional `attr` and `limit`. Returns [selected values](#read-selected-values) in `values` and the `truncated` flag.                                     |
-| `collect`                                            | Pass a CSS `selector` and [collection options](#choose-how-to-load-more). Returns `values`, `rounds`, and `stopReason` in the reply.                                              |
+| `collect`                                            | Pass `selector` and [collection options](#choose-how-to-load-more). Returns `rounds`, `stopReason`, and either `values` or [`rows` and `conflicts`](#collect-rows-by-key).        |
 | `capture`                                            | Return the current DOM and cumulative `network` history. Use [`includeShadow`](#read-open-shadow-roots) for open roots or `"screenshot":true` for a base64 viewport PNG in `png`. |
 | `status`                                             | Check the remaining command count in `remaining` and the time left in `expiresInMs`. This command counts toward the limit.                                                        |
 | `close`                                              | End the session and save state if you configured `--state-out`. Pass `"save":false` to discard unsaved changes.                                                                   |

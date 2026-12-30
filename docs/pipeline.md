@@ -20,10 +20,10 @@ Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite sto
    python3 -m pipeline export crawl.db > products.jsonl
    ```
 
-3. Check that `status` reports `done` of 2, `records` of 1, and `duplicates` of 1. Both pages contain the same SKU. The plan allows one lease for this origin, so the higher priority seed finishes first. The second stage lowercases the title.
+3. Check that `status` reports 2 completed seeds (`done`), 1 record, 1 duplicate, and 0 conflicts. Both pages contain the same SKU and values. The export uses the higher-priority seed's URL and the second stage lowercases the title.
 
    ```json
-   {"key":"FN-01","source":"http://127.0.0.1:8765/original.html","data":{"sku":"FN-01","title":"field notes","price":29.0}}
+   {"key":"FN-01","source":"http://127.0.0.1:8765/original.html","data":{"price":29.0,"sku":"FN-01","title":"field notes"}}
    ```
 
 Run additional `work` processes on the same host against the same file. Each process runs up to `--workers` asynchronous tasks (1–32, default 4). Each task awaits the next row and its middleware before reading more output. By default, workers exit once the queue has no pending or active seeds.
@@ -93,6 +93,48 @@ python3 -m pipeline export tagged.db
 
 Repeat `--middleware FILE` to chain modules after the built-in stages. Calls run in order per row and can overlap across seeds. Use nonblocking I/O so other tasks can renew leases. Keep external writes idempotent because a retry can run the same middleware again.
 
+## Review conflicting records
+
+If two pages give different prices for the same key, both seeds can finish successfully. The queue retains both observations and excludes that key from `export`. Check the counts and write the disputed rows to a separate file on the database host.
+
+```sh
+python3 -m pipeline status crawl.db
+python3 -m pipeline conflicts crawl.db > conflicts.jsonl
+```
+
+For example, if the second page in the local example lists a price of 39.00, `status` reports 2 completed seeds, 0 records, 0 duplicates, and 1 conflict. The review file contains two lines.
+
+```jsonl
+{"key":"FN-01","source":"http://127.0.0.1:8765/original.html","data":{"price":29.0,"sku":"FN-01","title":"field notes"},"occurrences":1}
+{"key":"FN-01","source":"http://127.0.0.1:8765/moved.html","data":{"price":39.0,"sku":"FN-01","title":"field notes"},"occurrences":1}
+```
+
+The queue compares `data` after stages and middleware, grouped by the original key. It sorts object fields recursively before comparing the JSON. Array order and value types matter. For example, `true`, `1`, and `1.0` are distinct after Python decodes the row. The source URL doesn't affect equality.
+
+| Count        | Meaning                                                                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `records`    | Keys with one distinct value. Each appears once in `export`. The source comes from the highest-priority seed. Ties use the lexicographically smallest page URL. |
+| `duplicates` | Additional observations of the same key and value, including repeats of a disputed value.                                                                       |
+| `conflicts`  | Keys with at least two distinct values. A third value for the same key leaves this count unchanged.                                                             |
+
+`conflicts` writes one line per distinct key, value, and source, sorted by key, serialized data, and URL. `occurrences` counts observations of that combination. Keep this file private because it contains full URLs and field values. Compare the source pages and check that your key identifies the same item across sites. To apply a corrected plan or middleware, start a new queue. Adding more matching rows can't clear an existing disagreement.
+
+### Check exit codes
+
+| Command     | Exit 0                                           | Exit 1                                                          |
+| ----------- | ------------------------------------------------ | --------------------------------------------------------------- |
+| `work`      | The queue drained without failures or conflicts. | A seed failed or a key has conflicting values.                  |
+| `export`    | Wrote committed records in key order.            | Wrote the undisputed records and omitted every conflicting key. |
+| `conflicts` | The review file is empty.                        | Wrote observations for all conflicting keys.                    |
+
+These commands exit 2 for setup or operational errors. `status` exits 0 when it can read the counts, even if seeds failed or values conflict. Each export represents one committed snapshot. A later batch can make a previously exported key disputed. Before publishing a final export, stop adding seeds and check that `queued`, `leased`, `failed`, and `conflicts` are all zero.
+
+## Upgrade an existing queue
+
+Before opening an older queue with the 0.9 pipeline, stop all workers and the coordinator. Back up the database with SQLite's backup API and upgrade the pipeline on every host. The first command that opens the database, including `status`, upgrades it in one transaction. The upgrade preserves seeds, leases, settings, and surviving rows. It rolls back if a stored row is invalid. To return to an older release, restore the backup.
+
+Older versions kept only the first row for each key. If those versions discarded rows, `status` reports their count as `legacy_duplicates` separately from verified duplicates. The database can't recover their sources or values, so zero known conflicts doesn't establish that the original pages agreed. Recrawl into a new queue if you need that assurance. When a new observation matches a surviving row, its source takes precedence because the older database didn't store the originating seed's priority.
+
 ## Connect another host
 
 Keep SQLite on the coordinator's local disk. Sharing the file over NFS can break locking. The coordinator listens only on IPv4 loopback. Give the same secret to trusted workers through a secret manager. Set `SPIDER_PIPELINE_TOKEN` to a random token of 32–256 visible ASCII characters on both machines. Anyone with the token can claim seeds and submit results.
@@ -115,7 +157,7 @@ In another terminal on the worker, run the following command with the token set.
 python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4 --persistent
 ```
 
-Run `status` and `export` on the coordinator. If the connection drops, restore the tunnel and restart the worker.
+Run `status`, `export`, and `conflicts` on the coordinator. If the connection drops, restore the tunnel and restart the worker.
 
 ## Recover an interrupted run
 
@@ -123,9 +165,9 @@ Run `work` again against the same database. Workers renew leases every third of 
 
 A worker retries transport failures, timeouts, a terminated native process, or malformed persistent worker output with exponential delays starting at 1 second and capped at 60 seconds. A persistent slot discards its process after a timeout, lost lease, interrupted stream, or invalid response. Its next lease starts a new process. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
 
-Each attempt can process up to 10,000 rows, with a 1 MiB limit per native JSON line and an 8 MiB result budget including envelope space. Lower `crawl.limit` or split large seeds to stay within those bounds. SQLite commits results and completion together. The first commit wins for each key. Concurrent origins can finish in any order.
+Each attempt can process up to 10,000 rows, with a 1 MiB limit per native JSON line and an 8 MiB result budget including envelope space. Lower `crawl.limit` or split large seeds to stay within those bounds. SQLite commits observations, counts, and seed completion together. An invalid batch leaves all three unchanged.
 
-`work` exits 0 when all seeds complete, 1 if any failed, or 2 for a setup or coordinator error. Check `status` for the first 20 failures by seed ID. Correct the plan or middleware and use a new database to rerun failed seeds. `export` writes committed records in key order even if other seeds failed or remain in progress.
+If `work` exits 1, check `status` for the first 20 failures by seed ID and the number of [conflicting keys](#review-conflicting-records). Correct the plan or middleware and use a new database to rerun failed seeds. `export` can still write undisputed records from completed seeds while other seeds are in progress or have failed.
 
 ## Read the worker protocol
 

@@ -1,0 +1,123 @@
+namespace spider
+
+/// Status totals across all rows that could be identified in committed pages.
+@derive(std.Json)
+pub struct FieldAudit {
+    pub name: str
+    pub ok: u64 = 0
+    pub absent: u64 = 0
+    pub missing: u64 = 0
+    pub ambiguous: u64 = 0
+    pub conflict: u64 = 0
+    pub invalid: u64 = 0
+    pub drift: u64 = 0
+    pub candidate: u64 = 0
+    pub other: u64 = 0
+}
+
+/// Page numbers count the committed pages in export order, starting at zero.
+@derive(std.Json)
+pub struct JournalAudit {
+    pub pages: u64 = 0
+    pub covered: u64 = 0
+    pub unmatched: u64 = 0
+    pub key_errors: u64 = 0
+    pub rows: u64 = 0
+    pub verified: u64 = 0
+    pub pending: u64
+    pub failed: u64
+    pub skipped: u64
+    pub fields: Vec<FieldAudit> = []
+    pub review_pages: Vec<u64> = []
+}
+
+priv fn audit_finding(mut field: FieldAudit, status: str) {
+    if status == "ok" { field.ok += 1 }
+    else if status == "absent" { field.absent += 1 }
+    else if status == "missing" { field.missing += 1 }
+    else if status == "ambiguous" { field.ambiguous += 1 }
+    else if status == "conflict" { field.conflict += 1 }
+    else if status == "invalid" { field.invalid += 1 }
+    else if status == "drift" { field.drift += 1 }
+    else if status == "candidate" { field.candidate += 1 }
+    else { field.other += 1 }
+}
+
+priv fn audit_page(plan: PreparedContract, html: str, mut audit: JournalAudit) fails { ExtractError } {
+    let position = audit.pages
+    audit.pages += 1
+    let rows = try { plan.extract(html, [])? } catch {
+        ExtractError.Rows => { audit.unmatched += 1; return },
+        ExtractError.Key => {
+            audit.key_errors += 1
+            if audit.review_pages.len() < 20 { audit.review_pages.push(position) }
+            return
+        },
+        e => fail e,
+    }
+    let complete = true
+    for row in rows {
+        audit.rows += 1
+        let valid = true
+        for i in 0..row.fields.len() {
+            let finding = row.fields[i]
+            audit_finding(mut audit.fields[i], finding.status)
+            if !accepted(finding) { valid = false }
+        }
+        if valid { audit.verified += 1 } else { complete = false }
+    }
+    if complete { audit.covered += 1 }
+    else if audit.review_pages.len() < 20 { audit.review_pages.push(position) }
+}
+
+/// Evaluate a strict schema across a saved crawl, retaining no page values.
+/// An optional field may be absent. A key error rejects the entire page.
+pub fn audit_journal(dir: str, plan: PreparedContract) -> JournalAudit
+    needs { std.sys.Fs } fails { CrawlError, ExtractError } {
+    let reader = open_journal(dir)?
+    defer JournalReader.close(move reader)
+    let stats = reader.stats()
+    let audit = JournalAudit { pending: stats.pending, failed: stats.failed, skipped: stats.skipped }
+    let spec = plan.contract()
+    for field in spec.fields { audit.fields.push(FieldAudit { name: field.name.clone() }) }
+    loop {
+        let item = reader.next_page()?
+        let .Some(page) = item else { break }
+        audit_page(plan, page.html, mut audit)?
+    }
+    move audit
+}
+
+/// A percentage threshold is inclusive. Never round partial coverage up.
+pub fn JournalAudit.passes(report: JournalAudit, minimum: u64) -> bool {
+    minimum <= 100 && report.pages > 0 && report.pages <= QUEUE_LIMIT &&
+        report.covered <= report.pages && report.covered > 0 &&
+        report.rows > 0 && report.rows == report.verified && report.key_errors == 0 && report.failed == 0 &&
+        report.covered * 100 >= minimum * report.pages
+}
+
+priv fn audit_command(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    if !distinct_paths(cfg) { fail problem("keep the schema outside the journal") }
+    let spec = read_file(cfg.schema, 131072)?
+    let plan = try { parse_prepared(spec)? } catch { e => fail problem("invalid schema ($e)") }
+    let report = try { audit_journal(cfg.input, plan)? } catch { _ => fail problem("cannot audit journal, check integrity, permissions and extraction limits") }
+    let code: u8 = if report.passes(cfg.coverage) { 0 } else { 1 }
+    write_result("", "${std.json.encode(report)}\n", code)?
+}
+
+test "journal audit scores complete pages, optional values and duplicate keys" {
+    let plan = parse_prepared(r#"{"rows":"article","key":"sku","fields":[{"name":"sku","css":"b"},{"name":"price","css":"i","type":"integer"},{"name":"note","css":"em","required":false}]}"#)?
+    let audit = JournalAudit { pending: 1, failed: 0, skipped: 0,
+        fields: [FieldAudit { name: "sku" }, FieldAudit { name: "price" }, FieldAudit { name: "note" }] }
+    let good = "<article><b>sku</b><i>42</i></article>"
+    audit_page(plan, good, mut audit)?
+    audit_page(plan, good, mut audit)?
+    audit_page(plan, "<nav>No listings</nav>", mut audit)?
+    assert audit.unmatched == 1 && audit.covered == 2 && audit.fields[2].absent == 2
+    assert audit.passes(66) && !audit.passes(67) && !audit.passes(101)
+    audit_page(plan, "$good$good", mut audit)?
+    audit_page(plan, "<article><b>other</b><i>sold</i></article>", mut audit)?
+    assert audit.pages == 5 && audit.key_errors == 1 && audit.fields[1].invalid == 1
+    assert !audit.passes(0) && audit.rows == 3 && audit.verified == 2
+    assert audit.review_pages.len() == 2 && audit.review_pages[0] == 3 && audit.review_pages[1] == 4
+}

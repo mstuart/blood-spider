@@ -166,8 +166,9 @@ def check(site, db, repo):
         if balance < 0:
             raise ValueError("page fetched before robots check")
     status = json.loads(subprocess.check_output([*PIPELINE, "status", db], cwd=repo, timeout=30))
+    status.setdefault("conflicts", 0)  # Historical benchmark packages predate conflict tracking.
     if status != dict(done=count, records=len(site.expected), attempts=count, queued=0, leased=0,
-                      failed=0, filtered=0, duplicates=0, errors=[]):
+                      failed=0, filtered=0, duplicates=0, conflicts=0, errors=[]):
         raise ValueError(f"unexpected queue status: {status}")
     raw = subprocess.check_output([*PIPELINE, "export", db], cwd=repo, timeout=30)
     rows = [json.loads(line) for line in raw.splitlines()]

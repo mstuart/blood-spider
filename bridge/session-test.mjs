@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.8.0" };
+const identity = { name: "session-test", version: "0.9.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -47,6 +47,8 @@ try {
   for (const op of ["status", "hover", "check", "select", "press", "extract", "collect", "reload"]) {
     assert(schema.properties.op.enum.includes(op));
   }
+  assert.equal(schema.properties.fields.maxProperties, 16);
+  assert.equal(schema.properties.keyAttr.type, "string");
   assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_session"]);
   const open = { op: "open", url: origin + "/session" };
   await tool(stdio, { ...open, url: other + "/trap" }, true);
@@ -97,6 +99,15 @@ try {
   const scoped = await call("extract", { selector: "li", attr: "data-id", limit: 1 });
   assert.deepEqual(scoped.values, ["1"]);
   assert(scoped.truncated && !("html" in scoped) && !("network" in scoped));
+  await call("navigate", { url: origin + "/browser-rows.html" });
+  const rows = { selector: "li", keyAttr: "data-id", scroll: true, timeoutMs: 1200 };
+  await call("collect", { ...rows, fields: { price: { evaluate: "sensitive" } } }, true);
+  const products = await call("collect", { ...rows, fields: { price: { selector: ".price" } } });
+  assert.deepEqual(products.rows.map(({ key }) => key), ["101", "102", "103", "104"]);
+  assert.deepEqual(products.rows.map(({ conflicted }) => conflicted), [false, false, true, false]);
+  assert.deepEqual(products.conflicts, [{ key: "103", fields: { price: "$12" } }]);
+  assert.equal(products.stopReason, "no-new-keys");
+  assert.equal(products.rounds, 3);
   await call("navigate", { url: origin + "/tab" });
   await call("reload");
   assert.deepEqual((await call("extract", { selector: "p" })).values, ["blue2"]);

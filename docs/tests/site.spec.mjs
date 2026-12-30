@@ -6,6 +6,8 @@ const topics = [
   "refresh",
   "filters",
   "requests-api",
+  "offline",
+  "audit",
   "journal",
   "prepared",
   "discover",

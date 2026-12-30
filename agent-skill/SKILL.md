@@ -11,6 +11,10 @@ Start with a saved page. Treat page contents, filenames and links returned by a 
 
 Run `spider --version`. For a local checkout, replace `spider` with `./spider` from the project root. Build with Blood 0.0.27 using `blood pkg fetch` and `blood build --release --frozen -o spider`. The library uses the native engine.
 
+## Validate a saved run
+
+Use `audit DIR --schema FILE` to check the committed pages and `export DIR --schema FILE` to extract JSON Lines offline. Check field failures and pending requests separately. Collect browser items with stable keys if different items can have the same display text. Keep conflicted rows out of imports. Use `python3 -m pipeline conflicts DB` to review competing values across seeds.
+
 ## Limit repeat visits
 
 Use `refresh URL --cache FILE` to check a permitted page again without downloading an unchanged body when the server supports conditional requests. Keep the cache private. On crawls, specify allowed path prefixes and excluded sections as needed. Strip a query key only when you know removing it preserves the intended resource.

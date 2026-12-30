@@ -39,6 +39,10 @@ priv struct Reading {
     story_depth: u64 = 0
     nested_stories: u64 = 0
     primary_is_group: bool = false
+    headed_mass: u64 = 0
+    fragments: u64 = 0
+    opener: Region = Region {}
+    messages: u64 = 0
     headlines: u64 = 0
     headed_count: u64 = 0
     headed: Region = Region {}
@@ -117,14 +121,20 @@ priv fn article_marker(page: bsoup.Soup, n: bsoup.Node) -> str {
 }
 
 priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
-    if tag == "nav" || tag == "footer" || tag == "figure" || tag == "figcaption" || tag == "aside" ||
+    if tag == "aside" && !mark.contains("direct-content") { return true }
+    if tag == "fieldset" || tag == "nav" || tag == "footer" || tag == "figure" || tag == "figcaption" ||
         tag == "button" || tag == "iframe" || tag == "svg" || tag == "video" ||
         tag == "audio" || tag == "canvas" || tag == "select" || tag == "dialog" ||
-        role == "menu" || role == "toolbar" || role == "search" ||
+        role == "menubar" || role == "alertdialog" || role == "menu" || role == "toolbar" || role == "search" ||
         role == "navigation" || role == "complementary" || role == "dialog" || role == "contentinfo" { return true }
     if mark.is_empty() || tag == "body" || tag == "html" || tag == "article" || tag == "main" { return false }
     // Layout classes such as "with-sidebar" often surround the entire story.
     // Match whole tokens before looking for more specific compound markers.
+    // A long section may use a short label normally reserved for a button.
+    // Keep the content container and continue to filter controls inside it.
+    let container = tag == "section" || tag == "div"
+    let body = container && (mark.contains("content") || mark.contains("detail") ||
+        mark.contains("body") || mark.contains("text"))
     for token in mark.split_whitespace() {
         // Match component names in namespaced CSS, including BEM elements.
         // Layout modifiers ("sidebar-right") and taxonomy ("tag-...") can
@@ -134,27 +144,36 @@ priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
             token.ends_with("-related") || token.ends_with("-social") ||
             token.ends_with("-newsletter") || token == "navigation" { return true }
         for part in token.split("-") {
-            if part == "caption" || part == "comments" || part == "teaser" || part == "teasers" ||
+            if part == "caption" || part == "comments" || (part == "teaser" && !body) || part == "teasers" ||
+                part == "popup" || token == "modal" || token == "modal-body" || part == "disclaimer" || part == "sociable" ||
+                part == "rating" || part == "cta" || part == "captcha" || part == "subscribe" ||
+                part == "signup" || part == "taglist" || token == "toc" || token == "toc-container" || token == "toc-list" || part == "sharedaddy" ||
+                token.ends_with("-loading") || token == "loading" || part == "upsell" || part == "placeholder" || part == "socials" ||
                 part == "ratings" || part == "authorbox" || part == "postmetadata" ||
                 part == "disclosure" { return true }
         }
-        if token == "sidebar" || token == "side-bar" ||
-            token == "readmore" || token == "read-more" ||
+        if ((token == "sidebar" || token == "side-bar") && !mark.contains("main-content")) ||
+            ((token == "readmore" || token == "read-more") && !body && tag != "div") ||
             token == "advert" || token == "tags" || token == "social" ||
             token == "advertisement" || token == "advertising" || token == "subscribe" || token == "promo" ||
             token == "pagination" || token == "breaking-news" || token == "print-header" ||
-            token == "meta" || token == "cookie" || token == "menu" || token == "ad" { return true }
+            (token.ends_with("-share") && !token.starts_with("no-")) || token.ends_with("-byline") ||
+            token.starts_with("kommentar") ||
+            (token.contains("footer") && !token.starts_with("above-") && !token.starts_with("before-")) ||
+            token == "morelinks" || token == "meta" || token == "cookie" || token == "menu" || token == "ad" { return true }
         // A content wrapper can also provide sharing controls. Keep its body,
         // while still excluding the controls themselves during descent.
         if token == "share" || token.contains("sharing") {
             if (tag != "div" && tag != "section") || !(mark.contains("content") || mark.contains("entry")) { return true }
         }
     }
-    for key in ["comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
-        "newsletter-", "cookie-", "outbrain", "share-", "social-share", "social-buttons", "byline", "tags-list",
-        "breadcrumb", "footer", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
+    if mark.contains("share-") && !mark.contains("share-zone") { return true }
+    for key in ["sidebar-item", "author-section", "author-details", "reading-time", "print-button", "more-articles",
+        "buybox", "post-navigation", "table-of-contents", "call-to-action", "comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
+        "newsletter-", "cookie-", "outbrain", "social-share", "social-buttons", "byline", "tags-list",
+        "breadcrumb", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
         "read-next", "recirculat", "most-read", "promo-", "post-meta", "article-meta",
-        "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
+        "translation-banner", "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
         "ad-slot", "sub-head", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
         if mark.contains(key) { return true }
     }
@@ -169,6 +188,7 @@ priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
         "fulltext", "storytext", "fieldnamebody", "articlecopy", "richtext"] {
         if s.contains(hint) { return 65 }
     }
+    if s.contains("detailcontent") || s.contains("descriptiontext") || s.contains("bodycontent") { return 45 }
     if tag == "article" || prop == "text" || mark.trim() == "article" { return 35 }
     if tag == "main" || s.contains("article") || s.contains("content") || s.contains("entry") ||
         s.contains("post") || s.contains("story") { return 18 }
@@ -180,6 +200,7 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
     if depth > 128 { fail .Limit }
     for child in page.children(node) {
         if page.kind(child) is .Text | .CData {
+            if parent == "head" { continue }
             let raw = page.data(child)
             if linked { state.linked += clean_spaces(raw).len() }
             state.buffer.push(raw)
@@ -193,9 +214,9 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
             continue
         }
         if tag == "head" {
-            for item in page.children(child) {
-                if page.kind(item) is .Tag { story_meta(page, item, mut state) }
-            }
+            // Broken documents sometimes leave HEAD open around BODY. Visit
+            // elements normally but never emit free text from the head itself.
+            read_blocks(page, child, depth+1, "head", false, mut state)?
             continue
         }
         if tag == "br" { state.breaks += 1; state.buffer.push("\n"); continue }
@@ -240,10 +261,20 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         // Two substantial, independent article elements are usually an
         // index. Never present them as one story. A dominant article can
         // still contain several nested sections or short related cards.
+        if tag == "article" && (mark.contains("message-body") ||
+            mark.contains("messagebody") || mark.contains("post-message") || mark.contains("forum-post-body")) {
+            state.messages += 1
+            if state.messages == 1 { state.opener = Region { start, end: state.lines.len(), rank } }
+        }
         if tag == "article" && state.story_depth == 0 {
             if state.headlines > headlines {
+                state.headed_mass = mass
                 state.headed_count += 1
                 state.headed = Region { start, end: state.lines.len(), rank }
+            }
+            if mark.contains("section") || mark.contains("content-element") || mark.contains("contentelement") ||
+                mark.contains("paragraph") || mark.contains("image-text") || mark.contains("imagetext") {
+                state.fragments += 1
             }
             if mass > state.largest {
                 state.runner_up = state.largest
@@ -254,8 +285,9 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         }
         // News layouts often reserve ARTICLE for linked recommendations and
         // put the body in a separate section. Score only wholly separate prose.
-        if state.story_depth == 0 && state.article_count == articles && state.prose_blocks - prose >= 2 &&
-            mass >= 240 && state.noise - cost < mass && rank > state.external.rank {
+        if state.story_depth == 0 && state.article_count == articles &&
+            (state.prose_blocks - prose >= 2 || (mass >= 200 && bonus >= 18) || mass >= 500) &&
+            mass >= 180 && state.noise - cost < mass && rank > state.external.rank {
             state.external = Region { start, end: state.lines.len(), rank }
             state.external_mass = mass
         }
@@ -267,17 +299,56 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
 
 priv fn useful_passage(line: Passage) -> bool {
     let n = line.text.len()
-    if n < 2 || line.links * 4 > n * 3 { return false }
+    if n < 2 { return false }
+    if line.links * 4 > n * 3 { return false }
     if line.tag == "header" || line.tag == "address" || line.text == "Advert" { return false }
     if n < 220 {
         let lower = std.text.ascii_lower_str(line.text)
-        for prefix in ["read more:", "see also:", "also read:", "more from ", "related:", "follow us ",
-            "sign up for ", "subscribe to ", "advertisement", "share this", "click here to ",
+        // Standalone user interface labels can appear between paragraphs.
+        for label in ["advertisement", "publicidad", "werbung", "anzeige", "sponsored content",
+            "related articles", "recommended reading", "related stories", "related content", "read more",
+            "mehr zum thema", "lesen sie auch", "weitere beiträge", "contenido relacionado", "ver también",
+            "à lire aussi", "artículos relacionados", "externer inhalt", "load more", "show more"] {
+            if lower == label { return false }
+        }
+        for prefix in ["photo credit:", "photo credits:", "image credit:", "photograph by ",
+            "crédits photos", "bildquelle:", "photo:", "foto:", "bild:", "bildnachweis:",
+            "czytaj też:", "también te puede interesar", "ver también:", "lee también:",
+            "weiterlesen:", "lesen sie auch:", "siehe auch:", "read more:", "see also:", "also read:", "more from ", "related:", "follow us ",
+            "connect with us ", "sign up for ", "subscribe to ", "advertisement", "share this", "click here to ",
             "like this story?", "get breaking news alerts ", "related roundup:"] {
             if lower.starts_with(prefix) { return false }
         }
     }
     true
+}
+
+// Ignore short publication notices and calls to action only at the edges.
+// A platform name in the middle of a story is not evidence of a widget.
+priv fn reading_notice(line: Passage) -> bool {
+    if line.text.len() > 480 { return false }
+    let s = std.text.ascii_lower_str(line.text)
+    if s.starts_with("©") || s.contains("all rights reserved") || s.contains("impressum |") { return true }
+    for prefix in ["copyright ", "copyright:", "tags:", "categories:", "kategorien ", "schlagwörter:",
+        "mehr zum thema", "lesen sie auch", "weitere beiträge", "siehe auch:", "weiterlesen",
+        "related articles", "recommended for you", "please subscribe", "subscribe now", "get the latest ",
+        "to view the full ", "submit your ", "follow us", "sign me up", "for the latest ",
+        "à découvrir", "a lire aussi", "pour accéder ", "pour lire la suite", "contenido relacionado", "síguenos", "siguenos"] {
+        if s.starts_with(prefix) { return true }
+    }
+    for hook in ["sign up ", "subscribe to our", "e-mail-adresse", "jetzt abonnieren", "subscribe to ",
+        "compartir en ", "artikel teilen", "beitrag teilen", "download our app"] {
+        if s.contains(hook) && (line.links > 0 || s.len() < 180) { return true }
+    }
+    if (s.starts_with("posted ") || s.starts_with("published ")) && (s.contains("category") || s.contains("tags:")) { return true }
+    if (s.contains("newsletter") || s.contains("updates")) && (s.contains("subscribe") ||
+        s.contains("anmelden") || s.contains("abonnieren") || s.contains("sign up")) { return true }
+    let networks = 0u64
+    for name in ["facebook", "twitter", "instagram", "telegram", "youtube", "linkedin", "whatsapp"] {
+        if s.contains(name) { networks += 1 }
+    }
+    networks >= 2 && (s.starts_with("follow ") || s.contains("folgen ") ||
+        (line.links > 0 && (s.starts_with("find us") || line.links * 2 >= s.len())))
 }
 
 pub fn article(html: str) -> Article fails { ExtractError } {
@@ -289,12 +360,20 @@ pub fn article(html: str) -> Article fails { ExtractError } {
         state.story.title = if state.heading.is_empty() { state.title.clone() } else { state.heading.clone() }
     }
     let span = state.best
-    if state.runner_up != 0 && state.external_mass > state.largest * 2 {
+    if state.messages >= 2 && state.runner_up > 0 && state.opener.rank > 0 && state.headed_count == 0 {
+        // Keep the opening message of a discussion thread, without replies.
+        span = state.opener
+    } else if state.runner_up != 0 && state.fragments >= 2 && state.fragments * 2 >= state.article_count &&
+        span.start <= state.primary.start && span.end >= state.primary.end {
+        // Some CMSs emit an article element per paragraph of one story.
+        // Keep the winning parent when its sections are marked as fragments.
+        span = state.best
+    } else if state.runner_up != 0 && state.external_mass > state.largest {
         span = state.external
     } else if state.runner_up != 0 {
         // A collection of teaser cards can outweigh a short story. A unique
         // top-level article heading distinguishes it from those cards.
-        if state.primary_is_group && state.headed_count == 1 { state.primary = state.headed }
+        if state.headed_count == 1 && (state.primary_is_group || state.headed_mass * 4 >= state.largest * 3) { state.primary = state.headed }
         else if state.runner_up * 2 >= state.largest { return move state.story }
         if span.start < state.primary.start || span.end > state.primary.end { span = state.primary }
     }
@@ -302,13 +381,14 @@ pub fn article(html: str) -> Article fails { ExtractError } {
     let end = span.end
     while end > span.start {
         let last = state.lines[end-1]
-        if useful_passage(last) && (last.text.len() >= 32 || last.tag == "p" || last.tag == "li" || last.tag == "tr") &&
+        if useful_passage(last) && !reading_notice(last) && (last.text.len() >= 32 || last.tag == "p" || last.tag == "li" || last.tag == "tr") &&
             last.tag != "h2" && last.tag != "h3" { break }
         end -= 1
     }
     for i in span.start..end {
         let line = state.lines[i]
         if !useful_passage(line) { continue }
+        if (state.story.blocks == 0 || end - i <= 3) && reading_notice(line) { continue }
         if state.story.blocks == 0 && (line.text.len() < 15 || line.text == state.story.title ||
             line.text == state.heading || (line.tag != "p" && line.text.len() < 45)) { continue }
         if !state.story.text.is_empty() { state.story.text.push("\n\n") }

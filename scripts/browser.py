@@ -11,6 +11,8 @@ import tempfile
 import threading
 import time
 
+from browser_collections import check_collections, fixture
+
 ROOT = Path(__file__).resolve().parents[1]
 RULES = """User-agent: *
 Disallow: /
@@ -49,6 +51,9 @@ class Site(BaseHTTPRequestHandler):
 
         if self.path == "/robots.txt":
             return send(self.server.rules, "text/plain", self.server.robots_status)
+        body = fixture(self.path, remote)
+        if body is not None:
+            return send(body)
         if self.path == "/partial":
             return send("<h1>Incomplete", status=206)
         if self.path == "/start":
@@ -258,6 +263,7 @@ def main():
             assert "<h1>shared</h1><p>blue</p>" in resumed["html"], resumed
             for path in ("/escape", "/excluded", "/private", "/partial", "/stuck"):
                 run(dict(url=origin + path), success=False, timeoutMs=3000)
+            check_collections(run, site, origin, folder, binary)
             for status in (206, 503):
                 before = len(site.requests)
                 site.robots_status = status

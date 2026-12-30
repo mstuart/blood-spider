@@ -1,0 +1,134 @@
+namespace spider
+
+test "discovery keeps siblings separate with changing classes and omitted fields" {
+    let html = r#"<nav><li><a href="/a">A</a></li><li><a href="/b">B</a></li></nav>
+    <main><article class="featured" data-sku="X">
+    <h2><a href="/a">Blue &amp; Green</a></h2><del>£80</del>
+    <span class="price"><s>£50</s>£40.00</span><p hidden>Not for sale</p></article>
+    <article class="new"><h2><a href="/b">Red</a></h2>
+    <span style="display:none">£6</span><b>£7.00</b><img src="/b.jpg"></article></main>"#
+    let result = discover(html)?
+    assert result.items.len() == 2
+    let a = result.items[0]
+    assert a.kind == "Product" && a.source == "repeated" && a.name == "Blue & Green"
+    assert a.price == "£40.00" && a.description.is_empty() && a.sku == "X" && a.url == "/a"
+    let b = result.items[1]
+    assert b.price == "£7.00" && b.url == "/b" && b.image == "/b.jpg" && b.sku.is_empty()
+    assert b.location != a.location && !b.evidence.is_empty()
+}
+
+test "discovery rejects menu noise, ambiguous names and malformed prices" {
+    let html = r#"<nav><li><a href="/a">A</a></li><li><a href="/b">B</a></li></nav>
+    <main><h1>Two</h1><h1>Three</h1><span itemprop="price">7.00</span></main>"#
+    assert discover(html)?.items.is_empty()
+    for value in ["", "3.1.2", "NaN", "-1", "buy 2", "save 20%", "1..5", "$1 to $3"] {
+        assert !discovery_price(value, true)
+    }
+    for value in ["£1,299.00", "14,50 €", "USD 8.75", "0.00"] { assert discovery_price(value, true) }
+    assert !discovery_price("100", false)
+}
+
+test "discovery resolves flat tables by their headers and ignores complex spans" {
+    let a = "<tr><th>SKU</th><th>Price</th><th>Name</th></tr>"
+    let b = "<tr><td>X</td><td>6.00</td><td>Map</td></tr>"
+    let report = discover("<table>$a$b</table>")?
+    assert report.items.len() == 1
+    let item = report.items[0]
+    assert item.name == "Map" && item.price == "6.00" && item.sku == "X" && item.source == "table"
+    assert discover("<table>$a<tr><td colspan=2>7</td><td>Book</td></tr></table>")?.items.is_empty()
+}
+
+test "discovery reports nested JSON-LD with exact pointers and ignores invalid scripts" {
+    let html = r#"<script type="application/ld+json">{"name":"A","name":"B","@type":"Product"}</script>
+    <script type="application/ld+json">{"@graph":[{"@type":"ItemList","x/y~":[
+      {"@type":["Thing","https://schema.org/Product"],"sku":123456789012345678901234567890,
+       "name":"Paper","image":[{"url":"pic.png"}],"offers":[{"price":9.990,"priceCurrency":"USD"}]},
+      {"@type":"Product","name":"Pencil","offers":[{"price":"1"},{"price":"2"}]}]}]}</script>"#
+    let report = discover(html)?
+    assert report.issues.len() == 1 && report.issues[0].reason == "duplicate_key"
+    assert report.items.len() == 2 && report.items[0].location == "script[2]/@graph/0/x~1y~0/0"
+    let item = report.items[0]
+    assert item.source == "jsonld" && item.sku == "123456789012345678901234567890"
+    assert item.image == "pic.png" && item.price == "9.990" && item.currency == "USD"
+    assert report.items[1].price.is_empty()
+}
+
+test "discovery keeps semantic evidence separate and refuses equal rank conflicts" {
+    let html = r#"<head><meta property="og:type" content="product"><meta property="og:title" content="Red">
+    <meta property="product:price:amount" content="7.30"></head>
+    <main itemscope itemtype="https://schema.org/Product">
+    <h2>Catalog</h2><span itemprop="name">Blue</span><a href="javascript:alert(1)">Buy</a>
+    <meta itemprop="price" content="9"><meta itemprop="price" content="10"><span class="price">6.00</span></main>"#
+    let report = discover(html)?
+    assert report.items.len() == 2
+    let first = report.items[0]
+    assert first.name == "Blue" && first.url.is_empty() && first.price.is_empty()
+    assert first.source == "microdata" && first.evidence.any({ e => e.field == "price" && e.via == "ambiguous" })
+    assert report.items[1].source == "opengraph" && report.items[1].price == "7.30"
+}
+
+test "discovery keeps pagination hints inert and bounded" {
+    let html = r#"<link rel="alternate NeXt" href="?p=2"><nav><a href="?p=2">Next</a>
+    <a aria-label="Previous page" href="../one">Back</a><a rel="next" href="data:text/html,x">Next</a>
+    <a href='#next' rel="next">Next</a><a rel="prev" href="https://u:p@example.org/">Back</a></nav>"#
+    let report = discover(html)?
+    assert report.items.is_empty() && report.pagination.len() == 2
+    assert report.pagination[0].url == "?p=2" && report.pagination[0].source == "rel"
+    assert report.pagination[1].url == "../one" && report.pagination[1].rel == "prev"
+    let deep = ""
+    for _ in 0..130 { deep.push("<div>") }
+    assert (try discover(deep)) is .Err(ExtractError.Limit)
+    let many = ""
+    for i in 0..257 { many.push("<a rel=next href='/page/$i'>Next</a>") }
+    assert (try discover(many)) is .Err(ExtractError.Limit)
+}
+
+test "discovery scopes nested brand and offer properties and preserves inline spacing" {
+    let html = r#"<div itemscope itemtype="https://schema.org/Product">
+    <h2 itemprop="name"><span>Blue </span><em>Sky</em></h2>
+    <div itemprop="brand" itemscope itemtype="https://schema.org/Brand">
+      <span itemprop="name">Ink</span></div>
+    <div itemprop="offers" itemscope itemtype="https://schema.org/Offer">
+      <span itemprop="name">Wholesale</span><meta itemprop="price" content="19.00"></div></div>"#
+    let report = discover(html)?
+    assert report.items.len() == 1 && report.items[0].name == "Blue Sky" && report.items[0].price == "19.00"
+}
+
+test "discovery uses document evidence only when no structured records were found" {
+    let html = r#"<h1>Stationery</h1><p>USD 29.00</p>"#
+    let one = discover(html)?
+    assert one.items.len() == 1 && one.items[0].source == "document" && one.items[0].description.is_empty()
+    let script = r#"<script type="application/ld+json">{"@type":"Product","name":"Ink"}</script>"#
+    let both = discover("$script$html")?
+    assert both.items.len() == 1 && both.items[0].source == "jsonld"
+}
+
+test "discovery retains labeled columns beyond the built-in product fields" {
+    let html = r#"<table><tr><th>City</th><th>Population</th></tr>
+    <tr><td>Northport</td><td>1500</td></tr><tr><td>Eastport</td><td>2030</td></tr></table>"#
+    let report = discover(html)?
+    assert report.items.len() == 2 && report.items[0].name == "Northport"
+    assert report.items[1].columns[1].label == "population" && report.items[1].columns[1].text == "2030"
+}
+
+test "discovery handles price-bearing links and nested pagination labels" {
+    let html = r#"<main><a href="/red"><b>Red</b><span class="old-price">£11</span><span>£10</span></a>
+    <a href="/blue"><b>Blue</b><strong>£12.00</strong></a></main><nav><a href="?p=2"><span>Next</span></a></nav>"#
+    let report = discover(html)?
+    assert report.items.len() == 2 && report.items[0].name == "Red" && report.items[0].price == "£10"
+    assert report.items[1].name == "Blue" && report.items[1].price == "£12.00"
+    assert report.pagination.len() == 1 && report.pagination[0].source == "text"
+}
+
+test "discovery reads ItemList entries without mistaking breadcrumbs for listings" {
+    let html = r#"<script type="application/ld+json">[
+      {"@type":"ItemList","itemListElement":[
+        {"@type":"ListItem","name":"A","item":"/a"},
+        {"@type":"ListItem","item":{"name":"B","url":"/b"}},
+        {"@type":"ListItem","item":{"@type":"Product","name":"C"}}]},
+      {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","name":"Home","item":"/"}]}
+    ]</script>"#
+    let report = discover(html)?
+    assert report.items.len() == 3 && report.items[0].url == "/a" && report.items[1].name == "B"
+    assert report.items[2].kind == "Product"
+}

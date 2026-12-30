@@ -1,0 +1,43 @@
+namespace spider
+
+priv fn memory_problem(error: MemoryError) -> Problem {
+    match error {
+        .Schema => problem("check the row and key selectors, field order, types, projections, witnesses and required flags"),
+        .Keys => problem("use snapshots with the same row keys"),
+        .Unverified => problem("snapshot checks do not replay exactly, review and record the source again"),
+        .Duplicate => problem("each approved snapshot needs distinct HTML"),
+        .Limit => problem("memory exceeds 16 MiB or 16384 field observations"),
+        .Count => problem("approve 2 to 8 snapshots"),
+        .Version => problem("expected memory version 1 and snapshot version 2"),
+        .Json => problem("invalid memory JSON, rebuild it from reviewed snapshots"),
+    }
+}
+
+priv fn memory_cli(cfg: Options) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
+    if cfg.command == "learn" {
+        let approved: Vec<Snapshot> = []
+        let remaining = MEMORY_BYTES
+        for i in 0..cfg.approved.len() {
+            let text = read_file(cfg.approved[i], remaining)?
+            remaining -= text.len()
+            let _ = json_input(text) ?? fail problem("invalid JSON in snapshot ${i+1}")
+            let snap = std.json.decode<Snapshot>(text) ?? fail problem("invalid snapshot ${i+1}")
+            approved.push(move snap)
+        }
+        let text = try { learn_memory(approved.view_of())? } catch { e => fail memory_problem(e) }
+        return write_result(cfg.output, text, 0)?
+    }
+    let text = read_file(cfg.memory, MEMORY_BYTES)?
+    let memory = try { read_memory(text)? } catch { e => fail memory_problem(e) }
+    let page = one_page(cfg)?
+    let rows = try { extract_memory(page.html, memory, cfg.recover_at)? } catch {
+        ExtractError.Rows | ExtractError.Key => fail Problem { message: "memory row keys changed, missing or ambiguous", code: 1 },
+        e => fail problem("cannot check memory ($e)"),
+    }
+    let spec = memory_contract(memory)
+    let writer = Writer { format: cfg.format }
+    for row in rows { append_row(mut writer, page.url, row, spec) ?? fail problem("result too large") }
+    finish_table(mut writer)
+    write_result(cfg.output, writer.text, if writer.issues > 0 { 1 } else { 0 })?
+}

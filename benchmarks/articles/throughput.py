@@ -111,14 +111,22 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verify", action="store_true", help="verify the saved comparison offline")
     parser.add_argument("--reviewed", action="store_true", help="measure or verify the post-review reader")
+    parser.add_argument("--current", action="store_true", help="use the paired Spider 0.6 quality run")
     args = parser.parse_args()
+    current = SAVED.parents[1] / "quality"
+    if args.current:
+        if args.reviewed:
+            parser.error("choose one quality run")
+        args.quality = args.quality or current / "results.json"
     reference = args.quality or (REVIEWED if args.reviewed else RESULTS)
     quality = json.loads(reference.read_text(encoding="utf-8"))
+    if args.current:
+        quality = quality["articles"]
     review = REVIEW if args.reviewed else None
     if quality.get("review") != review:
         parser.error("select --reviewed only with post-review quality data")
     if args.verify:
-        saved = REVIEWED_TIMING if args.reviewed else SAVED
+        saved = current / "throughput.json" if args.current else (REVIEWED_TIMING if args.reviewed else SAVED)
         data = json.loads(saved.read_text(encoding="utf-8"))
         if data.get("review") != review:
             raise ValueError("incorrect timing provenance")

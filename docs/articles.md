@@ -2,6 +2,8 @@
 
 Use `spider article` when you need the text of a story and sites use different layouts. It reads the HTML and selects a region of prose. You can also [extract embedded JSON-LD](jsonld.md) when a publisher supplies structured data, or use a [schema](pages/guide.md) when each value needs a specific selector and validation.
 
+The reader can keep the opening post of a discussion and join a story split across several article elements. It can also omit short pages or include teasers. Compare [measurements on fresh fixtures](../benchmarks/readability/README.md) with [the pages used during development](../benchmarks/quality/README.md) before choosing it for your sources.
+
 ## Read a saved page
 
 From the repository root, run these commands against the [sample ferry announcement](../examples/article.html).

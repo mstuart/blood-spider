@@ -1,6 +1,7 @@
 // Shared by one-shot browser plans and interactive sessions.
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { collect, defaultStableMs, defaultRoundMs, maxMatches, waitForList } from "./browser-collections.mjs";
 import { target } from "./browser-network.mjs";
 
 export function check(condition) {
@@ -22,10 +23,15 @@ export const attributePattern = "^[A-Za-z_:][A-Za-z0-9_.:-]{0,127}$";
 
 // Plan and session selectors share the same argument names and validation.
 export const selectors = new Map([
-  ["wait", ["state", "text", "attr", "value", "timeoutMs"]],
+  ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
+  ["collect", ["attr", "limit", "loadMore", "scroll", "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
   ["select", ["value"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
+
+function checkSelector(selector) {
+  check(typeof selector === "string" && selector.trim() && selector.length <= 2048 && !selector.includes(">>"));
+}
 
 export function validate(action, origin) {
   const key = [...selectors.keys(), "scroll", "waitMs", "load", "navigate", "reload"]
@@ -37,21 +43,31 @@ export function validate(action, origin) {
   if (key === "scroll") return number(action.scroll, 50);
   if (key === "waitMs") return number(action.waitMs, 5000);
   if (key === "load") return check(["load", "domcontentloaded", "networkidle"].includes(action.load));
-  const selector = action[key];
-  check(typeof selector === "string" && selector.trim() && selector.length <= 2048 && !selector.includes(">>"));
-  const { attr, value, text, state, limit, timeoutMs } = action;
+  checkSelector(action[key]);
+  const { attr, value, text, state, limit, timeoutMs, stableMs, minCount } = action;
   if (attr !== undefined) check(typeof attr === "string" && new RegExp(attributePattern).test(attr));
   if (limit !== undefined) number(limit, 100);
   if (key === "type" || text !== undefined) check(typeof text === "string" && text.length <= 1024);
   if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
   if (key === "press") check(keys.includes(action.key));
   if (key === "check") check(typeof action.checked === "boolean");
+  if (timeoutMs !== undefined) number(timeoutMs, 30000);
+  if (stableMs !== undefined) number(stableMs, 5000);
+  if (key === "collect") {
+    check((action.loadMore !== undefined) !== (action.scroll !== undefined));
+    if (action.loadMore !== undefined) checkSelector(action.loadMore);
+    else check(action.scroll === true);
+    if (action.maxRounds !== undefined) number(action.maxRounds, 20);
+    check((stableMs ?? defaultStableMs) < (timeoutMs ?? defaultRoundMs));
+  }
   if (key === "wait") {
-    check([state, text, attr].filter((item) => item !== undefined).length <= 1);
+    if (minCount !== undefined) number(minCount, maxMatches);
+    if (stableMs !== undefined && timeoutMs !== undefined) check(stableMs < timeoutMs);
+    const list = stableMs !== undefined || minCount !== undefined;
+    check([state, text, attr].filter((item) => item !== undefined).length <= (list ? 0 : 1));
     check((attr === undefined) === (value === undefined));
     if (text !== undefined) check(text.length > 0);
     if (state !== undefined) check(states.includes(state));
-    if (timeoutMs !== undefined) number(timeoutMs, 30000);
   }
 }
 
@@ -106,7 +122,7 @@ export async function perform(page, action, origin, defaultMs) {
   }
   if (action.waitMs) return page.waitForTimeout(action.waitMs);
   if (action.load) return page.waitForLoadState(action.load);
-  if (action.scroll) {
+  if (action.scroll && !action.collect) {
     for (let i = 0; i < action.scroll; i++) {
       await page.mouse.wheel(0, 600);
       await page.waitForTimeout(100);
@@ -116,7 +132,12 @@ export async function perform(page, action, origin, defaultMs) {
   const key = [...selectors.keys()].find((name) => Object.hasOwn(action, name));
   const locator = page.locator("css=" + action[key]);
   switch (key) {
-    case "wait": return waitFor(page, locator.first(), action, defaultMs);
+    case "wait":
+      if (action.stableMs !== undefined || action.minCount !== undefined) {
+        return waitForList(page, locator, { ...action, timeoutMs: action.timeoutMs ?? defaultMs });
+      }
+      return waitFor(page, locator.first(), action, defaultMs);
+    case "collect": return collect(page, locator, action, origin);
     case "extract": return extract(page, locator, action, origin);
     case "click": return locator.click();
     case "hover": return locator.hover();

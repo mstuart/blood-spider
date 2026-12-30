@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { check, fields, launch, newContext, number, perform, validate } from "./browser-runtime.mjs";
+import { captureHtml, shadowModes } from "./browser-html.mjs";
 import { network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
 
@@ -24,13 +25,14 @@ function readPlan(path) {
   if (session.savePath !== undefined) outputs.push(session.savePath);
   if (session.loadPath !== undefined) check(typeof session.loadPath === "string");
   for (const page of pages) {
-    fields(page, ["url", "actions", "htmlPath", "screenshotPath", "includeHtml"]);
+    fields(page, ["url", "actions", "htmlPath", "screenshotPath", "includeHtml", "includeShadow"]);
     page.url = target(page.url, origin).href;
     if (page.actions === undefined) page.actions = [];
     check(Array.isArray(page.actions) && page.actions.length <= 32);
     page.actions.forEach((action) => validate(action, origin));
     check(page.includeHtml === undefined || typeof page.includeHtml === "boolean");
-    check(page.includeHtml !== false || page.htmlPath === undefined);
+    check(page.includeShadow === undefined || shadowModes.includes(page.includeShadow));
+    check(page.includeHtml !== false || (page.htmlPath === undefined && !page.includeShadow));
     if (page.htmlPath !== undefined) outputs.push(page.htmlPath);
     if (page.screenshotPath !== undefined) outputs.push(page.screenshotPath);
   }
@@ -77,6 +79,7 @@ async function run(plan) {
         for (const [i, action] of spec.actions.entries()) {
           stage = "page " + (pages.length + 1) + " action " + (i + 1) + " failed";
           const snapshot = await perform(page, action, plan.origin, plan.timeoutMs);
+          if (action.collect) (result.collections ??= []).push(snapshot);
           if (action.extract) (result.extractions ??= []).push(snapshot);
         }
         stage = "page capture failed or exceeded its size limit";
@@ -88,8 +91,7 @@ async function run(plan) {
           result.screenshotPath = spec.screenshotPath;
         }
         if (spec.includeHtml !== false) {
-          const html = await page.content();
-          check(Buffer.byteLength(html) <= 2 * MiB);
+          const html = await captureHtml(page, spec.includeShadow);
           if (spec.htmlPath) {
             files.push([spec.htmlPath, html]);
             result.htmlPath = spec.htmlPath;

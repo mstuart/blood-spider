@@ -45,7 +45,7 @@ def verify_departures():
     data = json.loads((HERE / "departures.json").read_text())
     source = (HERE / "departures.py").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(source).hexdigest() == data["fixture_sha256"]
-    assert set(data["runs"]) == {"spider 0.3.0", "spider 0.4.0", "spider 0.5.0"}
+    assert set(data["runs"]) == {"spider 0.3.0", "spider 0.4.0", "spider 0.5.0", "spider 0.6.0"}
     cases = [(name, expected) for name, expected, _ in departures.CASES]
     for runs in data["runs"].values():
         assert [(row["witness"], row["threshold"]) for row in runs] == [

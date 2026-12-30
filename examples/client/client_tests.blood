@@ -66,3 +66,14 @@ test "read the SKU from a product" {
     let product = report.items[0].value
     assert product.get("sku")?.as_str() is .Some(_)
 }
+
+test "trace a listing and use reviewed layouts" {
+    let report = spider.discover("<article><h2>Book</h2><span itemprop=price>9</span></article>")?
+    assert report.items.len() == 1 && report.items[0].price == "9"
+    let schema = r#"{"fields":[{"name":"amount","css":".price","type":"number"}]}"#
+    let a = spider.record("<b class=price data-field=due>9</b>", schema)?
+    let b = spider.record("<em class=total itemprop=price>7</em>", schema.replace(".price", ".total"))?
+    let memory = spider.read_memory(spider.learn_memory([move a, move b])?)?
+    let rows = spider.extract_memory("<b data-field=due>15</b>", memory, 0)?
+    assert rows[0].fields[0].status == "candidate" && rows[0].fields[0].value == "15"
+}

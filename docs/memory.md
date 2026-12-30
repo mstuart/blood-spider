@@ -1,0 +1,86 @@
+# Check a page against several approved layouts
+
+Use `spider learn` when a site alternates between layouts or mixes them on the same page. Approve a set of [recorded snapshots](pages/guide.md#review-a-change) for the same rows. Spider checks the newest layout first and uses the others to find moved fields or flag conflicting matches. You can review proposed values before allowing recovery.
+
+## Try a page with two layouts
+
+Run the commands from the repository root with Spider 0.6. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+
+### 1. Record and review the layouts
+
+Use a separate schema for each layout. Check that each snapshot captures the current price for the right product. A valid number can still be a list price or a tax amount.
+
+```sh
+dir=$(mktemp -d)
+./spider record examples/memory/first.html --schema examples/memory/first.json --output "$dir/first.json"
+./spider record examples/memory/second.html --schema examples/memory/second.json --output "$dir/second.json"
+./spider replay "$dir/first.json"
+./spider replay "$dir/second.json"
+```
+
+Expect prices of 12 for A and 17 for B in the first recording, then 18 for B and 13 for A in the second.
+
+### 2. Approve the snapshots
+
+List the snapshots oldest first. The final snapshot supplies the current contract. The memory file embeds every page, schema, and expected row. Protect it like the original HTML, which may contain private data.
+
+```sh
+./spider learn "$dir/first.json" "$dir/second.json" --approve --output "$dir/layouts.json"
+```
+
+Spider reruns each extraction when learning and loading the file. The results must reproduce the saved checks, including values and fingerprints. This checks consistency. Anyone who can replace the file can supply different examples, so use memory from a trusted source.
+
+### 3. Review a proposed change
+
+The changed page keeps the second layout for B. A returns to its earlier markup with a new CSS class. Neither saved price selector finds A.
+
+```sh
+./spider extract examples/memory/changed.html --memory "$dir/layouts.json"
+```
+
+Expect exit code `1`. The JSON array follows the current page order.
+
+| Row | `data.price` | `checks[1].status` | What to check                                                                                                    |
+| --- | ------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| A   | `null`       | `candidate`        | Snapshot 1 identifies the element by `data-field="due"`. Its current value is `"14"` and its confidence is `88`. |
+| B   | `19`         | `ok`               | The latest selector and identity still match.                                                                    |
+
+Read `checks[1].detail` for the supporting snapshot numbers, counted from 1 in approval order. For A, Spider suggests the selector `[data-field=due]`. Confirm that the element still represents the price.
+
+### 4. Allow recovery for one run
+
+```sh
+./spider extract examples/memory/changed.html --memory "$dir/layouts.json" --recover-at 88
+```
+
+Expect exit code `0`. A now exports the number `14` with status `recovered`. Raising the threshold to `89` leaves the proposal under review. Use JSON or JSONL to keep the evidence in the export.
+
+## How Spider resolves disagreements
+
+Spider aligns rows by key and checks each field independently. A direct match against the latest snapshot can pass without recovery. Older selectors and saved identities can still block it. If two layouts point to different elements, Spider reports `conflict` even when both elements contain the same value. A selector with multiple hits or a repeated matching identity requires review.
+
+For a replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, and accessible references must still agree where present. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
+
+Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. Memory requires a matching identity even at 75. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
+
+## Maintain a memory file
+
+- Approve 2 to 8 version 2 snapshots with distinct HTML. Keep the same row selector, key definition, and set of keys. A single row can omit the key. Spider never recovers a key.
+- Keep field names and order, types, projected attributes, witnesses, and required flags consistent. Non-key selectors can change between CSS and XPath.
+- To add or remove a layout, rerun `learn` with the complete reviewed set and a new destination. Test the new file before replacing the old one. Extraction never updates memory or promotes a recovered value.
+- Keep both the combined input files and the encoded memory within 16 MiB. Spider allows 16,384 saved field observations across all snapshots. On the current page, the sum of row descendant counts multiplied by the field count and snapshot count must fit within 2,000,000. Narrow the row selector or reduce the number of fields or layouts if you reach this limit.
+
+A missing or changed key set on the current page exits with `1` before Spider writes rows. A malformed file, incompatible history, exceeded limit, or invalid option exits with `2`. Spider validates memory before fetching the input URL. It never opens files or fetches addresses from a memory file.
+
+## Use the Blood API
+
+Pass only reviewed snapshots to `learn_memory`. Store its returned JSON in your application and reuse the validated `Memory` across pages.
+
+| Function                                                  | Result                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `learn_memory(approved: [Snapshot])`                      | Returns the serialized memory as `str` or fails with `MemoryError`.                                                 |
+| `read_memory(text: str)`                                  | Validates and compiles the approved layouts. Returns `Memory` or fails with `MemoryError`.                          |
+| `memory_contract(memory: Memory)`                         | Returns the latest `Contract` for use with `export_rows`.                                                           |
+| `extract_memory(html: str, memory: Memory, minimum: u64)` | Returns `Vec<Row>` or fails with `ExtractError`. Use `0` for strict checks or `75` through `100` to allow recovery. |
+
+Check each finding's status before consuming its raw value. [Typed exports](pages/api.md#exit-codes-and-output) withhold unverified proposals. A recovered finding can appear in the typed export, but `verified` still rejects it as training data.

@@ -105,3 +105,30 @@ test "article keeps taxonomy and form labels distinct from widgets" {
     let result = article(html)?
     assert result.text == "A small loaf uses two ingredients measured by weight.\n\nFlour and water go into the bowl first."
 }
+
+test "article layout modifiers do not suppress the body" {
+    let html = r#"<div class="above-footer"><div class="no-share entry-content modal-enabled">
+    <div class="read_more"><p>Some newsletters report on the annual festival in the park.</p>
+    <div class="promo-modal"><div class="modal-body"><p>Choose from all twenty offers and get a free bag today.</p></div></div>
+    <div class="sidebar-item"><p>Click to view other events happening next month in the park.</p></div>
+    <p>Music and food are available from half past six.</p><p>© Publisher, 2022</p></div></div></div>"#
+    let story = article(html)?
+    assert story.blocks == 2 && story.text.starts_with("Some newsletters") && story.text.ends_with("six.")
+}
+
+test "reader keeps multi-paragraph fragments but separates forum replies" {
+    let lead = "A new timetable applies to all weekend crossings from the beginning of next month."
+    let tail = "Evening service will continue until the bridge reopens for the first time since winter."
+    let parts = "<main><article class='content-element'><p>$lead</p></article><article class='content-element'><p>$tail</p></article></main>"
+    assert article(parts)?.text == "$lead\n\n$tail"
+    let board = "<article class='message-body'><p>$lead</p></article><article class='message-body'><p>$tail</p></article>"
+    assert article(board)?.text == lead
+    let notices = "<div class='w-message-body'>An alert.</div><div class='w-message-body'>Another alert.</div>"
+    assert article("$notices<article><p>$lead</p></article>")?.text.contains(lead)
+}
+
+test "reader keeps article words about social networks and filters inline controls" {
+    let html = "<article><p>Participants discussed social media in a survey across the region.</p><p>Publicidad</p><p>Their examples included Twitter and Facebook alongside local radio.</p><p>Mehr zum Thema</p></article>"
+    let result = article(html)?
+    assert result.blocks == 2 && result.text.ends_with("radio.")
+}

@@ -1,0 +1,102 @@
+namespace spider
+
+@derive(Eq, Show, Copy)
+pub enum MemoryError { Json, Version, Count, Limit, Duplicate, Schema, Keys, Unverified }
+
+priv const MEMORY_BYTES: u64 = 16777216
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct MemoryFile {
+    version: u64
+    approved: Vec<Snapshot>
+}
+
+priv struct Revision {
+    spec: Contract
+    compiled: CompiledContract
+    rows: Vec<Row>
+    positions: Map<str, u64>
+}
+
+/// A validated set of approved layouts. Reuse it across pages without
+/// reparsing the fixtures. Extraction never changes the approved history.
+pub struct Memory {
+    priv revisions: Vec<Revision>
+}
+
+pub fn memory_contract(memory: Memory) -> Contract {
+    memory.revisions[memory.revisions.len()-1].spec.clone()
+}
+
+// Only the non-key locator may change. Compare the compiled projection too,
+// since CSS and XPath both support embedded attribute projections.
+priv fn compatible_layout(first: Revision, next: Revision) -> bool {
+    let a = first.spec
+    let b = next.spec
+    if a.rows != b.rows || a.key != b.key || a.fields.len() != b.fields.len() { return false }
+    for i in 0..a.fields.len() {
+        let x = a.fields[i]
+        let y = b.fields[i]
+        if x.name != y.name || x.kind != y.kind || x.required != y.required ||
+            x.witness != y.witness || first.compiled.columns[i].attr != next.compiled.columns[i].attr ||
+            (x.name == a.key && x != y) { return false }
+    }
+    true
+}
+
+priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
+    if approved.len() < 2 || approved.len() > 8 { fail .Count }
+    let revisions: Vec<Revision> = []
+    let seen = Set.new<str>()
+    let count = 0u64
+    for snap in approved {
+        if snap.version != 2 { fail .Version }
+        if snap.html.len() > 2097152 || snap.expected.len() > 1000 { fail .Limit }
+        if !seen.insert(snap.html.clone()) { fail .Duplicate }
+        let spec = parse_contract(snap.schema.encode()) ?? fail MemoryError.Schema
+        count += snap.expected.len() * spec.fields.len()
+        if count > 16384 { fail .Limit }
+        if !verified(snap.expected.view_of()) || (spec.key.is_empty() && snap.expected.len() != 1) {
+            fail .Unverified
+        }
+        // A status string alone is not evidence. Reproduce every check,
+        // including fingerprints, against the embedded HTML from scratch.
+        let rows = extract(snap.html, spec, []) ?? fail MemoryError.Unverified
+        if rows != snap.expected { fail .Unverified }
+        let revision = Revision {
+            compiled: compile_contract(spec) ?? fail MemoryError.Schema,
+            positions: row_positions(rows.view_of()), spec: move spec, rows: move rows,
+        }
+        if !revisions.is_empty() {
+            if !compatible_layout(revisions[0], revision) { fail .Schema }
+            if !same_keys(revisions[0].rows.view_of(), revision.rows.view_of()) { fail .Keys }
+        }
+        revisions.push(move revision)
+    }
+    Memory { revisions: move revisions }
+}
+
+/// Encode explicitly approved recordings, oldest first. The result contains
+/// the complete fixtures and may contain private page data.
+pub fn learn_memory(approved: [Snapshot]) -> str fails { MemoryError } {
+    let _ = prepare_memory(approved)?
+    let out = "{\"version\":1,\"approved\":["
+    for i in 0..approved.len() {
+        if i > 0 { out.push(",") }
+        out.push(std.json.encode(approved[i]))
+        if out.len() > MEMORY_BYTES - 3 { fail .Limit }
+    }
+    out.push("]}\n")
+    move out
+}
+
+/// Validate before fetching the current page. No path or URL from this file
+/// is opened. Duplicate keys are rejected even inside an embedded schema.
+pub fn read_memory(text: str) -> Memory fails { MemoryError } {
+    if text.len() > MEMORY_BYTES { fail .Limit }
+    let _ = json_input(text) ?? fail MemoryError.Json
+    let file = std.json.decode<MemoryFile>(text) ?? fail MemoryError.Json
+    if file.version != 1 { fail .Version }
+    prepare_memory(file.approved.view_of())?
+}

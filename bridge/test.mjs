@@ -12,7 +12,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const token = randomBytes(32).toString("hex");
-const identity = { name: "spider-test", version: "0.5.0" };
+const identity = { name: "spider-test", version: "0.6.0" };
 const scratch = await mkdtemp(join(tmpdir(), "spider-bridge-test-"));
 const script = new URL("./server.mjs", import.meta.url).pathname;
 const plan = join(scratch, "plan.json");

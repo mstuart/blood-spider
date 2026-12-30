@@ -24,6 +24,7 @@ __pycache__/
 /benchmarks/.venv/
 /benchmarks/local-*.json
 /inventory.html
+/observations.html
 /inventory.png
 /products.jsonl
 /bridge/node_modules/

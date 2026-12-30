@@ -36,6 +36,19 @@ test("the offline report separates first, revised, and archived results on a pho
     benchmark("articles/reviewed-throughput"),
   ]);
   await page.setContent(html);
+  const paired = await benchmark("quality/results");
+  const fresh = await benchmark("readability/results");
+  await expect(page.locator("#paired tbody").first().locator("td")).toHaveText(
+    [
+      fresh.readers.spider.scores,
+      fresh.readers.trafilatura.scores,
+      ...[paired.snippets, paired.articles].flatMap(({ live }) => [
+        live.article.scores.all,
+        live.trafilatura_live.scores.all,
+      ]),
+    ].map((s) => s.f1.toFixed(4))
+  );
+  await page.locator("#paired summary").click();
   const scores = page.getByRole("table", { name: "Article extraction F1" });
   const f1 = ({ scores: runs }) =>
     [runs.test, runs.dev, runs.all].map((run) => run.f1.toFixed(3));

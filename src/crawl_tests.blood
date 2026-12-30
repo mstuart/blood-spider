@@ -26,13 +26,13 @@ test "base, rel and robots filter document links before enqueue" {
     let queue: Vec<Visit> = []
     let index = Index {}
     let policy = policy_for("User-Agent: *\nDisallow: /private")?
-    discover(page, "https://example.test", policy, "", mut queue, mut index)?
+    discover_links(page, "https://example.test", policy, "", false, mut queue, mut index)?
     assert queue.len() == 2
     assert queue[0].url == "https://example.test/list/item?q=1&k=2"
     assert queue[1].url == "https://example.test/next"
     assert queue[1].depth == 1
     page.html = r#"<meta name="robots" content="index,nofollow"><a href="/hidden">x</a>"#
-    discover(page, "https://example.test", policy, "", mut queue, mut index)?
+    discover_links(page, "https://example.test", policy, "", false, mut queue, mut index)?
     assert queue.len() == 2
 }
 
@@ -80,6 +80,6 @@ test "link discovery can be restricted to pagination controls" {
     let page = Page { url: "https://example.test/", html: "<a href=/skip>item</a><a rel=next href=/page2>more</a>" }
     let queue: Vec<Visit> = []
     let index = Index {}
-    discover(page, "https://example.test", Policy {}, "a[rel=next]", mut queue, mut index)?
+    discover_links(page, "https://example.test", Policy {}, "a[rel=next]", false, mut queue, mut index)?
     assert queue.len() == 1 && queue[0].url == "https://example.test/page2"
 }

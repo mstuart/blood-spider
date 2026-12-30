@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.5.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.6.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -8,6 +8,9 @@ Blood Spider 0.5.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 
 | Command                                  | Result                                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `discover INPUT`                         | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                       |
+| `learn SNAPSHOT SNAPSHOT ... --approve`  | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                            |
+| `extract INPUT --memory FILE`            | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                            |
 | `article INPUT [--text]`                 | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                         |
 | `jsonld INPUT [--type NAME]`             | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                       |
 | `inspect FILE --output REPORT.html`      | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                           |
@@ -108,25 +111,27 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.5.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.6.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
-| Flag                | Default | Behavior                                                                                  |
-| ------------------- | ------- | ----------------------------------------------------------------------------------------- |
-| `--timeout-ms N`    | 15000   | 1–120000 per request and per renderer invocation                                          |
-| `--retries N`       | 2       | 0–5 retries for transient transport failures and HTTP 408, 429, 500, 502, 503 and 504     |
-| `--delay-ms N`      | 250     | 0–60000 between request batches                                                           |
-| `--https-pool FILE` | Off     | Trusted worker executable for HTTPS without a cookie jar                                  |
-| `--cookies FILE`    | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                     |
-| `--renderer FILE`   | Off     | Run a trusted Node.js adapter after fetching or reading HTML                              |
-| `--depth N`         | 2       | Crawl only. 0–32, with the seed at depth zero                                             |
-| `--jobs N`          | 2       | Crawl only. 1–16 simultaneous requests on the same origin                                 |
-| `--limit N`         | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                      |
-| `--state FILE`      | Off     | Crawl only. Save a checkpoint after each completed batch                                  |
-| `--follow CSS`      | Links   | Select which elements with an `href` to follow. Use the same selector on resume           |
-| `--auto-throttle`   | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums |
-| `--articles`        | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.              |
-| `--stream`          | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`     |
-| `--resume`          | Off     | Crawl only. Continue the specified state file                                             |
+| Flag                | Default | Behavior                                                                                                                               |
+| ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `--timeout-ms N`    | 15000   | 1–120000 per request and per renderer invocation                                                                                       |
+| `--retries N`       | 2       | 0–5 retries for transient transport failures and HTTP 408, 429, 500, 502, 503 and 504                                                  |
+| `--delay-ms N`      | 250     | 0–60000 between request batches                                                                                                        |
+| `--https-pool FILE` | Off     | Trusted worker executable for HTTPS without a cookie jar                                                                               |
+| `--cookies FILE`    | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                                                                  |
+| `--renderer FILE`   | Off     | Run a trusted Node.js adapter after fetching or reading HTML                                                                           |
+| `--depth N`         | 2       | Crawl only. 0–32, with the seed at depth zero                                                                                          |
+| `--jobs N`          | 2       | Crawl only. 1–16 simultaneous requests on the same origin                                                                              |
+| `--limit N`         | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                                                                   |
+| `--state FILE`      | Off     | Crawl only. Save a checkpoint after each completed batch                                                                               |
+| `--paginate`        | Off     | Follow a single [next page](../discover.md#inspect-pagination-and-crawl-pages) per page. Omit `--follow` and keep this flag on resume. |
+| `--discover`        | Off     | Crawl only. Emit a discovery report for each page in JSON or JSONL. Omit selectors and `--articles`.                                   |
+| `--follow CSS`      | Links   | Select which elements with an `href` to follow. Use the same selector on resume                                                        |
+| `--auto-throttle`   | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums                                              |
+| `--articles`        | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.                                                           |
+| `--stream`          | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`                                                  |
+| `--resume`          | Off     | Crawl only. Continue the specified state file                                                                                          |
 
 Robots rules support groups, wildcards, end anchors, longest matches and `Crawl-delay`. A robots 404 or 410 allows access. A denial or unavailable policy stops the run. Retries use exponential backoff starting at 500 ms and honor `Retry-After` seconds or an HTTP date. A requested wait over 60 seconds stops the run. Non-retryable client errors, unsupported content and disallowed redirects on child pages can yield fewer pages than the attempt limit.
 
@@ -155,29 +160,32 @@ test "read a heading" {
 }
 ```
 
-| Function                                               | Use                                                                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| `article(html)`                                        | [Read an article](../articles.md). Check for an empty `text` field.                                  |
-| `jsonld(html, type_name)`                              | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects.       |
-| `run_spider(url, options, mut handler)`                | Use [lifecycle callbacks](../../examples/hooks/README.md) for page editing and early stopping        |
-| `catalog(url)`                                         | Return a JSON array of public storefront variants                                                    |
-| `Document.parse(html)`                                 | Parse once for repeated `css`, `xpath` and `query` calls                                             |
-| `query_json(html, plan)`                               | Execute a query plan and return a JSON count and values                                              |
-| `markdown(html)`                                       | Convert an HTML document to Markdown                                                                 |
-| `seed_urls(input, kind)`                               | Read a list of starting URLs from saved content                                                      |
-| `open_session(url, options)` and `session.next_page()` | Pull pages with an optional HTTPS worker. Always `defer spider.CrawlSession.close(move session)`     |
-| `open_crawl(url, options)` and `next_page(mut stream)` | Pull pages in discovery order without an HTTPS worker                                                |
-| `request_from_file(path)`                              | Execute a trusted HTTP request plan and return response JSON                                         |
-| `parse_contract(text)`                                 | Validate schema JSON and return a `Contract`                                                         |
-| `validate_contract(contract)`                          | Check a programmatically constructed schema                                                          |
-| `select_values(html, field)`                           | Return direct matches in document order                                                              |
-| `extract(html, contract, baseline)`                    | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison  |
-| `recover(html, contract, baseline, minimum)`           | Apply [automatic recovery](guide.md#accept-a-replacement-automatically) to a verified baseline.      |
-| `xpath_json(input, expression, xml)`                   | Evaluate XPath 1.0 with Python 3 and lxml. Requires `std.sys.Process`.                               |
-| `verified(rows)`                                       | Require a nonempty result and only `ok` or `absent` fields                                           |
-| `export_rows(source, rows, contract, format)`          | Format records as `.Json`, `.Jsonl`, `.Csv`, `.Xml` or `.Markdown`                                   |
-| `record(html, schema)` and `read_snapshot(text)`       | Write a version 2 fixture or read a [version 1 or 2 snapshot](../adaptive.md#use-existing-snapshots) |
-| `compare(before, after)`                               | Return field and membership changes, matched by key                                                  |
-| `fetch(url, options)` and `crawl(url, options)`        | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                              |
+| Function                                                           | Use                                                                                                  |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `discover(html)`                                                   | [Inspect records and evidence](../discover.md) without a schema.                                     |
+| `learn_memory(approved)`, `read_memory(text)`                      | Build and validate [layout memory](../memory.md#use-the-blood-api).                                  |
+| `memory_contract(memory)`, `extract_memory(html, memory, minimum)` | Get the current contract and extract rows. Use `0` for strict checks.                                |
+| `article(html)`                                                    | [Read an article](../articles.md). Check for an empty `text` field.                                  |
+| `jsonld(html, type_name)`                                          | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects.       |
+| `run_spider(url, options, mut handler)`                            | Use [lifecycle callbacks](../../examples/hooks/README.md) for page editing and early stopping        |
+| `catalog(url)`                                                     | Return a JSON array of public storefront variants                                                    |
+| `Document.parse(html)`                                             | Parse once for repeated `css`, `xpath` and `query` calls                                             |
+| `query_json(html, plan)`                                           | Execute a query plan and return a JSON count and values                                              |
+| `markdown(html)`                                                   | Convert an HTML document to Markdown                                                                 |
+| `seed_urls(input, kind)`                                           | Read a list of starting URLs from saved content                                                      |
+| `open_session(url, options)` and `session.next_page()`             | Pull pages with an optional HTTPS worker. Always `defer spider.CrawlSession.close(move session)`     |
+| `open_crawl(url, options)` and `next_page(mut stream)`             | Pull pages in discovery order without an HTTPS worker                                                |
+| `request_from_file(path)`                                          | Execute a trusted HTTP request plan and return response JSON                                         |
+| `parse_contract(text)`                                             | Validate schema JSON and return a `Contract`                                                         |
+| `validate_contract(contract)`                                      | Check a programmatically constructed schema                                                          |
+| `select_values(html, field)`                                       | Return direct matches in document order                                                              |
+| `extract(html, contract, baseline)`                                | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison  |
+| `recover(html, contract, baseline, minimum)`                       | Apply [automatic recovery](guide.md#accept-a-replacement-automatically) to a verified baseline.      |
+| `xpath_json(input, expression, xml)`                               | Evaluate XPath 1.0 with Python 3 and lxml. Requires `std.sys.Process`.                               |
+| `verified(rows)`                                                   | Require a nonempty result and only `ok` or `absent` fields                                           |
+| `export_rows(source, rows, contract, format)`                      | Format records as `.Json`, `.Jsonl`, `.Csv`, `.Xml` or `.Markdown`                                   |
+| `record(html, schema)` and `read_snapshot(text)`                   | Write a version 2 fixture or read a [version 1 or 2 snapshot](../adaptive.md#use-existing-snapshots) |
+| `compare(before, after)`                                           | Return field and membership changes, matched by key                                                  |
+| `fetch(url, options)` and `crawl(url, options)`                    | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                              |
 
 `fetch` and `crawl` need `std.sys.Process`, `std.sys.Clock`, `std.sys.Fs` and `http.Client`. Provide `spider.Network` and `http.Client.Reactor(spider.pool_config())` around the entire crawl as in the [hooks example](../../examples/hooks/src/main.blood). See [CrawlOptions](../../src/netmodel.blood) and [extraction types](../../src/model.blood) for the exact declarations.

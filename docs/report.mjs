@@ -1,5 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
+import { qualityOverview } from "./quality.mjs";
+
 const read = (file) => readFile(file, "utf8");
 const time = /^\d{2}:\d{2}$/u;
 
@@ -98,7 +100,7 @@ function articles({ live, archived, revision, bootstrap }, link, esc) {
       )
     )
     .join("");
-  return `<h1>How much of an article does Spider keep?</h1>
+  return `<h2>Earlier results for Spider 0.5</h2>
 <p>On the first run over 116 held-out pages, Spider 0.5 scored <strong>${test.f1.toFixed(3)} F1</strong> and Trafilatura scored <strong>${trafilatura.scores.test.f1.toFixed(3)}</strong>. Spider matched the reference word for word on ${Math.round(test.accuracy * 116)} pages and Trafilatura on ${Math.round(trafilatura.scores.test.accuracy * 116)}. This comparison ignores punctuation and spacing.</p>
 <dl>
 <div><dt>Precision</dt><dd>${(test.precision * 100).toFixed(1)}%</dd></div>
@@ -294,9 +296,11 @@ export async function writeReport(repo, report, esc) {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Blood Spider 0.5 · Accuracy and speed</title>
+<title>Blood Spider 0.6 · Accuracy and speed</title>
 <style>${style}</style></head>
-<body><article><header><span>Blood Spider</span><span>v0.5.0</span></header>
+<body><article><header><span>Blood Spider</span><span>v0.6.0</span></header>
+<h1>How much of an article does Spider keep?</h1>
+${await qualityOverview(repo)}
 ${articles(quality, link, esc)}
 ${review(quality, revised, link)}
 ${snippets(passages)}
@@ -321,7 +325,7 @@ ${schedules(events, esc)}
 <section><h2>1,000 titles in 0.4</h2><p>Warm median time in milliseconds to parse the same saved HTML and extract all 1,000 titles. Shorter bars mean less time.</p>
 ${timings(report, esc)}
 <p class="small">One shared Linux host, local fixtures and no browser rendering. These tests do not predict accuracy or speed on a different site.</p></section>
-<footer><a href="${repo}/releases/tag/v0.5.0">Download v0.5.0</a><a href="${link}">Reproduce the tests</a></footer>
+<footer><a href="${repo}/releases/tag/v0.6.0">Download v0.6.0</a><a href="${repo}/tree/v0.6.0/benchmarks">Reproduce the tests</a></footer>
 </article></body></html>`;
   await writeFile("dist/report.html", html);
 }

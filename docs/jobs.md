@@ -2,6 +2,8 @@
 
 Use `spider run PLAN.json` to crawl several starting URLs, apply an extraction schema to each page and stream verified records as JSON Lines. The runner checks the entire plan before the first network request. Use trusted plans for sites you can access. A plan can reach local services and update cookie files.
 
+For a single chain of catalog pages, use [`crawl --paginate`](discover.md#inspect-pagination-and-crawl-pages). It can follow the next link without a job plan.
+
 ## Try it locally
 
 Serve the included pages from the repository root.

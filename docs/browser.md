@@ -78,7 +78,7 @@ Target one element for each control action. Use a separate `wait` for asynchrono
 
 ### Wait for an update
 
-A `wait` checks the first CSS match. Choose one condition per wait.
+By default, `wait` checks the first CSS match. Choose one condition per wait.
 
 - `{"wait":"h1"}` waits for visibility. Set `state` to `visible`, `attached`, `hidden`, `detached`, `enabled`, `disabled`, `checked`, or `unchecked`. A missing element satisfies `hidden` and `detached`.
 - `{"wait":"h1","text":"In stock"}` waits for a case-sensitive substring of the element's DOM text content. Use 1 to 1,024 characters.
@@ -86,11 +86,102 @@ A `wait` checks the first CSS match. Choose one condition per wait.
 
 Text and attribute checks include hidden elements. Add `timeoutMs` from 1 to 30,000 to bound a wait. The plan or session deadline still applies. A timeout fails the plan or closes the live session.
 
+To wait for a list, use `{"wait":"#results li","minCount":3,"stableMs":200,"timeoutMs":5000}`. Spider waits for at least 3 matches and checks that their text content, in order, stays the same across samples for 200 ms. Changes outside the selection don't restart the clock. This can catch a list that replaces its rows without changing its length.
+
+Use `minCount` (1 to 1,000), `stableMs` (1 to 5,000 ms), or both. A count alone returns as soon as enough elements match. A stability check alone requires at least one match. These list checks include hidden elements and replace the single-element conditions above. Set `timeoutMs` longer than `stableMs`. Spider samples roughly every 50 ms and can miss brief changes. For pages with an explicit completion marker, prefer a wait on that marker.
+
 ### Read selected values
 
 Each `extract` action appends an object to `extractions` in action order. Each object includes the URL at extraction time, an array of `values`, and a `truncated` flag. Use `{"extract":"li"}` for DOM text content, including hidden descendants, or `{"extract":"a","attr":"href"}` for literal attribute values. Missing attributes return `null`. An empty selection returns `[]`. Wait for the list to settle first because Spider reads matches in order and the page can change between reads.
 
 Set `limit` from 1 to 100 (default 100). If more elements match, `truncated` is true. Each extraction allows up to 256 KiB of JSON-encoded values. Set `"includeHtml":false` on the page to skip the full DOM. Omit `htmlPath` in that case. Screenshot and network settings still apply.
+
+## Collect a changing list
+
+Use `collect` when a page loads more items in place. Spider keeps distinct values across updates, even when the page discards earlier rows. Choose a control that only loads more results. Spider can click it repeatedly.
+
+With the [local server](#try-it-locally) running, run the [field notes plan](../examples/browser-collection.json) from the repository root. Use a fresh output path if `observations.html` already exists.
+
+```sh
+./spider browser examples/browser-collection.json
+./spider discover observations.html
+./spider article observations.html --text
+```
+
+The plan waits for 2 links, then clicks **Load more sightings** twice. Its `pages[0].collections[0]` contains the following result.
+
+```json
+{
+  "url": "http://127.0.0.1:8765/browser-collection.html",
+  "values": ["/birds/swallow", "/birds/heron", "/birds/osprey", "/birds/egret"],
+  "rounds": 2,
+  "stopReason": "control-missing"
+}
+```
+
+The page lists the heron twice. The collection reports it once. The plan uses [`"includeShadow":"flatten"`](#read-open-shadow-roots) to save the story and sightings from two web components as ordinary HTML. The saved file contains the final DOM, including duplicates.
+
+Expect `discover` to find 5 listings and [`article`](articles.md) to print 2 paragraphs, ending with the sighting of an egret. Both commands read the file locally. If the page recycles rows, use `values` to recover items that have left the DOM.
+
+### Choose how to load more
+
+Supply exactly one of `loadMore` or `scroll` in each action.
+
+```json
+{
+  "collect": "#sightings a",
+  "attr": "href",
+  "loadMore": "#more",
+  "maxRounds": 4
+}
+```
+
+Use `loadMore` for a CSS selector matching one control. For a feed that loads at the bottom of the document, use `scroll` instead.
+
+```json
+{
+  "collect": ".entry",
+  "scroll": true,
+  "limit": 50,
+  "stableMs": 250,
+  "timeoutMs": 2000
+}
+```
+
+Spider samples all matches together before the first click or scroll and after each one. It compares ordered DOM text content, including hidden descendants, or literal attribute values when you specify `attr`. It skips missing attributes and keeps the first occurrence of each exact string, including empty strings. Use a stable identifier such as `data-id` to distinguish items that share a label.
+
+| Option      | Default | Effect                                                                                               |
+| ----------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `limit`     | 100     | Set the maximum number of distinct values, from 1 to 100.                                            |
+| `maxRounds` | 5       | Allow 1 to 20 clicks or scrolls after the initial sample.                                            |
+| `stableMs`  | 200     | Require the selected values to stay unchanged for 1 to 5,000 ms.                                     |
+| `timeoutMs` | 3,000   | Allow up to 30,000 ms per sampling window. Set it longer than `stableMs`. It also bounds each click. |
+
+Spider gives each update the full sampling window to produce a new value. It also waits for a missing, hidden, or disabled control to become available again within that window. The plan or session deadline still applies across all rounds.
+
+Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if the page navigates during collection, multiple controls match, the selected values never settle, or a sample exceeds either limit.
+
+### Check why collection stopped
+
+Each `collect` appends one entry to `collections` in action order. `rounds` counts clicks or scrolls, including the last one if it returned nothing new.
+
+| `stopReason`                                            | What to check                                                                                                      |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `control-missing`, `control-hidden`, `control-disabled` | The control disappeared, became hidden, or was disabled. Check its selector and whether the app was still loading. |
+| `empty`                                                 | The initial window yielded no values. Check the selector, attribute, and blocked requests.                         |
+| `no-new-values`                                         | A full window passed without a new stable value. Check for duplicates or increase `timeoutMs` for slow requests.   |
+| `limit`, `max-rounds`                                   | The value or interaction budget ran out. More items may remain.                                                    |
+
+A stop reason doesn't establish that the list is complete. Scrolling moves directly to the document bottom and can skip rows in virtualized lists. Use a more specific selector if a loading placeholder appears in `values`.
+
+### Read open shadow roots
+
+CSS selectors in plans and sessions can reach elements inside open shadow roots. For example, use `{"extract":"product-card .price"}` to read prices inside those components. By default, the HTML capture omits shadow roots. To include them, leave HTML capture enabled and set `includeShadow` on the page or session `capture` command.
+
+- Use `"includeShadow":"flatten"` for native extraction. Spider keeps each host element and replaces its children with the open shadow tree. It fills slots with their assigned nodes or fallback content, including nested slots. Unassigned children drop out. Flattening stops with an error above 100,000 visited nodes or 128 levels of nesting.
+- Use `"includeShadow":true` to preserve component boundaries in declarative `<template shadowrootmode="open">` elements. This requires Chromium with `Element.getHTML()` support. Native readers can skip template contents.
+
+Closed roots remain inaccessible. Flattening copies markup, including hidden content and existing form attributes. It doesn't copy typed values into attributes, but the application may already have written them to the page. Treat captures as private, untrusted HTML.
 
 ## Read the results
 
@@ -119,17 +210,18 @@ Enter one JSON object per line. Wait for each reply before sending the next comm
 
 The first reply includes a random `session` ID, the current URL, HTTP status, and counts of blocked requests and script errors. The CLI automatically uses that session for later commands. The third reply contains `<h1>In stock</h1>` in `html`. The last reports `{"closed":true,"saved":false}`. Press Ctrl+D to end the CLI on Linux.
 
-| Operation                                            | Arguments and effect                                                                                                                          |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open`                                               | Start an isolated browser with an absolute `url` on the configured origin.                                                                    |
-| `navigate`, `reload`                                 | Supply a new same-origin `url` for `navigate`. Use `reload` with no arguments to refresh the current page. Both keep the tab.                 |
-| `wait`                                               | Pass a CSS `selector` and an optional [wait condition](#wait-for-an-update) and `timeoutMs`.                                                  |
-| `fill`, `click`, `hover`, `select`, `check`, `press` | Pass a CSS `selector` and the same arguments as the [control actions](#interact-with-controls). Use `fill` for the plan's `type` action.      |
-| `scroll`                                             | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                                 |
-| `extract`                                            | Pass a CSS `selector` and optional `attr` and `limit`. Returns [selected values](#read-selected-values) in `values` and the `truncated` flag. |
-| `capture`                                            | Return the current DOM and cumulative `network` history. Set `"screenshot":true` to include a base64 viewport PNG in `png`.                   |
-| `status`                                             | Check the remaining command count in `remaining` and the time left in `expiresInMs`. This command counts toward the limit.                    |
-| `close`                                              | End the session and save state if you configured `--state-out`. Pass `"save":false` to discard unsaved changes.                               |
+| Operation                                            | Arguments and effect                                                                                                                                                              |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`                                               | Start an isolated browser with an absolute `url` on the configured origin.                                                                                                        |
+| `navigate`, `reload`                                 | Supply a new same-origin `url` for `navigate`. Use `reload` with no arguments to refresh the current page. Both keep the tab.                                                     |
+| `wait`                                               | Pass a CSS `selector` and an optional [wait condition](#wait-for-an-update) and `timeoutMs`.                                                                                      |
+| `fill`, `click`, `hover`, `select`, `check`, `press` | Pass a CSS `selector` and the same arguments as the [control actions](#interact-with-controls). Use `fill` for the plan's `type` action.                                          |
+| `scroll`                                             | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                                                                     |
+| `extract`                                            | Pass a CSS `selector` and optional `attr` and `limit`. Returns [selected values](#read-selected-values) in `values` and the `truncated` flag.                                     |
+| `collect`                                            | Pass a CSS `selector` and [collection options](#choose-how-to-load-more). Returns `values`, `rounds`, and `stopReason` in the reply.                                              |
+| `capture`                                            | Return the current DOM and cumulative `network` history. Use [`includeShadow`](#read-open-shadow-roots) for open roots or `"screenshot":true` for a base64 viewport PNG in `png`. |
+| `status`                                             | Check the remaining command count in `remaining` and the time left in `expiresInMs`. This command counts toward the limit.                                                        |
+| `close`                                              | End the session and save state if you configured `--state-out`. Pass `"save":false` to discard unsaved changes.                                                                   |
 
 To read the heading twice in the same tab, start a session and send these commands. The two `extract` replies should each contain `"values":["In stock"]`.
 
@@ -164,4 +256,4 @@ Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, incl
 
 Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, frames, POST, or third-party assets may render incompletely.
 
-Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check real redirects, scripts, API calls, sessions, output files and blocked requests against two loopback servers.
+Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. The binary test also runs `discover` and `article` on the saved field notes.

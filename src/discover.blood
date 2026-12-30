@@ -1,0 +1,222 @@
+namespace spider
+
+/// The rule and source location for a single reported field.
+@derive(std.Json)
+pub struct DiscoveryEvidence {
+    pub field: str
+    pub via: str
+    pub location: str
+}
+
+@derive(std.Json)
+pub struct DiscoveredColumn {
+    pub label: str
+    pub text: str
+    pub location: str
+}
+
+@derive(std.Json)
+pub struct DiscoveredItem {
+    pub kind: str
+    pub name: str = ""
+    pub url: str = ""
+    pub image: str = ""
+    pub price: str = ""
+    pub currency: str = ""
+    pub sku: str = ""
+    pub description: str = ""
+    pub source: str
+    pub location: str
+    pub evidence: Vec<DiscoveryEvidence> = []
+    pub columns: Vec<DiscoveredColumn> = []
+}
+
+@derive(std.Json)
+pub struct DiscoveredLink {
+    pub rel: str
+    pub url: str
+    pub source: str
+    pub location: str
+}
+
+@derive(std.Json)
+pub struct Discovery {
+    pub items: Vec<DiscoveredItem> = []
+    pub pagination: Vec<DiscoveredLink> = []
+    pub issues: Vec<JsonLdIssue> = []
+}
+
+priv struct DiscoveryScan {
+    report: Discovery = Discovery {}
+    links: Set<str> = Set.new()
+    bytes: u64 = 0
+}
+
+priv struct DiscoveryValue {
+    field: str
+    value: str
+    via: str
+    location: str
+    rank: u64
+}
+
+priv struct DiscoveryRow {
+    tag: str = ""
+    kind: str = ""
+    location: str = ""
+    text: str = ""
+    long: bool = false
+    columns: Vec<DiscoveredColumn> = []
+    fields: Vec<DiscoveryValue> = []
+}
+
+// Keep relative references as written. Validate their syntax without
+// treating a publisher-controlled base URL as permission to fetch.
+priv fn discovery_url(value: str) -> bool {
+    if !acceptable_url(value) || value.starts_with("#") { return false }
+    if value.starts_with("//") { return field_url("https:$value") }
+    if value.starts_with("/") { return field_url(value) }
+    for i in 0..value.len() {
+        let c = value.byte(i)
+        if c == ':' { return field_url(value) }
+        if c == '/' || c == '?' || c == '#' { break }
+    }
+    field_url("/$value")
+}
+
+// Preserve the exact spelling and separators. An unlabelled number needs
+// an explicit currency marker to distinguish it from a rating or count.
+priv fn discovery_price(raw: str, marked: bool) -> bool {
+    if raw.is_empty() || raw.len() > 64 { return false }
+    let amount = raw.clone()
+    let marker = for unit in ["$", "€", "£", "¥", "₹", "USD", "EUR", "GBP", "CAD", "AUD", "JPY", "INR"] {
+        if raw.starts_with(unit) {
+            amount = raw[unit.len()..raw.len()].trim()
+            break true
+        }
+        if raw.ends_with(unit) {
+            amount = raw[0..raw.len()-unit.len()].trim()
+            break true
+        }
+    } else { false }
+    if (!marked && !marker) || amount.is_empty() { return false }
+    let digits = 0u64
+    let first = 0u64
+    let separators = 0u64
+    let group = 0u8
+    let last = 0u8
+    for i in 0..amount.len() {
+        let c = amount.byte(i)
+        if c >= '0' && c <= '9' { digits += 1; continue }
+        if (c != '.' && c != ',' && c != ' ') || digits == 0 { return false }
+        if group == 0 {
+            first = digits
+            group = c
+        } else if first > 3 || digits != 3 || group != last || c == ' ' && group != ' ' { return false }
+        separators += 1
+        last = c
+        digits = 0
+    }
+    if digits == 0 || last != 0 && digits > 4 { return false }
+    if last == ' ' && (first > 3 || digits != 3) { return false }
+    if separators > 1 && last == group && digits != 3 { return false }
+    true
+}
+
+priv fn discovery_kind(token: str) -> str {
+    for kind in ["Product", "Article", "NewsArticle", "BlogPosting", "Event", "JobPosting",
+        "Recipe", "Book", "Course", "Movie", "SoftwareApplication", "Restaurant", "LocalBusiness"] {
+        if ld_type_name(token, kind) { return kind.clone() }
+    }
+    ""
+}
+
+priv fn discovery_valid(field: str, value: str) -> bool {
+    if value.is_empty() || value.len() > 4096 || value.contains("\0") { return false }
+    if field == "url" || field == "image" { return discovery_url(value) }
+    if field == "price" { return discovery_price(value, true) }
+    if field == "sku" { return value.len() <= 256 }
+    if field == "name" { return value.len() <= 512 }
+    if field == "currency" {
+        if value.len() != 3 { return false }
+        for i in 0..3 { if !std.text.is_ascii_alpha(value.byte(i)) { return false } }
+    }
+    true
+}
+
+// Equal-strength conflicting evidence stays unresolved. A stronger signal
+// can still disambiguate the field as the containing record is assembled.
+priv fn discovery_add(mut row: DiscoveryRow, field: str, value: str, rank: u64, via: str, location: str) {
+    if via != "ambiguous" && !discovery_valid(field, value) { return }
+    for i in 0..row.fields.len() {
+        if row.fields[i].field != field { continue }
+        if row.fields[i].rank > rank { return }
+        if row.fields[i].rank == rank {
+            if row.fields[i].value != value {
+                row.fields[i].value = ""
+                row.fields[i].via = "ambiguous"
+            }
+            return
+        }
+        row.fields[i] = DiscoveryValue { field: field.clone(), value: value.clone(),
+            via: via.clone(), location: location.clone(), rank }
+        return
+    }
+    row.fields.push(DiscoveryValue { field: field.clone(), value: value.clone(),
+        via: via.clone(), location: location.clone(), rank })
+}
+
+priv fn discovery_rank(row: DiscoveryRow, field: str) -> u64 {
+    for entry in row.fields {
+        if entry.field == field && !entry.value.is_empty() { return entry.rank }
+    }
+    0
+}
+
+priv fn discovery_emit(row: DiscoveryRow, source: str, kind: str, mut scan: DiscoveryScan)
+    fails { ExtractError } {
+    if discovery_rank(row, "name") == 0 { return }
+    if scan.report.items.len() >= 10000 { fail .Limit }
+    let item = DiscoveredItem { kind: kind.clone(), location: row.location.clone(), source: source.clone() }
+    scan.bytes += row.location.len()
+    for cell in row.columns {
+        scan.bytes += cell.label.len() + cell.text.len() + cell.location.len()
+        item.columns.push(cell.clone())
+    }
+    for v in row.fields {
+        scan.bytes += v.location.len() + v.value.len() + v.via.len()
+        if scan.bytes > 4194304 { fail .Limit }
+        item.evidence.push(DiscoveryEvidence { field: v.field.clone(), via: v.via.clone(), location: v.location.clone() })
+        match v.field {
+            "name" => item.name = v.value.clone(),
+            "url" => item.url = v.value.clone(),
+            "price" => item.price = v.value.clone(),
+            "image" => item.image = v.value.clone(),
+            "sku" => item.sku = v.value.clone(),
+            "description" => item.description = v.value.clone(),
+            "currency" => item.currency = v.value.clone(),
+            _ => (),
+        }
+    }
+    scan.report.items.push(move item)
+}
+
+/// Find structured records and pagination hints without fetching any links.
+pub fn discover(html: str) -> Discovery fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = DiscoveryScan {}
+    discover_scripts(page, mut scan)?
+    let labels = index_labels(page)
+    let graph = DiscoveryRow { location: "head" }
+    let _ = discovery_dom(page, page.root(), "", 0, false, labels, mut graph, mut scan)?
+    if !graph.kind.is_empty() { discovery_emit(graph, "opengraph", graph.kind, mut scan)? }
+    move scan.report
+}
+
+priv fn discover_cli(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let page = one_page(cfg)?
+    let report = try { discover(page.html)? } catch { e => fail problem("discovery failed ($e)") }
+    let code: u8 = if report.items.is_empty() || !report.issues.is_empty() { 1 } else { 0 }
+    write_result(cfg.output, "${std.json.encode(report)}\n", code)?
+}

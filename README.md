@@ -8,16 +8,21 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 ## Choose a reader
 
-Run these examples from a source checkout after [building the CLI](#build-and-run). Both commands read local files.
+Run these examples from a source checkout after [building the CLI](#build-and-run). These commands read local files.
 
 ```sh
+./spider discover examples/discover.html
 ./spider article examples/article.html --text
 ./spider jsonld examples/jsonld.html --type Offer
 ```
 
+[Discovery](docs/discover.md) finds Field Notes at 29.00 USD and Pocket Map at $12.50. The second item has no currency code. Inspect the price evidence to see which element supplied each value. To collect one report per page on a site you can crawl, run `spider crawl URL --discover --paginate --stream`.
+
 The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
 
 The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offers` in script 1. Keep the pointer and inspect `issues` before trusting a price. If a site omits structured data or you need to detect a redesign, use a field schema.
+
+If the page needs JavaScript, [wait for a stable list and collect rows](docs/browser.md) while a button or scroll action reveals more. The [example plan](examples/browser-collection.json) runs against a local fixture.
 
 ## When the selector still matches
 
@@ -82,6 +87,8 @@ quit
 The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a count and a list of values. See [query plans](docs/query.md) to search by text or regex, walk the DOM, find similar elements or remove navigation before extraction.
 
 ## Check a redesign
+
+When a site alternates between layouts, [combine approved snapshots](docs/memory.md). Record each layout separately, replay both, and check each key and price. Run `spider learn first.json second.json --approve --output layouts.json` only after review. Then use `spider extract page.html --memory layouts.json` to inspect suggested repairs.
 
 Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.5 reads version 1 and 2 recordings and rebuilds the evidence from the saved HTML. Older readers may reject the new metadata. Keep the original fixtures during rollout.
 
@@ -164,6 +171,18 @@ blood test --engine native --frozen
 
 ### Article text
 
+We froze Spider 0.6 before evaluating 134 new fixtures. Spider scored **0.9733 precision** and **0.9076 recall**. Trafilatura returned text on all 134 pages, with **0.9448 precision** and **0.9213 recall**. Spider abstained four times. The difference in F1 on this set is inconclusive.
+
+| Corpus | Spider 0.6 F1 | Trafilatura 2.4 F1 | 95% interval for the difference |
+| --- | ---: | ---: | ---: |
+| [134 new Readability fixtures](benchmarks/readability/) | 0.9393 | 0.9329 | −0.0150 to +0.0282 |
+| [1,018 multilingual pages](benchmarks/quality/) | 0.9331 | 0.9230 | +0.0011 to +0.0192 |
+| [181 Scrapinghub articles](benchmarks/quality/) | 0.9787 | 0.9597 | +0.0105 to +0.0288 |
+
+The last two sets informed development. On multilingual pages Spider dropped 75 more unwanted snippets than Trafilatura but missed seven more required ones. Five pages yielded no text and one reached a resource limit. On the 181 saved articles [six timed passes](benchmarks/quality/throughput.json) yielded 247 pages/s for Spider and 44 for Trafilatura. Each Spider page started a process. Python reused its interpreter.
+
+### Earlier comparisons for Spider 0.5
+
 On [116 previously unseen articles](benchmarks/articles/), the first reader scored **0.9571 F1** against Trafilatura 2.4.0’s **0.9591**. After we reviewed the errors, Spider reached **0.9765** on those same pages. This led the 37 results we scored, including 34 archived outputs. Only the first measurement was blind. In the final local timing run, Spider processed 313 pages/s and Trafilatura 50. Each Spider invocation started a process. Python reused its interpreter. Neither reader fetched pages.
 
 On [1,018 different pages in 28 languages](benchmarks/snippets/), Spider first scored **0.9006 F1** against Trafilatura’s **0.9230**. We used 388 of those pages to improve the reader. On the remaining 630, Spider improved from **0.9018** to **0.9144** and Trafilatura scored **0.9216**. Spider kept nine fewer unwanted passages but missed 33 more required ones. This test checks specific passages to keep or exclude. The first test compares full word sequences. The scores measure different things. Check a sample from your own sources, especially pages with little continuous prose.
@@ -227,6 +246,12 @@ blood test --engine native --frozen
 python3 scripts/offline.py ./spider
 python3 scripts/article.py ./spider
 python3 scripts/jsonld.py ./spider
+python3 scripts/discover.py ./spider
+python3 scripts/pagination.py ./spider
+python3 scripts/memory.py ./spider
+python3 -I benchmarks/quality/run.py --verify
+python3 -I benchmarks/readability/run.py --verify
+python3 benchmarks/articles/throughput.py --current --verify
 python3 benchmarks/columns.py ./spider --check
 python3 benchmarks/check_extraction.py ./spider
 python3 scripts/interactive.py ./spider

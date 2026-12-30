@@ -23,6 +23,7 @@ priv struct Checkpoint {
     priv renderer: str
     priv cookies: str = ""
     priv follow: str = ""
+    priv paginate: bool = false
     priv cursor: u64 = 0
     priv attempts: u64 = 0
     priv queue: Vec<Visit> = []
@@ -36,7 +37,7 @@ priv struct Index {
 }
 
 priv fn options_valid(opts: CrawlOptions) -> bool {
-    opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
+    (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
         opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
         opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&
         (!opts.resume || !opts.state.is_empty()) && opts.cookies != "-" &&
@@ -54,13 +55,13 @@ priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
         if jar == state { fail .Options }
     }
     if !opts.resume {
-        return Checkpoint { seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(),
+        return Checkpoint { seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(), paginate: opts.paginate,
             queue: [Visit { url: seed.clone(), depth: 0 }] }
     }
     let bytes = std.sys.Fs.read_regular_bounded_nofollow(opts.state, STATE_BYTES) ?? fail CrawlError.State
     let state = std.json.decode_bytes<Checkpoint>(bytes.view_of()) ?? fail CrawlError.State
     if state.version != 1 || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
-        state.cookies != opts.cookies || state.follow != opts.follow ||
+        state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate ||
         state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT || state.queue[0].url != seed ||
         state.queue[0].depth != 0 || state.cursor > state.queue.len() || state.attempts > state.cursor ||
         state.pages.len() > state.attempts || state.attempts > opts.limit { fail .State }

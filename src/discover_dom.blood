@@ -1,0 +1,271 @@
+namespace spider
+
+priv fn discovery_attr(page: bsoup.Soup, node: bsoup.Node, key: str) -> str {
+    let .Some(value) = page.attr(node, key) else { return "" }
+    if value.len() > 4096 { return "" }
+    value.to_owned().trim()
+}
+
+priv fn discovery_graph(page: bsoup.Soup, node: bsoup.Node, path: str, mut graph: DiscoveryRow) {
+    let prop = std.text.ascii_lower_str(signal(page, node, "property", ""))
+    if prop.is_empty() { return }
+    let value = discovery_attr(page, node, "content")
+    if prop == "og:type" {
+        if value.eq_ignore_ascii_case("product") { graph.kind = "Product" }
+        if value.eq_ignore_ascii_case("article") { graph.kind = "Article" }
+        return
+    }
+    let field = match prop {
+        "og:title" => "name",
+        "og:url" => "url",
+        "og:image" => "image",
+        "og:description" => "description",
+        "product:price:amount" => "price",
+        "product:price:currency" => "currency",
+        "product:retailer_item_id" => "sku",
+        _ => return,
+    }
+    discovery_add(mut graph, field, value, 1, prop, path)
+}
+
+priv fn discovery_direction(label: str) -> str {
+    match std.text.ascii_lower_str(label) {
+        "next" | "next page" | "next ›" | "next »" | "next →" => "next",
+        "previous" | "prev" | "previous page" | "‹ previous" | "« previous" => "prev",
+        _ => "",
+    }
+}
+
+priv fn discovery_link(page: bsoup.Soup, node: bsoup.Node, row: DiscoveryRow, mut scan: DiscoveryScan)
+    -> bool fails { ExtractError } {
+    if page.has_attr(node, "disabled") || signal(page, node, "aria-disabled", "").eq_ignore_ascii_case("true") {
+        return true
+    }
+    let direction = ""
+    let via = "rel"
+    for token in signal(page, node, "rel", "").split_whitespace() {
+        if token.eq_ignore_ascii_case("next") { direction = "next"; break }
+        if token.eq_ignore_ascii_case("prev") { direction = "prev"; break }
+    }
+    if direction.is_empty() {
+        direction = discovery_direction(signal(page, node, "aria-label", "").trim())
+        via = "aria-label"
+    }
+    if direction.is_empty() && !row.long {
+        direction = discovery_direction(clean_spaces(row.text))
+        via = "text"
+    }
+    if direction.is_empty() { return false }
+    let url = discovery_attr(page, node, "href")
+    if !discovery_url(url) || !scan.links.insert("$direction $url") { return true }
+    if scan.report.pagination.len() >= 256 { fail .Limit }
+    scan.report.pagination.push(DiscoveredLink { rel: move direction, url: move url, source: move via,
+        location: row.location.clone() })
+    true
+}
+
+priv fn discovery_label(label: str) -> str {
+    match label {
+        "name" | "headline" | "title" | "product" | "product name" | "item" => "name",
+        "description" | "summary" => "description",
+        "sku" | "productid" => "sku",
+        "price" | "unit price" | "amount" => "price",
+        "pricecurrency" | "currency" => "currency",
+        "url" | "link" => "url",
+        "image" => "image",
+        _ => "",
+    }
+}
+
+priv fn discovery_fields(page: bsoup.Soup, node: bsoup.Node, labels: Labels, mut row: DiscoveryRow) {
+    let tag = row.tag.clone()
+    let path = row.location.clone()
+    let text = clean_spaces(row.text)
+    let heading = tag == "h1" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
+    if heading { discovery_add(mut row, "name", text, 5, "heading", path) }
+    if tag == "a" {
+        if discovery_rank(row, "price") == 0 { discovery_add(mut row, "name", text, 2, "link text", path) }
+        let rank: u64 = if discovery_rank(row, "name") >= 5 { 5 } else if text.is_empty() { 1 } else { 2 }
+        discovery_add(mut row, "url", discovery_attr(page, node, "href"), rank, "href", path)
+    }
+    if tag == "img" {
+        discovery_add(mut row, "image", discovery_attr(page, node, "src"), 2, "src", path)
+        discovery_add(mut row, "image", discovery_attr(page, node, "data-src"), 3, "data-src", path)
+        discovery_add(mut row, "name", discovery_attr(page, node, "alt"), 1, "alt", path)
+    }
+
+    if tag == "td" || tag == "th" {
+        if labels.columns.get_cloned(node) is .Some(column) {
+            row.columns.push(DiscoveredColumn { label: column.clone(), text: text.clone(), location: path.clone() })
+            let field = discovery_label(column)
+            if !field.is_empty() { discovery_add(mut row, field, text, 6, "column: $column", path) }
+        }
+    }
+    let prop = signal(page, node, "itemprop", "")
+    for token in prop.split_whitespace() {
+        let field = discovery_label(std.text.ascii_lower_str(token))
+        if field.is_empty() { continue }
+        let value = if page.has_attr(node, "content") { discovery_attr(page, node, "content") }
+            else if field == "url" && page.has_attr(node, "href") { discovery_attr(page, node, "href") }
+            else if field == "image" && tag == "img" { discovery_attr(page, node, "src") }
+            else if tag == "data" { discovery_attr(page, node, "value") }
+            else {
+                discovery_add(mut row, field, text, 8, "itemprop: $token", path)
+                continue
+            }
+        discovery_add(mut row, field, value, 8, "itemprop: $token", path)
+    }
+    for attr in ["sku", "price", "currency", "name"] {
+        let key = "data-$attr"
+        if page.has_attr(node, key) {
+            discovery_add(mut row, attr, discovery_attr(page, node, key), 7, key, path)
+        }
+    }
+    let classes = std.text.ascii_lower_str(signal(page, node, "class", "")).replace("_", "-")
+    for token in classes.split_whitespace() {
+        let field = if token == "price" || token.ends_with("-price") || token == "amount" { "price" }
+            else if token == "title" || token == "name" || token.ends_with("-title") || token.ends_with("-name") { "name" }
+            else if token == "sku" || token.ends_with("-sku") { "sku" }
+            else if token == "description" || token == "summary" { "description" } else { continue }
+        discovery_add(mut row, field, text, 4, "class: $token", path)
+    }
+    if discovery_price(text, false) { discovery_add(mut row, "price", text, 1, "currency marker", path) }
+    if tag == "p" && discovery_rank(row, "price") == 0 { discovery_add(mut row, "description", text, 1, "paragraph", path) }
+    if row.fields.is_empty() && (tag == "b" || tag == "strong" || tag == "span") && !discovery_price(text, true) {
+        discovery_add(mut row, "name", text, 1, "inline text", path)
+    }
+}
+
+priv fn discovery_append(mut row: DiscoveryRow, piece: str) {
+    if row.long { return }
+    if row.text.len() + piece.len() > 4096 {
+        row.long = true
+        row.text = ""
+    } else { row.text.push(piece) }
+}
+
+priv fn discovery_candidate(row: DiscoveryRow) -> bool {
+    if discovery_rank(row, "name") == 0 { return false }
+    if row.tag != "article" && row.tag != "section" && row.tag != "div" && row.tag != "li" &&
+        row.tag != "tr" && row.tag != "a" && row.tag != "figure" { return false }
+    if row.tag == "tr" { return row.columns.len() >= 2 }
+    if discovery_rank(row, "price") + discovery_rank(row, "sku") > 0 { return true }
+    if discovery_rank(row, "name") >= 4 {
+        return discovery_rank(row, "description") + discovery_rank(row, "image") + discovery_rank(row, "url") > 0
+    }
+    discovery_rank(row, "url") > 0 && (row.tag == "li" || row.tag == "article" ||
+        discovery_rank(row, "description") + discovery_rank(row, "image") > 0)
+}
+
+priv fn discovery_group(children: [DiscoveryRow], mut row: DiscoveryRow, mut scan: DiscoveryScan) fails { ExtractError } {
+    let counts = Map.new<str, u64>()
+    for child in children {
+        if discovery_candidate(child) {
+            let count = counts.get_cloned(child.tag) ?? 0
+            counts.insert(child.tag.clone(), count + 1)
+        }
+    }
+    for child in children {
+        if !child.kind.is_empty() {
+            discovery_emit(child, "microdata", child.kind, mut scan)?
+            continue
+        }
+        let repeated = (counts.get_cloned(child.tag) ?? 0) >= 2
+        let single = child.tag == "article" && discovery_rank(child, "price") > 0 && discovery_rank(child, "name") >= 2
+        if (repeated || child.tag == "tr" || single) && discovery_candidate(child) {
+            let kind = if discovery_rank(child, "price") + discovery_rank(child, "sku") > 0 { "Product" } else { "Listing" }
+            let source = if child.tag == "tr" { "table" } else if repeated { "repeated" } else { "article" }
+            discovery_emit(child, source, kind, mut scan)?
+            continue
+        }
+        if row.tag == "tr" {
+            for column in child.columns {
+                if row.columns.len() >= 128 { fail .Limit }
+                row.columns.push(column.clone())
+            }
+        }
+        for v in child.fields {
+            let rank = if v.field == "url" && (row.tag == "h1" || row.tag == "h2" || row.tag == "h3") { 5 } else { v.rank }
+            discovery_add(mut row, v.field, v.value, rank, v.via, v.location)
+        }
+    }
+}
+
+// Walk each subtree once. Resolve records among siblings before passing
+// unclaimed evidence up, so a grid cannot become one giant product.
+priv fn discovery_dom(page: bsoup.Soup, node: bsoup.Node, path: str, depth: u64,
+    skip: bool, labels: Labels, mut graph: DiscoveryRow, mut scan: DiscoveryScan) -> DiscoveryRow fails { ExtractError } {
+    if depth > 128 { fail .Limit }
+    let tag = tag_name(page, node)
+    let role = signal(page, node, "role", "")
+    if page.has_attr(node, "class") {
+        let classes = std.text.ascii_lower_str(signal(page, node, "class", "")).replace("_", "-")
+        for token in classes.split_whitespace() {
+            if token == "old-price" || token == "original-price" || token == "compare-at-price" || token == "was-price" {
+                return DiscoveryRow {}
+            }
+        }
+    }
+    let excluded = skip || tag == "nav" || tag == "footer" || tag == "aside" || tag == "head" ||
+        role == "navigation" || role == "menu" || role == "contentinfo"
+    let row = DiscoveryRow { tag: tag.clone(), location: path.clone() }
+    let pos = 0u64
+    let rows: Vec<DiscoveryRow> = []
+    for child in page.children(node) {
+        if is_text(page, child) {
+            discovery_append(mut row, page.data(child).to_owned())
+            continue
+        }
+        if !(page.kind(child) is .Tag) { continue }
+        pos += 1
+        if inactive_markup(page, child) { continue }
+        let name = page.name(child)
+        if name == "button" || name == "svg" || name == "iframe" || name == "select" { continue }
+        let part = discovery_dom(page, child, "$path/*[$pos]", depth+1, excluded, labels, mut graph, mut scan)?
+        if part.long { row.long = true; row.text = "" }
+        if !part.text.is_empty() { discovery_append(mut row, part.text) }
+        if !part.fields.is_empty() || !part.kind.is_empty() || !part.columns.is_empty() { rows.push(move part) }
+    }
+    if tag == "meta" && page.parent(node) is .Some(p) && (p == page.root() || page.name(p) == "head") {
+        discovery_graph(page, node, path, mut graph)
+    }
+    if (tag == "a" || tag == "link") && discovery_link(page, node, row, mut scan)? { return DiscoveryRow {} }
+    if excluded {
+        // Preserve nested label text such as <nav><a><span>Next</span></a>.
+        if tag == "span" || tag == "b" || tag == "strong" || tag == "em" { return move row }
+        return DiscoveryRow {}
+    }
+    discovery_group(rows, mut row, mut scan)?
+    if depth == 0 {
+        if scan.report.items.is_empty() && graph.kind.is_empty() &&
+            discovery_rank(row, "name") >= 4 && discovery_rank(row, "price") > 0 {
+            row.location = "/"
+            discovery_emit(row, "document", "Product", mut scan)?
+        }
+        return DiscoveryRow {}
+    }
+    if tag == "tr" && row.columns.len() >= 2 {
+        let first = row.columns[0].clone()
+        if discovery_label(first.label).is_empty() {
+            discovery_add(mut row, "name", first.text, 1, "first column", first.location)
+        }
+    }
+    let itemtype = signal(page, node, "itemtype", "")
+    for token in itemtype.split_whitespace() {
+        row.kind = discovery_kind(token)
+        if !row.kind.is_empty() { break }
+    }
+    discovery_fields(page, node, labels, mut row)
+    // Nested scopes such as Brand and Person own their own names. Only
+    // the pricing fields of an embedded Offer belong to its parent.
+    if row.kind.is_empty() && page.has_attr(node, "itemscope") && page.has_attr(node, "itemprop") {
+        let offer = DiscoveryRow {}
+        if ld_type_name(itemtype, "Offer") || signal(page, node, "itemprop", "") == "offers" {
+            for field in row.fields {
+                if field.field == "price" || field.field == "currency" { offer.fields.push(field.clone()) }
+            }
+        }
+        return move offer
+    }
+    move row
+}

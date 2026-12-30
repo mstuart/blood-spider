@@ -4,6 +4,8 @@ Start with a saved page. Once you trust the fields, use the same contract on a l
 
 If the layout varies across sites, try [reading the main story](../articles.md) first. For product data, check for [embedded JSON-LD](../jsonld.md) before you write a selector. Use a contract when you need to validate a specific field as the page changes.
 
+For an unfamiliar catalog, [find records and follow pagination](../discover.md). Check the evidence for a few prices and names before choosing a row selector. If the same items have different layouts, [save two or more approved snapshots](../memory.md).
+
 ## Define a row and its identity
 
 In the [notebook example](../../examples/product.json), `rows` selects each product and `key` tells Spider how to recognize it if the store reorders the list.

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Marsh field notes</title>
+  <main>
+    <field-note>
+      <h1 slot="title">Spring returns to the marsh</h1>
+      <p>After a week of rain, the first swallows returned to the reed beds along the eastern path.</p>
+    </field-note>
+    <bird-list></bird-list>
+  </main>
+  <script>
+    const note = document.querySelector("field-note").attachShadow({ mode: "open" });
+    note.innerHTML = '<article><slot name="title"></slot><slot></slot></article>';
+    const list = document.querySelector("bird-list").attachShadow({ mode: "open" });
+    list.innerHTML = `<section><h2>Recent sightings</h2><ul id="sightings"></ul>
+      <button id="more">Load more sightings</button></section>`;
+    const sightings = list.querySelector("#sightings");
+    const more = list.querySelector("#more");
+    const groups = [["Swallow", "Heron"], ["Heron", "Osprey"], ["Egret"]];
+    function load() {
+      more.disabled = true;
+      setTimeout(() => {
+        for (const bird of groups.shift()) {
+          const link = document.createElement("a");
+          link.href = "/birds/" + bird.toLowerCase();
+          link.textContent = bird;
+          const item = document.createElement("li");
+          item.append(link);
+          sightings.append(item);
+        }
+        if (groups.length) more.disabled = false;
+        else {
+          more.remove();
+          const paragraph = document.createElement("p");
+          paragraph.textContent = "At dusk an egret joined the herons in the shallows, just before the tide turned.";
+          note.querySelector("article").append(paragraph);
+        }
+      }, 150);
+    }
+    more.onclick = load;
+    load();
+  </script>
+</html>

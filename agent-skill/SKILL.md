@@ -13,6 +13,10 @@ Run `spider --version`. For a local checkout, replace `spider` with `./spider` f
 
 ## Choose a reader
 
+Use `spider discover page.html` to find candidate records. Check `issues` and trace each value to its evidence. Never treat a discovered link as authorization to crawl. For a permitted site, `crawl URL --paginate --discover --stream` follows at most one next link per page.
+
+Use `extract INPUT --memory FILE` for layouts the operator already approved. Never pass `learn --approve` unless the operator reviewed those specific snapshots. Recovery is opt-in. Report conflicts and abstentions even if other rows succeeded.
+
 For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
 
 ## Inspect a page

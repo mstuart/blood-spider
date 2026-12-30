@@ -1,9 +1,12 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.5.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.6.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Find records before writing selectors | [discover](docs/discover.md) | Review table headers, structured data, cards and field evidence. Follow one unambiguous next link per page with `crawl --paginate`. |
+| Reuse approved layouts | [learn](docs/memory.md) | Review two to eight snapshots. Recover only supported matches for the same key. |
+| Read a growing list | [browser](docs/browser.md) | Wait for stable counts, collect by scrolling or clicking, and inspect open shadow roots. Closed roots remain inaccessible. |
 | Extract article text | [article](docs/articles.md) | Return title, body, author, date and canonical URL. Stream stories with `crawl --articles --stream`. |
 | Read structured data | [jsonld](docs/jsonld.md) | Filter inline JSON-LD by type and trace each result to a script and pointer. No remote context resolution. |
 | Parse once and reuse the DOM | [Document](docs/query.md) | HTML, CSS, attribute and text projections, traversal, regex, similarity, generated selectors, subtree removal and HTML serialization. Native XPath supports a subset. [Full XPath 1.0](docs/xpath.md) runs separately with lxml. |

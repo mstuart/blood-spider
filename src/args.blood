@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.5.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.6.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -13,14 +13,17 @@ priv const HELP: str = r#"spider 0.5.0 — extract web data and detect selector 
   spider inspect FILE [--schema FILE | --baseline FILE [--recover-at N]] --output REPORT.html
   spider worker
   spider jsonld INPUT [--type NAME] [--output FILE]
+  spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
+  spider discover INPUT [--output FILE]
   spider article INPUT [--text] [--output FILE]
   spider markdown INPUT [--output FILE]
   spider fetch URL [network options]
   spider extract INPUT (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
-                        | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100])
+                        | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100]
+                        | --memory MEMORY [--recover-at 75..100])
   spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE] [--resume]
                    [--schema FILE | --css CSS | --xpath PATH]
-                   [--follow CSS] [--auto-throttle] [--stream] [--articles]
+                   [--follow CSS | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
   spider record INPUT --schema FILE [--output SNAPSHOT]
   spider replay SNAPSHOT [--schema FILE]
   spider test SNAPSHOT [--against FILE]
@@ -48,6 +51,9 @@ priv struct Options {
     jsonld_type: str = ""
     text: bool = false
     articles: bool = false
+    discovery: bool = false
+    memory: str = ""
+    approved: Vec<str> = []
     direct: Field = Field { name: "value" }
     format: Format = .Json
     stream: bool = false
@@ -78,11 +84,20 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         return Options { command: cmd.clone(), input: args[1].clone() }
     }
     let inspect = cmd == "inspect"
-    let live = cmd == "jsonld" || cmd == "article" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
+    let live = cmd == "discover" || cmd == "jsonld" || cmd == "article" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
     let query = cmd == "extract" || cmd == "crawl"
-    if !live && !inspect && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
+    if !live && !inspect && cmd != "learn" && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
     let cfg = Options { command: cmd.clone(), input: args[1].clone() }
     let i = 2u64
+    if cmd == "learn" {
+        i = 1
+        while i < args.len() && !args[i].starts_with("--") {
+            if args[i].is_empty() || args[i].contains("://") || cfg.approved.len() >= 8 { fail .Value }
+            cfg.approved.push(args[i].clone())
+            i += 1
+        }
+        if cfg.approved.len() < 2 { fail .Command }
+    }
     if cmd == "diff" {
         if args.len() < 3 || args[2].starts_with("--") || args[2].is_empty() { fail .Command }
         cfg.extra = args[2].clone()
@@ -93,10 +108,13 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         let key = args[i]
         if !seen.insert(key.clone()) { fail .Duplicate }
         i += 1
+        if cmd == "learn" && key == "--approve" { continue }
+        if cmd == "crawl" && key == "--discover" { cfg.discovery = true; continue }
         if cmd == "article" && key == "--text" { cfg.text = true; continue }
         if cmd == "crawl" && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
+        if cmd == "crawl" && key == "--paginate" { cfg.net.paginate = true; continue }
         if cmd == "crawl" && key == "--auto-throttle" { cfg.net.auto_throttle = true; continue }
         if cmd == "crawl" && key == "--resume" {
             cfg.net.resume = true
@@ -114,6 +132,10 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         else if key == "--query" && cmd == "query" { cfg.extra = v.clone() }
         else if key == "--against" && cmd == "test" { cfg.extra = v.clone() }
         else if key == "--schema" && (inspect || query || cmd == "record" || cmd == "replay") { cfg.schema = v.clone() }
+        else if key == "--memory" && cmd == "extract" {
+            if v.contains("://") { fail .Value }
+            cfg.memory = v.clone()
+        }
         else if key == "--baseline" && (inspect || cmd == "extract") { cfg.baseline = v.clone() }
         else if key == "--recover-at" && (inspect || cmd == "extract") {
             cfg.recover_at = std.num.parse_u64(v) ?? fail Usage.Value
@@ -146,20 +168,23 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     if inspect && (cfg.input.contains("://") || cfg.output.is_empty()) { fail .Option }
     if cmd == "query" && cfg.extra.is_empty() { fail .Option }
     if cmd == "xpath" && (cfg.direct.xpath.is_empty() || (cfg.xml && !cfg.net.renderer.is_empty())) { fail .Option }
-    if cfg.recover_at != 0 && cfg.baseline.is_empty() { fail .Option }
+    if cmd == "learn" && !seen.contains("--approve") { fail .Option }
+    if cfg.recover_at != 0 && cfg.baseline.is_empty() && cfg.memory.is_empty() { fail .Option }
     if cfg.stream {
         if !cfg.output.is_empty() || (seen.contains("--format") && cfg.format != .Jsonl) { fail .Format }
         cfg.format = .Jsonl
     }
+    if cfg.net.paginate && !cfg.net.follow.is_empty() { fail .Option }
     if cfg.net.resume && cfg.net.state.is_empty() { fail .State }
     if cfg.net.timeout_ms < 1 || cfg.net.timeout_ms > 120000 ||
         (seen.contains("--timeout-ms") && !web_url(cfg.input) && cfg.net.renderer.is_empty()) { fail .Value }
     if cmd == "record" && cfg.schema.is_empty() { fail .Schema }
     let choices = 0u64
-    for selector in ["--css", "--xpath", "--schema", "--baseline"] {
+    for selector in ["--css", "--xpath", "--schema", "--baseline", "--memory"] {
         if seen.contains(selector) { choices += 1 }
     }
-    if cfg.articles && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
+    if cfg.articles && cfg.discovery { fail .Select }
+    if (cfg.articles || cfg.discovery) && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
     if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
     if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
     if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl && cfg.format != .Markdown { fail .Format }
@@ -176,8 +201,15 @@ priv fn distinct_paths(cfg: Options) -> bool needs { std.sys.Fs } {
             if !paths.insert(full.clone()) { return false }
         }
     }
+    if cfg.command == "learn" {
+        for file in cfg.approved {
+            let full = std.sys.Fs.resolve(file) ?? return false
+            if !paths.insert(full.clone()) { return false }
+        }
+        return true
+    }
     if paths.is_empty() { return true }
-    for file in [cfg.input.clone(), cfg.schema.clone(), cfg.baseline.clone(), cfg.extra.clone(), cfg.net.renderer.clone(), cfg.net.https_pool.clone()] {
+    for file in [cfg.input.clone(), cfg.schema.clone(), cfg.memory.clone(), cfg.baseline.clone(), cfg.extra.clone(), cfg.net.renderer.clone(), cfg.net.https_pool.clone()] {
         if file.is_empty() || web_url(file) { continue }
         let full = std.sys.Fs.resolve(file) ?? return false
         if paths.contains(full) { return false }

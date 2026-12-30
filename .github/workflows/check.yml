@@ -39,6 +39,12 @@ jobs:
       - run: python3 scripts/inspect_report.py ./spider
       - run: python3 scripts/jsonld.py ./spider
       - run: python3 scripts/article.py ./spider
+      - run: python3 scripts/discover.py ./spider
+      - run: python3 scripts/memory.py ./spider
+      - run: python3 scripts/pagination.py ./spider
+      - run: python3 -I -B benchmarks/quality/run.py --verify
+      - run: python3 -I -B benchmarks/readability/run.py --verify
+      - run: python3 benchmarks/articles/throughput.py --current --verify
       - run: python3 benchmarks/columns.py ./spider --check
       - run: python3 benchmarks/articles/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --verify

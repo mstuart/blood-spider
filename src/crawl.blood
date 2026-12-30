@@ -7,7 +7,7 @@ priv fn nofollow(value: str) -> bool {
     false
 }
 
-priv fn discover(page: Page, origin: str, policy: Policy, follow: str, mut queue: Vec<Visit>, mut index: Index)
+priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, paginate: bool, mut queue: Vec<Visit>, mut index: Index)
     fails { CrawlError } {
     let soup = bsoup.Soup.parse(page.html) ?? fail CrawlError.Content
     let base = std.url.parse(page.url) ?? fail CrawlError.Url
@@ -24,6 +24,14 @@ priv fn discover(page: Page, origin: str, policy: Policy, follow: str, mut queue
             if !acceptable_url(href) { return }
             base = base.resolve(href) ?? return
         }
+    }
+    if paginate {
+        if queue.len() >= QUEUE_LIMIT { return }
+        let next = pagination_target(soup, base, origin)?
+        if next.is_empty() || index.known.contains_str(next) || !allowed(policy, origin, next) { return }
+        let _ = index.known.insert(next.clone())
+        queue.push(Visit { url: move next, depth: page.depth + 1 })
+        return
     }
     let css = if follow.is_empty() { "a[href], area[href]" } else { follow.clone() }
     let links = soup.query(css) ?? fail CrawlError.Content
@@ -116,7 +124,7 @@ priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: P
         index.bytes += page.html.len()
         if index.bytes > HTML_BYTES { fail .Limit }
         if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
-            discover(page, origin, policy, opts.follow, mut state.queue, mut index)?
+            discover_links(page, origin, policy, opts.follow, opts.paginate, mut state.queue, mut index)?
         }
         state.pages.push(page)
     }

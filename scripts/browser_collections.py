@@ -1,0 +1,182 @@
+"""Loopback fixtures for dynamic lists in browser plans and live sessions."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixture(path, remote):
+    if path == "/browser-collection.html":
+        return (ROOT / "examples/browser-collection.html").read_text(encoding="utf-8")
+    if path == "/replace":
+        return """<!doctype html><html lang="en"><body>
+          <x-list></x-list><aside></aside>
+          <script>
+            const outer = document.querySelector("x-list").attachShadow({mode: "open"});
+            outer.innerHTML = "<x-row></x-row><button>More</button>";
+            const root = outer.querySelector("x-row").attachShadow({mode: "open"});
+            const hidden = document.querySelector("aside").attachShadow({mode: "closed"});
+            hidden.innerHTML = "<b>" + [123, 987].join("-") + "</b>";
+            const button = outer.querySelector("button");
+            root.innerHTML = "<i>One</i><i>One</i>";
+            let turn = 0;
+            button.onclick = async () => {
+              button.disabled = true;
+              fetch("/private/items").catch(() => {});
+              fetch("REMOTE/trap").catch(() => {});
+              fetch("/change", {method: "POST"}).catch(() => {});
+              const reply = await fetch("/note");
+              const check = await reply.text();
+              root.innerHTML = "<i>Loading</i>";
+              setTimeout(() => {
+                root.innerHTML = ++turn === 1 ? "<i>One</i><i>Two</i>" : "<i>Three " + check + "</i>";
+                if (turn === 1) setTimeout(() => button.disabled = false, 350);
+              }, 40);
+            };
+          </script>""".replace("REMOTE", remote)
+    if path == "/slots":
+        return """<!doctype html><html lang="en"><body>
+          <x-feed><span slot="caption">Named</span><b>Default</b><i slot="unused">Skipped</i></x-feed>
+          <script>
+            const root = document.querySelector("x-feed").attachShadow({mode: "open"});
+            root.innerHTML = '<x-inner><slot></slot><slot name="caption">Unused fallback</slot></x-inner>';
+            const inner = root.querySelector("x-inner").attachShadow({mode: "open"});
+            inner.innerHTML = '<article><slot></slot><slot name="none">Fallback</slot></article>' +
+                '<input type="password"><textarea></textarea><x-private></x-private>';
+            inner.querySelector("x-private").attachShadow({mode: "closed"}).textContent = [123, 987].join("-");
+            document.currentScript.remove();
+          </script>"""
+    if path == "/scroll":
+        return """<!doctype html><body style="height: 2000px">
+          <p>First</p><script>
+            let calls = 0;
+            window.onscroll = () => {
+              if (++calls > 2) return;
+              setTimeout(() => {
+                document.body.style.height = (2000 + 1000 * calls) + "px";
+                document.querySelector("p").textContent = calls === 1 ? "Second" : "Third";
+              }, 250);
+            };
+          </script>"""
+    if path == "/quiet":
+        return """<p>Pending</p><p>Pending</p><aside></aside><button hidden>Hidden</button>
+          <script>
+            setTimeout(() => document.querySelector("p").textContent = "Changed", 75);
+            setTimeout(() => document.querySelector("p").textContent = "Ready", 190);
+            setInterval(() => document.querySelector("aside").textContent = performance.now(), 10);
+          </script>"""
+    if path == "/big-shadow":
+        return """<x-big></x-big><script>
+          document.querySelector("x-big").attachShadow({mode: "open"}).textContent = 'x'.repeat(2097152);
+        </script>"""
+    if path == "/ambiguous":
+        return "<i>One</i><button>More</button><button>Unrelated</button>"
+    if path == "/many":
+        return "<i>a</i>" * 1001
+    if path == "/replace-large":
+        return """<p></p><button>More</button><script>
+          const row = document.querySelector('p');
+          row.textContent = 'x'.repeat(140000);
+          document.querySelector('button').onclick = () => row.textContent = 'y'.repeat(140000);
+        </script>"""
+    if path == "/leave":
+        return '<p>One</p><a href="/session">Next</a>'
+
+
+def check_collections(run, site, origin, folder, binary):
+    output = Path(folder) / "observations.html"
+    example = json.loads((ROOT / "examples/browser-collection.json").read_text())["pages"][0]
+    example.update(url=origin + "/browser-collection.html", htmlPath=str(output))
+    first, = run(example)
+    links = ["/birds/" + name for name in ["swallow", "heron", "osprey", "egret"]]
+    assert first["collections"] == [dict(url=example["url"], values=links, rounds=2,
+                                         stopReason="control-missing")], first
+    assert not output.stat().st_mode & 0o077 and "an egret joined" in output.read_text()
+    if binary:
+        article = subprocess.check_output([binary, "article", output, "--text"], encoding="utf-8", cwd=ROOT)
+        assert "an egret joined" in article and "Recent sightings" not in article, article
+        report = json.loads(subprocess.check_output([binary, "discover", output], cwd=ROOT))
+        assert {item["url"] for item in report["items"]} == set(links), report
+
+    def page(path, *actions, **options):
+        return dict(url=origin + path, actions=actions, **options)
+
+    typed = [{"type": selector, "text": "temporary-value"} for selector in ["input", "textarea"]]
+    flat, = run(page("/slots", *typed, includeShadow="flatten"))
+    markup = flat["html"]
+    assert markup.startswith('<!DOCTYPE html><html lang="en">')
+    assert '<article><b>Default</b><span slot="caption">Named</span>Fallback</article>' in markup, markup
+    assert markup.count("Named") == markup.count("Default") == 1
+    assert not any(text in markup for text in ("Unused", "Skipped", "temporary-value", "123-987", "<slot"))
+
+    collect = dict(collect="x-list i", loadMore="x-list button", stableMs=150, timeoutMs=1500)
+    scroll = dict(collect="p", scroll=True, stableMs=100, timeoutMs=800)
+    shadow, plain, feed, limited, quiet = run(
+        page("/replace", collect, {"extract": "x-list i"}, includeShadow=True),
+        page("/replace", dict(collect, limit=2)),
+        page("/scroll", scroll, includeHtml=False),
+        page("/scroll", dict(scroll, maxRounds=1)),
+        page("/quiet", dict(wait="p", minCount=2, stableMs=200), {"extract": "p"},
+             dict(collect="p", loadMore="button", timeoutMs=800), dict(scroll, attr="missing")),
+        capture="text")
+    expected = ["One", "Two", "Three ✓"]
+    assert shadow["collections"] == [dict(url=origin + "/replace", values=expected,
+                                          rounds=2, stopReason="control-disabled")], shadow
+    assert shadow["extractions"][0]["values"] == expected[-1:]
+    assert shadow["scriptErrors"] == 0 and shadow["blocked"] >= 6
+    assert [item["body"] for item in shadow["network"] if item["type"] == "fetch"] == ["✓", "✓"]
+    assert shadow["html"].startswith('<!DOCTYPE html><html lang="en">')
+    assert shadow["html"].count('shadowrootmode="open"') == 2 and "<i>Three ✓</i>" in shadow["html"]
+    assert "123-987" not in shadow["html"] and "shadowrootmode" not in plain["html"]
+    assert plain["collections"] == [dict(url=origin + "/replace", values=expected[:2],
+                                         rounds=1, stopReason="limit")]
+    assert feed["collections"] == [dict(url=origin + "/scroll", values=["First", "Second", "Third"],
+                                        rounds=3, stopReason="no-new-values")], feed
+    assert "html" not in feed
+    assert limited["collections"] == [dict(url=origin + "/scroll", values=["First", "Second"],
+                                           rounds=1, stopReason="max-rounds")]
+    assert quiet["extractions"][0]["values"] == ["Ready", "Pending"]
+    assert [item["stopReason"] for item in quiet["collections"]] == ["control-hidden", "empty"]
+
+    # Invalid actions must fail before the robots check, even on a later page.
+    before = len(site.requests)
+    for action in [dict(collect="p"), dict(scroll, loadMore="button"), dict(scroll, scroll=1),
+                   dict(scroll, maxRounds=21), dict(scroll, limit=101), dict(scroll, stableMs=800),
+                   dict(collect, loadMore="button >> secret"), dict(collect, attr="bad attr"),
+                   dict(wait="p", minCount=0), dict(wait="p", stableMs=1, text="secret"),
+                   dict(wait="p", stableMs=5001)]:
+        run(page("/session"), page("/quiet", action), success=False)
+    run(page("/quiet", includeShadow=True, includeHtml=False), success=False)
+    run(page("/quiet", includeShadow="closed"), success=False)
+    assert len(site.requests) == before
+
+    for mode in ["flatten", True]:
+        run(page("/big-shadow", includeShadow=mode), success=False)
+    for path, action in [("/ambiguous", dict(collect="i", loadMore="button")),
+                         ("/many", dict(collect="i", scroll=True)), ("/large", scroll),
+                         ("/replace-large", dict(collect="p", loadMore="button")),
+                         ("/leave", dict(collect="p", loadMore="a")),
+                         ("/quiet", dict(wait="p", minCount=3, timeoutMs=200)),
+                         ("/quiet", dict(wait="aside", stableMs=150, timeoutMs=400))]:
+        late = output.with_suffix(".late")
+        run(page(path, action, htmlPath=str(late)), success=False)
+        assert not late.exists()
+
+    commands = [dict(op="open", url=origin + "/replace"),
+                dict(op="wait", selector="x-list i", stableMs=100, minCount=2),
+                dict(op="collect", selector="x-list i", loadMore="x-list button", timeoutMs=1500),
+                dict(op="capture", includeShadow=True), dict(op="capture", includeShadow="flatten"),
+                dict(op="close")]
+    proc = subprocess.run(["node", "renderer/session.mjs", "--browser-origin", origin],
+                          input="".join(json.dumps(cmd) + "\n" for cmd in commands), cwd=ROOT,
+                          capture_output=True, encoding="utf-8", check=True, timeout=20,
+                          env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
+    opened, waited, found, saved, flat, closed = [json.loads(line) for line in proc.stdout.splitlines()]
+    assert found["session"] == opened["session"] == waited["session"] == saved["session"]
+    assert found["values"] == expected and found["rounds"] == 2 and found["stopReason"] == "control-disabled"
+    assert "<i>Three ✓</i>" in saved["html"] and closed["closed"]
+    assert "<x-row><i>Three ✓</i></x-row>" in flat["html"] and "shadowrootmode" not in flat["html"]
+    assert not set(site.requests) & {"/change", "/private/items"}

@@ -19,24 +19,35 @@ priv fn crawl_articles(cfg: Options) -> u8
     let list = cfg.format == .Json
     let output = if list { "[" } else { "" }
     let any = false
+    let found = false
+    let review = false
     loop {
         let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
-        let story = page_article(page)?
-        if story.text.is_empty() { continue }
-        let row = "{\"source\":${std.json.encode(page.url)},\"article\":${std.json.encode(story)}}"
+        let row = ""
+        if cfg.discovery {
+            let report = try { discover(page.html)? } catch { e => fail problem("cannot discover records ($e)") }
+            if !report.items.is_empty() { found = true }
+            if !report.issues.is_empty() { review = true }
+            row = "{\"source\":${std.json.encode(page.url)},\"discovery\":${std.json.encode(report)}}"
+        } else {
+            let story = page_article(page)?
+            if story.text.is_empty() { continue }
+            found = true
+            row = "{\"source\":${std.json.encode(page.url)},\"article\":${std.json.encode(story)}}"
+        }
         if cfg.stream {
             std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
         } else {
             if list && any { output.push(",") }
             output.push(row)
             if !list { output.push("\n") }
-            if output.len() > 67108862 { fail problem("article export exceeds 64 MiB, use --stream") }
+            if output.len() > 67108862 { fail problem("crawl export exceeds 64 MiB, use --stream") }
         }
         any = true
     }
     if list { output.push("]\n") }
-    let code: u8 = if any { 0 } else { 1 }
+    let code: u8 = if found && !review { 0 } else { 1 }
     if cfg.stream { return code }
     write_result(cfg.output, output, code)?
 }

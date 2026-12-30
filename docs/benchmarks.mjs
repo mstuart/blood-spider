@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { articleComparison } from "./article-benchmarks.mjs";
 
+import { qualityOverview } from "./quality.mjs";
 import { writeReport } from "./report.mjs";
 
 const workloads = [
@@ -245,6 +246,7 @@ export async function benchmarks(repo, icon, esc) {
  <h1>Benchmarks</h1>
  <p><a href="report.html">Read the offline report on how often the scrapers got it right ${icon("up")}</a></p>
  <p>Compare <a href="#articles">article text</a>, <a href="#selectors">selectors</a>, <a href="#accuracy">field accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>.</p>
+ ${await qualityOverview(repo)}
  ${await articleComparison(repo, esc)}
  <h2 id="selectors"><a href="#selectors">Selector speed · 0.4</a></h2>
  <p>The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>

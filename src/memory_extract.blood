@@ -1,0 +1,135 @@
+namespace spider
+
+// Selectors can veto a prediction even when they no longer meet the
+// fingerprint test. Agreement is about the DOM node, never its text.
+priv struct Evidence {
+    node: Option<bsoup.Node> = .None
+    source: u64 = 0
+    best: u64 = 0
+    score: u64 = 0
+    supporting: Vec<u64> = []
+}
+
+priv fn competing(mut evidence: Evidence, node: bsoup.Node, source: u64) -> bool {
+    if evidence.node is .Some(previous) { return previous != node }
+    evidence.node = .Some(node)
+    evidence.source = source
+    false
+}
+
+priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory: Memory,
+    key: str, index: u64, minimum: u64) -> Finding fails { ExtractError } {
+    let n = memory.revisions.len()
+    let latest = memory.revisions[n-1]
+    let field = latest.spec.fields[index]
+    let col = latest.compiled.columns[index]
+    let at = latest.positions.get_cloned(key) ?? fail ExtractError.Key
+    let prior = previous_signal(latest.rows.view_of(), .Some(at), field.name)
+    let direct = inspect_direct(page, labels, scope, field, col, prior, 0)?
+    let evidence = Evidence {}
+    for i in 0..n {
+        let rev = memory.revisions[i]
+        let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
+        let old = rev.rows[pos].fields[index]
+        let source = i + 1
+        let hits = targets(page, scope, rev.compiled.columns[index])
+        if hits.len() > 1 {
+            return problem_field(field, "ambiguous", "snapshot $source selector has multiple hits, review the row")
+        }
+        if hits.len() == 1 && competing(mut evidence, hits[0], source) {
+            return problem_field(field, "conflict", "snapshot $source selector disagrees with snapshot ${evidence.source} evidence")
+        }
+        if old.status != "ok" { continue }
+        let fp = old.fingerprint
+        if !marked(fp) && fp.anchor.name.is_empty() { continue }
+        let found = false
+        for node in page.descendants(scope) {
+            if !(page.kind(node) is .Tag) || !possible_marker(page, node, fp) { continue }
+            let now = identify(page, labels, scope, node, col.attr)
+            if !same_identity(fp, now) { continue }
+            // Count invalid and unprojectable copies too.
+            if found || fp.repeated {
+                return problem_field(field, "ambiguous", "snapshot $source identity repeats in the saved or current row")
+            }
+            found = true
+            if competing(mut evidence, node, source) {
+                return problem_field(field, "conflict", "snapshot $source identity disagrees with snapshot ${evidence.source} evidence")
+            }
+            if changed_label(fp, now) || changed_relationship(fp, now) {
+                return problem_field(field, "drift", "snapshot $source identity has a changed label, reference or column")
+            }
+            if fp.context == "inactive" || fp.context == "deep" { continue }
+            evidence.supporting.push(source)
+            let score = similarity(fp, now).confidence
+            if score > evidence.score {
+                evidence.score = score
+                evidence.best = i
+            }
+        }
+    }
+    if direct.status == "ok" {
+        direct.detail = "direct match against snapshot $n, checked $n approved layouts"
+        return move direct
+    }
+    // A selector can still hit the same node after a previous layout
+    // returns. Every surviving selector must agree with its identity.
+    if evidence.supporting.is_empty() ||
+        direct.status == "conflict" || direct.status == "ambiguous" || direct.status == "invalid" {
+        direct.detail = "snapshot $n of $n, ${direct.detail}"
+        return move direct
+    }
+    let .Some(node) = evidence.node else { fail .Contract }
+    let sources = std.json.encode(evidence.supporting)
+    if col.witness is .Some(witness) {
+        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        if proof.len() != 1 || proof[0] != node {
+            return problem_field(field, "conflict", "snapshots $sources need a unique witness on the proposed element")
+        }
+    }
+    let best = memory.revisions[evidence.best]
+    let pos = best.positions.get_cloned(key) ?? fail ExtractError.Key
+    let fp = best.rows[pos].fields[index].fingerprint
+    let score = std.num.min<u64>(evidence.score, 95)
+    let why = "identity from snapshots $sources of $n, best snapshot ${evidence.best+1}"
+    let result = candidate(page, labels, scope, node, field, col, score, why, .Some(fp.clone()), minimum)?
+    if result.status != "candidate" && result.status != "recovered" {
+        result.detail = "$why, ${result.detail}"
+    }
+    move result
+}
+
+/// Check the latest contract and all approved layouts in the same keyed
+/// row. Set minimum to 0 for review only or 75..100 to accept replacements.
+pub fn extract_memory(html: str, memory: Memory, minimum: u64) -> Vec<Row> fails { ExtractError } {
+    if minimum != 0 && (minimum < 75 || minimum > 100) { fail .Contract }
+    let latest = memory.revisions[memory.revisions.len()-1]
+    let compiled = latest.compiled
+    let page = parse_page(html)?
+    let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
+    if scopes.is_empty() { fail .Rows }
+    if scopes.len() != latest.rows.len() { fail .Key }
+    let labels = index_labels(page)
+    let seen = Set.new<str>()
+    let out: Vec<Row> = []
+    let visits = 0u64
+    let size = 0u64
+    for scope in scopes {
+        visits += page.descendants(scope).len() * compiled.columns.len() * memory.revisions.len()
+        if visits > 2000000 { fail .Limit }
+        let row = Row { key: "0" }
+        if compiled.key is .Some(i) {
+            let id = inspect_direct(page, labels, scope, latest.spec.fields[i], compiled.columns[i], .None, 0)?
+            if id.status != "ok" || !latest.positions.contains(id.value) || !seen.insert(id.value.clone()) { fail .Key }
+            row.key = move id.value
+        }
+        for i in 0..compiled.columns.len() {
+            let finding = memory_field(page, labels, scope, memory, row.key, i, minimum)?
+            if compiled.key == .Some(i) && finding.status != "ok" { fail .Key }
+            size += finding.value.len() + finding.witness_value.len()
+            if size > 4194304 { fail .Limit }
+            row.fields.push(move finding)
+        }
+        out.push(move row)
+    }
+    move out
+}

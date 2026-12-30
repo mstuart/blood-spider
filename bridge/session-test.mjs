@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.5.0" };
+const identity = { name: "session-test", version: "0.6.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -44,7 +44,7 @@ try {
   const { tools } = await stdio.listTools();
   const names = tools.map((tool) => tool.name).sort();
   const schema = tools.find((tool) => tool.name === "spider_session").inputSchema;
-  for (const op of ["status", "hover", "check", "select", "press", "extract", "reload"]) {
+  for (const op of ["status", "hover", "check", "select", "press", "extract", "collect", "reload"]) {
     assert(schema.properties.op.enum.includes(op));
   }
   assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_session"]);

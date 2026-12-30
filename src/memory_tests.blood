@@ -1,0 +1,145 @@
+namespace spider
+
+priv const MEMORY_SCHEMA: str = r#"{"fields":[{"name":"amount","css":".price","type":"number"}]}"#
+
+priv fn two_layouts() -> str fails { InputError, ExtractError, MemoryError } {
+    let a = record("<b class=price data-field=due>9</b>", MEMORY_SCHEMA)?
+    let b = record("<em class=total itemprop=price>7</em>", MEMORY_SCHEMA.replace(".price", ".total"))?
+    learn_memory([move a, move b])?
+}
+
+test "memory proposes a previous layout only with a matching identity and enough confidence" {
+    let memory = read_memory(two_layouts()?)?
+    assert memory_contract(memory).fields[0].css == ".total"
+    let html = "<b data-field=due>15</b>"
+    let strict = extract_memory(html, memory, 0)?
+    let proposal = strict[0].fields[0]
+    assert proposal.status == "candidate" && proposal.value == "15" && proposal.confidence >= 75
+    assert proposal.detail.contains("best snapshot 1") && proposal.detail.contains("[data-field=due]")
+    assert export_rows("file", strict.view_of(), memory_contract(memory), .Json)?.contains("\"amount\":null")
+    let yes = extract_memory(html, memory, proposal.confidence)?
+    assert yes[0].fields[0].status == "recovered" && yes[0].fields[0].value == "15"
+    assert !verified(yes.view_of())
+    assert extract_memory(html, memory, proposal.confidence+1)?[0].fields[0].status == "candidate"
+    assert extract_memory(html, memory, 0)? == strict
+    assert (try extract_memory(html, memory, 74)) is .Err(ExtractError.Contract)
+    assert (try extract_memory(html, memory, 101)) is .Err(ExtractError.Contract)
+    let fresh = extract_memory("<em class=total itemprop=price>4</em>", memory, 0)?
+    assert fresh[0].fields[0].status == "ok" && fresh[0].fields[0].value == "4"
+}
+
+test "memory withholds competing nodes even if they agree on a value" {
+    let m = read_memory(two_layouts()?)?
+    for html in [
+        "<b data-field=due>9</b><em itemprop=price>9</em>",
+        "<b data-field=due>1</b><em class=total itemprop=price>2</em>",
+        "<b class=price>8</b><em itemprop=price>6</em>",
+        "<b data-field=due>4</b><s class=total>12</s>",
+    ] {
+        let result = extract_memory(html, m, 75)?
+        assert result[0].fields[0].status == "conflict"
+    }
+    for html in [
+        "<b data-field=due>1</b><b data-field=due>bad</b>",
+        "<b class=price>4</b><b class=price>3</b>",
+    ] {
+        assert extract_memory(html, m, 75)?[0].fields[0].status == "ambiguous"
+    }
+    assert extract_memory("<b data-field=due>USD</b>", m, 75)?[0].fields[0].status == "invalid"
+    for html in ["<b hidden data-field=due>1</b>", "<b class=price>8</b>"] {
+        assert extract_memory(html, m, 75)?[0].fields[0].status != "recovered"
+    }
+}
+
+test "memory rejects incompatible or unverified data on learn and load" {
+    let a = record("<b class=price>1</b>", MEMORY_SCHEMA)?
+    let b = record("<b class=price>2</b>", MEMORY_SCHEMA)?
+    let c = record("<b class=price>3</b>", MEMORY_SCHEMA.replace("number", "text"))?
+    assert (try learn_memory([a.clone()])) is .Err(MemoryError.Count)
+    assert (try learn_memory([a.clone(), a.clone()])) is .Err(MemoryError.Duplicate)
+    assert (try learn_memory([a.clone(), move c])) is .Err(MemoryError.Schema)
+    b.expected[0].fields[0].value = "1"
+    assert (try learn_memory([move a, move b])) is .Err(MemoryError.Unverified)
+    let text = two_layouts()?
+    assert (try read_memory(text.replace("\"version\":1", "\"version\":2"))) is .Err(MemoryError.Version)
+    assert (try read_memory(text.replace("\"version\":1", "\"version\":1,\"version\":1"))) is .Err(MemoryError.Json)
+    assert (try read_memory(text.replace("\"value\":\"9\"", "\"value\":\"99\""))) is .Err(MemoryError.Unverified)
+    assert (try read_memory(text.replace("\"tag\":\"b\"", "\"tag\":\"i\""))) is .Err(MemoryError.Unverified)
+}
+
+test "a returning layout can keep the selector while the marker changes" {
+    let a = record("<b class=price data-field=due>9</b>", MEMORY_SCHEMA)?
+    let b = record("<b class=price itemprop=price>7</b>", MEMORY_SCHEMA)?
+    let m = read_memory(learn_memory([move a, move b])?)?
+    let html = "<b class=price data-field=due>14</b>"
+    assert extract_memory(html, m, 0)?[0].fields[0].status == "candidate"
+    assert extract_memory(html, m, 95)?[0].fields[0].status == "recovered"
+    assert extract_memory(html, m, 96)?[0].fields[0].status == "candidate"
+    let stale = "<b class=price>9</b><b data-field=due>14</b>"
+    assert extract_memory(stale, m, 75)?[0].fields[0].status == "conflict"
+}
+
+test "memory respects the current witness and tracks corroborating snapshots" {
+    let schema = MEMORY_SCHEMA.replace("\"type\"", "\"witness\":\"[data-ok]\",\"type\"")
+    let a = record("<b data-ok class=price id=due>3</b>", schema)?
+    let b = record("<em data-ok class=price id=due>4</em>", schema)?
+    let m = read_memory(learn_memory([move a, move b])?)?
+    let valid = extract_memory("<em data-ok id=due>5</em>", m, 75)?
+    assert valid[0].fields[0].status == "recovered"
+    assert valid[0].fields[0].detail.contains("snapshots [1,2]") && valid[0].fields[0].detail.contains("best snapshot 2")
+    for html in [
+        "<em id=due>5</em>",
+        "<em id=due>5</em><em data-ok>5</em>",
+        "<em data-ok id=due>5</em><em data-ok>4</em>",
+    ] {
+        let results = extract_memory(html, m, 75)?
+        assert results[0].fields[0].status != "recovered" && !verified(results.view_of())
+    }
+}
+
+test "memory follows keys across revisions and never accepts a changed or duplicated key" {
+    let schema = r#"{"rows":"li","key":"id","fields":[{"name":"id","css":":scope","attr":"data-id"},{"name":"qty","css":".stock","type":"integer"}]}"#
+    let a = record("<li data-id=A><b class=stock id=a>4</b></li><li data-id=B><b class=stock id=b>7</b></li>", schema)?
+    let b = record("<li data-id=B><i class=stock id=y>5</i></li><li data-id=A><i class=stock id=z>3</i></li>", schema)?
+    let c = record("<li data-id=C><i class=stock id=z>8</i></li>", schema)?
+    assert (try learn_memory([a.clone(), move c])) is .Err(MemoryError.Keys)
+    let m = read_memory(learn_memory([move a, move b])?)?
+    let html = "<li data-id=A><b id=a>8</b></li><li data-id=B><i id=y>9</i></li>"
+    let rows = extract_memory(html, m, 75)?
+    assert rows[0].key == "A" && rows[0].fields[1].value == "8" && rows[0].fields[1].detail.contains("best snapshot 1")
+    assert rows[1].key == "B" && rows[1].fields[1].value == "9" && rows[1].fields[1].detail.contains("best snapshot 2")
+    assert (try extract_memory(html.replace("data-id=B", "data-id=A"), m, 75)) is .Err(ExtractError.Key)
+    assert (try extract_memory(html.replace("data-id=B", "data-id=C"), m, 75)) is .Err(ExtractError.Key)
+    assert (try extract_memory(html.replace("data-id=B", "id=B"), m, 75)) is .Err(ExtractError.Key)
+}
+
+test "a majority of agreeing layouts cannot override a conflicting prediction" {
+    let a = record("<b class=price id=due>5</b>", MEMORY_SCHEMA)?
+    let b = record("<i class=price id=due>6</i>", MEMORY_SCHEMA)?
+    let c = record("<i class=price id=other>7</i>", MEMORY_SCHEMA)?
+    let m = read_memory(learn_memory([move a, move b, move c])?)?
+    let result = extract_memory("<i id=due>8</i><i id=other>8</i>", m, 75)?
+    assert result[0].fields[0].status == "conflict"
+    assert result[0].fields[0].detail.contains("snapshot 3")
+}
+
+test "memory checks embedded projections and labels before accepting a changed attribute" {
+    let a = record("<b class=price data-field=due data-qty=7>1</b>",
+        MEMORY_SCHEMA.replace(".price", ".price::attr(data-qty)"))?
+    let b = record("<b class=price data-field=due data-qty=8>2</b>", MEMORY_SCHEMA)?
+    assert (try learn_memory([move a, move b])) is .Err(MemoryError.Schema)
+    let x = record("Price <b class=price id=amount>7</b>", MEMORY_SCHEMA)?
+    let y = record("Price <b class=price id=total>8</b>", MEMORY_SCHEMA)?
+    let m = read_memory(learn_memory([move x, move y])?)?
+    let result = extract_memory("Tax <b id=amount>9</b>", m, 75)?
+    assert result[0].fields[0].status == "drift"
+}
+
+test "memory validates the count before replaying any oversized history" {
+    let examples: Vec<Snapshot> = []
+    for i in 0..9 {
+        examples.push(record("<b class=price>$i</b>", MEMORY_SCHEMA)?)
+    }
+    assert (try learn_memory(examples.view_of())) is .Err(MemoryError.Count)
+    assert (try read_memory(r#"{"version":1,"approved":[]}"#)) is .Err(MemoryError.Count)
+}

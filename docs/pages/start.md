@@ -2,7 +2,7 @@
 
 A store redesign can leave a selector pointing at a crossed-out price. In this example, you'll record a known-good page, compare two revisions, and turn the original into a regression test. All three HTML files ship with the project.
 
-To start with an article or a product offer, build the CLI below and try the [article](../articles.md) or [JSON-LD](../jsonld.md) example.
+For unfamiliar pages, [discover products and table rows](../discover.md) without a schema. To start with an article or a product offer, build the CLI below and try the [article](../articles.md) or [JSON-LD](../jsonld.md) example.
 
 ## Build the CLI
 
@@ -16,7 +16,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.5.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.6.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
 
 ## Try one selector
 

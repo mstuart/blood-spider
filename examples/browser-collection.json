@@ -1,0 +1,13 @@
+{
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/browser-collection.html",
+      "includeShadow": "flatten",
+      "htmlPath": "observations.html",
+      "actions": [
+        { "wait": "#sightings a", "minCount": 2, "stableMs": 200 },
+        { "collect": "#sightings a", "attr": "href", "loadMore": "#more", "maxRounds": 4, "timeoutMs": 1500 }
+      ]
+    }
+  ]
+}

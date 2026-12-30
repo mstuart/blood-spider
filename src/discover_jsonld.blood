@@ -1,0 +1,126 @@
+namespace spider
+
+priv fn discovery_type(node: std.json.Value) -> str {
+    let .Some(t) = node.get_view("@type") else { return "" }
+    if t.as_str() is .Some(token) { return discovery_kind(token) }
+    if t is .List { items } {
+        for i in 0..items.len() {
+            let .Some(token) = items.get(i).as_str() else { continue }
+            let kind = discovery_kind(token)
+            if !kind.is_empty() { return move kind }
+        }
+    }
+    ""
+}
+
+priv fn discovery_property(node: std.json.Value, key: str, field: str, path: str, mut row: DiscoveryRow) {
+    let .Some(v) = node.get_view(key) else { return }
+    let value = if v.as_str() is .Some(text) { text.trim() }
+        else if (field == "price" || field == "sku") && !(v is .Object { .. } | .List { .. } | .Null) {
+            let raw = v.encode()
+            if raw == "true" || raw == "false" { return }
+            move raw
+        } else { return }
+    discovery_add(mut row, field, value, if key == "headline" { 2 } else { 1 }, key, "$path/$key")
+}
+
+priv fn discovery_offer(offer: std.json.Value, path: str, mut row: DiscoveryRow) {
+    if !(offer is .Object { .. }) { return }
+    discovery_property(offer, "price", "price", path, mut row)
+    discovery_property(offer, "priceCurrency", "currency", path, mut row)
+}
+
+priv fn discovery_entity(node: std.json.Value, path: str, kind: str, mut scan: DiscoveryScan)
+    fails { ExtractError } {
+    let row = DiscoveryRow { location: path.clone() }
+    for field in ["name", "url", "description", "sku"] {
+        discovery_property(node, field, field, path, mut row)
+    }
+    discovery_property(node, "headline", "name", path, mut row)
+    if kind == "JobPosting" && discovery_rank(row, "name") == 0 {
+        discovery_property(node, "title", "name", path, mut row)
+    }
+    if kind == "Listing" && discovery_rank(row, "url") == 0 {
+        discovery_property(node, "item", "url", path, mut row)
+    }
+    if node.get_view("image") is .Some(image) {
+        if image is .Object { .. } {
+            discovery_property(image, "url", "image", "$path/image", mut row)
+        } else if image is .List { items } {
+            for i in 0..items.len() {
+                if items.get(i).as_str() is .Some(url) {
+                    discovery_add(mut row, "image", url.trim(), 1, "image", "$path/image/$i")
+                } else { discovery_property(items.get(i), "url", "image", "$path/image/$i", mut row) }
+                if discovery_rank(row, "image") > 0 { break }
+            }
+        } else { discovery_property(node, "image", "image", path, mut row) }
+    }
+    if node.get_view("offers") is .Some(offers) {
+        if offers is .List { items } {
+            // Never combine an amount and currency from different offers.
+            if items.len() == 1 { discovery_offer(items.get(0), "$path/offers/0", mut row) }
+        } else { discovery_offer(offers, "$path/offers", mut row) }
+    } else { discovery_offer(node, path, mut row) }
+    discovery_emit(row, "jsonld", kind, mut scan)?
+}
+
+priv fn discovery_ld_is(node: std.json.Value, kind: str) -> bool {
+    let .Some(t) = node.get_view("@type") else { return false }
+    if t.as_str() is .Some(token) { return ld_type_name(token, kind) }
+    if t is .List { items } {
+        for i in 0..items.len() {
+            if items.get(i).as_str() is .Some(token) && ld_type_name(token, kind) { return true }
+        }
+    }
+    false
+}
+
+priv fn discovery_nested(node: std.json.Value, path: str, entry: bool, mut scan: DiscoveryScan) fails { ExtractError } {
+    if path.len() > 4096 { fail .Limit }
+    match node {
+        .Object { keys, values } => {
+            let kind = discovery_type(node)
+            if !kind.is_empty() { discovery_entity(node, path, kind, mut scan)? }
+            // Only give an untyped member a record boundary inside an
+            // explicit ItemList. BreadcrumbList uses ListItem as well.
+            let wrapper = entry && discovery_ld_is(node, "ListItem")
+            let nested = wrapper && node.get_view("item") is .Some(inner) && (inner is .Object { .. } | .List { .. })
+            if entry && kind.is_empty() && !nested && (wrapper || node.get_view("@type") is .None) {
+                discovery_entity(node, path, "Listing", mut scan)?
+            }
+            for i in 0..keys.len() {
+                let key = keys.get(i)
+                let child = values.get(i)
+                if key == "@context" || !(child is .List { .. } | .Object { .. }) { continue }
+                let part = key.replace("~", "~0").replace("/", "~1")
+                let member = (key == "itemListElement" && discovery_ld_is(node, "ItemList")) || (nested && key == "item")
+                discovery_nested(child, "$path/$part", member, mut scan)?
+            }
+        },
+        .List { items } => {
+            for i in 0..items.len() {
+                discovery_nested(items.get(i), "$path/$i", entry, mut scan)?
+            }
+        },
+        _ => (),
+    }
+}
+
+// Reuse the same script validation, graph unwrapping, script numbering,
+// and lossless scalar decoding as the jsonld command.
+priv fn discover_scripts(page: bsoup.Soup, mut scan: DiscoveryScan) fails { ExtractError } {
+    let ld = LdScan {}
+    for script in page.select(page.root(), "script[type]") ?? fail ExtractError.Html {
+        let .Some(mime) = page.attr(script, "type") else { continue }
+        let media = if (try std.text.split_once(mime, ";")) is .Ok(pair) { pair.before.trim() } else { mime.trim() }
+        if !media.eq_ignore_ascii_case("application/ld+json") { continue }
+        ld.report.scripts += 1
+        if ld.report.scripts > 256 { fail .Limit }
+        if page.has_attr(script, "src") { ld_issue(mut ld, "external"); continue }
+        ld_script(page.text(script), "", mut ld) ?? fail ExtractError.Limit
+    }
+    for item in ld.report.items {
+        discovery_nested(item.value, "script[${item.script}]${item.pointer}", false, mut scan)?
+    }
+    scan.report.issues = move ld.report.issues
+}

@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -51,6 +51,7 @@ def main(target):
         if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
             raise ValueError("Version mismatch")
         run(exe, "test", "examples/regression.json")
+        run(exe, "discover", "examples/discover.html")
         run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
         files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]
         if not windows:

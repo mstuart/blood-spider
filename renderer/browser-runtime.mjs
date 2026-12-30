@@ -1,6 +1,7 @@
 // Shared by one-shot browser plans and interactive sessions.
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { target } from "./browser-network.mjs";
 
 export function check(condition) {
   if (!condition) throw new Error();
@@ -15,23 +16,94 @@ export function number(value, max) {
   check(Number.isInteger(value) && value >= 1 && value <= max);
 }
 
-export function validate(action) {
-  const keys = ["wait", "click", "type", "scroll", "waitMs", "load"];
-  const key = keys.find((name) => Object.hasOwn(action, name));
+export const states = ["visible", "attached", "hidden", "detached", "enabled", "disabled", "checked", "unchecked"];
+export const keys = ["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"];
+export const attributePattern = "^[A-Za-z_:][A-Za-z0-9_.:-]{0,127}$";
+
+// Plan and session selectors share the same argument names and validation.
+export const selectors = new Map([
+  ["wait", ["state", "text", "attr", "value", "timeoutMs"]],
+  ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
+  ["select", ["value"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
+]);
+
+export function validate(action, origin) {
+  const key = [...selectors.keys(), "scroll", "waitMs", "load", "navigate", "reload"]
+    .find((name) => Object.hasOwn(action, name));
   check(key);
-  fields(action, key === "type" ? [key, "text"] : key === "wait" ? [key, "state"] : [key]);
+  fields(action, [key, ...(selectors.get(key) ?? [])]);
+  if (key === "navigate") return target(action.navigate, origin);
+  if (key === "reload") return check(action.reload === true);
   if (key === "scroll") return number(action.scroll, 50);
   if (key === "waitMs") return number(action.waitMs, 5000);
   if (key === "load") return check(["load", "domcontentloaded", "networkidle"].includes(action.load));
   const selector = action[key];
   check(typeof selector === "string" && selector.trim() && selector.length <= 2048 && !selector.includes(">>"));
-  if (key === "type") check(typeof action.text === "string" && action.text.length <= 1024);
-  if (key === "wait" && action.state !== undefined) {
-    check(["visible", "attached", "hidden", "detached"].includes(action.state));
+  const { attr, value, text, state, limit, timeoutMs } = action;
+  if (attr !== undefined) check(typeof attr === "string" && new RegExp(attributePattern).test(attr));
+  if (limit !== undefined) number(limit, 100);
+  if (key === "type" || text !== undefined) check(typeof text === "string" && text.length <= 1024);
+  if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
+  if (key === "press") check(keys.includes(action.key));
+  if (key === "check") check(typeof action.checked === "boolean");
+  if (key === "wait") {
+    check([state, text, attr].filter((item) => item !== undefined).length <= 1);
+    check((attr === undefined) === (value === undefined));
+    if (text !== undefined) check(text.length > 0);
+    if (state !== undefined) check(states.includes(state));
+    if (timeoutMs !== undefined) number(timeoutMs, 30000);
   }
 }
 
-export async function perform(page, action) {
+// Re-resolve the first match on every poll. Applications may replace an
+// entire component between a click and the arrival of its response.
+async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, defaultMs) {
+  const timeout = timeoutMs ?? defaultMs;
+  if (!attr && !text && !["enabled", "disabled", "checked", "unchecked"].includes(state)) {
+    return locator.waitFor({ state: state ?? "visible", timeout });
+  }
+  const end = performance.now() + timeout;
+  for (;;) {
+    const remaining = end - performance.now();
+    check(remaining > 0); // Playwright treats a timeout of zero as unlimited.
+    const options = { timeout: Math.ceil(remaining) };
+    if (attr) {
+      if (await locator.getAttribute(attr, options) === value) return;
+    } else if (text) {
+      if ((await locator.textContent(options))?.includes(text)) return;
+    } else if (state === "enabled" || state === "disabled") {
+      if (await locator.isEnabled(options) === (state === "enabled")) return;
+    } else if (await locator.isChecked(options) === (state === "checked")) return;
+    await page.waitForTimeout(Math.max(0, Math.min(50, end - performance.now())));
+  }
+}
+
+async function extract(page, locator, { attr, limit = 100 }, origin) {
+  const url = target(page.url(), origin).href;
+  const count = await locator.count();
+  const values = [];
+  let bytes = 0;
+  for (let i = 0; i < Math.min(limit, count); i++) {
+    const match = locator.nth(i);
+    const value = attr ? await match.getAttribute(attr) : await match.textContent();
+    bytes += Buffer.byteLength(JSON.stringify(value));
+    check(bytes <= 256 * 1024);
+    values.push(value);
+  }
+  check(page.url() === url);
+  return { url, values, truncated: count > limit };
+}
+
+export async function perform(page, action, origin, defaultMs) {
+  if (action.navigate) {
+    await page.goto(target(action.navigate, origin).href, { waitUntil: "domcontentloaded" });
+    return;
+  }
+  if (action.reload) {
+    target(page.url(), origin);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    return;
+  }
   if (action.waitMs) return page.waitForTimeout(action.waitMs);
   if (action.load) return page.waitForLoadState(action.load);
   if (action.scroll) {
@@ -41,10 +113,19 @@ export async function perform(page, action) {
     }
     return;
   }
-  const locator = page.locator("css=" + (action.wait || action.click || action.type));
-  if (action.wait) return locator.first().waitFor({ state: action.state || "visible" });
-  if (action.click) return locator.click();
-  await locator.fill(action.text);
+  const key = [...selectors.keys()].find((name) => Object.hasOwn(action, name));
+  const locator = page.locator("css=" + action[key]);
+  switch (key) {
+    case "wait": return waitFor(page, locator.first(), action, defaultMs);
+    case "extract": return extract(page, locator, action, origin);
+    case "click": return locator.click();
+    case "hover": return locator.hover();
+    case "type": return locator.fill(action.text);
+    case "press": return locator.press(action.key);
+    case "check": return locator.setChecked(action.checked);
+    case "select": await locator.selectOption({ value: action.value }); return;
+    default: throw new Error();
+  }
 }
 
 export async function launch(timeout) {

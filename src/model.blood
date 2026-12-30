@@ -40,6 +40,10 @@ pub struct Fingerprint {
     pub markers: Vec<Marker> = []
     pub anchor: Marker = Marker {}
     pub repeated: bool = false
+    @std.Json(omit_empty)
+    pub context: str = ""
+    @std.Json(omit_empty)
+    pub repeated_label: Option<bool> = .None
 }
 
 @derive(std.Json, std.Eq)

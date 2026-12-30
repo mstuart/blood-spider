@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test independent workers, a loopback coordinator, and native crawls with no outside network."""
 
+import asyncio
 from collections import Counter
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,13 +14,15 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from pipeline.store import Queue
-from pipeline.worker import middleware
+from pipeline.worker import Slot, attempt, middleware, read_frame, spawn, worker as run_worker
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -62,6 +65,136 @@ def fixture(barrier):
             thread.join()
 
 
+def protocol(exe, env, plan, server):
+    seed = dict(plan["crawl"], schema=plan["schema"], url=server.url + "/safe")
+    lines = [dict(id=1, seed=seed), dict(id=2, seed=dict(seed, cookies="untrusted")),
+             dict(id=3, seed=dict(seed, url=server.url + "/partial")), dict(id=4, seed=seed)]
+    # Several commands in one pipe read, including a rejection and a partial
+    # result. Counters, verification failures and deduplication must not leak.
+    wire = b"".join(json.dumps(line).encode() + b"\n" for line in lines)
+    result = subprocess.run([exe, "worker"], env=env, input=wire, capture_output=True,
+                            check=True, timeout=15)
+    frames = [json.loads(line) for line in result.stdout.splitlines()]
+    assert [frame["id"] for frame in frames] == [1, 1, 2, 3, 3, 4, 4], frames
+    assert frames[2]["error"] and frames[2]["summary"]["pages"] == 0
+    assert frames[4]["error"] and frames[4]["summary"]["rejected"] == 1
+    assert frames[1]["summary"] == frames[-1]["summary"] and not frames[-1]["error"]
+    assert frames[0]["row"] == frames[-2]["row"] and server.counts["/safe"] == 2
+    for invalid in (b"\xff\n", b" " * 131073 + b"\n", wire[:15],
+                    b'{"id":1,"id":2}\n', b'{"id":1,"sessions":[]}\n'):
+        result = subprocess.run([exe, "worker"], env=env, input=invalid,
+                                capture_output=True, timeout=5)
+        assert result.returncode == 2 and not result.stdout, result
+    return frames[:2]
+
+
+async def interruptions(exe, queue, frames):
+    params = {"hooks": middleware([])[0]}
+    job = queue.call("claim", params)
+    original = job["url"]
+    slot = Slot(exe, True, [])
+    children = []
+    events = []
+
+    async def call(action, payload):
+        events.append((action, payload))
+        return {"accepted": action != "renew"}
+
+    async def broken(body, *, timeout=5, coordinator=call):
+        async def replacement(*args, **kwargs):
+            child = await spawn(sys.executable, "-u", "-c", "import sys,time;sys.stdin.readline();" + body,
+                                persistent=True)
+            children.append(child)
+            return child
+
+        with patch("pipeline.worker.spawn", replacement):
+            await attempt(coordinator, slot, job, timeout)
+        assert slot.process is None and children[-1].returncode is not None
+
+    # Feed a verified row followed by a mismatched summary, an abrupt EOF,
+    # or a late frame for another attempt. No provisional row can commit.
+    row, summary = frames
+    for fault in ("wrong count", "eof", "wrong id"):
+        request_id = slot.request_id + 1
+        body = f"print({json.dumps(dict(row, id=request_id))!r});"
+        if fault != "eof":
+            end = dict(summary, id=request_id)
+            if fault == "wrong count":
+                end["summary"] = dict(end["summary"], emitted=2)
+            else:
+                end["id"] = 99
+            body += f"print({json.dumps(end)!r});"
+        await broken(body)
+        assert events[-1][0] == "fail" and events[-1][1]["retry"], events
+
+    # A matching summary cannot certify a row that contradicts its checks.
+    valid = row["row"]
+    sku, title, price = valid["checks"]
+    absent = dict(price, status="absent", value="")
+    missing = dict(valid, data=dict(valid["data"], price=None), checks=[sku, title, absent])
+    for invalid in [
+        dict(valid, key="wrong-key"),
+        dict(valid, data=dict(valid["data"], sku="wrong-sku")),
+        dict(valid, data=dict(valid["data"], price=None)),
+        dict(valid, data=dict(valid["data"], price=30)),
+        dict(valid, checks=[dict(sku, status="absent", value=""), title, price],
+             data=dict(valid["data"], sku=None)),
+        missing,
+    ]:
+        request_id = slot.request_id + 1
+        await broken(f"print({json.dumps(dict(row, id=request_id, row=invalid))!r});"
+                     f"print({json.dumps(dict(summary, id=request_id))!r})")
+        assert events[-1][0] == "fail" and events[-1][1]["retry"], events
+
+    # A null projection is valid when an optional field is absent.
+    schema = job["plan"]["schema"]
+    fields = [dict(f, required=False) if f["name"] == "price" else f for f in schema["fields"]]
+    optional = dict(job, plan=dict(job["plan"], schema=dict(schema, fields=fields)))
+    stream = asyncio.StreamReader()
+    stream.feed_data(json.dumps(dict(row, row=missing)).encode() + b"\n")
+    assert await read_frame(stream, row["id"], 0, optional) == (missing, None)
+
+    await broken('print("x"*1048577);time.sleep(15)')
+    assert events[-1][0] == "fail" and events[-1][1]["retry"]
+    await broken("time.sleep(15)", timeout=0.2)
+    assert events[-1][1]["error"] == "seed timeout" and events[-1][1]["retry"]
+    await broken("time.sleep(15)")
+    assert events[-1][0] == "renew" and all(action != "finish" for action, _ in events)
+    async def slow_renewal(action, payload):
+        assert action == "renew"
+        # The deadline must stop the child even while this reply is pending.
+        await asyncio.wait_for(children[-1].wait(), timeout=3)
+        return {"accepted": False}
+
+    await broken("time.sleep(15)", timeout=1.5, coordinator=slow_renewal)
+
+    # A coordinator cannot turn either execution mode into a file reader.
+    invalid_plan = dict(job["plan"], crawl={"cookies": "/tmp/unsafe"})
+    invalid = SimpleNamespace(call=lambda *_: dict(job, plan=invalid_plan))
+    for persistent in (True, False):
+        forbidden = Slot(exe, persistent, [])
+        with patch("pipeline.worker.spawn") as launch:
+            try:
+                await run_worker(invalid, forbidden, params["hooks"], SimpleNamespace(timeout=1))
+                raise AssertionError("accepted a filename from the coordinator")
+            except ValueError as exc:
+                assert "expected object" in str(exc)
+            launch.assert_not_called()
+
+    # Replace the broken child and reuse exactly one live process. No files
+    # are created on the persistent path.
+    try:
+        with patch("pipeline.worker.tempfile.TemporaryDirectory", side_effect=AssertionError):
+            await attempt(call, slot, job, 10)
+            child = slot.process
+            assert child is not None and events[-1][0] == "finish"
+            await attempt(call, slot, dict(job, url=original + "-again"), 10)
+            assert slot.process is child and events[-1][1]["records"][0]["key"] == "SAFE-AGAIN"
+    finally:
+        await slot.close()
+    assert child.returncode == 0
+
+
 def main(binary):
     exe = Path(binary).resolve(strict=True)
     barrier = threading.Barrier(2)
@@ -70,7 +203,7 @@ def main(binary):
         path = Path(directory, "plan.json")
         db = Path(directory, "run.db")
         base = [sys.executable, "-m", "pipeline"]
-        worker = ["work", "--spider", exe, "--workers", "1"]
+        worker = ["work", "--persistent", "--spider", exe, "--workers", "1"]
         plan = json.loads((ROOT / "examples/pipeline.json").read_text())
         plan.update(crawl=dict(depth=1, limit=3, retries=0, delay_ms=0), lease_seconds=3, max_attempts=2)
 
@@ -91,7 +224,11 @@ def main(binary):
         init(left.url, "file:///dev/null", code=2)
         assert not db.exists()
         hooks = Path(directory, "hook.py")
-        hooks.write_text('''async def process(data, source, key):
+        hooks.write_text('''import asyncio
+async def process(data, source, key):
+    if key == "TWO":
+        # Stay busy longer than a whole lease. Another slot is polling.
+        await asyncio.sleep(3.25)
     assert data["title"] == "field notes"
     return {**data, "tag": "product"}
 ''')
@@ -117,6 +254,7 @@ def main(binary):
         finally:
             coordinator.terminate()
             coordinator.wait(timeout=5)
+            coordinator.stdout.close()
 
         report = status()
         assert report["done"] == 4 and report["attempts"] == 4 and report["records"] == 3, report
@@ -129,13 +267,41 @@ def main(binary):
         run(*worker, db, *extra)
         assert status() == report and run("export", db) == exported
 
+        frames = protocol(exe, env, plan, left)
+        db = Path(directory, "interruptions.db")
+        init(left.url + "/safe")
+        asyncio.run(interruptions(exe, Queue(db), frames))
+        assert not run("export", db)
+
         db = Path(directory, "failed.db")
         init(left.url + "/blocked", left.url + "/partial")
-        run("work", db, "--spider", exe, code=1)
+        run(*worker, db, code=1)
         assert left.counts["/blocked"] == 0 and not run("export", db)
         report = status()
         assert report["failed"] == 2 and report["attempts"] == 2, report
         assert "Robots" in report["errors"][0]["error"]
+
+        # Keep a worker online while new seeds arrive. Duplicates can raise
+        # pending priority but never reset completed work.
+        db = Path(directory, "append.db")
+        init(left.url + "/initial")
+        with subprocess.Popen([*base, *worker, db, "--idle-timeout", "2"], cwd=ROOT, env=env) as live:
+            deadline = time.monotonic() + 10
+            while Queue(db).status()["done"] != 1:
+                assert time.monotonic() < deadline and live.poll() is None
+                time.sleep(0.05)
+            path.write_text(json.dumps([dict(url=left.url + "/late"), dict(url="file:///etc/hosts")]))
+            run("enqueue", db, path, code=2)
+            assert status()["queued"] == 0
+            path.write_text(json.dumps([dict(url=left.url + "/initial", priority=20),
+                                        dict(url=left.url + "/late"),
+                                        dict(url=left.url + "/late#anchor", priority=5)]))
+            run("enqueue", db, path)
+            assert live.wait(timeout=10) == 0
+        assert status()["done"] == status()["attempts"] == 2 and left.counts["/initial"] == 1
+        assert left.counts["/late"] == 1
+        with sqlite3.connect(db) as conn:
+            assert conn.execute("SELECT priority FROM seeds ORDER BY id").fetchall() == [(0,), (5,)]
 
         db = Path(directory, "leases.db")
         init(left.url + "/fresh", left.url + "/next")
@@ -164,11 +330,11 @@ def main(binary):
             last = queue.call("claim", params)
             assert queue.call("fail", last | dict(error="timeout", retry=True))["accepted"]
             assert queue.call("claim", params) == {"wait": True}
-        run(*worker, db, code=1)
+        run("work", db, "--spider", exe, code=1)
         assert status()["attempts"] == 4 and status()["records"] == 1
         with sqlite3.connect(db) as conn:
             assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
-        print("pipeline checks passed (local and remote workers, robots, middleware, leases, atomic commits)")
+        print("pipeline checks passed (persistent and one-shot workers, coordinator, enqueue, leases, restarts)")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,216 @@
+namespace spider
+
+test "reused selector needs independent label, identity and any configured witness" {
+    let original = "<li>Balance <b class=due data-field=balance>43</b></li>"
+    let changed = "<li>Tax <b class=due data-field=vat>7</b>Balance <em data-field=balance>50</em></li>"
+    for witness in ["", "[data-field=balance]"] {
+        let c = Contract { rows: "li", fields: [
+            Field { name: "due", css: ".due", witness: witness.clone(), kind: "integer" },
+        ] }
+        let saved = extract(original, c, [])?
+        let before = extract(changed, c, saved.view_of())?
+        assert !verified(before.view_of())
+        assert export_rows("test", before.view_of(), c, .Json)?.contains("\"due\":null")
+        let updated = recover(changed, c, saved.view_of(), 75)?[0].fields[0]
+        assert updated.status == "recovered" && updated.confidence == 75 && updated.value == "50"
+        assert updated.detail.contains("different label and identity")
+        assert recover(changed, c, saved.view_of(), 76)?[0].fields[0].status != "recovered"
+        for bad in [
+            changed.replace("Tax ", ""),
+            changed.replace("Tax ", "Balance "),
+            changed.replace("data-field=balance", "data-field=other"),
+            changed.replace("Balance ", "Old balance "),
+            changed.replace("50", "TBD"),
+            changed.replace("</li>", "<b data-field=balance>10</b></li>"),
+        ] {
+            let withheld = recover(bad, c, saved.view_of(), 75)?
+            assert export_rows("test", withheld.view_of(), c, .Json)?.contains("\"due\":null")
+        }
+    }
+}
+
+test "a vanished, stale or duplicated witness blocks recovery of a reused class" {
+    let c = Contract { fields: [Field { name: "unit", css: ".unit", witness: ".proof" }] }
+    let old = extract("Unit <b class='unit proof' data-test=unit>kg</b>", c, [])?
+    for html in [
+        "Lot <b class='unit proof'>L</b>Unit <b data-test=unit>oz</b>",
+        "Lot <b class=unit>L</b>Unit <b data-test=unit>oz</b>",
+        "Lot <b class='unit proof'>L</b>Unit <b class=proof data-test=unit>oz</b>",
+    ] {
+        let rows = recover(html, c, old.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"unit\":null")
+    }
+}
+
+test "ignore stale branches only with active evidence and retain explicitly selected hidden values" {
+    let c = Contract { rows: "section", fields: [Field { name: "level", css: ".val", attr: "data-n" }] }
+    let group = "<p>Level <i class=val data-test=level data-n=1></i></p>"
+    let old = extract("<section>$group</section>", c, [])?
+    for wrapper in [
+        "aside", "nav", "article", "del", "s", "strike", "div hidden", "div inert",
+        "div aria-hidden=TRUE", "div style='DISPLAY: none !important'", "div style='visibility: hidden'",
+    ] {
+        let tag = wrapper.split_whitespace()[0]
+        let stale = "<$wrapper>$group</$tag>"
+        let html = "<section>$stale</section>"
+        let explicit = extract(html, c, [])?
+        assert verified(extract(html, c, explicit.view_of())?.view_of())
+        let lost = recover(html, c, old.view_of(), 75)?
+        assert export_rows("test", lost.view_of(), c, .Json)?.contains("\"level\":null")
+        let moved = "<section>$stale<p>Level <i data-test=level data-n=2></i></p></section>"
+        let now = recover(moved, c, old.view_of(), 75)?[0].fields[0]
+        assert now.status == "recovered" && now.value == "2"
+    }
+}
+
+test "paired copies must agree on their projected value and carry a single saved label" {
+    let spec = Contract { rows: "main", fields: [Field { name: "page", css: ".more", attr: "href" }] }
+    let old = extract("<main>Details <a class=more itemprop=url href=/a>A</a></main>", spec, [])?
+    let copies = "<main><p class=wide>Details <a class=more href=/b>B</a></p> <p class=narrow><a class=more href=/b>→</a></p></main>"
+    assert extract(copies, spec, old.view_of())?[0].fields[0].status == "ambiguous"
+    let now = recover(copies, spec, old.view_of(), 75)?[0].fields[0]
+    assert now.status == "recovered" && now.value == "/b"
+    for html in [
+        copies.replace("href=/b>→", "href=/c>→"),
+        copies.replace("class=narrow>", "class=narrow>Details "),
+        copies.replace("class=narrow>", "class=narrow>Previous "),
+        copies.replace("class=narrow>", "class=wide>"),
+        copies.replace("Details ", ""),
+    ] {
+        assert recover(html, spec, old.view_of(), 75)?[0].fields[0].status == "ambiguous"
+    }
+}
+
+test "short labels follow wrappers and semantic siblings but require uniqueness in both pages" {
+    let c = Contract { rows: "main", fields: [Field { name: "fare", css: ".sum", kind: "integer" }] }
+    let before = "<main><label>Fare</label> <b class=sum data-qa=fare>20</b></main>"
+    let clean = extract(before, c, [])?
+    let duplicate = extract(before.replace("</main>", "Fare <b>18</b></main>"), c, [])?
+    let moved = "<main><dl><dt>Fare</dt><dd><span><b>25</b></span></dd></dl></main>"
+    assert recover(moved, c, clean.view_of(), 75)?[0].fields[0].status == "recovered"
+    assert recover(moved, c, duplicate.view_of(), 75)?[0].fields[0].status != "recovered"
+    for html in [
+        moved.replace("Fare", "Old fare"),
+        moved.replace("<b>", "<b data-qa=cost>"),
+        moved.replace("</main>", "Fare <b></b></main>"),
+        moved.replace("</main>", "<i data-qa=fare></i></main>"),
+    ] {
+        assert recover(html, c, clean.view_of(), 75)?[0].fields[0].status != "recovered"
+    }
+}
+
+test "legacy duplicate metadata is recomputed without changing saved observations" {
+    let s = r#"{"fields":[{"name":"fee","css":".fee"}]}"#
+    let html = "<b class=fee itemprop=price>21</b><del itemprop=price>30</del>"
+    let saved = record(html, s)?
+    let legacy = std.json.encode(saved).replace("\"repeated\":false", "\"repeated\":true")
+    let restored = read_snapshot(legacy)?
+    assert restored.expected == saved.expected
+    let c = parse_contract(s)?
+    let replay = extract(html, c, restored.expected.view_of())?
+    assert compare(restored.expected.view_of(), replay.view_of()).is_empty()
+    let different = read_snapshot(legacy.replace("\"value\":\"21\"", "\"value\":\"22\""))?
+    assert compare(different.expected.view_of(), replay.view_of())[0].reason == "value"
+}
+
+test "an inactive selector without a saved label needs a unique visible marker" {
+    let c = Contract { fields: [Field { name: "answer", css: ".answer", kind: "integer" }] }
+    let old = extract("<b class=answer data-test=answer>9</b>", c, [])?
+    let hidden = "<b class=answer data-test=answer hidden>9</b>"
+    let active = "<b data-test=answer>11</b>"
+    let fixed = recover("$hidden$active", c, old.view_of(), 75)?[0].fields[0]
+    assert fixed.status == "recovered" && fixed.value == "11"
+    let both = hidden.clone()
+    both.push(active.replace("<b ", "<b class=answer "))
+    assert recover(both, c, old.view_of(), 75)?[0].fields[0].status == "recovered"
+    for page in [hidden.clone(), "$hidden$active$active", "$hidden<b>11</b>"] {
+        let rows = recover(page, c, old.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"answer\":null")
+    }
+}
+
+test "same label in another marked region does not replace a field" {
+    let c = Contract { fields: [Field { name: "amount", css: ".total" }] }
+    for attribute in ["aria-label", "itemprop"] {
+        let page = "<div $attribute=due>Amount <b class=total>20</b></div>"
+        let saved = extract(page, c, [])?
+        let stale = page.replace("=due", "=charged")
+        let withheld = recover(stale, c, saved.view_of(), 75)?
+        assert export_rows("test", withheld.view_of(), c, .Json)?.contains("\"amount\":null")
+        let changed = page.replace("class=total", "class=cost").replace(">20", ">23")
+        let fixed = recover(changed, c, saved.view_of(), 75)?[0].fields[0]
+        assert fixed.status == "recovered" && fixed.value == "23"
+    }
+}
+
+test "a selector moved to a parent still requires corroborating evidence" {
+    let c = Contract { fields: [Field { name: "status", css: ".flag", attr: "data-code" }] }
+    let old = extract("Status <i class=flag data-test=state data-code=ok></i>", c, [])?
+    let now = "<div class=flag>Status: <i data-test=state data-code=due></i></div>"
+    let updated = recover(now, c, old.view_of(), 75)?[0].fields[0]
+    assert updated.status == "recovered" && updated.value == "due"
+    assert updated.detail.contains("moved to parent")
+    for bad in [
+        now.replace("Status:", "Previous status:"),
+        now.replace("data-test=state", "data-test=due"),
+        now.replace("class=flag", "class=flag data-code=old"),
+    ] {
+        assert recover(bad, c, old.view_of(), 75)?[0].fields[0].status != "recovered"
+    }
+}
+
+test "key drift blocks automatic recovery even if the strings still match" {
+    let c = Contract { rows: "li", key: "code", fields: [
+        Field { name: "code", css: ".key" }, Field { name: "zip", css: ".zip" },
+    ] }
+    let before = "<li><b class=key data-role=code>C</b><i class=zip data-role=postal>12</i></li>"
+    let old = extract(before, c, [])?
+    let after = before.replace("data-role=code", "data-role=country").replace("class=zip", "class=post")
+    assert (try recover(after, c, old.view_of(), 75)) is .Err(ExtractError.Key)
+}
+
+test "a label cannot rescue lost independent markers or a hidden witness" {
+    let c = Contract { fields: [Field { name: "code", css: ".status" }] }
+    let old = extract("State <i class=status data-role=state data-test=flag>A</i>", c, [])?
+    let moved = "State <i>B</i>"
+    assert recover(moved, c, old.view_of(), 75)?[0].fields[0].status != "recovered"
+    let proof = Contract { fields: [Field { name: "code", css: ".status", witness: ".proof" }] }
+    let saved = extract("State <i class='status proof' data-role=state>A</i>", proof, [])?
+    let now = "State <i hidden class=proof data-role=state>A</i><div>State <i data-role=state>B</i></div>"
+    let rows = recover(now, proof, saved.view_of(), 75)?
+    assert export_rows("test", rows.view_of(), proof, .Json)?.contains("\"code\":null")
+}
+
+test "paired text copies need matching leaf text and distinct containers" {
+    let c = Contract { fields: [Field { name: "unit", css: ".unit" }] }
+    let old = extract("Unit <b class=unit>kg</b>", c, [])?
+    let html = "<div class=large>Unit <b class=unit>oz</b></div><div class=compact><b class=unit>oz</b></div>"
+    let now = recover(html, c, old.view_of(), 75)?[0].fields[0]
+    assert now.status == "recovered" && now.value == "oz"
+    for bad in [html.replace("oz</b></div><div", "g</b></div><div"), html.replace(">oz<", "><i>oz</i><")] {
+        assert recover(bad, c, old.view_of(), 75)?[0].fields[0].status == "ambiguous"
+    }
+}
+
+test "a label extension without a selector on the wrapper needs review" {
+    let c = Contract { fields: [Field { name: "status", css: ".flag" }] }
+    let old = extract("Status <i class=flag data-test=state>open</i>", c, [])?
+    for css in ["flag", "due"] {
+        let now = "Status on <i class=$css data-test=state>Friday</i>"
+        let rows = recover(now, c, old.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"status\":null")
+    }
+}
+
+test "inner semantic labels do not hide a change of outer container" {
+    let c = Contract { fields: [Field { name: "price", css: ".price" }] }
+    for inner in ["aria-label=amount", "itemprop=amount"] {
+        let before = "<section id=total><div $inner>Balance <b class=price>123</b></div></section>"
+        let saved = extract(before, c, [])?
+        let after = before.replace("id=total", "id=tax").replace(">123", ">9")
+        let strict = extract(after, c, saved.view_of())?
+        assert !verified(strict.view_of())
+        let rows = recover(after, c, saved.view_of(), 75)?
+        assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"price\":null")
+    }
+}

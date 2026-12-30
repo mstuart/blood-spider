@@ -1,5 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 
+import { writeReport } from "./report.mjs";
+
 const workloads = [
   { id: "small", label: "30 titles", size: 30, mode: "text" },
   { id: "titles", label: "1,000 titles", size: 1000, mode: "text" },
@@ -79,13 +81,82 @@ function plots(report) {
     })
     .join("");
 }
+async function accuracyTable(repo, icon) {
+  const raw = await readFile("../benchmarks/departures.json", "utf8");
+  const { runs } = JSON.parse(raw);
+  await writeFile("dist/departures.json", raw);
+  const platforms = [false, true].map((witness) => {
+    const counts = ["spider 0.3.0", "spider 0.4.0"].map((version) => {
+      const { counts: result } = runs[version].find(
+        (r) => r.threshold === 75 && r.witness === witness
+      );
+      if (
+        result.correct + result.withheld !== 12 ||
+        result.rejected !== 6 ||
+        result.wrong
+      ) {
+        throw new Error("Review the platform measurements");
+      }
+      return result.correct;
+    });
+    return [witness ? "Rail with witness" : "Rail", 12, ...counts];
+  });
+  const rows = [
+    ["Catalog", 96, 87, 96],
+    ["Schedule", 16, 4, 12],
+    ["Price", 13, 10, 10],
+    ...platforms,
+  ].map(
+    ([task, valid, previous, current]) =>
+      `<tr><th scope="row">${task}</th><td>${valid}</td><td>${previous}</td><td>${current}</td></tr>`
+  );
+  return `<section aria-labelledby="accuracy">
+    <h2 id="accuracy"><a href="#accuracy">Extraction accuracy</a></h2>
+    <p>How many correct values can you publish without review? Both versions ran with <code>--recover-at 75</code>. They returned no wrong answers on these local fixtures. The gap between correct and valid counts shows how many updates still needed review.</p>
+    <table class="spider-runs" aria-label="Correct values by version">
+      <thead><tr><th scope="col">Fixture</th><th scope="col">Valid</th><th scope="col">0.3 correct</th><th scope="col">0.4 correct</th></tr></thead>
+      <tbody>${rows.join("")}</tbody>
+    </table>
+    <p>We developed the matcher using the catalog, schedule and price cases. We held back the rail pages until the rules were frozen. A witness must uniquely identify a proposed replacement. That prevented four additional updates when the second selector disappeared or matched multiple elements. Both rail runs rejected six invalid or ambiguous values.</p>
+    <p>On the same 16 schedule revisions, Scrapling 0.5.4 with adaptive CSS returned six correct times and six wrong times. It left four empty. All six mistakes came from selectors that still matched. These counts describe one schema and its fixtures.</p>
+    <div class="resources"><a href="departures.json">Platform results (JSON) ${icon("up")}</a><a href="${repo}/blob/main/benchmarks/real_spider/schedules.md">Every schedule result ${icon("up")}</a><a href="adaptive.html">How recovery works ${icon("up")}</a></div>
+  </section>`;
+}
+
+async function workerTable(repo, icon) {
+  const data = JSON.parse(
+    await readFile("../benchmarks/throughput/results.json", "utf8")
+  );
+  const rows = ["one-shot-1", "persistent-1", "one-shot-4", "persistent-4"].map(
+    (key) => {
+      const stats = data.summary[key];
+      if (data.samples[key].length !== 20 || !(stats.median_peak_kib > 0)) {
+        throw new Error(`Missing measurements for ${key}`);
+      }
+      const mode = key.startsWith("persistent") ? "Persistent" : "One-shot";
+      return `<tr><th scope="row">${mode} · ${key.at(-1)}</th><td>${stats.seeds_per_s.toFixed(2)}</td><td>${(stats.p95_ms / 1000).toFixed(2)}</td><td>${(stats.median_peak_kib / 1024).toFixed(1)}</td></tr>`;
+    }
+  );
+  return `<section aria-labelledby="workers">
+   <h2 id="workers"><a href="#workers">Pipeline workers</a></h2>
+   <p>One or four worker slots process 128 seeds with eight products each. Each run verifies all 1,024 records. The local server closes every connection. A persistent slot reuses a native process across seeds.</p>
+   <table class="spider-runs" aria-label="Pipeline performance">
+    <thead><tr><th scope="col">Mode · slots</th><th scope="col">Seeds/s</th><th scope="col">p95 (s)</th><th scope="col">RSS (MiB)</th></tr></thead>
+    <tbody>${rows.join("")}</tbody>
+   </table>
+   <p>Rate is the median over 20 shuffled runs. The p95 is the second slowest batch. RSS is the median sampled peak across three separate runs of the scheduler and its children. A sample can miss short processes and count shared pages twice. The longer runs cover 2,048 seeds with persistent workers.</p>
+   <div class="resources"><a href="${repo}/tree/main/benchmarks/throughput">Memory traces and method ${icon("up")}</a><a href="pipeline.html">Run a queue ${icon("up")}</a></div>
+  </section>`;
+}
+
 async function spiderTable(repo, icon) {
   const raw = await readFile("../benchmarks/real_spider/results.json", "utf8");
   const data = JSON.parse(raw);
   const cases = [
-    ["https-pool", "Spider 0.3 · pooled"],
-    ["https-current", "Spider 0.3 · default"],
-    ["https-baseline", "Spider 0.2"],
+    ["https-pool", "Spider 0.4 · pooled"],
+    ["https-baseline-pool", "Spider 0.3 · pooled"],
+    ["https-current", "Spider 0.4 · default"],
+    ["https-baseline", "Spider 0.3 · default"],
     ["https-scrapling", "Scrapling 0.5.4"],
   ];
   const rows = cases.map(([key, name]) => {
@@ -113,7 +184,7 @@ async function spiderTable(repo, icon) {
     <div class="resources"><a href="spiders.json">All HTTP and HTTPS data (JSON) ${icon("up")}</a><a href="${repo}/tree/main/benchmarks/real_spider">Run the experiment ${icon("up")}</a></div>
     <div class="method">
      <p><strong>Process</strong> includes imports, TLS, crawling, output and exit. <strong>Span</strong> runs from the first to the last request arriving at the server. It excludes startup, the initial handshake and the last response. <strong>Sockets</strong> counts accepted connections.</p>
-     <p>Spider 0.3 can <a href="https.html">reuse TLS connections</a> with a separate libcurl helper. The default starts curl for each request. Scrapling uses its Spider scheduler and a shared HTTP session. Python startup and scheduler waits contribute to the elapsed time. Network latency, parallelism and browser rendering can change the results.</p>
+     <p>Both Spider versions can <a href="https.html">reuse TLS connections</a> with a separate libcurl helper. The default starts curl for each request. Scrapling uses its Spider scheduler and a shared HTTP session. Python startup and scheduler waits contribute to the elapsed time. Network latency, parallelism and browser rendering can change the results.</p>
     </div>
   </section>`;
 }
@@ -131,7 +202,7 @@ async function crawlTable(repo, icon, esc) {
     });
   await writeFile("dist/crawl-results.json", raw);
   return `<section aria-labelledby="crawl">
-    <h2 id="crawl"><a href="#crawl">HTTP without keep-alive · 0.3</a></h2>
+    <h2 id="crawl"><a href="#crawl">HTTP without keep-alive · 0.4</a></h2>
     <div class="loopback">
      <div><table aria-label="Time per complete local crawl">
       <thead><tr><th scope="col">Client stack</th><th scope="col">Median (ms)</th></tr></thead>
@@ -147,6 +218,7 @@ export async function benchmarks(repo, icon, esc) {
   const raw = await readFile("../benchmarks/results.json", "utf8");
   const report = JSON.parse(raw);
   const chart = plots(report);
+  await writeReport(repo, report, esc);
   await writeFile("dist/results.json", raw);
   const buttons = workloads
     .map(
@@ -168,8 +240,9 @@ export async function benchmarks(repo, icon, esc) {
     .join("");
   return `<article class="bench">
  <div class="eyebrow"><span class="slashes"></span>Blood Spider <i>/</i> Benchmarks</div>
- <h1>Selector benchmarks</h1>
- <p>Compare <a href="#https">HTTPS crawls in Spider 0.3 and Scrapling</a>. The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
+ <h1>Benchmarks</h1>
+ <p><a href="report.html">Read the offline report on how often the scrapers got it right ${icon("up")}</a></p>
+ <p>Compare <a href="#accuracy">extraction accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>. The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
  <section class="comparison" aria-label="Compare libraries">
   <div class="settings">
    <div class="workload" role="group" aria-label="Workload">${buttons}</div>
@@ -180,6 +253,8 @@ export async function benchmarks(repo, icon, esc) {
  </section>
  <div class="resources"><a href="results.json">Open data (JSON) ${icon("up")}</a>
  <a href="${repo}/blob/main/benchmarks/run.py">View benchmark source ${icon("up")}</a></div>
+ ${await accuracyTable(repo, icon)}
+ ${await workerTable(repo, icon)}
  ${await spiderTable(repo, icon)}
  ${await crawlTable(repo, icon, esc)}
  <div class="method">

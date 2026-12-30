@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -70,6 +70,11 @@ def main(target):
                     archive.add(file)
         shutil.unpack_archive(out, tmp)
         run(Path(tmp) / binary, "test", "examples/regression.json")
+        report = Path(tmp) / "inspection.html"
+        run(Path(tmp) / binary, "inspect", "examples/original.html", "--schema",
+            "examples/product.json", "--output", report)
+        if "Field Notes" not in report.read_text(encoding="utf-8"):
+            raise RuntimeError("packaged inspector did not include the fixture")
         if not windows:
             probe = subprocess.run([Path(tmp) / "spider-pool"], check=True, timeout=5,
                                    input=b"BSP1 1 1000 524288\nhttp://example.invalid/\n",

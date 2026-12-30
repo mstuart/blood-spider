@@ -94,6 +94,44 @@ class Site(BaseHTTPRequestHandler):
             label = "shared" if self.headers.get("Cookie") == "item=pen" else "new"
             return send(f"""<h1>{label}</h1><p></p>
                 <script>document.querySelector("p").textContent = localStorage.color || "-"</script>""")
+        if self.path == "/dynamic":
+            return send("""<!doctype html>
+                <button id="menu">Options</button>
+                <div id="filters" hidden>
+                  <select><option value="all">All</option><option value="blue">Blue ink</option></select>
+                  <input type="checkbox" id="stock">
+                  <button id="apply" disabled>Apply</button>
+                </div>
+                <h1 data-status="busy">Loading</h1>
+                <ul><li data-id="1">One</li><li>Two</li></ul>
+                <script>
+                  const apply = document.querySelector('#apply');
+                  document.querySelector('#menu').onmouseenter = () => {
+                    document.querySelector('#filters').hidden = false;
+                  };
+                  document.querySelector('#stock').onchange = () => setTimeout(() => {
+                    apply.disabled = !document.querySelector('#stock').checked;
+                  }, 120);
+                  apply.onclick = () => {
+                    const color = document.querySelector('select').value;
+                    sessionStorage.setItem('choice', color);
+                    fetch('/mutate', { method: 'POST' }).catch(() => {});
+                    setTimeout(() => {
+                      const heading = document.createElement('h1');
+                      heading.textContent = 'Showing ' + color;
+                      document.querySelector('h1').replaceWith(heading);
+                      setTimeout(() => heading.dataset.status = 'ready', 120);
+                    }, 120);
+                  };
+                </script>""")
+        if self.path == "/tab":
+            return send("""<p></p><script>
+                const visits = Number(sessionStorage.visits || 0) + 1;
+                sessionStorage.visits = visits;
+                document.querySelector('p').textContent = (sessionStorage.choice || 'new') + visits;
+                </script>""")
+        if self.path == "/large":
+            return send("<p>" + "x" * 262145 + "</p>")
         if self.path == "/stuck":
             return send("<script>while(true){}</script>")
         self.send_error(403)
@@ -136,6 +174,14 @@ def main():
             run(dict(url=origin, actions=[{"evaluate": "secret"}]), success=False)
             run(dict(url="file:///etc/passwd"), success=False)
             run(dict(url=origin.replace("://", "://secret@")), success=False)
+            for action in [{"navigate": other + "/trap"}, {"reload": False},
+                           {"select": "#secret"}, {"check": "input", "checked": "false"},
+                           {"press": "button", "key": "Control+L"}, {"hover": "a >> b"},
+                           {"wait": "h1", "text": "x", "state": "enabled"},
+                           {"wait": "p", "attr": "title"}, {"wait": "h1", "timeoutMs": 0},
+                           {"extract": "p", "limit": 101}, {"extract": "p", "attr": "not valid"}]:
+                run(session, dict(session, actions=[action]), success=False)
+            run(dict(session, includeHtml=False, htmlPath=str(html)), success=False)
             assert not site.requests
 
             actions = [{"load": "load"}, {"type": "#q", "text": "Blue"}, {"click": "button"},
@@ -162,6 +208,38 @@ def main():
                                           "/api", "/note", "/session", "/excluded", "/escape"}, site.requests
             assert site.times[-1] - site.times[1] >= 0.30, site.times
 
+            dynamic = origin + "/dynamic"
+            tab = origin + "/tab"
+            actions = [
+                {"hover": "#menu"}, {"wait": "#apply", "state": "disabled"},
+                {"select": "select", "value": "blue"}, {"check": "#stock", "checked": True},
+                {"wait": "#stock", "state": "checked"}, {"wait": "#apply", "state": "enabled"},
+                {"press": "#apply", "key": "Enter"}, {"wait": "h1", "text": "blue", "timeoutMs": 2500},
+                {"wait": "h1", "attr": "data-status", "value": "ready"},
+                {"extract": "h1"}, {"extract": "li", "attr": "data-id"},
+                {"extract": "li", "limit": 1}, {"extract": ".missing"},
+                {"check": "#stock", "checked": False}, {"wait": "#stock", "state": "unchecked"},
+                {"navigate": tab}, {"extract": "p"}, {"reload": True}, {"extract": "p"},
+            ]
+            first, clean = run(dict(url=dynamic, actions=actions, includeHtml=False),
+                               dict(url=tab), capture="metadata")
+            assert first["url"] == tab and "html" not in first and first["blocked"] >= 1, first
+            assert [r["url"] for r in first["network"]] == [dynamic, tab, tab]
+            assert first["extractions"] == [
+                dict(url=dynamic, values=["Showing blue"], truncated=False),
+                dict(url=dynamic, values=["1", None], truncated=False),
+                dict(url=dynamic, values=["One"], truncated=True),
+                dict(url=dynamic, values=[], truncated=False),
+                dict(url=tab, values=["blue1"], truncated=False),
+                dict(url=tab, values=["blue2"], truncated=False),
+            ], first
+            assert "<p>new1</p>" in clean["html"]
+            assert "/mutate" not in site.requests
+            run(dict(url=origin + "/large", actions=[{"extract": "p"}]), success=False)
+            timeout = {"wait": "p", "text": "secret", "timeoutMs": 150}
+            run(dict(session, actions=[timeout], htmlPath=str(html.with_suffix(".late"))), success=False)
+            assert not html.with_suffix(".late").exists()
+            run(dict(session, actions=[{"navigate": origin + "/private"}]), success=False)
             run(page, success=False)  # Refuse to overwrite saved captures.
             fresh, = run(session)
             assert "<h1>new</h1><p>-</p>" in fresh["html"] and fresh["network"] == []

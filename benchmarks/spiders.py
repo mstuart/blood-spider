@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import ssl
 from statistics import median
 import subprocess
@@ -23,13 +24,15 @@ from run import HERE, REPO
 DIR = HERE / "real_spider"
 SEED = 504
 CASES = ("http-baseline", "http-current", "http-scrapling",
-         "https-baseline", "https-current", "https-pool", "https-scrapling")
+         "https-baseline", "https-current", "https-baseline-pool", "https-pool", "https-scrapling")
+VERSIONS = {"baseline": "spider 0.3.0", "current": "spider 0.4.0", "scrapling": "0.5.4"}
+BINARIES = ("baseline", "current", "pool", "baseline_pool")
 
 
-def order(trials):
+def order(trials, cases=CASES):
     rng = random.Random(SEED)
     for _ in range(trials + 1):  # first round warms filesystem caches
-        yield rng.sample(CASES, len(CASES))
+        yield rng.sample(cases, len(cases))
 
 
 def fixture_info():
@@ -101,17 +104,18 @@ def certificate(folder):
 
 
 def run(case, sites, args, folder, env, titles):
-    scheme, engine = case.split("-")
+    scheme, engine = case.split("-", 1)
     site = sites[scheme]
     origin = f"{scheme}://127.0.0.1:{site.server_port}"
     if engine == "scrapling":
         command = [sys.executable, DIR / "client.py", origin + "/"]
     else:
-        exe = args.baseline if engine == "baseline" else args.current
+        baseline = engine in ("baseline", "baseline-pool")
+        exe = args.baseline if baseline else args.current
         command = [exe, "crawl", origin + "/", "--css", CSS, "--format", "jsonl",
                    "--jobs", "1", "--depth", "1", "--delay-ms", "0", "--retries", "0"]
-        if engine == "pool":
-            command.extend(["--https-pool", args.pool])
+        if engine in ("baseline-pool", "pool"):
+            command.extend(["--https-pool", args.baseline_pool if baseline else args.pool])
 
     site.seen.clear()
     before = site.connections
@@ -143,16 +147,27 @@ def summarize(samples):
     } for case, rows in samples.items()}
 
 
-def verify(data, trials=TRIALS):
-    samples = data["samples"]
-    if data["fixture"] != fixture_info() or data["order"] != list(order(trials)):
-        raise ValueError("Fixture or execution order changed")
-    if set(samples) != set(CASES) or data["summary"] != summarize(samples):
-        raise ValueError("Missing case or inconsistent median")
-    expected = {"baseline": "spider 0.2.0", "current": "spider 0.3.0", "scrapling": "0.5.4"}
+def check_versions(versions, expected=VERSIONS):
     for key, value in expected.items():
-        if data["versions"][key] != value:
+        if versions[key] != value:
             raise ValueError(f"Expected {key} version {value}")
+
+
+def verify(data, trials=TRIALS, *, archived=False):
+    cases, binaries, versions = CASES, BINARIES, VERSIONS
+    if archived:  # The 0.3.0 comparison used 0.2.0, which had no HTTPS pool.
+        cases = tuple(case for case in CASES if case != "https-baseline-pool")
+        binaries = ("baseline", "current", "pool")
+        versions = {"baseline": "spider 0.2.0", "current": "spider 0.3.0", "scrapling": "0.5.4"}
+    check_versions(data["versions"], versions)
+    hashes = data["binary_sha256"]
+    if set(hashes) != set(binaries) or not all(re.fullmatch("[0-9a-f]{64}", h) for h in hashes.values()):
+        raise ValueError("Missing or invalid binary hash")
+    samples = data["samples"]
+    if data["fixture"] != fixture_info() or data["order"] != list(order(trials, cases)):
+        raise ValueError("Fixture or execution order changed")
+    if set(samples) != set(cases) or data["summary"] != summarize(samples):
+        raise ValueError("Missing case or inconsistent median")
     for case, rows in samples.items():
         if len(rows) != trials:
             raise ValueError(f"{case}: missing trial")
@@ -172,10 +187,9 @@ def measure(args, folder):
                     python_curl=output(sys.executable, "-c", "import curl_cffi; print(curl_cffi.__curl_version__)"),
                     curl=output("curl", "-V"), baseline=output(args.baseline, "--version"),
                     current=output(args.current, "--version"))
-    if versions["baseline"] != "spider 0.2.0":
-        raise ValueError("Expected a Blood Spider 0.2.0 baseline")
+    check_versions(versions)
     hashes = {name: hashlib.sha256(Path(getattr(args, name)).read_bytes()).hexdigest()
-              for name in ("baseline", "current", "pool")}
+              for name in BINARIES}
 
     pages, titles = site_data()
     tls, cert = certificate(folder)
@@ -204,7 +218,9 @@ def measure(args, folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=os.path.abspath, help="Path to the v0.2.0 executable")
+    parser.add_argument("--baseline", type=os.path.abspath, help="Path to the v0.3.0 executable")
+    parser.add_argument("--baseline-pool", type=os.path.abspath,
+                        help="Path to v0.3.0 spider-pool (defaults to the directory of --baseline)")
     parser.add_argument("--current", type=os.path.abspath, default=REPO / "spider")
     parser.add_argument("--pool", type=os.path.abspath, default=REPO / "spider-pool")
     parser.add_argument("--quick", action="store_true", help="One measured round")
@@ -216,7 +232,11 @@ if __name__ == "__main__":
         print("Verified HTTP and HTTPS spider samples and medians")
     else:
         if not args.baseline:
-            parser.error("Provide --baseline /path/to/v0.2.0/spider")
+            parser.error("Provide --baseline /path/to/v0.3.0/spider")
+        if not args.baseline_pool:
+            args.baseline_pool = Path(args.baseline).with_name("spider-pool")
+        if Path(args.baseline_pool).resolve() == Path(args.pool).resolve():
+            parser.error("Provide separate v0.3.0 and v0.4.0 helpers with --baseline-pool and --pool")
         with tempfile.TemporaryDirectory() as tmp:
             data = measure(args, Path(tmp))
         print(json.dumps(data["summary"], indent=2))

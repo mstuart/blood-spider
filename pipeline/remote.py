@@ -3,12 +3,11 @@
 import hmac
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 import os
 import re
 import sqlite3
 
-from .plan import encode, integer, MAX_BODY
+from .plan import decode, encode, integer, MAX_BODY
 
 
 def authorization():
@@ -34,7 +33,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = integer(int(self.headers.get("Content-Length", "0")), 1, MAX_BODY)
-            message = json.loads(self.rfile.read(size))
+            body = self.rfile.read(size)
+            if len(body) != size:
+                raise ValueError("incomplete request")
+            message = decode(body)
             result = self.server.queue.call(self.path[1:], message)
             response = encode(result)
         except (TypeError, KeyError, ValueError, OverflowError, RecursionError, sqlite3.ProgrammingError):
@@ -75,6 +77,12 @@ class Remote:
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError(f"coordinator returned HTTP {response.status} for {action}")
-            return json.loads(response.read(MAX_BODY))
+            body = response.read(MAX_BODY + 1)
+            if len(body) > MAX_BODY or response.length:
+                raise ValueError("oversized or incomplete coordinator response")
+            result = decode(body)
+            if not isinstance(result, dict):
+                raise ValueError("invalid coordinator response")
+            return result
         finally:
             conn.close()

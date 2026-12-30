@@ -52,6 +52,20 @@ def main():
             expired = Path(folder) / "expired.json"
             cli(start, flags=["--session-ms", "20", "--state-out", expired], success=False)
             assert not expired.exists()
+            tab = dict(op="open", url=origin + "/tab")
+            opened, status, before_reload, reloaded, after_reload, discarded = cli(
+                tab, dict(op="status"), dict(op="extract", selector="p"), dict(op="reload"),
+                dict(op="extract", selector="p"), dict(close, save=False),
+                flags=["--state-out", first],
+            )
+            assert all(item["session"] == opened["session"] for item in
+                       (status, before_reload, reloaded, after_reload))
+            assert 0 < status["expiresInMs"] <= 300000 and status["remaining"] == 62
+            assert before_reload["values"] == ["new1"] and after_reload["values"] == ["new2"]
+            assert discarded == dict(closed=True, saved=False) and not first.exists()
+            timed_out = cli(tab, dict(op="wait", selector="p", attr="title", value="sensitive",
+                                       timeoutMs=120), close, flags=["--state-out", first], success=False)
+            assert len(timed_out) == 1 and not first.exists()
             opened, page, saved = cli(start, dict(capture, screenshot=True), close,
                                       flags=["--block", "media,image", "--state-out", first])
             assert opened["session"] == page["session"] and page["png"].startswith("iVBOR")

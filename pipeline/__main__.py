@@ -8,7 +8,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from .plan import integer
+from .plan import integer, read_json, seed_rows
 from .remote import Remote, serve
 from .store import Queue, initialize
 from .worker import middleware, work
@@ -20,11 +20,16 @@ def main():
     init = commands.add_parser("init", help="create a new queue from a JSON plan")
     init.add_argument("database", type=Path)
     init.add_argument("plan", type=Path)
+    add = commands.add_parser("enqueue", help="append new seeds to an existing queue")
+    add.add_argument("database", type=Path)
+    add.add_argument("seeds", type=Path, help="JSON array of seed objects")
     run = commands.add_parser("work", help="drain the queue")
     run.add_argument("database", type=Path, nargs="?")
     run.add_argument("--coordinator", metavar="URL", help="use the loopback coordinator instead of a database")
     run.add_argument("--workers", type=int, default=4, help="concurrent seed crawls (default 4)")
     run.add_argument("--timeout", type=int, default=600, help="seconds per seed (default 600)")
+    run.add_argument("--persistent", action="store_true", help="reuse a native process per slot")
+    run.add_argument("--idle-timeout", type=int, default=0, help="seconds to await new seeds after draining")
     run.add_argument("--spider", type=Path, default=Path("./spider"))
     for command in (init, run):
         command.add_argument("--middleware", type=Path, action="append", default=[],
@@ -41,11 +46,14 @@ def main():
             parser.error("supply either a database or --coordinator")
         integer(args.workers, 1, 32)
         integer(args.timeout, 1, 86400)
+        integer(args.idle_timeout, 0, 86400)
         queue = Remote(args.coordinator) if args.coordinator else Queue(args.database)
         return asyncio.run(work(queue, args))
     if args.command == "init":
         initialize(args.database, args.plan, middleware(args.middleware)[0])
     queue = Queue(args.database)
+    if args.command == "enqueue":
+        queue.enqueue(seed_rows(read_json(args.seeds)))
     if args.command == "serve":
         serve(queue, integer(args.port, 0, 65535))
     elif args.command == "export":

@@ -39,3 +39,16 @@ test "recover a unique marker using version two" {
     assert rows[0].fields[0].value == "31"
     assert rows[0].fields[0].status == "recovered"
 }
+
+test "distinguish an old CSS hit from a relocated field" {
+    let schema = r#"{"fields":[{"name":"due","css":".due","type":"integer","witness":"[data-field=balance]"}]}"#
+    let saved = spider.record("Balance <b class=due data-field=balance>42</b>", schema)?
+    let spec = spider.parse_contract(schema)?
+    let now = "Tax <b class=due>7</b>Balance <em data-field=balance>50</em>"
+    let strict = spider.extract(now, spec, saved.expected.view_of())?
+    assert !spider.verified(strict.view_of())
+    let result = spider.recover(now, spec, saved.expected.view_of(), 75)?
+    let due = result[0].fields[0]
+    assert due.status == "recovered" && due.value == "50" && due.confidence == 75
+    assert !spider.verified(result.view_of())
+}

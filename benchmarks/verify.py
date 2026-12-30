@@ -4,11 +4,14 @@ import json
 import math
 from statistics import median
 
+import departures
+import spiders
+from crawl import PAGES, SIZE, TRIALS
 from run import BATCHES, HERE, SAMPLES, WARMUP, fixture
 
 
-def main():
-    results = json.loads((HERE / "results.json").read_text())
+def verify_suite(folder):
+    results = json.loads((folder / "results.json").read_text())
     assert (results["warmup"], results["batches"], results["samples"]) == (WARMUP, BATCHES, SAMPLES)
     cases = {(30, "text"), (1000, "text"), (1000, "href")}
     engines = {"Blood Spider", "Scrapling", "Beautiful Soup", "lxml", "Cheerio", "goquery"}
@@ -28,13 +31,47 @@ def main():
         else:
             assert cold == []
     assert not expected
-    crawl = json.loads((HERE / "crawl-results.json").read_text())
-    assert (crawl["requests"], crawl["pages"], crawl["values"]) == (26, 24, 720)
-    assert crawl["cold_ns"].keys() == crawl["median_ms"].keys() and len(crawl["cold_ns"]) == 4
+    crawl = json.loads((folder / "crawl-results.json").read_text())
+    assert (crawl["requests"], crawl["pages"], crawl["values"]) == (PAGES + 2, PAGES, PAGES * SIZE)
+    assert crawl["trials"] == TRIALS
+    clients = {"Blood Spider CLI", "urllib + Scrapling", "fetch + Cheerio", "net/http + goquery"}
+    assert crawl["cold_ns"].keys() == crawl["median_ms"].keys() == clients
     for name, samples in crawl["cold_ns"].items():
         assert len(samples) == crawl["trials"] and min(samples) > 0
         assert round(median(samples) / 1e6, 3) == crawl["median_ms"][name]
-    print("Verified 18 selector workloads and four loopback crawl summaries")
+
+
+def verify_departures():
+    data = json.loads((HERE / "departures.json").read_text())
+    source = (HERE / "departures.py").read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(source).hexdigest() == data["fixture_sha256"]
+    assert set(data["runs"]) == {"spider 0.3.0", "spider 0.4.0"}
+    cases = [(name, expected) for name, expected, _ in departures.CASES]
+    for runs in data["runs"].values():
+        assert [(row["witness"], row["threshold"]) for row in runs] == [
+            (False, None), (False, 75), (True, None), (True, 75)
+        ]
+        for row in runs:
+            assert row["controls"] == len(cases)
+            assert [(name, expected) for name, expected, _, _ in row["cases"]] == cases
+            counts = dict(correct=0, wrong=0, withheld=0, rejected=0)
+            for _, expected, value, outcome in row["cases"]:
+                if value is None:
+                    assert outcome == ("rejected" if expected is None else "withheld")
+                else:
+                    assert outcome == ("correct" if type(value) is int and value == expected else "wrong")
+                counts[outcome] += 1
+            assert counts == row["counts"]
+
+
+def main():
+    verify_suite(HERE)
+    baselines = HERE / "baselines"
+    for release in ("v0.1.0", "v0.2.0", "v0.3.0"):
+        verify_suite(baselines / release)
+    spiders.verify(json.loads((baselines / "v0.3.0/spiders.json").read_text()), archived=True)
+    verify_departures()
+    print("Verified selector and loopback crawl results, the 0.3.0 spider archive, and departure scores")
 
 
 if __name__ == "__main__":

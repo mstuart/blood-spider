@@ -47,6 +47,14 @@ Expect `{"ok":true,"changes":[]}`. The three layouts below use local HTML. The l
 | [Moved](examples/moved.html) | `candidate`, with suggested CSS for review | `null` |
 | [Conflict](examples/changed.html) | `conflict`, with both observed values | `null` |
 
+## Inspect a conflict
+
+Create a [self-contained report](docs/inspect.md) from a saved page. This example exits with `1` because the price needs review. Open `review.html`, select **Witness** and compare `29.00` with the `49.00` matched by `.price`. Click a node to try a new selector, then validate it with `spider extract`. Reports include the source page and any baseline values. Keep them private.
+
+```sh
+./spider inspect examples/changed.html --baseline examples/regression.json --output review.html
+```
+
 ## Explore a page
 
 Start `./spider shell examples/original.html` and enter one command per line.
@@ -62,7 +70,7 @@ The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a c
 
 ## Check a redesign
 
-Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.3 reads existing version 1 recordings in memory. Older readers need their original fixtures.
+Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.4 reads version 1 and 2 recordings and rebuilds the evidence from the saved HTML. Older readers may reject the new metadata. Keep the original fixtures during rollout.
 
 ## Choose a workflow
 
@@ -108,9 +116,9 @@ On Linux or macOS, the release archive includes a helper for [reusing TLS connec
 | Need | How to start |
 | --- | --- |
 | Read an HTTP API or submit a form | [Request plans](docs/request.md) support methods, query parameters, headers, JSON, forms, multipart file uploads, cookies and response metadata. |
-| Wait for JavaScript or inspect an XHR response | [Browser plans](docs/browser.md) run in sandboxed Chromium. Try the [local example](examples/browser.json) with a real page, session state and screenshot. |
+| Interact with forms or wait for JavaScript | [Browser plans](docs/browser.md) run in sandboxed Chromium. Wait for text or an attribute, select an option, press a key and read updated values without saving the page. Try the [local example](examples/browser.json) with a real page, session state and screenshot. |
 | Keep a page open across actions | Use an [interactive browser session](docs/browser.md#keep-a-page-open) over JSON Lines or [MCP](docs/webmcp.md#control-a-live-page). |
-| Distribute work across processes or hosts | Use the [async pipeline](docs/pipeline.md) with SQLite, leases, retries and configurable middleware. |
+| Distribute work across processes or hosts | Use the [async pipeline](docs/pipeline.md) with SQLite, leases, retries and configurable middleware. Add `--persistent` to reuse each worker and `pipeline enqueue` to add seeds to a running queue. |
 | Schedule more than one starting URL | [Job plans](docs/jobs.md) support named sessions, priority, filters, key deduplication, summary counts and streaming verified records. |
 | Collect a public storefront catalog | [The storefront example](examples/storefront/) reads Shopify-compatible collection and product feeds and deduplicates variants. |
 | Control the crawl in your application | [Implement the Spider trait](examples/hooks/) to filter, edit or keep pages and stop early. |
@@ -139,22 +147,36 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## Extraction accuracy
+
+On the [16 schedule revisions](benchmarks/real_spider/schedules.md), Spider 0.4.0 returned 12 correct times at `--recover-at 75`, up from four in 0.3.0. It withheld four and returned no wrong times. Scrapling 0.5.4 with adaptive CSS returned six correct, six wrong and four missing times using its default relocation settings.
+
+| Local fixture | Valid answers | Correct in 0.3 | Correct in 0.4 | Wrong in 0.4 |
+| --- | ---: | ---: | ---: | ---: |
+| [Catalog fields](benchmarks/#extraction-accuracy) | 96 | 87 | 96 | 0 |
+| [Price changes](docs/adaptive.md#reproduce-the-offline-comparison) | 13 | 10 | 10 | 0 |
+| [Rail platforms](benchmarks/real_spider/departures.md) | 12 | 4 | 9 | 0 |
+| Rail platforms with a witness | 12 | 4 | 5 | 0 |
+
+The rail pages were held back from development. A witness reduced coverage when the second selector disappeared or matched more than once. Both schemas rejected all six invalid cases. These synthetic tests cannot predict accuracy on a new site. Start with automatic recovery off and keep examples of costly mistakes.
+
 ## Performance
 
 The [HTTPS comparison](benchmarks/real_spider/) uses a local server, one active request, 26 requests per crawl and 720 checked titles. The medians include startup, output and exit across 11 fresh processes per client.
 
 | Client | Time per crawl | Connections |
 | --- | ---: | ---: |
-| Spider 0.3.0 with `--https-pool` | 31 ms | 1 |
-| Spider 0.3.0 default | 516 ms | 26 |
-| Spider 0.2.0 | 432 ms | 26 |
-| Scrapling 0.5.4 Spider | 1,268 ms | 1 |
+| Spider 0.4.0 with `--https-pool` | 29.2 ms | 1 |
+| Spider 0.3.0 with `--https-pool` | 31.3 ms | 1 |
+| Spider 0.4.0 default | 502.5 ms | 26 |
+| Spider 0.3.0 default | 521.8 ms | 26 |
+| Scrapling 0.5.4 Spider | 1,373.0 ms | 1 |
 
-Both unpooled versions launch curl per request. The 0.3 default was slower in this run. The Scrapling run includes Python imports and scheduler waits. These measurements exclude public network latency and browser rendering.
+The helper reuses a TLS connection. The default launches curl per request. Python imports and scheduler waits contribute to the Scrapling result. Network latency and browser rendering can change the ranking.
 
-The [accuracy tests](benchmarks/#extraction-accuracy) also count withheld values. In a separate 16-page event schedule test, Spider 0.3 returned four correct times, withheld twelve and returned no wrong times. Spider 0.2 returned six correct and three wrong times. Review missing fields before relying on the results.
+In [20 local batches of 128 seeds](benchmarks/throughput/), persistent workers processed 99.04 seeds/s with one slot and 148.01 with four. Starting a process per seed yielded 70.45 and 135.91 respectively. The four-slot advantage was less consistent. Persistent workers won 11 of 20 paired rounds.
 
-On the saved HTML benchmark, Spider 0.3 parsed and read 1,000 titles in a median of 0.3654 ms. Go with goquery took 3.7588 ms and Scrapling took 7.0062 ms. This test uses local HTML and excludes network and browser time.
+On the saved HTML benchmark, Spider 0.4 parsed and read 1,000 titles in a warm median of 0.3564 ms. Go with goquery took 4.8039 ms and Scrapling took 7.3563 ms. This test uses local HTML and excludes network and browser time.
 
 See [the measurements, exact workloads and reproduction commands](benchmarks/) for all six libraries, cold starts, p95 and raw samples. These workloads omit JavaScript and public network latency.
 

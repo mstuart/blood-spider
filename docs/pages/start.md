@@ -14,7 +14,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.3.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.4.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
 
 ## Try one selector
 
@@ -74,5 +74,7 @@ In [moved.html](../../examples/moved.html), the class disappears. Run the same c
 ```
 
 The first command passes. The second intentionally exits with `1`. Use the first in CI to catch a change in the extraction engine. Point `--against` at a fresh capture to detect a change in the page.
+
+To examine the price conflict, run `./spider inspect examples/changed.html --baseline examples/regression.json --output review.html`. The command exits with `1` and saves a [report](../inspect.md) you can open offline.
 
 Continue with the [guide](guide.md) for browser rendering and resumable crawls, or open the [reference](api.md) for the library API.

@@ -1,6 +1,6 @@
 # Distribute crawls across workers
 
-Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite stores the queue, leases, and committed results on one machine. Each worker runs [a native Spider job](jobs.md) for one seed at a time. The scheduler requires Python 3.11 or later with SQLite and uses only the standard library.
+Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite stores the queue, leases, and committed results on one machine. Each worker slot runs [a native Spider job](jobs.md) for one seed at a time. Add `--persistent` to reuse a Spider process across seeds. The scheduler requires Python 3.11 or later with SQLite and uses only the standard library.
 
 ## Run the example locally
 
@@ -15,7 +15,7 @@ Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite sto
    ```sh
    umask 077
    python3 -m pipeline init crawl.db examples/pipeline.json
-   python3 -m pipeline work crawl.db --workers 4 --spider ./spider
+   python3 -m pipeline work crawl.db --workers 4 --spider ./spider --persistent
    python3 -m pipeline status crawl.db
    python3 -m pipeline export crawl.db > products.jsonl
    ```
@@ -26,7 +26,33 @@ Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite sto
    {"key":"FN-01","source":"http://127.0.0.1:8765/original.html","data":{"sku":"FN-01","title":"field notes","price":29.0}}
    ```
 
-Run additional `work` processes on the same host against the same file. Each process runs up to `--workers` asynchronous tasks (1–32, default 4). Each task awaits the next row and its middleware before reading more output. All processes exit once the queue has no pending or active seeds.
+Run additional `work` processes on the same host against the same file. Each process runs up to `--workers` asynchronous tasks (1–32, default 4). Each task awaits the next row and its middleware before reading more output. By default, workers exit once the queue has no pending or active seeds.
+
+## Reuse native processes
+
+With `--persistent`, each slot starts `spider worker` on its first lease and sends one request at a time over standard input. The process can reuse HTTP connections. Each seed gets fresh robots rules, link history, crawl limits, and verification counters. The worker sends inline settings and creates no temporary job files. Use a matching Spider binary and Python package on each host.
+
+Omit `--persistent` to launch `spider run` with a private temporary plan for each lease. Both modes use the same queue, middleware, and result limits. You can mix them in one run.
+
+## Add seeds while workers run
+
+Use `--idle-timeout` to keep slots available after a queue drains. For example, start workers with a 60-second idle period.
+
+```sh
+python3 -m pipeline work crawl.db --persistent --idle-timeout 60
+```
+
+In another terminal on the database host, add a JSON array of seeds. With the example server running, a query string gives the same product page a new queue URL.
+
+```sh
+printf '%s\n' '[{"url":"http://127.0.0.1:8765/original.html?batch=2","priority":5}]' > more.json
+python3 -m pipeline enqueue crawl.db more.json
+python3 -m pipeline status crawl.db
+```
+
+After the new seed finishes, the example has three completed seeds, one record, and two duplicates. `enqueue` validates the entire file before adding seeds in one transaction. The same settings and middleware apply to new seeds. A duplicate URL can raise the priority of a queued seed. It leaves leased, completed, and failed seeds unchanged. Each file can contain up to 8 MiB, and the database can hold 100,000 distinct seeds across all states.
+
+The idle timeout accepts 0–86400 seconds and defaults to 0. It applies to local and remote workers. If workers have already exited, run `work` again to pick up the new seeds.
 
 ## Configure a queue
 
@@ -86,7 +112,7 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:9786:127.0.0.1:9786 user@queue.e
 In another terminal on the worker, run the following command with the token set.
 
 ```sh
-python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4
+python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4 --persistent
 ```
 
 Run `status` and `export` on the coordinator. If the connection drops, restore the tunnel and restart the worker.
@@ -95,8 +121,48 @@ Run `status` and `export` on the coordinator. If the connection drops, restore t
 
 Run `work` again against the same database. Workers renew leases every third of the lease period. The next claim or status check requeues an expired lease unless the seed exhausted its attempts. The replacement worker starts that seed from the beginning. A late result from the previous worker can't overwrite a committed batch.
 
-A worker retries transport failures, timeouts, or a terminated native process with exponential delays starting at 1 second and capped at 60 seconds. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
+A worker retries transport failures, timeouts, a terminated native process, or malformed persistent worker output with exponential delays starting at 1 second and capped at 60 seconds. A persistent slot discards its process after a timeout, lost lease, interrupted stream, or invalid response. Its next lease starts a new process. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
 
 Each attempt can process up to 10,000 rows, with a 1 MiB limit per native JSON line and an 8 MiB result budget including envelope space. Lower `crawl.limit` or split large seeds to stay within those bounds. SQLite commits results and completion together. The first commit wins for each key. Concurrent origins can finish in any order.
 
 `work` exits 0 when all seeds complete, 1 if any failed, or 2 for a setup or coordinator error. Check `status` for the first 20 failures by seed ID. Correct the plan or middleware and use a new database to rerun failed seeds. `export` writes committed records in key order even if other seeds failed or remain in progress.
+
+## Read the worker protocol
+
+The pipeline handles this protocol for you. To write your own local supervisor, send `spider worker` one UTF-8 JSON object per line on stdin. Use a fresh positive 64-bit unsigned `id` for every attempt. Each request accepts a single `seed` containing a URL, a keyed inline schema, and optional fields from `crawl`. The worker fixes `jobs` at 1 and rejects session, file, and helper settings. Only send trusted URLs, since the process can contact local services.
+
+For example, with the example server running, send this line to `./spider worker`.
+
+```json
+{
+  "id": 1,
+  "seed": {
+    "url": "http://127.0.0.1:8765/original.html",
+    "depth": 0,
+    "schema": {
+      "rows": "article",
+      "key": "sku",
+      "fields": [{ "name": "sku", "css": ":scope", "attr": "data-sku" }]
+    }
+  }
+}
+```
+
+Read stdout until the matching summary arrives before sending another request. Each provisional line contains `id` and a [job row](jobs.md#process-the-stream) in `row`. The last line contains `id`, `summary`, and `error`. A successful response to the example ends with this line.
+
+```json
+{
+  "id": 1,
+  "summary": {
+    "seeds": 1,
+    "pages": 1,
+    "emitted": 1,
+    "rejected": 0,
+    "filtered": 0,
+    "duplicates": 0
+  },
+  "error": ""
+}
+```
+
+Commit only when `error` is empty, one seed finished, no rows were rejected, and the positive `emitted` count matches the verified rows received before middleware. Discard the entire batch on a mismatched ID, missing summary, or error. A well-formed request can return an error and leave the process ready for another seed. An invalid envelope, duplicate JSON member, non-UTF-8 input, unfinished line at EOF, or request over 128 KiB excluding the newline stops the process with exit 2. Close stdin between requests to shut it down with exit 0.

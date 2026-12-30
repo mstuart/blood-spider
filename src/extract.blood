@@ -210,7 +210,7 @@ pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError }
     move result
 }
 
-priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+priv fn inspect_direct(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
     prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
     let matches = targets(page, scope, col)
     if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
@@ -261,8 +261,20 @@ priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: Co
         confidence = rank.confidence
     }
     if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
+    if repeated_label(page, scope, node, fp) { fp.repeated_label = .Some(true) }
     fp.repeated = repeated_identity(page, scope, node, fp)
     Finding { name: field.name.clone(), value: move value, fingerprint: move fp, confidence }
+}
+
+priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+    prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
+    let direct = inspect_direct(page, scope, field, col, prior, minimum)?
+    if minimum == 75 && direct.status != "ok" && direct.status != "recovered" && direct.status != "invalid" {
+        if prior is .Some(old) {
+            if label_replacement(page, scope, field, col, old)? is .Some(replacement) { return move replacement }
+        }
+    }
+    move direct
 }
 
 priv fn previous_signal(baseline: [Row], index: Option<u64>, name: str) -> Option<Fingerprint> {
@@ -328,6 +340,7 @@ priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: 
             let old = previous_signal(baseline, index, contract.fields[i].name)
             let threshold: u64 = if contract.fields[i].name == contract.key { 0 } else { minimum }
             let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old, threshold)?
+            if minimum > 0 && contract.fields[i].name == contract.key && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }
             row.fields.push(move finding)

@@ -18,6 +18,14 @@ def unique(pairs):
     return obj
 
 
+def invalid_number(value):
+    raise ValueError("invalid JSON number")
+
+
+def decode(raw):
+    return json.loads(raw.decode(), object_pairs_hook=unique, parse_constant=invalid_number)
+
+
 def members(obj, names):
     if not isinstance(obj, dict) or obj.keys() - set(names.split()):
         raise ValueError(f"expected object with fields drawn from {names}")
@@ -50,13 +58,23 @@ def normalize(url):
     return origin, origin + (parts.path or "/") + query
 
 
-def load_plan(path):
+def read_json(path):
     with path.open("rb") as stream:
         raw = stream.read(MAX_BODY + 1)
     if len(raw) > MAX_BODY:
         raise ValueError("plan exceeds 8 MiB")
-    plan = members(json.loads(raw.decode(), object_pairs_hook=unique),
-                   "schema seeds stages crawl per_origin lease_seconds max_attempts")
+    return decode(raw)
+
+
+def load_plan(path):
+    plan = members(read_json(path), "schema seeds stages crawl per_origin lease_seconds max_attempts")
+    seeds = plan.pop("seeds", None)
+    validate_settings(plan)
+    return plan, seed_rows(seeds)
+
+
+def validate_settings(plan):
+    members(plan, "schema stages crawl per_origin lease_seconds max_attempts")
     defaults = {"per_origin": (1, 16), "lease_seconds": (30, 3600), "max_attempts": (3, 10)}
     for name, (default, limit) in defaults.items():
         integer(plan.setdefault(name, default), 3 if name == "lease_seconds" else 1, limit)
@@ -90,11 +108,13 @@ def load_plan(path):
         if (op not in ("keep", "lower", "upper", "strip") or stage.get("field") not in names
                 or ("equals" in stage) != (op == "keep")):
             raise ValueError("expected a known stage and field, with equals only for keep")
-    seeds = plan.pop("seeds", None)
-    if not isinstance(seeds, list) or not 1 <= len(seeds) <= 100000:
-        raise ValueError("expected 1 to 100000 seeds")
     if len(encode(plan)) > 120 * 1024:
         raise ValueError("settings exceed 120 KiB")
+
+
+def seed_rows(seeds):
+    if not isinstance(seeds, list) or not 1 <= len(seeds) <= 100000:
+        raise ValueError("expected 1 to 100000 seeds")
     jobs = {}
     for seed in seeds:
         members(seed, "url priority")
@@ -102,4 +122,4 @@ def load_plan(path):
         priority = integer(seed.get("priority", 0), 0, 2**31 - 1)
         if url not in jobs or priority > jobs[url][2]:
             jobs[url] = (url, origin, priority)
-    return plan, jobs.values()
+    return jobs.values()

@@ -36,6 +36,7 @@ jobs:
       - run: blood test --engine native --release --frozen
       - run: blood build --release --frozen -o spider
       - run: python3 scripts/offline.py ./spider
+      - run: python3 scripts/inspect_report.py ./spider
       - run: python3 scripts/mutations.py ./spider
       - run: python3 benchmarks/check_extraction.py ./spider
       - run: python3 -m venv "$RUNNER_TEMP/xpath" && "$RUNNER_TEMP/xpath/bin/pip" install lxml==6.2.1
@@ -52,6 +53,7 @@ jobs:
           python3 pool/http2.py ./spider-pool
           python3 scripts/https.py ./spider ./spider-pool
       - run: python3 benchmarks/spiders.py --verify
+      - run: python3 benchmarks/workers.py --verify
       - run: python3 scripts/workflows.py ./spider
       - run: python3 scripts/request.py ./spider
       - run: python3 scripts/query.py ./spider

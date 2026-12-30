@@ -1,0 +1,104 @@
+namespace spider
+
+// Only explicit markup is observable in a saved document. Do not infer
+// visibility from class names, layout order, the price or the field name.
+priv fn inactive_markup(page: bsoup.Soup, n: bsoup.Node) -> bool {
+    let tag = page.name(n)
+    if tag == "del" || tag == "s" || tag == "strike" || tag == "template" ||
+        tag == "noscript" || tag == "style" || tag == "script" || page.has_attr(n, "hidden") ||
+        page.has_attr(n, "inert") { return true }
+    if page.has_attr(n, "aria-hidden") && std.text.ascii_lower_str(signal(page, n, "aria-hidden", "").trim()) == "true" {
+        return true
+    }
+    if tag == "input" && std.text.ascii_lower_str(signal(page, n, "type", "")) == "hidden" { return true }
+    if page.attr(n, "style") is .Some(style) {
+        if style.len() > 2048 { return false }
+        let css = std.text.ascii_lower_str(std.text.join(style.to_owned().split_whitespace(), ""))
+        for entry in css.split(";") {
+            let rule = entry.replace("!important", "")
+            if rule == "display:none" || rule == "visibility:hidden" || rule == "visibility:collapse" ||
+                rule == "content-visibility:hidden" || rule.starts_with("text-decoration:line-through") ||
+                rule.starts_with("text-decoration-line:line-through") { return true }
+        }
+    }
+    false
+}
+
+// Remember explicitly selected secondary or inactive content too. A schema
+// can intentionally read it. It must not replace an active reference.
+priv fn field_context(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> str {
+    let n = node
+    let context = ""
+    let inside = true
+    for _ in 0..64 {
+        if n == scope { inside = false }
+        if inactive_markup(page, n) { return "inactive" }
+        if inside && n != node {
+            let tag = page.name(n)
+            if tag == "aside" || tag == "nav" || (tag == "article" && context.is_empty()) { context = tag.to_owned() }
+        }
+        let .Some(p) = page.parent(n) else { return move context }
+        n = p
+    }
+    "deep"
+}
+
+priv fn label_text(text: str) -> str {
+    if text.len() > 96 { return "" }
+    let words = text.split_whitespace()
+    if words.is_empty() || words.len() > 6 { return "" }
+    let prefix = std.text.join(words, " ")
+    let bytes: [u8] = prefix
+    for b in bytes {
+        if std.text.is_ascii_alpha(b) || b >= 128 { return std.text.ascii_lower_str(prefix) }
+    }
+    ""
+}
+
+// Follow a few empty wrappers, or the explicit relationship between a
+// term and its definition, without flattening arbitrary neighboring values.
+priv fn leading_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> str {
+    let target = node
+    for _ in 0..4 {
+        if target == scope { break }
+        let cursor = target
+        for _ in 0..6 {
+            let .Some(prev) = page.previous_sibling(cursor) else { break }
+            cursor = prev
+            if page.kind(prev) is .Text {
+                if page.data(prev).len() > 96 { return "" }
+                let text = page.data(prev).to_owned()
+                if text.trim().is_empty() { continue }
+                return label_text(text)
+            }
+            if !(page.kind(prev) is .Tag) { continue }
+            let tag = page.name(prev)
+            if page.name(target) == "ins" && (tag == "del" || tag == "s") { continue }
+            if tag != "label" && tag != "dt" && tag != "th" && tag != "span" &&
+                tag != "b" && tag != "strong" && tag != "em" && tag != "small" { return "" }
+            if inactive_markup(page, prev) { return "" }
+            let .Some(only) = page.first_child(prev) else { return "" }
+            if page.next_sibling(only) is .Some(_) || !(page.kind(only) is .Text) ||
+                page.data(only).len() > 96 { return "" }
+            return label_text(page.data(only))
+        }
+        let .Some(parent) = page.parent(target) else { break }
+        let wrapper = page.name(parent)
+        if wrapper != "span" && wrapper != "div" && wrapper != "p" && wrapper != "ins" &&
+            wrapper != "strong" && wrapper != "b" && wrapper != "em" && wrapper != "dd" &&
+            wrapper != "td" && wrapper != "label" { break }
+        target = parent
+    }
+    ""
+}
+
+// The fallback uses the tag and the exact saved label. Even an invalid
+// duplicate with a different marker or missing projection blocks it.
+priv fn repeated_label(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, fp: Fingerprint) -> bool {
+    if node == scope || fp.prefix.is_empty() || fp.tag.is_empty() { return false }
+    for other in page.descendants(scope) {
+        if other == node || !(page.kind(other) is .Tag) || page.name(other) != fp.tag { continue }
+        if leading_label(page, scope, other) == fp.prefix && field_context(page, scope, other) == fp.context { return true }
+    }
+    false
+}

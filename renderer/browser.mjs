@@ -24,11 +24,13 @@ function readPlan(path) {
   if (session.savePath !== undefined) outputs.push(session.savePath);
   if (session.loadPath !== undefined) check(typeof session.loadPath === "string");
   for (const page of pages) {
-    fields(page, ["url", "actions", "htmlPath", "screenshotPath"]);
+    fields(page, ["url", "actions", "htmlPath", "screenshotPath", "includeHtml"]);
     page.url = target(page.url, origin).href;
     if (page.actions === undefined) page.actions = [];
     check(Array.isArray(page.actions) && page.actions.length <= 32);
-    page.actions.forEach(validate);
+    page.actions.forEach((action) => validate(action, origin));
+    check(page.includeHtml === undefined || typeof page.includeHtml === "boolean");
+    check(page.includeHtml !== false || page.htmlPath === undefined);
     if (page.htmlPath !== undefined) outputs.push(page.htmlPath);
     if (page.screenshotPath !== undefined) outputs.push(page.screenshotPath);
   }
@@ -74,7 +76,8 @@ async function run(plan) {
         await page.goto(spec.url, { waitUntil: "domcontentloaded" });
         for (const [i, action] of spec.actions.entries()) {
           stage = "page " + (pages.length + 1) + " action " + (i + 1) + " failed";
-          await perform(page, action);
+          const snapshot = await perform(page, action, plan.origin, plan.timeoutMs);
+          if (action.extract) (result.extractions ??= []).push(snapshot);
         }
         stage = "page capture failed or exceeded its size limit";
         result.url = target(page.url(), plan.origin).href;
@@ -84,12 +87,15 @@ async function run(plan) {
           files.push([spec.screenshotPath, png]);
           result.screenshotPath = spec.screenshotPath;
         }
-        const html = await page.content();
-        check(page.url() === result.url && Buffer.byteLength(html) <= 2 * MiB);
-        if (spec.htmlPath) {
-          files.push([spec.htmlPath, html]);
-          result.htmlPath = spec.htmlPath;
-        } else result.html = html;
+        if (spec.includeHtml !== false) {
+          const html = await page.content();
+          check(Buffer.byteLength(html) <= 2 * MiB);
+          if (spec.htmlPath) {
+            files.push([spec.htmlPath, html]);
+            result.htmlPath = spec.htmlPath;
+          } else result.html = html;
+        }
+        check(page.url() === result.url);
       } finally {
         cancel();
         await page.close().catch(() => {});

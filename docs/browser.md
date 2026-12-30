@@ -22,47 +22,79 @@ The page changes its heading to `In stock`. The plan waits for the loading marke
 
 ## Describe the interaction
 
-Adapt this example to a permitted search form. The first page fills a field and waits for application data. The second opens a new tab in the same in-memory cookie and local storage session.
+To read just the inventory heading, save this plan as `stock.json` and run `./spider browser stock.json` with the [local example server](#try-it-locally) running.
 
 ```json
 {
-  "timeoutMs": 30000,
-  "block": ["media", "image", "font"],
-  "capture": "text",
   "pages": [
     {
-      "url": "https://example.com/search",
+      "url": "http://127.0.0.1:8765/live.html",
+      "includeHtml": false,
       "actions": [
-        { "type": "#query", "text": "ink" },
-        { "click": "button.search" },
-        { "wait": ".loading", "state": "hidden" },
-        { "wait": "article.result" },
-        { "scroll": 3 },
-        { "wait": "article.result:nth-of-type(5)" }
-      ],
-      "htmlPath": "results.html"
-    },
-    { "url": "https://example.com/recent" }
+        { "wait": "h1", "text": "In stock", "timeoutMs": 5000 },
+        { "extract": "h1" }
+      ]
+    }
   ]
 }
 ```
 
-List one to ten absolute HTTP(S) URLs on the same origin, including scheme and port. Pages run sequentially. Each starts at DOMContentLoaded. Declare up to 32 actions per page. The plan accepts no JavaScript expressions.
+Look for `["In stock"]` in `pages[0].extractions[0].values`. The heading exists while the page is still loading, so waiting for a visible `h1` alone could return `Checking stock`.
 
-| Action                            | Effect                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `{"wait":"h1","state":"visible"}` | Wait for the first CSS match. States are `visible` (default), `attached`, `hidden` and `detached`. |
-| `{"type":"#query","text":"ink"}`  | Fill one editable element with up to 1,024 characters using Playwright's fill operation.           |
-| `{"click":"button.search"}`       | Click one actionable element.                                                                      |
-| `{"scroll":3}`                    | Scroll down 600 pixels per step at 100 ms intervals, up to 50 steps.                               |
-| `{"load":"load"}`                 | Wait for `load`, `domcontentloaded` or `networkidle`.                                              |
-| `{"waitMs":100}`                  | Pause for 1 to 5,000 ms.                                                                           |
+List 1 to 10 pages with absolute HTTP(S) URLs on the same origin, including scheme and port. Spider opens each page in a new tab and starts its actions at DOMContentLoaded. Tabs run sequentially and share cookies and local storage. Use `navigate` within a page to keep its tab and session storage. Each page accepts up to 32 actions. Selectors use CSS and can contain up to 2,048 characters. Actions accept no JavaScript expressions.
 
-Wait for a selector that indicates completed work. A quiet network can precede a delayed DOM update. Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, frames, POST or third-party assets may render incompletely.
+### Interact with controls
+
+For a search form, adapt the following `actions` array to the site's controls. It waits for the application to enable the button and mark the results as ready before reading links.
+
+```json
+[
+  { "type": "#query", "text": "ink" },
+  { "hover": "#filters" },
+  { "select": "#color", "value": "blue" },
+  { "check": "#in-stock", "checked": true },
+  { "wait": "button.search", "state": "enabled" },
+  { "click": "button.search" },
+  { "wait": "#results", "attr": "data-status", "value": "ready" },
+  { "extract": "#results a", "attr": "href", "limit": 10 }
+]
+```
+
+Target one element for each control action. Use a separate `wait` for asynchronous changes after an interaction.
+
+| Action                                      | Effect                                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `{"type":"#query","text":"ink"}`            | Replace a field's value with up to 1,024 characters.                                                        |
+| `{"click":"button.search"}`                 | Click an actionable element.                                                                                |
+| `{"hover":"#filters"}`                      | Move the pointer over the element.                                                                          |
+| `{"select":"#color","value":"blue"}`        | Select a native option by its exact value, up to 1,024 characters.                                          |
+| `{"check":"#stock","checked":false}`        | Set a checkbox to the requested state. Repeating the action leaves it in that state.                        |
+| `{"press":"#query","key":"Enter"}`          | Focus the element and press `Enter`, `Escape`, `Tab`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, or `ArrowRight`. |
+| `{"scroll":3}`                              | Scroll down 600 pixels per step at 100 ms intervals, up to 50 steps.                                        |
+| `{"navigate":"https://example.com/recent"}` | Load an absolute same-origin URL in the current tab.                                                        |
+| `{"reload":true}`                           | Reload the current tab. Both navigation actions wait for DOMContentLoaded.                                  |
+| `{"load":"load"}`                           | Wait for `load`, `domcontentloaded`, or `networkidle`.                                                      |
+| `{"waitMs":100}`                            | Pause for 1 to 5,000 ms.                                                                                    |
+
+### Wait for an update
+
+A `wait` checks the first CSS match. Choose one condition per wait.
+
+- `{"wait":"h1"}` waits for visibility. Set `state` to `visible`, `attached`, `hidden`, `detached`, `enabled`, `disabled`, `checked`, or `unchecked`. A missing element satisfies `hidden` and `detached`.
+- `{"wait":"h1","text":"In stock"}` waits for a case-sensitive substring of the element's DOM text content. Use 1 to 1,024 characters.
+- `{"wait":"#list","attr":"aria-busy","value":"false"}` waits for an exact attribute value of up to 1,024 characters. An empty string matches an empty attribute. A missing attribute doesn't match.
+
+Text and attribute checks include hidden elements. Add `timeoutMs` from 1 to 30,000 to bound a wait. The plan or session deadline still applies. A timeout fails the plan or closes the live session.
+
+### Read selected values
+
+Each `extract` action appends an object to `extractions` in action order. Each object includes the URL at extraction time, an array of `values`, and a `truncated` flag. Use `{"extract":"li"}` for DOM text content, including hidden descendants, or `{"extract":"a","attr":"href"}` for literal attribute values. Missing attributes return `null`. An empty selection returns `[]`. Wait for the list to settle first because Spider reads matches in order and the page can change between reads.
+
+Set `limit` from 1 to 100 (default 100). If more elements match, `truncated` is true. Each extraction allows up to 256 KiB of JSON-encoded values. Set `"includeHtml":false` on the page to skip the full DOM. Omit `htmlPath` in that case. Screenshot and network settings still apply.
 
 ## Read the results
 
-Success writes a JSON object with a `pages` array to stdout. Each entry includes the final `url`, HTTP `status`, `blocked` request count, `scriptErrors` count and `network` array. Check both counts when reviewing a capture. The `html` field contains the serialized DOM unless the plan sets `htmlPath`, which returns that path and writes the DOM as UTF-8. Set `screenshotPath` for a PNG of the visible viewport. A failure returns a nonzero exit code with a short diagnostic on stderr. A file creation error may leave earlier outputs on disk.
+Success writes a JSON object with a `pages` array to stdout. Each entry includes the final `url`, HTTP `status`, `blocked` request count, `scriptErrors` count and `network` array. Check both counts when reviewing a capture. By default, the `html` field contains the serialized DOM unless the plan sets `htmlPath`, which returns that path and writes the DOM as UTF-8. Set `screenshotPath` for a PNG of the visible viewport. A failure returns a nonzero exit code with a short diagnostic on stderr. A file creation error may leave earlier outputs on disk.
 
 - `block` defaults to `["media"]`. Choose from `image`, `font`, `media`, `stylesheet`, `script`, `xhr` and `fetch`. Use `[]` to permit all these types.
 - `capture` defaults to `"off"`. Use `"metadata"` for a record of completed responses with URL, resource type, method, status and MIME type. Use `"text"` to include UTF-8 `body` strings for text, JSON and XML responses to XHR and fetch calls. The adapter omits API bodies over 512 KiB or beyond 2 MiB in aggregate and records `"omitted":"limit"`. Pending requests at page close may be absent.
@@ -87,16 +119,32 @@ Enter one JSON object per line. Wait for each reply before sending the next comm
 
 The first reply includes a random `session` ID, the current URL, HTTP status, and counts of blocked requests and script errors. The CLI automatically uses that session for later commands. The third reply contains `<h1>In stock</h1>` in `html`. The last reports `{"closed":true,"saved":false}`. Press Ctrl+D to end the CLI on Linux.
 
-| Operation  | Arguments and effect                                                                                                             |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `open`     | Pass an absolute `url` on the configured origin. Starts an isolated browser and waits for DOMContentLoaded.                      |
-| `navigate` | Pass another absolute `url` on that origin. Loads it in the same tab and retains cookies and storage.                            |
-| `wait`     | Pass a CSS `selector` and optional `state`. The default is `visible`. The other states are `attached`, `hidden`, and `detached`. |
-| `fill`     | Pass a CSS `selector` and `text` of up to 1,024 characters to replace one field's value.                                         |
-| `click`    | Pass a CSS `selector` for one actionable element. Wait for a visible result before capturing asynchronous updates.               |
-| `scroll`   | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                    |
-| `capture`  | Returns the current DOM and cumulative `network` history. Set `"screenshot":true` to include a base64 viewport PNG in `png`.     |
-| `close`    | Ends the session and saves a snapshot only if you configured `--state-out`.                                                      |
+| Operation                                            | Arguments and effect                                                                                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`                                               | Start an isolated browser with an absolute `url` on the configured origin.                                                                    |
+| `navigate`, `reload`                                 | Supply a new same-origin `url` for `navigate`. Use `reload` with no arguments to refresh the current page. Both keep the tab.                 |
+| `wait`                                               | Pass a CSS `selector` and an optional [wait condition](#wait-for-an-update) and `timeoutMs`.                                                  |
+| `fill`, `click`, `hover`, `select`, `check`, `press` | Pass a CSS `selector` and the same arguments as the [control actions](#interact-with-controls). Use `fill` for the plan's `type` action.      |
+| `scroll`                                             | Pass `steps` from 1 to 50 to scroll down 600 pixels per step.                                                                                 |
+| `extract`                                            | Pass a CSS `selector` and optional `attr` and `limit`. Returns [selected values](#read-selected-values) in `values` and the `truncated` flag. |
+| `capture`                                            | Return the current DOM and cumulative `network` history. Set `"screenshot":true` to include a base64 viewport PNG in `png`.                   |
+| `status`                                             | Check the remaining command count in `remaining` and the time left in `expiresInMs`. This command counts toward the limit.                    |
+| `close`                                              | End the session and save state if you configured `--state-out`. Pass `"save":false` to discard unsaved changes.                               |
+
+To read the heading twice in the same tab, start a session and send these commands. The two `extract` replies should each contain `"values":["In stock"]`.
+
+```jsonl
+{"op":"open","url":"http://127.0.0.1:8765/live.html"}
+{"op":"wait","selector":"h1","text":"In stock","timeoutMs":5000}
+{"op":"extract","selector":"h1"}
+{"op":"reload"}
+{"op":"wait","selector":"h1","text":"In stock","timeoutMs":5000}
+{"op":"extract","selector":"h1"}
+{"op":"status"}
+{"op":"close","save":false}
+```
+
+After `close`, use `open` to start with a fresh tab, browser context, network history, and session ID. If configured, Spider loads `--state-in` again. With `--state-out`, restart the process for another session, even if you discarded the first one.
 
 Set the network policy at startup. Use `--block media,image` for a comma-separated list of [resource types](#read-the-results). Sessions block media by default and record response metadata across navigations. Use `--capture off` to disable recording or `--capture text` to include eligible API bodies.
 
@@ -113,5 +161,7 @@ Treat snapshots as credentials. Use a private directory outside the repository. 
 ## Network boundaries
 
 Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, including crawl delay, before requesting pages and assets. A 404 or 410 means there are no rules. Other unsuccessful robots checks stop the plan. The sandboxed Chromium context stays offline. Node issues only same-origin GET requests and checks each redirect destination. Service workers, WebSockets, downloads and subframes are disabled. Only run trusted plans and URLs. GET requests can still change application state. Local and private addresses are usable, and URL checks cannot prevent DNS changes. Use network isolation for sensitive environments.
+
+Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, frames, POST, or third-party assets may render incompletely.
 
 Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check real redirects, scripts, API calls, sessions, output files and blocked requests against two loopback servers.

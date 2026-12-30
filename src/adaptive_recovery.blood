@@ -1,0 +1,133 @@
+namespace spider
+
+// A label can bridge one missing marker. Losing several independent
+// attributes at once requires review even if the name survived.
+priv fn lost_multiple_markers(old: Fingerprint) -> bool {
+    let count = old.markers.len()
+    if !old.id.is_empty() { count += 1 }
+    if !old.itemprop.is_empty() { count += 1 }
+    if !old.label.is_empty() { count += 1 }
+    count > 1
+}
+
+// Reserve the minimum confidence for a second, independent way to identify
+// a field. This path never raises the score of a weak structural proposal.
+priv fn label_replacement(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+    old: Fingerprint) -> Option<Finding> fails { ExtractError } {
+    if old.repeated || old.repeated_label == .Some(true) || old.tag.is_empty() ||
+        old.context == "inactive" || old.context == "deep" { return .None }
+
+    let hits = targets(page, scope, col)
+    let active: Vec<bsoup.Node> = []
+    for hit in hits {
+        if field_context(page, scope, hit) == old.context { active.push(hit) }
+    }
+    // Excluding inactive hits can leave a unique marker, even without a
+    // label. A disagreement with a witness still needs a label to resolve.
+    if old.prefix.is_empty() && (!marked(old) || col.witness is .Some(_) ||
+        active.len() == hits.len() || active.len() > 1) { return .None }
+
+    // Count *all* surviving identities, including invalid or empty elements.
+    // A label cannot choose between competing markers, or vice versa.
+    let marked_node: Option<bsoup.Node> = .None
+    let labeled_node: Option<bsoup.Node> = .None
+    let extended = false
+    for n in page.descendants(scope) {
+        if !(page.kind(n) is .Tag) { continue }
+        if page.name(n) != old.tag && !possible_marker(page, n, old) { continue }
+        let fp = identify(page, scope, n, col.attr)
+        if fp.context != old.context { continue }
+        let identity = same_identity(old, fp)
+        if identity {
+            if marked_node is .Some(_) { return .None }
+            marked_node = .Some(n)
+        }
+        if old.prefix.is_empty() || (old.tag != fp.tag && !identity) { continue }
+        // A stable marker can corroborate light punctuation and a trailing
+        // preposition. Never use partial or substring labels alone.
+        let variant = identity && (fp.prefix == "${old.prefix}:" || fp.prefix == "${old.prefix} at" ||
+            fp.prefix == "${old.prefix} on")
+        if fp.prefix != old.prefix && !variant { continue }
+        if labeled_node is .Some(_) { return .None }
+        labeled_node = .Some(n)
+        extended = variant
+    }
+    if old.prefix.is_empty() { labeled_node = marked_node }
+    let .Some(node) = labeled_node else { return .None }
+    let fp = identify(page, scope, node, col.attr)
+    let evidence = "unique label and tag"
+    if marked_node is .Some(identified) {
+        if node != identified { return .None }
+        evidence = if old.prefix.is_empty() { "unique active marker" } else { "unique marker and label" }
+    } else {
+        // A missing marker can be replaced by a unique label. A contradictory
+        // marker, changed container or different tag still vetoes recovery.
+        if marked(fp) || fp.anchor != old.anchor || old.tag != fp.tag ||
+            lost_multiple_markers(old) || old.prefix.len() < 2 { return .None }
+    }
+
+    // A preposition can change the meaning of a label. Accept a variant
+    // only when the original selector moved to the direct wrapper below.
+    if extended && (active.len() != 1 || active[0] == node) { return .None }
+    if active.len() > 1 {
+        if !matching_copies(page, scope, node, active.view_of(), col, old)? { return .None }
+        evidence.push(", identical projections in paired containers")
+    } else if !active.is_empty() && active[0] != node {
+        let hit = active[0]
+        let prior_hit = identify(page, scope, hit, col.attr)
+        if page.parent(node) == .Some(hit) && !marked(prior_hit) && marked_node is .Some(_) {
+            // A wrapper with its own different projected attribute is a
+            // competing observation, even if its child looks plausible.
+            if !col.attr.is_empty() && page.has_attr(hit, col.attr) &&
+                read_data(page, hit, col.attr)? != read_data(page, node, col.attr)? { return .None }
+            evidence.push(", selector moved to parent")
+        } else {
+            if !col.attr.is_empty() && !page.has_attr(hit, col.attr) { return .None }
+            if marked_node is .None || extended || prior_hit.prefix.is_empty() ||
+                prior_hit.prefix == old.prefix || same_identity(old, prior_hit) { return .None }
+            evidence.push(", selector now has a different label and identity")
+        }
+    }
+    if active.len() < hits.len() { evidence.push(", excluded inactive or secondary selector hits") }
+    if col.witness is .Some(witness) {
+        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        if proof.len() != 1 || proof[0] != node { return .None }
+        evidence.push(", witness selects replacement")
+    }
+    let value = read_data(page, node, col.attr)?
+    if !valid_data(field.kind, value) { return .None }
+    let css = suggested_css(page, scope, node, fp)
+    if !css.is_empty() { evidence.push(", review CSS $css") }
+    .Some(Finding { name: field.name.clone(), value: move value, status: "recovered",
+        confidence: 75, detail: "recovered at threshold 75, $evidence", fingerprint: move fp })
+}
+
+// Exactly one copy must still carry the unique label. Permit one unlabeled
+// twin only when a projected value agrees and both selectors still match
+// the original tag and classes in distinct, adjacent sibling containers.
+priv fn matching_copies(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, hits: [bsoup.Node],
+    col: CompiledField, old: Fingerprint) -> bool fails { ExtractError } {
+    if hits.len() != 2 || (hits[0] != node && hits[1] != node) { return false }
+    let other = if hits[0] == node { hits[1] } else { hits[0] }
+    if col.attr.is_empty() {
+        // A composite value might contain both hidden and current text.
+        for copy in hits {
+            let .Some(leaf) = page.first_child(copy) else { return false }
+            if !(page.kind(leaf) is .Text) || page.next_sibling(leaf) is .Some(_) { return false }
+        }
+    }
+    let a = identify(page, scope, node, col.attr)
+    let b = identify(page, scope, other, col.attr)
+    if a.tag != old.tag || b.tag != old.tag || !b.prefix.is_empty() || marked(b) || b.anchor != a.anchor ||
+        !retains_classes(old.classes, a.classes) || !retains_classes(old.classes, b.classes) { return false }
+    let .Some(left) = page.parent(hits[0]) else { return false }
+    let .Some(right) = page.parent(hits[1]) else { return false }
+    if left == right || page.parent(left) != page.parent(right) || page.name(left) != page.name(right) { return false }
+    let first = signal(page, left, "class", "")
+    let second = signal(page, right, "class", "")
+    if first.is_empty() || second.is_empty() || first == second { return false }
+    let .Some(next) = page.next_sibling(left) else { return false }
+    if next != right && (!(page.kind(next) is .Text) || !page.data(next).to_owned().trim().is_empty() ||
+        page.next_sibling(next) != .Some(right)) { return false }
+    read_data(page, node, col.attr)? == read_data(page, other, col.attr)?
+}

@@ -150,7 +150,7 @@ priv fn keep_row(row: Row, seed: JobSeed, deduplicate: bool, mut seen: std.Set<s
     true
 }
 
-priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut stats: JobStats)
+priv fn run_seed(seed: JobSeed, deduplicate: bool, worker_id: u64, mut seen: std.Set<str>, mut stats: JobStats)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let stream = try { open_session(seed.url, seed.opts)? } catch { e => fail problem("crawl failed ($e)") }
     defer CrawlSession.close(move stream)
@@ -166,6 +166,10 @@ priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut s
         let writer = Writer { format: .Jsonl }
         for row in rows {
             if !keep_row(row, seed, deduplicate, mut seen, mut stats) { continue }
+            if worker_id != 0 {
+                write_worker_row(worker_id, page.url, row, seed.schema, mut stats)?
+                continue
+            }
             if stats.emitted + writer.count >= 100000 { fail problem("job exceeds 100000 records") }
             append_row(mut writer, page.url, row, seed.schema) ?? fail problem("result too large")
         }
@@ -184,7 +188,7 @@ priv fn run_jobs(path: str) -> u8 needs { std.sys.Process, std.sys.Clock, std.sy
     let stats = JobStats {}
     let seen = Set.new<str>()
     for i in job_order(plan.seeds.view_of()) {
-        try { run_seed(plan.seeds[i], plan.deduplicate, mut seen, mut stats)? } catch {
+        try { run_seed(plan.seeds[i], plan.deduplicate, 0, mut seen, mut stats)? } catch {
             e => { std.sys.Stdio.eprintln(std.json.encode(stats)); fail e },
         }
     }

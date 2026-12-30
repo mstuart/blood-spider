@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      content="default-src 'none'; script-src 'sha256-HASH_VALUE'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"
+      http-equiv="Content-Security-Policy"
+    >
+    <meta content="width=device-width, initial-scale=1" name="viewport">
+    <title>Selector inspector · Blood Spider</title>
+    <style></style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="28"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2.3"
+          viewBox="0 0 32 32"
+          width="28"
+        >
+          <path
+            d="M7 3l4 8M25 3l-4 8M3 10l8 4M29 10l-8 4M2 21l9-3M30 21l-9-3M7 29l5-8M25 29l-5-8"
+          />
+          <ellipse cx="16" cy="17" fill="currentColor" rx="6" ry="9" />
+        </svg
+        >Blood Spider <span>/ Inspector</span>
+      </div>
+      <small>Offline report</small>
+    </header>
+    <main>
+      <h1>Inspect a selector</h1>
+      <p class="lead" id="description">
+        Choose an element in the tree or enter a query to preview its values.
+      </p>
+      <noscript
+        >Open this report in a browser with JavaScript enabled. The page being
+        inspected does not run.</noscript
+      >
+      <div hidden id="notice" role="status"></div>
+      <section aria-labelledby="checksTitle" hidden id="results">
+        <div class="heading">
+          <h2 id="checksTitle">Extraction checks</h2>
+          <label>Row <select id="row"></select></label>
+        </div>
+        <div id="fields"></div>
+        <div id="evidence"></div>
+      </section>
+      <section aria-labelledby="try" class="work">
+        <div class="heading">
+          <h2 id="try">Selector preview</h2>
+          <button id="reset" type="button">Reset</button>
+        </div>
+        <form autocomplete="off" id="search">
+          <label
+            >Language<select id="language">
+              <option>CSS</option>
+              <option>XPath</option>
+            </select></label
+          >
+          <label
+            >Selector<input
+              id="selector"
+              maxlength="512"
+              placeholder="article h1"
+              required
+              spellcheck="false"
+            ></label
+          >
+          <label
+            >Attribute<input
+              id="attr"
+              maxlength="128"
+              placeholder="Text content"
+              spellcheck="false"
+            ></label
+          >
+          <button class="primary" type="submit">Run query</button>
+        </form>
+        <div class="tools">
+          <label><input id="scope" type="checkbox"> Within this row</label
+          ><button id="copy" type="button">Copy selector</button
+          ><button id="download" type="button">Save matches</button>
+        </div>
+        <div class="panels">
+          <div class="panel">
+            <div class="heading">
+              <h3>Document tree</h3>
+              <span id="total"></span>
+            </div>
+            <div class="scroll" id="tree"></div>
+            <div class="pager">
+              <button id="back" type="button">Previous</button
+              ><span id="position"></span
+              ><button id="next" type="button">Next</button>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="heading">
+              <h3>Values</h3>
+              <span id="count" role="status"></span>
+            </div>
+            <div class="scroll" id="values"></div>
+            <div class="pager">
+              <button id="earlier" type="button">Previous</button
+              ><span id="range"></span
+              ><button id="later" type="button">Next</button>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          Checks come from the Blood CLI. The preview uses your browser's CSS
+          and XPath engines on an inert document. Confirm changes with
+          <code>spider extract</code> before updating a contract.
+        </p>
+      </section>
+    </main>
+    <script id="data" type="application/json">
+    {}
+    </script>
+    <script></script>
+  </body>
+</html>

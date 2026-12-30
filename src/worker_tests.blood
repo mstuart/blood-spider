@@ -1,0 +1,21 @@
+namespace spider
+
+test "worker seeds require an explicit key and cannot set a file, session or helper" {
+    let body = r#"{"seed":{"url":"https://shop.test","schema":{"key":"id","fields":[{"name":"id","css":"b"}]}"#
+    let valid = body.clone()
+    valid.push("}}")
+    let seed = worker_seed(json_input(valid)?)?
+    assert seed.opts.jobs == 1 && seed.opts.cookies.is_empty() && seed.opts.state.is_empty()
+    assert seed.opts.renderer.is_empty() && seed.opts.https_pool.is_empty()
+    for extra in [r#""cookies":"jar""#, r#""session":"reader""#, r#""state":"log""#,
+        r#""renderer":"helper""#, r#""https_pool":"helper""#, r#""jobs":4"#,
+        r#""command":"run""#, r#""follow":"[""#, r#""limit":0"#] {
+        let input = body.clone()
+        input.push(",")
+        input.push(extra)
+        input.push("}}")
+        assert (try worker_seed(json_input(input)?)) is .Err(_)
+    }
+    let missing = json_input(r#"{"seed":{"url":"https://shop.test","schema":{"fields":[{"name":"id","css":"b"}]}}}"#)?
+    assert (try worker_seed(missing)) is .Err(.Schema)
+}

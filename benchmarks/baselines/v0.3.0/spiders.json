@@ -1,0 +1,837 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "versions": {
+    "scrapling": "0.5.4",
+    "curl-cffi": "0.18.0",
+    "lxml": "6.2.1",
+    "anyio": "4.17.0",
+    "protego": "0.7.0",
+    "python": "3.12.14",
+    "tls_server": "OpenSSL 3.5.8 25 Aug 2026",
+    "python_curl": "libcurl/8.23.0-IMPERSONATE BoringSSL zlib/1.4 brotli/1.2.1 zstd/1.6.0 c-ares/1.34.9 libidn2/2.3.7 nghttp2/1.63.0 ngtcp2/1.20.0 nghttp3/1.15.0 curl-impersonate/local",
+    "curl": "curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.7 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10",
+    "baseline": "spider 0.2.0",
+    "current": "spider 0.3.0"
+  },
+  "binary_sha256": {
+    "baseline": "19546290130c93d8719faf27e7f52aa46dcb2f86c2e0d13a081bc61fb8d567cd",
+    "current": "f3f11a869d14ca83490efc60b23661b56fc7f873ef120fdf924cf80d8ed5607f",
+    "pool": "740852866ec842810a509fbe73693d3178c1d03e4be0113114e2fde5fd313d1d"
+  },
+  "fixture": {
+    "requests": [
+      "/robots.txt",
+      "/",
+      "/page/0",
+      "/page/1",
+      "/page/2",
+      "/page/3",
+      "/page/4",
+      "/page/5",
+      "/page/6",
+      "/page/7",
+      "/page/8",
+      "/page/9",
+      "/page/10",
+      "/page/11",
+      "/page/12",
+      "/page/13",
+      "/page/14",
+      "/page/15",
+      "/page/16",
+      "/page/17",
+      "/page/18",
+      "/page/19",
+      "/page/20",
+      "/page/21",
+      "/page/22",
+      "/page/23"
+    ],
+    "pages": 24,
+    "titles": 720,
+    "css": "article.product a.title",
+    "body_bytes": 108385,
+    "bodies_sha256": "fee7cc4e605ee65b91c6a57b3d311423bc84164915eab81f0b5f41b25e56115b",
+    "titles_sha256": "084857b250661b054111af511c681d0ad3eac2be578498a896ce3f1acbb11d21"
+  },
+  "order": [
+    [
+      "https-baseline",
+      "https-current",
+      "http-scrapling",
+      "http-baseline",
+      "https-scrapling",
+      "https-pool",
+      "http-current"
+    ],
+    [
+      "http-current",
+      "https-pool",
+      "http-scrapling",
+      "https-current",
+      "http-baseline",
+      "https-scrapling",
+      "https-baseline"
+    ],
+    [
+      "https-scrapling",
+      "http-current",
+      "https-baseline",
+      "http-scrapling",
+      "https-current",
+      "http-baseline",
+      "https-pool"
+    ],
+    [
+      "http-baseline",
+      "https-baseline",
+      "https-scrapling",
+      "https-current",
+      "http-scrapling",
+      "http-current",
+      "https-pool"
+    ],
+    [
+      "http-baseline",
+      "https-pool",
+      "http-current",
+      "https-scrapling",
+      "https-baseline",
+      "http-scrapling",
+      "https-current"
+    ],
+    [
+      "http-scrapling",
+      "http-baseline",
+      "https-baseline",
+      "https-current",
+      "https-pool",
+      "http-current",
+      "https-scrapling"
+    ],
+    [
+      "https-current",
+      "http-scrapling",
+      "https-baseline",
+      "http-baseline",
+      "https-pool",
+      "http-current",
+      "https-scrapling"
+    ],
+    [
+      "https-baseline",
+      "https-pool",
+      "http-scrapling",
+      "https-current",
+      "http-current",
+      "http-baseline",
+      "https-scrapling"
+    ],
+    [
+      "https-pool",
+      "http-scrapling",
+      "https-baseline",
+      "http-current",
+      "https-current",
+      "https-scrapling",
+      "http-baseline"
+    ],
+    [
+      "https-current",
+      "http-scrapling",
+      "http-current",
+      "https-baseline",
+      "https-scrapling",
+      "http-baseline",
+      "https-pool"
+    ],
+    [
+      "http-baseline",
+      "https-current",
+      "http-scrapling",
+      "https-baseline",
+      "http-current",
+      "https-pool",
+      "https-scrapling"
+    ],
+    [
+      "https-scrapling",
+      "http-scrapling",
+      "https-baseline",
+      "https-current",
+      "https-pool",
+      "http-current",
+      "http-baseline"
+    ]
+  ],
+  "summary": {
+    "http-baseline": {
+      "cold_ms": 11.065,
+      "request_span_ms": 4.095,
+      "connections": 1
+    },
+    "http-current": {
+      "cold_ms": 10.806,
+      "request_span_ms": 4.573,
+      "connections": 1
+    },
+    "http-scrapling": {
+      "cold_ms": 1366.493,
+      "request_span_ms": 307.728,
+      "connections": 1
+    },
+    "https-baseline": {
+      "cold_ms": 432.3,
+      "request_span_ms": 407.681,
+      "connections": 26
+    },
+    "https-current": {
+      "cold_ms": 516.06,
+      "request_span_ms": 496.052,
+      "connections": 26
+    },
+    "https-pool": {
+      "cold_ms": 31.009,
+      "request_span_ms": 6.616,
+      "connections": 1
+    },
+    "https-scrapling": {
+      "cold_ms": 1267.748,
+      "request_span_ms": 306.874,
+      "connections": 1
+    }
+  },
+  "samples": {
+    "http-baseline": [
+      {
+        "cold_ns": 12668341,
+        "request_span_ns": 4419952,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 32123628,
+        "request_span_ns": 10366335,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 9676737,
+        "request_span_ns": 3924067,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 8676651,
+        "request_span_ns": 3868770,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 8075398,
+        "request_span_ns": 4154580,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 11065176,
+        "request_span_ns": 4094505,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 8091579,
+        "request_span_ns": 3423014,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 24520915,
+        "request_span_ns": 7871822,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 14399524,
+        "request_span_ns": 4780227,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 11578322,
+        "request_span_ns": 3663666,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      },
+      {
+        "cold_ns": 6937074,
+        "request_span_ns": 3041970,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 221340
+      }
+    ],
+    "http-current": [
+      {
+        "cold_ns": 46207441,
+        "request_span_ns": 22902300,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 16407880,
+        "request_span_ns": 7792863,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 9096509,
+        "request_span_ns": 4572654,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 8935932,
+        "request_span_ns": 2965884,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 13802231,
+        "request_span_ns": 6468599,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 34451812,
+        "request_span_ns": 16884842,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 10806410,
+        "request_span_ns": 5092057,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 12074816,
+        "request_span_ns": 4392855,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 7081923,
+        "request_span_ns": 3450125,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 8270842,
+        "request_span_ns": 2719715,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      },
+      {
+        "cold_ns": 8123168,
+        "request_span_ns": 4042145,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 274620
+      }
+    ],
+    "http-scrapling": [
+      {
+        "cold_ns": 1642653642,
+        "request_span_ns": 304236123,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1484951021,
+        "request_span_ns": 307727649,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1148428472,
+        "request_span_ns": 316486563,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1409081454,
+        "request_span_ns": 302936798,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1247513966,
+        "request_span_ns": 309854486,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1254297532,
+        "request_span_ns": 308836033,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1629863948,
+        "request_span_ns": 317898861,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1209638937,
+        "request_span_ns": 303030018,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1074257434,
+        "request_span_ns": 306717179,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1366492936,
+        "request_span_ns": 298973314,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      },
+      {
+        "cold_ns": 1374213760,
+        "request_span_ns": 315026718,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 62760
+      }
+    ],
+    "https-baseline": [
+      {
+        "cold_ns": 924928139,
+        "request_span_ns": 881464199,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 872450667,
+        "request_span_ns": 829515228,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 447169886,
+        "request_span_ns": 419190864,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 432299581,
+        "request_span_ns": 407680788,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 580072536,
+        "request_span_ns": 561089305,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 392788545,
+        "request_span_ns": 370333306,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 426126129,
+        "request_span_ns": 402743169,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 418796839,
+        "request_span_ns": 399496404,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 335346196,
+        "request_span_ns": 316436405,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 490623948,
+        "request_span_ns": 455775261,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      },
+      {
+        "cold_ns": 358320642,
+        "request_span_ns": 334956915,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 222060
+      }
+    ],
+    "https-current": [
+      {
+        "cold_ns": 516059962,
+        "request_span_ns": 496051561,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 866313988,
+        "request_span_ns": 728536699,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 661688566,
+        "request_span_ns": 641236513,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 472545932,
+        "request_span_ns": 428811604,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 444736756,
+        "request_span_ns": 423878089,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 628647287,
+        "request_span_ns": 609065470,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 530020780,
+        "request_span_ns": 504196504,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 426443677,
+        "request_span_ns": 405946241,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 625647057,
+        "request_span_ns": 520215051,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 390702447,
+        "request_span_ns": 366821051,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 408617865,
+        "request_span_ns": 388391962,
+        "connections": 26,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      }
+    ],
+    "https-pool": [
+      {
+        "cold_ns": 146130669,
+        "request_span_ns": 24888029,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 44087312,
+        "request_span_ns": 6616291,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 23871930,
+        "request_span_ns": 6365633,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 22122236,
+        "request_span_ns": 4719189,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 24439797,
+        "request_span_ns": 5367442,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 134877801,
+        "request_span_ns": 17582709,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 25147613,
+        "request_span_ns": 6344377,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 33671747,
+        "request_span_ns": 7228668,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 23502253,
+        "request_span_ns": 4714508,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 31008621,
+        "request_span_ns": 7186880,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      },
+      {
+        "cold_ns": 72684786,
+        "request_span_ns": 31275032,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 275340
+      }
+    ],
+    "https-scrapling": [
+      {
+        "cold_ns": 1948783099,
+        "request_span_ns": 335434703,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1383133086,
+        "request_span_ns": 306874469,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1267747593,
+        "request_span_ns": 310847761,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1090694394,
+        "request_span_ns": 374121212,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1169435104,
+        "request_span_ns": 304021189,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1243978435,
+        "request_span_ns": 305496957,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1431945096,
+        "request_span_ns": 306196551,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1126731340,
+        "request_span_ns": 305055808,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1330057946,
+        "request_span_ns": 309043029,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1316451590,
+        "request_span_ns": 428905017,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      },
+      {
+        "cold_ns": 1161073206,
+        "request_span_ns": 306819381,
+        "connections": 1,
+        "requests": 26,
+        "titles": 720,
+        "stdout_bytes": 63480
+      }
+    ]
+  }
+}

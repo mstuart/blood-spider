@@ -1,0 +1,65 @@
+namespace spider
+
+// Always use the same native extraction path as the CLI. A broken selector
+// or changed key is a reason to inspect the document, not to lose the report.
+priv fn inspect_rows(html: str, spec: Contract, prior: [Row], threshold: u64)
+    -> (str, str, u8) fails { Problem } {
+    let rows = try {
+        if threshold > 0 { recover(html, spec, prior, threshold)? }
+        else { extract(html, spec, prior)? }
+    } catch {
+        ExtractError.Rows => return ("[]", "No rows matched the row selector.", 1),
+        ExtractError.Key => return ("[]", "A row key changed, is missing, or occurs more than once.", 1),
+        e => fail problem("cannot inspect fields ($e)"),
+    }
+    if !prior.is_empty() && !same_keys(prior, rows.view_of()) {
+        return ("[]", "The row keys differ from the snapshot. Check your row and key selectors.", 1)
+    }
+    let writer = Writer { format: .Json }
+    for row in rows {
+        append_row(mut writer, "file", row, spec) ?? fail problem("inspector results too large")
+        if writer.text.len() > 8388608 { fail problem("inspector checks exceed 8 MiB") }
+    }
+    finish_table(mut writer)
+    let code: u8 = if writer.issues > 0 { 1 } else { 0 }
+    (move writer.text, "", code)
+}
+
+priv fn inspect_file(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let html = read_file(cfg.input, 2097152)?
+    let schema = "null"
+    let prior: Vec<Row> = []
+    if !cfg.baseline.is_empty() {
+        let saved = load_reference(cfg.baseline)?
+        schema = saved.schema.encode()
+        prior = move saved.expected
+    } else if !cfg.schema.is_empty() {
+        schema = read_file(cfg.schema, 131072)?
+    }
+    let (rows, notice, code) = if cfg.baseline.is_empty() && cfg.schema.is_empty() {
+        let _ = parse_page(html) ?? fail problem("cannot parse HTML for inspection")
+        ("[]", "", 0u8)
+    } else {
+        inspect_rows(html, read_spec(schema)?, prior.view_of(), cfg.recover_at)?
+    }
+    // Only data goes into the inert script block. No interpolation into JS,
+    // CSS or an attribute. Escape every '<', including closing script tags.
+    let payload = "{\"html\":${std.json.encode(html)},\"schema\":$schema,\"baseline\":${std.json.encode(prior)},\"rows\":$rows,\"notice\":${std.json.encode(notice)},\"threshold\":${cfg.recover_at}}"
+    let report = INSPECT_START.clone()
+    report.push(payload.replace("<", "\\u003c"))
+    report.push(INSPECT_END)
+    if report.len() > 33554432 { fail problem("inspector report exceeds 32 MiB") }
+    write_result(cfg.output, report, code)?
+}
+
+test "inspect accepts only saved inputs, an explicit destination and optional checks" {
+    assert (try read_args(["inspect", "page.html"])) is .Err(_)
+    assert (try read_args(["inspect", "https://example.test", "--output", "x.html"])) is .Err(_)
+    assert (try read_args(["inspect", "page.html", "--schema", "a", "--baseline", "b", "--output", "x"])) is .Err(_)
+    assert (try read_args(["inspect", "page.html", "--output", "x", "--recover-at", "75"])) is .Err(_)
+    let cfg = read_args(["inspect", "page.html", "--output", "x", "--baseline", "b", "--recover-at", "75"])?
+    assert cfg.recover_at == 75 && cfg.baseline == "b"
+    let spec = read_spec(r#"{"rows":"article","fields":[{"name":"title","css":"h1"}]}"#)?
+    let (rows, note, code) = inspect_rows("<section></section>", spec, [], 0)?
+    assert rows == "[]" && !note.is_empty() && code == 1
+}

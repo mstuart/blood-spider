@@ -1,0 +1,155 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    17px / 1.54 system-ui,
+    sans-serif;
+  color: #201f1b;
+  background: #faf9f6;
+}
+article {
+  max-width: 760px;
+  padding: 1.5rem clamp(1rem, 5vw, 3rem) 4rem;
+  margin: auto;
+}
+a {
+  color: #ac360f;
+  text-underline-offset: 3px;
+}
+p {
+  color: #47463f;
+}
+h1,
+h2 {
+  margin: 0.65em 0 0.35em;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+h1 {
+  font-size: clamp(2.4rem, 7vw, 4.4rem);
+  font-weight: 600;
+}
+h2 {
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  font-weight: 550;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 0 0.9rem;
+  font:
+    600 0.9rem ui-monospace,
+    monospace;
+  color: #b8350b;
+  border-bottom: 2px solid;
+}
+section {
+  padding-top: 0.45rem;
+  margin-top: 2rem;
+  border-top: 1px solid #cbc6bb;
+}
+code {
+  font:
+    0.92em ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+table {
+  width: 100%;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 0.6rem 0 0.6rem 0.4rem;
+  text-align: right;
+  border-bottom: 1px solid #ddd9d1;
+}
+th:where(:first-child) {
+  padding-left: 0;
+  text-align: left;
+}
+tbody th {
+  font-weight: 500;
+}
+.correct,
+.score b {
+  color: #166649;
+}
+.wrong {
+  color: #9e2700;
+}
+.withheld {
+  color: #66625b;
+}
+.line,
+.track {
+  display: flex;
+  grid-column: 1 / -1;
+  height: 0.68rem;
+  background: #e7e2d8;
+}
+.line i,
+.track .hit {
+  background: #166649;
+}
+.line i {
+  min-width: 2px;
+}
+.track .wrong {
+  background: #c03e16;
+}
+.row,
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: space-between;
+}
+.row,
+.score {
+  margin: 1.1rem 0;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.line {
+  width: 100%;
+}
+.track {
+  height: 0.9rem;
+  margin-top: 0.4rem;
+}
+details {
+  margin: 1.2rem 0;
+}
+summary {
+  font-weight: 600;
+  color: #a2320b;
+  cursor: pointer;
+}
+.small {
+  font-size: 0.94rem;
+  color: #58554e;
+}
+pre {
+  padding: 1rem;
+  font-size: 0.94rem;
+  color: white;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: #242721;
+  border-radius: 0.35rem;
+}
+@media (max-width: 460px) {
+  table,
+  .score,
+  .row {
+    font-size: 0.91rem;
+  }
+  .values {
+    display: grid;
+  }
+}

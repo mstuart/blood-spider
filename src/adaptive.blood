@@ -21,6 +21,7 @@ priv struct Similarity {
 // all three presentation signals combined. Treat the loss of any such
 // marker as drift, even if a style selector still succeeds.
 priv fn similarity(old: Fingerprint, now: Fingerprint) -> Similarity {
+    if old.context != now.context { return Similarity { confidence: 0, changed: true } }
     let tag = !old.tag.is_empty() && old.tag == now.tag
     let parent = !old.parent.is_empty() && old.parent == now.parent
     let classes = retains_classes(old.classes, now.classes)
@@ -84,6 +85,7 @@ priv fn candidate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: 
     let status = "candidate"
     let reason = why.clone()
     if prior is .Some(old) {
+        if old.context != fp.context { return problem_field(field, "drift", "replacement changed visibility or region") }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         if !same_identity(old, fp) {
             reason.push(", no matching identity marker")

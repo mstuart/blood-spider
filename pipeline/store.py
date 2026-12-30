@@ -47,6 +47,15 @@ class Queue:
             db.row_factory = sqlite3.Row
             yield db
 
+    def enqueue(self, seeds):
+        with self.connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.executemany("""INSERT INTO seeds(url, origin, priority) VALUES (?,?,?)
+                              ON CONFLICT(url) DO UPDATE SET priority=excluded.priority
+                              WHERE state='queued' AND priority<excluded.priority""", seeds)
+            if db.execute("SELECT count(*) FROM seeds").fetchone()[0] > 100000:
+                raise ValueError("queue exceeds 100000 distinct seeds")
+
     def recover(self, db, now):
         db.execute("""UPDATE seeds SET state=CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END,
                       token=NULL, error='lease expired' WHERE state='leased' AND deadline<=?""",

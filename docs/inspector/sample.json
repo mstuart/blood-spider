@@ -1,0 +1,186 @@
+{
+  "html": "<!doctype html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>Stationery</title></head>\n<body>\n  <article data-sku=\"FN-01\">\n    <h1>Field Notes</h1>\n    <s class=\"price\">49.00</s><strong itemprop=\"price\">29.00</strong>\n  </article>\n</body>\n</html>\n",
+  "schema": {
+    "rows": "article",
+    "key": "sku",
+    "fields": [
+      {
+        "name": "sku",
+        "css": ":scope",
+        "attr": "data-sku"
+      },
+      {
+        "name": "title",
+        "css": "h1"
+      },
+      {
+        "name": "price",
+        "css": ".price",
+        "witness": "[itemprop=price]",
+        "type": "number"
+      }
+    ]
+  },
+  "baseline": [
+    {
+      "key": "FN-01",
+      "fields": [
+        {
+          "name": "sku",
+          "value": "FN-01",
+          "witness_value": "",
+          "status": "ok",
+          "confidence": 100,
+          "detail": "",
+          "fingerprint": {
+            "tag": "article",
+            "id": "",
+            "classes": "",
+            "itemprop": "",
+            "parent": "body",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false
+          }
+        },
+        {
+          "name": "title",
+          "value": "Field Notes",
+          "witness_value": "",
+          "status": "ok",
+          "confidence": 100,
+          "detail": "",
+          "fingerprint": {
+            "tag": "h1",
+            "id": "",
+            "classes": "",
+            "itemprop": "",
+            "parent": "article",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false
+          }
+        },
+        {
+          "name": "price",
+          "value": "29.00",
+          "witness_value": "",
+          "status": "ok",
+          "confidence": 100,
+          "detail": "",
+          "fingerprint": {
+            "tag": "span",
+            "id": "",
+            "classes": "price",
+            "itemprop": "price",
+            "parent": "article",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false
+          }
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "source": "file",
+      "key": "FN-01",
+      "ok": false,
+      "data": {
+        "sku": "FN-01",
+        "title": "Field Notes",
+        "price": null
+      },
+      "checks": [
+        {
+          "name": "sku",
+          "value": "FN-01",
+          "witness_value": "",
+          "status": "ok",
+          "confidence": 60,
+          "detail": "",
+          "fingerprint": {
+            "tag": "article",
+            "id": "",
+            "classes": "",
+            "itemprop": "",
+            "parent": "body",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false
+          }
+        },
+        {
+          "name": "title",
+          "value": "Field Notes",
+          "witness_value": "",
+          "status": "ok",
+          "confidence": 60,
+          "detail": "",
+          "fingerprint": {
+            "tag": "h1",
+            "id": "",
+            "classes": "",
+            "itemprop": "",
+            "parent": "article",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false
+          }
+        },
+        {
+          "name": "price",
+          "value": "49.00",
+          "witness_value": "29.00",
+          "status": "conflict",
+          "confidence": 0,
+          "detail": "selector and witness disagree",
+          "fingerprint": {
+            "tag": "s",
+            "id": "",
+            "classes": "price",
+            "itemprop": "",
+            "parent": "article",
+            "label": "",
+            "prefix": "",
+            "markers": [],
+            "anchor": {
+              "name": "",
+              "value": ""
+            },
+            "repeated": false,
+            "context": "inactive"
+          }
+        }
+      ]
+    }
+  ],
+  "notice": "",
+  "threshold": 0
+}

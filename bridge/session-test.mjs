@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.3.0" };
+const identity = { name: "session-test", version: "0.4.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -41,7 +41,12 @@ try {
     args: [...args, "--state-in", join(directory, "first.json"), "--state-out", join(directory, "second.json")],
     env: { ...process.env },
   }));
-  const names = (await stdio.listTools()).tools.map((tool) => tool.name).sort();
+  const { tools } = await stdio.listTools();
+  const names = tools.map((tool) => tool.name).sort();
+  const schema = tools.find((tool) => tool.name === "spider_session").inputSchema;
+  for (const op of ["status", "hover", "check", "select", "press", "extract", "reload"]) {
+    assert(schema.properties.op.enum.includes(op));
+  }
   assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_session"]);
   const open = { op: "open", url: origin + "/session" };
   await tool(stdio, { ...open, url: other + "/trap" }, true);
@@ -56,6 +61,17 @@ try {
   await call("navigate", { url: "file:///sensitive" }, true);
   await call("evaluate", { text: "sensitive" }, true);
   await call("click", { selector: "button >> text=sensitive" }, true);
+  await call("press", { selector: "input", key: "Control+L" }, true);
+  await call("extract", { selector: "p", limit: 101 }, true);
+  await call("wait", { selector: "p", text: "sensitive", timeoutMs: 30001 }, true);
+  await call("wait", { selector: "p", value: "sensitive" }, true);
+  await call("select", { selector: "select", value: ["sensitive"] }, true);
+  await call("check", { selector: "input", checked: "false" }, true);
+  await call("reload", { url: other }, true);
+  await call("close", { save: "sensitive" }, true);
+  const status = await call("status");
+  assert.equal(status.remaining, 62);
+  assert(status.expiresInMs > 0 && status.expiresInMs <= 300000);
   assert.match((await call("capture")).html, /<h1>shared<\/h1><p>blue<\/p>/);
   await call("navigate", { url: origin + "/form" });
   await call("fill", { selector: "#q", text: "Blue" });
@@ -70,6 +86,20 @@ try {
   assert(capture.network.some((entry) => entry.url === open.url));
   assert(capture.network.some((entry) => entry.type === "xhr" && entry.body === "✓"));
   assert(!JSON.stringify(capture.network).includes("item=pen"));
+  await call("navigate", { url: origin + "/dynamic" });
+  await call("hover", { selector: "#menu" });
+  await call("select", { selector: "select", value: "blue" });
+  await call("check", { selector: "#stock", checked: true });
+  await call("wait", { selector: "#apply", state: "enabled" });
+  await call("press", { selector: "#apply", key: "Enter" });
+  await call("wait", { selector: "h1", attr: "data-status", value: "ready", timeoutMs: 3000 });
+  await call("wait", { selector: "h1", text: "Showing blue" });
+  const scoped = await call("extract", { selector: "li", attr: "data-id", limit: 1 });
+  assert.deepEqual(scoped.values, ["1"]);
+  assert(scoped.truncated && !("html" in scoped) && !("network" in scoped));
+  await call("navigate", { url: origin + "/tab" });
+  await call("reload");
+  assert.deepEqual((await call("extract", { selector: "p" })).values, ["blue2"]);
   assert.deepEqual(await call("close"), { closed: true, saved: true });
   await call("capture", {}, true);
   await tool(stdio, open, true);
@@ -95,6 +125,12 @@ try {
   await tool(http, { op: "navigate", session: fresh.session, url: origin + "/private" }, true);
   await tool(http, { op: "capture", session: fresh.session }, true);
   await tool(http, { op: "open", url: origin + "/escape" }, true);
+  const next = await tool(http, open);
+  await tool(http, { op: "wait", session: next.session, selector: "p", text: "sensitive", timeoutMs: 120 }, true);
+  await tool(http, { op: "status", session: next.session }, true);
+  const final = await tool(http, open);
+  assert.notEqual(final.session, next.session);
+  await tool(http, { op: "close", session: final.session });
   console.log("Passed live browser SDK tests on stdio and authenticated loopback HTTP");
 } finally {
   await stdio.close().catch(() => {});

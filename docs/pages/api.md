@@ -1,30 +1,32 @@
 # Reference
 
-Blood Spider 0.3.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.4.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
 `INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
 
-| Command                                  | Result                                                                                                              |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                    |
-| `request PLAN.json`                      | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                |
-| `browser PLAN.json`                      | [Interact with a JavaScript application](../browser.md) in Chromium                                                 |
-| `run PLAN.json`                          | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                          |
-| `seeds FILE --from sitemap`              | List canonical seed URLs from a sitemap, feed or CSV file. See [seed imports](../../examples/import/README.md)      |
-| `query INPUT --query PLAN.json`          | [Chain selectors and projections](../query.md)                                                                      |
-| `xpath INPUT --xpath EXPRESSION [--xml]` | Return a JSON scalar or node values with [lxml](../xpath.md)                                                        |
-| `shell INPUT`                            | Try CSS, XPath or JSON queries interactively                                                                        |
-| `markdown INPUT`                         | Convert the body of a document to Markdown                                                                          |
-| `fetch URL`                              | Decoded page HTML, with optional rendering                                                                          |
-| `extract INPUT`                          | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
-| `record INPUT --schema FILE`             | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
-| `replay SNAPSHOT`                        | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
-| `test SNAPSHOT`                          | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
-| `diff BEFORE AFTER`                      | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
-| `crawl URL`                              | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
-| `mcp [--origin URL]`                     | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)          |
+| Command                                  | Result                                                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `inspect FILE --output REPORT.html`      | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                           |
+| `worker`                                 | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes. |
+| `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                                    |
+| `request PLAN.json`                      | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                                |
+| `browser PLAN.json`                      | [Interact with a JavaScript application](../browser.md) in Chromium                                                                 |
+| `run PLAN.json`                          | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                                          |
+| `seeds FILE --from sitemap`              | List canonical seed URLs from a sitemap, feed or CSV file. See [seed imports](../../examples/import/README.md)                      |
+| `query INPUT --query PLAN.json`          | [Chain selectors and projections](../query.md)                                                                                      |
+| `xpath INPUT --xpath EXPRESSION [--xml]` | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                        |
+| `shell INPUT`                            | Try CSS, XPath or JSON queries interactively                                                                                        |
+| `markdown INPUT`                         | Convert the body of a document to Markdown                                                                                          |
+| `fetch URL`                              | Decoded page HTML, with optional rendering                                                                                          |
+| `extract INPUT`                          | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                              |
+| `record INPUT --schema FILE`             | A verified snapshot containing HTML, schema, fingerprints and expected values                                                       |
+| `replay SNAPSHOT`                        | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints                              |
+| `test SNAPSHOT`                          | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file                 |
+| `diff BEFORE AFTER`                      | Compare the schemas and expected rows of two snapshots without fetching or executing anything                                       |
+| `crawl URL`                              | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                                               |
+| `mcp [--origin URL]`                     | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                          |
 
 A direct selector returns one row per match. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
@@ -36,7 +38,7 @@ A direct selector returns one row per match. The field is `value`. Add `--attr N
 | `1`  | No match, invalid row identity, field needing review, unverified recording or snapshot difference |
 | `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure             |
 
-Read the exit status before consuming an export. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
+Read the exit status before consuming an export. An `inspect` run that finds a field needing review writes the report and exits with `1`. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
 
 `extract`, `replay` and `crawl` accept `--format`. JSON is the default.
 
@@ -104,7 +106,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.3.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.4.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                  |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------- |

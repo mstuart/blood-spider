@@ -1,0 +1,61 @@
+namespace spider
+
+// The parent assigns a fresh id to every attempt. Every line, including
+// provisional rows, carries that id. A successful summary ends the batch.
+priv fn write_worker_row(id: u64, url: str, row: Row, spec: Contract, mut stats: JobStats)
+    needs { std.sys.Stdio } fails { Problem } {
+    if stats.emitted >= 10000 { fail problem("worker exceeds 10000 records") }
+    let writer = Writer { format: .Jsonl }
+    append_row(mut writer, url, row, spec) ?? fail problem("result too large")
+    let output = "{\"id\":$id,\"row\":${writer.text.trim()}}\n"
+    if output.len() > 1048576 { fail problem("worker row exceeds 1 MiB") }
+    std.sys.Stdio.write_out_no_sigpipe(output) ?? fail problem("cannot write to stdout")
+    stats.emitted += 1
+}
+
+priv fn worker_seed(root: std.json.Value) -> JobSeed fails { InputError } {
+    let .Some(v) = root.get_view("seed") else { fail .Schema }
+    only_members(v, ["url", "schema", "depth", "limit", "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow"])?
+    let seed = job_seed(v, .None, [])?
+    if seed.schema.key.is_empty() { fail .Schema }
+    seed.opts.jobs = 1
+    move seed
+}
+
+priv fn worker_request(text: str) -> str
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { InputError } {
+    let root = json_input(text)?
+    only_members(root, ["id", "seed"])?
+    let id = request_number(root, "id", 0)?
+    if id == 0 { fail .Schema }
+    let stats = JobStats {}
+    let seen = Set.new<str>()
+    let error = try {
+        let seed = worker_seed(root) ?? fail problem("invalid worker seed")
+        run_seed(seed, false, id, mut seen, mut stats)?
+        if stats.rejected > 0 || stats.emitted == 0 { "no matches or rejected rows" } else { "" }
+    } catch {
+        Problem { message, .. } => message.clone(),
+    }
+    "{\"id\":$id,\"summary\":${std.json.encode(stats)},\"error\":${std.json.encode(error)}}\n"
+}
+
+priv fn serve_worker() -> u8 needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } {
+    let line = std.bytes.Bytes.new()
+    loop {
+        let chunk = std.bytes.Bytes.new()
+        let n = std.sys.Stdio.read_in_max(mut chunk, 4096) ?? return 2
+        if n == 0 { return if line.len() == 0 { 0 } else { 2 } }
+        for b in chunk.view_of() {
+            if b != 10 {
+                if line.len() >= 131072 { return 2 }
+                line.push_byte(b)
+                continue
+            }
+            let text = line.to_str() ?? return 2
+            line.clear()
+            let summary = worker_request(text) ?? return 2
+            std.sys.Stdio.write_out_no_sigpipe(summary) ?? return 2
+        }
+    }
+}

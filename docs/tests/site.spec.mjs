@@ -2,6 +2,7 @@ import { access, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const topics = [
+  "inspect",
   "adaptive",
   "https",
   "query",
@@ -427,7 +428,7 @@ test("the loopback table reports independent medians for complete runs", async (
   );
 });
 
-test("the HTTPS comparison shows all four clients and verified raw medians", async ({
+test("the HTTPS comparison shows all five configurations and verified raw medians", async ({
   page,
   request,
 }) => {
@@ -437,9 +438,10 @@ test("the HTTPS comparison shows all four clients and verified raw medians", asy
   const rows = page
     .getByRole("table", { name: "Sequential HTTPS crawls" })
     .locator("tbody tr");
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   const cases = [
     "https-pool",
+    "https-baseline-pool",
     "https-current",
     "https-baseline",
     "https-scrapling",
@@ -457,6 +459,75 @@ test("the HTTPS comparison shows all four clients and verified raw medians", asy
       ]);
     })
   );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+});
+
+test("accuracy counts and pipeline rates match the measured runs", async ({
+  page,
+  request,
+}) => {
+  const { runs } = await (await request.get("/departures.json")).json();
+  const data = JSON.parse(
+    await readFile(
+      new URL("../../benchmarks/throughput/results.json", import.meta.url),
+      "utf8"
+    )
+  );
+  await page.goto("/benchmarks.html#accuracy");
+  const rows = page
+    .getByRole("table", { name: "Correct values by version" })
+    .locator("tbody tr");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(1).locator("td")).toHaveText(["16", "4", "12"]);
+  await Promise.all(
+    [false, true].map(async (witness, index) => {
+      const correct = Object.values(runs).map((series) =>
+        String(
+          series.find((run) => run.threshold === 75 && run.witness === witness)
+            .counts.correct
+        )
+      );
+      await expect(rows.nth(index + 3).locator("td")).toHaveText([
+        "12",
+        ...correct,
+      ]);
+    })
+  );
+  const workers = page
+    .getByRole("table", { name: "Pipeline performance" })
+    .locator("tbody tr");
+  await expect(workers).toHaveCount(4);
+  await Promise.all(
+    ["one-shot-1", "persistent-1", "one-shot-4", "persistent-4"].map(
+      async (key, index) => {
+        const stats = data.summary[key];
+        await expect(workers.nth(index).locator("td")).toHaveText([
+          stats.seeds_per_s.toFixed(2),
+          (stats.p95_ms / 1000).toFixed(2),
+          (stats.median_peak_kib / 1024).toFixed(1),
+        ]);
+      }
+    )
+  );
+});
+
+test("the portable report includes every schedule and fits on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.goto("/benchmarks.html");
+  await page
+    .getByRole("link", { name: "Read the offline report", exact: false })
+    .click();
+  await page.getByText("Compare all 16 outcomes").click();
+  await expect(page.locator("details tbody tr")).toHaveCount(16);
+  await expect(page.locator(".score")).toHaveCount(4);
+  await expect(page.locator(".score").first()).toContainText(
+    "12 correct · 0 wrong · 4 missing"
+  );
+  await expect(page.locator(".line")).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320
   );

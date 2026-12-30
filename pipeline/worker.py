@@ -4,13 +4,14 @@ import asyncio
 from contextlib import suppress
 from hashlib import sha256
 import inspect
-import json
+import math
 import os
 from pathlib import Path
+import re
 import signal
 import tempfile
 
-from .plan import encode, MAX_BODY, MAX_ROWS
+from .plan import decode, encode, integer, normalize, validate_settings, MAX_BODY, MAX_ROWS
 
 
 def middleware(paths, *, load=False):
@@ -50,14 +51,104 @@ async def transform(row, stages, hooks):
     return dict(key=row["key"], source=row["source"], data=data)
 
 
-async def read_records(stream, stages, hooks):
+class ProtocolError(Exception):
+    """A native process stopped or produced a batch we cannot trust."""
+
+
+def failure(error, *, killed=False):
+    retry = killed or any(tag in error for tag in ("CrawlError.Transport", "CrawlError.Timeout"))
+    return dict(error=error, retry=retry)
+
+
+def check_summary(frame, total, limit):
+    stats = frame["summary"]
+    error = frame["error"]
+    if (frame.keys() != {"id", "summary", "error"} or not isinstance(error, str)
+            or not isinstance(stats, dict)
+            or stats.keys() != {"seeds", "pages", "emitted", "rejected", "filtered", "duplicates"}
+            or any(type(n) is not int or n < 0 for n in stats.values())
+            or stats["emitted"] != total or stats["filtered"] or stats["duplicates"]
+            or stats["pages"] > limit or stats["seeds"] > 1
+            or (not error and (stats["seeds"] != 1 or not stats["pages"] or not total
+                               or stats["rejected"]))):
+        raise ProtocolError("invalid worker summary")
+    return error
+
+
+def valid_observation(row, check, field, key):
+    name = field["name"]
+    if not isinstance(check, dict) or check["name"] != name:
+        return False
+    raw = check["value"]
+    value = row["data"][name]
+    if check["status"] == "absent":
+        return (name != key and field.get("required") is False
+                and raw == "" and value is None)
+    if check["status"] != "ok" or not isinstance(raw, str) or not raw:
+        return False
+    # Native keys preserve the original spelling, even for typed projections.
+    if name == key and raw != row["key"]:
+        return False
+    kind = field.get("type", "text")
+    if kind == "boolean":
+        return type(value) is bool and raw == ("true" if value else "false")
+    if kind == "integer":
+        return (type(value) is int and -(2**63) <= value < 2**63
+                and re.fullmatch(r"-?(?:0|[1-9][0-9]*)", raw) and int(raw) == value)
+    if kind == "number":
+        return (type(value) in (int, float) and math.isfinite(value)
+                and re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", raw)
+                and decode(raw.encode()) == value)
+    return kind in ("text", "url") and value == raw
+
+
+async def read_frame(stream, request_id, total, job):
+    try:
+        line = await stream.readline()
+        if not line.endswith(b"\n") or len(line) > 1048576:
+            raise ProtocolError("missing or oversized worker frame")
+        frame = decode(line)
+        if not isinstance(frame, dict) or type(frame["id"]) is not int or frame["id"] != request_id:
+            raise ProtocolError("wrong worker request id")
+        if "summary" in frame:
+            return None, check_summary(frame, total, job["plan"]["crawl"].get("limit", 50))
+        row = frame["row"]
+        schema = job["plan"]["schema"]
+        fields = schema["fields"]
+        if (frame.keys() != {"id", "row"} or not isinstance(row, dict)
+                or row.keys() != {"source", "key", "ok", "data", "checks"} or row["ok"] is not True
+                or not isinstance(row["key"], str) or not row["key"]
+                or normalize(row["source"])[0] != normalize(job["url"])[0]
+                or not isinstance(row["data"], dict)
+                or row["data"].keys() != {field["name"] for field in fields}
+                or not isinstance(row["checks"], list) or len(row["checks"]) != len(fields)
+                or any(not valid_observation(row, c, f, schema["key"])
+                       for c, f in zip(row["checks"], fields))):
+            raise ProtocolError("invalid worker row")
+        return row, None
+    except (TypeError, ValueError, KeyError, RecursionError, OverflowError) as exc:
+        raise ProtocolError("malformed worker output") from exc
+
+
+async def read_records(stream, job, hooks, request_id=None):
     records = []
     total = filtered = size = 0
-    async for line in stream:
+    while True:
+        if request_id is None:
+            line = await stream.readline()
+            if not line:
+                break
+            row = decode(line)
+        else:
+            row, error = await read_frame(stream, request_id, total, job)
+            if error is not None:
+                if error:
+                    return failure(error)
+                break
         total += 1
         if total > MAX_ROWS:
             raise ValueError("too many rows")
-        record = await transform(json.loads(line), stages, hooks)
+        record = await transform(row, job["plan"]["stages"], hooks)
         if record is None:
             filtered += 1
             continue
@@ -68,73 +159,175 @@ async def read_records(stream, stages, hooks):
     return {"records": records, "filtered": filtered}
 
 
+async def spawn(binary, *command, persistent=False):
+    env = os.environ.copy()
+    env.pop("SPIDER_PIPELINE_TOKEN", None)
+    return await asyncio.create_subprocess_exec(
+        binary, *command, stdout=asyncio.subprocess.PIPE,
+        stdin=asyncio.subprocess.PIPE if persistent else asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL if persistent else asyncio.subprocess.PIPE,
+        limit=1024 * 1024, env=env, start_new_session=os.name == "posix")
+
+
+async def stop(process):
+    if process.returncode is None:
+        with suppress(ProcessLookupError):
+            if os.name == "posix":
+                os.killpg(process.pid, signal.SIGKILL)
+            else:
+                process.kill()
+    # Drain the pipe after cancellation, even if a malformed row filled it.
+    while await process.stdout.read(65536):
+        pass
+    await process.wait()
+
+
 async def crawl(binary, job, hooks):
     plan = job["plan"]
     seed = dict(plan["crawl"], url=job["url"], jobs=1)
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder, "job.json")
         path.write_bytes(encode({"seeds": [seed], "schema": plan["schema"]}))
-        env = os.environ.copy()
-        env.pop("SPIDER_PIPELINE_TOKEN", None)
-        process = await asyncio.create_subprocess_exec(
-            binary, "run", path, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            limit=1024 * 1024, env=env, start_new_session=os.name == "posix")
+        process = await spawn(binary, "run", path)
         errors = asyncio.create_task(process.stderr.read())
         try:
-            output = await read_records(process.stdout, plan["stages"], hooks)
+            output = await read_records(process.stdout, job, hooks)
             code = await process.wait()
             diagnostics = (await errors).decode(errors="replace").strip().splitlines()
             if code == 0:
+                if not diagnostics:
+                    raise ProtocolError("missing job summary")
+                total = len(output["records"]) + output["filtered"]
+                check_summary(dict(id=0, summary=decode(diagnostics[-1].encode()), error=""),
+                              total, plan["crawl"].get("limit", 50))
                 return output
             error = diagnostics[-1] if diagnostics else f"spider exited {code}"
             if code == 1 and error.startswith("{"):
                 error = "no matches or rejected rows"
-            retry = code < 0 or any(tag in error for tag in ("CrawlError.Transport", "CrawlError.Timeout"))
-            return dict(error=error, retry=retry)
+            return failure(error, killed=code < 0)
         finally:
-            if process.returncode is None:
-                with suppress(ProcessLookupError):
-                    if os.name == "posix":
-                        os.killpg(process.pid, signal.SIGKILL)
-                    else:
-                        process.kill()
-                # Drain the pipe after cancellation, even if a malformed row filled it.
-                while await process.stdout.read(65536):
-                    pass
-                await process.wait()
+            await stop(process)
             await errors
 
 
-async def worker(queue, binary, signature, hooks, timeout):
-    async def call(action, payload):
-        return await asyncio.to_thread(queue.call, action, payload)
+class Slot:
+    def __init__(self, binary, persistent, hooks):
+        self.binary = binary
+        self.persistent = persistent
+        self.hooks = hooks
+        self.process = None
+        self.request_id = 0
 
-    while True:
-        job = await call("claim", {"hooks": signature})
-        if "failed" in job:
-            return bool(job["failed"])
-        if "wait" in job:
-            await asyncio.sleep(0.25)
-            continue
-        lease = dict(id=job["id"], token=job["token"])
-        task = asyncio.create_task(asyncio.wait_for(crawl(binary, job, hooks), timeout))
-        try:
-            while not task.done():
-                done, _ = await asyncio.wait([task], timeout=job["plan"]["lease_seconds"] / 3)
-                if not done and not (await call("renew", lease))["accepted"]:
-                    break
-            else:
-                try:
-                    result = task.result()
-                except TimeoutError:
-                    result = dict(error="seed timeout", retry=True)
-                except Exception as exc:
-                    result = dict(error=f"native output or middleware failed ({type(exc).__name__})",
-                                  retry=False)
-                await call("fail" if "error" in result else "finish", lease | result)
-        finally:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+    async def reset(self):
+        if self.process is not None:
+            await stop(self.process)
+            self.process = None
+
+    async def close(self):
+        if self.process is not None:
+            self.process.stdin.close()
+            try:
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(self.process.wait(), 1)
+            finally:
+                await self.reset()
+
+    async def run(self, job):
+        if not self.persistent:
+            return await crawl(self.binary, job, self.hooks)
+        self.request_id += 1
+        plan = job["plan"]
+        seed = dict(plan["crawl"], url=job["url"], schema=plan["schema"])
+        request = encode(dict(id=self.request_id, seed=seed))
+        if len(request) > 131072:
+            raise ValueError("worker request exceeds 128 KiB")
+        if self.process is not None and self.process.returncode is not None:
+            await self.reset()
+        if self.process is None:
+            self.process = await spawn(self.binary, "worker", persistent=True)
+        self.process.stdin.write(request + b"\n")
+        await self.process.stdin.drain()
+        return await read_records(self.process.stdout, job, self.hooks, self.request_id)
+
+
+async def run_timed(slot, job, timeout):
+    # A renewal may still be awaiting the coordinator at the deadline. Stop
+    # the child here so it cannot keep crawling until that call returns.
+    completed = False
+    try:
+        async with asyncio.timeout(timeout):
+            result = await slot.run(job)
+        completed = True
+        return result
+    except TimeoutError:
+        return dict(error="seed timeout", retry=True)
+    except (ProtocolError, BrokenPipeError, ConnectionResetError):
+        return dict(error="worker exited or sent an invalid response", retry=True)
+    except Exception as exc:
+        return dict(error=f"native output or middleware failed ({type(exc).__name__})", retry=False)
+    finally:
+        if not completed:
+            await slot.reset()
+
+
+async def attempt(call, slot, job, timeout):
+    lease = dict(id=job["id"], token=job["token"])
+    task = asyncio.create_task(run_timed(slot, job, timeout))
+    accepted = False
+    try:
+        while not task.done():
+            done, _ = await asyncio.wait([task], timeout=job["plan"]["lease_seconds"] / 3)
+            if not done and not (await call("renew", lease))["accepted"]:
+                return
+        result = task.result()
+        response = await call("fail" if "error" in result else "finish", lease | result)
+        accepted = response["accepted"]
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        if not accepted:
+            await slot.reset()
+
+
+async def worker(queue, slot, signature, args):
+    async def call(action, payload):
+        response = await asyncio.to_thread(queue.call, action, payload)
+        if action != "claim" and type(response.get("accepted")) is not bool:
+            raise ValueError("invalid coordinator response")
+        return response
+
+    idle = None
+    pause = 0.05
+    loop = asyncio.get_running_loop()
+    try:
+        while True:
+            job = await call("claim", {"hooks": signature})
+            if job.keys() == {"failed"}:
+                integer(job["failed"], 0, 100000)
+                if idle is None:
+                    idle = loop.time() + args.idle_timeout
+                if loop.time() >= idle:
+                    return bool(job["failed"])
+                await asyncio.sleep(min(0.5, idle - loop.time()))
+                continue
+            idle = None
+            if job.keys() == {"wait"} and job["wait"] is True:
+                await asyncio.sleep(pause)
+                pause = min(1.0, pause * 2)
+                continue
+            pause = 0.05
+            # A remote claim is data only. Apply the same allowlist as at init,
+            # including when falling back to a single-use native process.
+            if job.keys() != {"id", "url", "token", "plan"}:
+                raise ValueError("invalid lease")
+            validate_settings(job["plan"])
+            normalize(job["url"])
+            integer(job["id"], 1, 2**63 - 1)
+            if not isinstance(job["token"], str) or len(job["token"]) != 48:
+                raise ValueError("invalid lease token")
+            await attempt(call, slot, job, args.timeout)
+    finally:
+        await slot.close()
 
 
 async def work(queue, args):
@@ -142,6 +335,6 @@ async def work(queue, args):
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("expected an executable spider binary")
     signature, hooks = middleware(args.middleware, load=True)
-    results = await asyncio.gather(*(worker(queue, binary, signature, hooks, args.timeout)
+    results = await asyncio.gather(*(worker(queue, Slot(binary, args.persistent, hooks), signature, args)
                                      for _ in range(args.workers)))
     return int(any(results))

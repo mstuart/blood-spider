@@ -12,7 +12,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const token = randomBytes(32).toString("hex");
-const identity = { name: "spider-test", version: "0.3.0" };
+const identity = { name: "spider-test", version: "0.4.0" };
 const scratch = await mkdtemp(join(tmpdir(), "spider-bridge-test-"));
 const script = new URL("./server.mjs", import.meta.url).pathname;
 const plan = join(scratch, "plan.json");
@@ -53,7 +53,9 @@ try {
   await writeFile(
     plan,
     JSON.stringify({
-      pages: [{ url: origin, actions: [{ click: "button" }] }],
+      pages: [{ url: origin, actions: [
+        { click: "button" }, { wait: "button", text: "Changed" }, { extract: "button" },
+      ] }],
     }),
   );
   proc = spawn(
@@ -112,6 +114,9 @@ try {
     arguments: { screenshot: true },
   });
   assert.match(capture.content[0].text, />Changed<\/button>/);
+  assert.deepEqual(JSON.parse(capture.content[0].text).pages[0].extractions, [
+    { url: origin + "/", values: ["Changed"], truncated: false },
+  ]);
   assert.equal(capture.content[1].mimeType, "image/png");
   assert.equal(
     Buffer.from(capture.content[1].data, "base64").subarray(1, 4).toString(),

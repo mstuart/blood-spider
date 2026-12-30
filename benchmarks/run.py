@@ -30,7 +30,7 @@ def build(base, blood_only=False):
     # Keep package identity, source files, dependency hashes and build flags.
     root = base / "spider"
     shutil.copytree(REPO / "src", root / "src")
-    shutil.copy(HERE / "worker.blood", root / "src")
+    shutil.copy(HERE / "worker.blood", root / "src/benchmark_main.blood")
     shutil.copy(REPO / "package.lock", root)
     main = root / "src/main.blood"
     main.write_text(main.read_text().replace("pub fn main()", "pub fn cli()"))

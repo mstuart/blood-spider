@@ -123,6 +123,7 @@ priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.s
 priv fn run_cli(cfg: Options) -> u8
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "inspect" { return inspect_file(cfg)? }
     if cfg.command == "xpath" {
         let page = one_page(cfg)?
         let out = try { xpath_json(page.html, cfg.direct.xpath, cfg.xml)? } catch {
@@ -232,8 +233,9 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         return provide { http.Client.Reactor(pool_config()) } { serve_web_mcp(args[2]) }
     }
     if args.len() == 1 {
+        if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.3.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.4.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

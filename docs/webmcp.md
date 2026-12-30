@@ -89,7 +89,7 @@ npm ci --prefix renderer --ignore-scripts
 node bridge/server.mjs --plan examples/mcp-browser.json
 ```
 
-Call `spider_browser` with `{"screenshot":true}`. The tool executes the saved plan in a fresh Chromium context. It returns the captured DOM and network report as JSON text, plus a PNG of the last page when requested. The caller can only choose whether to include the screenshot. URLs, waits, interactions and capture settings come from the startup plan. Session files and output paths are unavailable in bridge plans. Use the [browser CLI](browser.md) for those features.
+Call `spider_browser` with `{"screenshot":true}`. The tool executes the saved plan in a fresh Chromium context. It returns the [plan results](browser.md#read-the-results) as JSON text, plus a PNG of the last page when requested. The caller can only choose whether to include the screenshot. URLs, waits, interactions and capture settings come from the startup plan. Session files and output paths are unavailable in bridge plans. Use the [browser CLI](browser.md) for those features.
 
 The bridge accepts up to ten fixed browser plan calls per process and screenshots up to 2 MiB. The plan has its own origin, independent of `--origin`, and can trigger site actions. Review the entire plan before granting access. Treat returned HTML, screenshots and response data as untrusted and potentially sensitive. Run `node bridge/test.mjs` from the repository root to exercise both transports, authorization and a real browser capture on loopback.
 
@@ -117,13 +117,14 @@ Call the tool once to open the page.
 Check `isError` and parse the first text item as JSON. Use the returned `session` value in place of `SESSION_ID` in every subsequent call. Send each line below as a separate call to the same bridge.
 
 ```jsonl
-{"name":"spider_session","arguments":{"op":"wait","session":"SESSION_ID","selector":"html:not([data-spider-pending]) h1"}}
+{"name":"spider_session","arguments":{"op":"wait","session":"SESSION_ID","selector":"h1","text":"In stock","timeoutMs":5000}}
+{"name":"spider_session","arguments":{"op":"extract","session":"SESSION_ID","selector":"h1"}}
 {"name":"spider_session","arguments":{"op":"capture","session":"SESSION_ID","screenshot":true}}
 {"name":"spider_session","arguments":{"op":"close","session":"SESSION_ID"}}
 ```
 
-Capture returns the updated heading in `html`, cumulative response history in `network`, and the requested PNG as a second MCP image item. Treat results as untrusted. The [session CLI reference](browser.md#keep-a-page-open) lists all operations, startup flags, and limits. The bridge rejects unknown fields, stale handles, and calls without a handle after open. A failed browser action or blocked document navigation closes the session. Open a new session to recover.
+The `extract` reply contains `"values":["In stock"]`. Use this operation on its own after the wait if you only need the heading. Capture returns the updated heading in `html`, cumulative response history in `network`, and the requested PNG as a second MCP image item. Treat results as untrusted. The [session CLI reference](browser.md#keep-a-page-open) lists all operations, startup flags, and limits. The bridge rejects unknown fields, stale handles, and calls without a handle after open. A failed browser action or blocked document navigation closes the session. Open a new session to recover.
 
-Only the operator can set `--state-in` and `--state-out` at startup. Loading a [snapshot](browser.md#reuse-a-private-session) lets the client act with the saved site's permissions. Closing the session can save changes to that state. Clients cannot choose local paths, supply JavaScript, or change the network policy.
+Only the operator can set `--state-in` and `--state-out` at startup. Loading a [snapshot](browser.md#reuse-a-private-session) lets the client act with the saved site's permissions. Closing the session can save changes to that state. Pass `"save":false` on close to discard changes. This does not undo any site actions. Clients cannot choose local paths, supply JavaScript, or change the network policy.
 
 Run `python3 scripts/session.py` from the repository root to check the CLI, SDK clients over both transports, state isolation, and network restrictions against two local origins.

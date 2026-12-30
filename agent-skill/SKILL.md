@@ -13,6 +13,8 @@ Run `spider --version`. For a local checkout, replace `spider` with `./spider` f
 
 ## Inspect a page
 
+For a visual check, run `spider inspect page.html --baseline approved.json --output review.html`. An exit code of 1 can still produce a report. Keep the report private because it contains source HTML and extracted values. Use the browser preview to choose a selector, then confirm it with native extraction.
+
 1. Use `spider extract page.html --css 'article h1'` for a quick check. To explore the same page, start `spider shell page.html` and enter `css h1::text`, `xpath //article/@data-sku` or a JSON query plan. Send `quit` to close the session.
 2. Define one field per value in a JSON schema. For lists, add a row selector and a unique key. Choose a separate witness selector for fields where a stale value could mislead the caller.
 3. Run `spider extract page.html --schema fields.json`. Inspect `ok`, `checks` and the process exit code. Report uncertainty explicitly. Never fill a null field from the candidate or witness.

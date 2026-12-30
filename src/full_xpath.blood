@@ -1,0 +1,81 @@
+namespace spider
+
+@derive(Copy, Eq, Show)
+pub enum XPathError { Runtime, Invalid, Limit, Timeout }
+
+// Use an isolated interpreter. Only this fixed program is passed on the
+// command line. The document and expression travel as data over stdin.
+priv const XPATH_RUNNER: str = r#"import json, math, sys
+try:
+    from lxml import etree
+except ImportError:
+    sys.exit(3)
+try:
+    import resource
+    _, hard = resource.getrlimit(resource.RLIMIT_AS)
+    limit = 536870912 if hard < 0 else min(hard, 536870912)
+    resource.setrlimit(resource.RLIMIT_AS, (limit, hard))
+except (ImportError, ValueError, OSError):
+    pass
+def project(node):
+    if isinstance(node, tuple):
+        return list(node)
+    if isinstance(node, etree._Element):
+        return node.xpath('string(.)')
+    return str(node)
+try:
+    html, expression, xml = json.load(sys.stdin.buffer)
+    if xml:
+        parser = etree.XMLParser(encoding='UTF-8', resolve_entities=False, load_dtd=False, no_network=True)
+    else:
+        parser = etree.HTMLParser(encoding='UTF-8', no_network=True)
+    root = etree.fromstring(html.encode('utf-8'), parser)
+    if root is None or (xml and root.getroottree().docinfo.doctype):
+        sys.exit(2)
+    ns = {k or 'default': v for k, v in root.nsmap.items()}
+    value = etree.XPath(expression, namespaces=ns, smart_strings=False, regexp=False)(root)
+    if isinstance(value, list):
+        if len(value) > 10000:
+            sys.exit(4)
+        items, size = [], 2
+        for node in value:
+            item = json.dumps(project(node), ensure_ascii=False).encode('utf-8')
+            size += len(item) + 1
+            if size > 4194304:
+                sys.exit(4)
+            items.append(item)
+        encoded = b'[' + b','.join(items) + b']'
+    else:
+        if isinstance(value, float) and not math.isfinite(value):
+            value = str(value)
+        encoded = json.dumps(value, allow_nan=False, ensure_ascii=False).encode('utf-8')
+    if len(encoded) > 4194304:
+        sys.exit(4)
+    sys.stdout.buffer.write(encoded + b'\n')
+except MemoryError:
+    sys.exit(4)
+except (ValueError, TypeError, etree.LxmlError):
+    sys.exit(2)
+"#
+
+/// Evaluate XPath 1.0 with lxml. Return a JSON scalar or an array of node
+/// string values. XML mode rejects DTDs and disables entity resolution.
+pub fn xpath_json(input: str, expression: str, xml: bool) -> str
+    needs { std.sys.Process } fails { XPathError } {
+    if input.len() > 2097152 || expression.len() > 8192 { fail .Limit }
+    if expression.is_empty() || input.is_empty() { fail .Invalid }
+    let cmd = std.sys.command("python3")
+    cmd.args.push("-I")
+    cmd.args.push("-c")
+    cmd.args.push(XPATH_RUNNER.clone())
+    cmd.timeout_ns = 10000000000
+    let child = std.sys.spawn_stdin(cmd) ?? fail XPathError.Runtime
+    let data = "[${std.json.encode(input)},${std.json.encode(expression)},$xml]"
+    if (try child.write_all(data)) is .Err(_) { child.abort(); fail .Runtime }
+    let out = child.close() ?? fail XPathError.Runtime
+    if out.timed_out { fail .Timeout }
+    if out.status is .Code { code: 3 } { fail .Runtime }
+    if out.status is .Code { code: 4 } { fail .Limit }
+    if !(out.status is .Code { code: 0 }) || out.stdout.is_empty() { fail .Invalid }
+    out.stdout.clone()
+}

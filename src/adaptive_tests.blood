@@ -69,3 +69,23 @@ test "absent optional data stays optional if no replacement is plausible" {
     let absent = extract("<span>B</span>", c, saved.view_of())?
     assert absent[0].fields[0].status == "absent"
 }
+
+test "recovery respects score, matching keys and a strict baseline" {
+    let spec = Contract { rows: "article", key: "sku", fields: [
+        Field { name: "sku", css: ":scope", attr: "id" },
+        Field { name: "price", css: ".old", kind: "number" },
+    ] }
+    let saved = extract("<article id=a><b class=old itemprop=price>1</b></article>", spec, [])?
+    let html = "<article id=a><b itemprop=price>2</b></article>"
+    let rows = recover(html, spec, saved.view_of(), 85)?
+    assert rows[0].fields[1].status == "recovered" && rows[0].fields[1].value == "2"
+    assert !verified(rows.view_of())
+    assert saved[0].fields[1].value == "1"
+    assert recover(html, spec, saved.view_of(), 95)?[0].fields[1].status == "candidate"
+    assert (try recover(html, spec, saved.view_of(), 74)) is .Err(_)
+    assert (try recover(html.replace("id=a", "id=b"), spec, saved.view_of(), 75)) is .Err(_)
+    let tied = "<article id=a><b itemprop=price>2</b><b itemprop=price>3</b></article>"
+    assert recover(tied, spec, saved.view_of(), 75)?[0].fields[1].status == "ambiguous"
+    let conflict = "<article id=a><b class=old>1</b><b itemprop=price>2</b></article>"
+    assert recover(conflict, spec, saved.view_of(), 75)?[0].fields[1].status == "conflict"
+}

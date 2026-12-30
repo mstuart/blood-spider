@@ -10,7 +10,7 @@ priv fn acceptable_url(raw: [u8]) -> bool {
 
 // WHATWG resolution removes dot segments (including escaped ones), folds
 // host case, canonicalizes ports and encodes non-ASCII path components.
-// Send only this serialization to curl. Never compare raw URL prefixes.
+// Send only this serialization to the transport. Never compare raw URL prefixes.
 priv fn canonical(parsed: std.url.Url) -> str fails { CrawlError } {
     if (parsed.scheme != "http" && parsed.scheme != "https") || !parsed.userinfo.is_empty() ||
         parsed.host.is_empty() || parsed.port is .Some(0) { fail .Url }
@@ -48,7 +48,7 @@ priv fn redirect_status(status: u64) -> bool {
     status == 301 || status == 302 || status == 303 || status == 307 || status == 308
 }
 
-// Never ask curl to follow redirects. Check each new destination before the
+// Never follow redirects automatically. Check each new destination before the
 // next request. In particular, a redirect cannot bypass a robots exclusion.
 priv fn redirect_to(url: str, location: str, origin: str, hops: u64) -> str fails { CrawlError } {
     if hops >= 5 { fail .Redirect }
@@ -57,7 +57,7 @@ priv fn redirect_to(url: str, location: str, origin: str, hops: u64) -> str fail
 }
 
 priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = "$origin/robots.txt"
     let hops = 0u64
     loop {

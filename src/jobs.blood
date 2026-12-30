@@ -151,7 +151,7 @@ priv fn keep_row(row: Row, seed: JobSeed, deduplicate: bool, mut seen: std.Set<s
 }
 
 priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut stats: JobStats)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let stream = try { open_crawl(seed.url, seed.opts)? } catch { e => fail problem("crawl failed ($e)") }
     loop {
         let item = try { next_page(mut stream)? } catch { e => fail problem("crawl failed ($e)") }
@@ -176,7 +176,7 @@ priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut s
     stats.seeds += 1
 }
 
-priv fn run_jobs(path: str) -> u8 needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { Problem } {
+priv fn run_jobs(path: str) -> u8 needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let text = read_file(path, 131072)?
     let plan = try { parse_jobs(text)? } catch { e => fail problem("invalid job plan ($e)") }
     check_job_files(path, plan.sessions.view_of())?

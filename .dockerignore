@@ -1,0 +1,11 @@
+**
+!package.blood
+!package.lock
+!src/*.blood
+!pipeline/*.py
+!LICENSE
+!THIRD-PARTY-NOTICES.md
+!notices/*
+!examples/original.html
+!examples/product.json
+!examples/regression.json

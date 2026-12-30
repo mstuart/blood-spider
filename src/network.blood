@@ -1,0 +1,73 @@
+namespace spider
+
+/// Services for the scoped HTTP pool. HTTPS stays on curl's TLS backend.
+/// Each wave has one origin, so DNS needs no worker pool. The reactor
+/// multiplexes all sockets in that wave on a single poller.
+pub bundle Network = {
+    std.sys.TlsRoots.Empty, std.tasks.Tasks.Deterministic, tls.Disabled, http.DnsLookup
+}
+
+/// Spider accepts operator-selected HTTP origins, including loopback sites.
+/// Keep the reactor single-hop so Spider checks policy before every redirect.
+pub fn pool_config() -> http.ClientReactorConfig {
+    http.ClientReactorConfig { allow_http: true, allow_private_ips: true, max_conns_per_host: 16, max_idle_per_host: 16 }
+}
+
+// A malformed or repeated policy-relevant header is never equivalent to
+// an absent one. In particular, do not treat invalid encoding as identity.
+priv fn single_header(headers: http.ClientHeaders, name: str) -> str fails { CrawlError } {
+    let value = ""
+    let seen = false
+    for field in headers.entries() {
+        if !field.name.eq_ignore_ascii_case(name) { continue }
+        if seen { fail .Transport }
+        seen = true
+        value = std.bytes.to_str(field.value.view_of()) ?? fail CrawlError.Transport
+    }
+    move value
+}
+
+priv fn native_reply(move response: http.ClientResponse, max: u64) -> Reply fails { CrawlError } {
+    let status = response.status.to_u64()
+    if status < 200 || status > 599 { fail .Transport }
+    if status == 206 { fail .Status(status) }
+    if response.body.len() > max { fail .Limit }
+    let encoding = single_header(response.headers, "content-encoding")?
+    if !encoding.is_empty() && !encoding.eq_ignore_ascii_case("identity") { fail .Content }
+    Reply { status, content_type: single_header(response.headers, "content-type")?,
+        location: single_header(response.headers, "location")?,
+        retry_after: single_header(response.headers, "retry-after")?, body: move response.body }
+}
+
+priv fn native_error(error: http.ClientError) -> CrawlError {
+    match error {
+        .Request { kind: .Timeout { .. }, .. } => .Timeout,
+        .Response { kind: .BodyTooLarge { .. }, .. } => .Limit,
+        _ => .Transport,
+    }
+}
+
+// None marks a retryable slot. Keep it in place even when siblings succeed.
+priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64, can_retry: bool)
+    -> Vec<Option<Reply>> needs { http.Client } fails { CrawlError } {
+    let requests: Vec<http.ClientRequest> = []
+    for index in pending {
+        let req = http.ClientRequest.get(urls[index])
+            .with_timeout(http.ClientTimeout { total_ms: timeout, connect_ms: timeout, headers_ms: timeout, idle_ms: timeout })
+            .with_max_response_bytes(max)
+            .with_header("User-Agent", USER_AGENT) ?? fail CrawlError.Transport
+        requests.push(move req)
+    }
+    let results = http.Client.execute_all(requests.view_of(), requests.len())
+    let outputs: Vec<Option<Reply>> = []
+    for result in move results {
+        match move result {
+            .Ok(response) => outputs.push(.Some(native_reply(move response, max)?)),
+            .Err(error) => {
+                if !can_retry || !error.is_retryable() { fail native_error(error) }
+                outputs.push(.None)
+            },
+        }
+    }
+    move outputs
+}

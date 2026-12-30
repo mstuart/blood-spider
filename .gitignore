@@ -25,3 +25,5 @@ __pycache__/
 /inventory.png
 /products.jsonl
 /bridge/node_modules/
+
+/crawl.db*

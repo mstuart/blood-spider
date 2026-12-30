@@ -31,11 +31,16 @@ impl spider.Spider for Headings {
     }
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock,
+    std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Dns } {
     let url = std.sys.Env.arg(0) ?? return 2
     let state = Headings {}
     let opts = spider.CrawlOptions { jobs: 1, depth: 1, limit: 10 }
-    let pages = try { spider.run_spider(url, opts, mut state)? } catch {
+    let pages = try {
+        provide { spider.Network, http.Client.Reactor(spider.pool_config()) } {
+            spider.run_spider(url, opts, mut state)?
+        }
+    } catch {
         e => {
             std.sys.Stdio.eprintln("failed=${state.failed} visited=${state.stats.visited} error=$e")
             return 2

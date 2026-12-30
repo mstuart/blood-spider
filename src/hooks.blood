@@ -42,7 +42,7 @@ priv fn dispatch_page<S: Spider + ?Discard>(mut handler: S, move page: Page, mut
 }
 
 priv fn drive_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut handler: S, mut output: SpiderOutput)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let stream = open_crawl(url, opts)?
     while !output.stats.stopped {
         let .Some(page) = next_page(mut stream)? else { break }
@@ -53,7 +53,7 @@ priv fn drive_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut han
 /// Process pages in crawl order with caller-owned state. Page edits affect
 /// returned copies only. Link discovery and checkpointing precede callbacks.
 pub fn run_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut handler: S) -> Vec<Page>
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let output = SpiderOutput {}
     Spider.on_start(mut handler, url)
     try { drive_spider(url, opts, mut handler, mut output)? } catch {

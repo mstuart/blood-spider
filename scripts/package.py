@@ -1,0 +1,71 @@
+"""Build and smoke-test a native Spider package on its target host."""
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+
+VERSION = "0.2.0"
+TOOLCHAIN = "0.0.27"
+DIGEST = {
+    "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
+    "linux-arm64": "ad4bcbe4fe12e65ca046b0d20f3ee0da6071c7149c9a466cf1626da9133971a8",
+    "macos-arm64": "cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a",
+    "windows-x86_64": "38552892462cdf22eb3e1cf50a91ad9946105e298c2b87b2864ae0acc6eb0051",
+}
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def install(target, folder, suffix):
+    name = f"blood-{TOOLCHAIN}-{target}{suffix}"
+    archive = folder / name
+    run("curl", "--fail", "--location", "--retry", "3", "--output", archive,
+        f"https://github.com/anomalyco/blood/releases/download/v{TOOLCHAIN}/{name}")
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != DIGEST[target]:
+        raise ValueError("Unexpected toolchain checksum")
+    run("tar", "-xf", archive, "-C", folder)
+    compiler = next(folder.rglob("blood.exe" if suffix == ".zip" else "blood"))
+    os.environ["PATH"] = str(compiler.parent) + os.pathsep + os.environ["PATH"]
+
+
+def main(target):
+    windows = target == "windows-x86_64"
+    suffix = ".zip" if windows else ".tar.gz"
+    binary = "spider.exe" if windows else "spider"
+    with tempfile.TemporaryDirectory() as tmp:
+        install(target, Path(tmp), suffix)
+        os.environ.update(BLOOD_TOOLCHAIN="local", BLOOD_CC="clang", BLOOD_CPU="generic")
+        run("blood", "--version")
+        run("blood", "pkg", "fetch")
+        run("blood", "build", "--release", "--frozen", "-o", binary)
+        run("git", "diff", "--exit-code", "--", "package.lock")
+        exe = Path(binary).resolve()
+        if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
+            raise ValueError("Version mismatch")
+        run(exe, "test", "examples/regression.json")
+        run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
+        files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]
+        files.extend(str(file) for file in Path("notices").rglob("*") if file.is_file())
+        Path("dist").mkdir(exist_ok=True)
+        out = Path("dist") / f"blood-spider-{VERSION}-{target}{suffix}"
+        if windows:
+            with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                for file in files:
+                    archive.write(file)
+        else:
+            with tarfile.open(out, "w:gz") as archive:
+                for file in files:
+                    archive.add(file)
+        shutil.unpack_archive(out, tmp)
+        run(Path(tmp) / binary, "test", "examples/regression.json")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

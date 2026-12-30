@@ -1,0 +1,36 @@
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS base
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
+RUN apt-get update && apt-get install -y --no-install-recommends clang git libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    curl --fail --location --retry 3 --output /tmp/blood.tar.gz \
+        https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz \
+    && echo "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a  /tmp/blood.tar.gz" | sha256sum --check \
+    && mkdir /opt/blood && tar xzf /tmp/blood.tar.gz -C /opt/blood
+ENV PATH="/opt/blood:${PATH}" BLOOD_TOOLCHAIN=local BLOOD_CC=clang
+WORKDIR /build
+COPY package.blood package.lock ./
+COPY src/*.blood ./src/
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    blood pkg fetch && blood build --release --frozen -o /usr/local/bin/spider
+
+FROM base AS runtime
+LABEL org.opencontainers.image.source="https://github.com/mstuart/blood-spider" \
+      org.opencontainers.image.title="Blood Spider" \
+      org.opencontainers.image.licenses="MIT"
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-lxml \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o 10001 -g 10001 /work
+COPY --from=build --chmod=755 /usr/local/bin/spider /usr/local/bin/spider
+COPY --chmod=644 pipeline/*.py /opt/spider/pipeline/
+COPY --chmod=644 LICENSE THIRD-PARTY-NOTICES.md /usr/share/doc/blood-spider/
+COPY --chmod=644 notices/* /usr/share/doc/blood-spider/notices/
+COPY --chmod=644 examples/original.html examples/product.json examples/regression.json /usr/share/doc/blood-spider/examples/
+ENV PYTHONPATH=/opt/spider PYTHONDONTWRITEBYTECODE=1 PYTHONSAFEPATH=1 HOME=/work
+USER 10001:10001
+WORKDIR /work
+ENTRYPOINT ["/usr/local/bin/spider"]
+CMD ["--help"]

@@ -32,7 +32,7 @@ priv struct CatalogItem {
 }
 
 priv fn catalog_page(mut store: Storefront, path: str, number: u64, mut previous: str) -> std.json.Value
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let opts = CrawlOptions {}
     let delay = std.num.max<u64>(store.policy.delay_ms, opts.delay_ms)
     let url = start_url("${store.origin}$path?page=$number&limit=250")?
@@ -147,7 +147,7 @@ priv fn catalog_product(origin: str, collection: str, product: std.json.Value, m
 }
 
 priv fn catalog_collection(mut store: Storefront, handle: str, mut rows: CatalogRows)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let page = 1u64
     let previous = ""
     let path = "/collections/$handle/products.json"
@@ -166,7 +166,7 @@ priv fn catalog_collection(mut store: Storefront, handle: str, mut rows: Catalog
 
 /// Read a public Shopify-style catalog. Return one JSON array of distinct
 /// variants after all collection and product pages have succeeded.
-pub fn catalog(url: str) -> str needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+pub fn catalog(url: str) -> str needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let target = start_url(url)?
     let origin = (std.url.parse(target) ?? fail CrawlError.Url).origin()
     let policy = site_policy(origin, CrawlOptions {})?

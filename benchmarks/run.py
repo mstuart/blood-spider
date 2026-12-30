@@ -26,7 +26,7 @@ def command(*args, cwd=HERE):
     return subprocess.check_output(args, cwd=cwd, text=True).strip()
 
 
-def build(base):
+def build(base, blood_only=False):
     # Keep package identity, source files, dependency hashes and build flags.
     root = base / "spider"
     shutil.copytree(REPO / "src", root / "src")
@@ -39,6 +39,8 @@ def build(base):
     command("git", "init", "-q", cwd=root)
     command("blood", "pkg", "fetch", cwd=root)
     command("blood", "build", "--frozen", "--release", "-o", "bench", cwd=root)
+    if blood_only:
+        return [root / "bench"]
     command("go", "build", "-mod=readonly", "-o", base / "goquery", ".")
     return {
         "Blood Spider": [root / "bench"],

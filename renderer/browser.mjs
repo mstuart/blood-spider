@@ -1,40 +1,11 @@
 // Explicit live browser command. The separate render.mjs stays offline.
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { check, fields, launch, newContext, number, perform, validate } from "./browser-runtime.mjs";
 import { network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
 
 const MiB = 1024 * 1024;
-function check(condition) {
-  if (!condition) throw new Error();
-}
-
-function fields(object, names) {
-  check(object && typeof object === "object" && !Array.isArray(object) &&
-    Object.keys(object).every((key) => names.includes(key)));
-}
-
-function number(value, max) {
-  check(Number.isInteger(value) && value >= 1 && value <= max);
-}
-
-function validate(action) {
-  const keys = ["wait", "click", "type", "scroll", "waitMs", "load"];
-  const key = keys.find((name) => Object.hasOwn(action, name));
-  check(key);
-  fields(action, key === "type" ? [key, "text"] : key === "wait" ? [key, "state"] : [key]);
-  if (key === "scroll") return number(action.scroll, 50);
-  if (key === "waitMs") return number(action.waitMs, 5000);
-  if (key === "load") return check(["load", "domcontentloaded", "networkidle"].includes(action.load));
-  const selector = action[key];
-  check(typeof selector === "string" && selector.trim() && selector.length <= 2048 && !selector.includes(">>"));
-  if (key === "type") check(typeof action.text === "string" && action.text.length <= 1024);
-  if (key === "wait" && action.state !== undefined) {
-    check(["visible", "attached", "hidden", "detached"].includes(action.state));
-  }
-}
-
 function readPlan(path) {
   const info = statSync(path);
   check(info.isFile() && info.size <= MiB / 4);
@@ -68,22 +39,6 @@ function readPlan(path) {
   return { origin, timeoutMs, capture, block, pages, session };
 }
 
-async function perform(page, action) {
-  if (action.waitMs) return page.waitForTimeout(action.waitMs);
-  if (action.load) return page.waitForLoadState(action.load);
-  if (action.scroll) {
-    for (let i = 0; i < action.scroll; i++) {
-      await page.mouse.wheel(0, 600);
-      await page.waitForTimeout(100);
-    }
-    return;
-  }
-  const locator = page.locator("css=" + (action.wait || action.click || action.type));
-  if (action.wait) return locator.first().waitFor({ state: action.state || "visible" });
-  if (action.click) return locator.click();
-  await locator.fill(action.text);
-}
-
 let stage = "check the plan and choose new output paths";
 async function run(plan) {
   let browser;
@@ -105,18 +60,9 @@ async function run(plan) {
     stage = "check robots.txt and the origin";
     const intercept = await network(plan, controller.signal);
     stage = "check Chromium and its sandbox";
-    const executablePath = process.env.CHROMIUM_PATH ||
-      (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
-    browser = await chromium.launch({
-      executablePath, chromiumSandbox: true, timeout: plan.timeoutMs,
-      args: ["--disable-background-networking", "--disable-extensions",
-        "--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
-    });
+    browser = await launch(plan.timeoutMs);
     controller.signal.throwIfAborted();
-    const context = await browser.newContext({
-      offline: true, acceptDownloads: false, serviceWorkers: "block", storageState,
-    });
-    await context.routeWebSocket("**/*", (socket) => socket.close());
+    const context = await newContext(browser, storageState);
     for (const spec of plan.pages) {
       const result = { network: [], blocked: 0, scriptErrors: 0 };
       stage = "page " + (pages.length + 1) + " navigation failed";

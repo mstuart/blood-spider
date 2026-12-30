@@ -18,8 +18,11 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 
-const identity = { name: "blood-spider-bridge", version: "0.1.0" };
+import { sessionOptions } from "../renderer/session-options.mjs";
+
+const identity = { name: "blood-spider-bridge", version: "0.2.0" };
 const options = {
+  ...sessionOptions,
   http: { type: "string" },
   origin: { type: "string" },
   plan: { type: "string" },
@@ -36,6 +39,8 @@ let captures = 0;
 let http;
 let plan;
 let tools;
+let live;
+let sessionTool;
 
 function failure(text) {
   return { isError: true, content: [{ type: "text", text }] };
@@ -107,6 +112,16 @@ function service() {
     running = true;
     try {
       const args = params.arguments ?? {};
+      if (live && params.name === sessionTool.name) {
+        try {
+          const { png, ...result } = await live.call(args);
+          const content = [{ type: "text", text: JSON.stringify(result) }];
+          if (png) content.push({ type: "image", mimeType: "image/png", data: png });
+          return { content };
+        } catch {
+          return failure("Check the session ID, action, origin and limits. Failed browser operations close the session.");
+        }
+      }
       if (params.name === "spider_browser" && plan) {
         if (
           Object.keys(args).some((k) => k !== "screenshot") ||
@@ -196,6 +211,7 @@ async function stop() {
   if (closing) return;
   closing = true;
   http?.close();
+  await live?.shutdown();
   await client.close().catch(() => {});
 }
 
@@ -209,6 +225,11 @@ try {
   ) {
     throw Error("http options");
   }
+  if (Object.keys(sessionOptions).some((name) => values[name] !== undefined)) {
+    const adapter = await import("../renderer/live.mjs");
+    live = adapter.sessions(values);
+    sessionTool = adapter.sessionTool;
+  }
   if (values.plan !== undefined) plan = await loadPlan(resolve(values.plan));
   const args =
     values.origin === undefined ? ["mcp"] : ["mcp", "--origin", values.origin];
@@ -219,6 +240,7 @@ try {
   });
   await client.connect(native);
   ({ tools } = await client.listTools());
+  if (live) tools.push(sessionTool);
   if (plan)
     tools.push({
       name: "spider_browser",
@@ -256,7 +278,7 @@ try {
   }
 } catch {
   console.error(
-    "Check the spider binary, origin, browser plan, port and SPIDER_MCP_TOKEN settings.",
+    "Check the spider binary, origin, browser options, port and SPIDER_MCP_TOKEN settings.",
   );
   process.exitCode = 1;
   await stop();

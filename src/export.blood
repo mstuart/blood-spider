@@ -4,7 +4,7 @@ namespace spider
 pub enum Format { Json, Jsonl, Csv, Markdown, Xml }
 
 priv fn typed_text(field: Field, finding: Finding) -> str {
-    if finding.status != "ok" { return "null" }
+    if finding.status != "ok" && finding.status != "recovered" { return "null" }
     if field.kind == "integer" || field.kind == "number" {
         if (try std.json.decode<std.json.Number>(finding.value)) is .Ok(_) { return finding.value.clone() }
         return "null"
@@ -58,7 +58,7 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
     let ok = true
     for i in 0..row.fields.len() {
         if row.fields[i].name != schema.fields[i].name { fail .Schema }
-        if !accepted(row.fields[i]) { ok = false }
+        if !accepted(row.fields[i]) && row.fields[i].status != "recovered" { ok = false }
     }
     if !ok { w.issues += 1 }
     if w.format == .Xml {
@@ -67,7 +67,7 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
         for field in row.fields {
             let name = xml_escape(field.name)?
             let status = xml_escape(field.status)?
-            if field.status == "ok" {
+            if field.status == "ok" || field.status == "recovered" {
                 w.text.push("<field name=\"$name\" status=\"$status\">${xml_escape(field.value)?}</field>")
             } else {
                 w.text.push("<field name=\"$name\" status=\"$status\"/>")
@@ -99,8 +99,8 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
         for f in row.fields {
             if !accepted(f) { status.push("${f.name}=${f.status} ") }
         }
-        let cells: Vec<str> = [source.clone(), row.key.clone(), if ok { "ok" } else { status.trim() }]
-        for f in row.fields { cells.push(if f.status == "ok" { f.value.clone() } else { "" }) }
+        let cells: Vec<str> = [source.clone(), row.key.clone(), if status.is_empty() { "ok" } else { status.trim() }]
+        for f in row.fields { cells.push(if f.status == "ok" || f.status == "recovered" { f.value.clone() } else { "" }) }
         w.text.push(table_line(cells.view_of(), w.format))
     }
     w.count += 1

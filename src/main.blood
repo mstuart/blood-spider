@@ -41,7 +41,7 @@ priv fn checked_rows(html: str, spec: Contract, prior: [Row]) -> Vec<Row> fails 
 }
 
 priv fn one_page(cfg: Options) -> Page
-    needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Problem } {
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     if web_url(cfg.input) {
         return try { fetch(cfg.input, cfg.net)? } catch { e => fail problem("fetch failed ($e)") }
     }
@@ -75,7 +75,7 @@ priv fn differences(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fail
 }
 
 priv fn save_fixture(cfg: Options) -> u8
-    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     let schema = read_file(cfg.schema, 131072)?
     let _ = read_spec(schema)?
     let page = one_page(cfg)?
@@ -121,8 +121,16 @@ priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.s
 }
 
 priv fn run_cli(cfg: Options) -> u8
-    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "xpath" {
+        let page = one_page(cfg)?
+        let out = try { xpath_json(page.html, cfg.direct.xpath, cfg.xml)? } catch {
+            XPathError.Runtime => fail problem("full XPath requires python3 and lxml (install with python3 -m pip install lxml)"),
+            e => fail problem("full XPath failed ($e)"),
+        }
+        return write_result(cfg.output, out, if out.trim() == "[]" { 1 } else { 0 })?
+    }
     if cfg.command == "catalog" {
         let rows = try { catalog(cfg.input)? } catch { e => fail problem("catalog failed ($e)") }
         return write_result("", rows, if rows.trim() == "[]" { 1 } else { 0 })?
@@ -164,7 +172,14 @@ priv fn run_cli(cfg: Options) -> u8
             else { emit_rows(mut writer, "snapshot", snap.html, spec, [])? }
         } else {
             let page = one_page(cfg)?
-            emit_rows(mut writer, page.url, page.html, spec, snap.expected.view_of())?
+            if cfg.recover_at == 0 { emit_rows(mut writer, page.url, page.html, spec, snap.expected.view_of())? }
+            else {
+                let rows = try { recover(page.html, spec, snap.expected.view_of(), cfg.recover_at)? } catch {
+                    ExtractError.Rows | ExtractError.Key => fail Problem { message: "row keys changed or missing", code: 1 },
+                    e => fail problem("recovery failed ($e)"),
+                }
+                for row in rows { append_row(mut writer, page.url, row, spec) ?? fail problem("result too large") }
+            }
         }
     } else {
         let direct = !cfg.direct.css.is_empty() || !cfg.direct.xpath.is_empty()
@@ -201,24 +216,32 @@ priv fn run_cli(cfg: Options) -> u8
     write_result(cfg.output, writer.text, code)?
 }
 
-pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Process,
+    std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.Dns } {
+    provide { Network } { dispatch_cli() }
+}
+
+priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Process,
+    std.sys.Net, std.sys.Poll, std.sys.Random, Network } {
     let args: Vec<str> = []
     while std.sys.Env.arg(args.len()) is .Some(arg) {
         if args.len() >= 40 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
         args.push(arg.clone())
     }
     if args.len() == 3 && args[0] == "mcp" && args[1] == "--origin" {
-        return serve_web_mcp(args[2])
+        return provide { http.Client.Reactor(pool_config()) } { serve_web_mcp(args[2]) }
     }
     if args.len() == 1 {
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.1.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.2.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {
         e => { std.sys.Stdio.eprintln("spider: invalid arguments ($e)\n$HELP"); return 2 },
     }
-    try { run_cli(cfg)? } catch {
-        Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+    provide { http.Client.Reactor(pool_config()) } {
+        try { run_cli(cfg)? } catch {
+            Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+        }
     }
 }

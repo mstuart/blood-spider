@@ -1,0 +1,4 @@
+{"op":"open","url":"http://127.0.0.1:8765/live.html"}
+{"op":"wait","selector":"html:not([data-spider-pending]) h1"}
+{"op":"capture"}
+{"op":"close"}

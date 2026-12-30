@@ -36,6 +36,9 @@ jobs:
       - run: blood test --engine native --release --frozen
       - run: blood build --release --frozen -o spider
       - run: python3 scripts/offline.py ./spider
+      - run: python3 -m venv "$RUNNER_TEMP/xpath" && "$RUNNER_TEMP/xpath/bin/pip" install lxml==6.2.1
+      - run: PATH="$RUNNER_TEMP/xpath/bin:$PATH" python3 scripts/advanced.py ./spider
+      - run: python3 scripts/pipeline.py ./spider
       - run: python3 scripts/interactive.py ./spider
       - run: python3 scripts/network.py ./spider
       - run: python3 scripts/workflows.py ./spider
@@ -45,6 +48,7 @@ jobs:
       - run: python3 scripts/jobs.py ./spider
       - run: python3 scripts/storefront.py ./spider
       - run: python3 benchmarks/verify.py
+      - run: python3 benchmarks/regression.py
       - run: ./spider test examples/regression.json
       - name: Test the documented public dependencies
         working-directory: examples/client
@@ -86,6 +90,7 @@ jobs:
           python3 scripts/render.py ./spider
           python3 scripts/browser.py ./spider
           node bridge/test.mjs
+          python3 scripts/session.py
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -1,5 +1,6 @@
 namespace spider
 
+priv const USER_AGENT: str = "BloodSpider/0.2.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -34,7 +35,7 @@ priv fn curl_command(opts: CrawlOptions, max: u64, jar: str, headers: bool) -> s
     let report = "%{stderr}%{response_code}\\n%{size_download}\\n%header{content-type}\\n%header{location}\\n%header{retry-after}\\n%header{content-encoding}\\n"
     if headers { report.push("%{header_json}") }
     for arg in ["--disable", "--silent", "--globoff", "--proto", "=http,https",
-        "--disallow-username-in-url", "--user-agent", "BloodSpider/0.1.0",
+        "--disallow-username-in-url", "--user-agent", USER_AGENT,
         "--max-time", timeout_arg(opts.timeout_ms), "--max-filesize", "$max",
         "--write-out", report] {
         std.sys.arg(mut command, arg)
@@ -121,15 +122,40 @@ priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
     if delay > 0 { std.sys.Clock.sleep(std.time.millis(delay.to_i64())) }
 }
 
+priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar: str,
+    transfer: Option<Transfer>, can_retry: bool) -> Vec<Option<Reply>>
+    needs { std.sys.Process, std.sys.Fs } fails { CrawlError } {
+    let outputs: Vec<std.sys.BytesOutput> = []
+    if transfer is .Some(request) {
+        outputs.push(send_transfer(urls[0], opts, request)?)
+    } else {
+        let commands: Vec<std.sys.Command> = []
+        for index in pending {
+            let cmd = curl_command(opts, max, jar, false)
+            std.sys.arg(mut cmd, "--url")
+            std.sys.arg(mut cmd, urls[index])
+            commands.push(move cmd)
+        }
+        outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
+    }
+    let replies: Vec<Option<Reply>> = []
+    for output in outputs {
+        let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
+        if ephemeral && can_retry { replies.push(.None) }
+        else { replies.push(.Some(unpack(output, max, jar)?)) }
+    }
+    move replies
+}
+
 // A wave has only one origin. Retry failed slots alone, retaining order,
 // and apply the longest server backoff to the entire origin.
 priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) -> Vec<Reply>
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     perform_wave(urls, opts, delay, robots, .None)?
 }
 
 priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, transfer: Option<Transfer>)
-    -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let jar = if robots { "" } else { opts.cookies.clone() }
     let max = if robots { 524288u64 } else { PAGE_BYTES }
     let retries = opts.retries
@@ -150,31 +176,22 @@ priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, 
     while !pending.is_empty() {
         sleep_ms(wait)
         if !jar.is_empty() && !private_file(jar, JAR_BYTES) { fail .Cookies }
-        let outputs: Vec<std.sys.BytesOutput> = []
-        if transfer is .Some(request) {
-            outputs.push(send_transfer(urls[0], opts, request)?)
+        let outputs = if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
+            native_wave(urls, pending.view_of(), opts.timeout_ms, max, attempt < retries)?
         } else {
-            let commands: Vec<std.sys.Command> = []
-            for index in pending {
-                let cmd = curl_command(opts, max, jar, false)
-                std.sys.arg(mut cmd, "--url")
-                std.sys.arg(mut cmd, urls[index])
-                commands.push(move cmd)
-            }
-            outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
+            curl_wave(urls, pending.view_of(), opts, max, jar, transfer, attempt < retries)?
         }
         if outputs.len() != pending.len() { fail .Transport }
         let retry: Vec<u64> = []
         wait = std.num.max<u64>(backoff, delay)
-        for i in 0..pending.len() {
+        let i = 0u64
+        for output in move outputs {
             let index = pending[i]
-            let output = outputs[i]
-            let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
-            if ephemeral && attempt < retries {
+            i += 1
+            let .Some(reply) = move output else {
                 retry.push(index)
                 continue
             }
-            let reply = unpack(output, max, jar)?
             if retryable(reply.status) && attempt < retries {
                 let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
                 wait = std.num.max<u64>(wait, hint)

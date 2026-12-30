@@ -22,6 +22,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         site = self.server
         path = self.path
         with site.lock:
+            site.clients.append((path, self.client_address, self.headers.get("User-Agent")))
             site.visits[path] += 1
             count = site.visits[path]
             site.arrivals[path].append(time.monotonic())
@@ -98,13 +99,20 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             pass
 
 
+class KeepAlive(Fixture):
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
+
 @contextlib.contextmanager
-def server():
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as site:
+def server(handler=Fixture):
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as site:
         site.url = "http://127.0.0.1:" + str(site.server_port)
+        site.foreign = "http://other.invalid"
         site.robots = "User-Agent: *\nDisallow: /blocked\n"
         site.lock = threading.Lock()
         site.visits = collections.Counter()
+        site.clients = []
         site.arrivals = collections.defaultdict(list)
         site.cookies = collections.defaultdict(list)
         site.barrier = threading.Barrier(2)
@@ -120,6 +128,20 @@ def server():
 
 def main():
     binary = str(Path(sys.argv[1]).resolve(strict=True))
+    # Run with an empty executable search path. The HTTP client must work
+    # without curl, both when the server reuses sockets and when it closes.
+    with tempfile.TemporaryDirectory() as empty:
+        for handler, sockets in ((KeepAlive, 1), (Fixture, 3)):
+            with server(handler) as site:
+                result = subprocess.run(
+                    [binary, "fetch", site.url + "/jump", "--delay-ms", "0", "--retries", "0"],
+                    cwd=empty, env=dict(os.environ, HOME=empty, PATH=empty),
+                    capture_output=True, text=True, timeout=8)
+                assert result.returncode == 0 and result.stdout.strip() == "<title>/leaf</title>", result
+                assert [path for path, _, _ in site.clients] == ["/robots.txt", "/jump", "/leaf"]
+                assert len({peer for _, peer, _ in site.clients}) == sockets, site.clients
+                assert all(agent.startswith("BloodSpider/") for _, _, agent in site.clients)
+
     with tempfile.TemporaryDirectory() as folder, server() as site, server() as other:
         site.foreign = other.url
         env = dict(os.environ, HOME=folder, NO_PROXY="*", no_proxy="*")

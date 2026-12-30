@@ -74,7 +74,7 @@ priv struct RequestResult {
 }
 
 priv fn run_request(plan: RequestPlan) -> RequestResult
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = plan.url.clone()
     let origin = (std.url.parse(url) ?? fail CrawlError.Url).origin()
     let policy = site_policy(origin, plan.opts)?
@@ -105,7 +105,7 @@ priv fn run_request(plan: RequestPlan) -> RequestResult
 
 /// Execute one trusted local request plan and return the final response as JSON.
 pub fn request_from_file(path: str) -> str
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let raw = std.sys.Fs.read_regular_bounded(path, 1048576) ?? fail CrawlError.Options
     let text = std.bytes.to_str(raw.view_of()) ?? fail CrawlError.Options
     let root = json_input(text) ?? fail CrawlError.Options

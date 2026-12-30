@@ -20,7 +20,14 @@ priv struct CompiledContract {
 priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
     if html.len() > 2097152 { fail .Limit }
     let page = try { bsoup.Soup.parse(html)? } catch { _ => fail ExtractError.Html }
-    if page.descendants(page.root()).len() > 100000 { fail .Limit }
+    // Bound traversal without allocating a second vector for the entire tree.
+    let cursor = page.root()
+    let nodes = 0u64
+    while page.next_element(cursor) is .Some(next) {
+        nodes += 1
+        if nodes > 100000 { fail .Limit }
+        cursor = next
+    }
     move page
 }
 
@@ -193,7 +200,7 @@ pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError }
     let page = parse_page(html)?
     let matches = targets(page, page.root(), col)
     if matches.len() > 1000 { fail .Limit }
-    let result: Vec<str> = []
+    let result = Vec.with_capacity<str>(matches.len())
     for n in matches {
         if !col.attr.is_empty() && !page.has_attr(n, col.attr) { continue }
         let value = read_data(page, n, col.attr)?
@@ -262,6 +269,19 @@ priv fn previous_signal(baseline: [Row], index: Option<u64>, name: str) -> Optio
 /// Resolve a contract inside each row. Keep the current document order and
 /// match saved rows by unique key, never by position in a collection.
 pub fn extract(html: str, contract: Contract, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
+    resolve_fields(html, contract, baseline, 0)?
+}
+
+/// Accept a uniquely ranked, validated replacement at or above a confidence
+/// threshold. Keep the decision visible in the finding and the baseline intact.
+pub fn recover(html: str, contract: Contract, baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
+    if minimum < 75 || minimum > 100 || !verified(baseline) { fail .Contract }
+    let rows = resolve_fields(html, contract, baseline, minimum)?
+    if !same_keys(baseline, rows.view_of()) { fail .Key }
+    move rows
+}
+
+priv fn resolve_fields(html: str, contract: Contract, baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
     let compiled = compile_contract(contract)?
     let page = parse_page(html)?
     let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
@@ -298,6 +318,16 @@ pub fn extract(html: str, contract: Contract, baseline: [Row]) -> Vec<Row> fails
         for i in 0..contract.fields.len() {
             let old = previous_signal(baseline, index, contract.fields[i].name)
             let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old)?
+            if minimum > 0 && finding.status == "candidate" && finding.confidence >= minimum &&
+                contract.fields[i].name != contract.key && old is .Some(saved) {
+                let has_witness = !contract.fields[i].witness.is_empty()
+                let rank = similarity(saved, finding.fingerprint)
+                if (!has_witness || finding.detail.starts_with("witness only,")) && !rank.changed &&
+                    rank.confidence >= minimum {
+                    finding.status = "recovered"
+                    finding.detail = "recovered at threshold $minimum, ${finding.detail}"
+                }
+            }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }
             row.fields.push(move finding)

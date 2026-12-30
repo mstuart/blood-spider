@@ -46,7 +46,7 @@ test "spider hooks can stop without retaining a page" {
     assert output.stats.stopped && output.stats.visited == 1 && output.pages.is_empty()
 }
 
-test "spider hooks receive an opening error once after start" provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty } {
+test "spider hooks receive an opening error once after start" provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty, http.Client.Stub(http.ClientStubConfig.empty()) } {
     let audit = AuditSpider {}
     assert (try run_spider("file:///tmp/invalid", CrawlOptions {}, mut audit)) is .Err(.Url)
     assert audit.events == "start CrawlError.Url 0"

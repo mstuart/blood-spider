@@ -19,7 +19,7 @@ impl Spider for ContentSpider {
 }
 
 priv fn crawl_markdown(cfg: Options) -> u8
-    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { Problem } {
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio, http.Client } fails { Problem } {
     let handler = ContentSpider {}
     let pages = try { run_spider(cfg.input, cfg.net, mut handler)? } catch {
         e => fail problem("crawl failed ($e)"),

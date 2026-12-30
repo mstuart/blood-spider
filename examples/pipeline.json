@@ -1,0 +1,23 @@
+{
+  "schema": {
+    "rows": "article",
+    "key": "sku",
+    "fields": [
+      {"name": "sku", "css": ":scope", "attr": "data-sku"},
+      {"name": "title", "css": "h1"},
+      {"name": "price", "css": "[itemprop=price]", "type": "number"}
+    ]
+  },
+  "seeds": [
+    {"url": "http://127.0.0.1:8765/original.html", "priority": 5},
+    {"url": "http://127.0.0.1:8765/moved.html"}
+  ],
+  "crawl": {"depth": 0, "limit": 1, "delay_ms": 250, "retries": 1},
+  "per_origin": 1,
+  "lease_seconds": 30,
+  "max_attempts": 3,
+  "stages": [
+    {"op": "keep", "field": "title", "equals": "Field Notes"},
+    {"op": "lower", "field": "title"}
+  ]
+}

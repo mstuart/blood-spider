@@ -23,7 +23,7 @@ pub struct Page {
     pub depth: u64 = 0
 }
 
-/// No raw curl errors, URLs, paths or response data appear in diagnostics.
+/// No raw network errors, URLs, paths or response data appear in diagnostics.
 @derive(Eq, Show, Copy)
 pub enum CrawlError {
     Options, Url, Robots, Redirect, Transport, Timeout, Limit, Status(u64), Content, Cookies, State, Render

@@ -27,7 +27,8 @@ priv fn stream_pages(cfg: Options, spec: Contract, selection: CliSelection) -> u
     if issues || !any || partial { 1 } else { 0 }
 }
 
-priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: bool, mut issues: bool)
+priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: bool, mut issues: bool,
+    position: Option<u64> = .None)
     needs { std.sys.Stdio } fails { Problem } {
     let writer = Writer { format: .Jsonl }
     if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
@@ -35,7 +36,14 @@ priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: 
     else if selection is .Rows(plan) {
         let rows = try { plan.extract(page.html, [])? } catch {
             ExtractError.Rows => return,
-            ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+            ExtractError.Key => {
+                if position is .Some(index) {
+                    issues = true
+                    std.sys.Stdio.eprintln("spider: skipped saved page $index with a missing, ambiguous or duplicate key")
+                    return
+                }
+                fail Problem { message: "missing, ambiguous or duplicate key", code: 1 }
+            },
             e => fail problem("cannot extract fields ($e)"),
         }
         for row in rows { append_row(mut writer, page.url, row, spec) ?? fail problem("result too large") }
@@ -52,6 +60,7 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
     if !distinct_paths(cfg) { fail problem("keep the schema and stats outside the journal") }
     let selection = prepare_selection(cfg)?
     let spec = if selection is .Rows(plan) { plan.contract() } else { Contract { fields: [cfg.direct.clone()] } }
+    let position = 0u64
     let reader = try { open_journal(cfg.input)? } catch { e => fail problem("cannot open journal ($e)") }
     defer JournalReader.close(move reader)
     let any = false
@@ -64,7 +73,8 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
             if !row.is_empty() {
                 std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
             }
-        } else { emit_page(page, spec, selection, mut any, mut issues)? }
+        } else { emit_page(page, spec, selection, mut any, mut issues, .Some(position))? }
+        position += 1
     }
     let partial = report_crawl(cfg, reader.stats())?
     if issues || !any || partial { 1 } else { 0 }

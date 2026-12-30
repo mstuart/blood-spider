@@ -29,7 +29,7 @@ To check how often a schema works across the saved pages, run [an audit](audit.m
 
 ## Check the result
 
-Exit code `0` means Spider found results and reported no issues. Pending links alone do not change the exit code. Exit code `1` means no matches, a failed record check, a discovery issue, or a saved child request failure. Inspect any rows and the stats file before using the export.
+Exit code `0` means Spider found results and reported no issues. Pending links alone do not change the exit code. Exit code `1` means no matches, a failed record check, a discovery issue, or a saved child request failure. Inspect any rows and the stats file before using the export. If a key is missing, ambiguous or duplicated, Spider identifies the zero-based saved page on stderr, skips that entire page and continues. The stats file counts original requests. Use an audit for field and key failures.
 
 Exit code `2` indicates an invalid command, a lock conflict, damaged state, or another operational error. Spider checks the manifest and every referenced page before writing the first row. It ignores uncommitted files and verifies each page again as it reads. Later errors can leave partial output. Use a fresh output file per run and follow the [journal recovery guidance](journal.md#recover-an-interrupted-run) if a file is missing or corrupt.
 

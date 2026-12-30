@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { marked } from "marked";
+import { benchmarks } from "./benchmarks.mjs";
 import { home } from "./index.mjs";
 import { notebook } from "./notebook.mjs";
 
@@ -41,6 +42,34 @@ const paths = {
 const icon = (key) =>
   `<svg class="icon ${key}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 const repo = "https://github.com/mstuart/blood-spider";
+const topics = [
+  {
+    id: "query",
+    title: "Queries",
+    description: "Chain selectors and return text or attributes as JSON.",
+  },
+  {
+    id: "request",
+    title: "HTTP requests",
+    description: "Send a request from a JSON plan.",
+  },
+  {
+    id: "browser",
+    title: "Browser capture",
+    description: "Interact with a JavaScript page and save the rendered HTML.",
+  },
+  {
+    id: "webmcp",
+    title: "Web MCP",
+    description: "Allow an MCP client to read pages from one origin.",
+  },
+  {
+    id: "jobs",
+    title: "Jobs",
+    description:
+      "Crawl several sites and stream verified records as JSON Lines.",
+  },
+];
 const pages = [
   {
     id: "index",
@@ -63,7 +92,13 @@ const pages = [
     title: "Reference",
     description: "Look up commands, schema fields, and the Blood API.",
   },
+  {
+    id: "benchmarks",
+    title: "Benchmarks",
+    description: "Compare local CSS extraction times for six libraries.",
+  },
 ];
+const allPages = [...pages, ...topics];
 const esc = (s) =>
   s
     .replaceAll("&", "&amp;")
@@ -139,24 +174,33 @@ function formatted(source, lang) {
 }
 const block = (source, lang = "text", label = lang) =>
   `<div class="snippet"><div class="bar"><span>${esc(label)}</span><button type="button" class="copy" aria-label="Copy code">${icon("clipboard")}<span>Copy</span></button></div><pre tabindex="0"><code>${formatted(source.trimEnd(), lang)}</code></pre></div>`;
+function current(link, page) {
+  if (link === page) {
+    return 'aria-current="page"';
+  }
+  if (link.id === "guide" && topics.includes(page)) {
+    return 'aria-current="location"';
+  }
+  return "";
+}
 const pageLinks = (page) =>
   pages
-    .map(
-      (p) =>
-        `<a href="${p.id}.html" ${p === page ? 'aria-current="page"' : ""}>${p.title}</a>`
-    )
+    .map((p) => `<a href="${p.id}.html" ${current(p, page)}>${p.title}</a>`)
     .join("");
 const search = [];
 const outerHyphens = /^-|-$/gu;
-const pagePath = /^(?:\.\/)?(?<name>start|guide|api)\.md(?<fragment>#.*)?$/u;
-const relativePath = /^(?:\.\.\/){2}(?<path>.+)$/u;
-function docPage(source) {
+const pagePath =
+  /^(?:(?:\.\.?|pages)\/)*(?<name>start|guide|api|query|request|browser|webmcp|jobs|benchmarks)\.md(?<fragment>#.*)?$/u;
+const dataPath = /^(?:\.\.\/){1,2}benchmarks\/results\.json$/u;
+const relativePath = /^(?:\.\.\/){1,2}(?<path>.+)$/u;
+function docPage(source, page) {
   const headings = [];
   const ids = new Set(["main", "site-nav", "find", "theme", "menu", "results"]);
   const renderer = new marked.Renderer();
   renderer.link = function (link) {
     const href = link.href
       .replace(pagePath, "$<name>.html$<fragment>")
+      .replace(dataPath, "results.json")
       .replace(relativePath, `${repo}/blob/main/$<path>`);
     return marked.Renderer.prototype.link.call(this, { ...link, href });
   };
@@ -199,21 +243,38 @@ function docPage(source) {
     });
     return `<div class="matrix"><table><thead><tr>${titles}</tr></thead><tbody>${values.join("")}</tbody></table></div>`;
   };
-  const html = marked.parse(source, { renderer });
+  const related =
+    page.id === "guide"
+      ? "\n\n## More guides\n\n" +
+        topics
+          .map(
+            (topic) =>
+              `- [${topic.title}](../${topic.id}.md) · ${topic.description}`
+          )
+          .join("\n")
+      : "";
+  const html = marked.parse(source + related, { renderer });
+  const trail = topics.includes(page)
+    ? `<a href="guide.html#more-guides">Guide</a> <i>/</i> ${page.title}`
+    : "Blood Spider <i>/</i> v0.1.0";
   const toc = headings
     .map(({ id, title }) => `<a href="#${id}">${title}</a>`)
     .join("");
-  return `<div class="docs"><article><div class="eyebrow"><span class="slashes"></span> Blood Spider <i>/</i> v0.1.0</div><details class="jump"><summary>On this page</summary>${toc}</details>${html}</article>
+  return `<div class="docs"><article><div class="eyebrow"><span class="slashes"></span> ${trail}</div><details class="jump"><summary>On this page</summary>${toc}</details>${html}</article>
  <aside><div class="eyebrow">On this page</div>${toc}</aside></div>`;
 }
+async function contentFor(page) {
+  if (page.id === "index") {
+    return home(icon, block, allPages);
+  }
+  if (page.id === "benchmarks") {
+    return benchmarks(repo, icon, esc);
+  }
+  const file = topics.includes(page) ? `${page.id}.md` : `pages/${page.id}.md`;
+  return docPage(await read(file), page);
+}
 const markup = await Promise.all(
-  pages.map(async (p) => {
-    const content =
-      p.id === "index"
-        ? await home(icon, block, pages)
-        : docPage(await read(`pages/${p.id}.md`));
-    return [p, content];
-  })
+  allPages.map(async (page) => [page, await contentFor(page)])
 );
 const sections =
   /<h2 id="(?<id>[^"]+)">(?<title>.+?)<\/h2>(?<body>[\s\S]*?)(?=<h2 |<\/article>)/gu;
@@ -266,6 +327,7 @@ await Promise.all(
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="description" content="${page.description}"><link rel="icon" href="logo.svg">
 <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
+${page.id === "benchmarks" ? '<link rel="stylesheet" href="benchmarks.css"><script defer src="benchmarks.js"></script>' : ""}
 <script src="theme.js"></script><script defer src="index-data.js"></script><script defer src="app.js"></script>${page.id === "index" ? '<script defer src="demo.js"></script>' : ""}</head>
 <body><a class="skip" href="#main">Skip to content</a>
 <header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.1.0</span></a>

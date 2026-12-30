@@ -2,9 +2,9 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml)
 
-Extract typed records from HTML and catch selectors that silently pick the wrong value. Use Spider as a Blood library, a CLI for saved pages and resumable crawls, or an offline MCP server.
+Extract typed records from HTML and catch selectors that silently pick the wrong value. Use Spider as a native Blood library, an interactive CLI or an MCP server. Start with saved pages, then run resumable crawls or capture a JavaScript application with Chromium.
 
-[Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/)
+[Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
 
 ## When the selector still matches
 
@@ -19,7 +19,7 @@ The selector `.price` still returns exactly one number. The [product schema](exa
 
 ## Build and run
 
-Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang and Git. The tested target is Linux x86-64. Live HTTP(S) requests use system curl 8.4 or later. The optional renderer needs Node.js and Chromium.
+Install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or newer and Git. The tested target is Linux x86-64. Live HTTP(S) requests use system curl 8.4 or later. The optional renderer needs Node.js and Chromium.
 
 ```sh
 git clone https://github.com/mstuart/blood-spider.git
@@ -43,6 +43,19 @@ Expect `{"ok":true,"changes":[]}`. The three layouts below use local HTML. The l
 | [Moved](examples/moved.html) | `candidate`, with suggested CSS for review | `null` |
 | [Conflict](examples/changed.html) | `conflict`, with both observed values | `null` |
 
+## Explore a page
+
+Start `./spider shell examples/original.html` and enter one command per line.
+
+```text
+css h1::text
+xpath //article/@data-sku
+{"steps":[{"css":"article"},{"css":"[itemprop=price]"}]}
+quit
+```
+
+The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a count and a list of values. See [query plans](docs/query.md) to search by text or regex, walk the DOM, find similar elements or remove navigation before extraction.
+
 ## Choose a workflow
 
 | Task | Command |
@@ -54,7 +67,10 @@ Expect `{"ok":true,"changes":[]}`. The three layouts below use local HTML. The l
 | Try a new selector offline | `./spider replay baseline.json --schema examples/product.json` |
 | Compare today's page with a reference | `./spider test baseline.json --against examples/changed.html` |
 | Compare two recordings | `./spider diff examples/regression.json baseline.json` |
-| Run the MCP server | `./spider mcp` |
+| Convert HTML to readable Markdown | `./spider markdown examples/original.html` |
+| Export XML with field status | `./spider extract examples/original.html --schema examples/product.json --format xml` |
+| [Import URLs from a sitemap, feed or CSV](examples/import/) | `./spider seeds examples/import/sitemap.xml --from sitemap` |
+| Run the offline MCP server | `./spider mcp` |
 
 Run `./spider --help` for all commands. See the [reference](docs/pages/api.md) for the supported XPath subset, field types, confidence scores and limits.
 
@@ -69,9 +85,20 @@ Only crawl sites you have permission to access. The CLI accepts private addresse
 
 Spider checks robots rules, stays on the original origin, and saves each completed batch. The second command returns previously saved pages and any new ones. The default is two concurrent requests. Set `--jobs 1` for sequential requests or `--cookies site.cookies` to persist a session. Keep state files private because they contain page bodies. See [how to resume a crawl](docs/pages/guide.md#crawl-one-origin).
 
+For a large collection, use `--stream` to write JSONL as batches finish. Set `--follow 'a[rel=next]'` to follow pagination and `--auto-throttle` to adjust the delay based on batch latency. The [guide](docs/pages/guide.md#stream-each-page) explains partial results and checkpoint replay.
+
+### Choose an integration
+
+| Need | How to start |
+| --- | --- |
+| Read an HTTP API or submit a form | [Request plans](docs/request.md) support methods, query parameters, headers, JSON, forms, cookies and response metadata. |
+| Wait for JavaScript or inspect an XHR response | [Browser plans](docs/browser.md) run in sandboxed Chromium. Try the [local example](examples/browser.json) with a real page, session state and screenshot. |
+| Schedule more than one starting URL | [Job plans](docs/jobs.md) support named sessions, priority, filters, key deduplication, summary counts and streaming verified records. |
+| Use a model to inspect pages | [MCP](docs/webmcp.md) accepts supplied HTML offline by default. An explicit origin enables single and batch GET requests. |
+
 ## Use the library
 
-The [client manifest](examples/client/package.blood) pins the source revision and shows Blood's capability grants. The [two consumer tests](examples/client/client_tests.blood) cover direct extraction and a conflict.
+The [client manifest](examples/client/package.blood) pins the source revision and shows Blood's capability grants. The [consumer tests](examples/client/client_tests.blood) cover direct extraction, conflicting values and repeated queries on one parsed document.
 
 ```blood
 namespace examples
@@ -92,11 +119,17 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## Performance
+
+On a shared Linux x86-64 machine, the median time to parse an in-memory catalog and read 1,000 titles was 0.52 ms with Blood Spider, 6.14 ms with goquery and 9.55 ms with Scrapling. The full CLI took 369 ms for a 26-request loopback crawl, compared with 35 ms for Go net/http with goquery and 210 ms for Python urllib with Scrapling. Process startup, HTTP transport and output costs matter. The CLI invokes curl for each request and returns diagnostics with the data.
+
+See [the measurements, exact workloads and reproduction commands](benchmarks/) for all six libraries, cold starts, p95 and raw samples. These workloads omit JavaScript and public network latency.
+
 ## Scope
 
-Spider uses [bsoup](https://github.com/dallas-ng/bsoup) for HTML and CSS, Blood's MCP packages for stdio, and curl for HTTP and TLS. The [optional Chromium adapter](docs/pages/guide.md#render-inline-javascript) renders inline scripts from a captured document with external requests blocked. A site that loads its data from a separate API needs a different adapter or a prior capture.
+Spider uses [bsoup](https://github.com/dallas-ng/bsoup) for HTML and CSS, Blood's MCP packages for stdio, and curl for HTTP and TLS. The [optional Chromium adapter](docs/pages/guide.md#render-inline-javascript) renders inline scripts from a captured document with external requests blocked. For a site that fetches data dynamically, use the [live adapter](docs/browser.md) for same-origin GET requests or a [request plan](docs/request.md) for an approved endpoint.
 
-The adaptive checks use structural signals within each row. They can miss an error if both selectors point to the same wrong value. Review a representative set of pages before adopting a new schema.
+The [Scrapling comparison](CAPABILITIES.md) explains the supported workflows and remaining differences. The adaptive checks use structural signals within each row. They can miss an error if both selectors point to the same wrong value. Review a representative set of pages before adopting a new schema.
 
 ## Verify a checkout
 
@@ -109,11 +142,16 @@ blood test --engine native --frozen
 python3 scripts/offline.py ./spider
 python3 scripts/interactive.py ./spider
 python3 scripts/network.py ./spider
+python3 scripts/query.py ./spider
+python3 scripts/workflows.py ./spider
+python3 scripts/request.py ./spider
+python3 scripts/jobs.py ./spider
+python3 scripts/webmcp.py ./spider
 ```
 
 The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
 
-For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
+For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
 
 ## License
 

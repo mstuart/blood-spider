@@ -22,3 +22,11 @@ test "withhold an obsolete price" {
     let report = spider.export_rows("store", rows.view_of(), spec, .Json)?
     assert report.contains("\"price\":null")
 }
+
+test "reuse a document and select a link twice" {
+    let doc = spider.Document.parse("<article><a href='/p'>Pen</a></article>")?
+    let labels = doc.css("article a::text")?
+    let urls = doc.xpath("//article/a/@href")?
+    assert labels.len() == 1 && labels[0] == "Pen"
+    assert urls.len() == 1 && urls[0] == "/p"
+}

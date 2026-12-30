@@ -1,0 +1,32 @@
+{
+  "sessions": [
+    {"name": "shop", "origin": "http://127.0.0.1:8765", "cookies": "shop.cookies"}
+  ],
+  "schema": {
+    "rows": "article",
+    "key": "sku",
+    "fields": [
+      {"name": "sku", "css": ":scope", "attr": "data-sku"},
+      {"name": "title", "css": "h1"},
+      {"name": "price", "css": "[itemprop=price]", "type": "number"}
+    ]
+  },
+  "deduplicate": true,
+  "seeds": [
+    {
+      "url": "http://127.0.0.1:8765/moved.html",
+      "session": "shop",
+      "priority": 1,
+      "depth": 0
+    },
+    {
+      "url": "http://127.0.0.1:8765/original.html",
+      "session": "shop",
+      "priority": 5,
+      "follow": "a[rel=next]",
+      "keep": {"field": "title", "equals": "Field Notes"},
+      "auto_throttle": true,
+      "retries": 1
+    }
+  ]
+}

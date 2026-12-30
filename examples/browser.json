@@ -1,0 +1,13 @@
+{
+  "timeoutMs": 15000,
+  "block": ["image", "media", "font"],
+  "capture": "metadata",
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/live.html",
+      "actions": [{ "wait": "html:not([data-spider-pending]) h1" }],
+      "htmlPath": "inventory.html",
+      "screenshotPath": "inventory.png"
+    }
+  ]
+}

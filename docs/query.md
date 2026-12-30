@@ -1,0 +1,98 @@
+# Query HTML with Blood Spider
+
+Use a query plan to follow elements through several selections and return a JSON array of values. This is useful for inspecting a page before writing a checked [extraction contract](pages/api.md).
+
+```sh
+printf '%s\n' '{"steps":[{"text":"Field Notes"},{"closest":"article"},{"css":".price::text"}]}' > plan.json
+./spider query examples/original.html --query plan.json
+```
+
+The result includes the number of returned strings. A query with no matches returns an empty array and a count of zero.
+
+```json
+{ "count": 1, "values": ["29.00"] }
+```
+
+For interactive use, run `./spider shell examples/original.html`. Enter `css article::attr(data-sku)`, `xpath //h1` or a complete one-line JSON plan. Enter `quit` to finish.
+
+## Choose elements
+
+The required `steps` array starts at the document root. Each step acts on the previous results. An empty array selects the root. Set the optional top-level `remove` CSS selector to strip entire subtrees before selection, for example `"remove":"nav,aside,.ad"`. Each step keeps the first occurrence of a node when scopes overlap.
+
+| Step                                                 | Action                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `{"css":"article > h1"}`                             | Select matching descendants in each scope with bsoup CSS. Use `:scope` for the scope itself.                              |
+| `{"xpath":".//a[contains(@href,'book')]"}`           | Evaluate a path within each scope. Both `//` and `.//` stay in that scope.                                                |
+| `{"text":"notes","partial":true,"ignore_case":true}` | Search the direct text of descendant elements. Text matches are exact by default. Case folding for literal text is ASCII. |
+| `{"regex":"^FN-[0-9]+$","attr":"data-sku"}`          | Search a named attribute using Blood regex syntax. Omit `attr` to search direct text.                                     |
+| `{"axis":"parent"}`                                  | Move through the tree, skipping non-element nodes.                                                                        |
+| `{"closest":"article"}`                              | Keep each matching element or its nearest matching ancestor.                                                              |
+| `{"filter":"a[href]"}`                               | Test the current elements against CSS.                                                                                    |
+| `{"at":0}`                                           | Keep one element by zero-based index across the current results. An out-of-range index returns no elements.               |
+| `{"similar":20}`                                     | Find other elements with a structural similarity score of at least 20 percent. Select a single reference element first.   |
+
+Both text and regex searches accept `attr`, `clean` and `ignore_case`. Cleaning defaults to true and collapses ASCII whitespace and nonbreaking spaces. Set `clean` to false for literal spacing. Only text searches support `partial`. Regex searches match anywhere unless anchored.
+
+Available axes include `parent`, `ancestors`, `children`, `descendants`, `siblings`, `next`, `previous`, `following` and `preceding`. The last four operate on siblings. Ancestors and preceding siblings start with the nearest element.
+
+Similarity requires equal tag names, depth, parent tag and grandparent tag. Each reference attribute except `href` and `src` contributes 100 points for an exact match, 25 for a shared name and zero if missing. The score is the average. A reference without scored attributes uses structure alone. Changing `similar` to zero disables attribute filtering. This is a discovery tool. Validate important results with a contract and an independent witness.
+
+## Choose values
+
+Set top-level `get` to choose a projection.
+
+| Value                  | Output                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `text` (default)       | Trim each descendant text fragment and join fragments with a space.                       |
+| `direct`               | Concatenate immediate text children, preserving spacing.                                  |
+| `clean`                | Collapse whitespace in the default text output.                                           |
+| `raw` or `block`       | Use bsoup text or block-aware text with line breaks.                                      |
+| `tag`                  | Element name.                                                                             |
+| `attr`                 | Value of the top-level `attr` name, trimmed. Skip missing attributes.                     |
+| `links`                | Collect trimmed `href` values from selected or nested `a` and `area` elements.            |
+| `html` or `inner_html` | Serialize the element or only its contents through bsoup. HTML can contain active markup. |
+| `css` or `xpath`       | Generate a positional path from the document root. Removing subtrees changes positions.   |
+
+Add `"matches":"[0-9]+"` to extract each non-overlapping whole regex match from each projected string. Add `"unique":true` to keep only the first occurrence of each final value.
+
+The optional `base` on `links` or `attr` resolves references into HTTP(S) URLs and removes fragments. Invalid targets, unsupported schemes and credentials are skipped. Absolute links may belong to another origin. The query engine never requests these URLs. Without a base, attribute values can contain any scheme.
+
+```json
+{
+  "steps": [{ "css": "article" }, { "filter": "[data-sku]" }],
+  "get": "links",
+  "base": "https://example.org/catalog/",
+  "unique": true
+}
+```
+
+### Terminal selectors
+
+A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
+
+XPath supports element steps, `*`, attribute existence and equality, direct text existence and equality, `contains` and `starts-with` on attributes or `text()`, and a final positive sibling position or `last()` per step. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element. Unions, arbitrary XPath functions and parent steps are unsupported.
+
+## Reuse a parsed document in Blood
+
+```blood
+let doc = spider.Document.parse("<article><h1>Field Notes</h1><b>29.00</b></article>")?
+let titles = doc.css("h1::text")?
+let prices = doc.xpath("//article/b")?
+let labels = doc.query([
+    .Text(spider.Search { pattern: "notes", partial: true, ignore_case: true }),
+    .Closest("article"),
+    .Css("b"),
+], spider.Projection { get: "clean", unique: true })?
+```
+
+Use `spider.Document.without(html, "script,style,aside")?` to prepare a cleaned tree. Use `spider.query_json(html, plan)?` for the same encoded result as the CLI.
+
+Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HTML is limited to 2 MiB and 100,000 descendants. Queries bound repeated traversal, allow 10,000 intermediate elements, and return up to 1,000 strings totaling 4 MiB before JSON encoding. The `matches` option accepts projected strings up to 64 KiB each. Invalid plans fail with `Contract`, malformed CSS or regex with `Selector`, and unsupported paths with `XPath`. Exceeding a limit raises `Limit` and discards partial results.
+
+## Convert a page to Markdown
+
+```sh
+./spider markdown examples/original.html
+```
+
+The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text and simple table rows. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.

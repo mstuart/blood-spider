@@ -27,6 +27,21 @@ Choose an identity that survives price and layout changes. A missing or repeated
 
 A witness is a second CSS query that should return the same text or attribute. Spider compares trimmed strings before converting the data. Even `29.00` and `29` count as different observations. Both selectors can agree on the wrong element, so check representative pages before recording.
 
+## Explore a page interactively
+
+Run `./spider shell examples/original.html` and enter these four lines.
+
+```text
+css h1::text
+xpath //article/@data-sku
+{"steps":[{"css":"article"},{"css":"[itemprop=price]"}]}
+quit
+```
+
+Each query returns one JSON line with a count and values. A bad selector returns an error and leaves the session open. CSS and XPath commands share the parsed document. A JSON plan starts with the original HTML so it can apply its own cleanup. The shell accepts selector commands only.
+
+Use [query plans](../query.md) for text and regex search, similarity, DOM traversal, cleanup, links and generated selectors. For example, `./spider markdown examples/original.html` turns the page into prose with headings.
+
 ## Review a change
 
 ```sh
@@ -64,6 +79,27 @@ Spider follows `a[href]` and `area[href]` in breadth-first order. It resolves re
 
 Use `--schema examples/product.json` on a catalog to export only product rows. Pages without a matching row are skipped. Review rows that have `ok: false`. If no page produces a match, the command exits with `1`.
 
+### Stream each page
+
+```sh
+./spider crawl https://example.com --follow 'a[rel=next]' --auto-throttle --stream --css h1
+```
+
+`--stream` writes one JSON line per row to stdout as each batch finishes. The first result can arrive while other pages remain pending. A later failure leaves earlier lines in place. The crawler retains the same bounded history for replay. When resuming, replace the previous export or deduplicate by URL and row key.
+
+`--auto-throttle` averages the current delay and the last batch's elapsed time after subtracting the scheduled wait. Retries and rendering contribute to that duration. It respects both `--delay-ms` and the robots delay. To control consumption from Blood, pull one page at a time.
+
+```blood
+let stream = spider.open_crawl(url, spider.CrawlOptions { auto_throttle: true })?
+while spider.next_page(mut stream)? is .Some(page) {
+    let values = spider.select_values(page.html, spider.Field { name: "title", css: "h1" })?
+    // Process this page before requesting the next one.
+    for value in values { std.sys.Stdio.eprintln(value) }
+}
+```
+
+For several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
+
 ### Resume after interruption
 
 The checkpoint contains the pending queue, attempted visits and HTML for completed pages. Spider saves each completed batch. An interruption can repeat requests from the unfinished batch. Keep the same URL, depth, renderer and cookie path. Keep the limit at least as high as the number already attempted. A new batch uses a fresh robots check on resume.
@@ -75,6 +111,12 @@ Use one writer per checkpoint. For a periodic job, use your scheduler's lock or 
 Treat HTML, URLs with query strings, reports, cookie jars and snapshots as private. Use a separate jar per site with `--cookies site.cookies`. Spider omits it on robots requests and serializes page requests to keep cookie updates in order. On POSIX systems, restrict existing jars and checkpoints to their owner, for example with `chmod 600 site.cookies queue.json`. A checkpoint refers to the jar by path. It does not restore a prior cookie state.
 
 The CLI accepts localhost and private addresses for development. Only accept seeds, paths, schemas and renderer programs you trust. Keep the CLI behind network controls if another system chooses the URL. Same-origin link filtering cannot isolate the machine from a malicious seed or a DNS change.
+
+## Choose a fetcher
+
+For a JSON API, use a [request plan](../request.md) to set the method, headers and body. Inspect the returned HTTP status even when the CLI completes successfully.
+
+For a page that loads scripts or data after navigation, use a [live browser plan](../browser.md) to wait for a selector, interact with controls and capture the rendered HTML. External requests must share the original origin. Use a separate plan for each site.
 
 ## Render inline JavaScript
 
@@ -118,4 +160,4 @@ Call `spider_extract` with the following arguments.
 
 To compare two pages, call `spider_compare` with `before` and `after` HTML strings and the same `schema`. Both tools work on supplied content only. They cannot load a file, make a request or run a renderer. Treat scraped strings as untrusted data when sending them to an agent.
 
-See the [reference](api.md) for exact bounds and error handling.
+For controlled network access, [enable the two additional read-only tools](../webmcp.md) on an explicit origin. See the [reference](api.md) for limits and error handling.

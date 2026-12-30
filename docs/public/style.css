@@ -860,7 +860,7 @@ dialog::backdrop {
 #results p {
   padding: 22px;
 }
-@media (max-width: 1060px) {
+@media (max-width: 1190px) {
   .head {
     gap: 22px;
   }

@@ -1,0 +1,27 @@
+# Moving a scraping workflow to Blood Spider
+
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.1.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+
+| Workflow | Blood Spider entry point | Scope |
+| --- | --- | --- |
+| Parse once and reuse the DOM | [Document](docs/query.md) | HTML, CSS, attribute and text projections, traversal, regex, similarity, generated selectors, subtree removal and HTML serialization. XPath supports a subset. |
+| Detect selector drift | [Record and replay](docs/pages/guide.md#review-a-change) | Structural fingerprints and independent witnesses. The CLI holds suggested replacements for review. Snapshots are local JSON files. |
+| Read a static document | [fetch](docs/pages/api.md#network-and-crawl-options) | HTTP(S), same-origin redirects, retry delays, robots policy and cookie files. Each request invokes curl. |
+| Work with an API | [request](docs/request.md) | Six HTTP methods, custom headers, query parameters, JSON, form and UTF-8 bodies. The client does not retain a connection pool across CLI calls. |
+| Render a saved page | [Offline renderer](docs/pages/guide.md#render-inline-javascript) | Inline JavaScript in Chromium with external loads blocked. |
+| Automate a live page | [browser](docs/browser.md) | Waits, clicks, input, scrolling, cookie and local storage sessions, screenshots and bounded fetch/XHR capture. The live adapter allows same-origin GETs. Applications requiring cross-origin resources, frames, live sockets or form POSTs can fail. |
+| Schedule work | [crawl](docs/pages/guide.md#crawl-one-origin) and [run](docs/jobs.md) | Breadth-first batches, retries, adaptive delays, link selection and checkpoints for a single crawl. Multi-seed plans schedule one seed at a time by priority with named sessions and row filters. |
+| Build a custom spider | [open_crawl and next_page](docs/pages/guide.md#stream-each-page) | Pull pages from Blood and run application logic between batches. The iterator retains bounded history. Python coroutines, custom request callbacks and middleware require a rewrite. |
+| Start from a feed | [seeds](examples/import/) | Local sitemap and index files, RSS, Atom and CSV. Review imported URLs before scheduling them. There is no automatic recursive feed downloader or platform-specific storefront spider. |
+| Save results | [Export formats](docs/pages/api.md#exit-codes-and-output) | JSON, streaming JSONL, CSV, XML, Markdown tables and document Markdown. Check the exit code even after receiving rows. |
+| Inspect data from a terminal | [shell](docs/pages/guide.md#explore-a-page-interactively) | CSS, XPath and JSON queries on a single page. The shell has no embedded programming language. |
+| Integrate with an agent | [MCP](docs/webmcp.md) and [skill](agent-skill/SKILL.md) | Stdio with two offline tools. An explicit origin adds single and batch GET tools. Browser actions stay in reviewed CLI plans. There is no remote MCP HTTP endpoint. |
+
+Blood Spider does not implement identity rotation, browser fingerprint impersonation, challenge solving or access-control bypass. Use documented APIs or obtain permission when a site restricts automated access.
+
+## Check a port
+
+1. Save a representative page and define a keyed [schema](examples/product.json). Add a second selector for fields that have independent evidence.
+2. Run `./spider extract page.html --schema fields.json`. Compare each typed value and the result count with your existing implementation.
+3. Record a verified page and run `./spider test baseline.json --against changed.html` on a second version. Include a case where a selector still matches the wrong value.
+4. Verify network policies with a small page limit. Measure a real workload before sizing workers. The [benchmark suite](benchmarks/) separates CSS extraction from total crawl time.

@@ -4,18 +4,25 @@ Blood Spider 0.1.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 
 ## CLI commands
 
-`INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
+`INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
 
-| Command                      | Result                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `fetch URL`                  | Decoded page HTML, with optional rendering                                                                          |
-| `extract INPUT`              | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
-| `record INPUT --schema FILE` | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
-| `replay SNAPSHOT`            | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
-| `test SNAPSHOT`              | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
-| `diff BEFORE AFTER`          | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
-| `crawl URL`                  | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
-| `mcp`                        | Serve the two offline [MCP tools](guide.md#connect-an-mcp-client) over stdio                                        |
+| Command                         | Result                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `request PLAN.json`             | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                |
+| `browser PLAN.json`             | [Interact with a JavaScript application](../browser.md) in Chromium                                                 |
+| `run PLAN.json`                 | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                          |
+| `seeds FILE --from sitemap`     | List canonical seed URLs from a sitemap, feed or CSV file. See [seed imports](../../examples/import/README.md)      |
+| `query INPUT --query PLAN.json` | [Chain selectors and projections](../query.md)                                                                      |
+| `shell INPUT`                   | Try CSS, XPath or JSON queries interactively                                                                        |
+| `markdown INPUT`                | Convert the body of a document to Markdown                                                                          |
+| `fetch URL`                     | Decoded page HTML, with optional rendering                                                                          |
+| `extract INPUT`                 | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                              |
+| `record INPUT --schema FILE`    | A verified snapshot containing HTML, schema, fingerprints and expected values                                       |
+| `replay SNAPSHOT`               | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints              |
+| `test SNAPSHOT`                 | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file |
+| `diff BEFORE AFTER`             | Compare the schemas and expected rows of two snapshots without fetching or executing anything                       |
+| `crawl URL`                     | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                               |
+| `mcp [--origin URL]`            | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)          |
 
 A direct selector returns one row per match. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
@@ -31,12 +38,15 @@ Read the exit status before consuming an export. A review result can include use
 
 `extract`, `replay` and `crawl` accept `--format`. JSON is the default.
 
-| Format     | Output                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| `json`     | Array of rows with `source`, `key`, `ok`, typed `data` and per-field `checks`                     |
-| `jsonl`    | One JSON object per line, emitted after processing                                                |
-| `csv`      | Quoted columns for source, key, status and fields. Formula-like cells get a protective apostrophe |
-| `markdown` | Escaped table with the same columns as CSV                                                        |
+| Format     | Output                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `json`     | Array of rows with `source`, `key`, `ok`, typed `data` and per-field `checks`                                    |
+| `jsonl`    | One JSON object per line. Add `--stream` to emit each page during a crawl                                        |
+| `csv`      | Quoted columns for source, key, status and fields. Formula-like cells get a protective apostrophe                |
+| `xml`      | One `rows` element with a `row` per record. Each `field` carries a name and status. Unverified values stay empty |
+| `markdown` | Escaped table with the same columns as CSV                                                                       |
+
+`--format markdown` creates a table. The `markdown` command converts the document itself.
 
 A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. It supports JSON and JSONL only. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
 
@@ -67,7 +77,7 @@ Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither perm
 
 ### XPath coverage
 
-Use tag names, `*`, child steps (`/`), descendant steps (`//`), `[@name]`, `[@name='value']`, a final one-based sibling position per step (`[2]`), and a terminal attribute (`/@href`). A path runs within the current row. A terminal attribute replaces `attr`. Functions such as `text()`, unions, parent axes and general predicate expressions are unsupported. Unsupported syntax fails validation.
+XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, a final sibling position or `last()` per step, and terminal attributes. Paths run within the current row. Terminal `/text()` and `//text()` projections work in query plans and the shell. Unions, parent steps and arbitrary functions are unsupported. See the [selector guide](../query.md) for exact semantics and CSS projections.
 
 ```sh
 ./spider extract examples/original.html --xpath '//article[@data-sku]/h1'
@@ -89,20 +99,23 @@ Only `ok` populates the corresponding data field. `absent` is acceptable for an 
 
 ## Network and crawl options
 
-Live commands invoke curl 8.4 or later directly, using its TLS trust store and environment. The user agent is `BloodSpider/0.1.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. It requests no compressed content.
+The HTTP client and crawler invoke curl 8.4 or later directly, using its TLS trust store and environment. The user agent is `BloodSpider/0.1.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. It requests no compressed content.
 
-| Flag              | Default | Behavior                                                                              |
-| ----------------- | ------- | ------------------------------------------------------------------------------------- |
-| `--timeout-ms N`  | 15000   | 1–120000 per request and per renderer invocation                                      |
-| `--retries N`     | 2       | 0–5 retries for transient transport failures and HTTP 408, 429, 500, 502, 503 and 504 |
-| `--delay-ms N`    | 250     | 0–60000 between request batches                                                       |
-| `--cookies FILE`  | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                 |
-| `--renderer FILE` | Off     | Run a trusted Node.js adapter after fetching or reading HTML                          |
-| `--depth N`       | 2       | Crawl only. 0–32, with the seed at depth zero                                         |
-| `--jobs N`        | 2       | Crawl only. 1–16 simultaneous requests on the same origin                             |
-| `--limit N`       | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                  |
-| `--state FILE`    | Off     | Crawl only. Save a checkpoint after each completed batch                              |
-| `--resume`        | Off     | Crawl only. Continue the specified state file                                         |
+| Flag              | Default | Behavior                                                                                  |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------- |
+| `--timeout-ms N`  | 15000   | 1–120000 per request and per renderer invocation                                          |
+| `--retries N`     | 2       | 0–5 retries for transient transport failures and HTTP 408, 429, 500, 502, 503 and 504     |
+| `--delay-ms N`    | 250     | 0–60000 between request batches                                                           |
+| `--cookies FILE`  | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                     |
+| `--renderer FILE` | Off     | Run a trusted Node.js adapter after fetching or reading HTML                              |
+| `--depth N`       | 2       | Crawl only. 0–32, with the seed at depth zero                                             |
+| `--jobs N`        | 2       | Crawl only. 1–16 simultaneous requests on the same origin                                 |
+| `--limit N`       | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                      |
+| `--state FILE`    | Off     | Crawl only. Save a checkpoint after each completed batch                                  |
+| `--follow CSS`    | Links   | Select which elements with an `href` to follow. Use the same selector on resume           |
+| `--auto-throttle` | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums |
+| `--stream`        | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`     |
+| `--resume`        | Off     | Crawl only. Continue the specified state file                                             |
 
 Robots rules support groups, wildcards, end anchors, longest matches and `Crawl-delay`. A robots 404 or 410 allows access. A denial or unavailable policy stops the run. Retries use exponential backoff starting at 500 ms and honor `Retry-After` seconds or an HTTP date. A requested wait over 60 seconds stops the run. Non-retryable client errors, unsupported content and disallowed redirects on child pages can yield fewer pages than the attempt limit.
 
@@ -131,16 +144,22 @@ test "read a heading" {
 }
 ```
 
-| Function                                         | Use                                                                                                 |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `parse_contract(text)`                           | Validate schema JSON and return a `Contract`                                                        |
-| `validate_contract(contract)`                    | Check a programmatically constructed schema                                                         |
-| `select_values(html, field)`                     | Return direct matches in document order                                                             |
-| `extract(html, contract, baseline)`              | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison |
-| `verified(rows)`                                 | Require a nonempty result and only `ok` or `absent` fields                                          |
-| `export_rows(source, rows, contract, format)`    | Format records as `.Json`, `.Jsonl`, `.Csv` or `.Markdown`                                          |
-| `record(html, schema)` and `read_snapshot(text)` | Create a regression fixture or read one from JSON                                                   |
-| `compare(before, after)`                         | Return field and membership changes, matched by key                                                 |
-| `fetch(url, options)` and `crawl(url, options)`  | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                             |
+| Function                                               | Use                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `Document.parse(html)`                                 | Parse once for repeated `css`, `xpath` and `query` calls                                            |
+| `query_json(html, plan)`                               | Execute a query plan and return a JSON count and values                                             |
+| `markdown(html)`                                       | Convert an HTML document to Markdown                                                                |
+| `seed_urls(input, kind)`                               | Read a list of starting URLs from saved content                                                     |
+| `open_crawl(url, options)` and `next_page(mut stream)` | Pull pages in discovery order, one committed batch at a time                                        |
+| `request_from_file(path)`                              | Execute a trusted HTTP request plan and return response JSON                                        |
+| `parse_contract(text)`                                 | Validate schema JSON and return a `Contract`                                                        |
+| `validate_contract(contract)`                          | Check a programmatically constructed schema                                                         |
+| `select_values(html, field)`                           | Return direct matches in document order                                                             |
+| `extract(html, contract, baseline)`                    | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison |
+| `verified(rows)`                                       | Require a nonempty result and only `ok` or `absent` fields                                          |
+| `export_rows(source, rows, contract, format)`          | Format records as `.Json`, `.Jsonl`, `.Csv` or `.Markdown`                                          |
+| `record(html, schema)` and `read_snapshot(text)`       | Create a regression fixture or read one from JSON                                                   |
+| `compare(before, after)`                               | Return field and membership changes, matched by key                                                 |
+| `fetch(url, options)` and `crawl(url, options)`        | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                             |
 
 `fetch` and `crawl` need `std.sys.Process`, `std.sys.Clock` and `std.sys.Fs`. See [CrawlOptions](../../src/netmodel.blood) and [extraction types](../../src/model.blood) for the exact declarations.

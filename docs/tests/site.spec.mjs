@@ -1,7 +1,17 @@
 import { access, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-const routes = ["/index.html", "/start.html", "/guide.html", "/api.html"];
+const topics = ["query", "request", "browser", "webmcp", "jobs"].map(
+  (id) => `/${id}.html`
+);
+const routes = [
+  "/index.html",
+  "/start.html",
+  "/guide.html",
+  "/api.html",
+  "/benchmarks.html",
+  ...topics,
+];
 const mobile = { width: 375, height: 812 };
 
 for (const route of routes) {
@@ -19,8 +29,11 @@ for (const route of routes) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(
-      page.getByRole("navigation").locator('[aria-current="page"]')
-    ).toHaveAttribute("href", route.slice(1));
+      page.getByRole("navigation").locator("[aria-current]")
+    ).toHaveAttribute(
+      "href",
+      topics.includes(route) ? "guide.html" : route.slice(1)
+    );
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
@@ -301,5 +314,105 @@ test("downloadable examples and source contain the documented files", async ({
         label === "Download source"
       );
     })
+  );
+});
+
+test("topic pages link from the overview and guide", async ({ page }) => {
+  await page.goto("/");
+  const docs = await page
+    .locator(".index-link")
+    .evaluateAll((items) => items.map((link) => new URL(link.href).pathname));
+  expect(docs).toEqual(expect.arrayContaining(topics));
+  await page.goto("/guide.html");
+  const links = await page
+    .locator("article a")
+    .evaluateAll((nodes) => nodes.map((node) => new URL(node.href).pathname));
+  expect(links).toEqual(expect.arrayContaining(topics));
+});
+
+test("benchmark controls reproduce all published measurements", async ({
+  page,
+  request,
+}) => {
+  const source = await readFile(
+    new URL("../../benchmarks/results.json", import.meta.url),
+    "utf8"
+  );
+  const data = JSON.parse(source);
+  expect(data.results).toHaveLength(18);
+  const served = await request.get("/results.json");
+  expect(await served.text()).toBe(source);
+  await page.goto("/");
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Benchmarks" })
+    .click();
+  const metric = page.getByRole("combobox", { name: "Metric" });
+  const cold = metric.locator('[value="cold_median_ms"]');
+  await expect(cold).toBeDisabled();
+  async function checkTimes(size, mode, key) {
+    await metric.selectOption(key);
+    const entries = data.results
+      .filter((row) => row.size === size && row.mode === mode)
+      .sort((a, b) => a[key] - b[key]);
+    const active = page.locator("[data-series]:visible");
+    await expect(active).toHaveCount(1);
+    await expect(active.locator(".engine")).toHaveText(
+      entries.map((row) => row.name)
+    );
+    await expect(active.locator(".duration")).toHaveText(
+      entries.map((row) => `${row[key].toFixed(4)} ms`)
+    );
+  }
+  await checkTimes(1000, "text", "median_ms");
+  await checkTimes(1000, "text", "p95_ms");
+  await page.getByRole("button", { name: "30 titles" }).press("Enter");
+  await expect(cold).toBeEnabled();
+  await checkTimes(30, "text", "p95_ms");
+  await checkTimes(30, "text", "median_ms");
+  await checkTimes(30, "text", "cold_median_ms");
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.getByRole("button", { name: "1,000 hrefs" }).click();
+  await expect(cold).toBeDisabled();
+  await expect(metric).toHaveValue("median_ms");
+  await checkTimes(1000, "href", "median_ms");
+  await checkTimes(1000, "href", "p95_ms");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+});
+
+test("the loopback table reports independent medians for complete runs", async ({
+  page,
+  request,
+}) => {
+  const source = await readFile(
+    new URL("../../benchmarks/crawl-results.json", import.meta.url),
+    "utf8"
+  );
+  const data = JSON.parse(source);
+  const published = await request.get("/crawl-results.json");
+  expect(await published.text()).toBe(source);
+  const rows = Object.entries(data.cold_ns)
+    .map(([name, times]) => {
+      expect(times).toHaveLength(data.trials);
+      const sorted = times.toSorted((a, b) => a - b);
+      return [name, sorted[Math.floor(sorted.length / 2)] / 1e6];
+    })
+    .sort((a, b) => a[1] - b[1]);
+  expect(rows).toHaveLength(4);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/benchmarks.html#crawl");
+  const table = page.getByRole("table", {
+    name: "Time per complete local crawl",
+  });
+  await expect(table.locator("tbody th")).toHaveText(
+    rows.map(([name]) => name)
+  );
+  await expect(table.locator("tbody td")).toHaveText(
+    rows.map(([, ms]) => ms.toFixed(3))
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
   );
 });

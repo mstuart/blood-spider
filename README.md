@@ -107,6 +107,7 @@ blood check --frozen
 blood lint
 blood test --engine native --frozen
 python3 scripts/offline.py ./spider
+python3 scripts/interactive.py ./spider
 python3 scripts/network.py ./spider
 ```
 

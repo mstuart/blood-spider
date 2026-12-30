@@ -36,6 +36,7 @@ jobs:
       - run: blood test --engine native --release --frozen
       - run: blood build --release --frozen -o spider
       - run: python3 scripts/offline.py ./spider
+      - run: python3 scripts/interactive.py ./spider
       - run: python3 scripts/network.py ./spider
       - run: ./spider test examples/regression.json
       - name: Test the documented public dependencies

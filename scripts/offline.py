@@ -167,6 +167,11 @@ class Offline(unittest.TestCase):
         self.assertCountEqual([(c["key"], c["reason"]) for c in delta["changes"]],
                               [("B", "removed"), ("C", "added")])
         self.cli("extract", "page.html", "--baseline", "before.json", code=1)
+        self.write("page.html", "<p>Out of stock</p>")
+        delta = self.result("test", "before.json", "--against", "page.html", code=1)
+        self.assertFalse(delta["ok"])
+        self.assertEqual([(c["key"], c["reason"]) for c in delta["changes"]],
+                         [("A", "removed"), ("B", "removed")])
         for html in (A + A, A.replace('id="A"', ""), "<p>empty</p>"):
             self.write("page.html", html)
             self.cli(*args, code=1)
@@ -284,6 +289,7 @@ class Offline(unittest.TestCase):
         call(6, "spider_extract", dict(extract, schema={"fields": []}))
         call(7, "spider_compare", dict(compare, before=before.replace("29.00", "USD")))
         call(8, "spider_unknown", {})
+        call(10, "spider_compare", dict(compare, after="<p>Out of stock</p>"))
         call(9, "spider_extract", dict(extract, html=(EXAMPLES / "changed.html").read_text(encoding="utf-8")))
 
         wire = "".join(json.dumps(dict(req, jsonrpc="2.0"), ensure_ascii=False) + "\n" for req in requests)
@@ -317,6 +323,9 @@ class Offline(unittest.TestCase):
         for id_ in (4, 5, 6, 7):
             self.assertIs(by_id[id_]["result"]["isError"], True)
         self.assertEqual(by_id[8]["error"]["code"], -32602)
+        self.assertEqual(payload(10)["rows"], [])
+        self.assertEqual([(c["key"], c["reason"]) for c in payload(10)["changes"]],
+                         [("FN-01", "removed")])
         row, = payload(9)
         self.assertIsNone(row["data"]["price"])
         self.assertEqual(row["checks"][-1]["status"], "conflict")

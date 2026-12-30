@@ -58,6 +58,15 @@ pub struct Change {
     pub after: str = ""
 }
 
+// A valid document with no matching rows is a complete removal during
+// comparison. An ordinary extraction or a new recording still rejects it.
+priv fn comparison_rows(html: str, spec: Contract, before: [Row]) -> Vec<Row> fails { ExtractError } {
+    try { extract(html, spec, before)? } catch {
+        ExtractError.Rows => [],
+        e => fail e,
+    }
+}
+
 priv fn row_positions(rows: [Row]) -> Map<str, u64> {
     let result = Map.new<str, u64>()
     for i in 0..rows.len() { result.insert(rows[i].key.clone(), i) }

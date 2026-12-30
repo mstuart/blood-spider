@@ -24,7 +24,7 @@ priv fn tool_result(name: str, args: str) -> str fails { ExtractError, InputErro
     if before.is_empty() || after.is_empty() { fail InputError.Type }
     let old = extract(before, spec, [])?
     if !verified(old.view_of()) { fail InputError.Unverified }
-    let rows = extract(after, spec, old.view_of())?
+    let rows = comparison_rows(after, spec, old.view_of())?
     let changes = compare(old.view_of(), rows.view_of())
     let output = export_rows("after", rows.view_of(), spec, .Json)?
     "{\"changes\":${std.json.encode(changes)},\"rows\":$output}"

@@ -42,6 +42,8 @@ A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `st
 
 `test` and `diff` produce a JSON object with `ok` and `changes`. Changes identify a key, field, reason, and the before and after text. The reasons include `added`, `removed`, `schema`, `structure`, `presence`, `value` and the failed field's status. A schema change can produce a diff even if the values match.
 
+When a valid page no longer matches the row selector, `test --against` and the `spider_compare` MCP tool report every previous key as `removed`. A new recording still requires at least one matching row.
+
 ## Extraction contracts
 
 The [sample schema](../../examples/product.json) is a JSON object. Unknown and duplicate keys are errors.

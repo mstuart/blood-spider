@@ -63,7 +63,10 @@ priv fn differences(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fail
         for item in values { changes.push(item.clone()) }
     } else {
         let html = if cfg.extra.is_empty() { first.html.clone() } else { read_file(cfg.extra, 2097152)? }
-        let rows = checked_rows(html, spec, first.expected.view_of())?
+        let rows = try { comparison_rows(html, spec, first.expected.view_of())? } catch {
+            ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+            e => fail problem("cannot compare fields ($e)"),
+        }
         changes = compare(first.expected.view_of(), rows.view_of())
     }
     let ok = changes.is_empty()

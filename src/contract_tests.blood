@@ -57,6 +57,19 @@ test "compare aligns rows by key and distinguishes structural and text changes" 
     assert compare([a.clone()], [blue.clone()])[0].reason == "value"
 }
 
+test "a valid page with zero rows reports all removals only during comparison" {
+    let spec = parse_contract(r#"{"rows":"article","key":"id","fields":[{"name":"id","css":":scope","attr":"id"}]}"#)?
+    let before = extract("<article id=A></article><article id=B></article>", spec, [])?
+    let html = "<p>Sold out</p>"
+    assert (try extract(html, spec, [])) is .Err(ExtractError.Rows)
+    let empty = comparison_rows(html, spec, before.view_of())?
+    let changes = compare(before.view_of(), empty.view_of())
+    assert changes.len() == 2
+    assert changes[0].key == "A" && changes[0].reason == "removed"
+    assert changes[1].key == "B" && changes[1].reason == "removed"
+    assert (try comparison_rows("<article id=A></article><article id=A></article>", spec, before.view_of())) is .Err(ExtractError.Key)
+}
+
 test "CLI refuses unused options, duplicate flags and empty selectors" {
     assert (try read_args(["extract", "a", "--css", "h1", "--css", "h2"])) is .Err(Usage.Duplicate)
     assert (try read_args(["replay", "a", "--cookies", "x"])) is .Err(_)

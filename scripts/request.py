@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Run python3 scripts/request.py ./spider against a temporary local HTTP service."""
 from collections import Counter
+from email.parser import BytesParser
+from email.policy import default
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -21,10 +23,19 @@ class Service(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         hits = self.server.hits
         hits[url.path] += 1
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.headers.get_content_type() == "multipart/form-data":
+            message = BytesParser(policy=default).parsebytes(
+                f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode() + raw)
+            body = [dict(name=part.get_param("name", header="content-disposition"),
+                         filename=part.get_filename(), media=part.get_content_type(),
+                         data=part.get_payload(decode=True).hex()) for part in message.iter_parts()]
+        else:
+            body = raw.decode()
         request = dict(method=self.command, accept=self.headers.get("Accept"),
                        query=parse_qs(url.query), cookie=self.headers.get("Cookie"),
                        token=self.headers.get("X-Token"), media=self.headers.get("Content-Type"),
-                       body=self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+                       body=body)
         self.server.requests.append((url.path, request))
         code = 200
         content = json.dumps(request, ensure_ascii=False).encode()
@@ -32,7 +43,7 @@ class Service(BaseHTTPRequestHandler):
         if url.path == "/robots.txt":
             content = b"User-agent: BloodSpider\nDisallow: /private"
         elif url.path in ("/jump", "/locked", "/elsewhere", "/resend", "/loop"):
-            code = 307 if url.path == "/resend" else 303
+            code = 307 if url.path in ("/resend", "/elsewhere", "/locked") else 303
             headers["Location"] = {
                 "/jump": "/echo", "/locked": "/private", "/loop": "/loop",
                 "/resend": "/echo", "/elsewhere": self.server.other,
@@ -129,6 +140,31 @@ def exercise(host, other, work):
     assert not host.hits["/private"] and not other.hits
     assert run("/busy", retries=1)["status"] == 200 and host.hits["/busy"] == 2
     assert run("/write", retries=5, method="POST")["status"] == 503 and host.hits["/write"] == 1
+    binary = work / "sensitive, @sample.bin"
+    payload = b'BloodSpiderBoundary-0-\r\nurl = "unused"\r\n' + bytes(range(256)) * 300
+    binary.write_bytes(payload)
+    empty = work / "empty.txt"
+    empty.write_bytes(b"")
+    parts = [dict(name="title", text="@local\n青"),
+             dict(name="file", path=str(binary), filename="sample.bin"),
+             dict(name="file", path=str(empty), content_type="text/plain")]
+    upload = dict(method="POST", multipart=parts, follow_redirects=True)
+    result = run("/resend", headers={"X-Token": "sensitive"}, **upload)
+    msg = json.loads(result["text"])
+    assert msg["method"] == "POST" and msg["token"] == "sensitive"
+    assert msg["body"] == [
+        dict(name="title", filename=None, media="text/plain", data="@local\n青".encode().hex()),
+        dict(name="file", filename="sample.bin", media="application/octet-stream", data=payload.hex()),
+        dict(name="file", filename="empty.txt", media="text/plain", data=""),
+    ]
+    after = json.loads(run("/jump", **upload)["text"])
+    assert after["method"] == "GET" and not after["body"] and not after["media"]
+    run("/private", error="Robots", **upload)
+    run("/locked", error="Robots", **upload)
+    run("/elsewhere", error="Redirect", **upload)
+    assert not host.hits["/private"] and not other.hits
+    assert run("/write", retries=5, **upload)["status"] == 503 and host.hits["/write"] == 2
+    assert all(not item["body"] for path, item in host.requests if path == "/robots.txt")
     assert len(run("/large")["text"]) == 1048576
     run("/large", max_bytes=128, error="Limit")
     run("/slow", timeout_ms=100, retries=0, error="Timeout")
@@ -139,6 +175,25 @@ def exercise(host, other, work):
                     dict(headers={"X-Test": "ok", "x-test": "ok"}), dict(retries=7),
                     dict(timeout_ms=0), dict(extra=1), dict(max_bytes=2097153)]:
         run(error="Options", **options)
+    for options in [dict(method="HEAD", multipart=parts), dict(method="POST", multipart=[]),
+                    dict(method="PUT", multipart=parts, json={}),
+                    dict(method="POST", multipart=parts, headers={"Content-Type": "text/plain"})]:
+        run(error="Options", **options)
+    for bad in [dict(name="file", filename="bad\nname", path=str(empty)),
+                dict(name="file", filename="../name", path=str(empty)),
+                dict(name="file", content_type="text/plain\r\nExtra: x", path=str(empty)),
+                dict(name="a", path=str(empty), text="conflict"),
+                dict(name="a", path=str(work / "sensitive-missing")),
+                dict(name="a", path=str(work), filename="directory")]:
+        run(error="Options", method="POST", multipart=[bad])
+    if os.name == "posix":
+        alias = work / "alias"
+        alias.symlink_to(empty)
+        run(error="Options", method="POST", multipart=[dict(name="file", path=str(alias))])
+    binary.write_bytes(b"a" * 1048576)
+    run(error="Limit", method="POST", multipart=[parts[1]])
+    binary.write_bytes(b"a" * 1048577)
+    run(error="Options", method="POST", multipart=[parts[1]])
     plan.chmod(0o600)
     run(error="Cookies", cookies=str(plan))
     assert before == host.hits

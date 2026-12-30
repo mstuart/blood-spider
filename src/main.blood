@@ -123,6 +123,10 @@ priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.s
 priv fn run_cli(cfg: Options) -> u8
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "catalog" {
+        let rows = try { catalog(cfg.input)? } catch { e => fail problem("catalog failed ($e)") }
+        return write_result("", rows, if rows.trim() == "[]" { 1 } else { 0 })?
+    }
     if cfg.command == "seeds" {
         let source = read_file(cfg.input, 2097152)?
         let urls = try { seed_urls(source, cfg.extra)? } catch { e => fail problem("invalid seeds ($e)") }
@@ -168,6 +172,9 @@ priv fn run_cli(cfg: Options) -> u8
             else { read_spec(read_file(cfg.schema, 131072)?)? }
         if direct && (try validate_contract(spec)) is .Err(_) { fail problem("invalid CSS, XPath or attribute") }
         let pages: Vec<Page> = []
+        if cfg.command == "crawl" && !direct && cfg.schema.is_empty() && cfg.format == .Markdown {
+            return crawl_markdown(cfg)?
+        }
         if cfg.stream { return stream_pages(cfg, spec, direct)? }
         if cfg.command == "crawl" {
             pages = try { crawl(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }

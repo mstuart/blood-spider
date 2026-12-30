@@ -1,0 +1,53 @@
+namespace spider
+
+priv struct AuditSpider {
+    events: str = ""
+    seen: Vec<str> = []
+}
+
+impl Spider for AuditSpider {
+    fn on_start(mut audit: Self, _seed: str) {
+        audit.events.push("start ")
+    }
+
+    fn on_page(mut audit: Self, mut page: Page) -> PageAction {
+        audit.seen.push(page.url.clone())
+        if page.html.is_empty() { return .Skip }
+        if page.html == "stop" { return .Stop }
+        page.html = page.html.trim()
+        if page.depth == 0 { .Keep } else { .KeepAndStop }
+    }
+
+    fn on_finish(mut audit: Self, _stats: SpiderStats) {
+        audit.events.push("finish")
+    }
+
+    fn on_error(mut audit: Self, error: CrawlError, stats: SpiderStats) {
+        audit.events.push("$error ${stats.visited}")
+    }
+}
+
+test "spider hooks transform, skip and retain the last page" {
+    let audit = AuditSpider {}
+    let output = SpiderOutput {}
+    dispatch_page(mut audit, Page { url: "start", html: " abc " }, mut output)?
+    dispatch_page(mut audit, Page { url: "empty", html: "" }, mut output)?
+    assert !output.stats.stopped && output.stats.visited == 2 && output.stats.kept == 1
+    dispatch_page(mut audit, Page { url: "last", html: " def ", depth: 1 }, mut output)?
+    assert output.stats.stopped && output.stats.visited == 3 && output.stats.kept == 2
+    assert output.pages[0].html == "abc" && output.pages[1].html == "def"
+    assert audit.seen.len() == 3 && audit.seen[1] == "empty"
+}
+
+test "spider hooks can stop without retaining a page" {
+    let audit = AuditSpider {}
+    let output = SpiderOutput {}
+    dispatch_page(mut audit, Page { url: "last", html: "stop" }, mut output)?
+    assert output.stats.stopped && output.stats.visited == 1 && output.pages.is_empty()
+}
+
+test "spider hooks receive an opening error once after start" provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty } {
+    let audit = AuditSpider {}
+    assert (try run_spider("file:///tmp/invalid", CrawlOptions {}, mut audit)) is .Err(.Url)
+    assert audit.events == "start CrawlError.Url 0"
+}

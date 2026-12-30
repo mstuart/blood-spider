@@ -39,3 +39,23 @@ test "response headers omit cookie values and preserve repeated fields" {
     let result = response_headers(r#"{"X-Test":["1","2"],"Set-Cookie":["secret"]}"#)?
     assert result.encode() == r#"{"x-test":["1","2"]}"#
 }
+
+test "multipart validates file metadata before touching the filesystem" {
+    let root = json_input(r#"{"url":"https://example.test","method":"post","multipart":[{"name":"caption","text":"@literal"},{"name":"sample","path":"dir/file.bin"}]}"#)?
+    let plan = plan_object(root)?
+    assert plan.parts.len() == 2 && plan.parts[1].filename == "file.bin"
+    assert plan.parts[1].media == "application/octet-stream"
+    for parts in [r#"[]"#, r#"[{"name":"bad\r\nname","text":"a"}]"#,
+        r#"[{"name":"item","path":"file","filename":"../other"}]"#,
+        r#"[{"name":"item","path":"file","text":"conflict"}]"#,
+        r#"[{"name":"item","path":"file","content_type":"text/plain\nbad"}]"#] {
+        let item = json_input(parts)?
+        assert (try upload_parts(item)) is .Err(_)
+    }
+}
+
+test "multipart delimiters avoid file content" {
+    let item = json_input(r#"[{"name":"item","text":"BloodSpiderBoundary-0-"}]"#)?
+    let parts = upload_parts(item)?
+    assert upload_boundary(parts.view_of())? == "BloodSpiderBoundary-1-"
+}

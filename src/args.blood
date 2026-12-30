@@ -5,6 +5,7 @@ priv const HELP: str = r#"spider 0.1.0 — extract web data and detect selector 
   spider request PLAN.json
   spider run PLAN.json
   spider seeds FILE --from sitemap|feed|csv
+  spider catalog URL
   spider browser PLAN.json
   spider query INPUT --query PLAN.json
   spider shell INPUT
@@ -22,7 +23,7 @@ priv const HELP: str = r#"spider 0.1.0 — extract web data and detect selector 
   spider mcp [--origin URL]
 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
-Fetch prints raw HTML. Crawl without a selector returns pages as JSON or JSONL.
+Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
 Use --output FILE to save the result instead of writing stdout.
 Network options: --cookies FILE --timeout-ms N --retries N --delay-ms N.
@@ -54,6 +55,10 @@ priv fn web_url(s: str) -> bool {
 priv fn read_args(args: [str]) -> Options fails { Usage } {
     if args.len() < 2 || args[1].starts_with("--") || args[1].is_empty() { fail .Command }
     let cmd = args[0]
+    if cmd == "catalog" {
+        if args.len() != 2 || !web_url(args[1]) { fail .Command }
+        return Options { command: cmd.clone(), input: args[1].clone() }
+    }
     if cmd == "seeds" {
         if args.len() != 4 || args[2] != "--from" { fail .Option }
         return Options { command: cmd.clone(), input: args[1].clone(), extra: args[3].clone() }
@@ -130,7 +135,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     }
     if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
     if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
-    if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl { fail .Format }
+    if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl && cfg.format != .Markdown { fail .Format }
     move cfg
 }
 

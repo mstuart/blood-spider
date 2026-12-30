@@ -109,6 +109,8 @@ def streaming():
                     if proc.poll() is None:
                         proc.kill()
             assert site.seen == ["/robots.txt", "/", "/two"], site.seen
+            content = run("crawl", base, "--format", "markdown", "--delay-ms", "0", "--follow", "a[rel=next]").decode()
+            assert "# One" in content and "# Two" in content and content.count("Source <") == 2 and "---" in content
             assert [json.loads(row) for row in run(*args, "--resume").splitlines()] == [first, second]
             assert not run(*args, "--format", "csv", code=2)
             assert not run(*args, "--output", str(Path(tmp) / "file"), code=2)

@@ -1,0 +1,67 @@
+namespace spider
+
+/// Retain or drop the current page and decide whether to request another.
+@derive(Copy, Eq, Show)
+pub enum PageAction { Keep, Skip, Stop, KeepAndStop }
+
+/// Counts refer to pages delivered to the handler, including checkpoint replay.
+@derive(Copy, Eq, Show)
+pub struct SpiderStats {
+    pub visited: u64 = 0
+    pub kept: u64 = 0
+    pub stopped: bool = false
+}
+
+/// Implement on_page on your own state type. A run ends with exactly one of
+/// on_finish (including an early stop) or on_error (before returning the error).
+pub trait Spider {
+    fn on_start(mut _state: Self, _seed: str) {}
+    fn on_page(mut state: Self, mut page: Page) -> PageAction
+    fn on_finish(mut _state: Self, _stats: SpiderStats) {}
+    fn on_error(mut _state: Self, _error: CrawlError, _stats: SpiderStats) {}
+}
+
+priv struct SpiderOutput {
+    pages: Vec<Page> = []
+    stats: SpiderStats = SpiderStats {}
+    bytes: u64 = 0
+}
+
+priv fn dispatch_page<S: Spider + ?Discard>(mut handler: S, move page: Page, mut output: SpiderOutput)
+    fails { CrawlError } {
+    output.stats.visited += 1
+    let action = Spider.on_page(mut handler, mut page)
+    output.stats.stopped = action == .Stop || action == .KeepAndStop
+    if action == .Keep || action == .KeepAndStop {
+        if page.html.len() > PAGE_BYTES || page.url.len() > 8192 { fail .Limit }
+        output.bytes += page.html.len()
+        if output.bytes > HTML_BYTES { fail .Limit }
+        output.stats.kept += 1
+        output.pages.push(move page)
+    }
+}
+
+priv fn drive_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut handler: S, mut output: SpiderOutput)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let stream = open_crawl(url, opts)?
+    while !output.stats.stopped {
+        let .Some(page) = next_page(mut stream)? else { break }
+        dispatch_page(mut handler, move page, mut output)?
+    }
+}
+
+/// Process pages in crawl order with caller-owned state. Page edits affect
+/// returned copies only. Link discovery and checkpointing precede callbacks.
+pub fn run_spider<S: Spider + ?Discard>(url: str, opts: CrawlOptions, mut handler: S) -> Vec<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let output = SpiderOutput {}
+    Spider.on_start(mut handler, url)
+    try { drive_spider(url, opts, mut handler, mut output)? } catch {
+        e => {
+            Spider.on_error(mut handler, e, output.stats)
+            fail e
+        },
+    }
+    Spider.on_finish(mut handler, output.stats)
+    move output.pages
+}

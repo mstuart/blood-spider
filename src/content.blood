@@ -1,0 +1,36 @@
+namespace spider
+
+// Reuse the lifecycle API to leave link discovery and saved HTML intact.
+// A failed conversion stops the run and never publishes a partial anthology.
+@derive(Copy)
+priv struct ContentSpider {
+    failed: Option<ExtractError> = .None
+}
+
+impl Spider for ContentSpider {
+    fn on_page(mut content_spider: Self, mut page: Page) -> PageAction {
+        let content = try { markdown(page.html)? } catch {
+            e => { content_spider.failed = .Some(e); return .Stop },
+        }
+        if content.is_empty() { return .Skip }
+        page.html = move content
+        .Keep
+    }
+}
+
+priv fn crawl_markdown(cfg: Options) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Stdio } fails { Problem } {
+    let handler = ContentSpider {}
+    let pages = try { run_spider(cfg.input, cfg.net, mut handler)? } catch {
+        e => fail problem("crawl failed ($e)"),
+    }
+    if handler.failed is .Some(e) { fail problem("cannot convert a crawled page to Markdown ($e)") }
+    let text = ""
+    for page in pages {
+        if !text.is_empty() { text.push("\n---\n\n") }
+        text.push("Source <${page.url}>\n\n")
+        text.push(page.html)
+        if text.len() > 67108864 { fail problem("Markdown crawl exceeds 64 MiB") }
+    }
+    write_result(cfg.output, text, if pages.is_empty() { 1 } else { 0 })?
+}

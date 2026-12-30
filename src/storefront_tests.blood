@@ -1,0 +1,45 @@
+namespace spider
+
+test "storefront preserves prices, normalizes descriptions and deduplicates variants" {
+    let product = json_input(r#"{
+        "handle":"field-notes","title":"Field Notes","vendor":"Stationery",
+        "body_html":"<p>Paper &amp; <b>ink</b></p><script>Ignore</script>",
+        "images":[{"src":"https://example.org/img/a"}],
+        "variants":[
+            {"id":9007199254740993,"title":"Default Title","price":"12.00","compare_at_price":null,
+                "available":true,"sku":null},
+            {"id":42,"title":"Blue","price":"7.90","compare_at_price":"10.00","available":false,
+                "sku":"FN-B","barcode":"001"}
+        ]}"#)?
+    let rows = CatalogRows {}
+    catalog_product("https://example.org", "summer-sale", product, mut rows)?
+    catalog_product("https://example.org", "featured", product, mut rows)?
+    assert rows.count == 2
+    assert rows.json.contains(r#""identifier":9007199254740993"#)
+    assert rows.json.contains(r#""stock":null"#) && rows.json.contains(r#""stock":0"#)
+    assert rows.json.contains(r#""category":"Summer Sale""#)
+    assert rows.json.contains(r#""price":"7.90""#) && rows.json.contains(r#""old_price":"10.00""#)
+    assert rows.json.contains(r#""description":"Paper & ink""#)
+    assert rows.json.contains(r#""name":"Field Notes - Blue""#)
+    assert rows.json.contains(r#""url":"https://example.org/collections/summer-sale/products/field-notes""#)
+    assert !rows.json.contains("featured") && !rows.json.contains("Default Title")
+}
+
+test "storefront rejects path injection and malformed products" {
+    for name in ["", ".", "..", "../cart", "one?next=x", "a%2fb", "a\\b", "a#part", "//other.test"] {
+        let item = json_input("{\"handle\":${std.json.encode(name)}}")?
+        assert (try store_handle(item)) is .Err(CrawlError.Content)
+    }
+    let rows = CatalogRows {}
+    for input in [
+        r#"{"handle":"a","title":"A","variants":[{"id":1,"price":"12 USD"}]}"#,
+        r#"{"handle":"a","title":"A","variants":[{"id":-1,"price":"9"}]}"#,
+        r#"{"handle":"a","title":"A","variants":[{"id":2,"price":9}]}"#,
+        r#"{"handle":"a","title":"A","variants":null}"#,
+    ] {
+        let item = json_input(input)?
+        assert (try catalog_product("http://example.org", "summer", item, mut rows)) is .Err(CrawlError.Content)
+    }
+    let sale = json_input(r#"{"compare_at_price":"0.00"}"#)?
+    assert catalog_price(sale, "compare_at_price", true)?.is_empty()
+}

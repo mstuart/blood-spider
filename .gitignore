@@ -24,3 +24,4 @@ __pycache__/
 /inventory.html
 /inventory.png
 /products.jsonl
+/bridge/node_modules/

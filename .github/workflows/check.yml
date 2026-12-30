@@ -43,6 +43,8 @@ jobs:
       - run: python3 scripts/query.py ./spider
       - run: python3 scripts/webmcp.py ./spider
       - run: python3 scripts/jobs.py ./spider
+      - run: python3 scripts/storefront.py ./spider
+      - run: python3 benchmarks/verify.py
       - run: ./spider test examples/regression.json
       - name: Test the documented public dependencies
         working-directory: examples/client
@@ -76,12 +78,14 @@ jobs:
       - run: blood pkg fetch
       - run: blood build --frozen -o spider
       - run: npm ci --prefix renderer --ignore-scripts
+      - run: npm ci --prefix bridge --ignore-scripts
       - name: Check inline rendering and offline isolation with the Chromium sandbox enabled
         run: |
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           python3 scripts/render.py ./spider
           python3 scripts/browser.py ./spider
+          node bridge/test.mjs
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -1,0 +1,196 @@
+namespace spider
+
+// Public Shopify-compatible collection and product endpoints. Keep a single
+// origin and policy for the entire run, including any redirected requests.
+priv struct Storefront {
+    origin: str
+    policy: Policy
+    requests: u64 = 0
+    bytes: u64 = 0
+}
+
+priv struct CatalogRows {
+    ids: Set<u64> = Set.new()
+    json: str = "["
+    count: u64 = 0
+}
+
+@derive(std.Json)
+priv struct CatalogItem {
+    priv name: str
+    priv price: str
+    priv category: str
+    priv brand: str
+    priv identifier: u64
+    priv sku: str
+    priv stock: Option<u64>
+    priv image_url: str
+    priv url: str
+    priv description: str
+    priv old_price: str
+    priv barcode: str
+}
+
+priv fn catalog_page(mut store: Storefront, path: str, number: u64, mut previous: str) -> std.json.Value
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let opts = CrawlOptions {}
+    let delay = std.num.max<u64>(store.policy.delay_ms, opts.delay_ms)
+    let url = start_url("${store.origin}$path?page=$number&limit=250")?
+    let hops = 0u64
+    loop {
+        if !allowed(store.policy, store.origin, url) { fail .Robots }
+        if store.requests >= 256 { fail .Limit }
+        store.requests += 1
+        let replies = request_wave([url.clone()], opts, delay, false)?
+        let reply = replies[0]
+        store.bytes += reply.body.len()
+        if store.bytes > 33554432 { fail .Limit }
+        if redirect_status(reply.status) {
+            url = redirect_to(url, reply.location, store.origin, hops)?
+            hops += 1
+            continue
+        }
+        if reply.status != 200 { fail .Status(reply.status) }
+        let text = std.bytes.to_str(reply.body.view_of()) ?? fail CrawlError.Content
+        // A server ignoring page numbers must not trigger a request loop.
+        if text == previous { fail .Content }
+        previous = text.clone()
+        return json_input(text) ?? fail CrawlError.Content
+    }
+}
+
+priv fn store_string(v: std.json.Value, key: str) -> str fails { CrawlError } {
+    let .Some(val) = v.get_view(key) else { return "" }
+    if val is .Null { return "" }
+    val.as_str() ?? fail CrawlError.Content
+}
+
+// Handles supplied by a store can occupy exactly one path segment.
+priv fn store_handle(v: std.json.Value) -> str fails { CrawlError } {
+    let handle = store_string(v, "handle")?
+    if handle.is_empty() || handle.len() > 255 { fail .Content }
+    let bytes: [u8] = handle
+    for c in bytes {
+        if !std.text.is_ascii_alnum(c) && c != '-' && c != '_' { fail .Content }
+    }
+    move handle
+}
+
+priv fn category_name(handle: str) -> str {
+    let words: Vec<str> = []
+    for word in handle.split("-") {
+        if word.is_empty() { continue }
+        let name = std.text.ascii_upper_str(word[0..1].clone())
+        name.push(std.text.ascii_lower_str(word[1..word.len()].clone()))
+        words.push(move name)
+    }
+    std.text.join(words, " ")
+}
+
+priv fn product_image(product: std.json.Value) -> str fails { CrawlError } {
+    let .Some(images) = product.get_view("images") else { return "" }
+    let .List { items } = images else { fail .Content }
+    if items.len() == 0 { return "" }
+    store_string(items.get(0), "src")?
+}
+
+priv fn catalog_price(v: std.json.Value, key: str, optional: bool) -> str fails { CrawlError } {
+    let price = store_string(v, key)?
+    if optional && price.is_empty() { return "" }
+    if price.len() > 64 || price.starts_with("-") || !decimal(price, false) { fail .Content }
+    if optional {
+        let nonzero = for i in 0..price.len() {
+            if price.byte(i) >= '1' && price.byte(i) <= '9' { break true }
+        } else { false }
+        if !nonzero { return "" }
+    }
+    move price
+}
+
+priv fn catalog_product(origin: str, collection: str, product: std.json.Value, mut rows: CatalogRows)
+    fails { CrawlError } {
+    let handle = store_handle(product)?
+    let title = store_string(product, "title")?
+    if title.trim().is_empty() { fail .Content }
+    let brand = store_string(product, "vendor")?
+    let image = product_image(product)?
+    let body = store_string(product, "body_html")?
+    let description = if body.is_empty() { "" } else {
+        let doc = parse_page(body) ?? fail CrawlError.Content
+        clean_spaces(doc.clean_text(doc.root()))
+    }
+    let .Some(variants) = product.get_view("variants") else { fail .Content }
+    let .List { items } = variants else { fail .Content }
+    for i in 0..items.len() {
+        let variant = items.get(i)
+        let .Some(id) = variant.get_view("id") else { fail .Content }
+        let identifier = id.as_u64() ?? fail CrawlError.Content
+        if identifier == 0 { fail .Content }
+        if !rows.ids.insert(identifier) { continue }
+        if rows.count >= 10000 { fail .Limit }
+        let detail = store_string(variant, "title")?
+        let name = if detail.is_empty() || detail == "Default Title" { title.clone() } else { "$title - $detail" }
+        let available = query_flag(variant, "available", false) ?? fail CrawlError.Content
+        let entry = CatalogItem {
+            name, price: catalog_price(variant, "price", false)?, category: category_name(collection),
+            brand: brand.clone(), identifier, sku: store_string(variant, "sku")?,
+            stock: if available { .None } else { .Some(0) },
+            image_url: image.clone(), url: "$origin/collections/$collection/products/$handle",
+            description: description.clone(), old_price: catalog_price(variant, "compare_at_price", true)?,
+            barcode: store_string(variant, "barcode")?,
+        }
+        if rows.count > 0 { rows.json.push(",") }
+        rows.json.push(std.json.encode(entry))
+        if rows.json.len() > 33554430 { fail .Limit }
+        rows.count += 1
+    }
+}
+
+priv fn catalog_collection(mut store: Storefront, handle: str, mut rows: CatalogRows)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let page = 1u64
+    let previous = ""
+    let path = "/collections/$handle/products.json"
+    loop {
+        let response = catalog_page(mut store, path, page, mut previous)?
+        let .Some(products) = response.get_view("products") else { fail .Content }
+        let .List { items } = products else { fail .Content }
+        if items.len() == 0 { break }
+        if items.len() > 250 { fail .Content }
+        for i in 0..items.len() {
+            catalog_product(store.origin, handle, items.get(i), mut rows)?
+        }
+        page += 1
+    }
+}
+
+/// Read a public Shopify-style catalog. Return one JSON array of distinct
+/// variants after all collection and product pages have succeeded.
+pub fn catalog(url: str) -> str needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let target = start_url(url)?
+    let origin = (std.url.parse(target) ?? fail CrawlError.Url).origin()
+    let policy = site_policy(origin, CrawlOptions {})?
+    let store = Storefront { origin, policy }
+    let seen = Set.new<str>()
+    let rows = CatalogRows {}
+    let page = 1u64
+    let previous = ""
+    loop {
+        let response = catalog_page(mut store, "/collections.json", page, mut previous)?
+        let .Some(collections) = response.get_view("collections") else { fail .Content }
+        let .List { items } = collections else { fail .Content }
+        if items.len() == 0 { break }
+        if items.len() > 250 { fail .Content }
+        for i in 0..items.len() {
+            let collection = items.get(i)
+            let .Some(size) = collection.get_view("products_count") else { fail .Content }
+            let count = size.as_u64() ?? fail CrawlError.Content
+            if count == 0 { continue }
+            let handle = store_handle(collection)?
+            if seen.insert(handle.clone()) { catalog_collection(mut store, handle, mut rows)? }
+        }
+        page += 1
+    }
+    rows.json.push("]\n")
+    move rows.json
+}

@@ -1,0 +1,90 @@
+namespace spider
+
+priv struct UploadPart {
+    priv name: str
+    priv path: str = ""
+    priv filename: str = ""
+    priv media: str = ""
+    priv content: Vec<u8> = []
+}
+
+// A small ASCII subset keeps Content-Disposition unambiguous across parsers.
+priv fn upload_token(value: str) -> bool {
+    if value.is_empty() || value.len() > 128 || value == "." || value == ".." { return false }
+    let bytes: [u8] = value
+    for b in bytes {
+        if !std.text.is_ascii_alnum(b) && b != '.' && b != '-' && b != '_' && b != '+' { return false }
+    }
+    true
+}
+
+priv fn upload_parts(value: std.json.Value) -> Vec<UploadPart> fails { InputError } {
+    let .List { items } = value else { fail .Type }
+    if items.len() == 0 || items.len() > 16 { fail .Limit }
+    let parts: Vec<UploadPart> = []
+    for i in 0..items.len() {
+        let item = items.get(i)
+        let name = read_string(item, "name", "")?
+        if !upload_token(name) { fail .Schema }
+        if item.get_view("text") is .Some(text) {
+            only_members(item, ["name", "text"])?
+            let content = text.as_str() ?? fail InputError.Type
+            let bytes: [u8] = content
+            parts.push(UploadPart { name, content: bytes.to_vec() })
+        } else {
+            only_members(item, ["name", "path", "filename", "content_type"])?
+            let path = read_string(item, "path", "")?
+            if path.is_empty() || path.len() > 4096 || path == "-" || path.contains("\0") { fail .Schema }
+            let base = std.path.file_name(path) ?? fail InputError.Schema
+            let filename = read_string(item, "filename", base)?
+            let media = read_string(item, "content_type", "application/octet-stream")?
+            let mime = std.text.split_once(media, "/") ?? fail InputError.Schema
+            if !upload_token(filename) || !upload_token(mime.before) || !upload_token(mime.after) { fail .Schema }
+            parts.push(UploadPart { name, path, filename, media })
+        }
+    }
+    move parts
+}
+
+// Check delimiters against the bytes actually being sent, including binary files.
+priv fn upload_boundary(parts: [UploadPart]) -> str fails { CrawlError } {
+    for attempt in 0..16 {
+        let boundary = "BloodSpiderBoundary-$attempt-"
+        let collision = for part in parts {
+            let content = part.content.view_of()
+            if std.bytes.find(content, 0, content.len(), boundary) < content.len() { break true }
+        } else { false }
+        if !collision { return boundary }
+    }
+    fail .Options
+}
+
+// Read each file once, before making any requests. Redirects cannot change
+// the local paths or the bytes that were originally approved for upload.
+priv fn prepare_upload(mut transfer: Transfer, mut parts: Vec<UploadPart>)
+    needs { std.sys.Fs } fails { CrawlError } {
+    let remaining = 1048576u64
+    for i in 0..parts.len() {
+        if !parts[i].path.is_empty() {
+            let data = std.sys.Fs.read_regular_bounded_nofollow(parts[i].path, remaining) ?? fail CrawlError.Options
+            parts[i].content = data.into_vec()
+        }
+        if parts[i].content.len() > remaining { fail .Limit }
+        remaining -= parts[i].content.len()
+    }
+    let boundary = upload_boundary(parts.view_of())?
+    let body = std.bytes.Bytes.new()
+    for part in parts {
+        body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${part.name}\"")
+        if !part.path.is_empty() {
+            body.push_str("; filename=\"${part.filename}\"\r\nContent-Type: ${part.media}")
+        }
+        body.push_str("\r\n\r\n")
+        body.push_bytes(part.content.view_of())
+        body.push_str("\r\n")
+    }
+    body.push_str("--$boundary--\r\n")
+    if body.len() > 1048576 { fail .Limit }
+    transfer.content_type = "multipart/form-data; boundary=$boundary"
+    transfer.upload = body.into_vec()
+}

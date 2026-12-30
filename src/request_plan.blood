@@ -7,6 +7,7 @@ priv struct Transfer {
     priv headers: Vec<str> = []
     priv content_type: str = ""
     priv body: str = ""
+    priv upload: Vec<u8> = []
     priv max_bytes: u64 = PAGE_BYTES
 }
 
@@ -14,6 +15,7 @@ priv struct RequestPlan {
     priv url: str
     priv transfer: Transfer
     priv opts: CrawlOptions
+    priv parts: Vec<UploadPart> = []
     priv follow_redirects: bool
     priv max_redirects: u64
 }
@@ -105,9 +107,14 @@ priv fn request_transfer(root: std.json.Value) -> Transfer fails { InputError } 
 }
 
 priv fn plan_object(root: std.json.Value) -> RequestPlan fails { InputError } {
-    only_members(root, ["url", "params", "method", "headers", "json", "form", "text", "cookies",
+    only_members(root, ["url", "params", "method", "headers", "json", "form", "text", "multipart", "cookies",
         "max_bytes", "timeout_ms", "delay_ms", "retries", "follow_redirects", "max_redirects"])?
     let transfer = request_transfer(root)?
+    let parts: Vec<UploadPart> = []
+    if root.get_view("multipart") is .Some(list) {
+        if safe_method(transfer.method) || !transfer.content_type.is_empty() { fail .Schema }
+        parts = upload_parts(list)?
+    }
     let opts = CrawlOptions {
         timeout_ms: request_number(root, "timeout_ms", 15000)?,
         delay_ms: request_number(root, "delay_ms", 250)?,
@@ -130,5 +137,5 @@ priv fn plan_object(root: std.json.Value) -> RequestPlan fails { InputError } {
             url = start_url(url) ?? fail InputError.Schema
         }
     }
-    RequestPlan { url, transfer, opts, follow_redirects, max_redirects }
+    RequestPlan { url, transfer, opts, parts, follow_redirects, max_redirects }
 }

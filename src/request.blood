@@ -28,11 +28,19 @@ priv fn send_transfer(url: str, opts: CrawlOptions, transfer: Transfer) -> std.s
     if !transfer.content_type.is_empty() {
         config_value(mut config, "header", "Content-Type: ${transfer.content_type}")
     }
-    if !safe_method(transfer.method) {
+    if !transfer.upload.is_empty() {
+        // curl consumes the rest of stdin as bytes when it reads this last
+        // directive. No user-controlled path is interpreted by curl.
+        config_value(mut config, "data-binary", "@-")
+    } else if !safe_method(transfer.method) {
         config_value(mut config, "data-raw", transfer.body)
     }
     let child = std.sys.spawn_stdin(cmd) ?? fail CrawlError.Transport
     if (try child.write_all(config)) is .Err(_) {
+        child.abort()
+        fail .Transport
+    }
+    if !transfer.upload.is_empty() && (try child.write_all(transfer.upload.view_of())) is .Err(_) {
         child.abort()
         fail .Transport
     }
@@ -90,6 +98,7 @@ priv fn run_request(plan: RequestPlan) -> RequestResult
             transfer.method = "GET"
             transfer.content_type = ""
             transfer.body = ""
+            transfer.upload = []
         }
     }
 }
@@ -110,6 +119,10 @@ pub fn request_from_file(path: str) -> str
                 fail .Cookies
             }
         }
+    }
+    if !plan.parts.is_empty() {
+        prepare_upload(mut plan.transfer, mut plan.parts)?
+        plan.parts = []
     }
     let result = std.json.encode(run_request(plan)?)
     result.push("\n")

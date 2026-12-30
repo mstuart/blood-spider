@@ -4,7 +4,7 @@ Package {
     caps: [.Stdio]
     test_caps: [.Env, .Clock, .Fs, .Process]
     test_deps: [
-        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "e542a72506efc2e8f593c47c25bfb2882991f4c8" }, caps: [.Env, .Stdio, .Clock, .Fs, .Process] }
+        Dep { name: "spider", source: .Git { url: "https://github.com/mstuart/blood-spider.git", rev: "e380679c27edf0e3f86439e8c9adac647f1c483d" }, caps: [.Env, .Stdio, .Clock, .Fs, .Process] }
     ]
     grants: [
         Grant { via: ["spider", "mcp.stdio"], source: .Blood, caps: [.Stdio] }

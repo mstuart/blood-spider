@@ -30,3 +30,12 @@ test "reuse a document and select a link twice" {
     assert labels.len() == 1 && labels[0] == "Pen"
     assert urls.len() == 1 && urls[0] == "/p"
 }
+
+test "recover a unique marker using version two" {
+    let schema = r#"{"fields":[{"name":"price","css":".price","type":"number"}]}"#
+    let saved = spider.record("<b class=price data-testid=due>29</b>", schema)?
+    assert saved.version == 2
+    let rows = spider.recover("<em data-testid=due>31</em>", spider.parse_contract(schema)?, saved.expected.view_of(), 75)?
+    assert rows[0].fields[0].value == "31"
+    assert rows[0].fields[0].status == "recovered"
+}

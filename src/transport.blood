@@ -9,6 +9,7 @@ priv struct Reply {
     priv location: str = ""
     priv retry_after: str = ""
     priv body: Vec<u8> = []
+    priv header_json: str = ""
 }
 
 priv fn private_file(path: str, limit: u64) -> bool needs { std.sys.Fs } {
@@ -28,12 +29,14 @@ priv fn timeout_arg(ms: u64) -> str {
 // curl 8.4+ enforces --max-filesize on unknown-length transfers too.
 // No shell, implicit config, URL globbing, automatic redirection or automatic
 // decompression. Each request gets a child deadline as well as curl's clock.
-priv fn get_command(url: str, opts: CrawlOptions, max: u64, jar: str) -> std.sys.Command {
+priv fn curl_command(opts: CrawlOptions, max: u64, jar: str, headers: bool) -> std.sys.Command {
     let command = std.sys.command("curl")
+    let report = "%{stderr}%{response_code}\\n%{size_download}\\n%header{content-type}\\n%header{location}\\n%header{retry-after}\\n%header{content-encoding}\\n"
+    if headers { report.push("%{header_json}") }
     for arg in ["--disable", "--silent", "--globoff", "--proto", "=http,https",
         "--disallow-username-in-url", "--user-agent", "BloodSpider/0.1.0",
         "--max-time", timeout_arg(opts.timeout_ms), "--max-filesize", "$max",
-        "--write-out", "%{stderr}%{response_code}\\n%{size_download}\\n%header{content-type}\\n%header{location}\\n%header{retry-after}\\n%header{content-encoding}\\n"] {
+        "--write-out", report] {
         std.sys.arg(mut command, arg)
     }
     if !jar.is_empty() {
@@ -44,8 +47,6 @@ priv fn get_command(url: str, opts: CrawlOptions, max: u64, jar: str) -> std.sys
         std.sys.arg(mut command, "--cookie-jar")
         std.sys.arg(mut command, "-")
     }
-    std.sys.arg(mut command, "--url")
-    std.sys.arg(mut command, url)
     std.sys.timeout(mut command, (opts.timeout_ms + 1000) * 1000000)
     command
 }
@@ -55,8 +56,16 @@ priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
     if output.timed_out || output.status is .Code { code: 28 } { fail .Timeout }
     if output.truncated || output.status is .Code { code: 63 } { fail .Limit }
     if !(output.status is .Code { code: 0 }) { fail .Transport }
-    let meta = std.text.from_utf8_lossy(output.stderr.view_of()).split("\n")
-    if meta.len() != 7 || !meta[6].is_empty() { fail .Transport }
+    let report = std.text.from_utf8_lossy(output.stderr.view_of())
+    let bytes_meta: [u8] = report
+    let offset = 0u64
+    for _ in 0..6 {
+        let end = std.bytes.find_byte(bytes_meta, offset, report.len(), '\n')
+        if end == report.len() { fail .Transport }
+        offset = end + 1
+    }
+    let meta = report[0..offset].clone().split("\n")
+    let header_json = report[offset..report.len()].clone()
     let status = std.text.parse_u64(meta[0]) ?? fail CrawlError.Transport
     let size = std.text.parse_u64(meta[1]) ?? fail CrawlError.Transport
     let bytes = output.stdout.view_of()
@@ -73,7 +82,7 @@ priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
     } else if size != bytes.len() { fail .Transport }
     if !meta[5].is_empty() && !meta[5].eq_ignore_ascii_case("identity") { fail .Content }
     Reply { status, content_type: meta[2].clone(), location: meta[3].clone(),
-        retry_after: meta[4].clone(), body: bytes[..size].to_vec() }
+        retry_after: meta[4].clone(), header_json, body: bytes[..size].to_vec() }
 }
 
 priv fn retryable(status: u64) -> bool {
@@ -116,8 +125,19 @@ priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
 // and apply the longest server backoff to the entire origin.
 priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) -> Vec<Reply>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    perform_wave(urls, opts, delay, robots, .None)?
+}
+
+priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, transfer: Option<Transfer>)
+    -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
     let jar = if robots { "" } else { opts.cookies.clone() }
     let max = if robots { 524288u64 } else { PAGE_BYTES }
+    let retries = opts.retries
+    if transfer is .Some(request) {
+        if robots || urls.len() != 1 { fail .Options }
+        max = request.max_bytes
+        if !safe_method(request.method) { retries = 0 }
+    }
     let answers: Vec<Reply> = []
     let pending: Vec<u64> = []
     for i in 0..urls.len() {
@@ -128,13 +148,21 @@ priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) 
     let wait = if robots { 0u64 } else { delay }
     let backoff = 500u64
     while !pending.is_empty() {
-        let commands: Vec<std.sys.Command> = []
-        for index in pending {
-            commands.push(get_command(urls[index], opts, max, jar))
-        }
         sleep_ms(wait)
         if !jar.is_empty() && !private_file(jar, JAR_BYTES) { fail .Cookies }
-        let outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
+        let outputs: Vec<std.sys.BytesOutput> = []
+        if transfer is .Some(request) {
+            outputs.push(send_transfer(urls[0], opts, request)?)
+        } else {
+            let commands: Vec<std.sys.Command> = []
+            for index in pending {
+                let cmd = curl_command(opts, max, jar, false)
+                std.sys.arg(mut cmd, "--url")
+                std.sys.arg(mut cmd, urls[index])
+                commands.push(move cmd)
+            }
+            outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
+        }
         if outputs.len() != pending.len() { fail .Transport }
         let retry: Vec<u64> = []
         wait = std.num.max<u64>(backoff, delay)
@@ -142,12 +170,12 @@ priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) 
             let index = pending[i]
             let output = outputs[i]
             let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
-            if ephemeral && attempt < opts.retries {
+            if ephemeral && attempt < retries {
                 retry.push(index)
                 continue
             }
             let reply = unpack(output, max, jar)?
-            if retryable(reply.status) && attempt < opts.retries {
+            if retryable(reply.status) && attempt < retries {
                 let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
                 wait = std.num.max<u64>(wait, hint)
                 retry.push(index)

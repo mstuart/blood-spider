@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Catalog</title>
+    <link>https://example.org/</link>
+    <description>Latest catalog entries</description>
+    <item><title>A</title><link>https://example.org/catalog/a</link></item>
+    <item><title>B</title><link>https://example.org/catalog/b</link></item>
+  </channel>
+</rss>

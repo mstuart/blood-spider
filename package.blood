@@ -7,6 +7,7 @@ Package {
     caps: [.Env, .Stdio, .Clock, .Fs, .Process]
     deps: [
         Dep { name: "bsoup", source: .Git { url: "https://github.com/dallas-ng/bsoup.git", tag: "v0.3.3", path: "pkg/bsoup" }, caps: [] }
+        Dep { name: "regex", source: .Blood, caps: [] }
         Dep { name: "mcp", source: .Blood, caps: [] }
         Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
     ]

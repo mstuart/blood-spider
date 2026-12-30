@@ -38,6 +38,11 @@ jobs:
       - run: python3 scripts/offline.py ./spider
       - run: python3 scripts/interactive.py ./spider
       - run: python3 scripts/network.py ./spider
+      - run: python3 scripts/workflows.py ./spider
+      - run: python3 scripts/request.py ./spider
+      - run: python3 scripts/query.py ./spider
+      - run: python3 scripts/webmcp.py ./spider
+      - run: python3 scripts/jobs.py ./spider
       - run: ./spider test examples/regression.json
       - name: Test the documented public dependencies
         working-directory: examples/client
@@ -76,6 +81,7 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           python3 scripts/render.py ./spider
+          python3 scripts/browser.py ./spider
   docs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

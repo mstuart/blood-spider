@@ -1,0 +1,60 @@
+namespace spider
+
+priv fn query_flag(v: std.json.Value, key: str, fallback: bool) -> bool fails { InputError } {
+    let .Some(item) = v.get_view(key) else { return fallback }
+    item.as_bool() ?? fail InputError.Type
+}
+
+priv fn read_step(v: std.json.Value) -> QueryStep fails { InputError } {
+    if v.get_view("text") is .Some(_) || v.get_view("regex") is .Some(_) {
+        let pattern = v.get_view("regex") is .Some(_)
+        let key = if pattern { "regex" } else { "text" }
+        only_members(v, [key.clone(), "partial", "ignore_case", "clean", "attr"])?
+        let opts = Search { pattern: read_string(v, key, "")?, attr: read_string(v, "attr", "")?,
+            partial: query_flag(v, "partial", false)?, ignore_case: query_flag(v, "ignore_case", false)?,
+            clean: query_flag(v, "clean", true)? }
+        return if pattern { .Regex(move opts) } else { .Text(move opts) }
+    }
+    let .Object { keys, values } = v else { fail .Type }
+    if keys.len() != 1 { fail .Schema }
+    let key = keys.get(0)
+    if key == "at" || key == "similar" {
+        let i = std.json.decode<u64>(values.get(0).encode()) ?? fail InputError.Type
+        return if key == "at" { .At(i) } else { .Similar(i) }
+    }
+    let arg = read_string(v, key, "")?
+    match key {
+        "css" => .Css(move arg),
+        "xpath" => .XPath(move arg),
+        "axis" => .Axis(move arg),
+        "filter" => .Filter(move arg),
+        "closest" => .Closest(move arg),
+        _ => fail InputError.Unknown,
+    }
+}
+
+priv fn parse_plan(query: str) -> (Vec<QueryStep>, Projection, str) fails { InputError } {
+    let v = json_input(query)?
+    only_members(v, ["steps", "remove", "get", "attr", "base", "unique", "matches"])?
+    let .Some(list) = v.get_view("steps") else { fail .Schema }
+    let .List { items } = list else { fail .Type }
+    if items.len() > 32 { fail .Limit }
+    let steps: Vec<QueryStep> = []
+    for i in 0..items.len() { steps.push(read_step(items.get(i))?) }
+    let output = Projection { get: read_string(v, "get", "")?, attr: read_string(v, "attr", "")?,
+        base: read_string(v, "base", "")?, matches: read_string(v, "matches", "")?,
+        unique: query_flag(v, "unique", false)? }
+    (move steps, move output, read_string(v, "remove", "")?)
+}
+
+/// Evaluate a strict JSON plan locally. The result is a count and a string array.
+pub fn query_json(html: str, query: str) -> str fails { ExtractError } {
+    if query.len() > 131072 { fail .Limit }
+    let (steps, output, remove) = try { parse_plan(query)? } catch {
+        InputError.Limit => fail ExtractError.Limit,
+        _ => fail ExtractError.Contract,
+    }
+    let doc = if remove.is_empty() { Document.parse(html)? } else { Document.without(html, remove)? }
+    let values = doc.query(steps.view_of(), output)?
+    "{\"count\":${values.len()},\"values\":${std.json.encode(values)}}"
+}

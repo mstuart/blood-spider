@@ -1,0 +1,4 @@
+title,url
+"Catalog, A",https://example.org/catalog/a
+"Catalog, B",https://example.org/catalog/b
+"Catalog, A (duplicate)",https://EXAMPLE.org:443/catalog/a#details

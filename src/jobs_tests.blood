@@ -1,0 +1,33 @@
+namespace spider
+
+test "job priorities are stable and each seed keeps its crawl options" {
+    let plan = parse_jobs(r#"{
+        "schema":{"fields":[{"name":"value","css":"h1"}]},
+        "sessions":[{"name":"reader","origin":"https://shop.test","cookies":"reader.jar"}],
+        "seeds":[
+            {"url":"https://other.test","retries":0},
+            {"url":"https://shop.test:443/","priority":9,"session":"reader","auto_throttle":true},
+            {"url":"https://other.test/b","priority":9,"schema":{"fields":[{"name":"b","css":"b"}]}}
+        ]}"#)?
+    let order = job_order(plan.seeds.view_of())
+    assert order[0] == 1 && order[1] == 2 && order[2] == 0
+    assert plan.seeds[0].opts.retries == 0 && plan.seeds[0].opts.cookies.is_empty()
+    assert plan.seeds[1].opts.auto_throttle && plan.seeds[1].opts.cookies == "reader.jar"
+    assert plan.seeds[2].schema.fields[0].name == "b"
+}
+
+test "job preflight rejects unsafe scopes and malformed settings" {
+    for extra in [r#""session":"reader""#, r#""session":"unknown""#, r#""follow":"[""#,
+        r#""priority":-1"#, r#""jobs":0"#, r#""keep":{"field":"bad","equals":"yes"}"#,
+        r#""auto_throttle":"yes""#, r#""depth":1,"depth":2"#, r#""retry":2"#] {
+        let input = r#"{"schema":{"fields":[{"name":"value","css":"h1"}]},
+            "sessions":[{"name":"reader","origin":"https://shop.test","cookies":"reader.jar"}],
+            "seeds":[{"url":"https://shop.test:8443/","#
+        input.push(extra)
+        input.push("}]}")
+        assert (try parse_jobs(input)) is .Err(_)
+    }
+    assert (try parse_jobs(r#"{"seeds":[]}"#)) is .Err(.Limit)
+    assert (try parse_jobs(r#"{"deduplicate":true,"seeds":[
+        {"url":"https://shop.test/","schema":{"fields":[{"name":"value","css":"b"}]}}]}"#)) is .Err(.Schema)
+}

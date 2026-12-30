@@ -1,0 +1,134 @@
+namespace spider
+
+// Only validated values reach the curl config writer. Operations and option
+// names are fixed by the program, never read from the plan.
+priv struct Transfer {
+    priv method: str = "GET"
+    priv headers: Vec<str> = []
+    priv content_type: str = ""
+    priv body: str = ""
+    priv max_bytes: u64 = PAGE_BYTES
+}
+
+priv struct RequestPlan {
+    priv url: str
+    priv transfer: Transfer
+    priv opts: CrawlOptions
+    priv follow_redirects: bool
+    priv max_redirects: u64
+}
+
+priv fn request_number(root: std.json.Value, name: str, fallback: u64) -> u64 fails { InputError } {
+    let .Some(item) = root.get_view(name) else { return fallback }
+    item.as_u64() ?? fail InputError.Type
+}
+
+priv fn safe_method(method: str) -> bool {
+    method == "GET" || method == "HEAD"
+}
+
+priv fn request_fields(obj: std.json.Value) -> str fails { InputError } {
+    let .Object { keys, values } = obj else { fail .Type }
+    let result = ""
+    for i in 0..keys.len() {
+        let value = values.get(i).as_str_view() ?? fail InputError.Type
+        if i > 0 { result.push("&") }
+        std.url.encode_form(mut result, keys.get(i))
+        result.push("=")
+        std.url.encode_form(mut result, value)
+    }
+    result
+}
+
+priv fn request_header_name(name: str) -> bool {
+    if name.is_empty() || name.len() > 128 { return false }
+    let bytes: [u8] = name
+    for b in bytes {
+        if !std.text.is_ascii_alnum(b) && b != '-' { return false }
+    }
+    if name.starts_with("proxy-") || name.starts_with("sec-") || name.starts_with("x-forwarded-") { return false }
+    match name {
+        "host" | "content-length" | "transfer-encoding" | "connection" | "te" | "trailer" |
+        "upgrade" | "keep-alive" | "expect" | "range" | "accept-encoding" | "content-encoding" |
+        "cookie" | "cookie2" | "user-agent" | "forwarded" | "x-real-ip" | "x-http-method" |
+        "x-http-method-override" | "x-method-override" | "x-original-url" | "x-rewrite-url" => false,
+        _ => true,
+    }
+}
+
+priv fn request_headers(mut transfer: Transfer, obj: std.json.Value) fails { InputError } {
+    let .Object { keys, values } = obj else { fail .Type }
+    let seen = Set.new<str>()
+    let size = 0u64
+    for i in 0..keys.len() {
+        let name = std.text.ascii_lower_str(keys.get(i))
+        let value = values.get(i).as_str_view() ?? fail InputError.Type
+        size += name.len() + value.len()
+        if !request_header_name(name) || !seen.insert(name.clone()) ||
+            value.trim().is_empty() || size > 32768 { fail .Schema }
+        let bytes: [u8] = value
+        for b in bytes {
+            if b < 32 || b == 127 { fail .Schema }
+        }
+        if name == "content-type" { transfer.content_type = value.to_owned() }
+        else { transfer.headers.push("$name: $value") }
+    }
+}
+
+priv fn request_transfer(root: std.json.Value) -> Transfer fails { InputError } {
+    let method = std.text.ascii_upper_str(read_string(root, "method", "GET")?)
+    if !safe_method(method) && method != "POST" && method != "PUT" &&
+        method != "PATCH" && method != "DELETE" { fail .Schema }
+    let max_bytes = request_number(root, "max_bytes", PAGE_BYTES)?
+    if max_bytes < 1 || max_bytes > PAGE_BYTES { fail .Limit }
+    let transfer = Transfer { method, max_bytes }
+    let has_body = false
+    for key in ["json", "form", "text"] {
+        let .Some(value) = root.get_view(key) else { continue }
+        if has_body || safe_method(transfer.method) { fail .Schema }
+        has_body = true
+        if key == "json" {
+            transfer.content_type = "application/json"
+            transfer.body = value.encode()
+        } else if key == "form" {
+            transfer.content_type = "application/x-www-form-urlencoded"
+            transfer.body = request_fields(value)?
+        } else {
+            transfer.content_type = "text/plain;charset=utf-8"
+            transfer.body = value.as_str() ?? fail InputError.Type
+            if transfer.body.contains("\u{0}") { fail .Schema }
+        }
+    }
+    if transfer.body.len() > 1048576 { fail .Limit }
+    if root.get_view("headers") is .Some(obj) { request_headers(mut transfer, obj)? }
+    move transfer
+}
+
+priv fn plan_object(root: std.json.Value) -> RequestPlan fails { InputError } {
+    only_members(root, ["url", "params", "method", "headers", "json", "form", "text", "cookies",
+        "max_bytes", "timeout_ms", "delay_ms", "retries", "follow_redirects", "max_redirects"])?
+    let transfer = request_transfer(root)?
+    let opts = CrawlOptions {
+        timeout_ms: request_number(root, "timeout_ms", 15000)?,
+        delay_ms: request_number(root, "delay_ms", 250)?,
+        retries: request_number(root, "retries", 2)?,
+        cookies: read_string(root, "cookies", "")?,
+    }
+    let max_redirects = request_number(root, "max_redirects", 5)?
+    if !options_valid(opts) || opts.cookies.contains("\u{0}") || max_redirects > 5 { fail .Limit }
+    let follow_redirects = safe_method(transfer.method)
+    if root.get_view("follow_redirects") is .Some(value) {
+        follow_redirects = value.as_bool() ?? fail InputError.Type
+    }
+    let url = start_url(read_string(root, "url", "")?) ?? fail InputError.Schema
+    if root.get_view("params") is .Some(value) {
+        let pairs = request_fields(value)?
+        if !pairs.is_empty() {
+            if !url.contains("?") { url.push("?") }
+            else if !url.ends_with("?") && !url.ends_with("&") { url.push("&") }
+            url.push(pairs)
+            url = start_url(url) ?? fail InputError.Schema
+        }
+    }
+    RequestPlan { url, transfer, opts, follow_redirects, max_redirects }
+}

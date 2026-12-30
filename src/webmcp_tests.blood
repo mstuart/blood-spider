@@ -1,0 +1,25 @@
+namespace spider
+
+test "MCP origin selection never widens a supplied path or query" {
+    assert web_origin("https://EXAMPLE.test:443/")? == "https://example.test"
+    for invalid in ["https://example.test/path", "https://example.test/../", "https://example.test?x",
+        "https://example.test/#", "http://name@example.test", "file:///tmp/a", "https:///example.test"] {
+        assert (try web_origin(invalid)) is .Err(.Url)
+    }
+}
+
+test "MCP checks every URL against the canonical origin" {
+    let site = "https://example.test"
+    let batch = web_query(site, "spider_fetch_batch", r#"{"urls":["https://example.test/p","https://EXAMPLE.test:443/q#frag"],"css":"p"}"#)?
+    assert batch.urls.len() == 2 && batch.urls[1] == "https://example.test/q"
+    assert batch.selector is .Some(_)
+    for args in [
+        r#"{"urls":["https://example.test/p","https://example.test.evil/q"]}"#,
+        r#"{"urls":["https://example.test:444/p"]}"#,
+        r#"{"urls":["http://example.test/p"]}"#,
+        r#"{"urls":["https://example.test/p"],"cookies":"session"}"#,
+        r#"{"urls":[]}"#,
+    ] {
+        assert (try web_query(site, "spider_fetch_batch", args)) is .Err(_)
+    }
+}

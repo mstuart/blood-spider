@@ -1,0 +1,117 @@
+namespace spider
+
+// curl config has its own escaping rules. Keep each argument on one line
+// and use data-raw so a leading @ always represents a literal byte.
+priv fn config_value(mut config: str, option: str, value: str) {
+    let escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+    config.push("$option = \"$escaped\"\n")
+}
+
+priv fn send_transfer(url: str, opts: CrawlOptions, transfer: Transfer) -> std.sys.BytesOutput
+    needs { std.sys.Process } fails { CrawlError } {
+    let cmd = curl_command(opts, transfer.max_bytes, opts.cookies, true)
+    if transfer.method == "HEAD" {
+        // --head normally prints the response headers on stdout. Keep the
+        // cookie jar separate and use only the write-out header JSON.
+        std.sys.arg(mut cmd, "--head")
+        std.sys.arg(mut cmd, "--output")
+        std.sys.arg(mut cmd, if std.os.windows() { "NUL" } else { "/dev/null" })
+    } else {
+        std.sys.arg(mut cmd, "--request")
+        std.sys.arg(mut cmd, transfer.method)
+    }
+    std.sys.arg(mut cmd, "--config")
+    std.sys.arg(mut cmd, "-")
+    let config = ""
+    config_value(mut config, "url", url)
+    for header in transfer.headers { config_value(mut config, "header", header) }
+    if !transfer.content_type.is_empty() {
+        config_value(mut config, "header", "Content-Type: ${transfer.content_type}")
+    }
+    if !safe_method(transfer.method) {
+        config_value(mut config, "data-raw", transfer.body)
+    }
+    let child = std.sys.spawn_stdin(cmd) ?? fail CrawlError.Transport
+    if (try child.write_all(config)) is .Err(_) {
+        child.abort()
+        fail .Transport
+    }
+    let output = child.close() ?? fail CrawlError.Transport
+    let stdout: [u8] = output.stdout
+    let stderr: [u8] = output.stderr
+    std.sys.BytesOutput { status: output.status, stdout: stdout.to_vec(), stderr: stderr.to_vec(),
+        timed_out: output.timed_out }
+}
+
+priv fn response_headers(text: str) -> std.json.Value fails { CrawlError } {
+    let obj = std.json.decode_value_bytes(text, 4) ?? fail CrawlError.Transport
+    let .Object { keys, values } = obj else { fail .Transport }
+    let public_headers = std.json.object()
+    for i in 0..keys.len() {
+        let name = std.text.ascii_lower_str(keys.get(i))
+        if name == "set-cookie" || name == "set-cookie2" { continue }
+        public_headers.push(name, values.get(i).clone())
+    }
+    public_headers.finish()
+}
+
+@derive(std.Json)
+priv struct RequestResult {
+    priv url: str
+    priv method: str
+    priv status: u64
+    priv headers: std.json.Value
+    priv text: str
+    priv redirects: u64
+}
+
+priv fn run_request(plan: RequestPlan) -> RequestResult
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let url = plan.url.clone()
+    let origin = (std.url.parse(url) ?? fail CrawlError.Url).origin()
+    let policy = site_policy(origin, plan.opts)?
+    let delay = std.num.max<u64>(plan.opts.delay_ms, policy.delay_ms)
+    let transfer = plan.transfer.clone()
+    let redirects = 0u64
+    loop {
+        if !allowed(policy, origin, url) { fail .Robots }
+        let replies = perform_wave([url.clone()], plan.opts, delay, false, .Some(transfer.clone()))?
+        let reply = replies[0]
+        if !plan.follow_redirects || !redirect_status(reply.status) {
+            let headers = response_headers(reply.header_json)?
+            let text = std.bytes.to_str(reply.body.view_of()) ?? fail CrawlError.Content
+            return RequestResult { url, method: transfer.method.clone(), status: reply.status, headers, text, redirects }
+        }
+        if redirects >= plan.max_redirects { fail .Redirect }
+        url = redirect_to(url, reply.location, origin, redirects)?
+        redirects += 1
+        if (reply.status == 303 && transfer.method != "HEAD") ||
+            ((reply.status == 301 || reply.status == 302) && transfer.method == "POST") {
+            transfer.method = "GET"
+            transfer.content_type = ""
+            transfer.body = ""
+        }
+    }
+}
+
+/// Execute one trusted local request plan and return the final response as JSON.
+pub fn request_from_file(path: str) -> str
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let raw = std.sys.Fs.read_regular_bounded(path, 1048576) ?? fail CrawlError.Options
+    let text = std.bytes.to_str(raw.view_of()) ?? fail CrawlError.Options
+    let root = json_input(text) ?? fail CrawlError.Options
+    let plan = plan_object(root) ?? fail CrawlError.Options
+    let jar = plan.opts.cookies
+    if !jar.is_empty() {
+        if !private_file(jar, JAR_BYTES) { fail .Cookies }
+        if std.sys.Fs.exists(jar) ?? fail CrawlError.Cookies {
+            let previous = std.sys.Fs.read_regular_bounded_nofollow(jar, JAR_BYTES) ?? fail CrawlError.Cookies
+            if !previous.is_empty() && !std.bytes.starts_with(previous.view_of(), "# Netscape HTTP Cookie File") {
+                fail .Cookies
+            }
+        }
+    }
+    let result = std.json.encode(run_request(plan)?)
+    result.push("\n")
+    result
+}

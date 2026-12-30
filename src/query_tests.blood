@@ -1,0 +1,69 @@
+namespace spider
+
+priv const QUERY_HTML: str = "<main><ul><li class='item'><a href='/a'>Blue &amp; Red</a></li><li class='item'><a href='/b'>Green</a></li></ul><p>End</p></main>"
+
+test "query parsed document reuse, pseudo-elements and navigation" {
+    let doc = Document.parse(QUERY_HTML)?
+    let urls = doc.css("a::attr(href)")?
+    assert urls.len() == 2 && urls[0] == "/a" && urls[1] == "/b"
+    let items = doc.xpath("//li[last()]/a/text()")?
+    assert items.len() == 1 && items[0] == "Green"
+    let result = doc.query([.Text(Search { pattern: "red", partial: true, ignore_case: true }),
+        .Closest("li"), .Axis("next"), .Css("a::text")], Projection {})?
+    assert result.len() == 1 && result[0] == "Green"
+}
+
+test "query strict JSON and structured values" {
+    assert query_json(QUERY_HTML, r#"{"steps":[{"css":"ul"},{"css":"a::attr(href)"}]}"#)? ==
+        r#"{"count":2,"values":["/a","/b"]}"#
+    assert query_json(QUERY_HTML, r#"{"steps":[{"text":"Green"},{"similar":20}]}"#)? ==
+        r#"{"count":1,"values":["Blue & Red"]}"#
+    assert query_json(QUERY_HTML, r#"{"steps":[{"regex":"^/B$","attr":"href","ignore_case":true}]}"#)? ==
+        r#"{"count":1,"values":["Green"]}"#
+    assert query_json(QUERY_HTML, r#"{"steps":[{"css":"li"},{"at":1},{"axis":"previous"}],"get":"inner_html"}"#)? ==
+        r#"{"count":1,"values":["<a href=\"/a\">Blue &amp; Red</a>"]}"#
+    assert query_json(QUERY_HTML, r#"{"steps":[{"css":"ul"}],"get":"links","base":"https://example.org/"}"#)? ==
+        r#"{"count":2,"values":["https://example.org/a","https://example.org/b"]}"#
+}
+
+test "query rejects malformed plans and invalid selectors after empty scopes" {
+    for bad in [r#"{}"#, r#"{"steps":[{"css":"a","axis":"parent"}]}"#, r#"{"steps":[{"css":"a::attr()"}]}"#,
+        r#"{"steps":[{"css":"none"},{"axis":"invalid"}]}"#, r#"{"steps":[{"css":"none"},{"regex":"["}]}"#,
+        r#"{"steps":[{"at":-1}]}"#, r#"{"steps":[{"similar":101}]}"#, r#"{"steps":[],"steps":[]}"#,
+        r#"{"steps":[{"css":"a::text"}],"get":"html"}"#, r#"{"steps":[],"get":"attr"}"#] {
+        assert (try query_json(QUERY_HTML, bad)) is .Err(_)
+    }
+}
+
+test "query cleaned text, regex matches, distinct values and generated selectors" {
+    let doc = Document.parse("<main><p>Blue  12\n 34</p><p>Red 34</p></main>")?
+    let digits = doc.query([.Css("p")], Projection { get: "clean", matches: "[0-9]+", unique: true })?
+    assert digits.len() == 2 && digits[0] == "12" && digits[1] == "34"
+    let css = doc.query([.Text(Search { pattern: "Blue 12 34" })], Projection { get: "css" })?
+    assert css.len() == 1 && doc.css(css[0])?.len() == 1
+    let paths = doc.query([.Css("p")], Projection { get: "xpath" })?
+    assert paths.len() == 2 && doc.xpath(paths[1])?[0] == "Red 34"
+}
+
+test "XPath contains, starts-with, text and final position work within fields" {
+    let f = Field { name: "x", xpath: "//a[starts-with(@href,'/')][contains(text(),'Red')]/@href" }
+    let values = select_values(QUERY_HTML, f)?
+    assert values.len() == 1 && values[0] == "/a"
+    let got = select_values(QUERY_HTML, Field { name: "x", css: "li:last-child a::attr(href)" })?
+    assert got.len() == 1 && got[0] == "/b"
+    let xs = select_values(QUERY_HTML, Field { name: "x", xpath: "//a[text()='Green']" })?
+    assert xs.len() == 1 && xs[0] == "Green"
+}
+
+test "query subtree removal, nested scopes and duplicate links" {
+    let html = "<main><aside><span>Ad</span></aside><a href='/one'>A</a><a href='/one'>B</a></main>"
+    let doc = Document.without(html, "aside,span")?
+    assert doc.css("main")?[0] == "A B"
+    let plan = r#"{"steps":[{"css":"main,a"}],"get":"links","remove":"aside","unique":true}"#
+    assert query_json(html, plan)? == r#"{"count":1,"values":["/one"]}"#
+    assert query_json(html, r#"{"steps":[{"css":"a"}],"get":"links"}"#)? ==
+        r#"{"count":2,"values":["/one","/one"]}"#
+    let rows = extract("<a></a><a href='/one'>A</a>",
+        Contract { fields: [Field { name: "link", css: "a::attr(href)" }] }, [])?
+    assert rows[0].fields[0].value == "/one"
+}

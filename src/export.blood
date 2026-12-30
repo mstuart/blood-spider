@@ -1,7 +1,7 @@
 namespace spider
 
 @derive(Copy, Eq, Show)
-pub enum Format { Json, Jsonl, Csv, Markdown }
+pub enum Format { Json, Jsonl, Csv, Markdown, Xml }
 
 priv fn typed_text(field: Field, finding: Finding) -> str {
     if finding.status != "ok" { return "null" }
@@ -61,7 +61,20 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
         if !accepted(row.fields[i]) { ok = false }
     }
     if !ok { w.issues += 1 }
-    if w.format == .Json || w.format == .Jsonl {
+    if w.format == .Xml {
+        if w.count == 0 { w.text.push("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rows>\n") }
+        w.text.push("  <row source=\"${xml_escape(source)?}\" key=\"${xml_escape(row.key)?}\" ok=\"$ok\">")
+        for field in row.fields {
+            let name = xml_escape(field.name)?
+            let status = xml_escape(field.status)?
+            if field.status == "ok" {
+                w.text.push("<field name=\"$name\" status=\"$status\">${xml_escape(field.value)?}</field>")
+            } else {
+                w.text.push("<field name=\"$name\" status=\"$status\"/>")
+            }
+        }
+        w.text.push("</row>\n")
+    } else if w.format == .Json || w.format == .Jsonl {
         if w.format == .Json { w.text.push(if w.count == 0 { "[" } else { "," }) }
         w.text.push("{\"source\":${std.json.encode(source)},\"key\":${std.json.encode(row.key)},\"ok\":$ok,\"data\":{")
         for j in 0..row.fields.len() {
@@ -95,6 +108,7 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
 }
 
 priv fn finish_table(mut w: Writer) {
+    if w.format == .Xml { w.text.push(if w.count == 0 { "<rows/>\n" } else { "</rows>\n" }) }
     if w.format == .Json { w.text.push(if w.count == 0 { "[]\n" } else { "]\n" }) }
 }
 
@@ -105,4 +119,15 @@ pub fn export_rows(source: str, rows: [Row], schema: Contract, format: Format) -
     for row in rows { append_row(mut writer, source, row, schema)? }
     finish_table(mut writer)
     move writer.text
+}
+
+priv fn xml_escape(value: str) -> str fails { InputError } {
+    for i in 0..value.len() {
+        let b = value.byte(i)
+        if b < 32 && b != 9 && b != 10 && b != 13 { fail .Type }
+    }
+    if value.contains("￾") || value.contains("￿") { fail .Type }
+    value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\"", "&quot;").replace("'", "&apos;").replace("\r", "&#13;")
+        .replace("\n", "&#10;").replace("\t", "&#9;")
 }

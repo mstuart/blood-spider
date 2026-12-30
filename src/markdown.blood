@@ -1,0 +1,155 @@
+namespace spider
+
+// Escape literal source text before adding any Markdown delimiters.
+priv fn md_literal(text: str) -> str {
+    let s = text.replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("*", "\\*").replace("_", "\\_").replace("[", "\\[").replace("]", "\\]")
+        .replace("`", "\\`").replace("~", "\\~").replace("|", "\\|")
+    if s.starts_with("#") || s.starts_with("- ") || s.starts_with("+ ") || s.starts_with("!") {
+        return "\\$s"
+    }
+    move s
+}
+
+// Keep ordinary relative paths, queries and fragments. Only HTTP(S) and
+// mailto are accepted as explicit schemes. Never pass through raw HTML.
+priv fn md_link(raw: str) -> str {
+    let value = raw.trim()
+    if !acceptable_url(value) || value.starts_with("//") || value.contains("<") || value.contains(">") { return "" }
+    let scheme = false
+    for i in 0..value.len() {
+        let c = value.byte(i)
+        if c == '/' || c == '?' || c == '#' { break }
+        if c == ':' { scheme = true; break }
+        if c == '&' { return "" }
+    }
+    if scheme {
+        let lower = std.text.ascii_lower_str(value)
+        if !lower.starts_with("mailto:") && (try start_url(value)) is .Err(_) { return "" }
+    }
+    value.replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("&", "&amp;")
+}
+
+priv fn md_code(text: str, block: bool) -> str {
+    let ticks = if block { 3u64 } else { 1u64 }
+    let run = 0u64
+    for i in 0..text.len() {
+        if text.byte(i) == 96 {
+            run += 1
+            if run >= ticks { ticks = run + 1 }
+        } else { run = 0 }
+    }
+    let fence = ""
+    for _ in 0..ticks { fence.push("`") }
+    if block {
+        let ending = if text.ends_with("\n") { "" } else { "\n" }
+        return "$fence\n$text$ending$fence"
+    }
+    if text.is_empty() { return "" }
+    let pad = if text.starts_with("`") || text.ends_with("`") { " " } else { "" }
+    "$fence$pad$text$pad$fence"
+}
+
+priv fn md_marker(tag: str) -> str {
+    match tag {
+        "h1" => "# ",
+        "h2" => "## ",
+        "h3" => "### ",
+        "h4" => "#### ",
+        "h5" => "##### ",
+        "h6" => "###### ",
+        "strong" | "b" => "**",
+        "em" | "i" => "*",
+        "s" | "del" | "strike" => "~~",
+        _ => "",
+    }
+}
+
+priv fn md_block(tag: str) -> bool {
+    match tag {
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "section" | "article" | "div" |
+        "header" | "footer" | "aside" | "main" | "nav" | "blockquote" | "ul" | "ol" | "pre" |
+        "figure" | "figcaption" | "hr" | "table" | "tr" | "dl" | "dt" | "dd" => true,
+        _ => false,
+    }
+}
+
+priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -> str fails { ExtractError } {
+    if depth > 96 { fail .Limit }
+    let out = ""
+    let gap = ""
+    let ordered = page.name(node) == "ol"
+    let ordinal = 1u64
+    if ordered && page.attr(node, "start") is .Some(start) {
+        ordinal = std.num.parse_u64(start) ?? 1
+        if ordinal > 999999999 { ordinal = 1 }
+    }
+    for child in page.children(node) {
+        if page.kind(child) is .Text | .CData {
+            let raw = page.data(child)
+            if raw.is_empty() { continue }
+            let value = clean_spaces(raw)
+            if !out.is_empty() && gap.is_empty() && (value.is_empty() || std.text.is_ascii_space(raw.byte(0))) {
+                gap = " "
+            }
+            if value.is_empty() { continue }
+            out.push(gap)
+            out.push(md_literal(value))
+            gap = if std.text.is_ascii_space(raw.byte(raw.len()-1)) { " " } else { "" }
+            continue
+        }
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "head" || tag == "script" || tag == "style" || tag == "template" || tag == "noscript" ||
+            page.has_attr(child, "hidden") { continue }
+        if tag == "br" { if !out.is_empty() { gap = "  \n" }; continue }
+        let item = ""
+        if tag == "hr" { item = "---" }
+        else if tag == "pre" || tag == "code" { item = md_code(page.text(child), tag == "pre") }
+        else if tag == "img" {
+            if page.attr(child, "alt") is .Some(alt) { item = md_literal(clean_spaces(alt)) }
+        } else {
+            item = md_join(page, child, depth+1, mut work)?
+            if item.is_empty() { continue }
+            let mark = md_marker(tag)
+            if !mark.is_empty() {
+                if mark.ends_with(" ") { item = "$mark$item" }
+                else { item = "$mark$item$mark" }
+            } else if tag == "blockquote" {
+                item = "> ${item.replace("\n", "\n> ")}"
+            } else if tag == "a" && page.attr(child, "href") is .Some(raw) {
+                let href = md_link(raw)
+                if !href.is_empty() { item = "[$item]($href)" }
+            } else if tag == "li" {
+                let prefix = if ordered { "$ordinal. " } else { "- " }
+                ordinal += 1
+                let indent = "\n"
+                for _ in 0..prefix.len() { indent.push(" ") }
+                item = "$prefix${item.replace("\n", indent)}"
+            }
+        }
+        if item.is_empty() { continue }
+        let block = md_block(tag)
+        if !out.is_empty() {
+            if tag == "li" || tag == "tr" || ((tag == "ul" || tag == "ol") && page.name(node) == "li") {
+                gap = "\n"
+            } else if block { gap = "\n\n" }
+        }
+        out.push(gap)
+        out.push(item)
+        if out.len() > 4194304 { fail .Limit }
+        gap = if block { "\n\n" } else if tag == "td" || tag == "th" { " | " } else { "" }
+    }
+    work += out.len()
+    if out.len() > 4194304 || work > 33554432 { fail .Limit }
+    move out
+}
+
+/// Convert an HTML document or fragment into readable Markdown without fetching resources.
+pub fn markdown(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    let work = 0u64
+    let out = md_join(page, page.root(), 0, mut work)?
+    if !out.is_empty() { out.push("\n") }
+    move out
+}

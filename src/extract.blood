@@ -6,6 +6,7 @@ pub enum ExtractError { Html, Selector, XPath, Contract, Limit, Key, Rows, Value
 priv struct CompiledField {
     css: Option<bsoup.Selector> = .None
     path: PathQuery = PathQuery {}
+    project_attr: bool = false
     witness: Option<bsoup.Selector> = .None
     attr: str = ""
 }
@@ -29,6 +30,37 @@ priv fn compile_css(css: str) -> bsoup.Selector fails { ExtractError } {
     try { bsoup.Selector.compile(css)? } catch { _ => fail ExtractError.Selector }
 }
 
+// A projection belongs to the entire selector and can only occur at its end.
+priv struct CssProjection {
+    selector: str
+    attr: str = ""
+    text: bool = false
+}
+
+priv fn css_projection(raw: str) -> CssProjection fails { ExtractError } {
+    if raw.len() > 512 { fail .Limit }
+    let css = raw.trim()
+    let result = CssProjection { selector: css.clone() }
+    if css.ends_with("::text") {
+        result.selector = css[0..css.len()-6].trim()
+        result.text = true
+    } else if css.ends_with(")") && css.contains("::attr(") {
+        // Walk back over the final name so quoted attribute values containing
+        // the same sequence remain part of the CSS expression.
+        let start = css.len() - 1
+        while start > 0 && css.byte(start-1) != '(' { start -= 1 }
+        if start >= 7 && css.byte(start-7) == ':' && css[start-7..start] == "::attr(" {
+            let name = css[start..css.len()-1].trim()
+            if name.len() > 128 { fail .Limit }
+            if name.is_empty() || name_end(name, 0) != name.len() { fail .Selector }
+            result.attr = std.text.ascii_lower_str(name)
+            result.selector = css[0..start-7].trim()
+        }
+    }
+    if result.selector.is_empty() && (result.text || !result.attr.is_empty()) { result.selector = ":scope" }
+    move result
+}
+
 priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
     if field.css.is_empty() == field.xpath.is_empty() { fail .Contract }
     if field.attr.len() > 128 || field.xpath.len() > 512 { fail .Limit }
@@ -43,8 +75,15 @@ priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
             if !col.attr.is_empty() { fail .Contract }
             col.attr = col.path.attr.clone()
         }
-    } else if field.css != ":scope" {
-        col.css = .Some(compile_css(field.css)?)
+    } else {
+        let css = css_projection(field.css)?
+        if css.text || !css.attr.is_empty() {
+            if !col.attr.is_empty() { fail .Contract }
+            col.attr = css.attr.clone()
+            col.project_attr = !css.attr.is_empty()
+        }
+        if field.witness.trim() == css.selector && !field.witness.is_empty() { fail .Contract }
+        if css.selector != ":scope" { col.css = .Some(compile_css(css.selector)?) }
     }
     if !field.witness.is_empty() {
         if field.witness.trim() == field.css.trim() { fail .Contract }
@@ -81,10 +120,9 @@ pub fn validate_contract(contract: Contract) fails { ExtractError } {
 }
 
 priv fn targets(page: bsoup.Soup, scope: bsoup.Node, col: CompiledField) -> Vec<bsoup.Node> {
-    if col.css is .Some(css) { return css.select(page, scope) }
-    let matches = evaluate_xpath(col.path, page, scope)
-    // In //a/@href a link without an href contributes no attribute node.
-    if col.path.attr.is_empty() { return move matches }
+    let matches = if col.css is .Some(css) { css.select(page, scope) } else { evaluate_xpath(col.path, page, scope) }
+    // Attribute projections omit nodes that lack the requested attribute.
+    if col.path.attr.is_empty() && !col.project_attr { return move matches }
     [n for n in matches if page.has_attr(n, col.attr)]
 }
 

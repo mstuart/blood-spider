@@ -1,0 +1,44 @@
+namespace spider
+
+priv fn shell_eval(doc: Document, html: str, line: str) -> str fails { ExtractError } {
+    if line.starts_with("{") { return query_json(html, line)? }
+    if line == "help" {
+        return r#"{"commands":["css SELECTOR","xpath PATH","{query plan}","quit"]}"#
+    }
+    let pair = std.text.split_once(line, " ") ?? fail ExtractError.Contract
+    let values = match pair.before {
+        "css" => doc.css(pair.after.trim())?,
+        "xpath" => doc.xpath(pair.after.trim())?,
+        _ => fail ExtractError.Contract,
+    }
+    "{\"count\":${values.len()},\"values\":${std.json.encode(values)}}"
+}
+
+// Each complete command produces exactly one JSON line. Keep reading after
+// an invalid selector so a user can adjust a query on the same document.
+priv fn query_shell(html: str) -> u8 needs { std.sys.Stdio } fails { Problem } {
+    let doc = Document.parse(html) ?? fail problem("cannot parse HTML")
+    let line = std.bytes.Bytes.new()
+    loop {
+        let chunk = std.bytes.Bytes.new()
+        let n = std.sys.Stdio.read_in_max(mut chunk, 4096) ?? fail problem("could not read query")
+        if n == 0 && line.len() == 0 { return 0 }
+        if n == 0 { chunk.push_byte(10) }
+        for b in chunk.view_of() {
+            if b != 10 {
+                if line.len() >= 131072 { fail problem("shell command exceeds 128 KiB") }
+                line.push_byte(b)
+                continue
+            }
+            let cmd = line.to_str() ?? fail problem("expected a UTF-8 command")
+            line.clear()
+            let clean = cmd.trim()
+            if clean == "quit" || clean == "exit" { return 0 }
+            if clean.is_empty() { continue }
+            let result = try { shell_eval(doc, html, clean)? } catch {
+                e => "{\"error\":\"$e\"}",
+            }
+            std.sys.Stdio.write_out_no_sigpipe("$result\n") ?? fail problem("cannot write to stdout")
+        }
+    }
+}

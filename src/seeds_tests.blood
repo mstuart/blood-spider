@@ -1,0 +1,52 @@
+namespace spider
+
+test "sitemap seeds follow direct loc elements and retain first canonical URLs" {
+    let source = r#"<s:urlset xmlns:s="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:i="urn:image">
+        <s:url><s:loc> https://SITE.test:443/a/../b#tag </s:loc><i:loc>ignored</i:loc></s:url>
+        <s:url><s:loc>https://site.test/b</s:loc></s:url>
+        <s:url><s:loc>https://site.test/?a=b&amp;c=d</s:loc></s:url>
+    </s:urlset>"#
+    let urls = seed_urls(source, "sitemap")?
+    assert urls.len() == 2 && urls[0] == "https://site.test/b" && urls[1] == "https://site.test/?a=b&c=d"
+    let index = "<sitemapindex><sitemap><loc>https://site.test/one.xml</loc></sitemap></sitemapindex>"
+    assert seed_urls(index, "sitemap")?[0] == "https://site.test/one.xml"
+    assert seed_urls("<urlset/>", "sitemap")?.is_empty()
+}
+
+test "feed seeds read RSS item links and alternate Atom links" {
+    let rss = r#"<rss version="2.0"><channel><link>ignored</link>
+        <item><link><![CDATA[https://site.test/one?a=b&c=d]]></link></item><item><title>No link</title></item>
+    </channel></rss>"#
+    let urls = seed_urls(rss, "feed")?
+    assert urls.len() == 1 && urls[0] == "https://site.test/one?a=b&c=d"
+    let rdf = r##"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/">
+        <item><link>https://site.test/item</link></item></rdf:RDF>"##
+    assert seed_urls(rdf, "feed")?[0] == "https://site.test/item"
+    let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom"><link href="ignored"/>
+        <entry><link rel="self" href="ignored"/><link rel="alternate" href="https://site.test/a"/></entry>
+        <entry><link href="https://site.test/b"/></entry></feed>"#
+    let links = seed_urls(atom, "feed")?
+    assert links.len() == 2 && links[0] == "https://site.test/a" && links[1] == "https://site.test/b"
+}
+
+test "CSV handles BOM, quoted commas, escaped quotes, multiline fields and LF or CRLF" {
+    let input = "\u{feff}Name,\"URL\",Other\r\n\"one\n\"\"two\"\"\",\"https://site.test/a,b\",\r\nX,http://site.test,Y"
+    let urls = seed_urls(input, "csv")?
+    assert urls.len() == 2 && urls[0] == "https://site.test/a,b" && urls[1] == "http://site.test/"
+    assert seed_urls("url\n", "csv")?.is_empty()
+}
+
+test "seed importer rejects malformed rows, XML declarations with DTDs and bad URLs" {
+    for source in ["", "name\nA", "url,URL\nA,B", "url\n\"unterminated", "url\n\"a\"b", "url\na\"b",
+        "url\nhttps://site.test/a,b", "url,x\nhttps://site.test/a", "url\nfile:///x",
+        "URL\nhttps://site.test/\nhttps://user@site.test/x"] {
+        assert (try seed_urls(source, "csv")) is .Err(_)
+    }
+    for source in ["<urlset>", "<rss/>", "<!DOCTYPE urlset SYSTEM 'file:///foo'><urlset/>",
+        "<urlset><url/></urlset>", "<urlset><url><loc>https://x.test/<b>path</b></loc></url></urlset>"] {
+        assert (try seed_urls(source, "sitemap")) is .Err(ExtractError.Contract)
+    }
+    assert (try seed_urls("<feed><entry><link href='relative'/></entry></feed>", "feed")) is .Err(ExtractError.Value)
+    let many = "https://site.test/\n".repeat(1001)
+    assert (try seed_urls("url\n$many", "csv")) is .Err(ExtractError.Limit)
+}

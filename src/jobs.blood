@@ -1,0 +1,192 @@
+namespace spider
+
+priv struct JobSession {
+    name: str
+    origin: str
+    cookies: str
+}
+
+priv struct JobSeed {
+    url: str
+    priority: u64
+    opts: CrawlOptions
+    schema: Contract
+    field: str = ""
+    equals: str = ""
+}
+
+priv struct JobPlan {
+    sessions: Vec<JobSession> = []
+    seeds: Vec<JobSeed> = []
+    deduplicate: bool
+}
+
+@derive(std.Json, Copy)
+priv struct JobStats {
+    priv seeds: u64 = 0
+    priv pages: u64 = 0
+    priv emitted: u64 = 0
+    priv rejected: u64 = 0
+    priv filtered: u64 = 0
+    priv duplicates: u64 = 0
+}
+
+priv fn job_sessions(root: std.json.Value) -> Vec<JobSession> fails { InputError } {
+    let sessions: Vec<JobSession> = []
+    let .Some(list) = root.get_view("sessions") else { return move sessions }
+    let .List { items } = list else { fail .Type }
+    if items.len() > 32 { fail .Limit }
+    let seen = Set.new<str>()
+    for i in 0..items.len() {
+        let v = items.get(i)
+        only_members(v, ["name", "origin", "cookies"])?
+        let name = read_string(v, "name", "")?
+        let origin = read_string(v, "origin", "")?
+        let cookies = read_string(v, "cookies", "")?
+        let url = start_url(origin) ?? fail InputError.Schema
+        let base = (std.url.parse(url) ?? fail InputError.Schema).origin()
+        if name.trim().is_empty() || name.len() > 64 || !seen.insert(name.clone()) ||
+            (origin != base && origin != "$base/") || cookies.is_empty() || cookies.len() > 4096 ||
+            cookies.contains("\u{0}") || !options_valid(CrawlOptions { cookies: cookies.clone() }) { fail .Schema }
+        sessions.push(JobSession { name, origin: base, cookies })
+    }
+    move sessions
+}
+
+priv fn job_seed(v: std.json.Value, defaults: Option<Contract>, sessions: [JobSession]) -> JobSeed fails { InputError } {
+    only_members(v, ["url", "priority", "session", "schema", "keep", "depth", "limit", "jobs",
+        "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow"])?
+    let url = start_url(read_string(v, "url", "")?) ?? fail InputError.Schema
+    let opts = CrawlOptions {
+        depth: request_number(v, "depth", 2)?, limit: request_number(v, "limit", 50)?,
+        jobs: request_number(v, "jobs", 2)?, delay_ms: request_number(v, "delay_ms", 250)?,
+        timeout_ms: request_number(v, "timeout_ms", 15000)?, retries: request_number(v, "retries", 2)?,
+        auto_throttle: query_flag(v, "auto_throttle", false)?, follow: read_string(v, "follow", "")?,
+    }
+    if v.get_view("session") is .Some(_) {
+        let name = read_string(v, "session", "")?
+        let origin = (std.url.parse(url) ?? fail InputError.Schema).origin()
+        for session in sessions {
+            if session.name == name && session.origin == origin { opts.cookies = session.cookies.clone() }
+        }
+        if opts.cookies.is_empty() { fail .Schema }
+    }
+    if !options_valid(opts) { fail .Limit }
+    if !opts.follow.is_empty() { let _ = compile_css(opts.follow) ?? fail InputError.Schema }
+    let schema = if v.get_view("schema") is .Some(spec) { schema_object(spec)? }
+        else { defaults.clone() ?? fail InputError.Schema }
+    let seed = JobSeed { url, opts, schema, priority: request_number(v, "priority", 0)? }
+    if v.get_view("keep") is .Some(rule) {
+        only_members(rule, ["field", "equals"])?
+        seed.field = read_string(rule, "field", "")?
+        let .Some(value) = rule.get_view("equals") else { fail .Schema }
+        seed.equals = value.as_str() ?? fail InputError.Type
+        let known = for field in seed.schema.fields {
+            if field.name == seed.field { break true }
+        } else { false }
+        if !known { fail .Schema }
+    }
+    move seed
+}
+
+priv fn parse_jobs(text: str) -> JobPlan fails { InputError } {
+    let root = json_input(text)?
+    only_members(root, ["sessions", "schema", "seeds", "deduplicate"])?
+    let plan = JobPlan { sessions: job_sessions(root)?, deduplicate: query_flag(root, "deduplicate", false)? }
+    let defaults: Option<Contract> = .None
+    if root.get_view("schema") is .Some(spec) { defaults = .Some(schema_object(spec)?) }
+    let .Some(list) = root.get_view("seeds") else { fail .Schema }
+    let .List { items } = list else { fail .Type }
+    if items.len() == 0 || items.len() > 32 { fail .Limit }
+    for i in 0..items.len() {
+        let seed = job_seed(items.get(i), defaults, plan.sessions.view_of())?
+        if plan.deduplicate && (seed.schema.key.is_empty() ||
+            (i > 0 && seed.schema.key != plan.seeds[0].schema.key)) { fail .Schema }
+        plan.seeds.push(move seed)
+    }
+    move plan
+}
+
+// File checks run before the first robots request, even for low priority seeds.
+priv fn check_job_files(path: str, sessions: [JobSession]) needs { std.sys.Fs } fails { Problem } {
+    if sessions.is_empty() { return }
+    let paths = Set.new<str>()
+    let _ = paths.insert(std.sys.Fs.resolve(path) ?? fail problem("cannot resolve job plan"))
+    for session in sessions {
+        let jar = session.cookies
+        let full = std.sys.Fs.resolve(jar) ?? fail problem("cannot resolve session file")
+        if !paths.insert(move full) || !private_file(jar, JAR_BYTES) { fail problem("use distinct private session files") }
+        if std.sys.Fs.exists(jar) ?? fail problem("cannot inspect session file") {
+            let data = std.sys.Fs.read_regular_bounded_nofollow(jar, JAR_BYTES) ?? fail problem("cannot read session file")
+            if !data.is_empty() && !std.bytes.starts_with(data.view_of(), "# Netscape HTTP Cookie File") {
+                fail problem("expected a Netscape cookie jar")
+            }
+        }
+    }
+}
+
+priv fn job_order(seeds: [JobSeed]) -> Vec<u64> {
+    let order: Vec<u64> = []
+    for i in 0..seeds.len() {
+        order.push(i)
+        let j = i
+        while j > 0 && seeds[order[j - 1]].priority < seeds[i].priority {
+            order[j] = order[j - 1]
+            j -= 1
+        }
+        order[j] = i
+    }
+    move order
+}
+
+priv fn keep_row(row: Row, seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut stats: JobStats) -> bool {
+    let keep = seed.field.is_empty()
+    for field in row.fields {
+        if !accepted(field) { stats.rejected += 1; return false }
+        if field.name == seed.field && field.status == "ok" && field.value == seed.equals { keep = true }
+    }
+    if !keep { stats.filtered += 1; return false }
+    if deduplicate && !seen.insert(row.key.clone()) { stats.duplicates += 1; return false }
+    true
+}
+
+priv fn run_seed(seed: JobSeed, deduplicate: bool, mut seen: std.Set<str>, mut stats: JobStats)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let stream = try { open_crawl(seed.url, seed.opts)? } catch { e => fail problem("crawl failed ($e)") }
+    loop {
+        let item = try { next_page(mut stream)? } catch { e => fail problem("crawl failed ($e)") }
+        let .Some(page) = item else { break }
+        stats.pages += 1
+        let rows = try { extract(page.html, seed.schema, [])? } catch {
+            ExtractError.Rows => continue,
+            ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+            e => fail problem("cannot extract fields ($e)"),
+        }
+        let writer = Writer { format: .Jsonl }
+        for row in rows {
+            if !keep_row(row, seed, deduplicate, mut seen, mut stats) { continue }
+            if stats.emitted + writer.count >= 100000 { fail problem("job exceeds 100000 records") }
+            append_row(mut writer, page.url, row, seed.schema) ?? fail problem("result too large")
+        }
+        if writer.count > 0 {
+            std.sys.Stdio.write_out_no_sigpipe(writer.text) ?? fail problem("cannot write to stdout")
+            stats.emitted += writer.count
+        }
+    }
+    stats.seeds += 1
+}
+
+priv fn run_jobs(path: str) -> u8 needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let text = read_file(path, 131072)?
+    let plan = try { parse_jobs(text)? } catch { e => fail problem("invalid job plan ($e)") }
+    check_job_files(path, plan.sessions.view_of())?
+    let stats = JobStats {}
+    let seen = Set.new<str>()
+    for i in job_order(plan.seeds.view_of()) {
+        try { run_seed(plan.seeds[i], plan.deduplicate, mut seen, mut stats)? } catch {
+            e => { std.sys.Stdio.eprintln(std.json.encode(stats)); fail e },
+        }
+    }
+    std.sys.Stdio.eprintln(std.json.encode(stats))
+    if stats.rejected > 0 || stats.emitted == 0 { 1 } else { 0 }
+}

@@ -17,3 +17,10 @@ __pycache__/
 /baseline.json
 /queue.json
 *.cookies
+/benchmarks/node_modules/
+
+/benchmarks/.venv/
+/benchmarks/local-*.json
+/inventory.html
+/inventory.png
+/products.jsonl

@@ -4,7 +4,8 @@ namespace spider
 // rather than substituting user-provided names or literals into CSS.
 priv struct AttributeTest {
     name: str
-    equals: Option<str> = .None
+    op: str = ""
+    value: str = ""
 }
 
 priv struct Step {
@@ -12,6 +13,7 @@ priv struct Step {
     tag: str
     attrs: Vec<AttributeTest> = []
     position: u64 = 0
+    last: bool = false
 }
 
 priv struct PathQuery {
@@ -41,35 +43,62 @@ priv fn path_name(s: str, mut i: u64) -> str fails { ExtractError } {
     std.text.ascii_lower_str(s[start..i].clone())
 }
 
+priv fn xpath_literal(s: str, mut i: u64) -> str fails { ExtractError } {
+    skip_spaces(s, mut i)
+    if i >= s.len() { fail .XPath }
+    let quote = s.byte(i)
+    if quote != 34 && quote != 39 { fail .XPath }
+    i += 1
+    let start = i
+    while i < s.len() && s.byte(i) != quote { i += 1 }
+    if i == s.len() { fail .XPath }
+    i += 1
+    s[start..i-1].clone()
+}
+
 priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
-    if part.position != 0 { fail .XPath }
+    if part.position != 0 || part.last { fail .XPath }
     i += 1
     skip_spaces(s, mut i)
     if i >= s.len() { fail .XPath }
-    if s.byte(i) == '@' {
-        i += 1
-        let attr = AttributeTest { name: path_name(s, mut i)? }
-        skip_spaces(s, mut i)
-        if i < s.len() && s.byte(i) == '=' {
-            i += 1
-            skip_spaces(s, mut i)
-            if i >= s.len() { fail .XPath }
-            let quote = s.byte(i)
-            if quote != 34 && quote != 39 { fail .XPath }
-            i += 1
-            let start = i
-            while i < s.len() && s.byte(i) != quote { i += 1 }
-            if i == s.len() { fail .XPath }
-            attr.equals = .Some(s[start..i].clone())
-            i += 1
-        }
-        part.attrs.push(move attr)
-    } else {
+    if s[i..s.len()].starts_with("last()") {
+        part.last = true
+        i += 6
+    } else if std.text.is_ascii_digit(s.byte(i)) {
         let start = i
-        while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' { i += 1 }
-        if i == start { fail .XPath }
+        while i < s.len() && std.text.is_ascii_digit(s.byte(i)) { i += 1 }
         part.position = std.num.parse_u64(s[start..i]) ?? fail ExtractError.XPath
         if part.position == 0 { fail .XPath }
+    } else {
+        let criterion = AttributeTest { name: "" }
+        if s[i..s.len()].starts_with("contains(") {
+            criterion.op = "contains"
+            i += 9
+        } else if s[i..s.len()].starts_with("starts-with(") {
+            criterion.op = "starts-with"
+            i += 12
+        }
+        skip_spaces(s, mut i)
+        if i < s.len() && s.byte(i) == '@' {
+            i += 1
+            criterion.name = path_name(s, mut i)?
+        } else if s[i..s.len()].starts_with("text()") {
+            i += 6
+        } else { fail .XPath }
+        skip_spaces(s, mut i)
+        if !criterion.op.is_empty() {
+            if i >= s.len() || s.byte(i) != ',' { fail .XPath }
+            i += 1
+            criterion.value = xpath_literal(s, mut i)?
+            skip_spaces(s, mut i)
+            if i >= s.len() || s.byte(i) != ')' { fail .XPath }
+            i += 1
+        } else if i < s.len() && s.byte(i) == '=' {
+            i += 1
+            criterion.op = "="
+            criterion.value = xpath_literal(s, mut i)?
+        }
+        part.attrs.push(move criterion)
     }
     skip_spaces(s, mut i)
     if i >= s.len() || s.byte(i) != ']' { fail .XPath }
@@ -110,11 +139,38 @@ priv fn parse_xpath(s: str) -> PathQuery fails { ExtractError } {
     move query
 }
 
+priv fn passes_test(value: str, criterion: AttributeTest) -> bool {
+    match criterion.op {
+        "=" => value == criterion.value,
+        "contains" => value.contains(criterion.value),
+        "starts-with" => value.starts_with(criterion.value),
+        _ => true,
+    }
+}
+
+priv fn is_text(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    page.kind(node) is .Text | .CData | .Script | .Stylesheet | .Template | .RubyText | .RubyParenthesis
+}
+
 priv fn fits_step(page: bsoup.Soup, node: bsoup.Node, part: Step) -> bool {
     if part.tag != "*" && page.name(node) != part.tag { return false }
     for attr in part.attrs {
-        let .Some(value) = page.attr(node, attr.name) else { return false }
-        if attr.equals is .Some(want) && value != want { return false }
+        if !attr.name.is_empty() {
+            let value = page.attr(node, attr.name)
+            if value is .Some(s) {
+                if !passes_test(s, attr) { return false }
+            } else if attr.op.is_empty() || attr.op == "=" || !passes_test("", attr) { return false }
+            continue
+        }
+        // XPath 1.0 converts a node set to its first string for functions.
+        // Equality with a literal succeeds if any direct text node matches.
+        let first = attr.op == "contains" || attr.op == "starts-with"
+        let matched = for child in page.children(node) {
+            if !is_text(page, child) { continue }
+            if passes_test(page.data(child), attr) { break true }
+            if first { break false }
+        } else { first && passes_test("", attr) }
+        if !matched { return false }
     }
     true
 }
@@ -130,6 +186,7 @@ priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> 
         let active = Set.new<bsoup.Node>()
         for prior in current { let _ = active.insert(prior) }
         current.clear()
+        let final_child = Map.new<bsoup.Node, bsoup.Node>()
         let counts = Map.new<bsoup.Node, u64>()
         for node in nodes {
             if !(page.kind(node) is .Tag) { continue }
@@ -142,7 +199,15 @@ priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> 
                 counts.insert(parent, n)
                 if n != part.position { continue }
             }
+            if part.last { final_child.insert(parent, node) }
             current.push(node)
+        }
+        if part.last {
+            let keep: Vec<bsoup.Node> = []
+            for n in current {
+                if page.parent(n) is .Some(p) && final_child.get_cloned(p) == .Some(n) { keep.push(n) }
+            }
+            current = move keep
         }
         if current.is_empty() { break }
     }

@@ -7,7 +7,7 @@ priv fn nofollow(value: str) -> bool {
     false
 }
 
-priv fn discover(page: Page, origin: str, policy: Policy, mut queue: Vec<Visit>, mut index: Index)
+priv fn discover(page: Page, origin: str, policy: Policy, follow: str, mut queue: Vec<Visit>, mut index: Index)
     fails { CrawlError } {
     let soup = bsoup.Soup.parse(page.html) ?? fail CrawlError.Content
     let base = std.url.parse(page.url) ?? fail CrawlError.Url
@@ -25,7 +25,8 @@ priv fn discover(page: Page, origin: str, policy: Policy, mut queue: Vec<Visit>,
             base = base.resolve(href) ?? return
         }
     }
-    let links = soup.query("a[href], area[href]") ?? fail CrawlError.Content
+    let css = if follow.is_empty() { "a[href], area[href]" } else { follow.clone() }
+    let links = soup.query(css) ?? fail CrawlError.Content
     for node in links {
         if queue.len() >= QUEUE_LIMIT { break }
         if nofollow(soup.attr(node, "rel") ?? "") { continue }
@@ -115,33 +116,92 @@ priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: P
         index.bytes += page.html.len()
         if index.bytes > HTML_BYTES { fail .Limit }
         if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
-            discover(page, origin, policy, mut state.queue, mut index)?
+            discover(page, origin, policy, opts.follow, mut state.queue, mut index)?
         }
         state.pages.push(page)
     }
 }
 
-/// Crawl one origin breadth-first. Fetch robots before sending page requests,
-/// including on resume. Commit only whole batches, in discovery order.
-pub fn crawl(url: str, opts: CrawlOptions) -> Vec<Page>
+/// A pull-based iterator. Each next_page call drains committed work before
+/// scheduling another batch, so a slow consumer applies backpressure.
+pub struct CrawlStream {
+    priv state: Checkpoint
+    priv index: Index
+    priv origin: str
+    priv opts: CrawlOptions
+    priv policy: Policy
+    priv offset: u64 = 0
+    priv minimum: u64
+    priv failed: bool = false
+}
+
+/// Open a resumable crawl. Saved pages are replayed before fresh results.
+pub fn open_crawl(url: str, opts: CrawlOptions) -> CrawlStream
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
     let seed = start_url(url)?
     let origin = (std.url.parse(seed) ?? fail CrawlError.Url).origin()
+    if !opts.follow.is_empty() {
+        let _ = compile_css(opts.follow) ?? fail CrawlError.Options
+    }
     let state = read_checkpoint(seed, opts)?
     let index = build_index(state, origin)?
-    if state.attempts >= opts.limit || state.cursor == state.queue.len() { return move state.pages }
-    let policy = site_policy(origin, opts)?
+    let policy = if state.attempts >= opts.limit || state.cursor == state.queue.len() {
+        Policy {}
+    } else { site_policy(origin, opts)? }
     if !opts.resume { save_checkpoint(state, opts.state)? }
-    while state.cursor < state.queue.len() && state.attempts < opts.limit {
-        let start = state.cursor
-        let depth = state.queue[start].depth
-        let urls = select_wave(mut state, index, origin, policy, opts)?
-        if !urls.is_empty() {
-            collect_wave(urls.view_of(), start, depth, origin, policy, opts, mut state, mut index)?
+    let minimum = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
+    CrawlStream { state: move state, index: move index, origin: move origin,
+        opts: opts.clone(), policy: move policy, minimum }
+}
+
+priv fn adaptive_delay(current: u64, minimum: u64, elapsed_ms: u64) -> u64 {
+    let latency = std.num.min<u64>(elapsed_ms, 60000)
+    std.num.max<u64>(minimum, (current + latency) / 2)
+}
+
+priv fn advance_wave(mut stream: CrawlStream)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let start = stream.state.cursor
+    let depth = stream.state.queue[start].depth
+    let urls = select_wave(mut stream.state, stream.index, stream.origin, stream.policy, stream.opts)?
+    if !urls.is_empty() {
+        let started = std.sys.Clock.now()
+        collect_wave(urls.view_of(), start, depth, stream.origin, stream.policy, stream.opts,
+            mut stream.state, mut stream.index)?
+        if stream.opts.auto_throttle {
+            let elapsed = (std.sys.Clock.now() - started) / 1000000
+            let wait = std.num.max<u64>(stream.policy.delay_ms, stream.opts.delay_ms)
+            let service = if elapsed > wait { elapsed - wait } else { 0u64 }
+            stream.opts.delay_ms = adaptive_delay(wait, stream.minimum, service)
         }
-        save_checkpoint(state, opts.state)?
     }
-    move state.pages
+    save_checkpoint(stream.state, stream.opts.state)?
+}
+
+/// Return the next completed page. After an error open the last saved state again.
+pub fn next_page(mut stream: CrawlStream) -> Option<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    if stream.failed { fail .State }
+    while stream.offset >= stream.state.pages.len() {
+        if stream.state.cursor >= stream.state.queue.len() || stream.state.attempts >= stream.opts.limit {
+            return .None
+        }
+        stream.failed = true
+        advance_wave(mut stream)?
+        stream.failed = false
+    }
+    stream.offset += 1
+    .Some(stream.state.pages[stream.offset - 1].clone())
+}
+
+/// Crawl one origin breadth-first. Commit whole batches in discovery order.
+pub fn crawl(url: str, opts: CrawlOptions) -> Vec<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let stream = open_crawl(url, opts)?
+    while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < opts.limit {
+        advance_wave(mut stream)?
+    }
+    move stream.state.pages
 }
 
 /// Fetch one robots-permitted document, without link discovery or checkpoints.

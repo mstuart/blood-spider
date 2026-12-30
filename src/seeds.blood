@@ -1,0 +1,164 @@
+namespace spider
+
+priv struct SeedList {
+    urls: Vec<str> = []
+    seen: Set<str> = Set.new()
+    count: u64 = 0
+}
+
+priv fn add_seed(mut seeds: SeedList, raw: str) fails { ExtractError } {
+    if seeds.count >= 1000 { fail .Limit }
+    seeds.count += 1
+    let url = start_url(raw.trim()) ?? fail ExtractError.Value
+    if seeds.seen.insert(url.clone()) { seeds.urls.push(move url) }
+}
+
+// Parse a complete quoted or unquoted field, leaving the delimiter for the
+// caller. Commas and line breaks inside double quotes are ordinary data.
+priv fn seed_cell(input: str, mut i: u64) -> str fails { ExtractError } {
+    if i >= input.len() || input.byte(i) != 34 {
+        let start = i
+        while i < input.len() {
+            let c = input.byte(i)
+            if c == ',' || c == '\n' || c == '\r' { break }
+            if c == 34 { fail .Contract }
+            i += 1
+        }
+        return input[start..i].clone()
+    }
+    i += 1
+    let field = ""
+    loop {
+        let start = i
+        while i < input.len() && input.byte(i) != 34 { i += 1 }
+        if i == input.len() { fail .Contract }
+        field.push(input[start..i])
+        i += 1
+        if i == input.len() || input.byte(i) != 34 { break }
+        field.push("\"")
+        i += 1
+    }
+    move field
+}
+
+priv fn seed_record(input: str, mut i: u64) -> Vec<str> fails { ExtractError } {
+    let row: Vec<str> = []
+    loop {
+        if row.len() >= 128 { fail .Limit }
+        row.push(seed_cell(input, mut i)?)
+        if i == input.len() { break }
+        let c = input.byte(i)
+        i += 1
+        if c == '\n' { break }
+        if c == '\r' {
+            if i == input.len() || input.byte(i) != '\n' { fail .Contract }
+            i += 1
+            break
+        }
+        if c != ',' { fail .Contract }
+    }
+    move row
+}
+
+priv fn csv_seeds(input: str, mut seeds: SeedList) fails { ExtractError } {
+    let i = if input.starts_with("\u{feff}") { 3u64 } else { 0u64 }
+    let header = seed_record(input, mut i)?
+    let column = header.len()
+    for j in 0..header.len() {
+        if header[j].trim().eq_ignore_ascii_case("url") {
+            if column != header.len() { fail .Contract }
+            column = j
+        }
+    }
+    if column == header.len() { fail .Contract }
+    while i < input.len() {
+        let row = seed_record(input, mut i)?
+        if row.len() != header.len() { fail .Contract }
+        add_seed(mut seeds, row[column])?
+    }
+}
+
+// Match only direct children in the enclosing vocabulary. In particular,
+// an extension's image:loc and an RSS channel's own link are not seeds.
+priv fn seed_children(xml: bsoup.Soup, parent: bsoup.Node, tag: str) -> Vec<bsoup.Node> {
+    let out: Vec<bsoup.Node> = []
+    for child in xml.children(parent) {
+        if xml.kind(child) is .Tag && xml.name(child) == tag && xml.namespace(child) == xml.namespace(parent) {
+            out.push(child)
+        }
+    }
+    move out
+}
+
+priv fn seed_text(xml: bsoup.Soup, node: bsoup.Node) -> str fails { ExtractError } {
+    let value = ""
+    for child in xml.children(node) {
+        if xml.kind(child) is .Tag { fail .Contract }
+        if xml.kind(child) is .Text | .CData { value.push(xml.data(child)) }
+    }
+    move value
+}
+
+priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+    let uri = xml.namespace(root)
+    if !uri.is_empty() && uri != "http://www.sitemaps.org/schemas/sitemap/0.9" &&
+        uri != "https://www.sitemaps.org/schemas/sitemap/0.9" { fail .Contract }
+    let tag = match xml.name(root) {
+        "urlset" => "url",
+        "sitemapindex" => "sitemap",
+        _ => fail ExtractError.Contract,
+    }
+    for row in seed_children(xml, root, tag) {
+        let loc = seed_children(xml, row, "loc")
+        if loc.len() != 1 { fail .Contract }
+        add_seed(mut seeds, seed_text(xml, loc[0])?)?
+    }
+}
+
+priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+    if xml.name(root) == "rss" && xml.namespace(root).is_empty() {
+        let channels = seed_children(xml, root, "channel")
+        if channels.len() != 1 { fail .Contract }
+        for item in seed_children(xml, channels[0], "item") {
+            for link in seed_children(xml, item, "link") {
+                add_seed(mut seeds, seed_text(xml, link)?)?
+            }
+        }
+    } else if xml.name(root) == "RDF" && xml.namespace(root) == "http://www.w3.org/1999/02/22-rdf-syntax-ns#" {
+        for item in xml.children(root) {
+            if !(xml.kind(item) is .Tag) || xml.name(item) != "item" ||
+                xml.namespace(item) != "http://purl.org/rss/1.0/" { continue }
+            for link in seed_children(xml, item, "link") {
+                add_seed(mut seeds, seed_text(xml, link)?)?
+            }
+        }
+    } else if xml.name(root) == "feed" &&
+        (xml.namespace(root).is_empty() || xml.namespace(root) == "http://www.w3.org/2005/Atom") {
+        for entry in seed_children(xml, root, "entry") {
+            for link in seed_children(xml, entry, "link") {
+                if xml.attr(link, "rel") is .Some(rel) && rel != "alternate" { continue }
+                let .Some(href) = xml.attr(link, "href") else { fail .Contract }
+                add_seed(mut seeds, href)?
+            }
+        }
+    } else { fail .Contract }
+}
+
+/// Import canonical HTTP(S) URLs in first-seen order. No file access or fetching.
+pub fn seed_urls(input: str, kind: str) -> Vec<str> fails { ExtractError } {
+    if input.len() > 2097152 { fail .Limit }
+    if input.contains("\0") { fail .Contract }
+    let seeds = SeedList {}
+    if kind == "csv" {
+        csv_seeds(input, mut seeds)?
+    } else if kind == "sitemap" || kind == "feed" {
+        // Reject DTDs before parsing. bsoup's strict XML parser is capability-free.
+        if input.contains("<!DOCTYPE") || input.contains("<!ENTITY") { fail .Contract }
+        let xml = bsoup.Soup.parse_xml(input) ?? fail ExtractError.Contract
+        if xml.descendants(xml.root()).len() > 100000 { fail .Limit }
+        let root = xml.find(xml.root(), bsoup.Filter.any()) ?? fail ExtractError.Contract
+        if kind == "sitemap" { sitemap_seeds(xml, root, mut seeds)? }
+        else { feed_seeds(xml, root, mut seeds)? }
+    } else { fail .Contract }
+    move seeds.urls
+}

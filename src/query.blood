@@ -1,0 +1,404 @@
+namespace spider
+
+/// A read-only HTML tree. Each query starts at the same document root.
+pub struct Document { priv page: bsoup.Soup }
+
+pub fn Document.parse(html: str) -> Document fails { ExtractError } {
+    Document { page: parse_page(html)? }
+}
+
+/// Prepare a private document with matching elements and their subtrees removed.
+pub fn Document.without(html: str, css: str) -> Document fails { ExtractError } {
+    let selector = compile_css(css)?
+    let page = parse_page(html)?
+    let remove = selector.select(page, page.root())
+    for node in remove {
+        if !page.is_decomposed(node) { page.decompose(node) }
+    }
+    Document { page: move page }
+}
+
+/// Search the direct text of descendant elements, or a named attribute.
+pub struct Search {
+    pub pattern: str
+    pub attr: str = ""
+    pub partial: bool = false
+    pub ignore_case: bool = false
+    pub clean: bool = true
+}
+
+pub enum QueryStep {
+    Css { selector: str }
+    XPath { path: str }
+    Text { options: Search }
+    Regex { options: Search }
+    Filter { selector: str }
+    Closest { selector: str }
+    Axis { direction: str }
+    At { index: u64 }
+    Similar { percent: u64 }
+}
+
+pub struct Projection {
+    pub get: str = ""
+    pub attr: str = ""
+    pub base: str = ""
+    pub unique: bool = false
+    pub matches: str = ""
+}
+
+priv fn clean_spaces(raw: str) -> str {
+    let s = raw.replace(" ", " ")
+    let out = ""
+    let i = 0u64
+    while i < s.len() {
+        if std.text.is_ascii_space(s.byte(i)) { i += 1; continue }
+        let start = i
+        while i < s.len() && !std.text.is_ascii_space(s.byte(i)) { i += 1 }
+        if !out.is_empty() { out.push(" ") }
+        out.push(s[start..i])
+    }
+    move out
+}
+
+priv fn direct_text(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let out = ""
+    for child in page.children(node) {
+        if is_text(page, child) { out.push(page.data(child)) }
+    }
+    move out
+}
+
+priv fn compile_pattern(pattern: str) -> regex.Matcher fails { ExtractError } {
+    if pattern.len() > 512 { fail .Limit }
+    regex.Matcher.compile(pattern, regex.CompileOptions { budget: .Runtime }) ?? fail ExtractError.Selector
+}
+
+priv fn attribute_key(name: str) -> str fails { ExtractError } {
+    if name.len() > 128 { fail .Limit }
+    if name.is_empty() || name_end(name, 0) != name.len() { fail .Contract }
+    std.text.ascii_lower_str(name)
+}
+
+// Bound repeated traversal when scopes overlap. A step visits elements in
+// scope order, retaining only the first occurrence of each node.
+priv struct Selection {
+    nodes: Vec<bsoup.Node> = []
+    seen: Set<bsoup.Node> = Set.new()
+    visits: u64 = 0
+}
+
+priv fn visit(mut result: Selection, count: u64) fails { ExtractError } {
+    result.visits += count
+    if result.visits > 1000000 { fail .Limit }
+}
+
+priv fn include_node(mut result: Selection, n: bsoup.Node) fails { ExtractError } {
+    if !result.seen.insert(n) { return }
+    if result.nodes.len() >= 10000 { fail .Limit }
+    result.nodes.push(n)
+}
+
+priv fn search_nodes(page: bsoup.Soup, scopes: [bsoup.Node], options: Search,
+    regular: bool, mut result: Selection) fails { ExtractError } {
+    if options.pattern.len() > 512 { fail .Limit }
+    if options.pattern.is_empty() || (regular && options.partial) { fail .Contract }
+    let attr = if options.attr.is_empty() { "" } else { attribute_key(options.attr)? }
+    let pattern = options.pattern.clone()
+    let matcher: Option<regex.Matcher> = .None
+    if regular {
+        if options.ignore_case { pattern = "(?i)$pattern" }
+        matcher = .Some(compile_pattern(pattern)?)
+    } else {
+        if options.clean { pattern = clean_spaces(pattern) }
+        if options.ignore_case { pattern = std.text.ascii_lower_str(pattern) }
+    }
+    for scope in scopes {
+        let nodes = page.descendants(scope)
+        visit(mut result, nodes.len())?
+        for node in nodes {
+            if !(page.kind(node) is .Tag) { continue }
+            let value = ""
+            if attr.is_empty() {
+                value = direct_text(page, node)
+                if value.is_empty() { continue }
+            } else {
+                let .Some(v) = page.attr(node, attr) else { continue }
+                value = v.to_owned()
+            }
+            if options.clean { value = clean_spaces(value) }
+            if matcher is .Some(r) {
+                if !regex.is_match(r, value) { continue }
+            } else {
+                if options.ignore_case { value = std.text.ascii_lower_str(value) }
+                if options.partial {
+                    if !value.contains(pattern) { continue }
+                } else if value != pattern { continue }
+            }
+            include_node(mut result, node)?
+        }
+    }
+}
+
+priv fn walk_nodes(page: bsoup.Soup, scopes: [bsoup.Node], axis: str, mut result: Selection) fails { ExtractError } {
+    if !["parent", "ancestors", "children", "descendants", "siblings", "next", "previous",
+        "following", "preceding"].any({ name => name == axis }) { fail .Contract }
+    for node in scopes {
+        if axis == "next" || axis == "previous" {
+            let n = node
+            loop {
+                let adjacent = if axis == "next" { page.next_sibling(n) } else { page.previous_sibling(n) }
+                n = adjacent ?? break
+                visit(mut result, 1)?
+                if page.kind(n) is .Tag {
+                    include_node(mut result, n)?
+                    break
+                }
+            }
+            continue
+        }
+        let items: Vec<bsoup.Node> = match axis {
+            "parent" => if page.parent(node) is .Some(p) { [p] } else { [] },
+            "ancestors" => page.parents(node),
+            "children" => page.children(node),
+            "descendants" => page.descendants(node),
+            "siblings" => if page.parent(node) is .Some(p) { page.children(p) } else { [] },
+            "following" => page.nodes_along(node, .NextSiblings),
+            _ => page.nodes_along(node, .PreviousSiblings),
+        }
+        visit(mut result, items.len())?
+        for n in items {
+            if n != node && page.kind(n) is .Tag {
+                include_node(mut result, n)?
+            }
+        }
+    }
+}
+
+priv fn family_tag(page: bsoup.Soup, node: bsoup.Node, level: u64) -> str {
+    let p = node
+    for _ in 0..level { p = page.parent(p) ?? return "" }
+    page.name(p).to_owned()
+}
+
+// Compare stable attribute names and values with the reference element.
+// Links vary across records, so href and src do not contribute evidence.
+priv fn similar_nodes(page: bsoup.Soup, scopes: [bsoup.Node], percent: u64, mut result: Selection) fails { ExtractError } {
+    if percent > 100 || scopes.len() > 1 { fail .Contract }
+    if scopes.is_empty() { return }
+    let seed = scopes[0]
+    if !(page.kind(seed) is .Tag) { fail .Contract }
+    let attrs = page.attrs(seed)
+    if attrs.len() > 128 { fail .Limit }
+    for a in attrs {
+        if a.name.len() > 128 || a.value.to_text().len() > 4096 { fail .Limit }
+    }
+    let parent = family_tag(page, seed, 1)
+    let grandparent = family_tag(page, seed, 2)
+    let depth = page.parents(seed).len()
+    let depths = Map.new<bsoup.Node, u64>()
+    let nodes = page.descendants(page.root())
+    visit(mut result, nodes.len())?
+    for n in nodes {
+        if !(page.kind(n) is .Tag) { continue }
+        let p = page.parent(n) ?? continue
+        let d = 1 + (depths.get_cloned(p) ?? 0)
+        depths.insert(n, d)
+        if n == seed || d != depth || page.name(n) != page.name(seed) ||
+            family_tag(page, n, 1) != parent || family_tag(page, n, 2) != grandparent { continue }
+        let score = 0u64
+        let total = 0u64
+        visit(mut result, attrs.len())?
+        for a in attrs {
+            if a.name == "href" || a.name == "src" { continue }
+            total += 100
+            if page.attr(n, a.name) is .Some(v) {
+                score += if a.value.to_text() == v { 100 } else { 25 }
+            }
+        }
+        if score * 100 >= total * percent { include_node(mut result, n)? }
+    }
+}
+
+priv fn set_projection(mut out: Projection, final_step: bool, kind: str, attr: str) fails { ExtractError } {
+    if !final_step || !out.get.is_empty() || !out.attr.is_empty() { fail .Contract }
+    out.get = kind.clone()
+    out.attr = attr.clone()
+}
+
+priv fn apply_step(page: bsoup.Soup, scopes: [bsoup.Node], step: QueryStep, final_step: bool,
+    mut out: Projection, mut result: Selection) fails { ExtractError } {
+    match step {
+        .Css(raw) => {
+            let css = css_projection(raw)?
+            if css.text { set_projection(mut out, final_step, "text", "")? }
+            if !css.attr.is_empty() { set_projection(mut out, final_step, "attr", css.attr)? }
+            if css.selector == ":scope" {
+                for n in scopes { include_node(mut result, n)? }
+            } else {
+                let sel = compile_css(css.selector)?
+                for n in scopes {
+                    visit(mut result, page.descendants(n).len())?
+                    for item in sel.select(page, n) { include_node(mut result, item)? }
+                }
+            }
+        },
+        .XPath(raw) => {
+            if raw.len() > 512 { fail .Limit }
+            let path = raw.clone()
+            if raw.ends_with("//text()") || raw.ends_with("/text()") {
+                let deep = raw.ends_with("//text()")
+                let suffix = if deep { 8u64 } else { 7u64 }
+                path = if suffix == raw.len() { "." } else { raw[0..raw.len()-suffix].clone() }
+                set_projection(mut out, final_step, if deep { "text" } else { "direct" }, "")?
+            }
+            let query = parse_xpath(path)?
+            if !query.attr.is_empty() { set_projection(mut out, final_step, "attr", query.attr)? }
+            for n in scopes {
+                visit(mut result, page.descendants(n).len())?
+                for item in evaluate_xpath(query, page, n) { include_node(mut result, item)? }
+            }
+        },
+        .Filter(css) | .Closest(css) => {
+            let sel = compile_css(css)?
+            for n in scopes {
+                if step is .Closest(_) {
+                    visit(mut result, page.parents(n).len())?
+                    if sel.closest(page, n) is .Some(p) { include_node(mut result, p)? }
+                } else if sel.matches(page, n) { include_node(mut result, n)? }
+            }
+        },
+        .Text(options) => search_nodes(page, scopes, options, false, mut result)?,
+        .Regex(options) => search_nodes(page, scopes, options, true, mut result)?,
+        .Axis(name) => walk_nodes(page, scopes, name, mut result)?,
+        .At(index) => if index < scopes.len() { include_node(mut result, scopes[index])? },
+        .Similar(percent) => similar_nodes(page, scopes, percent, mut result)?,
+    }
+}
+
+priv fn node_path(page: bsoup.Soup, node: bsoup.Node, css: bool, mut visits: u64) -> str fails { ExtractError } {
+    let n = node
+    let path = ""
+    while page.kind(n) is .Tag {
+        let name = page.name(n)
+        if name_end(name, 0) != name.len() || name.is_empty() { fail .Selector }
+        let count = 1u64
+        let siblings = page.nodes_along(n, .PreviousSiblings)
+        visits += siblings.len() + 1
+        if visits > 1000000 { fail .Limit }
+        for item in siblings {
+            if page.kind(item) is .Tag && page.name(item) == name { count += 1 }
+        }
+        if css {
+            let separator = if path.is_empty() { "" } else { " > " }
+            path = "${bsoup.Selector.escape(name)}:nth-of-type($count)$separator$path"
+        } else {
+            path = "/$name[$count]$path"
+        }
+        if path.len() > 512 { fail .Limit }
+        n = page.parent(n) ?? break
+    }
+    if path.is_empty() { return if css { ":scope" } else { "." } }
+    move path
+}
+
+priv struct Values {
+    items: Vec<str> = []
+    seen: Set<str> = Set.new()
+    size: u64 = 0
+}
+
+priv fn add_value(mut values: Values, value: str, unique: bool) fails { ExtractError } {
+    if unique && !values.seen.insert(value.clone()) { return }
+    values.size += value.len()
+    if values.size > 4194304 || values.items.len() >= 1000 { fail .Limit }
+    values.items.push(value.clone())
+}
+
+priv fn project(page: bsoup.Soup, nodes: [bsoup.Node], out: Projection) -> Vec<str> fails { ExtractError } {
+    let key = out.get
+    if !["", "text", "clean", "direct", "raw", "html", "inner_html", "tag", "attr", "links",
+        "css", "xpath", "block"].any({ item => item == key }) { fail .Contract }
+    if (key == "attr") != !out.attr.is_empty() { fail .Contract }
+    let attr = if key == "attr" { attribute_key(out.attr)? } else { "href" }
+    let base: Option<std.url.Url> = .None
+    if !out.base.is_empty() {
+        if key != "links" && key != "attr" { fail .Contract }
+        let url = start_url(out.base) ?? fail ExtractError.Value
+        base = .Some(std.url.parse(url) ?? fail ExtractError.Value)
+    }
+    let matcher: Option<regex.Matcher> = .None
+    if !out.matches.is_empty() { matcher = .Some(compile_pattern(out.matches)?) }
+    let values = Values {}
+    let visits = 0u64
+    for n in nodes {
+        let value = ""
+        if key == "attr" || key == "links" {
+            let .Some(v) = page.attr(n, attr) else { continue }
+            value = v.to_owned().trim()
+            if base is .Some(url) {
+                if !acceptable_url(value) { continue }
+                let target = url.resolve(value) ?? continue
+                value = canonical(target) ?? continue
+            }
+        } else if key == "tag" { value = page.name(n).to_owned() }
+        else if key == "css" || key == "xpath" { value = node_path(page, n, key == "css", mut visits)? }
+        else {
+            visits += page.descendants(n).len()
+            if visits > 1000000 { fail .Limit }
+            value = match key {
+                "html" => page.to_html(n),
+                "inner_html" => page.inner_html(n),
+                "raw" => page.text(n),
+                "direct" => direct_text(page, n),
+                "clean" => clean_spaces(page.clean_text(n)),
+                "block" => page.block_text(n),
+                _ => page.clean_text(n),
+            }
+        }
+        if matcher is .Some(r) {
+            if value.len() > 65536 { fail .Limit }
+            let spans = regex.find_all(r, value)
+            for i in 0..spans.len() {
+                let span = spans.get(i)
+                let bytes: [u8] = value
+                let piece = std.text.from_utf8_lossy(bytes[span.lo..span.hi])
+                add_value(mut values, piece, out.unique)?
+            }
+        } else { add_value(mut values, value, out.unique)? }
+    }
+    move values.items
+}
+
+/// Apply steps to a parsed document and project the resulting elements.
+pub fn Document.query(doc: Document, steps: [QueryStep], output: Projection) -> Vec<str> fails { ExtractError } {
+    if steps.len() > 32 { fail .Limit }
+    let current: Vec<bsoup.Node> = [doc.page.root()]
+    let out = output.clone()
+    let visits = 0u64
+    for i in 0..steps.len() {
+        let result = Selection { visits }
+        apply_step(doc.page, current.view_of(), steps[i], i+1 == steps.len(), mut out, mut result)?
+        visits = result.visits
+        current = move result.nodes
+    }
+    if out.get == "links" {
+        let result = Selection { visits }
+        let links = compile_css("a[href],area[href]")?
+        for node in current {
+            visit(mut result, doc.page.descendants(node).len())?
+            if links.matches(doc.page, node) { include_node(mut result, node)? }
+            for n in links.select(doc.page, node) { include_node(mut result, n)? }
+        }
+        current = move result.nodes
+    }
+    project(doc.page, current.view_of(), out)?
+}
+
+pub fn Document.css(doc: Document, css: str) -> Vec<str> fails { ExtractError } {
+    doc.query([.Css(css.clone())], Projection {})?
+}
+
+pub fn Document.xpath(doc: Document, path: str) -> Vec<str> fails { ExtractError } {
+    doc.query([.XPath(path.clone())], Projection {})?
+}

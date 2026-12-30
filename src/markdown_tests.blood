@@ -1,0 +1,13 @@
+namespace spider
+
+test "Markdown retains headings, emphasis, nested lists, links and code fences" {
+    let html = "<head><title>Skip</title></head><h2>Notes</h2><p>Read <em>this</em> <strong>today</strong>.</p><ol start='2'><li><a href='/one'>One</a><ul><li>Child</li></ul></li><li>Two</li></ol><pre><code>x = 1\n```</code></pre>"
+    assert markdown(html)? == "## Notes\n\nRead *this* **today**.\n\n2. [One](/one)\n   - Child\n3. Two\n\n````\nx = 1\n```\n````\n"
+}
+
+test "Markdown drops unsafe destinations and escapes literal markup" {
+    let html = "<script>bad</script><p hidden>hidden</p><a href='jav&#x61;script:alert(1)'>Bad</a> <a href='//unsafe.example/x'>Skip</a> <a href='https://example.org/(a)'>Good</a>"
+    assert markdown(html)? == "Bad Skip [Good](https://example.org/%28a%29)\n"
+    assert markdown("<p>&lt;script&gt; [x] *a*</p>")? == "&lt;script&gt; \\[x\\] \\*a\\*\n"
+    assert markdown("")?.is_empty()
+}

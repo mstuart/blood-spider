@@ -123,6 +123,28 @@ priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.s
 priv fn run_cli(cfg: Options) -> u8
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "seeds" {
+        let source = read_file(cfg.input, 2097152)?
+        let urls = try { seed_urls(source, cfg.extra)? } catch { e => fail problem("invalid seeds ($e)") }
+        return write_result("", "${std.json.encode(urls)}\n", if urls.is_empty() { 1 } else { 0 })?
+    }
+    if cfg.command == "run" { return run_jobs(cfg.input)? }
+    if cfg.command == "request" {
+        let result = try { request_from_file(cfg.input)? } catch { e => fail problem("request failed ($e)") }
+        return write_result("", result, 0)?
+    }
+    if cfg.command == "markdown" {
+        let result = markdown(one_page(cfg)?.html) ?? fail problem("cannot convert document")
+        return write_result(cfg.output, result, if result.is_empty() { 1 } else { 0 })?
+    }
+    if cfg.command == "shell" { return query_shell(one_page(cfg)?.html)? }
+    if cfg.command == "query" {
+        let plan = read_file(cfg.extra, 131072)?
+        let page = one_page(cfg)?
+        let result = try { query_json(page.html, plan)? } catch { e => fail problem("invalid query ($e)") }
+        return write_result(cfg.output, "$result\n", 0)?
+    }
+    if cfg.command == "browser" { return live_browser(cfg.input)? }
     if cfg.command == "test" || cfg.command == "diff" { return differences(cfg)? }
     if cfg.command == "record" { return save_fixture(cfg)? }
     if cfg.command == "fetch" { return write_result(cfg.output, one_page(cfg)?.html, 0)? }
@@ -146,6 +168,7 @@ priv fn run_cli(cfg: Options) -> u8
             else { read_spec(read_file(cfg.schema, 131072)?)? }
         if direct && (try validate_contract(spec)) is .Err(_) { fail problem("invalid CSS, XPath or attribute") }
         let pages: Vec<Page> = []
+        if cfg.stream { return stream_pages(cfg, spec, direct)? }
         if cfg.command == "crawl" {
             pages = try { crawl(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
             if !direct && cfg.schema.is_empty() { return plain_pages(cfg, pages.view_of())? }
@@ -176,6 +199,9 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Cloc
     while std.sys.Env.arg(args.len()) is .Some(arg) {
         if args.len() >= 40 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
         args.push(arg.clone())
+    }
+    if args.len() == 3 && args[0] == "mcp" && args[1] == "--origin" {
+        return serve_web_mcp(args[2])
     }
     if args.len() == 1 {
         if args[0] == "mcp" { return serve_mcp() }

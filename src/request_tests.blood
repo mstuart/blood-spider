@@ -1,0 +1,41 @@
+namespace spider
+
+test "request plans default to bounded GET and keep writes explicit" {
+    let read = plan_object(json_input(r#"{"url":"https://example.test/p?q=1","params":{"a":"b&c"}} "#)?)?
+    assert read.url == "https://example.test/p?q=1&a=b%26c"
+    assert read.follow_redirects && read.transfer.method == "GET"
+    assert read.transfer.max_bytes == PAGE_BYTES
+    let write = plan_object(json_input(r#"{"url":"https://example.test","method":"patch","json":{"key":4}}"#)?)?
+    assert write.transfer.method == "PATCH" && !write.follow_redirects
+    assert write.transfer.body == r#"{"key":4}"#
+    assert write.transfer.content_type == "application/json"
+    assert !safe_method(write.transfer.method)
+}
+
+test "request plans reject invalid bodies and header overrides" {
+    for text in [
+        r#"{"url":"https://example.test","method":"POST","json":{},"text":""}"#,
+        r#"{"url":"https://example.test","method":"HEAD","form":{}}"#,
+        r#"{"url":"https://example.test","headers":{"Host":"foreign"}}"#,
+        r#"{"url":"https://example.test","headers":{"User-Agent":"foreign"}}"#,
+        r#"{"url":"https://example.test","headers":{"Foo":"x\r\nBar: x"}}"#,
+        r#"{"url":"https://example.test","headers":{"@file":"x"}}"#,
+        r#"{"url":"https://example.test","headers":{"Foo":"a","foo":"b"}}"#,
+        r#"{"url":"https://example.test","follow_redirects":1}"#,
+        r#"{"url":"https://example.test","max_redirects":6}"#,
+    ] {
+        let root = json_input(text)?
+        assert (try plan_object(root)) is .Err(_)
+    }
+}
+
+test "config quoting contains untrusted text in a single argument" {
+    let config = ""
+    config_value(mut config, "data-raw", "@name\\\"\r\nurl = bad")
+    assert config == "data-raw = \"@name\\\\\\\"\\r\\nurl = bad\"\n"
+}
+
+test "response headers omit cookie values and preserve repeated fields" {
+    let result = response_headers(r#"{"X-Test":["1","2"],"Set-Cookie":["secret"]}"#)?
+    assert result.encode() == r#"{"x-test":["1","2"]}"#
+}

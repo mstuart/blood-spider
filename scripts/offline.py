@@ -256,7 +256,7 @@ class Offline(unittest.TestCase):
             (*extract, "--schema", "catalog.json", "--baseline", BASELINE),
             (*extract, "--css", "["), (*extract, "--xpath", "//a/text()"),
             (*extract, "--xpath", "//a/@href", "--attr", "href"),
-            (*extract, "--css", "a", "--format", "xml"), (*extract, "--css", "a", "--timeout-ms", "500"),
+            (*extract, "--css", "a", "--format", "yaml"), (*extract, "--css", "a", "--timeout-ms", "500"),
             (*extract, "--css", "a", "--output", "./page.html"),
             (*extract, "--schema", "catalog.json", "--output", "catalog.json"),
         ]:

@@ -46,11 +46,13 @@ The runner decompresses the files before timing. It discards one warmup pass, th
 
 ## After reviewing the errors
 
-The revised reader returned text for all 116 test pages. It matched 43 exactly and scored **0.9756 F1**, with 0.9629 precision and 0.9887 recall. Its F1 was 0.9794 on the 65 development pages and 0.9770 across all 181 pages. Nine test pages improved and the counts on the remaining 107 stayed the same. The [post-review results](reviewed.json) preserve the original page IDs and record the first-pass commit. All comparator outputs stayed the same. The bootstrap intervals describe variation within this reused sample and cannot account for tuning on it.
+An intermediate revision (0.9673 F1) recovered the two articles the first pass missed. It also selected a short featured link over a 35-paragraph story on the page whose ID begins with `680c28`. The link contained the only `h1`. Matched sequences fell from 1,274 to zero. The next revision limited this override to cases where the largest article contains at least two nested articles. That change restored all 1,274 matches. [Commit 2c8cd04](https://github.com/mstuart/blood-spider/tree/2c8cd04edeb038ecdfedb8dcac21bea8295b4b94/benchmarks/articles) scored 0.9756 F1 on the original 116 test pages.
 
-An intermediate revision (0.9673 F1) recovered the two articles the first pass missed. It also selected a short featured link over a 35-paragraph story on the page whose ID begins with `680c28`. The link contained the only `h1`. Matched sequences fell from 1,274 to zero. After another review, the reader only lets a unique heading override the largest article when the largest article contains at least two nested articles. That change restored all 1,274 matches.
+We then refined the reader using 388 development pages from the [multilingual snippet benchmark](../snippets/). We split that corpus by hostname, reserving the remaining 630 pages for evaluation of those changes. The original 116 pages here remained available for regression checks.
 
-We [timed both readers again](reviewed-throughput.json) on all 181 pages. A pass took a median of 522.407 ms for the revised Spider CLI (346.473 pages/s) and 3,420.096 ms for Trafilatura (52.922 pages/s). Both readers ran faster in this session, so compare readers within the same run.
+The [revised reader](reviewed.json) returned text for all 116 pages and matched 44 exactly. It scored **0.9765 F1**, with 0.9645 precision and 0.9888 recall. Its F1 was 0.9798 on the 65 development pages and 0.9777 across all 181 pages. Compared with commit `2c8cd04`, page F1 improved on nine of the 181 pages and fell on one. The other 171 scores and all comparator outputs stayed the same. The bootstrap intervals describe variation within this reused sample and cannot account for tuning on it.
+
+We [timed both readers again](reviewed-throughput.json) on all 181 pages. A pass took a median of 578.084 ms for the revised Spider CLI (313.103 pages/s) and 3,592.965 ms for Trafilatura (50.376 pages/s). Host load varies, so compare readers within the same run.
 
 ## How the comparison works
 

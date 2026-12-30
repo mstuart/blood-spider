@@ -52,7 +52,7 @@ Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buf
 - Exit `1` means no body qualified. A single-page JSON result can still contain metadata. Plain text is empty. A crawl skips those pages and returns `1` if it found no stories at all.
 - Exit `2` indicates invalid input, a limit or an operational failure. Input must be UTF-8 HTML of at most 2 MiB. The reader limits nesting to 128 levels and collects up to 20,000 nonempty blocks.
 
-The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
+The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. If a group of recommendation cards competes with a longer section of prose outside those cards, the reader can select that separate section. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
 
 ## Use the Blood API
 

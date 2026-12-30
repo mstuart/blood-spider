@@ -31,6 +31,11 @@ priv struct Reading {
     heading: str = ""
     lines: Vec<Passage> = []
     best: Region = Region {}
+    external: Region = Region {}
+    external_mass: u64 = 0
+    article_count: u64 = 0
+    prose_blocks: u64 = 0
+    breaks: u64 = 0
     story_depth: u64 = 0
     nested_stories: u64 = 0
     primary_is_group: bool = false
@@ -78,6 +83,8 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, mut state: Reading) {
 // prose. Splitting on every tag would corrupt punctuation and linked words.
 priv fn finish_passage(mut state: Reading, tag: str) fails { ExtractError } {
     if state.buffer.is_empty() { return }
+    let breaks = state.breaks
+    state.breaks = 0
     let text = clean_spaces(state.buffer)
     state.buffer = ""
     let links = std.num.min<u64>(text.len(), state.linked)
@@ -85,6 +92,11 @@ priv fn finish_passage(mut state: Reading, tag: str) fails { ExtractError } {
     if text.is_empty() { return }
     if state.lines.len() >= 20000 { fail .Limit }
     let plain = text.len() - links
+    if plain >= 80 && links * 3 <= plain && (tag == "p" || tag == "div" ||
+        tag == "section" || tag == "blockquote") {
+        // Some authors use explicit line breaks instead of paragraph tags.
+        state.prose_blocks += if plain >= 240 && breaks >= 2 { 2 } else { 1 }
+    }
     if plain >= 40 && links <= plain {
         let weight = std.num.min<u64>(plain, 800)
         if tag == "p" { weight += 50 }
@@ -108,20 +120,38 @@ priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
     if tag == "nav" || tag == "footer" || tag == "figure" || tag == "figcaption" || tag == "aside" ||
         tag == "button" || tag == "iframe" || tag == "svg" || tag == "video" ||
         tag == "audio" || tag == "canvas" || tag == "select" || tag == "dialog" ||
+        role == "menu" || role == "toolbar" || role == "search" ||
         role == "navigation" || role == "complementary" || role == "dialog" || role == "contentinfo" { return true }
     if mark.is_empty() || tag == "body" || tag == "html" || tag == "article" || tag == "main" { return false }
     // Layout classes such as "with-sidebar" often surround the entire story.
     // Match whole tokens before looking for more specific compound markers.
     for token in mark.split_whitespace() {
-        if token == "sidebar" || token == "side-bar" || token == "related" || token == "comments" ||
-            token == "caption" || token == "relatedposts" || token == "readmore" || token == "read-more" ||
-            token == "advert" || token == "share" || token == "tags" || token == "social" ||
-            token == "advertisement" || token == "advertising" || token == "newsletter" || token == "subscribe" || token == "promo" ||
+        // Match component names in namespaced CSS, including BEM elements.
+        // Layout modifiers ("sidebar-right") and taxonomy ("tag-...") can
+        // decorate an entire article and must not suppress its descendants.
+        if token.starts_with("tag-") || token.starts_with("category-") { continue }
+        if token.starts_with("related") || token.starts_with("newsletter") ||
+            token.ends_with("-related") || token.ends_with("-social") ||
+            token.ends_with("-newsletter") || token == "navigation" { return true }
+        for part in token.split("-") {
+            if part == "caption" || part == "comments" || part == "teaser" || part == "teasers" ||
+                part == "ratings" || part == "authorbox" || part == "postmetadata" ||
+                part == "disclosure" { return true }
+        }
+        if token == "sidebar" || token == "side-bar" ||
+            token == "readmore" || token == "read-more" ||
+            token == "advert" || token == "tags" || token == "social" ||
+            token == "advertisement" || token == "advertising" || token == "subscribe" || token == "promo" ||
             token == "pagination" || token == "breaking-news" || token == "print-header" ||
             token == "meta" || token == "cookie" || token == "menu" || token == "ad" { return true }
+        // A content wrapper can also provide sharing controls. Keep its body,
+        // while still excluding the controls themselves during descent.
+        if token == "share" || token.contains("sharing") {
+            if (tag != "div" && tag != "section") || !(mark.contains("content") || mark.contains("entry")) { return true }
+        }
     }
     for key in ["comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
-        "newsletter-", "cookie-", "outbrain", "share-", "social-share", "social-buttons", "sharing", "byline", "tags-list",
+        "newsletter-", "cookie-", "outbrain", "share-", "social-share", "social-buttons", "byline", "tags-list",
         "breadcrumb", "footer", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
         "read-next", "recirculat", "most-read", "promo-", "post-meta", "article-meta",
         "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
@@ -168,7 +198,7 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
             }
             continue
         }
-        if tag == "br" { state.buffer.push("\n"); continue }
+        if tag == "br" { state.breaks += 1; state.buffer.push("\n"); continue }
         let mark = article_marker(page, child)
         if reading_skip(tag, mark, signal(page, child, "role", "")) { continue }
         // A table row can consist entirely of one-digit cells. Keep cell
@@ -186,8 +216,11 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         }
         finish_passage(mut state, parent)?
         let start = state.lines.len()
+        let articles = state.article_count
+        let prose = state.prose_blocks
         let nested = state.nested_stories
         if tag == "article" {
+            state.article_count += 1
             if state.story_depth == 1 { state.nested_stories += 1 }
             state.story_depth += 1
         }
@@ -219,6 +252,13 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
                 state.primary = Region { start, end: state.lines.len(), rank }
             } else if mass > state.runner_up { state.runner_up = mass }
         }
+        // News layouts often reserve ARTICLE for linked recommendations and
+        // put the body in a separate section. Score only wholly separate prose.
+        if state.story_depth == 0 && state.article_count == articles && state.prose_blocks - prose >= 2 &&
+            mass >= 240 && state.noise - cost < mass && rank > state.external.rank {
+            state.external = Region { start, end: state.lines.len(), rank }
+            state.external_mass = mass
+        }
         if rank > state.best.rank {
             state.best = Region { start, end: state.lines.len(), rank }
         }
@@ -249,7 +289,9 @@ pub fn article(html: str) -> Article fails { ExtractError } {
         state.story.title = if state.heading.is_empty() { state.title.clone() } else { state.heading.clone() }
     }
     let span = state.best
-    if state.runner_up != 0 {
+    if state.runner_up != 0 && state.external_mass > state.largest * 2 {
+        span = state.external
+    } else if state.runner_up != 0 {
         // A collection of teaser cards can outweigh a short story. A unique
         // top-level article heading distinguishes it from those cards.
         if state.primary_is_group && state.headed_count == 1 { state.primary = state.headed }

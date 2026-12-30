@@ -27,7 +27,7 @@ Blood Spider 0.5.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 | `replay SNAPSHOT`                        | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints                              |
 | `test SNAPSHOT`                          | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file                 |
 | `diff BEFORE AFTER`                      | Compare the schemas and expected rows of two snapshots without fetching or executing anything                                       |
-| `crawl URL`                              | Pages in breadth-first order, or extracted rows with `--css`, `--xpath` or `--schema`                                               |
+| `crawl URL`                              | Pages in breadth-first order, stories with `--articles` or extracted rows with `--css`, `--xpath` or `--schema`                     |
 | `mcp [--origin URL]`                     | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                          |
 
 A direct selector returns one row per match. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.

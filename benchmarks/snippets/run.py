@@ -12,6 +12,7 @@ from random import Random
 import re
 from statistics import quantiles
 import sys
+from urllib.parse import urlsplit
 import tempfile
 
 # Share the CLI, timeout, and output hash conventions with the article benchmark.
@@ -22,6 +23,8 @@ REVISION = "e61339457c096b7efb090dc22ea6fd543a73b4e6"
 CORPUS_SHA = "842a8b3a9204009bb3455f9d67056e45d5e57b56ffe81cb76b8210ec31c063e1"
 LABEL_COUNTS_SHA = "3e9563b902e1e5aafe314eeb3dec6b9c32cf3f1a447bf230ce8abc93cc1124ce"
 RESULTS = Path(__file__).with_name("results.json")
+REVIEWED = RESULTS.with_name("reviewed.json")
+SPLIT_SHA = "ad1794c6742bc99355626b35c9f4570e39af8b5598e324d85cac1f8781276cdf"
 COLUMNS = ["tp", "fp", "fn", "tn"]
 
 
@@ -93,6 +96,34 @@ def paired_interval(live):
                 low=round(bounds[0], 8), high=round(bounds[-1], 8))
 
 
+def development_indices(repo):
+    raw = git(repo, "cat-file", "blob", f"{REVISION}:tests/evaldata.json")
+    selected = []
+    for i, url in enumerate(sorted(json.loads(raw))):
+        host = urlsplit(url).hostname
+        if host and int(sha256(host.encode()).hexdigest()[:8], 16) % 5 < 2:
+            selected.append(i)
+    return selected
+
+
+def splits(run, dev):
+    result = {}
+    for name, keep in (("dev", True), ("test", False)):
+        indices = [i for i in range(len(run["rows"])) if (i in dev) == keep]
+        result[name] = summarize([run["rows"][i] for i in indices], [run["status"][i] for i in indices])
+    return result
+
+
+def comparison(live, dev, previous):
+    def subset(run):
+        indices = [i for i in range(len(run["rows"])) if i not in dev]
+        return dict(rows=[run["rows"][i] for i in indices], scores={"all": splits(run, dev)["test"]})
+
+    current = subset(live[ARTICLE])
+    return {name: paired_interval({ARTICLE: current, TRAFILATURA: subset(other)})
+            for name, other in (("first", previous[ARTICLE]), ("trafilatura", live[TRAFILATURA]))}
+
+
 def measure(args):
     import trafilatura
     from trafilatura.utils import decode_file, normalize_unicode, remove_control_characters
@@ -136,7 +167,7 @@ def measure(args):
                 bootstrap=paired_interval(live))
 
 
-def verify(result):
+def verify(result, reviewed=False):
     def check(ok, reason):
         if not ok:
             raise ValueError(reason)
@@ -153,6 +184,12 @@ def verify(result):
     ids = result["transcoded"]
     check(len(ids) == 28 and ids == sorted(set(ids)) and min(ids) >= 0 and max(ids) < len(langs),
           "transcoded pages")
+    if reviewed:
+        dev = result["dev_indices"]
+        check(sha256(json.dumps(dev).encode()).hexdigest() == SPLIT_SHA, "development indices")
+        previous = json.loads(RESULTS.read_bytes())["live"]
+        check(previous[TRAFILATURA]["rows"] == live[TRAFILATURA]["rows"], "comparison rows")
+        check(result["comparison"] == comparison(live, set(dev), previous), "630-page comparisons")
     for name, run in live.items():
         check(re.fullmatch("[0-9a-f]{64}", run["output_sha256"]), f"{name} output digest")
         labels = []
@@ -162,7 +199,10 @@ def verify(result):
             check(status == "ok" or tp + fp == 0, f"{name} matches on empty output")
             labels.append([lang, tp + fn, fp + tn])
         check(sha256(json.dumps(labels).encode()).hexdigest() == LABEL_COUNTS_SHA, f"{name} label totals")
-        check(run["scores"] == report(run, langs), f"{name} scores")
+        expected = report(run, langs)
+        if reviewed:
+            expected.update(splits(run, set(dev)))
+        check(run["scores"] == expected, f"{name} scores")
     check(result["bootstrap"] == paired_interval(live), "paired interval")
 
 
@@ -172,13 +212,20 @@ def main():
     parser.add_argument("--spider", type=Path, default=Path("./spider"))
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verify", action="store_true", help="recompute the saved scores offline")
+    parser.add_argument("--reviewed", action="store_true", help="repeat after reviewing the development subset")
     args = parser.parse_args()
     if args.verify:
-        result = json.loads(RESULTS.read_text(encoding="utf-8"))
-        verify(result)
+        result = json.loads((REVIEWED if args.reviewed else RESULTS).read_bytes())
+        verify(result, args.reviewed)
         print("Verified snippet evaluation")
     elif args.corpus:
         result = measure(args)
+        if args.reviewed:
+            result["dev_indices"] = development_indices(args.corpus)
+            dev = set(result["dev_indices"])
+            for run in result["live"].values():
+                run["scores"].update(splits(run, dev))
+            result["comparison"] = comparison(result["live"], dev, json.loads(RESULTS.read_bytes())["live"])
         if args.output:
             data = json.dumps(result, indent=2)
             data = re.sub(r"\[\s+(\d+),\s+(\d+),\s+(\d+),\s+(\d+)\s+\]", r"[\1, \2, \3, \4]", data)

@@ -45,6 +45,7 @@ jobs:
       - run: python3 benchmarks/articles/run.py --verify --reviewed
       - run: python3 benchmarks/articles/throughput.py --verify --reviewed
       - run: python3 -I benchmarks/snippets/run.py --verify
+      - run: python3 -I benchmarks/snippets/run.py --verify --reviewed
       - run: python3 scripts/mutations.py ./spider
       - run: python3 benchmarks/check_extraction.py ./spider
       - run: python3 -m venv "$RUNNER_TEMP/xpath" && "$RUNNER_TEMP/xpath/bin/pip" install lxml==6.2.1

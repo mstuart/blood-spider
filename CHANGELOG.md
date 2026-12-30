@@ -17,9 +17,9 @@ From a [source checkout](https://github.com/mstuart/blood-spider/tree/v0.5.0), r
 
 ## Accuracy and speed
 
-The first reader reached 0.9571 F1 on 116 held-out Scrapinghub articles. After reviewing errors, the release reader scored 0.9756 on the same pages with 43 exact matches. In a separate test of 1,018 pages across 28 languages, Spider scored 0.9006 against Trafilatura 2.4.0’s 0.9230. This second test checks labeled snippets. It includes 30 abstentions and two resource-limit errors.
+The first reader reached 0.9571 F1 on 116 held-out Scrapinghub articles. After reviewing errors, the release reader scored 0.9765 on the same pages with 44 exact matches. In a separate test of 1,018 pages across 28 languages, the initial Spider reader scored 0.9006 against Trafilatura 2.4.0’s 0.9230. This second test checks labeled snippets. We used 388 of these pages to refine the reader. On the remaining 630 pages, Spider improved from 0.9018 to 0.9144 and Trafilatura scored 0.9216. Across all 1,018 pages the release scored 0.9167 with 17 abstentions and one resource-limit error.
 
-On 181 local files, the release reader processed 346 pages/s and Trafilatura 53 on the same Linux host. These timings exclude networking and rendering. See the [article measurements](https://github.com/mstuart/blood-spider/tree/v0.5.0/benchmarks/articles) and [multilingual results](https://github.com/mstuart/blood-spider/tree/v0.5.0/benchmarks/snippets) for inputs, scoring and reproduction steps.
+On 181 local files, the release reader processed 313 pages/s and Trafilatura 50 on the same Linux host. These timings exclude networking and rendering. See the [article measurements](https://github.com/mstuart/blood-spider/tree/v0.5.0/benchmarks/articles) and [multilingual results](https://github.com/mstuart/blood-spider/tree/v0.5.0/benchmarks/snippets) for inputs, scoring and reproduction steps.
 
 ## Install
 

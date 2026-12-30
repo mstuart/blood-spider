@@ -18,15 +18,23 @@ test.use({
 test("the offline report separates first, revised, and archived results on a phone", async ({
   page,
 }) => {
-  const [html, first, revised, snippets, speed, revisedSpeed] =
-    await Promise.all([
-      readFile(new URL("../dist/report.html", import.meta.url), "utf8"),
-      benchmark("articles/results"),
-      benchmark("articles/reviewed"),
-      benchmark("snippets/results"),
-      benchmark("articles/throughput"),
-      benchmark("articles/reviewed-throughput"),
-    ]);
+  const [
+    html,
+    first,
+    revised,
+    snippets,
+    reviewedSnippets,
+    speed,
+    revisedSpeed,
+  ] = await Promise.all([
+    readFile(new URL("../dist/report.html", import.meta.url), "utf8"),
+    benchmark("articles/results"),
+    benchmark("articles/reviewed"),
+    benchmark("snippets/results"),
+    benchmark("snippets/reviewed"),
+    benchmark("articles/throughput"),
+    benchmark("articles/reviewed-throughput"),
+  ]);
   await page.setContent(html);
   const scores = page.getByRole("table", { name: "Article extraction F1" });
   const f1 = ({ scores: runs }) =>
@@ -47,10 +55,18 @@ test("the offline report separates first, revised, and archived results on a pho
   await expect(page.locator("#snippets tbody td")).toHaveText(
     [snippets.live.article, snippets.live.trafilatura_live].flatMap(
       ({ scores: { all } }) => [
-        all.f1.toFixed(3),
+        all.f1.toFixed(4),
         String(all.fn),
         String(all.fp),
       ]
+    )
+  );
+  await expect(page.locator("#snippet-review tbody td")).toHaveText(
+    [
+      reviewedSnippets.live.article,
+      reviewedSnippets.live.trafilatura_live,
+    ].flatMap(({ scores: run }) =>
+      [run.test, run.dev, run.all].map((split) => split.f1.toFixed(4))
     )
   );
   await expect(page.locator("#columns tbody td")).toHaveText([

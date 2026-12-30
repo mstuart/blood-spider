@@ -132,41 +132,62 @@ function review(first, revised, link) {
   const { article } = revised.live;
   const { test } = article.scores;
   return `<section id="review"><h2>After reviewing the errors</h2>
-<p>We revised Spider after seeing the results on all 181 Scrapinghub pages. The second run used the same pages. Only the first run was blind.</p>
+<p>We revised Spider after seeing the results on all 181 Scrapinghub pages. We ran the final reader on those same pages. Only the first test was blind.</p>
 <table aria-label="Spider F1 before and after review">
 <thead><tr><th>Spider F1</th><th>116 pages</th><th>Dev</th><th>All</th></tr></thead>
 <tbody>
 ${articleRow("First run", first.live.article)}
 ${articleRow("Revised", article)}
 </tbody></table>
-<p>The revised reader returned text on all 116 original test pages and matched the reference words exactly on ${Math.round(test.accuracy * 116)}.</p>
+<p>The final reader returned text on ${116 - test.empty} of the original 116 test pages and matched the reference words exactly on ${Math.round(test.accuracy * 116)}.</p>
 <p><a href="${link}/articles/reviewed.json">See the revised page counts</a></p></section>`;
 }
 
-function snippets({ live, bootstrap }, link) {
+function snippets({ live, bootstrap }) {
   const rows = [
     ["Spider 0.5", live.article.scores.all],
     ["Trafilatura", live.trafilatura_live.scores.all],
   ]
     .map(
       ([name, run]) =>
-        `<tr><th scope="row">${name}</th><td>${run.f1.toFixed(3)}</td><td>${run.fn}</td><td>${run.fp}</td></tr>`
+        `<tr><th scope="row">${name}</th><td>${run.f1.toFixed(4)}</td><td>${run.fn}</td><td>${run.fp}</td></tr>`
     )
     .join("");
   const { empty, abstained, errors } = live.article.scores.all;
-  return `<section id="snippets"><h2>Passages in 28 languages</h2>
-<p>Trafilatura’s own test suite marks 2,979 passages to keep and 2,810 to exclude across 1,018 pages. We ran the revised reader and Trafilatura 2.4.0 on the same files. German accounts for 689 pages and English for 170.</p>
+  return `<section id="snippets"><h2>First test in 28 languages</h2>
+<p>Trafilatura’s own test suite marks 2,979 passages to keep and 2,810 to exclude across 1,018 pages. We ran Spider and Trafilatura 2.4.0 on these files before using any of them to tune Spider. German accounts for 689 pages and English for 170.</p>
 <table aria-label="Multilingual passage scores"><thead><tr><th>Reader</th><th>F1</th><th>Missed</th><th>Extra</th></tr></thead><tbody>${rows}</tbody></table>
 <p>“Missed” counts required passages left out. “Extra” counts unwanted passages kept. Spider returned no text on ${empty} pages, including ${abstained} abstentions and ${errors} errors. Trafilatura returned text for every page.</p>
-<p>Trafilatura scored higher on this test. The F1 difference (Spider minus Trafilatura) was ${bootstrap.delta.toFixed(3)}, with a 95% paired bootstrap interval of ${bootstrap.low.toFixed(3)} to ${bootstrap.high.toFixed(3)}. This test pools passage counts across pages, so its F1 scores aren’t directly comparable with Scrapinghub’s.</p>
-<p><a href="${link}/snippets">Review the passage test</a></p></section>`;
+<p>Trafilatura scored higher on this test. The F1 difference (Spider minus Trafilatura) was ${bootstrap.delta.toFixed(4)}, with a 95% paired bootstrap interval of ${bootstrap.low.toFixed(4)} to ${bootstrap.high.toFixed(4)}. This test pools passage counts across pages, so its F1 scores aren’t directly comparable with Scrapinghub’s.</p>
+</section>`;
+}
+
+function reviewedSnippets({ live, comparison }, link) {
+  const { article, trafilatura_live: trafilatura } = live;
+  const { dev, test: evaluation } = article.scores;
+  const { first, trafilatura: other } = comparison;
+  const rows = [
+    ["Spider 0.5", article.scores],
+    ["Trafilatura", trafilatura.scores],
+  ]
+    .map(
+      ([name, run]) =>
+        `<tr><th scope="row">${name}</th>${["test", "dev", "all"].map((split) => `<td>${run[split].f1.toFixed(4)}</td>`).join("")}</tr>`
+    )
+    .join("");
+  return `<section id="snippet-review"><h2>Recheck on 630 pages</h2>
+<p>We split the pages by hostname, used ${dev.pages} for development, and evaluated both readers on the remaining ${evaluation.pages}. We knew the overall result before the split but had not reviewed those ${evaluation.pages} pages individually.</p>
+<table aria-label="Passage F1 after review"><thead><tr><th>Reader</th><th>Test</th><th>Dev</th><th>All</th></tr></thead><tbody>${rows}</tbody></table>
+<p>On those ${evaluation.pages} pages, Spider’s F1 rose by ${first.delta.toFixed(4)}. It returned no text on ${evaluation.empty} pages, including ${evaluation.abstained} abstentions and one error.</p>
+<p>Spider’s F1 minus Trafilatura’s was ${other.delta.toFixed(4)}. The 95% paired bootstrap interval of ${other.low.toFixed(4)} to ${other.high.toFixed(4)} includes zero, so the ranking on this subset remains uncertain.</p>
+<p><a href="${link}/snippets">Review both passage tests</a></p></section>`;
 }
 
 function articleSpeed(first, revised) {
   const rows = [
     ["Spider · first", first.results.article],
     ["Trafilatura · first", first.results.trafilatura_live],
-    ["Spider · revised", revised.results.article],
+    ["Spider · final", revised.results.article],
     ["Trafilatura · rerun", revised.results.trafilatura_live],
   ]
     .map(
@@ -237,6 +258,7 @@ export async function writeReport(repo, report, esc) {
     revised,
     revisedSpeed,
     passages,
+    reviewedPassages,
     table,
     rail,
   ] = await Promise.all([
@@ -249,6 +271,7 @@ export async function writeReport(repo, report, esc) {
     benchmark("articles/reviewed"),
     benchmark("articles/reviewed-throughput"),
     benchmark("snippets/results"),
+    benchmark("snippets/reviewed"),
     benchmark("columns"),
     benchmark("departures"),
   ]);
@@ -276,7 +299,8 @@ export async function writeReport(repo, report, esc) {
 <body><article><header><span>Blood Spider</span><span>v0.5.0</span></header>
 ${articles(quality, link, esc)}
 ${review(quality, revised, link)}
-${snippets(passages, link)}
+${snippets(passages)}
+${reviewedSnippets(reviewedPassages, link)}
 ${articleSpeed(speed, revisedSpeed)}
 ${columns(table, link)}
 ${departures(rail, link)}

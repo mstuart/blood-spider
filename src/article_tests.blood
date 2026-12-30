@@ -63,3 +63,45 @@ test "a featured link with the only h1 cannot displace a longer independent stor
     let result = article("<main>$lead$card</main>")?
     assert result.text.starts_with("The council") && result.blocks == 2
 }
+
+test "article keeps separate prose ahead of a row of recommendation cards" {
+    let lead = "Der Betrieb beginnt am frühen Montagmorgen im gesamten Stadtgebiet. Reisende erreichen die Haltestelle während der Bauarbeiten über einen kurzen Fußweg."
+    let tail = "Le passage restera ouvert toute la journée et les agents de la gare accompagneront les familles vers les nouveaux quais."
+    let teaser = "<article><h2>Services</h2><p>See the full schedule for departures next month.</p></article>"
+    assert article("<main>$teaser$teaser$teaser</main>")?.text.is_empty()
+    assert article("<main><div>$lead $tail</div>$teaser$teaser</main>")?.text.is_empty()
+    let breaks = "<main><div>$lead<br><br>$tail</div>$teaser$teaser</main>"
+    assert article(breaks)?.text == "$lead $tail"
+    assert article("<main><section><h2>$lead</h2><h2>$tail</h2></section>$teaser$teaser</main>")?.text.is_empty()
+    let page = "<main><section><p>$lead</p><p>$tail</p></section>$teaser$teaser$teaser</main>"
+    assert article(page)?.text == "$lead\n\n$tail"
+}
+
+test "article keeps a shared content wrapper while excluding the sharing controls" {
+    let body = "El servicio de transporte vuelve a su horario habitual este viernes."
+    let page = "<article><div class='content-sharing-container'><p>$body</p><div class='sharing'>Use these buttons to share this report with friends.</div></div></article>"
+    assert article(page)?.text == body
+    assert article("<article><div class='entry share'><p>$body</p></div><div class='share'>$body</div></article>")?.text == body
+}
+
+test "article skips namespaced widgets but keeps prose in a layout container" {
+    let html = r#"<div class="sidebar-right"><article><div class="entry-content">
+    <p>The station will reopen on Friday after crews finish the repairs.</p>
+    <div class="gallery__caption--small">Photo of the old station as it looked before repairs began.</div>
+    <div class="entry-comments"><p>How far is the station from the town center?</p></div>
+    <div class="widget-related">More reports about rail and bus services in the area.</div>
+    <div role="toolbar">Print, share, or bookmark this page.</div>
+    <p>Service resumes at noon.</p></div></article></div>"#
+    let result = article(html)?
+    assert result.text == "The station will reopen on Friday after crews finish the repairs.\n\nService resumes at noon."
+}
+
+test "article keeps taxonomy and form labels distinct from widgets" {
+    let html = r#"<div class="tag-rating category-teaser"><form>
+    <p>A small loaf uses two ingredients measured by weight.</p>
+    <p><label for="flour">Flour</label> and water go into the bowl first.</p>
+    <div class="post_ratings">How well did the recipe work for you?</div>
+    </form></div>"#
+    let result = article(html)?
+    assert result.text == "A small loaf uses two ingredients measured by weight.\n\nFlour and water go into the bowl first."
+}

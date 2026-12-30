@@ -164,9 +164,9 @@ blood test --engine native --frozen
 
 ### Article text
 
-On [116 previously unseen articles](benchmarks/articles/), the first reader scored **0.9571 F1** against Trafilatura 2.4.0’s **0.9591**. After we reviewed the errors, Spider reached **0.9756** on those same pages. This led the 37 results we scored, including 34 archived outputs. Only the first measurement was blind. In the final local timing run, Spider processed 346 pages/s and Trafilatura 53. Each Spider invocation started a process. Python reused its interpreter. Neither reader fetched pages.
+On [116 previously unseen articles](benchmarks/articles/), the first reader scored **0.9571 F1** against Trafilatura 2.4.0’s **0.9591**. After we reviewed the errors, Spider reached **0.9765** on those same pages. This led the 37 results we scored, including 34 archived outputs. Only the first measurement was blind. In the final local timing run, Spider processed 313 pages/s and Trafilatura 50. Each Spider invocation started a process. Python reused its interpreter. Neither reader fetched pages.
 
-On [1,018 different pages in 28 languages](benchmarks/snippets/), Spider scored **0.9006 F1** against Trafilatura’s **0.9230**. This test checks specific passages to keep or exclude. The first test compares full word sequences. The scores measure different things. Check a sample from your own sources, especially pages with little continuous prose.
+On [1,018 different pages in 28 languages](benchmarks/snippets/), Spider first scored **0.9006 F1** against Trafilatura’s **0.9230**. We used 388 of those pages to improve the reader. On the remaining 630, Spider improved from **0.9018** to **0.9144** and Trafilatura scored **0.9216**. Spider kept nine fewer unwanted passages but missed 33 more required ones. This test checks specific passages to keep or exclude. The first test compares full word sequences. The scores measure different things. Check a sample from your own sources, especially pages with little continuous prose.
 
 ### Typed fields
 

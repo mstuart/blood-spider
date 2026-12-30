@@ -5,6 +5,6 @@ The native executable uses the [Blood 0.0.27 runtime, standard library and offic
 - [Blood license](notices/Blood-LICENSE), [Blood notices](notices/Blood-NOTICES.md) and [Unicode license](notices/UNICODE-LICENSE.txt)
 - [bsoup license](notices/bsoup-LICENSE) and [bsoup notices](notices/bsoup-NOTICES.md)
 
-[blood-proptest](https://github.com/mstuart/blood-proptest) is an MIT-licensed test dependency. The optional renderer uses [Playwright Core](https://github.com/microsoft/playwright) under Apache-2.0. Install Node.js, Chromium and curl separately. Their executables are distributed by their respective projects.
+[blood-proptest](https://github.com/mstuart/blood-proptest) is an MIT-licensed test dependency. The optional renderer uses [Playwright Core](https://github.com/microsoft/playwright) under Apache-2.0. The optional HTTP bridge uses the [Model Context Protocol TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) under MIT. Install Node.js, Chromium and curl separately. Their executables are distributed by their respective projects.
 
 The documentation build includes the Geist, Geist Mono and Newsreader font licenses alongside the self-hosted font files.

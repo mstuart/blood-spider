@@ -1,0 +1,9 @@
+Package {
+    name: "headings"
+    src: "src"
+    entry: "headings.main"
+    caps: [.Env, .Stdio, .Clock, .Fs, .Process]
+    deps: [
+        Dep { name: "spider", source: .Path { path: "../.." }, caps: [.Env, .Stdio, .Clock, .Fs, .Process] }
+    ]
+}

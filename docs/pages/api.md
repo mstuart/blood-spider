@@ -8,6 +8,7 @@ Blood Spider 0.1.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 
 | Command                         | Result                                                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `catalog URL`                   | Collect variants from a [public storefront](../../examples/storefront/README.md)                                    |
 | `request PLAN.json`             | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                |
 | `browser PLAN.json`             | [Interact with a JavaScript application](../browser.md) in Chromium                                                 |
 | `run PLAN.json`                 | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                          |
@@ -48,7 +49,7 @@ Read the exit status before consuming an export. A review result can include use
 
 `--format markdown` creates a table. The `markdown` command converts the document itself.
 
-A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. It supports JSON and JSONL only. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
+A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. For JSONL, add `--stream` to emit each page as the crawl proceeds. With `--format markdown` the crawler renders document content, skips blank documents, adds a source URL before each page and separates pages with a horizontal rule. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
 
 `test` and `diff` produce a JSON object with `ok` and `changes`. Changes identify a key, field, reason, and the before and after text. The reasons include `added`, `removed`, `schema`, `structure`, `presence`, `value` and the failed field's status. A schema change can produce a diff even if the values match.
 
@@ -146,6 +147,8 @@ test "read a heading" {
 
 | Function                                               | Use                                                                                                 |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `run_spider(url, options, mut handler)`                | Use [lifecycle callbacks](../../examples/hooks/README.md) for page editing and early stopping       |
+| `catalog(url)`                                         | Return a JSON array of public storefront variants                                                   |
 | `Document.parse(html)`                                 | Parse once for repeated `css`, `xpath` and `query` calls                                            |
 | `query_json(html, plan)`                               | Execute a query plan and return a JSON count and values                                             |
 | `markdown(html)`                                       | Convert an HTML document to Markdown                                                                |
@@ -157,7 +160,7 @@ test "read a heading" {
 | `select_values(html, field)`                           | Return direct matches in document order                                                             |
 | `extract(html, contract, baseline)`                    | Return `Vec<Row>`. Pass `[]` for a first extraction, then the previous verified rows for comparison |
 | `verified(rows)`                                       | Require a nonempty result and only `ok` or `absent` fields                                          |
-| `export_rows(source, rows, contract, format)`          | Format records as `.Json`, `.Jsonl`, `.Csv` or `.Markdown`                                          |
+| `export_rows(source, rows, contract, format)`          | Format records as `.Json`, `.Jsonl`, `.Csv`, `.Xml` or `.Markdown`                                  |
 | `record(html, schema)` and `read_snapshot(text)`       | Create a regression fixture or read one from JSON                                                   |
 | `compare(before, after)`                               | Return field and membership changes, matched by key                                                 |
 | `fetch(url, options)` and `crawl(url, options)`        | Return one `Page` or a `Vec<Page>`. Pass `CrawlOptions {}` for defaults                             |

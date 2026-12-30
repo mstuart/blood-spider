@@ -91,10 +91,12 @@ For a large collection, use `--stream` to write JSONL as batches finish. Set `--
 
 | Need | How to start |
 | --- | --- |
-| Read an HTTP API or submit a form | [Request plans](docs/request.md) support methods, query parameters, headers, JSON, forms, cookies and response metadata. |
+| Read an HTTP API or submit a form | [Request plans](docs/request.md) support methods, query parameters, headers, JSON, forms, multipart file uploads, cookies and response metadata. |
 | Wait for JavaScript or inspect an XHR response | [Browser plans](docs/browser.md) run in sandboxed Chromium. Try the [local example](examples/browser.json) with a real page, session state and screenshot. |
 | Schedule more than one starting URL | [Job plans](docs/jobs.md) support named sessions, priority, filters, key deduplication, summary counts and streaming verified records. |
-| Use a model to inspect pages | [MCP](docs/webmcp.md) accepts supplied HTML offline by default. An explicit origin enables single and batch GET requests. |
+| Collect a public storefront catalog | [The storefront example](examples/storefront/) reads Shopify-compatible collection and product feeds and deduplicates variants. |
+| Control the crawl in your application | [Implement the Spider trait](examples/hooks/) to filter, edit or keep pages and stop early. |
+| Use a model to inspect pages | [MCP](docs/webmcp.md) accepts supplied HTML offline by default. An explicit origin enables single and batch GET requests. The [optional bridge](docs/webmcp.md#add-a-local-http-transport) adds loopback HTTP, approved browser plans and screenshots. |
 
 ## Use the library
 
@@ -145,13 +147,13 @@ python3 scripts/network.py ./spider
 python3 scripts/query.py ./spider
 python3 scripts/workflows.py ./spider
 python3 scripts/request.py ./spider
-python3 scripts/jobs.py ./spider
+python3 scripts/jobs.py ./spider\npython3 scripts/storefront.py ./spider\npython3 benchmarks/verify.py
 python3 scripts/webmcp.py ./spider
 ```
 
 The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
 
-For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
+The optional [MCP bridge tests](docs/webmcp.md#give-an-agent-one-browser-plan) require Node.js 24, Chromium and the locked dependencies in `bridge/` and `renderer/`. For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox. To build the docs, use Node.js 24 and Info-ZIP. In `docs/`, run `npm ci --ignore-scripts`, `npm run check`, `npx playwright install chromium` and `npm test`. Run `npm start` to read the site locally.
 
 ## License
 

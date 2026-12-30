@@ -65,3 +65,30 @@ Each tool returns JSON in the first MCP text content item. Check `isError` befor
 - Web tools allow GET only and accept no cookie jars, custom headers, request plans, script execution or file paths.
 
 For a local test, run `python3 scripts/webmcp.py ./spider`. Run `python3 scripts/interactive.py ./spider` separately to check offline mode.
+
+## Add a local HTTP transport
+
+The optional Node.js bridge forwards requests to the native MCP server. Build `./spider` in the repository root, install Node.js 24 and run the following commands there.
+
+```sh
+npm ci --prefix bridge --ignore-scripts
+export SPIDER_MCP_TOKEN="$(openssl rand -hex 32)"
+node bridge/server.mjs --http 8765
+```
+
+Connect a trusted MCP client to `http://127.0.0.1:8765/mcp` using Streamable HTTP and the header `Authorization: Bearer <token>`. Configure the client from the same protected environment without putting the token in a command line, log or checked-in file. Stop the server when you finish, then run `unset SPIDER_MCP_TOKEN`. The bridge binds only to IPv4 loopback, checks the Host header, rejects browser Origin headers, requires a bearer token and handles one active tool call at a time. Do not expose the listener through a public proxy. The client must accept JSON responses to POST requests. There is no persistent SSE stream.
+
+Use `--origin https://docs.example` to add the two origin-limited native tools. Without `--http` the bridge uses stdio. The native CLI remains the simpler choice for offline extraction.
+
+## Give an agent one browser plan
+
+Choose an approved, read-only interaction ahead of time. Serve `examples` from the project root using `python3 -m http.server 8765 --bind 127.0.0.1 --directory examples`. With a working Chromium sandbox, start the bridge in a second terminal or configure your MCP client to launch it.
+
+```sh
+npm ci --prefix renderer --ignore-scripts
+node bridge/server.mjs --plan examples/mcp-browser.json
+```
+
+Call `spider_browser` with `{"screenshot":true}`. The tool executes the saved plan in a fresh Chromium context. It returns the captured DOM and network report as JSON text, plus a PNG of the last page when requested. The caller can only choose whether to include the screenshot. URLs, waits, interactions and capture settings come from the startup plan. Session files and output paths are unavailable in bridge plans. Use the [browser CLI](../browser.md) for those features.
+
+The bridge accepts up to ten browser calls per process and screenshots up to 2 MiB. The plan has its own origin, independent of `--origin`, and can trigger site actions. Review the entire plan before granting access. Treat returned HTML, screenshots and response data as untrusted and potentially sensitive. Run `node bridge/test.mjs` from the repository root to exercise both transports, authorization and a real browser capture on loopback.

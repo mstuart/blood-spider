@@ -1,0 +1,47 @@
+namespace headings
+
+priv struct Headings {
+    started: bool = false
+    titles: Vec<str> = []
+    stats: spider.SpiderStats = spider.SpiderStats {}
+    failed: bool = false
+}
+
+impl spider.Spider for Headings {
+    fn on_start(mut state: Self, seed: str) {
+        state.started = !seed.is_empty()
+    }
+
+    fn on_page(mut state: Self, mut page: spider.Page) -> spider.PageAction {
+        let doc = spider.Document.parse(page.html) ?? return .Skip
+        let titles = doc.css("h1::text") ?? return .Skip
+        if titles.len() != 1 { return .Skip }
+        state.titles.push(titles[0].clone())
+        page.html = titles[0].clone()
+        if state.titles.len() >= 2 { .KeepAndStop } else { .Keep }
+    }
+
+    fn on_finish(mut state: Self, stats: spider.SpiderStats) {
+        state.stats = stats
+    }
+
+    fn on_error(mut state: Self, _error: spider.CrawlError, stats: spider.SpiderStats) {
+        state.failed = true
+        state.stats = stats
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Fs, std.sys.Clock } {
+    let url = std.sys.Env.arg(0) ?? return 2
+    let state = Headings {}
+    let opts = spider.CrawlOptions { jobs: 1, depth: 1, limit: 10 }
+    let pages = try { spider.run_spider(url, opts, mut state)? } catch {
+        e => {
+            std.sys.Stdio.eprintln("failed=${state.failed} visited=${state.stats.visited} error=$e")
+            return 2
+        },
+    }
+    std.sys.Stdio.eprintln("started=${state.started} visited=${state.stats.visited} kept=${state.stats.kept} stopped=${state.stats.stopped}")
+    std.sys.Stdio.write_out_no_sigpipe("${std.json.encode(pages)}\n") ?? return 2
+    0
+}

@@ -79,6 +79,8 @@ Spider follows `a[href]` and `area[href]` in breadth-first order. It resolves re
 
 Use `--schema examples/product.json` on a catalog to export only product rows. Pages without a matching row are skipped. Review rows that have `ok: false`. If no page produces a match, the command exits with `1`.
 
+To save a collection as a single readable file, run `./spider crawl https://example.com --depth 1 --limit 5 --format markdown --output collection.md`. Omit selectors to preserve page headings and links. With selectors, Markdown output becomes a table of extracted fields.
+
 ### Stream each page
 
 ```sh
@@ -98,7 +100,7 @@ while spider.next_page(mut stream)? is .Some(page) {
 }
 ```
 
-For several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
+For programmable control, [implement the Spider trait](../../examples/hooks/README.md) on your own state object. The callbacks run at startup, on each delivered page and on completion or failure.\n\nFor several sites, [run a job plan](../jobs.md) with named sessions, seed priorities, row filters and optional deduplication.
 
 ### Resume after interruption
 
@@ -114,7 +116,7 @@ The CLI accepts localhost and private addresses for development. Only accept see
 
 ## Choose a fetcher
 
-For a JSON API, use a [request plan](../request.md) to set the method, headers and body. Inspect the returned HTTP status even when the CLI completes successfully.
+For a JSON API, use a [request plan](../request.md) to set the method, headers and body. A trusted request plan can also send local files as multipart form data. Review the paths and destination before executing a plan. Inspect the returned HTTP status even when the CLI completes successfully.
 
 For a page that loads scripts or data after navigation, use a [live browser plan](../browser.md) to wait for a selector, interact with controls and capture the rendered HTML. External requests must share the original origin. Use a separate plan for each site.
 

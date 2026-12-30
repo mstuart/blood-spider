@@ -68,6 +68,9 @@ td {
   text-align: right;
   border-bottom: 1px solid #ddd9d1;
 }
+th {
+  overflow-wrap: anywhere;
+}
 th:where(:first-child) {
   padding-left: 0;
   text-align: left;
@@ -152,4 +155,51 @@ pre {
   .values {
     display: grid;
   }
+}
+nav,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  font-size: 0.95rem;
+}
+nav a {
+  padding-block: 0.4rem;
+}
+footer {
+  padding-top: 1rem;
+  border-top: 1px solid #cbc6bb;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding-block: 1rem;
+  margin-block: 1.5rem;
+  background: #f1efe8;
+}
+dl div {
+  padding-inline: clamp(0.55rem, 2.8vw, 1.25rem);
+}
+dl div + div {
+  border-left: 1px solid #cbc6bb;
+}
+dt {
+  font-size: clamp(0.8rem, 3.35vw, 1rem);
+}
+dd {
+  margin: 0;
+  font-size: clamp(1.35rem, 5vw, 2.25rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #166649;
+  letter-spacing: -0.04em;
+}
+.group {
+  padding-top: 1.35rem;
+  font-size: 0.93em;
+  font-weight: 600;
+  color: #58554e;
+}
+.interval {
+  white-space: nowrap;
 }

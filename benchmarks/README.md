@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For main text, start with the [Scrapinghub article benchmark](articles/) and [multilingual snippet check](snippets/). The first compares word sequences on 181 pages. The second tests required and unwanted snippets on 1,018 different pages. Keep their scores separate.
+
 The [sequential crawl benchmark](real_spider/) compares Blood Spider 0.4.0 and 0.3.0 with Scrapling's Spider scheduler on the same HTTP and HTTPS site. For batches of independent jobs, the [pipeline benchmark](throughput/) measures throughput and memory with and without persistent workers.
 
 ## Extraction accuracy
@@ -24,6 +26,12 @@ These offline tests run `extract --baseline … --recover-at 75` and score every
 | Rail departures, no witness | 0.4.0 | 9 | 0 | 3 | 6 |
 | Rail departures, with witness | 0.3.0 | 4 | 0 | 8 | 6 |
 | Rail departures, with witness | 0.4.0 | 5 | 0 | 7 | 6 |
+| Rail departures, no witness | 0.5.0 | 11 | 0 | 1 | 6 |
+| Rail departures, with witness | 0.5.0 | 8 | 0 | 4 | 6 |
+| Permuted table columns | 0.4.0 | 72 | 216 | 0 | 0 |
+| Permuted table columns | 0.5.0 | 288 | 0 | 0 | 0 |
+
+The 0.5 rail scores are regression checks. In the [table test](columns.py), we change the numbers, reverse three keyed rows and evaluate every permutation of four numeric columns with both CSS and XPath. With recovery off, Spider 0.5 withholds the 216 moved values. See [results by mode](columns.json). To test the current reader against a 0.4 recording, run `python3 benchmarks/columns.py ./spider --recorder ./spider-0.4.0 --check`. For separate comparisons run the script without `--check` and pass either version as the first argument.
 
 The price, catalog, and schedule cases informed development of the [0.4 matcher](../docs/adaptive.md). Each catalog run checks 16 pages with three products and three fields each. Spider 0.4.0 recovered nine more values than 0.3.0 when the old selectors moved to a previous offer. Both schemas gave the same results in 0.4.0.
 
@@ -70,7 +78,9 @@ The warm timer starts after reading the input and stops before encoding JSON. Th
 
 [crawl.py](crawl.py) serves a fixed, uncompressed site on an ephemeral loopback port. Each client reads the same permissive robots file, visits the index, discovers 24 pages, and visits them sequentially. The server closes each connection. The test rejects any difference in the 26 request paths, their order, or the 720 returned titles. After one discarded run per stack, it measures 11 fresh processes per stack in shuffled order. The [raw crawl data](crawl-results.json) includes every recorded time.
 
-This is a comparison of complete example programs. Blood Spider runs `crawl --jobs 1 --delay-ms 0 --retries 0 --depth 1`, uses the native reactor for plain HTTP, enforces crawler policies, and emits JSONL records with diagnostics. The [other clients](loopback/) use their language's HTTP library, check the known robots response, and emit a JSON array of titles. The Python client uses Scrapling's parser with urllib. The [sequential crawl benchmark](real_spider/) runs Scrapling's Spider scheduler. Process startup and output costs count in this experiment.
+This is a comparison of complete example programs. Blood Spider runs `crawl --jobs 1 --delay-ms 0 --retries 0 --depth 1`, uses the native reactor for plain HTTP, enforces crawler policies, and emits JSONL records with diagnostics. The [other clients](loopback/) use their language's HTTP library, check the known robots response, and emit a JSON array of titles. The Python client uses Scrapling's parser with urllib. For main text, start with the [Scrapinghub article benchmark](articles/) and [multilingual snippet check](snippets/). The first compares word sequences on 181 pages. The second tests required and unwanted snippets on 1,018 different pages. Keep their scores separate.
+
+The [sequential crawl benchmark](real_spider/) runs Scrapling's Spider scheduler. Process startup and output costs count in this experiment.
 
 ## Compare releases
 

@@ -32,6 +32,11 @@ priv struct Reading {
     lines: Vec<Passage> = []
     best: Region = Region {}
     story_depth: u64 = 0
+    nested_stories: u64 = 0
+    primary_is_group: bool = false
+    headlines: u64 = 0
+    headed_count: u64 = 0
+    headed: Region = Region {}
     largest: u64 = 0
     runner_up: u64 = 0
     primary: Region = Region {}
@@ -112,13 +117,14 @@ priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
             token == "caption" || token == "relatedposts" || token == "readmore" || token == "read-more" ||
             token == "advert" || token == "share" || token == "tags" || token == "social" ||
             token == "advertisement" || token == "advertising" || token == "newsletter" || token == "subscribe" || token == "promo" ||
+            token == "pagination" || token == "breaking-news" || token == "print-header" ||
             token == "meta" || token == "cookie" || token == "menu" || token == "ad" { return true }
     }
     for key in ["comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
         "newsletter-", "cookie-", "outbrain", "share-", "social-share", "social-buttons", "sharing", "byline", "tags-list",
         "breadcrumb", "footer", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
-        "read-next", "recirculat", "most-read", "promo-", "pagination", "post-meta", "article-meta",
-        "breaking-news", "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
+        "read-next", "recirculat", "most-read", "promo-", "post-meta", "article-meta",
+        "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
         "ad-slot", "sub-head", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
         if mark.contains(key) { return true }
     }
@@ -152,6 +158,7 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
         let tag = tag_name(page, child)
         if tag == "meta" || tag == "link" || tag == "title" || tag == "h1" {
+            if tag == "h1" && state.story_depth == 1 && !page.text(child).trim().is_empty() { state.headlines += 1 }
             story_meta(page, child, mut state)
             continue
         }
@@ -179,7 +186,12 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         }
         finish_passage(mut state, parent)?
         let start = state.lines.len()
-        if tag == "article" { state.story_depth += 1 }
+        let nested = state.nested_stories
+        if tag == "article" {
+            if state.story_depth == 1 { state.nested_stories += 1 }
+            state.story_depth += 1
+        }
+        let headlines = state.headlines
         let before = state.mass
         let cost = state.noise
         read_blocks(page, child, depth+1, tag, linked, mut state)?
@@ -196,9 +208,14 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         // index. Never present them as one story. A dominant article can
         // still contain several nested sections or short related cards.
         if tag == "article" && state.story_depth == 0 {
+            if state.headlines > headlines {
+                state.headed_count += 1
+                state.headed = Region { start, end: state.lines.len(), rank }
+            }
             if mass > state.largest {
                 state.runner_up = state.largest
                 state.largest = mass
+                state.primary_is_group = state.nested_stories - nested >= 2
                 state.primary = Region { start, end: state.lines.len(), rank }
             } else if mass > state.runner_up { state.runner_up = mass }
         }
@@ -233,7 +250,10 @@ pub fn article(html: str) -> Article fails { ExtractError } {
     }
     let span = state.best
     if state.runner_up != 0 {
-        if state.runner_up * 2 >= state.largest { return move state.story }
+        // A collection of teaser cards can outweigh a short story. A unique
+        // top-level article heading distinguishes it from those cards.
+        if state.primary_is_group && state.headed_count == 1 { state.primary = state.headed }
+        else if state.runner_up * 2 >= state.largest { return move state.story }
         if span.start < state.primary.start || span.end > state.primary.end { span = state.primary }
     }
     if span.rank == 0 && state.mass > 0 { span.end = state.lines.len() }

@@ -2,6 +2,8 @@
 
 A store redesign can leave a selector pointing at a crossed-out price. In this example, you'll record a known-good page, compare two revisions, and turn the original into a regression test. All three HTML files ship with the project.
 
+To start with an article or a product offer, build the CLI below and try the [article](../articles.md) or [JSON-LD](../jsonld.md) example.
+
 ## Build the CLI
 
 Use [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang and Git. Linux x86-64 is the tested target. Install curl 8.4 or later for HTTPS, cookie jars and request plans. On Linux and macOS you can also [reuse HTTPS connections](../https.md). See the [Homebrew](../homebrew.md) and [Docker](../docker.md) guides for other installation options. If you downloaded the source ZIP, open the extracted directory and start at `blood pkg fetch`.
@@ -14,7 +16,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.4.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.5.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
 
 ## Try one selector
 

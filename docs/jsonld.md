@@ -16,7 +16,7 @@ The first command finds the offer inside the second object in the page's `@graph
     {
       "script": 1,
       "pointer": "/@graph/1/offers",
-      "value": {"@type": "Offer", "price": "29.00", "priceCurrency": "USD"}
+      "value": { "@type": "Offer", "price": "29.00", "priceCurrency": "USD" }
     }
   ],
   "issues": []
@@ -37,14 +37,14 @@ With `--type NAME`, Spider also searches nested objects and arrays, skipping `@c
 
 Exit code `0` means Spider found at least one match and recorded no issues. Exit code `1` means no matches or at least one issue. Check `issues` before importing any values. Spider skips each rejected script in full and keeps results from the other scripts.
 
-| Reason | What to check in the numbered script |
-| --- | --- |
-| `empty` | The script body contains no data. |
-| `external` | The tag specifies `src`. Spider only reads inline data. |
-| `invalid_json` | The body fails strict JSON parsing, including the 32-level nesting limit. |
-| `duplicate_key` | An object repeats a key, including equivalent Unicode escapes. |
-| `invalid_node` | A root or graph member is a scalar or null. |
-| `invalid_type` | An `@type` value must be a string or an array of strings. |
+| Reason          | What to check in the numbered script                                      |
+| --------------- | ------------------------------------------------------------------------- |
+| `empty`         | The script body contains no data.                                         |
+| `external`      | The tag specifies `src`. Spider only reads inline data.                   |
+| `invalid_json`  | The body fails strict JSON parsing, including the 32-level nesting limit. |
+| `duplicate_key` | An object repeats a key, including equivalent Unicode escapes.            |
+| `invalid_node`  | A root or graph member is a scalar or null.                               |
+| `invalid_type`  | An `@type` value must be a string or an array of strings.                 |
 
 Exit code `2` indicates invalid arguments, an operational failure, or a page limit. A previous output file can remain in place. Spider accepts up to 2 MiB of HTML, 100,000 HTML nodes, 256 JSON-LD scripts, and 100,000 JSON values across scripts. It limits pointers to 4,096 bytes, results to 10,000 items, and the combined size of matched source values and their pointers to 4 MiB.
 

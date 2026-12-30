@@ -52,3 +52,17 @@ test "distinguish an old CSS hit from a relocated field" {
     assert due.status == "recovered" && due.value == "50" && due.confidence == 75
     assert !spider.verified(result.view_of())
 }
+
+test "read the main story" {
+    let result = spider.article("<article><h1>Harbor</h1><p>The last ferry leaves the pier at 21:30 tonight.</p></article>")?
+    assert result.title == "Harbor"
+    assert result.blocks == 1 && result.text.contains("21:30")
+}
+
+test "read the SKU from a product" {
+    let html = r#"<script type="application/ld+json">{"@graph":{"@type":"Product","sku":"FN-18"}}</script>"#
+    let report = spider.jsonld(html, "Product")?
+    assert report.issues.is_empty() && report.items.len() == 1
+    let product = report.items[0].value
+    assert product.get("sku")?.as_str() is .Some(_)
+}

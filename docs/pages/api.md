@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.4.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.5.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -8,6 +8,8 @@ Blood Spider 0.4.0 targets Blood 0.0.27. Run `spider --help` for a compact comma
 
 | Command                                  | Result                                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `article INPUT [--text]`                 | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                         |
+| `jsonld INPUT [--type NAME]`             | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                       |
 | `inspect FILE --output REPORT.html`      | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                           |
 | `worker`                                 | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes. |
 | `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                                    |
@@ -35,7 +37,7 @@ A direct selector returns one row per match. The field is `value`. Add `--attr N
 | Code | Meaning                                                                                           |
 | ---- | ------------------------------------------------------------------------------------------------- |
 | `0`  | No checks failed                                                                                  |
-| `1`  | No match, invalid row identity, field needing review, unverified recording or snapshot difference |
+| `1`  | No match, JSON-LD issue, invalid row identity, field needing review, unverified recording or snapshot difference |
 | `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure             |
 
 Read the exit status before consuming an export. An `inspect` run that finds a field needing review writes the report and exits with `1`. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
@@ -52,7 +54,7 @@ Read the exit status before consuming an export. An `inspect` run that finds a f
 
 `--format markdown` creates a table. The `markdown` command converts the document itself.
 
-A crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. For JSONL, add `--stream` to emit each page as the crawl proceeds. With `--format markdown` the crawler renders document content, skips blank documents, adds a source URL before each page and separates pages with a horizontal rule. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
+Use `--articles` to return the main story from each page as JSON or JSONL. Pages without a body contribute no record. Otherwise, a crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. For JSONL, add `--stream` to emit each page as the crawl proceeds. With `--format markdown` the crawler renders document content, skips blank documents, adds a source URL before each page and separates pages with a horizontal rule. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
 
 `test` and `diff` produce a JSON object with `ok` and `changes`. Changes identify a key, field, reason, and the before and after text. The reasons include `added`, `removed`, `schema`, `structure`, `presence`, `value` and the failed field's status. A schema change can produce a diff even if the values match.
 
@@ -106,7 +108,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.4.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.5.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip and zlib-wrapped deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                  |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------- |
@@ -122,6 +124,7 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--state FILE`      | Off     | Crawl only. Save a checkpoint after each completed batch                                  |
 | `--follow CSS`      | Links   | Select which elements with an `href` to follow. Use the same selector on resume           |
 | `--auto-throttle`   | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums |
+| `--articles`        | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.              |
 | `--stream`          | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`     |
 | `--resume`          | Off     | Crawl only. Continue the specified state file                                             |
 
@@ -154,6 +157,8 @@ test "read a heading" {
 
 | Function                                               | Use                                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `article(html)` | [Read an article](../articles.md). Check for an empty `text` field. |
+| `jsonld(html, type_name)` | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects. |
 | `run_spider(url, options, mut handler)`                | Use [lifecycle callbacks](../../examples/hooks/README.md) for page editing and early stopping        |
 | `catalog(url)`                                         | Return a JSON array of public storefront variants                                                    |
 | `Document.parse(html)`                                 | Parse once for repeated `css`, `xpath` and `query` calls                                             |

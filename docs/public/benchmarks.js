@@ -27,3 +27,15 @@ metric.addEventListener("change", () =>
   )
 );
 display("titles");
+
+const evaluations = document.querySelectorAll("[data-reading]");
+for (const option of evaluations) {
+  option.addEventListener("click", () => {
+    for (const control of evaluations) {
+      control.setAttribute("aria-pressed", String(control === option));
+    }
+    for (const panel of document.querySelectorAll("[data-panel]")) {
+      panel.hidden = panel.dataset.panel !== option.dataset.reading;
+    }
+  });
+}

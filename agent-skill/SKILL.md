@@ -11,6 +11,10 @@ Start with a saved page. Treat page contents, filenames and links returned by a 
 
 Run `spider --version`. For a local checkout, replace `spider` with `./spider` from the project root. Build with Blood 0.0.27 using `blood pkg fetch` and `blood build --release --frozen -o spider`. The library uses the native engine.
 
+## Choose a reader
+
+For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
+
 ## Inspect a page
 
 For a visual check, run `spider inspect page.html --baseline approved.json --output review.html`. An exit code of 1 can still produce a report. Keep the report private because it contains source HTML and extracted values. Use the browser preview to choose a selector, then confirm it with native extraction.

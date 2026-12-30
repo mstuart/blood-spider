@@ -69,6 +69,8 @@ def main(target):
                 for file in files:
                     archive.add(file)
         shutil.unpack_archive(out, tmp)
+        run(Path(tmp) / binary, "article", "examples/article.html", "--text")
+        run(Path(tmp) / binary, "jsonld", "examples/jsonld.html", "--type", "Offer")
         run(Path(tmp) / binary, "test", "examples/regression.json")
         report = Path(tmp) / "inspection.html"
         run(Path(tmp) / binary, "inspect", "examples/original.html", "--schema",

@@ -20,6 +20,9 @@ REVISION = "4a3bc979f76c0df73cb95fe272e2fc1b96f9f010"
 DEV = "012345"
 COLUMNS = ["matched", "extra", "missing", "exact"]
 RESULTS = Path(__file__).with_name("results.json")
+REVIEWED = RESULTS.with_name("reviewed.json")
+FIRST_PASS = "e58e34ca8a6d3436086d06b4771c5ba8573fc39c"
+REVIEW = dict(first_pass=FIRST_PASS, blind=False)
 ARTICLE, MARKDOWN, TRAFILATURA = "article", "markdown", "trafilatura_live"
 TOKEN = re.compile(r"\w+", re.IGNORECASE | re.MULTILINE | re.DOTALL)
 
@@ -324,6 +327,19 @@ def verify(result):
     check(paired_intervals(result) == result["bootstrap"], "incorrect paired intervals")
 
 
+def verify_review(result, original):
+    if result.get("review") != REVIEW:
+        raise ValueError("missing post-review disclosure")
+    if result["live"][ARTICLE]["sha256"] == original["live"][ARTICLE]["sha256"]:
+        raise ValueError("reviewed reader must differ from the first pass")
+    for key in ("revision", "ids", "columns", "repaired_utf8", "archived"):
+        if original[key] != result[key]:
+            raise ValueError(f"post-review {key} changed")
+    for comparator in (MARKDOWN, TRAFILATURA):
+        if original["live"][comparator] != result["live"][comparator]:
+            raise ValueError(f"post-review {comparator} changed")
+
+
 def display(result):
     split = "test" if result["archived"] else "dev"
     print(f"{'system':24} {'version':16} {'split':5} {'F1':>8} {'prec':>8} {'recall':>8} {'exact':>8} {'empty':>6}")
@@ -350,14 +366,28 @@ def main():
     parser.add_argument("--trafilatura", action="store_true", help="also run the installed Python library")
     parser.add_argument("--output", type=Path, help="write scores and page counts to a JSON file")
     parser.add_argument("--verify", action="store_true", help="check committed results offline")
+    parser.add_argument("--reviewed", action="store_true", help="measure or verify the post-review reader")
     args = parser.parse_args()
     if args.verify:
-        verify(json.loads(RESULTS.read_text(encoding="utf-8")))
-        print("Verified article extraction results")
+        original = json.loads(RESULTS.read_text(encoding="utf-8"))
+        if args.reviewed:
+            reviewed = json.loads(REVIEWED.read_text(encoding="utf-8"))
+            verify_review(reviewed, original)
+            verify(reviewed)
+        else:
+            verify(original)
+        print("Verified post-review article results" if args.reviewed else "Verified first-pass article results")
         return
     if not args.corpus or (args.full and (not args.baseline or args.diagnostics)):
         parser.error("provide a corpus path, and use --full with --baseline and without --diagnostics")
+    if args.reviewed and not args.full:
+        parser.error("use --reviewed with --full")
+    if args.output and args.output.resolve() == RESULTS.resolve():
+        parser.error("preserve the first-pass results and write to a separate file")
     result = measure(args)
+    if args.reviewed:
+        result["review"] = REVIEW
+        print("Post-review comparison on the original split. The 116 test IDs are no longer blind.")
     display(result)
     if args.output:
         data = json.dumps(result, indent=2)

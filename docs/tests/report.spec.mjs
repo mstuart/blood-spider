@@ -1,0 +1,81 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+
+const benchmark = async (path) =>
+  JSON.parse(
+    await readFile(
+      new URL(`../../benchmarks/${path}.json`, import.meta.url),
+      "utf8"
+    )
+  );
+
+test.use({
+  javaScriptEnabled: false,
+  offline: true,
+  viewport: { width: 320, height: 790 },
+});
+
+test("the offline report separates first, revised, and archived results on a phone", async ({
+  page,
+}) => {
+  const [html, first, revised, snippets, speed, revisedSpeed] =
+    await Promise.all([
+      readFile(new URL("../dist/report.html", import.meta.url), "utf8"),
+      benchmark("articles/results"),
+      benchmark("articles/reviewed"),
+      benchmark("snippets/results"),
+      benchmark("articles/throughput"),
+      benchmark("articles/reviewed-throughput"),
+    ]);
+  await page.setContent(html);
+  const scores = page.getByRole("table", { name: "Article extraction F1" });
+  const f1 = ({ scores: runs }) =>
+    [runs.test, runs.dev, runs.all].map((run) => run.f1.toFixed(3));
+  await expect(scores.locator("tbody").first().locator("td")).toHaveText(
+    [
+      first.live.article,
+      first.live.trafilatura_live,
+      first.live.markdown,
+    ].flatMap(f1)
+  );
+  const archive = scores.locator("tbody").last();
+  await expect(archive).toContainText("rs_trafilatura");
+  await expect(archive).toContainText("AutoExtract");
+  await expect(page.locator("#review tbody td")).toHaveText(
+    [first.live.article, revised.live.article].flatMap(f1)
+  );
+  await expect(page.locator("#snippets tbody td")).toHaveText(
+    [snippets.live.article, snippets.live.trafilatura_live].flatMap(
+      ({ scores: { all } }) => [
+        all.f1.toFixed(3),
+        String(all.fn),
+        String(all.fp),
+      ]
+    )
+  );
+  await expect(page.locator("#columns tbody td")).toHaveText([
+    "72",
+    "216",
+    "0",
+    "72",
+    "216",
+    "0",
+    "72",
+    "0",
+    "216",
+    "288",
+    "0",
+    "0",
+  ]);
+  await expect(page.locator("#speed tbody td")).toHaveText(
+    [speed, revisedSpeed].flatMap(({ results }) =>
+      [results.article, results.trafilatura_live].flatMap((run) => [
+        run.median_ms.toFixed(1),
+        run.pages_per_second.toFixed(1),
+      ])
+    )
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+});

@@ -10,9 +10,11 @@ from statistics import median
 import tempfile
 from time import perf_counter_ns
 
-from run import ARTICLE, TRAFILATURA, RESULTS, REVISION, binary_info, digest, extract, read_html
+from run import (ARTICLE, TRAFILATURA, RESULTS, REVIEWED, REVIEW, REVISION,
+                 binary_info, digest, extract, read_html)
 
 SAVED = Path(__file__).with_name("throughput.json")
+REVIEWED_TIMING = SAVED.with_name("reviewed-throughput.json")
 ROUNDS = 6
 SEED = 501
 READERS = [ARTICLE, TRAFILATURA]
@@ -105,18 +107,31 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", nargs="?", type=Path)
     parser.add_argument("--spider", type=Path, default=Path("./spider"))
-    parser.add_argument("--quality", type=Path, default=RESULTS, help="input from run.py --trafilatura")
+    parser.add_argument("--quality", type=Path, help="input from run.py --trafilatura")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--verify", action="store_true", help="verify the saved comparison offline")
+    parser.add_argument("--reviewed", action="store_true", help="measure or verify the post-review reader")
     args = parser.parse_args()
-    quality = json.loads(args.quality.read_text(encoding="utf-8"))
+    reference = args.quality or (REVIEWED if args.reviewed else RESULTS)
+    quality = json.loads(reference.read_text(encoding="utf-8"))
+    review = REVIEW if args.reviewed else None
+    if quality.get("review") != review:
+        parser.error("select --reviewed only with post-review quality data")
     if args.verify:
-        verify(json.loads(SAVED.read_text(encoding="utf-8")), quality)
-        print("Verified article throughput and output digests")
+        saved = REVIEWED_TIMING if args.reviewed else SAVED
+        data = json.loads(saved.read_text(encoding="utf-8"))
+        if data.get("review") != review:
+            raise ValueError("incorrect timing provenance")
+        verify(data, quality)
+        print(f"Verified {saved.name} and output digests")
         return
     if not args.corpus:
         parser.error("provide a corpus path")
+    if args.output and args.output.resolve() == SAVED.resolve():
+        parser.error("preserve the first-pass timings and write to a separate file")
     data = measure(args, quality)
+    if args.reviewed:
+        data["review"] = REVIEW
     verify(data, quality)
     print(json.dumps(data["results"], indent=2))
     if args.output:

@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 
 const topics = [
   "inspect",
+  "articles",
+  "jsonld",
   "adaptive",
   "https",
   "query",
@@ -480,15 +482,18 @@ test("accuracy counts and pipeline rates match the measured runs", async ({
     .getByRole("table", { name: "Correct values by version" })
     .locator("tbody tr");
   await expect(rows).toHaveCount(5);
-  await expect(rows.nth(1).locator("td")).toHaveText(["16", "4", "12"]);
+  await expect(rows.nth(1).locator("td")).toHaveText(["16", "12", "12"]);
   await Promise.all(
     [false, true].map(async (witness, index) => {
-      const correct = Object.values(runs).map((series) =>
-        String(
-          series.find((run) => run.threshold === 75 && run.witness === witness)
-            .counts.correct
-        )
-      );
+      const correct = Object.values(runs)
+        .slice(-2)
+        .map((series) =>
+          String(
+            series.find(
+              (run) => run.threshold === 75 && run.witness === witness
+            ).counts.correct
+          )
+        );
       await expect(rows.nth(index + 3).locator("td")).toHaveText([
         "12",
         ...correct,
@@ -532,3 +537,41 @@ test("the portable report includes every schedule and fits on a phone", async ({
     320
   );
 });
+
+for (const [button, source, split] of [
+  ["First pass", "results", "test"],
+  ["After review", "reviewed", "test"],
+  ["All pages", "reviewed", "all"],
+]) {
+  test(`article comparison reproduces ${button}`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.goto("/benchmarks.html#articles");
+    const articles = page.getByRole("region", { name: "Article text" });
+    const data = JSON.parse(
+      await readFile(
+        new URL(`../../benchmarks/articles/${source}.json`, import.meta.url),
+        "utf8"
+      )
+    );
+    const control = articles.getByRole("button", { name: button });
+    await control.click();
+    await expect(control).toHaveAttribute("aria-pressed", "true");
+    const panel = articles.locator("[data-panel]:visible");
+    await panel.locator("summary").click();
+    const expected = Object.values({ ...data.live, ...data.archived })
+      .map((entry) => entry.scores[split].f1)
+      .sort((a, b) => b - a)
+      .map((score) => score.toFixed(4));
+    await expect(panel.locator("tbody tr td:first-of-type")).toHaveText(
+      expected
+    );
+    await expect(panel.locator(".spider-score td").first()).toHaveText(
+      data.live.article.scores[split].f1.toFixed(4)
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+  });
+}

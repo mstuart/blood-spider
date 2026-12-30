@@ -74,15 +74,186 @@ function timings(report, esc) {
     .join("");
 }
 
+const benchmark = async (path) =>
+  JSON.parse(await read(`../benchmarks/${path}.json`));
+
+function articleRow(label, { scores }) {
+  return `<tr><th scope="row">${label}</th>${["test", "dev", "all"].map((split) => `<td>${scores[split].f1.toFixed(3)}</td>`).join("")}</tr>`;
+}
+
+function articles({ live, archived, revision, bootstrap }, link, esc) {
+  const { article, markdown, trafilatura_live: trafilatura } = live;
+  const { test } = article.scores;
+  const upstream = `https://github.com/scrapinghub/article-extraction-benchmark/tree/${esc(revision)}`;
+  const intervals = bootstrap.test_f1_differences;
+  const fresh = intervals.trafilatura_live;
+  const saved = intervals.rs_trafilatura;
+  const archive = Object.entries(archived)
+    .sort(([, a], [, b]) => b.scores.test.f1 - a.scores.test.f1)
+    .slice(0, 3)
+    .map(([name, run]) =>
+      articleRow(
+        name === "trafilatura" ? `Trafilatura ${esc(run.version)}` : esc(name),
+        run
+      )
+    )
+    .join("");
+  return `<h1>How much of an article does Spider keep?</h1>
+<p>On the first run over 116 held-out pages, Spider 0.5 scored <strong>${test.f1.toFixed(3)} F1</strong> and Trafilatura scored <strong>${trafilatura.scores.test.f1.toFixed(3)}</strong>. Spider matched the reference word for word on ${Math.round(test.accuracy * 116)} pages and Trafilatura on ${Math.round(trafilatura.scores.test.accuracy * 116)}. This comparison ignores punctuation and spacing.</p>
+<dl>
+<div><dt>Precision</dt><dd>${(test.precision * 100).toFixed(1)}%</dd></div>
+<div><dt>Recall</dt><dd>${(test.recall * 100).toFixed(1)}%</dd></div>
+<div><dt>No text</dt><dd>${test.empty} / 116</dd></div>
+</dl>
+<p>Precision measures the share of Spider’s four-word sequences that appear in the reference. Recall measures the share of reference sequences Spider kept. F1 is the harmonic mean of these page averages. Pages with no output count as zero recall. The benchmark omits them from average precision.</p>
+<nav aria-label="Jump to results"><a href="#review">Revised scores</a><a href="#snippets">28 languages</a><a href="#speed">Speed</a><a href="#columns">Moved fields</a><a href="#history">v0.4 results</a></nav>
+<section><h2>First test on Scrapinghub</h2>
+<p>We developed the reader on 65 pages from <a href="${upstream}">Scrapinghub’s benchmark</a> and held out the remaining 116 for the first test. The overall score includes both sets.</p>
+<table aria-label="Article extraction F1">
+<thead><tr><th>Fresh runs · F1</th><th>Test</th><th>Dev</th><th>All</th></tr></thead>
+<tbody>
+${articleRow("Spider 0.5 article", article)}
+${articleRow(`Trafilatura ${esc(trafilatura.version)}`, trafilatura)}
+${articleRow("Spider 0.4 Markdown", markdown)}
+</tbody>
+<tbody><tr><th class="group" colspan="4" scope="rowgroup">Top three archived outputs by test F1</th></tr>
+${archive}</tbody></table>
+<p>The fresh runs used the same saved HTML. We ran <code>article --text</code> for Spider 0.5 and disabled comments in Trafilatura. Spider 0.4’s <code>markdown</code> converts the whole page, including navigation.</p>
+<p>We rescored ${Object.keys(archived).length} sets of saved outputs from Scrapinghub. Three scored higher than Spider on the test pages. We held these pages back for Spider’s first run. Other readers may have used those pages during development.</p>
+<p>We subtracted each reader’s test F1 from Spider’s and estimated 95% intervals with 10,000 paired bootstrap samples. Both intervals include zero, so this test leaves the ranking uncertain.</p>
+<table aria-label="Held-out F1 differences"><thead><tr><th>Comparison</th><th>Gap</th><th>95% interval</th></tr></thead><tbody>
+<tr><th scope="row">Trafilatura (fresh)</th><td>${fresh.delta.toFixed(3)}</td><td class="interval">${fresh.low.toFixed(3)} to ${fresh.high.toFixed(3)}</td></tr>
+<tr><th scope="row">rs_trafilatura (archive)</th><td>${saved.delta.toFixed(3)}</td><td class="interval">${saved.low.toFixed(3)} to ${saved.high.toFixed(3)}</td></tr>
+</tbody></table>
+<p><a href="${link}/articles">See all readers and reproduce the comparison</a></p></section>`;
+}
+
+function review(first, revised, link) {
+  const { article } = revised.live;
+  const { test } = article.scores;
+  return `<section id="review"><h2>After reviewing the errors</h2>
+<p>We revised Spider after seeing the results on all 181 Scrapinghub pages. The second run used the same pages. Only the first run was blind.</p>
+<table aria-label="Spider F1 before and after review">
+<thead><tr><th>Spider F1</th><th>116 pages</th><th>Dev</th><th>All</th></tr></thead>
+<tbody>
+${articleRow("First run", first.live.article)}
+${articleRow("Revised", article)}
+</tbody></table>
+<p>The revised reader returned text on all 116 original test pages and matched the reference words exactly on ${Math.round(test.accuracy * 116)}.</p>
+<p><a href="${link}/articles/reviewed.json">See the revised page counts</a></p></section>`;
+}
+
+function snippets({ live, bootstrap }, link) {
+  const rows = [
+    ["Spider 0.5", live.article.scores.all],
+    ["Trafilatura", live.trafilatura_live.scores.all],
+  ]
+    .map(
+      ([name, run]) =>
+        `<tr><th scope="row">${name}</th><td>${run.f1.toFixed(3)}</td><td>${run.fn}</td><td>${run.fp}</td></tr>`
+    )
+    .join("");
+  const { empty, abstained, errors } = live.article.scores.all;
+  return `<section id="snippets"><h2>Passages in 28 languages</h2>
+<p>Trafilatura’s own test suite marks 2,979 passages to keep and 2,810 to exclude across 1,018 pages. We ran the revised reader and Trafilatura 2.4.0 on the same files. German accounts for 689 pages and English for 170.</p>
+<table aria-label="Multilingual passage scores"><thead><tr><th>Reader</th><th>F1</th><th>Missed</th><th>Extra</th></tr></thead><tbody>${rows}</tbody></table>
+<p>“Missed” counts required passages left out. “Extra” counts unwanted passages kept. Spider returned no text on ${empty} pages, including ${abstained} abstentions and ${errors} errors. Trafilatura returned text for every page.</p>
+<p>Trafilatura scored higher on this test. The F1 difference (Spider minus Trafilatura) was ${bootstrap.delta.toFixed(3)}, with a 95% paired bootstrap interval of ${bootstrap.low.toFixed(3)} to ${bootstrap.high.toFixed(3)}. This test pools passage counts across pages, so its F1 scores aren’t directly comparable with Scrapinghub’s.</p>
+<p><a href="${link}/snippets">Review the passage test</a></p></section>`;
+}
+
+function articleSpeed(first, revised) {
+  const rows = [
+    ["Spider · first", first.results.article],
+    ["Trafilatura · first", first.results.trafilatura_live],
+    ["Spider · revised", revised.results.article],
+    ["Trafilatura · rerun", revised.results.trafilatura_live],
+  ]
+    .map(
+      ([name, run]) =>
+        `<tr><th scope="row">${name}</th><td>${run.median_ms.toFixed(1)}</td><td>${run.pages_per_second.toFixed(1)}</td></tr>`
+    )
+    .join("");
+  return `<section id="speed"><h2>Time to read ${first.pages} articles</h2>
+<p>The readers processed the saved Scrapinghub pages sequentially on one Linux host. Both rounds used the median of ${first.measured.length} passes after one warmup. We timed Trafilatura again alongside the revised reader because host load can vary.</p>
+<table><thead><tr><th>Reader</th><th>Pass (ms)</th><th>Pages/s</th></tr></thead><tbody>${rows}</tbody></table>
+<p>Both timers include file reads. Spider started a new process for every file and wrote to standard output. Trafilatura stayed in one Python process. We checked each reader’s output against its own accuracy run.</p></section>`;
+}
+
+function columns(data, link) {
+  const rows = [
+    ["0.4 strict", data["spider 0.4.0"].strict],
+    ["0.4 at 75", data["spider 0.4.0"].recover],
+    ["0.5 strict", data["spider 0.5.0"].strict],
+    ["0.5 at 75", data["spider 0.5.0"].recover],
+  ]
+    .map(
+      ([name, result]) =>
+        `<tr><th scope="row">${name}</th><td>${result.correct}</td><td>${result.wrong}</td><td>${result.withheld}</td></tr>`
+    )
+    .join("");
+  return `<section id="columns"><h2>When tax and shipping swap places</h2>
+<p>If shipping replaces tax in the third column, the old selector still returns a number. To catch a wrong value, Spider 0.5 checks the heading it saved for that field.</p>
+<p>We tried all 24 orders of four columns, reversed the three rows, and changed every amount. That gave us 288 values to check.</p>
+<table><thead><tr><th>Spider</th><th>Correct</th><th>Wrong</th><th>Withheld</th></tr></thead><tbody>${rows}</tbody></table>
+<p>Strict mode left 216 moved values for review in 0.5. With <code>--recover-at 75</code>, Spider followed each unique heading and returned all 288 values correctly. The test uses stable row keys and a single header row without merged cells.</p>
+<p><a href="${link}/columns.py">Inspect the column test</a></p></section>`;
+}
+
+function departures({ runs }, link) {
+  const rows = [false, true]
+    .map((witness) => {
+      const values = ["0.3.0", "0.4.0", "0.5.0"].map((version) => {
+        const { counts } = runs[`spider ${version}`].find(
+          (run) => run.threshold === 75 && run.witness === witness
+        );
+        if (
+          counts.wrong ||
+          counts.rejected !== 6 ||
+          counts.correct + counts.withheld !== 12
+        ) {
+          throw new Error("Review the platform results");
+        }
+        return `<td>${counts.correct}/12</td>`;
+      });
+      return `<tr><th scope="row">${witness ? "With witness" : "No witness"}</th>${values.join("")}</tr>`;
+    })
+    .join("");
+  return `<section><h2>Platform changes</h2>
+<p>Of 18 synthetic rail pages, 12 have a valid platform. A witness is a second selector that must independently identify a replacement. Requiring a witness increased the number of valid updates left for review in Spider 0.5 from one to four.</p>
+<table><thead><tr><th>Correct</th><th>0.3</th><th>0.4</th><th>0.5</th></tr></thead><tbody>${rows}</tbody></table>
+<p>All runs used <code>--recover-at 75</code>. Each rejected all six invalid or ambiguous cases and returned no wrong platforms. We held these pages back during development of 0.4 and reused them as regression tests for 0.5.</p>
+<p><a href="${link}/real_spider/departures.md">Review the rail cases</a></p></section>`;
+}
+
 export async function writeReport(repo, report, esc) {
-  const [style, events, tls, workers] = await Promise.all([
+  const [
+    style,
+    events,
+    tls,
+    workers,
+    quality,
+    speed,
+    revised,
+    revisedSpeed,
+    passages,
+    table,
+    rail,
+  ] = await Promise.all([
     read("report.css"),
     read("../benchmarks/real_spider/schedules.md"),
-    read("../benchmarks/real_spider/results.json"),
-    read("../benchmarks/throughput/results.json"),
+    benchmark("real_spider/results"),
+    benchmark("throughput/results"),
+    benchmark("articles/results"),
+    benchmark("articles/throughput"),
+    benchmark("articles/reviewed"),
+    benchmark("articles/reviewed-throughput"),
+    benchmark("snippets/results"),
+    benchmark("columns"),
+    benchmark("departures"),
   ]);
-  const https = JSON.parse(tls).summary;
-  const rates = JSON.parse(workers).summary;
+  const https = tls.summary;
+  const rates = workers.summary;
   const rows = [
     ["0.4 pooled", "https-pool"],
     ["0.3 pooled", "https-baseline-pool"],
@@ -95,39 +266,38 @@ export async function writeReport(repo, report, esc) {
         `<tr><th scope="row">${name}</th><td>${https[key].cold_ms.toFixed(1)}</td><td>${https[key].connections}</td></tr>`
     )
     .join("");
-  const link = `${repo}/tree/v0.4.0/benchmarks`;
+  const link = `${repo}/tree/v0.5.0/benchmarks`;
+  const previous = `${repo}/tree/v0.4.0/benchmarks`;
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Blood Spider 0.4 · Accuracy and speed</title>
+<title>Blood Spider 0.5 · Accuracy and speed</title>
 <style>${style}</style></head>
-<body><article><header><span>Blood Spider</span><span>v0.4.0</span></header>
-<h1>How often does Spider get it right?</h1>
-<p>A conference moved a CSS class from the start of a talk to its end. The old selector still worked. It would have sent attendees to a 09:20 talk at 10:20.</p>
-<p>Spider 0.3 held that update for review. Version 0.4 found 09:20 by following the original label and marker. Across 16 changes it returned 12 correct times, up from four. Four still need review.</p>
-<p><a href="${repo}/releases/tag/v0.4.0">Download release</a> · <a href="${link}">Reproduce the tests</a></p>
-<section><h2>Sixteen schedule changes</h2>
-<p>Every page has one correct start. Green shows correct times, red shows wrong times and gray shows missing values.</p>
+<body><article><header><span>Blood Spider</span><span>v0.5.0</span></header>
+${articles(quality, link, esc)}
+${review(quality, revised, link)}
+${snippets(passages, link)}
+${articleSpeed(speed, revisedSpeed)}
+${columns(table, link)}
+${departures(rail, link)}
+<section id="history"><h2>Schedule changes in 0.4</h2>
+<p>One page moved the CSS class for a 09:20 talk to its 10:20 end time. Spider 0.4 followed the original label and marker to get 09:20. Spider 0.3 withheld the time for review.</p>
+<p>Every page has one correct start. Green shows correct times, red shows wrong times, and gray shows missing values.</p>
 ${schedules(events, esc)}
 <p>Both Spider versions used a saved baseline and <code>--recover-at 75</code>. Scrapling 0.5.4 used the first CSS match, with and without adaptive relocation. All six wrong times came from selectors that still matched. A custom validator could change these results.</p>
-<p><a href="${link}/real_spider/schedules.md">See every returned timestamp</a></p></section>
-<section><h2>A test the matcher hadn’t seen</h2>
-<p>We used the schedule, price and catalog pages during development. We kept 18 rail departure pages separate until the matching rules were frozen. Twelve have a valid platform and six should stay empty.</p>
-<table><thead><tr><th>Correct answers</th><th>0.3</th><th>0.4</th></tr></thead><tbody>
-<tr><th>Rail</th><td>4/12</td><td>9/12</td></tr><tr><th>Rail with witness</th><td>4/12</td><td>5/12</td></tr>
-<tr><th>Catalog</th><td>87/96</td><td>96/96</td></tr><tr><th>Prices</th><td>10/13</td><td>10/13</td></tr></tbody></table>
-<p>Neither version returned a wrong value in these runs. Both rejected all six invalid rail cases. A witness is a second selector that must identify a replacement independently. When a hidden copy kept the same marker as the live platform, the witness matched twice and Spider withheld the value.</p>
-<p><a href="${link}/real_spider/departures.md">Review the rail cases</a></p></section>
-<section><h2>When to keep workers alive</h2>
+<p>On separate fixtures, Spider 0.4 returned all 96 catalog values correctly, up from 87 in 0.3. Both versions got 10 of 13 prices right.</p>
+<p><a href="${previous}/real_spider/schedules.md">See every returned timestamp</a></p></section>
+<section><h2>Worker throughput in 0.4</h2>
 <p>Across 20 local batches of 128 seeds, reusing a process raised median throughput from ${rates["one-shot-1"].seeds_per_s} to ${rates["persistent-1"].seeds_per_s} seeds/s with one slot. With four slots, it rose from ${rates["one-shot-4"].seeds_per_s} to ${rates["persistent-4"].seeds_per_s} seeds/s. Persistent workers finished sooner in 11 of 20 four-slot rounds.</p>
 <p>Four persistent slots reached a sampled peak of 40.2 MiB in a separate 2,048-seed run. The sampler missed many short-lived processes. Measure memory on your own jobs before choosing a worker count.</p>
-<p><a href="${link}/throughput">See the memory traces</a></p></section>
-<section><h2>What one HTTPS crawl costs</h2><p>The harness checked 26 requests, 720 titles and their source URLs in order. Each median covers 11 fresh processes, including startup, output and exit.</p>
+<p><a href="${previous}/throughput">See the memory traces</a></p></section>
+<section><h2>HTTPS crawl in 0.4</h2><p>The test checked 26 requests, 720 titles, and their source URLs in order. Each median covers 11 fresh processes, including startup, output, and exit.</p>
 <table><thead><tr><th>Client</th><th>Time (ms)</th><th>Sockets</th></tr></thead><tbody>${rows}</tbody></table>
 <p>On Linux and macOS, the optional libcurl helper reuses a connection across requests. The default launches curl each time. The Scrapling run includes Python imports and scheduler waits.</p></section>
-<section><h2>One thousand titles</h2><p>Warm median time in milliseconds to parse the same saved HTML and extract all 1,000 titles. Shorter bars mean less time.</p>
+<section><h2>1,000 titles in 0.4</h2><p>Warm median time in milliseconds to parse the same saved HTML and extract all 1,000 titles. Shorter bars mean less time.</p>
 ${timings(report, esc)}
 <p class="small">One shared Linux host, local fixtures and no browser rendering. These tests do not predict accuracy or speed on a different site.</p></section>
+<footer><a href="${repo}/releases/tag/v0.5.0">Download v0.5.0</a><a href="${link}">Reproduce the tests</a></footer>
 </article></body></html>`;
   await writeFile("dist/report.html", html);
 }

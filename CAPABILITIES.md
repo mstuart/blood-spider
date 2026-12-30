@@ -1,9 +1,11 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.4.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.5.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Extract article text | [article](docs/articles.md) | Return title, body, author, date and canonical URL. Stream stories with `crawl --articles --stream`. |
+| Read structured data | [jsonld](docs/jsonld.md) | Filter inline JSON-LD by type and trace each result to a script and pointer. No remote context resolution. |
 | Parse once and reuse the DOM | [Document](docs/query.md) | HTML, CSS, attribute and text projections, traversal, regex, similarity, generated selectors, subtree removal and HTML serialization. Native XPath supports a subset. [Full XPath 1.0](docs/xpath.md) runs separately with lxml. |
 | Debug an extraction | [inspect](docs/inspect.md) | Export a self-contained HTML report with native checks. Preview CSS and XPath against inert markup in the browser. |
 | Detect selector drift | [Record and replay](docs/pages/guide.md#review-a-change) | [Element and container markers](docs/adaptive.md), nearby label checks and independent witnesses. The CLI holds replacements for review unless you [opt into recovery](docs/pages/guide.md#accept-a-replacement-automatically). Snapshots are local JSON files. |

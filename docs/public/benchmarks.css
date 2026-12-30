@@ -276,3 +276,35 @@ table.spider-runs th:where(:first-child) {
     white-space: normal;
   }
 }
+
+.readers .workload {
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+.article-scores {
+  width: 100%;
+}
+.article-scores tbody th {
+  overflow-wrap: anywhere;
+}
+.article-scores .spider-score :is(th, td) {
+  font-weight: 650;
+  color: var(--accent);
+}
+.readers summary {
+  padding: 12px 0;
+  font-weight: 540;
+  cursor: pointer;
+}
+.readers .score-key {
+  font-size: 14px;
+}
+@media (max-width: 440px) {
+  .readers .workload button {
+    padding: 7px 8px;
+    font-size: 13px;
+  }
+  .article-scores :is(th, td) {
+    font-size: 11px;
+  }
+}

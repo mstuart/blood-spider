@@ -2,9 +2,22 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml)
 
-Extract typed records from HTML and catch selectors that silently pick the wrong value. Use Spider as a native Blood library, an interactive CLI or an MCP server. Start with saved pages, then run resumable crawls or capture a JavaScript application with Chromium.
+Read articles, extract product offers and catch selectors that silently pick the wrong value. Use Spider as a native Blood library, an interactive CLI or an MCP server. Start with saved pages, then run resumable crawls or capture a JavaScript application with Chromium.
 
 [Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
+
+## Choose a reader
+
+Run these examples from a source checkout after [building the CLI](#build-and-run). Both commands read local files.
+
+```sh
+./spider article examples/article.html --text
+./spider jsonld examples/jsonld.html --type Offer
+```
+
+The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
+
+The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offers` in script 1. Keep the pointer and inspect `issues` before trusting a price. If a site omits structured data or you need to detect a redesign, use a field schema.
 
 ## When the selector still matches
 
@@ -70,7 +83,7 @@ The session returns `Field Notes`, `FN-01` and `29.00`. Each result includes a c
 
 ## Check a redesign
 
-Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.4 reads version 1 and 2 recordings and rebuilds the evidence from the saved HTML. Older readers may reject the new metadata. Keep the original fixtures during rollout.
+Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.5 reads version 1 and 2 recordings and rebuilds the evidence from the saved HTML. Older readers may reject the new metadata. Keep the original fixtures during rollout.
 
 ## Choose a workflow
 
@@ -149,18 +162,28 @@ blood test --engine native --frozen
 
 ## Extraction accuracy
 
-On the [16 schedule revisions](benchmarks/real_spider/schedules.md), Spider 0.4.0 returned 12 correct times at `--recover-at 75`, up from four in 0.3.0. It withheld four and returned no wrong times. Scrapling 0.5.4 with adaptive CSS returned six correct, six wrong and four missing times using its default relocation settings.
+### Article text
 
-| Local fixture | Valid answers | Correct in 0.3 | Correct in 0.4 | Wrong in 0.4 |
+On [116 previously unseen articles](benchmarks/articles/), the first reader scored **0.9571 F1** against Trafilatura 2.4.0’s **0.9591**. After we reviewed the errors, Spider reached **0.9756** on those same pages. This led the 37 results we scored, including 34 archived outputs. Only the first measurement was blind. In the final local timing run, Spider processed 346 pages/s and Trafilatura 53. Each Spider invocation started a process. Python reused its interpreter. Neither reader fetched pages.
+
+On [1,018 different pages in 28 languages](benchmarks/snippets/), Spider scored **0.9006 F1** against Trafilatura’s **0.9230**. This test checks specific passages to keep or exclude. The first test compares full word sequences. The scores measure different things. Check a sample from your own sources, especially pages with little continuous prose.
+
+### Typed fields
+
+In the [table test](benchmarks/columns.py), we changed every value, reversed three rows and tried all 24 orders of four numeric columns. Spider 0.4 returned 216 wrong values out of 288. With the same snapshot, 0.5 withheld those 216 by default. At `--recover-at 75` it returned all 288 correctly. This requires clear column labels and stable row identity. See [which tables qualify](docs/adaptive.md).
+
+On the [16 schedule revisions](benchmarks/real_spider/schedules.md), Spider 0.5.0 returned 12 correct times at `--recover-at 75`, up from four in 0.3.0. It withheld four and returned no wrong times. Scrapling 0.5.4 with adaptive CSS returned six correct, six wrong and four missing times using its default relocation settings.
+
+| Local fixture | Valid answers | Correct in 0.4 | Correct in 0.5 | Wrong in 0.5 |
 | --- | ---: | ---: | ---: | ---: |
-| [Catalog fields](benchmarks/#extraction-accuracy) | 96 | 87 | 96 | 0 |
+| [Catalog fields](benchmarks/#extraction-accuracy) | 96 | 96 | 96 | 0 |
 | [Price changes](docs/adaptive.md#reproduce-the-offline-comparison) | 13 | 10 | 10 | 0 |
-| [Rail platforms](benchmarks/real_spider/departures.md) | 12 | 4 | 9 | 0 |
-| Rail platforms with a witness | 12 | 4 | 5 | 0 |
+| [Rail platforms](benchmarks/real_spider/departures.md) | 12 | 9 | 11 | 0 |
+| Rail platforms with a witness | 12 | 5 | 8 | 0 |
 
-The rail pages were held back from development. A witness reduced coverage when the second selector disappeared or matched more than once. Both schemas rejected all six invalid cases. These synthetic tests cannot predict accuracy on a new site. Start with automatic recovery off and keep examples of costly mistakes.
+The rail pages were held back for 0.4 and used as regression cases for 0.5. A witness reduced coverage when the second selector disappeared or matched more than once. Both schemas rejected all six invalid cases. These synthetic tests cannot predict accuracy on a new site. Start with automatic recovery off and keep examples of costly mistakes.
 
-## Performance
+## Earlier performance tests
 
 The [HTTPS comparison](benchmarks/real_spider/) uses a local server, one active request, 26 requests per crawl and 720 checked titles. The medians include startup, output and exit across 11 fresh processes per client.
 
@@ -195,6 +218,10 @@ blood check --frozen
 blood lint
 blood test --engine native --frozen
 python3 scripts/offline.py ./spider
+python3 scripts/article.py ./spider
+python3 scripts/jsonld.py ./spider
+python3 benchmarks/columns.py ./spider --check
+python3 benchmarks/check_extraction.py ./spider
 python3 scripts/interactive.py ./spider
 python3 scripts/network.py ./spider
 python3 scripts/query.py ./spider

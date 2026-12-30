@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { articleComparison } from "./article-benchmarks.mjs";
 
 import { writeReport } from "./report.mjs";
 
@@ -86,7 +87,7 @@ async function accuracyTable(repo, icon) {
   const { runs } = JSON.parse(raw);
   await writeFile("dist/departures.json", raw);
   const platforms = [false, true].map((witness) => {
-    const counts = ["spider 0.3.0", "spider 0.4.0"].map((version) => {
+    const counts = ["spider 0.4.0", "spider 0.5.0"].map((version) => {
       const { counts: result } = runs[version].find(
         (r) => r.threshold === 75 && r.witness === witness
       );
@@ -102,8 +103,8 @@ async function accuracyTable(repo, icon) {
     return [witness ? "Rail with witness" : "Rail", 12, ...counts];
   });
   const rows = [
-    ["Catalog", 96, 87, 96],
-    ["Schedule", 16, 4, 12],
+    ["Catalog", 96, 96, 96],
+    ["Schedule", 16, 12, 12],
     ["Price", 13, 10, 10],
     ...platforms,
   ].map(
@@ -114,10 +115,11 @@ async function accuracyTable(repo, icon) {
     <h2 id="accuracy"><a href="#accuracy">Extraction accuracy</a></h2>
     <p>How many correct values can you publish without review? Both versions ran with <code>--recover-at 75</code>. They returned no wrong answers on these local fixtures. The gap between correct and valid counts shows how many updates still needed review.</p>
     <table class="spider-runs" aria-label="Correct values by version">
-      <thead><tr><th scope="col">Fixture</th><th scope="col">Valid</th><th scope="col">0.3 correct</th><th scope="col">0.4 correct</th></tr></thead>
+      <thead><tr><th scope="col">Fixture</th><th scope="col">Valid</th><th scope="col">0.4 correct</th><th scope="col">0.5 correct</th></tr></thead>
       <tbody>${rows.join("")}</tbody>
     </table>
-    <p>We developed the matcher using the catalog, schedule and price cases. We held back the rail pages until the rules were frozen. A witness must uniquely identify a proposed replacement. That prevented four additional updates when the second selector disappeared or matched multiple elements. Both rail runs rejected six invalid or ambiguous values.</p>
+    <p>We developed the matcher using the catalog, schedule and price cases. We held back the rail pages for the first 0.4 run, then used them to check changes in 0.5. A witness must uniquely identify a proposed replacement. In 0.5 that prevented three additional updates when the second selector disappeared or matched multiple elements. Both rail runs rejected six invalid or ambiguous values.</p>
+    <p>In a separate <a href="${repo}/blob/main/benchmarks/columns.py">column test</a>, we rearranged four numeric fields in every possible order across three rows. Spider 0.4 returned 216 incorrect values out of 288. Spider 0.5 withheld those 216 by default. With recovery at 75, it returned all 288 correctly. The test uses simple tables with unique headers and stable row keys.</p>
     <p>On the same 16 schedule revisions, Scrapling 0.5.4 with adaptive CSS returned six correct times and six wrong times. It left four empty. All six mistakes came from selectors that still matched. These counts describe one schema and its fixtures.</p>
     <div class="resources"><a href="departures.json">Platform results (JSON) ${icon("up")}</a><a href="${repo}/blob/main/benchmarks/real_spider/schedules.md">Every schedule result ${icon("up")}</a><a href="adaptive.html">How recovery works ${icon("up")}</a></div>
   </section>`;
@@ -242,7 +244,10 @@ export async function benchmarks(repo, icon, esc) {
  <div class="eyebrow"><span class="slashes"></span>Blood Spider <i>/</i> Benchmarks</div>
  <h1>Benchmarks</h1>
  <p><a href="report.html">Read the offline report on how often the scrapers got it right ${icon("up")}</a></p>
- <p>Compare <a href="#accuracy">extraction accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>. The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
+ <p>Compare <a href="#articles">article text</a>, <a href="#selectors">selectors</a>, <a href="#accuracy">field accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>.</p>
+ ${await articleComparison(repo, esc)}
+ <h2 id="selectors"><a href="#selectors">Selector speed · 0.4</a></h2>
+ <p>The selector chart shows how long six libraries take to parse the same local HTML and extract link text or <code>href</code> attributes with <code>article.product a.title</code>.</p>
  <section class="comparison" aria-label="Compare libraries">
   <div class="settings">
    <div class="workload" role="group" aria-label="Workload">${buttons}</div>

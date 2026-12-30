@@ -2,6 +2,8 @@
 
 Start with a saved page. Once you trust the fields, use the same contract on a live URL or a crawl. Save a baseline whenever you want to test a future page against a reviewed example.
 
+If the layout varies across sites, try [reading the main story](../articles.md) first. For product data, check for [embedded JSON-LD](../jsonld.md) before you write a selector. Use a contract when you need to validate a specific field as the page changes.
+
 ## Define a row and its identity
 
 In the [notebook example](../../examples/product.json), `rows` selects each product and `key` tells Spider how to recognize it if the store reorders the list.

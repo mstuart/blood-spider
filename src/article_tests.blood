@@ -39,3 +39,27 @@ test "article enforces nesting and incompatible CLI options" {
     assert (try read_args(["article", "item", "--text", "--text"])) is .Err(_)
     assert (try read_args(["article", "item", "--articles"])) is .Err(_)
 }
+
+test "article distinguishes layout modifiers from navigation widgets" {
+    let html = r#"<div class="row-breaking-news"><div class="article-body pagination-first">
+    <p class="print-header">This print header has enough words to look just like an ordinary story.</p>
+    <p>Passengers can now take their bicycles on the late ferry.</p>
+    <p class="pagination">Look for additional reports on the next page.</p>
+    <p class="breaking-news">A completely different story appeared a moment ago.</p></div></div>"#
+    assert article(html)?.text == "Passengers can now take their bicycles on the late ferry."
+}
+
+test "article prefers a unique headline over a larger group of nested teasers" {
+    let lead = "<article><h1>Tracks</h1><p>The evening train will leave ten minutes early today.</p></article>"
+    let card = "<article><h2>Other days</h2><p>A revised timetable will be announced after the next council meeting.</p></article>"
+    let cards = "<article>$card$card$card</article>"
+    assert article("<main>$cards$lead</main>")?.text == "The evening train will leave ten minutes early today."
+    assert article("<main>$lead$lead</main>")?.text.is_empty()
+}
+
+test "a featured link with the only h1 cannot displace a longer independent story" {
+    let lead = "<article><p>The council agreed to extend weekend services after a year of public meetings and hearings.</p><p>The evening train will leave ten minutes early today.</p></article>"
+    let card = "<article><h1><a href='/next'>Next</a></h1><p>A short teaser about a different town.</p></article>"
+    let result = article("<main>$lead$card</main>")?
+    assert result.text.starts_with("The council") && result.blocks == 2
+}

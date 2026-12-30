@@ -1,0 +1,128 @@
+{
+  "revision": "4a3bc979f76c0df73cb95fe272e2fc1b96f9f010",
+  "python": "3.12.14",
+  "system": "Linux",
+  "machine": "x86_64",
+  "spider": {
+    "version": "spider 0.5.0",
+    "sha256": "1e47f779372ce7f6a9d5a0872fba978c693c99c7921e9ebf5bf5c601521b5998"
+  },
+  "trafilatura": "2.4.0",
+  "pages": 181,
+  "input_bytes": 31459508,
+  "seed": 501,
+  "warmup": {
+    "order": [
+      "article",
+      "trafilatura_live"
+    ],
+    "ns": {
+      "article": 725171323,
+      "trafilatura_live": 3901998859
+    },
+    "output_sha256": {
+      "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c",
+      "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974"
+    }
+  },
+  "measured": [
+    {
+      "order": [
+        "trafilatura_live",
+        "article"
+      ],
+      "ns": {
+        "trafilatura_live": 4222368024,
+        "article": 635251458
+      },
+      "output_sha256": {
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974",
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c"
+      }
+    },
+    {
+      "order": [
+        "article",
+        "trafilatura_live"
+      ],
+      "ns": {
+        "article": 989653817,
+        "trafilatura_live": 3153969336
+      },
+      "output_sha256": {
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c",
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974"
+      }
+    },
+    {
+      "order": [
+        "trafilatura_live",
+        "article"
+      ],
+      "ns": {
+        "trafilatura_live": 3807474051,
+        "article": 464558459
+      },
+      "output_sha256": {
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974",
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c"
+      }
+    },
+    {
+      "order": [
+        "article",
+        "trafilatura_live"
+      ],
+      "ns": {
+        "article": 401013057,
+        "trafilatura_live": 3513799678
+      },
+      "output_sha256": {
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c",
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974"
+      }
+    },
+    {
+      "order": [
+        "trafilatura_live",
+        "article"
+      ],
+      "ns": {
+        "trafilatura_live": 3326393316,
+        "article": 580255815
+      },
+      "output_sha256": {
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974",
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c"
+      }
+    },
+    {
+      "order": [
+        "article",
+        "trafilatura_live"
+      ],
+      "ns": {
+        "article": 415316234,
+        "trafilatura_live": 3056001051
+      },
+      "output_sha256": {
+        "article": "87425a21f64f630bfbfdfa8fa1b25ae0b35f2b07b0b495e873f0c4a62d3b4d9c",
+        "trafilatura_live": "df931cd165f7ea00b8858491f19bc580df8d4c3f94e9faa9fa8480be5f62b974"
+      }
+    }
+  ],
+  "results": {
+    "article": {
+      "median_ms": 522.407,
+      "pages_per_second": 346.473
+    },
+    "trafilatura_live": {
+      "median_ms": 3420.096,
+      "pages_per_second": 52.922
+    }
+  },
+  "review": {
+    "first_pass": "e58e34ca8a6d3436086d06b4771c5ba8573fc39c",
+    "blind": false
+  }
+}

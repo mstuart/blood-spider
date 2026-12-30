@@ -1,0 +1,21 @@
+namespace spider
+
+test "matching groups override wildcard and combine by product" {
+    let rules = policy_for("User-agent: *\nDisallow: /\nUser-agent: bloodspider\nDisallow: /a\r\nUser-agent: Other\rUser-agent: BloodSpider\rDisallow: /b\nCrawl-Delay: 0.25")?
+    assert permits(rules, "/c")
+    assert !permits(rules, "/abc")
+    assert !permits(rules, "/b")
+    assert rules.delay_ms == 250
+}
+
+test "longest robots prefix, ties, escapes, wildcard and final anchor" {
+    let rules = policy_for("User-Agent: *\nDisallow: /%61\nAllow: /ab # longer\nAllow: /abc\nDisallow: /abc\nDisallow: /*.pdf$$\nDisallow: /café\nDisallow: /no%2fway")?
+    assert !permits(rules, "/az")
+    assert permits(rules, "/abc")
+    assert !permits(rules, "/a.pdf")
+    assert !permits(rules, "/z/file.pdf.pdf")
+    assert permits(rules, "/z.pdf/x")
+    assert !permits(rules, "/caf%C3%A9")
+    assert permits(rules, "/no/way")
+    assert !permits(rules, "/no%2Fway")
+}

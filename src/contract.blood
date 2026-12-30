@@ -1,0 +1,89 @@
+namespace spider
+
+@derive(Eq, Show, Copy)
+pub enum InputError { Json, Duplicate, Unknown, Type, Limit, Schema, Snapshot, Version, Unverified }
+
+// Check all object keys before looking up any value. The JSON DOM retains
+// duplicates, including different escape spellings for the same name.
+priv fn unique_keys(value: std.json.Value) fails { InputError } {
+    match value {
+        .Object { keys, values } => {
+            if keys.len() > 128 { fail .Limit }
+            let seen = Set.new<str>()
+            for i in 0..keys.len() {
+                if !seen.insert(keys.get(i).clone()) { fail .Duplicate }
+                unique_keys(values.get(i))?
+            }
+        },
+        .List { items } => {
+            if items.len() > 1000 { fail .Limit }
+            for i in 0..items.len() { unique_keys(items.get(i))? }
+        },
+        _ => (),
+    }
+}
+
+priv fn json_input(text: str) -> std.json.Value fails { InputError } {
+    let v = try { std.json.decode_value_bytes(text, 16)? } catch { _ => fail InputError.Json }
+    unique_keys(v)?
+    move v
+}
+
+priv fn only_members(v: std.json.Value, allowed: [str]) fails { InputError } {
+    let .Object { keys, .. } = v else { fail .Type }
+    for i in 0..keys.len() {
+        let known = for key in allowed {
+            if key == keys.get(i) { break true }
+        } else { false }
+        if !known { fail .Unknown }
+    }
+}
+
+priv fn read_string(v: std.json.Value, name: str, fallback: str) -> str fails { InputError } {
+    let .Some(item) = v.get_view(name) else { return fallback.clone() }
+    let .Str { value } = item else { fail .Type }
+    value.clone()
+}
+
+priv fn schema_object(root: std.json.Value) -> Contract fails { InputError } {
+    only_members(root, ["rows", "key", "fields"])?
+    let .Some(list) = root.get_view("fields") else { fail .Schema }
+    let .List { items } = list else { fail .Type }
+    let specs: Vec<Field> = []
+    for i in 0..items.len() {
+        let v = items.get(i)
+        only_members(v, ["name", "css", "xpath", "type", "witness", "attr", "required"])?
+        let required = true
+        if v.get_view("required") is .Some(b) {
+            required = b.as_bool() ?? fail InputError.Type
+        }
+        specs.push(Field {
+            name: read_string(v, "name", "")?, css: read_string(v, "css", "")?,
+            xpath: read_string(v, "xpath", "")?, kind: read_string(v, "type", "text")?,
+            witness: read_string(v, "witness", "")?, attr: read_string(v, "attr", "")?,
+            required: required,
+        })
+    }
+    let contract = Contract { rows: read_string(root, "rows", "")?, key: read_string(root, "key", "")?, fields: move specs }
+    if (try validate_contract(contract)) is .Err(_) { fail .Schema }
+    move contract
+}
+
+/// Parse the same strict schema the CLI accepts. No network or files are read.
+pub fn parse_contract(text: str) -> Contract fails { InputError } {
+    if text.len() > 131072 { fail .Limit }
+    schema_object(json_input(text)?)?
+}
+
+pub fn accepted(f: Finding) -> bool {
+    f.status == "ok" || f.status == "absent"
+}
+
+pub fn verified(rows: [Row]) -> bool {
+    if rows.is_empty() { return false }
+    for r in rows {
+        if r.fields.is_empty() { return false }
+        for f in r.fields { if !accepted(f) { return false } }
+    }
+    true
+}

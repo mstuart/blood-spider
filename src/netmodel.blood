@@ -1,0 +1,28 @@
+namespace spider
+
+pub struct CrawlOptions {
+    pub depth: u64 = 2
+    pub limit: u64 = 50
+    pub jobs: u64 = 2
+    pub delay_ms: u64 = 250
+    pub timeout_ms: u64 = 15000
+    pub retries: u64 = 2
+    pub cookies: str = ""
+    pub state: str = ""
+    pub resume: bool = false
+    pub renderer: str = ""
+}
+
+@derive(std.Json)
+pub struct Page {
+    pub url: str
+    pub html: str
+    pub status: u64 = 200
+    pub depth: u64 = 0
+}
+
+/// No raw curl errors, URLs, paths or response data appear in diagnostics.
+@derive(Eq, Show, Copy)
+pub enum CrawlError {
+    Options, Url, Robots, Redirect, Transport, Timeout, Limit, Status(u64), Content, Cookies, State, Render
+}

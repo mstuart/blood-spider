@@ -1,0 +1,71 @@
+namespace spider
+
+test "canonical navigation retains queries and drops fragments" {
+    let seed = start_url("HTTPS://Example.test:443/a/../b?q=a#top")?
+    assert seed == "https://example.test/b?q=a"
+    let base = std.url.parse(seed)?
+    assert link_to(base, "../c d?x=1&y=2#bottom", base.origin())? == "https://example.test/c%20d?x=1&y=2"
+    for raw in ["ftp://example.test/", "https://user:pass@example.test/", "http://[::1]:0/", "http://a/\nx", "file:///tmp/x", "http:///ambiguous"] {
+        assert (try start_url(raw)) is .Err(.Url)
+    }
+    for target in ["//example.test:8443/", "http://example.test/", "https://example.test.attacker.test/", "https://example.test@other.test/"] {
+        assert (try redirect_to(seed, target, base.origin(), 0)) is .Err(.Redirect)
+    }
+    assert (try redirect_to(seed, "/ok", base.origin(), 5)) is .Err(.Redirect)
+}
+
+test "base, rel and robots filter document links before enqueue" {
+    let page = Page { url: "https://example.test/index", html: r##"
+        <base href="/list/"><a href="item?q=1&amp;k=2#top">one</a>
+        <a href="./item?q=1&amp;k=2">duplicate</a>
+        <a href="ignored" rel="external NOFOLLOW">ignored</a>
+        <a href="//elsewhere.test/x">external</a>
+        <a href="/private/">private</a>
+        <area href="../next"><a href="javascript:void(0)">script</a>
+        "## }
+    let queue: Vec<Visit> = []
+    let index = Index {}
+    let policy = policy_for("User-Agent: *\nDisallow: /private")?
+    discover(page, "https://example.test", policy, mut queue, mut index)?
+    assert queue.len() == 2
+    assert queue[0].url == "https://example.test/list/item?q=1&k=2"
+    assert queue[1].url == "https://example.test/next"
+    assert queue[1].depth == 1
+    page.html = r#"<meta name="robots" content="index,nofollow"><a href="/hidden">x</a>"#
+    discover(page, "https://example.test", policy, mut queue, mut index)?
+    assert queue.len() == 2
+}
+
+test "state roundtrip keeps BFS order and skips a newly disallowed link" {
+    let origin = "https://example.test"
+    let state = Checkpoint { seed: "$origin/", depth: 2, renderer: "", cursor: 1, attempts: 1,
+        pages: [Page { url: "$origin/home", html: "<p>home</p>" }],
+        queue: [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/home" },
+            Visit { url: "$origin/no", depth: 1 }, Visit { url: "$origin/ok", depth: 1 }] }
+    let restored = std.json.decode<Checkpoint>(std.json.encode(state))?
+    let index = build_index(restored, origin)?
+    let policy = policy_for("User-agent: *\nDisallow: /no")?
+    let opts = CrawlOptions { jobs: 8, depth: 2 }
+    let level = select_wave(mut restored, index, origin, policy, opts)?
+    assert level.len() == 1
+    assert level[0] == "$origin/ok"
+    assert restored.attempts == 2
+    assert restored.cursor == 3
+    state.queue[2].url = "https://elsewhere.test/"
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[2].url = "$origin/ok"
+    state.pages[0].status = 206
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.pages = []
+    assert (try build_index(state, origin)) is .Err(.State)
+}
+
+test "options and server policy cap worker width" {
+    assert !options_valid(CrawlOptions { jobs: 0 })
+    assert !options_valid(CrawlOptions { jobs: 17 })
+    assert !options_valid(CrawlOptions { cookies: "k=v" })
+    assert !options_valid(CrawlOptions { resume: true })
+    assert wave_width(CrawlOptions { jobs: 4 }, Policy {}) == 4
+    assert wave_width(CrawlOptions { jobs: 4, cookies: "jar" }, Policy {}) == 1
+    assert wave_width(CrawlOptions { jobs: 4 }, Policy { delay_ms: 50 }) == 1
+}

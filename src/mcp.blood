@@ -1,0 +1,66 @@
+namespace spider
+
+// Tools work only on HTML supplied in the call. A model cannot ask the
+// service to read a local path, contact a host or run a page's scripts.
+priv const EXTRACT_INPUT: str = r#"{"type":"object","properties":{"html":{"type":"string","description":"HTML markup, up to 2 MiB."},"schema":{"type":"object","description":"Blood Spider extraction contract with fields and optional rows and key.","properties":{"fields":{"type":"array","items":{"type":"object"}},"rows":{"type":"string"},"key":{"type":"string"}},"required":["fields"],"additionalProperties":false}},"required":["html","schema"],"additionalProperties":false}"#
+priv const COMPARE_INPUT: str = r#"{"type":"object","properties":{"before":{"type":"string"},"after":{"type":"string"},"schema":{"type":"object","description":"Use a key for multiple rows.","properties":{"fields":{"type":"array","items":{"type":"object"}},"rows":{"type":"string"},"key":{"type":"string"}},"required":["fields"],"additionalProperties":false}},"required":["before","after","schema"],"additionalProperties":false}"#
+
+priv fn tool_result(name: str, args: str) -> str fails { ExtractError, InputError } {
+    if args.len() > 6291456 { fail InputError.Limit }
+    let obj = json_input(args)?
+    let .Some(s) = obj.get_view("schema") else { fail InputError.Schema }
+    let spec = parse_contract(s.encode())?
+    if name == "spider_extract" {
+        only_members(obj, ["html", "schema"])?
+        let html = read_string(obj, "html", "")?
+        if html.is_empty() { fail InputError.Type }
+        let rows = extract(html, spec, [])?
+        return export_rows("inline", rows.view_of(), spec, .Json)?
+    }
+    if name != "spider_compare" { fail InputError.Unknown }
+    only_members(obj, ["before", "after", "schema"])?
+    let before = read_string(obj, "before", "")?
+    let after = read_string(obj, "after", "")?
+    if before.is_empty() || after.is_empty() { fail InputError.Type }
+    let old = extract(before, spec, [])?
+    if !verified(old.view_of()) { fail InputError.Unverified }
+    let rows = extract(after, spec, old.view_of())?
+    let changes = compare(old.view_of(), rows.view_of())
+    let output = export_rows("after", rows.view_of(), spec, .Json)?
+    "{\"changes\":${std.json.encode(changes)},\"rows\":$output}"
+}
+
+priv fn reply_to_tool(call: mcp.Tool.Call) -> mcp.Tool.Result {
+    let answer = try { tool_result(call.name, call.arguments_raw)? } catch {
+        InputError.Json | InputError.Duplicate | InputError.Unknown | InputError.Type |
+        InputError.Limit | InputError.Schema | InputError.Snapshot | InputError.Version |
+        InputError.Unverified => return mcp.Tool.Result.error("Invalid arguments, schema or unverified baseline."),
+        ExtractError.Html | ExtractError.Selector | ExtractError.XPath | ExtractError.Contract | ExtractError.Limit | ExtractError.Key | ExtractError.Rows | ExtractError.Value => return mcp.Tool.Result.error("Invalid HTML, row keys, field selectors or size limits."),
+    }
+    if answer.len() > 4194304 { return mcp.Tool.Result.error("Result exceeds 4 MiB. Narrow the selection.") }
+    mcp.Tool.Result.text(move answer)
+}
+
+pub fn serve_mcp() -> u8 needs { std.sys.Stdio } {
+    try {
+        let catalog = mcp.Catalog.new(tools: [
+            mcp.Tool.new("spider_extract", "Check supplied HTML against a typed extraction contract. Inspect ok and checks before using data.", mcp.Schema.parse(EXTRACT_INPUT)?),
+            mcp.Tool.new("spider_compare", "Compare two HTML documents by row key, showing changes and uncertain matches.", mcp.Schema.parse(COMPARE_INPUT)?),
+        ])?
+        let session = mcp.Session.new(mcp.Session.Config.new("blood-spider", "0.1.0"), move catalog)?
+        let runner = mcp.stdio.Runner.new()
+        while runner.next(mut session)? is .Some(event) {
+            match move event {
+                .CallTool(call) => {
+                    let result = reply_to_tool(call)
+                    let _ = session.reply_tool(call.id, move result)
+                },
+                _ => (),
+            }
+        }
+        0
+    } catch {
+        mcp.Error { .. } => { std.sys.Stdio.eprintln("spider: MCP session error"); 2 },
+        mcp.stdio.Error { .. } => { std.sys.Stdio.eprintln("spider: MCP transport error"); 2 },
+    }
+}

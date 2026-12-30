@@ -1,0 +1,150 @@
+namespace spider
+
+// A deliberately small element XPath grammar. Evaluate steps in tree order
+// rather than substituting user-provided names or literals into CSS.
+priv struct AttributeTest {
+    name: str
+    equals: Option<str> = .None
+}
+
+priv struct Step {
+    deep: bool
+    tag: str
+    attrs: Vec<AttributeTest> = []
+    position: u64 = 0
+}
+
+priv struct PathQuery {
+    steps: Vec<Step> = []
+    attr: str = ""
+}
+
+priv fn name_end(s: str, start: u64) -> u64 {
+    let i = start
+    if i >= s.len() || !(std.text.is_ascii_alpha(s.byte(i)) || s.byte(i) == '_') { return start }
+    while i < s.len() {
+        let c = s.byte(i)
+        if !std.text.is_ascii_alnum(c) && c != '_' && c != '-' && c != '.' { break }
+        i += 1
+    }
+    i
+}
+
+priv fn skip_spaces(s: str, mut i: u64) {
+    while i < s.len() && (s.byte(i) == ' ' || s.byte(i) == '\t' || s.byte(i) == '\n' || s.byte(i) == '\r') { i += 1 }
+}
+
+priv fn path_name(s: str, mut i: u64) -> str fails { ExtractError } {
+    let start = i
+    i = name_end(s, i)
+    if i == start { fail .XPath }
+    std.text.ascii_lower_str(s[start..i].clone())
+}
+
+priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
+    if part.position != 0 { fail .XPath }
+    i += 1
+    skip_spaces(s, mut i)
+    if i >= s.len() { fail .XPath }
+    if s.byte(i) == '@' {
+        i += 1
+        let attr = AttributeTest { name: path_name(s, mut i)? }
+        skip_spaces(s, mut i)
+        if i < s.len() && s.byte(i) == '=' {
+            i += 1
+            skip_spaces(s, mut i)
+            if i >= s.len() { fail .XPath }
+            let quote = s.byte(i)
+            if quote != 34 && quote != 39 { fail .XPath }
+            i += 1
+            let start = i
+            while i < s.len() && s.byte(i) != quote { i += 1 }
+            if i == s.len() { fail .XPath }
+            attr.equals = .Some(s[start..i].clone())
+            i += 1
+        }
+        part.attrs.push(move attr)
+    } else {
+        let start = i
+        while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' { i += 1 }
+        if i == start { fail .XPath }
+        part.position = std.num.parse_u64(s[start..i]) ?? fail ExtractError.XPath
+        if part.position == 0 { fail .XPath }
+    }
+    skip_spaces(s, mut i)
+    if i >= s.len() || s.byte(i) != ']' { fail .XPath }
+    i += 1
+}
+
+priv fn parse_xpath(s: str) -> PathQuery fails { ExtractError } {
+    let query = PathQuery {}
+    if s.is_empty() || s.contains("\0") { fail .XPath }
+    let i = 0u64
+    if s.starts_with(".") {
+        i += 1
+        if i < s.len() && s.byte(i) != '/' { fail .XPath }
+    }
+    while i < s.len() {
+        let deep = false
+        if s.byte(i) == '/' {
+            i += 1
+            if i < s.len() && s.byte(i) == '/' {
+                i += 1
+                deep = true
+            }
+        } else if i != 0 { fail .XPath }
+        if i >= s.len() { fail .XPath }
+        if s.byte(i) == '@' {
+            if deep { fail .XPath }
+            i += 1
+            query.attr = path_name(s, mut i)?
+            if i != s.len() { fail .XPath }
+            break
+        }
+        let tag = if s.byte(i) == '*' { i += 1; "*" } else { path_name(s, mut i)? }
+        let part = Step { tag: move tag, deep }
+        while i < s.len() && s.byte(i) == '[' { predicate(s, mut i, mut part)? }
+        query.steps.push(move part)
+        if query.steps.len() > 32 { fail .Limit }
+    }
+    move query
+}
+
+priv fn fits_step(page: bsoup.Soup, node: bsoup.Node, part: Step) -> bool {
+    if part.tag != "*" && page.name(node) != part.tag { return false }
+    for attr in part.attrs {
+        let .Some(value) = page.attr(node, attr.name) else { return false }
+        if attr.equals is .Some(want) && value != want { return false }
+    }
+    true
+}
+
+// Each pass visits each element once. An active parent extends a // step
+// to its descendants, even through nested matches. [N] counts the siblings
+// passing all preceding predicates, never the Nth element on the page.
+priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> Vec<bsoup.Node> {
+    let current: Vec<bsoup.Node> = [root]
+    if query.steps.is_empty() { return move current }
+    let nodes = page.descendants(root)
+    for part in query.steps {
+        let active = Set.new<bsoup.Node>()
+        for prior in current { let _ = active.insert(prior) }
+        current.clear()
+        let counts = Map.new<bsoup.Node, u64>()
+        for node in nodes {
+            if !(page.kind(node) is .Tag) { continue }
+            let .Some(parent) = page.parent(node) else { continue }
+            if !active.contains(parent) { continue }
+            if part.deep { let _ = active.insert(node) }
+            if !fits_step(page, node, part) { continue }
+            if part.position != 0 {
+                let n = (counts.get_cloned(parent) ?? 0) + 1
+                counts.insert(parent, n)
+                if n != part.position { continue }
+            }
+            current.push(node)
+        }
+        if current.is_empty() { break }
+    }
+    move current
+}

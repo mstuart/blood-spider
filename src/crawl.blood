@@ -1,0 +1,157 @@
+namespace spider
+
+priv fn nofollow(value: str) -> bool {
+    for word in value.replace(",", " ").split_whitespace() {
+        if word.eq_ignore_ascii_case("nofollow") || word.eq_ignore_ascii_case("none") { return true }
+    }
+    false
+}
+
+priv fn discover(page: Page, origin: str, policy: Policy, mut queue: Vec<Visit>, mut index: Index)
+    fails { CrawlError } {
+    let soup = bsoup.Soup.parse(page.html) ?? fail CrawlError.Content
+    let base = std.url.parse(page.url) ?? fail CrawlError.Url
+    let metas = soup.query("meta[name][content]") ?? fail CrawlError.Content
+    for node in metas {
+        let name = soup.attr(node, "name") ?? continue
+        if (name.eq_ignore_ascii_case("robots") || name.eq_ignore_ascii_case("BloodSpider")) &&
+            nofollow(soup.attr(node, "content") ?? "") { return }
+    }
+    let first = soup.query_one("base[href]") ?? fail CrawlError.Content
+    if first is .Some(node) {
+        let href = soup.attr(node, "href") ?? ""
+        if !href.is_empty() {
+            if !acceptable_url(href) { return }
+            base = base.resolve(href) ?? return
+        }
+    }
+    let links = soup.query("a[href], area[href]") ?? fail CrawlError.Content
+    for node in links {
+        if queue.len() >= QUEUE_LIMIT { break }
+        if nofollow(soup.attr(node, "rel") ?? "") { continue }
+        let href = soup.attr(node, "href") ?? continue
+        let url = link_to(base, href, origin) ?? continue
+        if index.known.contains_str(url) || !allowed(policy, origin, url) { continue }
+        let _ = index.known.insert(url.clone())
+        queue.push(Visit { url, depth: page.depth + 1 })
+    }
+}
+
+priv fn wave_width(opts: CrawlOptions, policy: Policy) -> u64 {
+    if !opts.cookies.is_empty() || policy.delay_ms > 0 { 1 } else { opts.jobs }
+}
+
+// Fill from one BFS level only. Skipped URLs, including previous redirect
+// destinations, do not consume the page budget.
+priv fn select_wave(mut state: Checkpoint, index: Index, origin: str, policy: Policy, opts: CrawlOptions)
+    -> Vec<str> fails { CrawlError } {
+    let width = wave_width(opts, policy)
+    let urls: Vec<str> = []
+    let depth = state.queue[state.cursor].depth
+    while state.cursor < state.queue.len() && state.attempts < opts.limit && urls.len() < width {
+        let visit = state.queue[state.cursor]
+        if visit.depth != depth { break }
+        state.cursor += 1
+        if index.finished.contains_str(visit.url) { continue }
+        if !allowed(policy, origin, visit.url) {
+            if depth == 0 { fail .Robots }
+            continue
+        }
+        urls.push(visit.url.clone())
+        state.queue[state.cursor - 1].attempted = true
+        state.attempts += 1
+    }
+    move urls
+}
+
+priv fn finish_request(urls: [str], at: u64, first: Reply, depth: u64, origin: str,
+    policy: Policy, opts: CrawlOptions, index: Index) -> Option<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let url = urls[at].clone()
+    let response = first.clone()
+    let hops = 0u64
+    while redirect_status(response.status) {
+        url = redirect_to(url, response.location, origin, hops)?
+        if !allowed(policy, origin, url) { fail .Robots }
+        if index.finished.contains_str(url) { return .None }
+        for i in 0..urls.len() {
+            if i != at && urls[i] == url { return .None }
+        }
+        let replies = request_wave([url.clone()], opts, std.num.max<u64>(opts.delay_ms, policy.delay_ms), false)?
+        response = replies[0].clone()
+        hops += 1
+    }
+    .Some(decode_page(response, url, depth, opts)?)
+}
+
+priv fn skippable(error: CrawlError) -> bool {
+    match error {
+        .Robots | .Redirect | .Content => true,
+        .Status(code) => code < 500 && !retryable(code),
+        _ => false,
+    }
+}
+
+priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: Policy, opts: CrawlOptions,
+    mut state: Checkpoint, mut index: Index)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let delay = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
+    let replies = request_wave(urls, opts, delay, false)?
+    let next = start
+    for i in 0..urls.len() {
+        while next < state.cursor && !state.queue[next].attempted { next += 1 }
+        if next >= state.cursor || state.queue[next].url != urls[i] { fail .State }
+        let slot = next
+        next += 1
+        let result = try { finish_request(urls, i, replies[i], depth, origin, policy, opts, index)? }
+            catch { e => {
+                if depth > 0 && skippable(e) { continue }
+                fail e
+            } }
+        let .Some(page) = result else { continue }
+        if !index.finished.insert(page.url.clone()) { continue }
+        let _ = index.known.insert(page.url.clone())
+        state.queue[slot].result = page.url.clone()
+        index.bytes += page.html.len()
+        if index.bytes > HTML_BYTES { fail .Limit }
+        if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
+            discover(page, origin, policy, mut state.queue, mut index)?
+        }
+        state.pages.push(page)
+    }
+}
+
+/// Crawl one origin breadth-first. Fetch robots before sending page requests,
+/// including on resume. Commit only whole batches, in discovery order.
+pub fn crawl(url: str, opts: CrawlOptions) -> Vec<Page>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let seed = start_url(url)?
+    let origin = (std.url.parse(seed) ?? fail CrawlError.Url).origin()
+    let state = read_checkpoint(seed, opts)?
+    let index = build_index(state, origin)?
+    if state.attempts >= opts.limit || state.cursor == state.queue.len() { return move state.pages }
+    let policy = site_policy(origin, opts)?
+    if !opts.resume { save_checkpoint(state, opts.state)? }
+    while state.cursor < state.queue.len() && state.attempts < opts.limit {
+        let start = state.cursor
+        let depth = state.queue[start].depth
+        let urls = select_wave(mut state, index, origin, policy, opts)?
+        if !urls.is_empty() {
+            collect_wave(urls.view_of(), start, depth, origin, policy, opts, mut state, mut index)?
+        }
+        save_checkpoint(state, opts.state)?
+    }
+    move state.pages
+}
+
+/// Fetch one robots-permitted document, without link discovery or checkpoints.
+pub fn fetch(url: str, opts: CrawlOptions) -> Page
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    if opts.resume || !opts.state.is_empty() { fail .Options }
+    let single = opts.clone()
+    single.depth = 0
+    single.limit = 1
+    let pages = crawl(url, single)?
+    if pages.len() != 1 { fail .Content }
+    pages[0].clone()
+}

@@ -1,0 +1,60 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "bsoup"
+      url: "https://github.com/dallas-ng/bsoup.git"
+      version: "0.3.3"
+      ref: "refs/tags/v0.3.3"
+      commit: "01ba838758b36411ef72040696a0b44bb9195f57"
+      hash: "blake3:1c4cd87dc65cb845367209d13ebf170cad112fb9e34304834a7d43151adc1e02"
+      path: "pkg/bsoup"
+      deps: ["regex"]
+    }
+    LockedDep {
+      name: "jsonrpc"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:cb9229022785377d66051cea96c768061b726522b2edb8c54377a18d655b85aa"
+      path: "pkg/jsonrpc"
+    }
+    LockedDep {
+      name: "mcp"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.27"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:d6171105c9f840e65074680398f3bc3c23e3b128de9a33ffdaa9d7c4ae728242"
+      path: "pkg/mcp"
+      deps: ["jsonrpc"]
+    }
+    LockedDep {
+      name: "mcp.stdio"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.27"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:e8bb142ae1190217950bfa05260a4bb37b18569e59ee50c481d3e04c21ce43da"
+      path: "pkg/mcp/stdio"
+      deps: ["mcp"]
+      caps: [.Stdio]
+    }
+    LockedDep {
+      name: "proptest"
+      url: "https://github.com/mstuart/blood-proptest.git"
+      version: "0.1.0"
+      commit: "36e1f1ea202a11801ee62a6f4e0fd931a0b0c1c9"
+      hash: "blake3:9e8424d774e372e9d3e94b6766d6301880414f19ecc0a994f319f702bb81c87b"
+      test_only: true
+    }
+    LockedDep {
+      name: "regex"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.27"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:54204c1c41969a6255752a5650f2aa5bf2733712d3dc6b3936a5636b36481ef9"
+      path: "pkg/regex"
+    }
+  ]
+}

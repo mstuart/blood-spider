@@ -1,0 +1,188 @@
+namespace spider
+
+priv struct Problem {
+    message: str
+    code: u8 = 2
+}
+
+priv fn problem(text: str) -> Problem { Problem { message: text.clone() } }
+
+priv fn read_file(path: str, limit: u64) -> str needs { std.sys.Fs } fails { Problem } {
+    let raw = std.sys.Fs.read_regular_bounded(path, limit) ?? fail problem("expected a regular file of at most $limit bytes")
+    std.bytes.to_str(raw.view_of()) ?? fail problem("input is not valid UTF-8")
+}
+
+priv fn write_result(file: str, text: str, code: u8) -> u8
+    needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    if file.is_empty() {
+        std.sys.Stdio.write_out_no_sigpipe(text) ?? fail problem("cannot write to stdout")
+    } else {
+        let bytes: [u8] = text
+        std.sys.Fs.write(file, bytes.to_vec()) ?? fail problem("cannot save output file")
+    }
+    code
+}
+
+priv fn load_reference(path: str) -> Snapshot needs { std.sys.Fs } fails { Problem } {
+    let text = read_file(path, 16777216)?
+    try { read_snapshot(text)? } catch { e => fail problem("invalid snapshot ($e)") }
+}
+
+priv fn read_spec(text: str) -> Contract fails { Problem } {
+    try { parse_contract(text)? } catch { e => fail problem("invalid schema ($e)") }
+}
+
+priv fn checked_rows(html: str, spec: Contract, prior: [Row]) -> Vec<Row> fails { Problem } {
+    try { extract(html, spec, prior)? } catch {
+        ExtractError.Rows => fail Problem { message: "no rows matched", code: 1 },
+        ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+        e => fail problem("cannot extract fields ($e)"),
+    }
+}
+
+priv fn one_page(cfg: Options) -> Page
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { Problem } {
+    if web_url(cfg.input) {
+        return try { fetch(cfg.input, cfg.net)? } catch { e => fail problem("fetch failed ($e)") }
+    }
+    if cfg.input.contains("://") { fail problem("expected a file or HTTP(S) URL") }
+    let html = read_file(cfg.input, 2097152)?
+    let result = render_page(html, "https://fixture.invalid/", cfg.net) ?? fail problem("local render failed (Render)")
+    Page { url: "file", html: move result }
+}
+
+priv fn differences(cfg: Options) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let first = load_reference(cfg.input)?
+    let spec = read_spec(first.schema.encode())?
+    let changes: Vec<Change> = []
+    if cfg.command == "diff" {
+        let second = load_reference(cfg.extra)?
+        let other = read_spec(second.schema.encode())?
+        if spec != other { changes.push(Change { key: "", reason: "schema" }) }
+        let values = compare(first.expected.view_of(), second.expected.view_of())
+        for item in values { changes.push(item.clone()) }
+    } else {
+        let html = if cfg.extra.is_empty() { first.html.clone() } else { read_file(cfg.extra, 2097152)? }
+        let rows = checked_rows(html, spec, first.expected.view_of())?
+        changes = compare(first.expected.view_of(), rows.view_of())
+    }
+    let ok = changes.is_empty()
+    let result = "{\"ok\":$ok,\"changes\":${std.json.encode(changes)}}\n"
+    write_result(cfg.output, result, if ok { 0 } else { 1 })?
+}
+
+priv fn save_fixture(cfg: Options) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
+    let schema = read_file(cfg.schema, 131072)?
+    let _ = read_spec(schema)?
+    let page = one_page(cfg)?
+    let snap = try { record(page.html, schema)? } catch {
+        InputError.Unverified => fail Problem { message: "cannot record unverified fields or multiple rows without a key", code: 1 },
+        ExtractError.Rows | ExtractError.Key => fail Problem { message: "check row selectors and unique keys", code: 1 },
+        _ => fail problem("cannot record this document, check HTML and snapshot limits"),
+    }
+    let out = std.json.encode(snap)
+    if out.len() >= 16777216 { fail problem("snapshot exceeds 16 MiB") }
+    out.push("\n")
+    write_result(cfg.output, out, 0)?
+}
+
+priv fn emit_rows(mut writer: Writer, source: str, html: str, spec: Contract, prior: [Row]) fails { Problem } {
+    let rows = checked_rows(html, spec, prior)?
+    if !prior.is_empty() && !same_keys(prior, rows.view_of()) { fail Problem { message: "row keys changed, run test --against to see added and removed rows", code: 1 } }
+    for row in rows {
+        append_row(mut writer, source, row, spec) ?? fail problem("result too large")
+    }
+}
+
+priv fn emit_values(mut writer: Writer, page: Page, spec: Contract) fails { Problem } {
+    let values = try { select_values(page.html, spec.fields[0])? } catch { e => fail problem("selection failed ($e)") }
+    for i in 0..values.len() {
+        let field = Finding { name: "value", value: values[i].clone() }
+        let row = Row { key: "$i", fields: [move field] }
+        append_row(mut writer, page.url, row, spec) ?? fail problem("result too large")
+    }
+}
+
+priv fn plain_pages(cfg: Options, pages: [Page]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
+    let text = ""
+    if cfg.format == .Json { text.push("[") }
+    for i in 0..pages.len() {
+        if i != 0 && cfg.format == .Json { text.push(",") }
+        text.push(std.json.encode(pages[i]))
+        if cfg.format == .Jsonl { text.push("\n") }
+        if text.len() > 67108864 { fail problem("serialized pages exceed 64 MiB") }
+    }
+    if cfg.format == .Json { text.push("]\n") }
+    write_result(cfg.output, text, if pages.is_empty() { 1 } else { 0 })?
+}
+
+priv fn run_cli(cfg: Options) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { Problem } {
+    if !distinct_paths(cfg) { fail problem("use distinct and accessible input, output, state and cookie paths") }
+    if cfg.command == "test" || cfg.command == "diff" { return differences(cfg)? }
+    if cfg.command == "record" { return save_fixture(cfg)? }
+    if cfg.command == "fetch" { return write_result(cfg.output, one_page(cfg)?.html, 0)? }
+
+    let writer = Writer { format: cfg.format }
+    if cfg.command == "replay" || !cfg.baseline.is_empty() {
+        let replay = cfg.command == "replay"
+        let snap = load_reference(if replay { cfg.input } else { cfg.baseline })?
+        let spec = if cfg.schema.is_empty() { read_spec(snap.schema.encode())? }
+            else { read_spec(read_file(cfg.schema, 131072)?)? }
+        if replay {
+            if cfg.schema.is_empty() { emit_rows(mut writer, "snapshot", snap.html, spec, snap.expected.view_of())? }
+            else { emit_rows(mut writer, "snapshot", snap.html, spec, [])? }
+        } else {
+            let page = one_page(cfg)?
+            emit_rows(mut writer, page.url, page.html, spec, snap.expected.view_of())?
+        }
+    } else {
+        let direct = !cfg.direct.css.is_empty() || !cfg.direct.xpath.is_empty()
+        let spec = if cfg.schema.is_empty() { Contract { fields: [cfg.direct.clone()] } }
+            else { read_spec(read_file(cfg.schema, 131072)?)? }
+        if direct && (try validate_contract(spec)) is .Err(_) { fail problem("invalid CSS, XPath or attribute") }
+        let pages: Vec<Page> = []
+        if cfg.command == "crawl" {
+            pages = try { crawl(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+            if !direct && cfg.schema.is_empty() { return plain_pages(cfg, pages.view_of())? }
+        } else { pages.push(one_page(cfg)?) }
+        for page in pages {
+            if direct { emit_values(mut writer, page, spec)? }
+            else if cfg.command == "crawl" {
+                // Index pages often have no product rows. Skip those pages only.
+                // A matching row with a failed contract must still fail the run.
+                let rows = try { extract(page.html, spec, [])? } catch {
+                    ExtractError.Rows => continue,
+                    ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
+                    e => fail problem("cannot extract fields ($e)"),
+                }
+                for row in rows {
+                    append_row(mut writer, page.url, row, spec) ?? fail problem("result too large")
+                }
+            } else { emit_rows(mut writer, page.url, page.html, spec, [])? }
+        }
+    }
+    finish_table(mut writer)
+    let code: u8 = if writer.issues > 0 || writer.count == 0 { 1 } else { 0 }
+    write_result(cfg.output, writer.text, code)?
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    let args: Vec<str> = []
+    while std.sys.Env.arg(args.len()) is .Some(arg) {
+        if args.len() >= 40 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
+        args.push(arg.clone())
+    }
+    if args.len() == 1 {
+        if args[0] == "mcp" { return serve_mcp() }
+        if args[0] == "--version" { return write_result("", "spider 0.1.0\n", 0) ?? 2 }
+        if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
+    }
+    let cfg = try { read_args(args.view_of())? } catch {
+        e => { std.sys.Stdio.eprintln("spider: invalid arguments ($e)\n$HELP"); return 2 },
+    }
+    try { run_cli(cfg)? } catch {
+        Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+    }
+}

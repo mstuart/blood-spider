@@ -1,0 +1,108 @@
+namespace spider
+
+@derive(Copy, Eq, Show)
+pub enum Format { Json, Jsonl, Csv, Markdown }
+
+priv fn typed_text(field: Field, finding: Finding) -> str {
+    if finding.status != "ok" { return "null" }
+    if field.kind == "integer" || field.kind == "number" {
+        if (try std.json.decode<std.json.Number>(finding.value)) is .Ok(_) { return finding.value.clone() }
+        return "null"
+    }
+    if field.kind == "boolean" {
+        if finding.value == "true" || finding.value == "false" { return finding.value.clone() }
+        return "null"
+    }
+    std.json.encode(finding.value)
+}
+
+priv fn csv_cell(s: str) -> str {
+    let escaped = s.replace("\"", "\"\"")
+    let clean = s.trim()
+    // Guard textual cells against formula execution in spreadsheet apps.
+    if clean.starts_with("=") || clean.starts_with("+") || clean.starts_with("-") ||
+        clean.starts_with("@") || s.starts_with("\t") || s.starts_with("\r") || s.starts_with("\n") {
+        return "\"'$escaped\""
+    }
+    "\"$escaped\""
+}
+
+priv fn markdown_cell(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\\", "\\\\").replace("|", "\\|").replace("[", "\\[").replace("]", "\\]")
+        .replace("`", "\\`").replace("*", "\\*").replace("_", "\\_")
+        .replace("\r", " ").replace("\n", " ")
+}
+
+priv fn table_line(items: [str], format: Format) -> str {
+    let csv = format == Format.Csv
+    let text = if csv { "" } else { "| " }
+    for i in 0..items.len() {
+        if i != 0 { text.push(if csv { "," } else { " | " }) }
+        text.push(if csv { csv_cell(items[i]) } else { markdown_cell(items[i]) })
+    }
+    text.push(if csv { "\r\n" } else { " |\n" })
+    move text
+}
+
+priv struct Writer {
+    format: Format
+    count: u64 = 0
+    text: str = ""
+    issues: u64 = 0
+}
+
+priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails { InputError } {
+    if row.fields.len() != schema.fields.len() { fail .Schema }
+    if w.count >= 100000 { fail .Limit }
+    let ok = true
+    for i in 0..row.fields.len() {
+        if row.fields[i].name != schema.fields[i].name { fail .Schema }
+        if !accepted(row.fields[i]) { ok = false }
+    }
+    if !ok { w.issues += 1 }
+    if w.format == .Json || w.format == .Jsonl {
+        if w.format == .Json { w.text.push(if w.count == 0 { "[" } else { "," }) }
+        w.text.push("{\"source\":${std.json.encode(source)},\"key\":${std.json.encode(row.key)},\"ok\":$ok,\"data\":{")
+        for j in 0..row.fields.len() {
+            if j != 0 { w.text.push(",") }
+            let val = typed_text(schema.fields[j], row.fields[j])
+            w.text.push("${std.json.encode(row.fields[j].name)}:$val")
+        }
+        w.text.push("},\"checks\":${std.json.encode(row.fields)}}")
+        if w.format == .Jsonl { w.text.push("\n") }
+    } else {
+        if w.count == 0 {
+            let header: Vec<str> = ["_source", "_key", "_status"]
+            for f in schema.fields { header.push(f.name.clone()) }
+            w.text.push(table_line(header.view_of(), w.format))
+            if w.format == .Markdown {
+                w.text.push("|")
+                for _ in 0..header.len() { w.text.push(" --- |") }
+                w.text.push("\n")
+            }
+        }
+        let status = ""
+        for f in row.fields {
+            if !accepted(f) { status.push("${f.name}=${f.status} ") }
+        }
+        let cells: Vec<str> = [source.clone(), row.key.clone(), if ok { "ok" } else { status.trim() }]
+        for f in row.fields { cells.push(if f.status == "ok" { f.value.clone() } else { "" }) }
+        w.text.push(table_line(cells.view_of(), w.format))
+    }
+    w.count += 1
+    if w.text.len() > 67108864 { fail .Limit }
+}
+
+priv fn finish_table(mut w: Writer) {
+    if w.format == .Json { w.text.push(if w.count == 0 { "[]\n" } else { "]\n" }) }
+}
+
+/// Export checked records. Unverified observations stay in JSON diagnostics,
+/// never in the typed data object or the corresponding table cells.
+pub fn export_rows(source: str, rows: [Row], schema: Contract, format: Format) -> str fails { InputError } {
+    let writer = Writer { format }
+    for row in rows { append_row(mut writer, source, row, schema)? }
+    finish_table(mut writer)
+    move writer.text
+}

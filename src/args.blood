@@ -1,0 +1,128 @@
+namespace spider
+
+priv const HELP: str = r#"spider 0.1.0 — extract web data and detect selector drift
+
+  spider fetch URL [network options]
+  spider extract INPUT (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
+                        | --schema FILE | --baseline SNAPSHOT)
+  spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE] [--resume]
+                   [--schema FILE | --css CSS | --xpath PATH]
+  spider record INPUT --schema FILE [--output SNAPSHOT]
+  spider replay SNAPSHOT [--schema FILE]
+  spider test SNAPSHOT [--against FILE]
+  spider diff BEFORE AFTER
+  spider mcp
+
+INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
+Fetch prints raw HTML. Crawl without a selector returns pages as JSON or JSONL.
+Extract, crawl and replay support --format json|jsonl|csv|markdown.
+Use --output FILE to save the result instead of writing stdout.
+Network options: --cookies FILE --timeout-ms N --retries N --delay-ms N.
+Use --renderer FILE.mjs for inline JavaScript on fetch, extract, record or crawl.
+Exit 0 success, 1 no match, changed fixture or review needed, 2 invalid input or operational failure.
+"#
+
+priv struct Options {
+    command: str
+    input: str
+    extra: str = ""
+    output: str = ""
+    schema: str = ""
+    baseline: str = ""
+    direct: Field = Field { name: "value" }
+    format: Format = .Json
+    net: CrawlOptions = CrawlOptions {}
+}
+
+@derive(Copy, Eq, Show)
+priv enum Usage { Command, Option, Duplicate, Value, Select, Schema, Format, State, Alias }
+
+priv fn web_url(s: str) -> bool {
+    let parts = std.text.split_once(s, "://") ?? return false
+    parts.before.eq_ignore_ascii_case("http") || parts.before.eq_ignore_ascii_case("https")
+}
+
+priv fn read_args(args: [str]) -> Options fails { Usage } {
+    if args.len() < 2 || args[1].starts_with("--") || args[1].is_empty() { fail .Command }
+    let cmd = args[0]
+    let live = cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
+    let query = cmd == "extract" || cmd == "crawl"
+    if !live && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
+    let cfg = Options { command: cmd.clone(), input: args[1].clone() }
+    let i = 2u64
+    if cmd == "diff" {
+        if args.len() < 3 || args[2].starts_with("--") || args[2].is_empty() { fail .Command }
+        cfg.extra = args[2].clone()
+        i = 3
+    }
+    let seen = Set.new<str>()
+    while i < args.len() {
+        let key = args[i]
+        if !seen.insert(key.clone()) { fail .Duplicate }
+        i += 1
+        if cmd == "crawl" && key == "--resume" {
+            cfg.net.resume = true
+            continue
+        }
+        if i >= args.len() || args[i].is_empty() || args[i].starts_with("--") { fail .Value }
+        let v = args[i]
+        i += 1
+        if key == "--output" { cfg.output = v.clone() }
+        else if key == "--against" && cmd == "test" { cfg.extra = v.clone() }
+        else if key == "--schema" && (query || cmd == "record" || cmd == "replay") { cfg.schema = v.clone() }
+        else if key == "--baseline" && cmd == "extract" { cfg.baseline = v.clone() }
+        else if key == "--css" && query { cfg.direct.css = v.clone() }
+        else if key == "--xpath" && query { cfg.direct.xpath = v.clone() }
+        else if key == "--attr" && query { cfg.direct.attr = v.clone() }
+        else if key == "--renderer" && live { cfg.net.renderer = v.clone() }
+        else if key == "--timeout-ms" && live { cfg.net.timeout_ms = std.num.parse_u64(v) ?? fail Usage.Value }
+        else if key == "--format" && (query || cmd == "replay") {
+            cfg.format = match v {
+                "json" => .Json, "jsonl" => .Jsonl, "csv" => .Csv, "markdown" => .Markdown,
+                _ => fail Usage.Format,
+            }
+        } else if key == "--state" && cmd == "crawl" { cfg.net.state = v.clone() }
+        else if live && web_url(cfg.input) {
+            if key == "--cookies" { cfg.net.cookies = v.clone(); continue }
+            let n = std.num.parse_u64(v) ?? fail Usage.Value
+            if key == "--delay-ms" { cfg.net.delay_ms = n }
+            else if key == "--retries" { cfg.net.retries = n }
+            else if key == "--jobs" && cmd == "crawl" { cfg.net.jobs = n }
+            else if key == "--depth" && cmd == "crawl" { cfg.net.depth = n }
+            else if key == "--limit" && cmd == "crawl" { cfg.net.limit = n }
+            else { fail .Option }
+        } else { fail .Option }
+    }
+    if (cmd == "fetch" || cmd == "crawl") && !web_url(cfg.input) { fail .Command }
+    if cfg.net.resume && cfg.net.state.is_empty() { fail .State }
+    if cfg.net.timeout_ms < 1 || cfg.net.timeout_ms > 120000 ||
+        (seen.contains("--timeout-ms") && !web_url(cfg.input) && cfg.net.renderer.is_empty()) { fail .Value }
+    if cmd == "record" && cfg.schema.is_empty() { fail .Schema }
+    let choices = 0u64
+    for selector in ["--css", "--xpath", "--schema", "--baseline"] {
+        if seen.contains(selector) { choices += 1 }
+    }
+    if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
+    if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
+    if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl { fail .Format }
+    move cfg
+}
+
+// Never overwrite the schema, executable adapter, fixtures or crawl state
+// through another role, including a second spelling of the same path.
+priv fn distinct_paths(cfg: Options) -> bool needs { std.sys.Fs } {
+    let paths = Set.new<str>()
+    for file in [cfg.output.clone(), cfg.net.state.clone(), cfg.net.cookies.clone()] {
+        if !file.is_empty() {
+            let full = std.sys.Fs.resolve(file) ?? return false
+            if !paths.insert(full.clone()) { return false }
+        }
+    }
+    if paths.is_empty() { return true }
+    for file in [cfg.input.clone(), cfg.schema.clone(), cfg.baseline.clone(), cfg.extra.clone(), cfg.net.renderer.clone()] {
+        if file.is_empty() || web_url(file) { continue }
+        let full = std.sys.Fs.resolve(file) ?? return false
+        if paths.contains(full) { return false }
+    }
+    true
+}

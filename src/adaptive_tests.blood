@@ -1,0 +1,71 @@
+namespace spider
+
+test "witness catches stale prices on a successful selector, even without a baseline" {
+    let c = Contract { rows: "article", fields: [
+        Field { name: "price", css: ".price", witness: "[itemprop=price]", kind: "number" },
+    ] }
+    let good = extract("<article><b class=price itemprop=price>29.00</b></article>", c, [])?
+    assert good[0].fields[0].status == "ok" && good[0].fields[0].value == "29.00"
+    let stale = extract("<article><s class=price>49.00</s><b itemprop=price>29.00</b></article>", c, [])?
+    assert stale[0].fields[0].status == "conflict" && stale[0].fields[0].value == "49.00"
+    assert stale[0].fields[0].witness_value == "29.00"
+    let moved = extract("<article><em itemprop=price>31.00</em></article>", c, [])?
+    assert moved[0].fields[0].status == "candidate" && moved[0].fields[0].confidence < 100
+    let lost = extract("<article><b class=price>29.00</b></article>", c, [])?
+    assert lost[0].fields[0].status == "drift"
+    let ambiguous = extract("<article><b itemprop=price>29.00</b><b itemprop=price>39.00</b></article>", c, [])?
+    assert ambiguous[0].fields[0].status == "ambiguous"
+}
+
+test "structural ranking suggests a new selector without accepting its value" {
+    let c = Contract { rows: "article", fields: [Field { name: "price", css: ".price", kind: "number" }] }
+    let saved = extract("<article><b class=price itemprop=price>29.00</b></article>", c, [])?
+    let moved = extract("<article><b>29.00</b><div><strong itemprop=price>35.00</strong></div></article>", c, saved.view_of())?
+    let f = moved[0].fields[0]
+    assert f.status == "candidate" && f.value == "35.00"
+    assert f.detail.contains("[itemprop=price]") && f.confidence >= 75 && f.confidence < 100
+    let stale = extract("<article><b class=price>29.00</b><i itemprop=price>35.00</i></article>", c, saved.view_of())?
+    assert stale[0].fields[0].status == "conflict"
+    assert stale[0].fields[0].value == "29.00" && stale[0].fields[0].witness_value == "35.00"
+    let updated = extract("<article><b class=price itemprop=price>31.00</b></article>", c, saved.view_of())?
+    assert updated[0].fields[0].status == "ok" && updated[0].fields[0].value == "31.00"
+}
+
+test "ambiguous and invalid replacements are not successful results" {
+    let c = Contract { fields: [Field { name: "price", css: ".price", kind: "number" }] }
+    let saved = extract("<b class=price>29</b>", c, [])?
+    let tied = extract("<b>29</b><b>30</b>", c, saved.view_of())?
+    assert tied[0].fields[0].status == "ambiguous"
+    let invalid = extract("<b>USD</b>", c, saved.view_of())?
+    assert invalid[0].fields[0].status == "invalid"
+    let duplicate = extract("<b class=price>29</b><b class=price>30</b>", c, saved.view_of())?
+    assert duplicate[0].fields[0].status == "ambiguous"
+}
+
+test "baseline rows follow keys across reordering with XPath scoped to each row" {
+    let c = Contract { rows: "li", key: "sku", fields: [
+        Field { name: "price", xpath: ".//b", kind: "number" },
+        Field { name: "sku", css: ":scope", attr: "data-sku" },
+    ] }
+    let saved = extract("<li data-sku=A><b id=a>1</b></li><li data-sku=B><b id=b>2</b></li>", c, [])?
+    let current = extract("<li data-sku=B><b id=b>3</b></li><li data-sku=A><i id=a>4</i></li>", c, saved.view_of())?
+    assert current[0].key == "B" && current[0].fields[0].value == "3" && current[0].fields[0].status == "ok"
+    assert current[1].key == "A" && current[1].fields[0].value == "4" && current[1].fields[0].status == "candidate"
+    let unkeyed = Contract { rows: "li", fields: [Field { name: "text", xpath: "." }] }
+    assert (try extract("<li>A</li><li>B</li>", unkeyed, saved.view_of())) is .Err(ExtractError.Key)
+}
+
+test "a lost identity marker flags drift even for an unchanged price" {
+    let c = Contract { fields: [Field { name: "price", css: ".price" }] }
+    let saved = extract("<b class=price aria-label='Today'>29</b>", c, [])?
+    let vanished = extract("<b class=price>29</b>", c, saved.view_of())?
+    assert vanished[0].fields[0].status == "drift"
+    assert vanished[0].fields[0].confidence == 0
+}
+
+test "absent optional data stays optional if no replacement is plausible" {
+    let c = Contract { fields: [Field { name: "sku", css: ".sku", required: false }] }
+    let saved = extract("<code class=sku id=sku>A</code>", c, [])?
+    let absent = extract("<span>B</span>", c, saved.view_of())?
+    assert absent[0].fields[0].status == "absent"
+}

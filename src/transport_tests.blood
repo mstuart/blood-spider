@@ -1,0 +1,29 @@
+namespace spider
+
+test "curl deadlines and maximum server backoff are bounded" {
+    assert timeout_arg(1) == "0.001"
+    assert timeout_arg(4002) == "4.002"
+    assert timeout_arg(55) == "0.055"
+    assert timeout_arg(15000) == "15.000"
+    assert server_delay("5", 0)? == 5000
+    assert server_delay("Thu, 01 Jan 1970 00:00:20 GMT", 16)? == 4000
+    assert (try server_delay("70", 0)) is .Err(.Limit)
+    assert (try server_delay("bad", 0)) is .Err(.Transport)
+    assert retryable(429)
+    assert retryable(503)
+    assert !retryable(404)
+}
+
+test "body cannot forge curl metadata" {
+    let data: [u8] = "200\n6\n"
+    let output = std.sys.BytesOutput { status: .Code { code: 0 }, stdout: data.to_vec(), stderr: data.to_vec() }
+    provide { std.sys.SystemFs } {
+        assert (try unpack(output, PAGE_BYTES, "")) is .Err(.Transport)
+        let metadata: [u8] = "200\n6\ntext/html\n\n\n\n"
+        output.stderr = metadata.to_vec()
+        assert unpack(output, PAGE_BYTES, "")?.status == 200
+        assert (try unpack(output, 5, "")) is .Err(.Limit)
+        output.timed_out = true
+        assert (try unpack(output, PAGE_BYTES, "")) is .Err(.Timeout)
+    }
+}

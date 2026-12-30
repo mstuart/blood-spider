@@ -1,0 +1,84 @@
+namespace spider
+
+test "direct CSS extraction preserves order, decodes entities and reads attributes" {
+    let html = "<a href='/a'>M&amp;M <b>Blue</b></a><a href='/b'>Green</a>"
+    let labels = select_values(html, Field { name: "label", css: "a" })?
+    assert labels.len() == 2 && labels[0] == "M&M Blue" && labels[1] == "Green"
+    let hrefs = select_values(html, Field { name: "link", css: "a", attr: "href", kind: "url" })?
+    assert hrefs.len() == 2 && hrefs[0] == "/a" && hrefs[1] == "/b"
+    assert select_values(html, Field { name: "none", css: "main" })?.is_empty()
+}
+
+test "validate contract without relying on the presence of matching rows" {
+    let f = Field { name: "title", css: "h1" }
+    assert (try validate_contract(Contract { fields: [] })) is .Err(ExtractError.Contract)
+    assert (try validate_contract(Contract { fields: [f.clone(), f.clone()] })) is .Err(ExtractError.Contract)
+    assert (try validate_contract(Contract { fields: [Field { name: "t", xpath: ".", css: "p" }] })) is .Err(ExtractError.Contract)
+    assert (try validate_contract(Contract { fields: [Field { name: "t", css: "a", kind: "money" }] })) is .Err(ExtractError.Contract)
+    assert (try validate_contract(Contract { fields: [f.clone()], key: "other" })) is .Err(ExtractError.Key)
+    assert (try extract("", Contract { rows: "p", fields: [f.clone()] }, [])) is .Err(ExtractError.Rows)
+    assert (try extract("", Contract { rows: "p", fields: [Field { name: "t", css: "[" }] }, [])) is .Err(ExtractError.Selector)
+}
+
+test "typed fields preserve decimal precision and reject invalid or empty values" {
+    let c = Contract { fields: [
+        Field { name: "price", kind: "number", css: "b" },
+        Field { name: "count", kind: "integer", css: "i" },
+        Field { name: "sale", kind: "boolean", css: "em" },
+        Field { name: "link", kind: "url", xpath: "//a/@href" },
+        Field { name: "extra", css: ".extra", required: false },
+    ] }
+    let good = extract("<b> -29.00 </b><i>4</i><em>true</em><a href='https://example.org/q'></a>", c, [])?
+    assert good.len() == 1 && good[0].key == "0"
+    assert good[0].fields[0].value == "-29.00"
+    for i in 0..4 { assert good[0].fields[i].status == "ok" }
+    assert good[0].fields[4].status == "absent"
+    let bad = extract("<b>29 USD</b><i>4.1</i><em>yes</em><a href='javascript:alert(1)'></a>", c, [])?
+    for i in 0..4 { assert bad[0].fields[i].status == "invalid" }
+    let empty = extract("<b></b>", c, [])?
+    assert empty[0].fields[0].status == "invalid"
+    assert empty[0].fields[1].status == "missing"
+}
+
+test "numeric syntax rejects leading zeroes, overflow, exponents and incomplete decimals" {
+    for s in ["+1", "01", "-02", "-.25", "4.", "1e2", "NaN", "Inf", "1,000.00", "3..0"] {
+        assert !valid_data("number", s)
+    }
+    assert valid_data("number", "0.0001")
+    assert valid_data("integer", "-9223372036854775808")
+    assert !valid_data("integer", "9223372036854775808")
+    for url in ["//example.com", "https:example.com", "http://a@b", "http:///bad", "https://", "/bad%Q0", "日本語"] {
+        assert !valid_data("url", url)
+    }
+}
+
+test "row keys must exist, be required and be unique" {
+    let c = Contract { rows: "li", key: "sku", fields: [Field { name: "sku", css: ":scope", attr: "data-sku" }] }
+    assert (try extract("<li data-sku=A></li><li data-sku=A></li>", c, [])) is .Err(ExtractError.Key)
+    assert (try extract("<li>empty</li>", c, [])) is .Err(ExtractError.Key)
+    let invalid = Contract { key: "a", fields: [Field { name: "a", css: "b", required: false }] }
+    assert (try validate_contract(invalid)) is .Err(ExtractError.Key)
+}
+
+test "limits fail explicitly without truncated results" {
+    let html = ""
+    for i in 0..1001 { html.push("<p>x</p>") }
+    assert (try select_values(html, Field { name: "many", css: "p" })) is .Err(ExtractError.Limit)
+    assert (try select_values(html, Field { name: "long", css: html.clone() })) is .Err(ExtractError.Limit)
+}
+
+test "key limits and baseline fingerprint limits bound retained information" {
+    let long = ""
+    for i in 0..513 { long.push("x") }
+    let c = Contract { key: "id", fields: [Field { name: "id", xpath: "//i" }] }
+    assert (try extract("<i>$long</i>", c, [])) is .Err(ExtractError.Limit)
+    let saved = extract("<i>A</i>", c, [])?
+    saved[0].fields[0].fingerprint.classes = long.clone()
+    assert (try extract("<i>A</i>", c, saved.view_of())) is .Err(ExtractError.Limit)
+}
+
+test "terminal XPath attributes count only elements that carry the attribute" {
+    let c = Contract { fields: [Field { name: "href", xpath: "//a/@href" }] }
+    let rows = extract("<a>plain</a><a href='/ok'>link</a>", c, [])?
+    assert rows[0].fields[0].status == "ok" && rows[0].fields[0].value == "/ok"
+}

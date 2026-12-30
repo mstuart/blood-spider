@@ -1,0 +1,143 @@
+namespace spider
+
+priv struct Rule {
+    priv pattern: str
+    priv allow: bool
+}
+
+priv struct Policy {
+    priv rules: Vec<Rule> = []
+    priv delay_ms: u64 = 0
+}
+
+priv fn hex_value(b: u8) -> u8 {
+    if b >= 'a' { b - 'a' + 10 }
+    else if b >= 'A' { b - 'A' + 10 }
+    else { b - '0' }
+}
+
+// RFC 9309 §2.2.2. Compare escaped unreserved octets as literals. Preserve
+// the distinction between reserved characters and their escaped forms.
+priv fn robots_key(raw: [u8]) -> str {
+    let out = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < raw.len() {
+        let b = raw[i]
+        i += 1
+        if b == '%' && raw.len() - i >= 2 && std.text.is_ascii_hexdigit(raw[i]) &&
+            std.text.is_ascii_hexdigit(raw[i + 1]) {
+            b = hex_value(raw[i]) * 16 + hex_value(raw[i + 1])
+            i += 2
+            if std.text.is_ascii_alnum(b) || b == '_' || b == '.' || b == '-' || b == '~' {
+                out.push_byte(b)
+                continue
+            }
+        } else if b > 32 && b < 127 {
+            out.push_byte(b)
+            continue
+        }
+        out.push_byte('%')
+        out.push_hex(b.to_u64(), 2, .Upper)
+    }
+    out.into_str_lossy()
+}
+
+// Search forward once for each literal between stars. An end anchor binds
+// the final literal to the tail, even if it also occurs earlier.
+priv fn rule_matches(pattern: [u8], target: [u8]) -> bool {
+    let end = pattern.len()
+    let anchored = end > 0 && pattern[end - 1] == '$'
+    if anchored { end -= 1 }
+    let start = 0u64
+    let at = 0u64
+    loop {
+        let stop = std.bytes.find_byte(pattern, start, end, '*')
+        let piece = pattern[start..stop]
+        if piece.len() > target.len() - at { return false }
+        if start == 0 {
+            if !std.bytes.eq(piece, target[..piece.len()]) { return false }
+            at = piece.len()
+        } else if stop == end && anchored {
+            return std.bytes.eq(piece, target[target.len() - piece.len()..target.len()])
+        } else if piece.len() > 0 {
+            let found = std.bytes.find(target, at, target.len(), piece)
+            if found == target.len() { return false }
+            at = found + piece.len()
+        }
+        if stop == end { return !anchored || at == target.len() }
+        start = stop + 1
+    }
+}
+
+priv fn permits(p: Policy, path_query: str) -> bool {
+    if path_query == "/robots.txt" { return true }
+    let key = robots_key(path_query)
+    let longest = 0u64
+    let allow = true
+    for rule in p.rules {
+        let n = rule.pattern.len()
+        if n >= longest && rule_matches(rule.pattern, key) {
+            if n > longest || rule.allow { allow = rule.allow }
+            longest = n
+        }
+    }
+    allow
+}
+
+priv fn robots_delay(value: str) -> u64 {
+    let seconds = std.num.parse_f64(value) ?? return 0
+    if !(seconds > 0.0) { return 0 }
+    if seconds > 60.0 { return 60001 }
+    std.f64.ceil(seconds * 1000.0).to_u64()
+}
+
+// Merge all matching groups. A specific group, even an empty one, takes
+// precedence over the wildcard group. Accept CR, LF and CRLF line endings.
+priv fn policy_for(body: str) -> Policy fails { CrawlError } {
+    if body.len() > 524288 { fail .Robots }
+    let specific = Policy {}
+    let fallback = Policy {}
+    let has_specific = false
+    let chosen = false
+    let wildcard = false
+    let past_agents = false
+    let i = 0u64
+    let bytes: [u8] = body
+    if body.starts_with("\u{feff}") { i = 3 }
+    while i < body.len() {
+        let end = std.bytes.find_byte2(bytes, i, bytes.len(), '\r', '\n')
+        let comment = std.bytes.find_byte(bytes, i, end, '#')
+        let line = body[i..comment]
+        i = end + 1
+        let pair = std.text.split_once(line, ":") ?? continue
+        let key = std.text.ascii_lower_str(pair.before.trim())
+        let value = pair.after.trim()
+        if key == "user-agent" {
+            if past_agents {
+                chosen = false
+                wildcard = false
+                past_agents = false
+            }
+            if value.eq_ignore_ascii_case("BloodSpider") {
+                chosen = true
+                has_specific = true
+            }
+            if value == "*" { wildcard = true }
+        } else if key == "allow" || key == "disallow" || key == "crawl-delay" {
+            past_agents = true
+            if !chosen && !wildcard { continue }
+            if key == "crawl-delay" {
+                let wait = robots_delay(value)
+                if chosen { specific.delay_ms = std.num.max<u64>(specific.delay_ms, wait) }
+                if wildcard { fallback.delay_ms = std.num.max<u64>(fallback.delay_ms, wait) }
+            } else if value.starts_with("/") || value.starts_with("*") {
+                if value.len() > 8192 || specific.rules.len() + fallback.rules.len() >= 16384 { fail .Robots }
+                if chosen { specific.rules.push(Rule { pattern: robots_key(value), allow: key == "allow" }) }
+                if wildcard { fallback.rules.push(Rule { pattern: robots_key(value), allow: key == "allow" }) }
+            }
+        }
+    }
+    let policy = if has_specific { specific } else { fallback }
+    if policy.delay_ms > 60000 { fail .Robots }
+    policy
+}

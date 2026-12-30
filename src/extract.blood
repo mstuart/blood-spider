@@ -1,0 +1,270 @@
+namespace spider
+
+@derive(Copy, Eq, Show)
+pub enum ExtractError { Html, Selector, XPath, Contract, Limit, Key, Rows, Value }
+
+priv struct CompiledField {
+    css: Option<bsoup.Selector> = .None
+    path: PathQuery = PathQuery {}
+    witness: Option<bsoup.Selector> = .None
+    attr: str = ""
+}
+
+priv struct CompiledContract {
+    rows: Option<bsoup.Selector> = .None
+    columns: Vec<CompiledField> = []
+    key: Option<u64> = .None
+}
+
+priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
+    if html.len() > 2097152 { fail .Limit }
+    let page = try { bsoup.Soup.parse(html)? } catch { _ => fail ExtractError.Html }
+    if page.descendants(page.root()).len() > 100000 { fail .Limit }
+    move page
+}
+
+priv fn compile_css(css: str) -> bsoup.Selector fails { ExtractError } {
+    if css.len() > 512 { fail .Limit }
+    if css.trim().is_empty() || css.contains("\0") { fail .Selector }
+    try { bsoup.Selector.compile(css)? } catch { _ => fail ExtractError.Selector }
+}
+
+priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
+    if field.css.is_empty() == field.xpath.is_empty() { fail .Contract }
+    if field.attr.len() > 128 || field.xpath.len() > 512 { fail .Limit }
+    if name_end(field.attr, 0) != field.attr.len() { fail .Contract }
+    if field.kind != "text" && field.kind != "boolean" && field.kind != "integer" &&
+        field.kind != "number" && field.kind != "url" { fail .Contract }
+    let col = CompiledField { attr: std.text.ascii_lower_str(field.attr) }
+    if !field.xpath.is_empty() {
+        col.path = parse_xpath(field.xpath)?
+        if !col.path.attr.is_empty() {
+            if col.path.attr.len() > 128 { fail .Limit }
+            if !col.attr.is_empty() { fail .Contract }
+            col.attr = col.path.attr.clone()
+        }
+    } else if field.css != ":scope" {
+        col.css = .Some(compile_css(field.css)?)
+    }
+    if !field.witness.is_empty() {
+        if field.witness.trim() == field.css.trim() { fail .Contract }
+        col.witness = .Some(compile_css(field.witness)?)
+    }
+    move col
+}
+
+priv fn compile_contract(contract: Contract) -> CompiledContract fails { ExtractError } {
+    if contract.fields.is_empty() { fail .Contract }
+    if contract.fields.len() > 64 { fail .Limit }
+    let compiled = CompiledContract {}
+    if !contract.rows.is_empty() { compiled.rows = .Some(compile_css(contract.rows)?) }
+    let names = Set.new<str>()
+    for i in 0..contract.fields.len() {
+        let field = contract.fields[i]
+        if field.name.len() > 80 { fail .Limit }
+        if field.name.is_empty() || field.name != field.name.trim() || !names.insert(field.name.clone()) { fail .Contract }
+        let bytes: [u8] = field.name
+        for b in bytes { if b < 32 || b == 127 { fail .Contract } }
+        if field.name == contract.key {
+            if !field.required { fail .Key }
+            compiled.key = .Some(i)
+        }
+        compiled.columns.push(compile_field(field)?)
+    }
+    if !contract.key.is_empty() && compiled.key is .None { fail .Key }
+    move compiled
+}
+
+/// Validate all selectors and field definitions even when the page has no rows.
+pub fn validate_contract(contract: Contract) fails { ExtractError } {
+    let _ = compile_contract(contract)?
+}
+
+priv fn targets(page: bsoup.Soup, scope: bsoup.Node, col: CompiledField) -> Vec<bsoup.Node> {
+    if col.css is .Some(css) { return css.select(page, scope) }
+    let matches = evaluate_xpath(col.path, page, scope)
+    // In //a/@href a link without an href contributes no attribute node.
+    if col.path.attr.is_empty() { return move matches }
+    [n for n in matches if page.has_attr(n, col.attr)]
+}
+
+priv fn field_url(s: str) -> bool {
+    let bytes: [u8] = s
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if b <= 32 || b == 127 || b == '\\' { return false }
+        if b == '%' && (bytes.len() - i < 3 || !std.text.is_ascii_hexdigit(bytes[i+1]) ||
+            !std.text.is_ascii_hexdigit(bytes[i+2])) { return false }
+    }
+    if s.starts_with("/") { return !s.starts_with("//") }
+    let lower = std.text.ascii_lower_str(s)
+    let start: u64 = if lower.starts_with("https://") { 8 }
+        else if lower.starts_with("http://") { 7 } else { return false }
+    if start >= s.len() || s.byte(start) == '/' { return false }
+    for i in start..bytes.len() {
+        if bytes[i] == '/' || bytes[i] == '?' || bytes[i] == '#' { break }
+        if bytes[i] == '@' { return false }
+    }
+    let .Ok(url) = try std.url.parse(s) else { return false }
+    !url.host.is_empty() && url.port != .Some(0)
+}
+
+// A restricted decimal syntax keeps units, thousands separators and special
+// floating-point values from passing as a number. Keep the original digits.
+priv fn decimal(s: str, integer: bool) -> bool {
+    let i = if s.starts_with("-") { 1u64 } else { 0u64 }
+    let start = i
+    while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' { i += 1 }
+    if i == start || (i - start > 1 && s.byte(start) == '0') { return false }
+    if integer {
+        let number: Option<i64> = try std.num.parse_i64(s)
+        return i == s.len() && number is .Some(_)
+    }
+    if i < s.len() && s.byte(i) == '.' {
+        i += 1
+        if i == s.len() { return false }
+        while i < s.len() && s.byte(i) >= '0' && s.byte(i) <= '9' { i += 1 }
+    }
+    let .Ok(n) = try std.num.parse_f64(s) else { return false }
+    i == s.len() && n.is_finite()
+}
+
+priv fn valid_data(kind: str, s: str) -> bool {
+    if s.is_empty() { return false }
+    match kind {
+        "integer" => decimal(s, true),
+        "number" => decimal(s, false),
+        "boolean" => s == "true" || s == "false",
+        "url" => field_url(s),
+        _ => true,
+    }
+}
+
+priv fn read_data(page: bsoup.Soup, node: bsoup.Node, attr: str) -> str fails { ExtractError } {
+    let value = if attr.is_empty() { page.clean_text(node) }
+        else if page.attr(node, attr) is .Some(text) { text.to_owned().trim() } else { "" }
+    if value.len() > 16384 { fail .Limit }
+    move value
+}
+
+/// Return all direct matches in document order. A witness applies to a
+/// single field in a row, so it belongs in extract(), never in this API.
+pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError } {
+    if !field.witness.is_empty() { fail .Contract }
+    let col = compile_field(field)?
+    let page = parse_page(html)?
+    let matches = targets(page, page.root(), col)
+    if matches.len() > 1000 { fail .Limit }
+    let result: Vec<str> = []
+    for n in matches {
+        if !col.attr.is_empty() && !page.has_attr(n, col.attr) { continue }
+        let value = read_data(page, n, col.attr)?
+        if field.kind != "text" && !valid_data(field.kind, value) { fail .Value }
+        result.push(move value)
+    }
+    move result
+}
+
+priv fn inspect_field(page: bsoup.Soup, scope: bsoup.Node, field: Field, col: CompiledField,
+    prior: Option<Fingerprint>) -> Finding fails { ExtractError } {
+    let matches = targets(page, scope, col)
+    if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
+    let found = !matches.is_empty() && (col.attr.is_empty() || page.has_attr(matches[0], col.attr))
+    let value = if found { read_data(page, matches[0], col.attr)? } else { "" }
+
+    // Always evaluate an independent witness, including when the original
+    // selector still resolves to a single, correctly typed value.
+    if col.witness is .Some(witness) {
+        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        if proof.len() > 1 { return problem_field(field, "ambiguous", "multiple witness matches") }
+        if proof.is_empty() || (!col.attr.is_empty() && !page.has_attr(proof[0], col.attr)) {
+            if found { return problem_field(field, "drift", "witness disappeared") }
+        } else {
+            if !found { return candidate(page, scope, proof[0], field, col, 80, "witness only")? }
+            let check = read_data(page, proof[0], col.attr)?
+            if value != check {
+                return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
+                    value: move value, witness_value: move check, detail: "selector and witness disagree",
+                    fingerprint: identify(page, matches[0]) }
+            }
+        }
+    }
+
+    if !found {
+        if prior is .Some(old) {
+            let result = relocate(page, scope, field, col, old, .None)?
+            if field.required || result.status != "missing" { return move result }
+        }
+        if !field.required { return problem_field(field, "absent", "optional field not present") }
+        return problem_field(field, "missing", "no element or attribute")
+    }
+    let node = matches[0]
+    let fp = identify(page, node)
+    let confidence = 100u64
+    if prior is .Some(old) {
+        let rank = similarity(old, fp)
+        if rank.changed { return relocate(page, scope, field, col, old, .Some(node))? }
+        confidence = rank.confidence
+    }
+    if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
+    Finding { name: field.name.clone(), value: move value, fingerprint: move fp, confidence }
+}
+
+priv fn previous_signal(baseline: [Row], index: Option<u64>, name: str) -> Option<Fingerprint> {
+    if index is .Some(i) {
+        for prior in baseline[i].fields {
+            if prior.name == name && prior.status == "ok" && !prior.fingerprint.tag.is_empty() {
+                return .Some(prior.fingerprint.clone())
+            }
+        }
+    }
+    .None
+}
+
+/// Resolve a contract inside each row. Keep the current document order and
+/// match saved rows by unique key, never by position in a collection.
+pub fn extract(html: str, contract: Contract, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
+    let compiled = compile_contract(contract)?
+    let page = parse_page(html)?
+    let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
+    if scopes.is_empty() { fail .Rows }
+    if scopes.len() > 1000 || baseline.len() > 1000 { fail .Limit }
+    if !baseline.is_empty() && compiled.key is .None && (baseline.len() > 1 || scopes.len() > 1) { fail .Key }
+    let prior = Map.new<str, u64>()
+    for i in 0..baseline.len() {
+        let key = baseline[i].key
+        if key.is_empty() || prior.contains(key) { fail .Key }
+        if key.len() > 512 || baseline[i].fields.len() > 64 { fail .Limit }
+        for saved in baseline[i].fields {
+            let fp = saved.fingerprint
+            if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
+                fp.label.len() > 256 || fp.id.len() > 256 || fp.itemprop.len() > 256 { fail .Limit }
+        }
+        prior.insert(key.clone(), i)
+    }
+    let out: Vec<Row> = []
+    let seen = Set.new<str>()
+    let visits = 0u64
+    let size = 0u64
+    for scope in scopes {
+        visits += page.descendants(scope).len()
+        if visits > 200000 { fail .Limit }
+        let row = Row { key: "${out.len()}" }
+        if compiled.key is .Some(i) {
+            let id = inspect_field(page, scope, contract.fields[i], compiled.columns[i], .None)?
+            if id.value.len() > 512 { fail .Limit }
+            if id.status != "ok" || !seen.insert(id.value.clone()) { fail .Key }
+            row.key = move id.value
+        }
+        let index = prior.get_cloned(row.key)
+        for i in 0..contract.fields.len() {
+            let old = previous_signal(baseline, index, contract.fields[i].name)
+            let finding = inspect_field(page, scope, contract.fields[i], compiled.columns[i], old)?
+            size += finding.value.len() + finding.witness_value.len()
+            if size > 4194304 { fail .Limit }
+            row.fields.push(move finding)
+        }
+        out.push(move row)
+    }
+    move out
+}

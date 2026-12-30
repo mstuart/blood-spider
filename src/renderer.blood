@@ -1,0 +1,23 @@
+namespace spider
+
+// Run only the adapter explicitly selected by the caller. The page is
+// supplied on stdin, never as a command, environment variable or argument.
+pub fn render_page(html: str, url: str, opts: CrawlOptions) -> str
+    needs { std.sys.Process } fails { CrawlError } {
+    if opts.renderer.is_empty() { return html.clone() }
+    if html.len() > 2097152 || opts.timeout_ms > 120000 || opts.timeout_ms == 0 { fail .Limit }
+    let cmd = std.sys.command("node")
+    cmd.args.push("--")
+    cmd.args.push(opts.renderer.clone())
+    cmd.timeout_ns = opts.timeout_ms * 1000000
+    let child = try { std.sys.spawn_stdin(cmd)? } catch { _ => fail CrawlError.Render }
+    let input = "{\"html\":${std.json.encode(html)},\"url\":${std.json.encode(url)},\"timeout\":${opts.timeout_ms}}"
+    if (try child.write_all(input)) is .Err(_) {
+        child.abort()
+        fail .Render
+    }
+    let output = try { child.close()? } catch { _ => fail CrawlError.Render }
+    if output.timed_out || !(output.status is .Code { code: 0 }) || output.stdout.is_empty() { fail .Render }
+    if output.stdout.len() > 2097152 { fail .Limit }
+    output.stdout.clone()
+}

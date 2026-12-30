@@ -1,0 +1,109 @@
+namespace spider
+
+/// One regression fixture contains everything needed to rerun the extraction.
+/// No URL or file name from a snapshot is ever used to fetch more content.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Snapshot {
+    pub version: u64
+    pub schema: std.json.Value
+    pub html: str
+    pub expected: Vec<Row>
+}
+
+pub fn record(html: str, schema: str) -> Snapshot fails { InputError, ExtractError } {
+    let contract = parse_contract(schema)?
+    let rows = extract(html, contract, [])?
+    if !verified(rows.view_of()) { fail InputError.Unverified }
+    if rows.len() > 1 && contract.key.is_empty() { fail InputError.Unverified }
+    let data = Snapshot { version: 1, schema: json_input(schema)?, html: html.clone(), expected: move rows }
+    if std.json.encode(data).len() > 16777216 { fail InputError.Limit }
+    move data
+}
+
+/// Check shapes before use. Do not allow a short field array, duplicate
+/// identity, or a failed observation to become a trusted reference.
+pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
+    if text.len() > 16777216 { fail .Limit }
+    let snap = try { std.json.decode<Snapshot>(text)? } catch { _ => fail InputError.Snapshot }
+    if snap.version != 1 { fail .Version }
+    let contract = parse_contract(snap.schema.encode())?
+    if snap.html.len() > 2097152 || snap.expected.len() > 1000 { fail .Limit }
+    if !verified(snap.expected.view_of()) || (snap.expected.len() > 1 && contract.key.is_empty()) { fail .Unverified }
+    let keys = Set.new<str>()
+    for row in snap.expected {
+        if row.key.is_empty() || row.key.len() > 512 || (contract.key.is_empty() && row.key != "0") || !keys.insert(row.key.clone()) || row.fields.len() != contract.fields.len() { fail .Snapshot }
+        for j in 0..row.fields.len() {
+            let spec = contract.fields[j]
+            let value = row.fields[j]
+            if value.name != spec.name || value.confidence > 100 || value.value.len() > 16384 { fail .Snapshot }
+            if value.status == "absent" && (spec.required || !value.value.is_empty()) { fail .Snapshot }
+            if value.status == "ok" && !valid_data(spec.kind, value.value) { fail .Snapshot }
+            if !value.witness_value.is_empty() { fail .Snapshot }
+            let fp = value.fingerprint
+            if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
+                fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 { fail .Snapshot }
+            if spec.name == contract.key && value.value != row.key { fail .Snapshot }
+        }
+    }
+    move snap
+}
+
+@derive(std.Json)
+pub struct Change {
+    pub key: str
+    pub field: str = ""
+    pub reason: str
+    pub before: str = ""
+    pub after: str = ""
+}
+
+priv fn row_positions(rows: [Row]) -> Map<str, u64> {
+    let result = Map.new<str, u64>()
+    for i in 0..rows.len() { result.insert(rows[i].key.clone(), i) }
+    move result
+}
+
+/// Align rows by key, ignoring ordering. Report changed field values,
+/// extraction failures and markup changes even when the text is unchanged.
+pub fn compare(before: [Row], after: [Row]) -> Vec<Change> {
+    let result: Vec<Change> = []
+    let old = row_positions(before)
+    let now = row_positions(after)
+    for row in before {
+        if !now.contains(row.key) { result.push(Change { key: row.key.clone(), reason: "removed" }) }
+    }
+    for row in after {
+        let .Some(i) = old.lookup(row.key) else {
+            result.push(Change { key: row.key.clone(), reason: "added" })
+            continue
+        }
+        let prior = before[i]
+        if row.fields.len() != prior.fields.len() {
+            result.push(Change { key: row.key.clone(), reason: "schema" })
+            continue
+        }
+        for j in 0..row.fields.len() {
+            let a = prior.fields[j]
+            let b = row.fields[j]
+            let reason = if a.name != b.name { "schema" }
+                else if !accepted(b) { b.status.clone() }
+                else if a.status != b.status { "presence" }
+                else if a.value != b.value { "value" }
+                else if a.fingerprint != b.fingerprint { "structure" }
+                else { "" }
+            if !reason.is_empty() {
+                result.push(Change { key: row.key.clone(), field: b.name.clone(),
+                    reason: move reason, before: a.value.clone(), after: b.value.clone() })
+            }
+        }
+    }
+    move result
+}
+
+priv fn same_keys(before: [Row], after: [Row]) -> bool {
+    if before.len() != after.len() { return false }
+    let index = row_positions(before)
+    for r in after { if !index.contains(r.key) { return false } }
+    true
+}

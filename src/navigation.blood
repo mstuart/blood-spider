@@ -1,0 +1,110 @@
+namespace spider
+
+priv fn acceptable_url(raw: [u8]) -> bool {
+    if raw.len() == 0 || raw.len() > 8192 { return false }
+    for b in raw {
+        if b < 32 || b == 127 || b == '\\' { return false }
+    }
+    true
+}
+
+// WHATWG resolution removes dot segments (including escaped ones), folds
+// host case, canonicalizes ports and encodes non-ASCII path components.
+// Send only this serialization to curl. Never compare raw URL prefixes.
+priv fn canonical(parsed: std.url.Url) -> str fails { CrawlError } {
+    if (parsed.scheme != "http" && parsed.scheme != "https") || !parsed.userinfo.is_empty() ||
+        parsed.host.is_empty() || parsed.port is .Some(0) { fail .Url }
+    let url = parsed.origin()
+    url.push(parsed.path)
+    if parsed.query is .Some(query) {
+        url.push("?")
+        url.push(query)
+    }
+    if !acceptable_url(url) { fail .Url }
+    url
+}
+
+priv fn start_url(raw: str) -> str fails { CrawlError } {
+    if !acceptable_url(raw) { fail .Url }
+    let scheme = std.text.split_once(raw, "://") ?? fail CrawlError.Url
+    if !scheme.before.eq_ignore_ascii_case("https") && !scheme.before.eq_ignore_ascii_case("http") { fail .Url }
+    if scheme.after.starts_with("/") || raw.contains(" ") { fail .Url }
+    canonical(std.url.parse(raw) ?? fail CrawlError.Url)?
+}
+
+priv fn link_to(base: std.url.Url, href: str, origin: str) -> str fails { CrawlError } {
+    if !acceptable_url(href) { fail .Url }
+    let parsed = base.resolve(href) ?? fail CrawlError.Url
+    if parsed.origin() != origin { fail .Redirect }
+    canonical(parsed)?
+}
+
+priv fn allowed(policy: Policy, origin: str, url: str) -> bool {
+    url.len() > origin.len() && url.starts_with(origin) && url.byte(origin.len()) == '/' &&
+        permits(policy, url[origin.len()..url.len()])
+}
+
+priv fn redirect_status(status: u64) -> bool {
+    status == 301 || status == 302 || status == 303 || status == 307 || status == 308
+}
+
+// Never ask curl to follow redirects. Check each new destination before the
+// next request. In particular, a redirect cannot bypass a robots exclusion.
+priv fn redirect_to(url: str, location: str, origin: str, hops: u64) -> str fails { CrawlError } {
+    if hops >= 5 { fail .Redirect }
+    let base = std.url.parse(url) ?? fail CrawlError.Redirect
+    link_to(base, location, origin) ?? fail CrawlError.Redirect
+}
+
+priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let url = "$origin/robots.txt"
+    let hops = 0u64
+    loop {
+        let outputs = request_wave([url.clone()], opts, opts.delay_ms, true)?
+        let reply = outputs[0]
+        if redirect_status(reply.status) {
+            url = redirect_to(url, reply.location, origin, hops)?
+            hops += 1
+            sleep_ms(opts.delay_ms)
+            continue
+        }
+        if reply.status >= 200 && reply.status < 300 {
+            return policy_for(std.text.from_utf8_lossy(reply.body.view_of()))?
+        }
+        if reply.status == 404 || reply.status == 410 { return Policy {} }
+        if retryable(reply.status) { fail .Status(reply.status) }
+        fail .Robots
+    }
+}
+
+priv fn charset_hint(content_type: str) -> Option<str> fails { CrawlError } {
+    let pieces = content_type.split(";")
+    let media = std.text.ascii_lower_str(pieces[0].trim())
+    if !media.is_empty() && media != "text/html" && media != "application/xhtml+xml" &&
+        media != "text/plain" { fail .Content }
+    for i in 1..pieces.len() {
+        let pair = std.text.split_once(pieces[i], "=") ?? continue
+        if pair.before.trim().eq_ignore_ascii_case("charset") {
+            let name = pair.after.trim()
+            if name.len() >= 2 && name.starts_with("\"") && name.ends_with("\"") {
+                return .Some(name[1..name.len() - 1].clone())
+            }
+            return .Some(name)
+        }
+    }
+    .None
+}
+
+priv fn decode_page(reply: Reply, url: str, depth: u64, opts: CrawlOptions) -> Page
+    needs { std.sys.Process } fails { CrawlError } {
+    if reply.status < 200 || reply.status >= 300 { fail .Status(reply.status) }
+    let decoded = bsoup.decode_markup(reply.body.view_of(), charset_hint(reply.content_type)?, []) ?? fail CrawlError.Content
+    let html = move decoded.text
+    if html.len() > PAGE_BYTES { fail .Limit }
+    if !opts.renderer.is_empty() {
+        html = render_page(html, url, opts)?
+        if html.len() > PAGE_BYTES { fail .Limit }
+    }
+    Page { url: url.clone(), html, depth, status: reply.status }
+}

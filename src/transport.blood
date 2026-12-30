@@ -1,0 +1,163 @@
+namespace spider
+
+priv const PAGE_BYTES: u64 = 2097152
+priv const JAR_BYTES: u64 = 1048576
+
+priv struct Reply {
+    priv status: u64 = 0
+    priv content_type: str = ""
+    priv location: str = ""
+    priv retry_after: str = ""
+    priv body: Vec<u8> = []
+}
+
+priv fn private_file(path: str, limit: u64) -> bool needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(path) ?? return false) { return true }
+    let meta = std.sys.Fs.stat(path) ?? return false
+    meta.kind is .File && meta.len <= limit && (std.os.windows() || (meta.mode & 63) == 0)
+}
+
+priv fn timeout_arg(ms: u64) -> str {
+    let whole = ms / 1000
+    let part = ms % 1000
+    if part < 10 { return "$whole.00$part" }
+    if part < 100 { return "$whole.0$part" }
+    "$whole.$part"
+}
+
+// curl 8.4+ enforces --max-filesize on unknown-length transfers too.
+// No shell, implicit config, URL globbing, automatic redirection or automatic
+// decompression. Each request gets a child deadline as well as curl's clock.
+priv fn get_command(url: str, opts: CrawlOptions, max: u64, jar: str) -> std.sys.Command {
+    let command = std.sys.command("curl")
+    for arg in ["--disable", "--silent", "--globoff", "--proto", "=http,https",
+        "--disallow-username-in-url", "--user-agent", "BloodSpider/0.1.0",
+        "--max-time", timeout_arg(opts.timeout_ms), "--max-filesize", "$max",
+        "--write-out", "%{stderr}%{response_code}\\n%{size_download}\\n%header{content-type}\\n%header{location}\\n%header{retry-after}\\n%header{content-encoding}\\n"] {
+        std.sys.arg(mut command, arg)
+    }
+    if !jar.is_empty() {
+        std.sys.arg(mut command, "--cookie")
+        std.sys.arg(mut command, jar)
+        // Capture the new jar after exactly size_download bytes. Publish it
+        // ourselves because curl ignores cookie-jar write failures.
+        std.sys.arg(mut command, "--cookie-jar")
+        std.sys.arg(mut command, "-")
+    }
+    std.sys.arg(mut command, "--url")
+    std.sys.arg(mut command, url)
+    std.sys.timeout(mut command, (opts.timeout_ms + 1000) * 1000000)
+    command
+}
+
+priv fn unpack(output: std.sys.BytesOutput, max: u64, jar: str) -> Reply
+    needs { std.sys.Fs } fails { CrawlError } {
+    if output.timed_out || output.status is .Code { code: 28 } { fail .Timeout }
+    if output.truncated || output.status is .Code { code: 63 } { fail .Limit }
+    if !(output.status is .Code { code: 0 }) { fail .Transport }
+    let meta = std.text.from_utf8_lossy(output.stderr.view_of()).split("\n")
+    if meta.len() != 7 || !meta[6].is_empty() { fail .Transport }
+    let status = std.text.parse_u64(meta[0]) ?? fail CrawlError.Transport
+    let size = std.text.parse_u64(meta[1]) ?? fail CrawlError.Transport
+    let bytes = output.stdout.view_of()
+    if size > max { fail .Limit }
+    if status < 200 || status > 599 || size > bytes.len() { fail .Transport }
+    // A successful transfer can still be only a range. We never ask for
+    // ranges, and must not persist a partial document or partial policy.
+    if status == 206 { fail .Status(status) }
+    if !jar.is_empty() {
+        if !private_file(jar, JAR_BYTES) { fail .Cookies }
+        let data = bytes[size..bytes.len()]
+        if data.len() > JAR_BYTES || !std.bytes.starts_with(data, "# Netscape HTTP Cookie File") { fail .Cookies }
+        std.sys.Fs.write(jar, data.to_vec()) ?? fail CrawlError.Cookies
+    } else if size != bytes.len() { fail .Transport }
+    if !meta[5].is_empty() && !meta[5].eq_ignore_ascii_case("identity") { fail .Content }
+    Reply { status, content_type: meta[2].clone(), location: meta[3].clone(),
+        retry_after: meta[4].clone(), body: bytes[..size].to_vec() }
+}
+
+priv fn retryable(status: u64) -> bool {
+    status == 408 || status == 429 || status == 500 || status == 502 || status == 503 || status == 504
+}
+
+// IMF-fixdate is the modern HTTP-date format. Validate the calendar via
+// std.time and round up to the next second to avoid retrying early.
+priv fn date_delay(value: str, now: i64) -> u64 fails { CrawlError } {
+    let parts = value.split_whitespace()
+    if parts.len() != 6 || parts[5] != "GMT" { fail .Transport }
+    let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let month = ""
+    for i in 0..names.len() {
+        if parts[2] == names[i] {
+            let m = i + 1
+            month = if m < 10 { "0$m" } else { "$m" }
+        }
+    }
+    let iso = "${parts[3]}-$month-${parts[1]}T${parts[4]}Z"
+    let timestamp = std.time.parse_rfc3339(iso) ?? fail CrawlError.Transport
+    let seconds = timestamp.ns / 1000000000
+    if seconds <= now { return 0 }
+    if seconds - now > 60 { fail .Limit }
+    (seconds - now).to_u64() * 1000
+}
+
+priv fn server_delay(value: str, now: i64) -> u64 fails { CrawlError } {
+    if value.is_empty() { return 0 }
+    let n = std.text.parse_u64(value) ?? return date_delay(value, now)?
+    if n > 60 { fail .Limit }
+    n * 1000
+}
+
+priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
+    if delay > 0 { std.sys.Clock.sleep(std.time.millis(delay.to_i64())) }
+}
+
+// A wave has only one origin. Retry failed slots alone, retaining order,
+// and apply the longest server backoff to the entire origin.
+priv fn request_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool) -> Vec<Reply>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let jar = if robots { "" } else { opts.cookies.clone() }
+    let max = if robots { 524288u64 } else { PAGE_BYTES }
+    let answers: Vec<Reply> = []
+    let pending: Vec<u64> = []
+    for i in 0..urls.len() {
+        answers.push(Reply {})
+        pending.push(i)
+    }
+    let attempt = 0u64
+    let wait = if robots { 0u64 } else { delay }
+    let backoff = 500u64
+    while !pending.is_empty() {
+        let commands: Vec<std.sys.Command> = []
+        for index in pending {
+            commands.push(get_command(urls[index], opts, max, jar))
+        }
+        sleep_ms(wait)
+        if !jar.is_empty() && !private_file(jar, JAR_BYTES) { fail .Cookies }
+        let outputs = std.sys.run_capture_batch(commands, commands.len()) ?? fail CrawlError.Transport
+        if outputs.len() != pending.len() { fail .Transport }
+        let retry: Vec<u64> = []
+        wait = std.num.max<u64>(backoff, delay)
+        for i in 0..pending.len() {
+            let index = pending[i]
+            let output = outputs[i]
+            let ephemeral = output.timed_out || output.status is .Code { code: 6 | 7 | 18 | 28 | 52 | 55 | 56 | 92 }
+            if ephemeral && attempt < opts.retries {
+                retry.push(index)
+                continue
+            }
+            let reply = unpack(output, max, jar)?
+            if retryable(reply.status) && attempt < opts.retries {
+                let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
+                wait = std.num.max<u64>(wait, hint)
+                retry.push(index)
+            } else {
+                answers[index] = move reply
+            }
+        }
+        pending = move retry
+        backoff *= 2
+        attempt += 1
+    }
+    move answers
+}

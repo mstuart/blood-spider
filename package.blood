@@ -1,0 +1,14 @@
+Package {
+    name: "spider"
+    version: "0.1.0"
+    toolchain: "0.0.27"
+    src: "src"
+    entry: "spider.main"
+    caps: [.Env, .Stdio, .Clock, .Fs, .Process]
+    deps: [
+        Dep { name: "bsoup", source: .Git { url: "https://github.com/dallas-ng/bsoup.git", tag: "v0.3.3", path: "pkg/bsoup" }, caps: [] }
+        Dep { name: "mcp", source: .Blood, caps: [] }
+        Dep { name: "mcp.stdio", source: .Blood, caps: [.Stdio] }
+    ]
+    test_deps: [Dep { name: "proptest", source: .Git { url: "https://github.com/mstuart/blood-proptest.git", rev: "36e1f1ea202a11801ee62a6f4e0fd931a0b0c1c9" } }]
+}

@@ -1,0 +1,24 @@
+namespace spider
+
+test "XPath positions count filtered siblings per parent" {
+    let html = "<ul><li>a</li><li type=x>b</li><li type=x>c</li></ul><ul><li type=x>d</li></ul>"
+    let got = select_values(html, Field { name: "x", xpath: "//ul/li[@type = 'x'][1]" })?
+    assert got.len() == 2 && got[0] == "b" && got[1] == "d"
+    let all = select_values(html, Field { name: "x", xpath: "/*/li[2]" })?
+    assert all.len() == 1 && all[0] == "b"
+}
+
+test "XPath returns attributes, handles literal slashes and deduplicates descendants" {
+    let html = "<div><div><a href='/a/b'>A</a></div><a>B</a></div>"
+    let links = select_values(html, Field { name: "x", xpath: "//div//a[@href='/a/b']/@href", kind: "url" })?
+    assert links.len() == 1 && links[0] == "/a/b"
+    let one = select_values(html, Field { name: "x", xpath: ".//*[@href]" })?
+    assert one.len() == 1 && one[0] == "A"
+}
+
+test "XPath rejects unsupported grammar and malformed paths" {
+    let bad = ["//", "///a", "./", "//p[0]", "//a|//b", "//p[1][2]", "//p[@x=a]", "//a[@b='x]", "//@href", "//p/text()", "//p/../i", "//a/@id/b"]
+    for s in bad {
+        assert (try select_values("<p>hi</p>", Field { name: "x", xpath: s.clone() })) is .Err(ExtractError.XPath)
+    }
+}

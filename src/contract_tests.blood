@@ -1,0 +1,72 @@
+namespace spider
+
+priv const SAMPLE_SCHEMA: str = r#"{"fields":[{"name":"amount","css":".price","type":"number","witness":"[itemprop=price]"}]}"#
+
+test "strict schemas reject misspelled, duplicate and mistyped inputs" {
+    let schema = parse_contract(SAMPLE_SCHEMA)?
+    assert schema.fields[0].kind == "number"
+    for bad in [
+        r#"{"fields":[{"name":"x","css":"b","requird":false}]}"#,
+        r#"{"fields":[{"name":"x","css":"b","required":0}]}"#,
+        r#"{"fields":[{"name":"x","css":"b","c\u0073s":"i"}]}"#,
+        r#"{"fields":[],"rows":1}"#,
+        r#"{"fields":[],"fields":[]}"#,
+        r#"{"fields":[{"name":"x","css":"b","xpath":"."}]}"#,
+    ] { assert (try parse_contract(bad)) is .Err(_) }
+}
+
+test "a mismatched numeric witness can never supply a price to a downstream consumer" {
+    let product = proptest.Product.new(1, 12, 1, 12)?
+    let contract = parse_contract(SAMPLE_SCHEMA)?
+    let report = product.exhaustive(product.count()) { p =>
+        let html = "<s class=price>${p.first}.00</s><b itemprop=price>${p.second}.00</b>"
+        let .Ok(rows) = try extract(html, contract, []) else { return .Fail("parse") }
+        let .Ok(text) = try export_rows("test", rows.view_of(), contract, .Json) else { return .Fail("export") }
+        if verified(rows.view_of()) != (p.first == p.second) { return .Fail("wrong status") }
+        if text.contains("\"amount\":null") != (p.first != p.second) { return .Fail("unsafe value") }
+        .Pass
+    }?
+    report.assert_passed()
+}
+
+test "unverified and malformed fixtures cannot become references" {
+    let bad = "<b class=price>20</b><em itemprop=price>10</em>"
+    let rejected: Option<Snapshot> = try record(bad, SAMPLE_SCHEMA)
+    assert rejected is .None
+    let snap = record("<b class=price itemprop=price>29</b>", SAMPLE_SCHEMA)?
+    let data = std.json.encode(snap)
+    let restored = read_snapshot(data)?
+    assert restored.expected == snap.expected
+    let edited = data.replace("\"value\":\"29\"", "\"value\":\"not a price\"")
+    assert (try read_snapshot(edited)) is .Err(InputError.Snapshot)
+    let old = data.replace("\"version\":1", "\"version\":2")
+    assert (try read_snapshot(old)) is .Err(InputError.Version)
+}
+
+test "compare aligns rows by key and distinguishes structural and text changes" {
+    let a = Row { key: "A", fields: [Finding { name: "name", value: "Blue" }] }
+    let b = Row { key: "B", fields: [Finding { name: "name", value: "Red" }] }
+    let original = [a.clone(), b.clone()]
+    assert compare(original, [b.clone(), a.clone()]).is_empty()
+    let blue = a.clone()
+    blue.fields[0].fingerprint.tag = "h2"
+    let delta = compare(original, [blue.clone(), Row { key: "C" }])
+    assert delta.len() == 3 && delta[0].reason == "removed"
+    assert delta[1].reason == "structure" && delta[2].reason == "added"
+    blue.fields[0].value = "Yellow"
+    assert compare([a.clone()], [blue.clone()])[0].reason == "value"
+}
+
+test "CLI refuses unused options, duplicate flags and empty selectors" {
+    assert (try read_args(["extract", "a", "--css", "h1", "--css", "h2"])) is .Err(Usage.Duplicate)
+    assert (try read_args(["replay", "a", "--cookies", "x"])) is .Err(_)
+    assert (try read_args(["extract", "a", "--css", ""])) is .Err(_)
+    assert (try read_args(["crawl", "https://example.com", "--resume"])) is .Err(Usage.State)
+    assert (try read_args(["extract", "a", "--baseline", "b", "--schema", "s"])) is .Err(Usage.Select)
+}
+
+test "encoded tables protect quotes markdown pipes and spreadsheet formulas" {
+    assert csv_cell("=1+1") == "\"'=1+1\""
+    assert csv_cell("Tea, \"green\"") == "\"Tea, \"\"green\"\"\""
+    assert markdown_cell("A|B\n<i>") == "A\\|B &lt;i&gt;"
+}

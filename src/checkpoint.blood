@@ -1,0 +1,121 @@
+namespace spider
+
+priv const STATE_BYTES: u64 = 67108864
+priv const HTML_BYTES: u64 = 33554432
+priv const QUEUE_LIMIT: u64 = 1000
+
+@derive(std.Json)
+priv struct Visit {
+    priv url: str
+    priv depth: u64
+    priv attempted: bool = false
+    // A successful visit records the destination after any redirects.
+    priv result: str = ""
+}
+
+// Cursor separates completed from pending visits. Include the collected
+// pages so a resumed run emits the same output as an uninterrupted one.
+@derive(std.Json)
+priv struct Checkpoint {
+    priv version: u64 = 1
+    priv seed: str
+    priv depth: u64
+    priv renderer: str
+    priv cookies: str = ""
+    priv cursor: u64 = 0
+    priv attempts: u64 = 0
+    priv queue: Vec<Visit> = []
+    priv pages: Vec<Page> = []
+}
+
+priv struct Index {
+    priv known: std.Set<str> = std.Set.new<str>()
+    priv finished: std.Set<str> = std.Set.new<str>()
+    priv bytes: u64 = 0
+}
+
+priv fn options_valid(opts: CrawlOptions) -> bool {
+    opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
+        opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
+        opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&
+        (!opts.resume || !opts.state.is_empty()) && opts.cookies != "-" &&
+        !opts.cookies.contains("=") && (opts.cookies.is_empty() || opts.cookies != opts.state)
+}
+
+priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
+    needs { std.sys.Fs } fails { CrawlError } {
+    if !options_valid(opts) { fail .Options }
+    if !opts.cookies.is_empty() && !private_file(opts.cookies, JAR_BYTES) { fail .Cookies }
+    if !opts.state.is_empty() && !private_file(opts.state, STATE_BYTES) { fail .State }
+    if !opts.cookies.is_empty() && !opts.state.is_empty() {
+        let jar = std.sys.Fs.resolve(opts.cookies) ?? fail CrawlError.Cookies
+        let state = std.sys.Fs.resolve(opts.state) ?? fail CrawlError.State
+        if jar == state { fail .Options }
+    }
+    if !opts.resume {
+        return Checkpoint { seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(),
+            queue: [Visit { url: seed.clone(), depth: 0 }] }
+    }
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(opts.state, STATE_BYTES) ?? fail CrawlError.State
+    let state = std.json.decode_bytes<Checkpoint>(bytes.view_of()) ?? fail CrawlError.State
+    if state.version != 1 || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
+        state.cookies != opts.cookies ||
+        state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT || state.queue[0].url != seed ||
+        state.queue[0].depth != 0 || state.cursor > state.queue.len() || state.attempts > state.cursor ||
+        state.pages.len() > state.attempts || state.attempts > opts.limit { fail .State }
+    if state.cursor > 0 && !opts.cookies.is_empty() && !(std.sys.Fs.exists(opts.cookies) ?? fail CrawlError.Cookies) {
+        fail .Cookies
+    }
+    move state
+}
+
+// Treat checkpoint URLs as untrusted input, including those already marked
+// complete. Reconstruct both membership sets from validated records.
+priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError } {
+    let index = Index {}
+    let last = 0u64
+    let attempted = 0u64
+    let completed = 0u64
+    let reached = 0u64
+    for i in 0..state.queue.len() {
+        let visit = state.queue[i]
+        // An attempted request may legitimately have no page (for example
+        // a child 404). A published result must always have its matching
+        // page in discovery order, including the first, mandatory seed.
+        if i >= state.cursor && (visit.attempted || !visit.result.is_empty()) { fail .State }
+        if visit.attempted { attempted += 1 }
+        if !visit.result.is_empty() {
+            if !visit.attempted || completed >= state.pages.len() ||
+                state.pages[completed].url != visit.result || state.pages[completed].depth != visit.depth { fail .State }
+            completed += 1
+        } else if i == 0 && state.cursor > 0 { fail .State }
+        if i > 0 && (visit.depth == 0 || visit.depth > reached) { fail .State }
+        let url = start_url(visit.url) ?? fail CrawlError.State
+        let base = std.url.parse(url) ?? fail CrawlError.State
+        if url != visit.url || base.origin() != origin || visit.depth > state.depth ||
+            visit.depth < last || visit.depth > last + 1 || !index.known.insert(move url) { fail .State }
+        if !visit.result.is_empty() { reached = visit.depth + 1 }
+        last = visit.depth
+    }
+    if attempted != state.attempts || completed != state.pages.len() { fail .State }
+    for page in state.pages {
+        let url = start_url(page.url) ?? fail CrawlError.State
+        let base = std.url.parse(url) ?? fail CrawlError.State
+        if url != page.url || base.origin() != origin || page.depth > state.depth ||
+            page.status < 200 || page.status >= 300 || page.status == 206 || page.html.len() > PAGE_BYTES ||
+            !index.finished.insert(page.url.clone()) { fail .State }
+        let _ = index.known.insert(move url)
+        index.bytes += page.html.len()
+        if index.bytes > HTML_BYTES { fail .State }
+    }
+    move index
+}
+
+priv fn save_checkpoint(state: Checkpoint, path: str) needs { std.sys.Fs } fails { CrawlError } {
+    if path.is_empty() { return }
+    let text = std.json.encode(state)
+    if text.len() > STATE_BYTES { fail .Limit }
+    let bytes: [u8] = text
+    if !private_file(path, STATE_BYTES) { fail .State }
+    std.sys.Fs.write(path, bytes.to_vec()) ?? fail CrawlError.State
+}

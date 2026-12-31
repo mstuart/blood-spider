@@ -37,10 +37,14 @@ priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Rep
     loop {
         let ask = std.num.min<u64>(65536, PAGE_BYTES+1-data.len())
         let chunk = try { http.Client.read_body(mut body, ask)? } catch { err => fail native_error(err) }
-        if chunk.data.len() > PAGE_BYTES-data.len() { fail .Limit }
-        data.push_bytes(chunk.data.view_of())
-        if chunk.done { break }
-        if chunk.data.is_empty() { fail .Transport }
+        let http.ClientBodyChunk { data: bytes, done } = move chunk
+        if bytes.len() > PAGE_BYTES-data.len() { fail .Limit }
+        if !done && bytes.is_empty() { fail .Transport }
+        // Keep the reactor's first buffer to avoid copying single-read bodies,
+        // growing it only when subsequent reads contain more bytes.
+        if data.is_empty() { data = move bytes }
+        else { data.push_bytes(bytes.view_of()) }
+        if done { break }
     }
     native_reply(http.ClientResponse { status, headers: move headers, body: move data }, PAGE_BYTES)?
 }

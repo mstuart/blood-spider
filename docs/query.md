@@ -166,6 +166,8 @@ The library equivalent is `spider.markdown(html)?`. It formats headings, paragra
 
 With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
 
+To keep the whole page, omit `--main`. The main filter can drop a narrow side column when it follows substantial prose and most of its text is linked. It also checks for a related-product grid after a title and description inside a marked-up product. Both checks require at least eight links. Tables, figures, numbered lists and labeled bibliographies protect content from this filter.
+
 The main filter can retain a long directory when a numbered series or several titled groups account for most of the page. It still ignores navigation menus. Use the full conversion to keep unrelated lists, tiny scrolling strips or fixed boxes placed far outside the viewport.
 
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.

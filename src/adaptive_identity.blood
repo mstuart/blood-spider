@@ -23,6 +23,7 @@ priv fn marker_names() -> Vec<str> {
 priv fn bounded_fingerprint(fp: Fingerprint) -> bool {
     if fp.column.len() > 96 || fp.reference.len() > 96 { return false }
     if fp.legend is .Some(title) && (title.is_empty() || title.len() > 89) { return false }
+    if fp.aria_group is .Some(group) && (group.is_empty() || group.len() > 101) { return false }
     if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
         fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 || fp.prefix.len() > 96 { return false }
     if !fp.context.is_empty() && fp.context != "inactive" && fp.context != "deep" &&
@@ -85,6 +86,7 @@ priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsou
         id: signal(page, node, "id", attr), classes: signal(page, node, "class", attr),
         itemprop: signal(page, node, "itemprop", attr), label: signal(page, node, "aria-label", attr),
         context: field_context(page, scope, node), legend: labels.legends.get_cloned(node),
+        aria_group: labels.groups.get_cloned(node),
         column: column_label(page, labels, scope, node), reference: linked_label(page, labels, node, attr),
         prefix: leading_label(page, labels, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
     }

@@ -76,6 +76,7 @@ jobs:
           python3 -I -B scripts/form_labels.py ./spider
           python3 -I -B scripts/form_labels.py ./spider --enclosed
           python3 -I -B benchmarks/form_groups/run.py ./spider
+          python3 -I -B benchmarks/form_groups/aria.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -113,6 +114,7 @@ jobs:
       - run: python3 -I -B benchmarks/webmain/test_followup.py
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/followup.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/structure.json
+      - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/columns.json
       - run: python3 -I -B benchmarks/window_tail/run.py --verify
       - run: python3 -I -B benchmarks/window_tail/test.py
       - name: Verify the frozen WebMainBench comparison and all page-level scores
@@ -126,6 +128,7 @@ jobs:
           python3 -I -B benchmarks/window_tail/run.py --verify benchmarks/window_tail/rolling.json
           python3 -I -B benchmarks/window_tail/run.py --verify benchmarks/window_tail/wider.json
           python3 -I -B benchmarks/refill_memory/test.py
+          python3 -I -B benchmarks/rolling_buffer/test.py
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/results.json
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/incremental.json
       - name: Check the multilingual cohort and frozen reader settings

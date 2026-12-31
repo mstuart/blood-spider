@@ -37,7 +37,7 @@ If `frontier work` reports `cannot open HTTPS pool`, it releases the unstarted b
 
 A remote `execute` cannot change the queue. The coordinator can [release its claim](#release-an-abandoned-claim) once the remote worker has stopped.
 
-A local worker can visit another ready origin while the first waits for its crawl delay. If only delayed work and live leases remain, `work` wakes at the next crawl deadline or lease expiry, whichever comes first. During longer waits it rechecks the schedule once a second for newly enqueued or released work. It holds no database lock while sleeping. If every remaining task belongs to an active lease, `work` exits. A separate `claim` returns immediately when no work is ready.
+A local worker can visit another ready origin while the first waits for its crawl delay. If only delayed work and live leases remain, `work` wakes at the next crawl deadline or lease expiry, whichever comes first. During longer waits it rechecks the schedule once a second for newly enqueued or released work. It holds no database lock while sleeping. If a remote worker claims one of two URLs on the same origin, a local worker waits for the claim to finish, expire, or return before fetching the remaining work. If every remaining task belongs to an active lease, `work` exits. A separate `claim` returns immediately when no work is ready.
 
 A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.
 
@@ -56,7 +56,9 @@ The coordinator only changes the local queue. It selects Spider's timeout and tr
 
 If the final request for `robots.txt` times out while the lease is valid, Spider records `CrawlError.Timeout` for every visit in the batch. It skips the page requests and continues with other ready work. Use `requeue` to retry those visits.
 
-If the lease expires or there's too little time to wait for a retry or redirect, the worker stops without committing the batch. The visits stay pending. Run `work` again after the lease expires.
+If a valid `Retry-After` would outlast a live lease, the worker stops retrying the whole origin. It returns the responses already received, including the failed status. The coordinator saves them and sets the origin deadline in one transaction. Use `requeue` to retry those failures. When a robots crawl delay requires one request at a time, the remaining unsent visits stay pending without consuming the worker's visit budget. They can run after the deadline without `requeue`.
+
+If the lease itself expires or there's too little time for an ordinary retry delay, scheduled request, or redirect, the worker stops without committing the batch. The visits stay pending. Run `work` again after the lease expires.
 
 The command processes failed rows in ascending task ID order. It returns JSON such as `{"requeued":25,"skipped_active":2,"next_after_id":83}`. It moves up to 100 visits by default. Set `--limit` from 1 to 1,000. Each call examines up to 1,000 failures. If `next_after_id` is positive, pass it as `--after-id` on the next call to continue the scan. Zero marks the end. To revisit failures skipped because another worker held their origin, run another pass from the beginning after that worker finishes.
 
@@ -152,6 +154,8 @@ Parallel claimants can share a queue. Capture each `claim` in a separate pipe or
 If stdout fails before a complete claim could have reached the receiver, Spider tries to release that batch immediately. A message ending in `unissued claim released` means you can fix the output destination and retry. Discard any partial output. If delivery is uncertain, the process dies, or release fails, check `status` and let any active lease expire.
 
 Replace the SSH host and directory before use. A claim of `null` means there is no work available right now. Other workers may still hold leases. Each lease covers one origin and defaults to ten minutes. Choose a lease long enough for the slowest permitted batch, including delays and retries. A worker that loses its lease can still have performed network requests. Delivery is at least once. A stale or repeated completion cannot overwrite the accepted result.
+
+When a server delay interrupts a sequence of requests, `execute` includes a `deferred` count for the unprocessed tasks at the end of the claim. Forward the complete reply unchanged. The coordinator checks the count, the final retryable failure, the delay, and every task, including those with no result. Ordinary replies omit this field.
 
 Spider checks task identities, URL scope, remaining depth and ticket before committing an entire reply and newly discovered links in one transaction. No write transaction stays open during HTTP requests. When a worker dies, the next worker can take its tasks after expiration. A completed task with a recorded error stays in the export for review. A `work` exit code of 1 indicates completed failures, and 2 means an input, storage or worker protocol problem.
 

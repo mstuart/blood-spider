@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.29.0"
+priv const USER_AGENT: str = "BloodSpider/0.30.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -240,12 +240,21 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
         pending.push(i)
     }
     let attempt = 0u64
+    let server_wait = 0u64
     let wait = if robots { 0u64 } else { delay }
     let backoff = 500u64
     let isolated = expires != 0
     let limit = opts.clone()
     while !pending.is_empty() {
-        if isolated && frontier_now()+wait >= expires { fail .Timeout }
+        if isolated {
+            let now = frontier_now()
+            // A valid Retry-After belongs to the entire origin. Return the
+            // last completed responses so the coordinator can store its
+            // deadline instead of retrying as soon as this lease expires.
+            if now >= expires { fail .Timeout }
+            if now+server_wait >= expires { break }
+            if now+wait >= expires { fail .Timeout }
+        }
         sleep_ms(wait)
         if isolated {
             let now = frontier_now()
@@ -264,6 +273,7 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
         if outputs.len() != pending.len() { fail .Transport }
         let retry: Vec<u64> = []
         wait = std.num.max<u64>(backoff, delay)
+        server_wait = 0
         let i = 0u64
         for output in move outputs {
             let index = pending[i]
@@ -272,6 +282,7 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
                 !reply.retry_after.is_empty() { fail .Status(reply.status) }
             if attempt < retries {
                 if output is .Err(error) && (!isolated || error is .Transport || error is .Timeout) {
+                    if isolated { answers[index] = .Err(error) }
                     retry.push(index)
                     continue
                 }
@@ -280,6 +291,12 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
                     if isolated && parsed is .Err(_) { answers[index] = .Err(CrawlError.Limit); continue }
                     let hint = parsed?
                     wait = std.num.max<u64>(wait, hint)
+                    if isolated {
+                        server_wait = std.num.max<u64>(server_wait, hint)
+                        // Durable failures need only status and Retry-After.
+                        // Drop the response body before the next wave.
+                        answers[index] = .Ok(Reply { status: reply.status, retry_after: reply.retry_after.clone() })
+                    }
                     retry.push(index)
                     continue
                 }

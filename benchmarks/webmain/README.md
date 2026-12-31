@@ -8,6 +8,8 @@ Read the [first comparison on the 212 reserved pages](PROSPECTIVE_RESULTS.md) an
 
 [Compare the 0.29 results with 0.28](STRUCTURE.md) on the same 388 pages.
 
+[Inspect the effect of filtering side columns in 0.30](COLUMNS.md).
+
 ## Select sites before measuring readers
 
 Pin the source file and check all 545 records. Run the overlap audit without executing any reader or page scripts. Compare against the 1,333 earlier reader fixtures, 500 Dragnet inputs, and all 2,008 WCXB entries, including unused and overlapping pages.

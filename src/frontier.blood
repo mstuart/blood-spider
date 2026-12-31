@@ -55,6 +55,9 @@ priv struct WorkResult {
     elapsed_ms: u64
     delay_ms: u64
     pages: Vec<WorkPage>
+    // Only a server cooldown that outlasts this lease can defer a suffix.
+    @std.Json(omit_empty)
+    deferred: Option<u64> = .None
 }
 
 priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {

@@ -1,0 +1,60 @@
+namespace spider
+
+// Recognize a named side column or a narrow column in a twelve-column grid.
+// Neither a position nor a grid width alone makes the column secondary.
+priv fn md_column_marker(word: str) -> bool {
+    if word.starts_with("text-") || word.starts_with("align-") { return false }
+    if word == "right" || word == "left" || word.ends_with("-right") || word.ends_with("-left") ||
+        word.ends_with("-sidebar") || word.starts_with("sidebar-") { return true }
+    if !word.starts_with("col-") || word.len() < 5 || word.len() > 9 { return false }
+    let width = word.byte(word.len()-1)
+    if width < '1' || width > '5' { return false }
+    let prefix = word[0..word.len()-1]
+    prefix == "col-" || prefix == "col-xs-" || prefix == "col-sm-" || prefix == "col-md-" ||
+        prefix == "col-lg-" || prefix == "col-xl-" || prefix == "col-xxl-"
+}
+
+// Only a product whose heading and description came before this panel
+// establishes that related items are separate from the product itself.
+priv fn md_described_product(page: bsoup.Soup, part: MdSpan) -> bool {
+    if part.heads != 1 || part.prose == 0 || !page.has_attr(part.node, "itemscope") { return false }
+    let types = signal(page,part.node,"itemtype","")
+    for url in types.split_whitespace() {
+        if url == "https://schema.org/Product" || url == "http://schema.org/Product" { return true }
+    }
+    false
+}
+
+priv fn md_secondary_column(page: bsoup.Soup, tag: str, part: MdSpan, parent: MdSpan, stack: [MdSpan]) -> bool {
+    if (tag != "div" && tag != "section") || part.prose > 0 || part.story_body || part.bibliography ||
+        part.links == 0 || part.bytes < 150 { return false }
+    let side = false
+    let products = false
+    for word in article_marker(page,part.node).split_whitespace() {
+        if word.contains("bibliograph") || word.contains("reference") || word.contains("citation") ||
+            word == "toc" || word == "ref-list" || word == "table-of-contents" || word == "directory" { return false }
+        if md_column_marker(word) { side = true }
+        if word == "related-products" || word == "product-related" || word == "recommended-products" ||
+            word == "product-recommendations" || word == "cross-sells" || word == "upsells" { products = true }
+    }
+    if products {
+        let described = md_described_product(page,parent)
+        let levels = std.num.min<u64>(stack.len(), 8)
+        for depth in 0..levels {
+            if md_described_product(page,stack[stack.len()-1-depth]) { described = true; break }
+        }
+        if !described { return false }
+    } else if !side || parent.prose == 0 || parent.bytes < 200 || parent.links * 2 > parent.bytes ||
+        part.links * 10 < part.bytes * 7 { return false }
+    if signal(page,part.node,"role","").starts_with("doc-") || md_bibliography(page,part.node) { return false }
+    let links = 0u64
+    for child in page.descendants(part.node) {
+        if !(page.kind(child) is .Tag) { continue }
+        let name = page.name(child)
+        if name == "main" || name == "article" || name == "ol" || name == "table" ||
+            name == "figure" || name == "blockquote" || name == "pre" || (!products && name == "form") ||
+            signal(page,child,"role","").starts_with("doc-") { return false }
+        if name == "a" && page.has_attr(child,"href") { links += 1 }
+    }
+    links >= 8
+}

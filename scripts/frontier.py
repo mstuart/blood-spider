@@ -578,6 +578,43 @@ def recover_while_waiting(folder, origin):
     assert checked_status(folder) == dict(pending=1, leased=0, succeeded=2, failed=0)
 
 
+def wait_for_same_origin(folder, origin):
+    # An active origin may have more pending work than its current lease.
+    invoke("enqueue", folder=folder, data=f"{origin}/claimed\n{origin}/after-claim\n")
+    held = call("claim", "--lease-ms", "300000", "--jobs", "1", folder=folder)
+    assert checked_status(folder) == dict(pending=2, leased=1, succeeded=0, failed=0)
+    assert call("claim", folder=folder) is None
+    args = [binary, "frontier", "work", folder, "--delay-ms", "0"]
+    with subprocess.Popen(args, env=local_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as worker:
+        try:
+            time.sleep(0.2)
+            assert worker.poll() is None and not seen["/after-claim"]
+            reply = run_claim(held)
+            invoke("complete", folder=folder, data=json.dumps(reply))
+            output, error = worker.communicate(timeout=5)
+            assert worker.returncode == 0 and json.loads(output) == dict(processed=1, failed=0), error
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+    assert seen["/claimed"] == seen["/after-claim"] == 1
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=2, failed=0)
+
+    # An abandoned claim must not strand either task. Reclaim a smaller
+    # prefix so the second pending task still has its old nonzero ticket.
+    invoke("enqueue", folder=folder, data=f"{origin}/lost-first\n{origin}/lost-second\n")
+    wider = call("claim", "--jobs", "2", folder=folder)
+    with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        db.execute("UPDATE origins SET due=0 WHERE origin=?", (origin,))
+    lost = call("claim", "--jobs", "1", "--lease-ms", "1200", folder=folder)
+    assert lost["ticket"] > wider["ticket"]
+    result = subprocess.run(args, env=local_env, capture_output=True, timeout=6, check=True)
+    assert json.loads(result.stdout) == dict(processed=2, failed=0)
+    assert time.time_ns() // 1_000_000 >= lost["expires"]
+    assert seen["/lost-first"] == seen["/lost-second"] == 1
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=4, failed=0)
+    invoke("release", folder=folder, data=json.dumps(lost), code=2)
+
+
 def robots_timeout(folder):
     recovered = threading.Event()
     requests = []
@@ -654,12 +691,119 @@ def retry_hints(root):
                 lease = call("claim", folder=folder)
                 reply = call("execute", "--retries", "0", "--delay-ms", "0",
                              folder="-", data=json.dumps(lease))
+                assert "deferred" not in reply
                 assert reply["delay_ms"] == (30000 if hint == "30" else 0), reply
                 invoke("complete", folder=folder, data=json.dumps(reply))
                 count = call("requeue", "--delay-ms", "0", folder=folder)["requeued"]
                 assert count == int(hint == "30")
                 assert call("claim", folder=folder) is None
                 assert checked_status(folder)["pending"] == count
+        finally:
+            site.shutdown()
+
+
+def retry_lease(root):
+    # A valid Retry-After can outlast a short lease. Keep the last replies
+    # from the whole wave without retrying another slot during that pause.
+    hits = Counter()
+
+    class Paused(Site):
+        def do_GET(self):
+            hits[self.path] += 1
+            status, hint = 200, None
+            body = b"<title>OK</title>"
+            if self.path == "/robots.txt":
+                body = b"User-agent: *\nDisallow: /private\n"
+                if site.serial:
+                    body += b"Crawl-delay: 0.01\n"
+            if self.path == site.endpoint:
+                status, hint = 429, "30"
+            elif self.path == "/busy":
+                status = 503
+            elif self.path == "/brief" and hits[self.path] == 1:
+                status, hint = 503, "1"
+            self.send_response(status)
+            if hint:
+                self.send_header("Retry-After", hint)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Paused) as site:
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{site.server_port}"
+        flags = ("--jobs", "4", "--lease-ms", "5000")
+        try:
+            for name in ("wave", "robots", "serial", "no-retries"):
+                hits.clear()
+                site.serial = name in ("serial", "no-retries")
+                site.endpoint = "/robots.txt" if name == "robots" else "/limited"
+                folder = root / ("lease-" + name)
+                paths = ("/ok", "/limited", "/later", "/busy")
+                invoke("enqueue", folder=folder, data="".join(origin + path + "\n" for path in paths))
+                assert not invoke("changes", folder=folder)
+                before = time.time_ns() // 1_000_000
+                if site.serial:
+                    lease = call("claim", *flags, folder=folder)
+                    reply = call("execute", "--retries", "0" if name == "no-retries" else "2",
+                                 "--delay-ms", "0", folder="-", data=json.dumps(lease))
+                    assert reply["deferred"] == 2 and reply["delay_ms"] == 30000
+                    ok, limited = reply["pages"]
+                    assert not hits["/later"] and not hits["/busy"]
+                    wrong_tail = [*lease["items"][:-1], dict(lease["items"][-1], remaining=1)]
+                    for bad in (
+                        {k: v for k, v in reply.items() if k != "deferred"},
+                        dict(reply, deferred=1), dict(reply, delay_ms=0),
+                        dict(reply, pages=[ok, dict(limited, status=200, error="")]),
+                        dict(reply, pages=[ok, dict(limited, error="CrawlError.Timeout")]),
+                        dict(reply, lease=dict(lease, items=wrong_tail)),
+                    ):
+                        invoke("complete", folder=folder, data=json.dumps(bad), code=2)
+                    assert not invoke("export", folder=folder) and not invoke("changes", folder=folder)
+                    assert checked_status(folder) == dict(pending=4, leased=4, succeeded=0, failed=0)
+                    invoke("complete", folder=folder, data=json.dumps(reply))
+                    invoke("complete", folder=folder, data=json.dumps(reply), code=2)
+                    assert checked_status(folder) == dict(pending=2, leased=0, succeeded=1, failed=1)
+                    assert hits == Counter({"/robots.txt": 1, "/ok": 1, "/limited": 1})
+                else:
+                    result = call("work", *flags, "--delay-ms", "0", folder=folder, code=1)
+                    failed = 4 if name == "robots" else 2
+                    assert result == dict(processed=4, failed=failed)
+                    assert hits == Counter(["/robots.txt"] if name == "robots" else ["/robots.txt", *paths])
+                    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=4-failed, failed=failed)
+                rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+                changes = [json.loads(line) for line in invoke("changes", folder=folder).splitlines()]
+                assert [row["result"] for row in changes] == rows
+                assert [row["status"] for row in rows] == (
+                    [429] * 4 if name == "robots" else [200, 429] if site.serial else [200, 429, 200, 503]
+                )
+                assert rows[1]["error"] == "CrawlError.Status { 0: 429 }"
+                if name != "robots":
+                    assert rows[0]["values"] == ["OK"]
+                if not site.serial:
+                    assert call("requeue", "--delay-ms", "0", folder=folder)["requeued"] == failed
+                assert call("claim", folder=folder) is None
+                with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+                    due, = db.execute("SELECT due FROM origins").fetchone()
+                    assert due >= before + 30000
+                    if site.serial:
+                        # Advance the fixture past the pause. Only unattempted
+                        # tasks should be claimable, with their original IDs.
+                        db.execute("UPDATE origins SET due=0")
+                if site.serial:
+                    next_lease = call("claim", folder=folder)
+                    assert next_lease["items"] == lease["items"][2:]
+                    assert next_lease["ticket"] > lease["ticket"]
+
+            # A retry that fits still runs and supersedes the first failure.
+            site.serial = False
+            folder = root / "brief-pause"
+            invoke("enqueue", folder=folder, data=origin + "/brief\n")
+            before = time.monotonic()
+            result = call("work", *flags, "--delay-ms", "0", folder=folder)
+            assert result == dict(processed=1, failed=0) and hits["/brief"] == 2
+            assert time.monotonic() - before >= 1
+            assert call("export", folder=folder)["values"] == ["OK"]
         finally:
             site.shutdown()
 
@@ -869,6 +1013,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     kill_worker(Path(tmp) / "worker", origin)
     mixed_results(Path(tmp) / "mixed", origin)
     expired_delay(Path(tmp) / "late", origin)
+    wait_for_same_origin(Path(tmp) / "same-origin", origin)
     fair_schedule(Path(tmp) / "fair")
     recover_while_waiting(Path(tmp) / "waiting", origin)
     redirects(Path(tmp) / "redirects", origin)
@@ -877,6 +1022,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
         upgrade(Path(tmp) / ("legacy-" + action), action)
     reply_limits(Path(tmp) / "reply-limits")
     robots_timeout(Path(tmp) / "robots-timeout")
+    retry_lease(Path(tmp))
     retry_hints(Path(tmp))
     retry_http(Path(tmp) / "retry-http")
     retry_leases(Path(tmp) / "retry-leases")

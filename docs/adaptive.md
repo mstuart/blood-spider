@@ -131,9 +131,25 @@ Changing the value to `90210` can pass. Changing the legend to `Billing address`
 
 For a separately named control, `fingerprint.legend` stores a single visible legend of up to six words and 89 bytes, with ASCII case and whitespace normalized. Changing, losing, hiding or duplicating that legend prevents confirmation. Spider stops at the nearest fieldset within eight ancestors, even if it has no usable legend. If the original group name was empty, adding a legend alone does not trigger drift. [Compare the synthetic cases](../benchmarks/form_groups/).
 
+### Check a named ARIA group
+
+A form can group controls with ARIA instead of a fieldset. In this example, changing the heading to `Billing address` triggers review even when the section ID, individual label and postal code stay the same.
+
+```html
+<section id="address" role="group" aria-labelledby="title">
+  <h2 id="title">Shipping address</h2>
+  <input id="postal" name="zip" value="02110">
+  <label for="postal">Postal code</label>
+</section>
+```
+
+Spider checks the nearest non-fieldset ancestor with the single role `group` or `radiogroup` within eight levels. An unnamed inner group stops the search. A visible group can supply `aria-label` or up to four ordered `aria-labelledby` references. A present reference list takes precedence. A missing, repeated, hidden or ambiguous ID prevents confirmation even when `aria-label` still matches.
+
+The optional `fingerprint.aria_group` stores the role and normalized name, such as `group: shipping address`. The name limit is six words and 89 bytes. Spider checks this evidence separately from the control label and fieldset legend. Losing or changing the saved group blocks a match. The group check never adds confidence or authorizes a replacement. Existing container markers must still agree.
+
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the new legend. Spider derives it in memory from the embedded HTML. Supplied legends must agree with that HTML. Memory still requires every other saved field and value to match. Spider 0.28 can use earlier files without rewriting them. Older readers may reject a newly saved file containing the optional field. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend or ARIA group. Spider derives missing group evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

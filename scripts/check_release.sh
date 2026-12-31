@@ -17,6 +17,7 @@ python3 -I -B scripts/projected_text.py "$work/spider"
 python3 -I -B scripts/form_labels.py "$work/spider"
 python3 -I -B scripts/form_labels.py "$work/spider" --enclosed
 python3 -I -B benchmarks/form_groups/run.py "$work/spider"
+python3 -I -B benchmarks/form_groups/aria.py "$work/spider"
 python3 -I -B scripts/batch_extract.py "$work/spider"
 python3 -I -B scripts/frontier_release.py "$work/spider"
 python3 -I -B scripts/reader_file.py "$work/spider"

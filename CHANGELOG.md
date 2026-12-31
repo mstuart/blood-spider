@@ -1,23 +1,19 @@
-# Blood Spider 0.29.0
+# Blood Spider 0.30.0
 
-## Keep source examples and exact links
+## Catch a field moved into the wrong group
 
-Convert a page with [`markdown`](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/query.md#convert-a-page-to-markdown) to retain common code fence labels and literal hashes at the end of headings. Link destinations with parentheses now use Markdown escapes. A reader can distinguish `/help(new)` from `/help%28new%29`. Treat language labels as untrusted if a downstream renderer runs plugins.
+A postal code can move from shipping to billing while keeping its label, ID and matching witness. Spider now checks the nearest [named ARIA group](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/adaptive.md#check-a-named-aria-group) as well. It can reconstruct the group from saved HTML. Keep the original snapshot or memory file if you need to switch back to an earlier version.
 
-When you use `--main` on a link-heavy page, Spider looks for an explicit story body, a nearby headline and closing paragraphs. [Review the results on 388 known pages](https://github.com/mstuart/blood-spider/blob/v0.29.0/benchmarks/webmain/STRUCTURE.md).
+## Resume work after an interrupted batch
 
-## Require a single value in a rendered row
+A [local frontier worker](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/frontier.md) now waits when an active lease covers only some of the pending visits on an origin. If a server asks a worker to wait longer than its remaining lease, the coordinator can save completed results and the server deadline together. Unsent visits in a serial batch stay pending.
 
-Set `"required":true` on a [browser collection field](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/browser.md#require-a-single-price-per-row) to require one nonblank match per selected row. Spider waits through temporary duplicates or missing values. If a problem persists through the sampling window, the action fails. Plans and live sessions support the same option.
+Upgrade the coordinator before remote workers. A shortened serial result carries a `deferred` count. Earlier coordinators can reject that result. The queue format stays the same.
 
-## Stop a worker during a stalled renewal
+## Remove sidebars from the main content
 
-[Python pipeline workers](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/pipeline.md) now count the claim or renewal round trip against the lease. A worker reserves 250 ms to stop and reap its child. Review the lease duration if your coordinator responds slowly.
+For [`markdown --main`](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/query.md#convert-a-page-to-markdown), Spider checks whether a block of links belongs to a narrow side column after the story or to a related-products list. Use the full conversion if you need those links. [Review the changes on known pages](https://github.com/mstuart/blood-spider/blob/v0.30.0/benchmarks/webmain/COLUMNS.md).
 
-## Enforce batch timeouts in all three clients
+## Run the Linux image on ARM64
 
-The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/integrations.md) now wait for the output pipes to close within the batch deadline. Use `exec` when a wrapper starts Spider. A separate helper that inherits a pipe can keep running after the client times out.
-
-## Read notes attached to Word paragraphs
-
-The [document adapter](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/documents.md) appends referenced footnotes and endnotes after the body of a DOCX file. It emits each note once and identifies the first paragraph that referred to it. Check `issues` for notes without extractable text.
+Build the [container image](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/docker.md) on x86-64 or ARM64. The release workflow tests each architecture on its own runner before publishing the shared version tag.

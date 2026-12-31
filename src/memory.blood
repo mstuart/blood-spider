@@ -44,9 +44,8 @@ priv fn compatible_layout(first: Revision, next: Revision) -> bool {
     true
 }
 
-// A pre-legend recording can omit only the new evidence. Require every
-// other byte of the approved finding, including its saved value and any
-// explicit legend, to agree with the fresh extraction used in memory.
+// Earlier recordings may omit one or both group checks. Supplied names
+// and every other part of the finding must match the fresh extraction.
 priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
     if expected.len() != observed.len() { return false }
     for i in 0..expected.len() {
@@ -55,9 +54,13 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
         if old.key != now.key || old.fields.len() != now.fields.len() { return false }
         for j in 0..old.fields.len() {
             if old.fields[j] == now.fields[j] { continue }
-            if old.fields[j].fingerprint.legend.is_some() || now.fields[j].fingerprint.legend is .None { return false }
             let upgraded = old.fields[j].clone()
-            upgraded.fingerprint.legend = now.fields[j].fingerprint.legend.clone()
+            if upgraded.fingerprint.legend is .None {
+                upgraded.fingerprint.legend = now.fields[j].fingerprint.legend.clone()
+            }
+            if upgraded.fingerprint.aria_group is .None {
+                upgraded.fingerprint.aria_group = now.fields[j].fingerprint.aria_group.clone()
+            }
             if upgraded != now.fields[j] { return false }
         }
     }

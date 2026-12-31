@@ -2,6 +2,7 @@ name: Container image
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -24,14 +25,19 @@ permissions:
 
 jobs:
   image:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: amd64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     permissions:
       contents: read
-      packages: write
     env:
-      IMAGE: ghcr.io/mstuart/blood-spider
-      PUBLISH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+      ARCH: ${{ matrix.arch }}
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -43,12 +49,12 @@ jobs:
           [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
           version="${BASH_REMATCH[1]}"
           grep -Fx "    version: \"$version\"" package.blood
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - name: Build for Linux x86-64
+      - name: Build and identify the native image
         run: |
-          docker build --platform linux/amd64 \
+          docker build --provenance=false --platform "linux/$ARCH" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag blood-spider:check .
+          test "$(docker image inspect blood-spider:check --format '{{.Architecture}}')" = "$ARCH"
       - name: Check extraction, snapshots, XPath, and the worker package offline
         run: |
           docker run --rm --network none --entrypoint /usr/local/bin/spider-pool blood-spider:check
@@ -59,12 +65,60 @@ jobs:
           docker run --rm --network none blood-spider:check xpath "$examples/original.html" \
             --xpath 'string(//h1)' | grep -Fx '"Field Notes"'
           docker run --rm --network none --entrypoint python3 blood-spider:check -m pipeline --help
-      - name: Push the tested image to GHCR
+      - name: Save the tested native image
         if: env.PUBLISH == 'true'
+        run: |
+          docker tag blood-spider:check "blood-spider:check-$ARCH"
+          docker save "blood-spider:check-$ARCH" | gzip -1 > "spider-$ARCH.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.PUBLISH == 'true'
+        with:
+          name: native-image-${{ matrix.arch }}
+          path: spider-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: image
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/mstuart/blood-spider
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: native-image-*
+          merge-multiple: true
+          path: images
+      - name: Check both native images and publish their exact digests
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          [[ "$GITHUB_REPOSITORY" == 'mstuart/blood-spider' ]]
+          [[ "$GITHUB_REF" =~ ^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          version="${BASH_REMATCH[1]}"
+          for arch in amd64 arm64; do
+            docker load -i "images/spider-$arch.tar.gz"
+            src="blood-spider:check-$arch"
+            test "$(docker image inspect "$src" --format '{{.Architecture}}')" = "$arch"
+            test "$(docker image inspect "$src" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          done
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          docker tag blood-spider:check "$IMAGE:$VERSION"
-          docker push "$IMAGE:$VERSION"
+          sources=()
+          for arch in amd64 arm64; do
+            tag="$IMAGE:$version-$arch"
+            docker tag "blood-spider:check-$arch" "$tag"
+            docker push "$tag"
+            ref=$(docker image inspect "$tag" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -F "$IMAGE@")
+            [[ "$ref" =~ ^ghcr\.io/mstuart/blood-spider@sha256:[a-f0-9]{64}$ ]]
+            sources+=("$ref")
+          done
+          docker buildx imagetools create --tag "$IMAGE:$version" "${sources[@]}"
+          docker buildx imagetools inspect "$IMAGE:$version" --raw |
+            jq -e '[.manifests[] | select(.platform.os == "linux") | .platform.architecture] | sort == ["amd64","arm64"]'

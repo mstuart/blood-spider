@@ -66,11 +66,20 @@ priv fn frontier_wait(path: str) -> Option<u64> needs { std.sys.Fs, std.sys.Cloc
     let active = next.rows[0].vals[1].as_i64() ?? fail bsqlite.Error.Corrupt
     if active > 0 {
         let waiting = db.query("SELECT 1 FROM origins WHERE ready=1 AND active=0 LIMIT 1")?
-        if waiting.rows.is_empty() && due > frontier_now().to_i64() { return .None }
+        if waiting.rows.is_empty() && due > frontier_now().to_i64() {
+            // Every ready origin is leased, but a lease may cover only
+            // its first few tasks. Count live slots, not old queue tickets.
+            let counts = read_counts(mut db)?
+            let busy = db.query("SELECT coalesce(sum(active),0) FROM origins WHERE ready=1")?
+            let leased = busy.rows[0].vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+            if leased < 0 || leased > counts[0] { fail .Corrupt }
+            if leased == counts[0] && due > frontier_now().to_i64() { return .None }
+        }
     }
     let now = frontier_now()
     if due <= now.to_i64() { return .Some(0) }
-    if due.to_u64()-now > 60000 { fail .Corrupt }
+    let maximum = if active > 0 { 86400000u64 } else { 60000u64 }
+    if due.to_u64()-now > maximum { fail .Corrupt }
     .Some(due.to_u64()-now)
 }
 
@@ -114,8 +123,15 @@ priv fn next_width(result: WorkResult) -> u64 {
 priv fn commit_work(path: str, result: WorkResult)
     needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let lease = result.lease
-    if !valid_lease(lease, frontier_now()) || result.pages.len() != lease.items.len() ||
+    let now_ms = frontier_now()
+    let completed = result.pages.len()
+    if !valid_lease(lease, now_ms) || completed == 0 || completed > lease.items.len() ||
         result.delay_ms > 60000 || result.elapsed_ms > 86400000 { fail .Usage }
+    if completed < lease.items.len() {
+        let last = result.pages[completed-1]
+        if result.deferred != .Some(lease.items.len()-completed) || now_ms+result.delay_ms < lease.expires ||
+            last.status == 0 || !retry_failure(last) { fail .Usage }
+    } else if result.deferred.is_some() { fail .Usage }
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
     let db = bsqlite.Database.open_rw_trusted(path)?
@@ -133,6 +149,10 @@ priv fn commit_work(path: str, result: WorkResult)
     let added = 0i64
     for i in 0..lease.items.len() {
         let item = lease.items[i]
+        if i >= completed {
+            return_ticket(mut db,lease,item)?
+            continue
+        }
         let page = result.pages[i]
         if page.id != item.id || page.links.len() >= QUEUE_LIMIT || page.values.len() > 1000 ||
             page.url != item.url || (item.remaining == 0 && !page.links.is_empty()) ||
@@ -156,7 +176,7 @@ priv fn commit_work(path: str, result: WorkResult)
         if n != 1 { fail .Usage }
         if !page.links.is_empty() { added += frontier_insert(mut db, page.links.view_of(), item.remaining-1, 0, lease.origin)? }
     }
-    let count = lease.items.len().to_i64()
+    let count = completed.to_i64()
     let updated = db.exec_params("UPDATE frontier_counts SET pending=pending-?+?,succeeded=succeeded+?,failed=failed+? WHERE id=1 AND pending>=?",
         [.Int(count),.Int(added),.Int(count-errors),.Int(errors),.Int(count)])?
     if updated != 1 { fail .Corrupt }

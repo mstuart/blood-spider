@@ -1,0 +1,125 @@
+namespace spider
+
+priv const ARIA_FORM: str = "<section role=group id=address aria-label='Shipping address'><div><input id=postal name=zip value=02110></div><label for=postal>Postal code</label></section><output id=proof value=02110></output>"
+priv const ARIA_SCHEMA: str = r#"{"fields":[{"name":"zip","css":"input#postal","attr":"value","witness":"output#proof"}]}"#
+
+test "ARIA group drift checks the name independently of the matching control and witness" {
+    let c = parse_contract(ARIA_SCHEMA)?
+    let saved = extract(ARIA_FORM, c, [])?
+    let fp = saved[0].fields[0].fingerprint
+    assert fp.reference == "postal code" && fp.legend is .None
+    assert fp.aria_group == .Some("group: shipping address")
+    let fresh = ARIA_FORM.replace("02110", "90210")
+    for page in [
+        fresh.clone(),
+        fresh.replace("Shipping address", "  SHIPPING&nbsp;address "),
+        fresh.replace("role=group", "role=GROUP"),
+        "<div role=group aria-label='Billing address'>$fresh</div>",
+        fresh.replace("aria-label='Shipping address'>", "aria-labelledby=title><h2 id=title>Shipping <em>address</em></h2>"),
+    ] {
+        let result = extract(page,c,saved.view_of())?[0].fields[0]
+        assert result.status == "ok" && result.value == "90210"
+    }
+    for page in [
+        ARIA_FORM.replace("Shipping", "Billing"),
+        fresh.replace("Shipping", "Billing"),
+        fresh.replace("Shipping address", ""),
+        fresh.replace("Shipping address", "A".repeat(90)),
+        fresh.replace("Shipping address", "a b c d e f g"),
+        fresh.replace("role=group", "role=radiogroup"),
+        fresh.replace("role=group", ""),
+        fresh.replace("<div>", "<div role=group>"),
+        fresh.replace("<div>", "<div>".repeat(8)).replace("</div>", "</div>".repeat(8)),
+    ] {
+        let problem = extract(page,c,saved.view_of())?[0].fields[0]
+        assert problem.status == "drift" && problem.detail.contains("ARIA group")
+        assert recover(page,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "ARIA group drift resolves ordered names and rejects broken or ambiguous references" {
+    let c = parse_contract(ARIA_SCHEMA)?
+    let base = ARIA_FORM.replace("role=group", "role=radiogroup aria-labelledby='first second'")
+    let source = "$base<h2 id=first>Shipping</h2><span id=second>address</span>"
+    let saved = extract(source,c,[])?
+    assert saved[0].fields[0].fingerprint.aria_group == .Some("radiogroup: shipping address")
+    let fresh = source.replace("02110","90210")
+    for page in [
+        fresh.replace("first", "new"),
+        fresh.replace("aria-label='Shipping address'", "aria-label=Unused"),
+    ] {
+        assert extract(page,c,saved.view_of())?[0].fields[0].status == "ok"
+    }
+    for page in [
+        fresh.replace(">Shipping", ">Billing"),
+        fresh.replace("first second", "second first"),
+        fresh.replace("first second", "first first"),
+        fresh.replace("first second", "first second a b c"),
+        fresh.replace("first second", "address"),
+        fresh.replace("id=first", "id=gone"),
+        fresh.replace("id=first", "id=first hidden"),
+        fresh.replace("id=second", "id=second aria-hidden=true"),
+        fresh.replace("h2", "output"),
+        "$fresh<h2 id=first>Shipping</h2>",
+    ] {
+        assert extract(page,c,saved.view_of())?[0].fields[0].status == "drift"
+        assert recover(page,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "ARIA group drift keeps legends and individual labels separate" {
+    let c = parse_contract(ARIA_SCHEMA)?
+    let native = ARIA_FORM.replace("<div>", "<fieldset><legend>Domestic</legend>").replace("</div>", "</fieldset>")
+    let saved = extract(native,c,[])?
+    let fp = saved[0].fields[0].fingerprint
+    assert fp.legend == .Some("domestic") && fp.aria_group == .Some("group: shipping address")
+    for page in [native.replace("Domestic", "Overseas"), native.replace("Shipping", "Billing")] {
+        assert extract(page,c,saved.view_of())?[0].fields[0].status == "drift"
+    }
+    let fieldset = native.replace("role=group", "").replace("<fieldset>", "<fieldset role=group aria-label=Shipping>")
+    assert extract(fieldset,c,[])?[0].fields[0].fingerprint.aria_group is .None
+    let bare = Contract { fields: [Field { name: "amount", css: ".value", attr: "value" }] }
+    let page = "<div role=group aria-label=Shipping><div><div><div><div><input class=value value=3></div></div></div></div></div>"
+    let result = extract(page,bare,[])?[0].fields[0].fingerprint
+    assert result.aria_group == .Some("group: shipping") && !marked(result) && result.anchor.name.is_empty()
+    assert result.reference.is_empty() && result.legend is .None
+    let saved_bare = extract(page,bare,[])?
+    assert recover(page.replace("class=value","class=other"),bare,saved_bare.view_of(),75)?[0].fields[0].status != "recovered"
+}
+
+test "ARIA group drift guards renewed references and relocated controls" {
+    let c = Contract { fields: [Field { name: "zip", css: ".value", attr: "value" }] }
+    let page = "<section id=slot role=group aria-label=Shipping><input class=value aria-labelledby=old value=10><span id=old>Postal code</span></section>"
+    let saved = extract(page,c,[])?
+    let updated = page.replace("old","new").replace("10","20")
+    assert recover(updated,c,saved.view_of(),75)?[0].fields[0].status == "recovered"
+    assert recover(updated.replace("Shipping","Billing"),c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    let moved = page.replace("class=value","class=other").replace("Shipping","Billing")
+    let rows = recover(moved,c,saved.view_of(),75)?
+    assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"zip\":null")
+}
+
+test "ARIA group drift upgrades earlier snapshots and rejects altered names in memory" {
+    let saved = record(ARIA_FORM, ARIA_SCHEMA)?
+    let second = record(ARIA_FORM.replace("02110","90210"), ARIA_SCHEMA)?
+    let source = std.json.encode(saved)
+    let extra = ",\"aria_group\":\"group: shipping address\""
+    assert source.contains(extra)
+    let legacy = source.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == saved.expected
+    let v1 = legacy.replace("\"version\":2", "\"version\":1")
+    assert read_snapshot(v1)?.expected == saved.expected
+    let text = learn_memory([saved.clone(),second.clone()])?
+    let old = text.replace(extra,"")
+    let memory = read_memory(old)?
+    let changed = ARIA_FORM.replace("Shipping", "Billing")
+    assert extract_memory(changed,memory,75)?[0].fields[0].status == "drift"
+    assert extract_memory(ARIA_FORM,memory,75)?[0].fields[0].status == "ok"
+    for value in ["group: billing address", "", "x".repeat(102)] {
+        let forged = ",\"aria_group\":\"$value\""
+        assert (try read_snapshot(source.replace(extra,forged))) is .Err(InputError.Snapshot)
+        assert (try read_memory(text.replace(extra,forged))) is .Err(MemoryError.Unverified)
+    }
+    let edited = old.replace("\"value\":\"02110\"", "\"value\":\"99999\"")
+    assert (try read_memory(edited)) is .Err(MemoryError.Unverified)
+}

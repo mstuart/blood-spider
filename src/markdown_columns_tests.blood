@@ -1,0 +1,54 @@
+namespace spider
+
+priv fn md_column_links() -> str {
+    let links = ""
+    for i in 0..10 {
+        links.push("<a href='/other/$i'>Other news and updates from station $i</a>")
+    }
+    move links
+}
+
+priv fn md_column_intro() -> str {
+    let para = "<p>Scientists recorded the habits of several bird species at the northern station throughout the entire summer.</p>"
+    "<div class='col-lg-8'>$para$para</div>"
+}
+
+test "main markdown skips a trailing link column beside prose" {
+    let intro = md_column_intro()
+    let links = md_column_links()
+    for marker in ["col-lg-4", "layout_right", "left-sidebar"] {
+        let html = "<main>$intro<div class='$marker'>$links</div></main>"
+        assert main_markdown(html)? == markdown(intro)?
+        assert markdown(html)?.contains("Other news")
+    }
+}
+
+test "main markdown retains primary lists and structured side columns" {
+    let intro = md_column_intro()
+    let links = md_column_links()
+    let side = "<div class='col-md-4'>$links</div>"
+    for html in ["<main>$side$intro</main>", "<main><h1>Directory</h1>$side</main>",
+        "<main>$intro<div class='col-lg-8'>$links</div></main>",
+        "<main>$intro<div class='text-right'>$links</div></main>",
+        "<main>$intro<div class='col-md-4'>$links$intro</div></main>",
+        "<main>$intro<section class='col-md-4' role='doc-bibliography'>$links</section></main>",
+        "<main>$intro<div class='col-md-4'><figure>Key findings</figure>$links</div></main>"] {
+        assert main_markdown(html)?.contains("Other news")
+    }
+}
+
+test "main markdown trims product recommendations only after a described product" {
+    let intro = md_column_intro()
+    let links = md_column_links()
+    let related = "<section class='product_related'>$links</section>"
+    let heading = "<h1>Field guide</h1>"
+    let product = "<div itemscope itemtype='https://schema.org/Product'>"
+    let html = "<main>$product$heading$intro<div>$related</div></div></main>"
+    assert main_markdown(html)? == markdown("$heading$intro")?
+    assert markdown(html)?.contains("Other news")
+    for page in ["<main>$heading$intro$related</main>", "<main>$product$heading$related</div></main>",
+        "<main>$product$related$heading$intro</div></main>",
+        "<main>$product$heading$intro<div class='products'>$links</div></div></main>"] {
+        assert main_markdown(page)?.contains("Other news")
+    }
+}

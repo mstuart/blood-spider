@@ -10,7 +10,7 @@ for (const route of ["report", "benchmarks"]) {
     await page.goto(`/${route}.html#body-replay`);
     const known = page.locator("#known-pages");
     const latest = JSON.parse(
-      await readFile("../benchmarks/webmain/structure.json", "utf8")
+      await readFile("../benchmarks/webmain/columns.json", "utf8")
     );
     const knownRows = known.getByRole("table").locator("tbody tr");
     await expect(knownRows.locator("td:nth-of-type(2)")).toHaveText(

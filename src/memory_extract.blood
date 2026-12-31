@@ -56,7 +56,8 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
                 return problem_field(field, "conflict", "snapshot $source identity disagrees with snapshot ${evidence.source} evidence")
             }
             if changed_group(fp, now) {
-                return problem_field(field, "drift", "snapshot $source fieldset group changed or cannot be confirmed")
+                let reason = relationship_detail(fp, now)
+                return problem_field(field, "drift", "snapshot $source $reason")
             }
             if changed_label(fp, now) || changed_relationship(fp, now) {
                 return problem_field(field, "drift", "snapshot $source identity has a changed label, reference or column")

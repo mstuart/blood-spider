@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/unseen/body.*", "benchmarks/prospective/**", "scripts/batch_extract.py", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "benchmarks/positions/**", "benchmarks/markdown/**", "scripts/projected_text.py", "scripts/frontier_release.py", "scripts/filter_controls.py", "scripts/reader_file.py", "scripts/xpath_positions.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/check_client_examples.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/unseen/body.*", "benchmarks/prospective/**", "scripts/batch_extract.py", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "benchmarks/positions/**", "benchmarks/form_groups/**", "benchmarks/markdown/**", "scripts/projected_text.py", "scripts/frontier_release.py", "scripts/filter_controls.py", "scripts/reader_file.py", "scripts/xpath_positions.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/check_client_examples.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read

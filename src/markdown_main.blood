@@ -156,6 +156,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
         let controls = current.rank == 0 && tag != "html" && tag != "body" && current.prose < 3 &&
             current.heads == 0 && (md_secondary(article_marker(page,node)) ||
                 (tag == "header" && !parent.inside) ||
+                md_secondary_column(page, tag, current, parent, stack.view_of()) ||
                 (tag == "form" && current.prose == 0 && current.bytes < 300) ||
                 ((tag == "ul" || tag == "ol") && current.links > 0 && !parent.inside &&
                     current.links * 10 > current.bytes * 9 && current.bytes > 200 &&

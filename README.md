@@ -262,6 +262,13 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.30
+
+- [Check the group around an input](docs/adaptive.md#check-a-named-aria-group) before using the value. An unchanged label can belong to the wrong address.
+- [Resume partially leased work](docs/frontier.md) and honor a server's retry deadline even when it exceeds the remaining lease.
+- Skip link-heavy sidebars after the story with [`markdown --main`](docs/query.md#keep-the-main-content). See [the comparison on 388 known pages](benchmarks/webmain/COLUMNS.md).
+- [Build a Linux container](docs/docker.md) on ARM64 or x86-64.
+
 ## What changed in 0.29
 
 - Keep code language labels and link destinations when converting [HTML to Markdown](docs/query.md#convert-a-page-to-markdown). Compare [12 documentation examples](benchmarks/markdown/) and [388 known web pages](benchmarks/webmain/STRUCTURE.md).

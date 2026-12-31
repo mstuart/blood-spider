@@ -112,9 +112,9 @@ async function markdownStructure(repo) {
 }
 
 async function development(repo) {
-  const { scores, version } = await load("webmain/structure");
+  const { scores, version } = await load("webmain/columns");
   if (
-    version !== "spider 0.29.0" ||
+    version !== "spider 0.30.0" ||
     scores.later_md.pages !== 212 ||
     scores.initial_text.pages !== 176
   ) {
@@ -122,17 +122,17 @@ async function development(repo) {
   }
   const row = (label, data) =>
     `<tr><th scope="row">${label}</th><td>${data.previous.toFixed(4)}</td><td>${data.current.toFixed(4)}</td><td>${data.trafilatura.toFixed(4)}</td></tr>`;
-  return `<section id="known-pages" aria-label="Spider 0.29 on two known sets">
+  return `<section id="known-pages" aria-label="Spider 0.30 on two known sets">
 <h2>What changed on the 388 pages we reviewed?</h2>
 <p>We used both groups during development. The table shows mean word F1. A blank or failed result counts as zero. Markdown keeps the main content. Text uses the article reader. Both allow larger saved files.</p>
-<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.29</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
+<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.30</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
 ${row("176 Markdown", scores.initial_md)}
 ${row("212 Markdown", scores.later_md)}
 ${row("176 text", scores.initial_text)}
 ${row("212 text", scores.later_text)}
 </tbody></table>
 <p>On the later 212 pages, ${scores.later_md.better} Markdown results improved and ${scores.later_md.worse} scored lower. The article reader returned ${scores.later_text.empty} empty results. Keep the original comparison below separate when estimating quality on other sites.</p>
-<p><a href="${repo}/blob/main/benchmarks/webmain/STRUCTURE.md">Review every changed score and replay both groups</a></p></section>`;
+<p><a href="${repo}/blob/main/benchmarks/webmain/COLUMNS.md">Review every changed score and replay both groups</a></p></section>`;
 }
 
 async function unfamiliar(repo) {

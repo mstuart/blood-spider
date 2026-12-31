@@ -52,4 +52,4 @@ Closing the session releases the helper even if the loop exits early. The origin
 
 Without `--state`, a streaming crawl releases each completed batch of pages before it schedules the next. The queue and visited URLs last until the crawl ends. With `--state`, Spider keeps up to 32 MiB of HTML so it can replay earlier pages. The same budget applies to a buffered crawl.
 
-Spider accepts gzip and zlib-wrapped deflate. The 512 KiB robots limit and 2 MiB page limit apply separately to the encoded body and the decoded bytes. An unsupported encoding, damaged stream or failed checksum stops the transfer.
+Spider accepts gzip and both zlib-wrapped and raw deflate. For a deflate response with a valid zlib header, Spider verifies the checksum. Raw deflate has no checksum. The 512 KiB robots limit and 2 MiB page limit apply separately to the encoded body and the decoded bytes. An unsupported encoding, damaged stream or failed checksum stops the transfer.

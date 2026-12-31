@@ -25,14 +25,19 @@ priv struct Region {
     rank: u64 = 0
 }
 
+priv struct PublicationMeta {
+    title: str = ""
+    author: str = ""
+    date: str = ""
+    overflow: bool = false
+}
+
 priv struct Reading {
     story: Article = Article {}
     title: str = ""
     heading: str = ""
-    citation_title: str = ""
-    citation_author: str = ""
-    citation_date: str = ""
-    citation_overflow: bool = false
+    citation: PublicationMeta = PublicationMeta {}
+    dublin: PublicationMeta = PublicationMeta {}
     lines: Vec<Passage> = []
     best: Region = Region {}
     external: Region = Region {}
@@ -65,6 +70,25 @@ priv fn reading_attr(page: bsoup.Soup, node: bsoup.Node, key: str) -> str {
     clean_spaces(value.to_owned())
 }
 
+// Keep repeated names within one vocabulary so alternative metadata
+// sources cannot duplicate a byline. Drop the whole byline on overflow.
+priv fn publication_author(page: bsoup.Soup, node: bsoup.Node, value: str, mut meta: PublicationMeta) {
+    if meta.overflow { return }
+    if value.is_empty() {
+        if page.attr(node, "content") is .Some(raw) && raw.len() > 2048 { meta.overflow = true }
+        return
+    }
+    if !meta.author.is_empty() { meta.author.push("; ") }
+    if meta.author.len() + value.len() > 2048 { meta.overflow = true; return }
+    meta.author.push(value)
+}
+
+priv fn publication_fallback(meta: PublicationMeta, mut story: Article) {
+    if story.title.is_empty() { story.title = meta.title.clone() }
+    if story.author.is_empty() && !meta.overflow { story.author = meta.author.clone() }
+    if story.published.is_empty() { story.published = meta.date.clone() }
+}
+
 priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state: Reading) {
     let tag = page.name(node)
     if tag == "meta" {
@@ -72,17 +96,17 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
         if name.is_empty() { name = reading_attr(page, node, "name") }
         let key = std.text.ascii_lower_str(name)
         let value = reading_attr(page, node, "content")
-        // A journal can repeat citation_author once per contributor. Avoid
-        // reporting a partial byline if the combined value exceeds the cap.
         if in_head && key == "citation_author" {
-            if state.citation_overflow { return }
-            if value.is_empty() {
-                if page.attr(node, "content") is .Some(raw) && raw.len() > 2048 { state.citation_overflow = true }
-                return
+            publication_author(page, node, value, mut state.citation)
+            return
+        }
+        if in_head && (key.starts_with("dc.") || key.starts_with("dcterms.")) {
+            let field = if key.starts_with("dc.") { key[3..key.len()] } else { key[8..key.len()] }
+            if field == "creator" { publication_author(page, node, value, mut state.dublin) }
+            else if field == "title" && state.dublin.title.is_empty() { state.dublin.title = move value }
+            else if (field == "issued" || field == "date.issued") && state.dublin.date.is_empty() {
+                state.dublin.date = move value
             }
-            if !state.citation_author.is_empty() { state.citation_author.push("; ") }
-            if state.citation_author.len() + value.len() > 2048 { state.citation_overflow = true; return }
-            state.citation_author.push(value)
             return
         }
         if value.is_empty() { return }
@@ -91,9 +115,9 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
         else if (key == "author" || key == "byl") && state.story.author.is_empty() { state.story.author = move value }
         else if key == "article:published_time" || key == "datepublished" { state.story.published = move value }
         else if key == "og:url" && state.story.canonical.is_empty() { state.story.canonical = move value }
-        else if in_head && key == "citation_title" && state.citation_title.is_empty() { state.citation_title = move value }
-        else if in_head && (key == "citation_publication_date" || key == "citation_date") && state.citation_date.is_empty() {
-            state.citation_date = move value
+        else if in_head && key == "citation_title" && state.citation.title.is_empty() { state.citation.title = move value }
+        else if in_head && (key == "citation_publication_date" || key == "citation_date") && state.citation.date.is_empty() {
+            state.citation.date = move value
         }
     } else if tag == "link" && reading_attr(page, node, "rel").eq_ignore_ascii_case("canonical") {
         state.story.canonical = reading_attr(page, node, "href")
@@ -392,9 +416,8 @@ priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { 
     let lead_title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
     if metadata {
         article_jsonld(doc, mut state.story)
-        if state.story.title.is_empty() { state.story.title = move state.citation_title }
-        if state.story.author.is_empty() && !state.citation_overflow { state.story.author = move state.citation_author }
-        if state.story.published.is_empty() { state.story.published = move state.citation_date }
+        publication_fallback(state.citation, mut state.story)
+        publication_fallback(state.dublin, mut state.story)
     }
     if state.story.title.is_empty() { state.story.title = state.title.clone() }
     let span = state.best

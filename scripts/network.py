@@ -94,7 +94,10 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 return
             if path == "/robots.txt" and site.coding == "oversized":
                 data = b" " * (512 * 1024 + 1)
-            if path == "/deflate":
+            if site.coding == "raw":
+                headers["Content-Encoding"] = "deflate"
+                data = zlib.compress(data)[2:-4]
+            elif path == "/deflate":
                 headers["Content-Encoding"] = "deflate"
                 data = zlib.compress(data)
             else:
@@ -180,6 +183,10 @@ def main():
             assert call("fetch", "/gzip", *options) == "<title>/gzip</title>"
             assert call("fetch", "/deflate", *options) == "<title>/deflate</title>"
             call("fetch", "/broken", *options, error="Content")
+            call("fetch", "/blocked", *options, error="Robots")
+            call("fetch", "/huge", *options, error="Limit")
+            site.coding = "raw"
+            assert call("fetch", "/raw", *options) == "<title>/raw</title>"
             call("fetch", "/blocked", *options, error="Robots")
             call("fetch", "/huge", *options, error="Limit")
             site.coding = "oversized"

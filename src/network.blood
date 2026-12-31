@@ -37,7 +37,15 @@ priv fn decoded_body(move payload: Vec<u8>, encoding: str, max: u64) -> Vec<u8> 
         }
     }
     if encoding.eq_ignore_ascii_case("deflate") {
-        return try { std.compress.deflate.inflate_zlib(payload.view_of(), std.compress.deflate.Options { max_out: max })? } catch {
+        // Some servers send raw DEFLATE. Select the decoder from the
+        // RFC 1950 header before inflating. Never retry a checksum failure.
+        let wrapped = payload.len() >= 2 && (payload[0] & 15) == 8 && payload[0] < 128 &&
+            (payload[0].to_u64() * 256 + payload[1].to_u64()) % 31 == 0
+        let options = std.compress.deflate.Options { max_out: max }
+        return try {
+            if wrapped { std.compress.deflate.inflate_zlib(payload.view_of(), options)? }
+            else { std.compress.deflate.inflate(payload.view_of(), options)? }
+        } catch {
             std.compress.deflate.Error.OutputTooLarge => fail CrawlError.Limit,
             _ => fail CrawlError.Content,
         }

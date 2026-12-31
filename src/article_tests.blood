@@ -235,3 +235,22 @@ test "article recognizes specialized types once per object and rejects ambiguous
     assert story.title == "River monitoring" && story.author == "Elena March" && story.published == "2021-08-02"
     assert article("$specialized$other")?.author.is_empty()
 }
+
+test "Dublin Core creators and issue dates fill archive metadata without changing the body" {
+    let page = r#"<head><title>Archives</title><meta name="dc.title" content="River maps and charts">
+      <meta name="DC.Creator" content="Ana  Hill"><meta name="DC.Creator" content="Jo Ray">
+      <meta name="DCTERMS.modified" content="2024"><meta name="DCTERMS.issued" content="2020-02-04"></head>
+      <article><p>River maps and charts</p><p>Staff recorded every bend in the river.</p></article>"#
+    let story = article(page)?
+    assert story.title == "River maps and charts" && story.author == "Ana Hill; Jo Ray"
+    assert story.published == "2020-02-04" && story.text.starts_with("River maps and charts")
+}
+
+test "archive tags keep revision dates separate and respect higher priority authors" {
+    let tags = r#"<meta name="dcterms.creator" content="Archive Staff">
+      <meta name="DC.date" content="2006"><meta name="dcterms.modified" content="2016">
+      <meta name="citation_author" content="Alice Finch">"#
+    let story = article("<head>$tags</head>")?
+    assert story.author == "Alice Finch" && story.published.is_empty()
+    assert article("<head>$tags<meta name='DC.Date.Issued' content='2007'></head>")?.published == "2007"
+}

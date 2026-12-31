@@ -1,6 +1,7 @@
 """Check the offline batch protocol and single-page equivalence."""
 import json
 from pathlib import Path
+from selectors import DefaultSelector, EVENT_READ
 import subprocess
 import sys
 import tempfile
@@ -65,7 +66,6 @@ wire = b' ' * (4194304 - 3) + b'"x"'
 assert run("markdown", wire + b"\r\n") == [{"ok": True, "markdown": "x\n"}]
 assert run("markdown", wire + b" \n", 2) == []
 assert run("unknown", b"", 2) == []
-print("Batch checks passed for offline conversions, per-record recovery and framing limits")
 
 def links(base, data, status=0):
     proc = subprocess.run([BINARY, "batch", "links", base], input=data, capture_output=True, timeout=10)
@@ -94,3 +94,22 @@ for mode, selector in (("css", "a::attr(href)"), ("xpath", "//a/@href")):
         {"ok": False, "error": "limit"}, {"ok": True, "values": ["b"]}]
     bad = subprocess.run([BINARY, "batch", mode, "["], input=data, capture_output=True, timeout=10)
     assert bad.returncode == 2 and not bad.stdout
+
+# Each completed frame must be readable even when stdin remains open.
+
+with subprocess.Popen([BINARY, "batch", "markdown"], stdin=subprocess.PIPE,
+                      stdout=subprocess.PIPE, bufsize=0) as proc, DefaultSelector() as selector:
+    try:
+        selector.register(proc.stdout, EVENT_READ)
+        proc.stdin.write(frame("abc") + b'"def')
+        assert selector.select(timeout=5), "reply stalled on partial frame"
+        assert json.loads(proc.stdout.readline()) == {"ok": True, "markdown": "abc\n"}
+        proc.stdin.write(b'"\n')
+        assert selector.select(timeout=5), "reply stalled on open stdin"
+        assert json.loads(proc.stdout.readline()) == {"ok": True, "markdown": "def\n"}
+        proc.stdin.close()
+        assert proc.wait(timeout=5) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+print("Batch checks passed for conversions, selectors, links, recovery and framing")

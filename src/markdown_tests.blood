@@ -37,3 +37,19 @@ test "Markdown keeps punctuation in link titles inside their original cells" {
     let html = "<table><tr><th><a href='/a' title='R&amp;D | annual'>Report</a></th><th>Total</th></tr></table>"
     assert markdown(html)? == "| [Report](/a \"R&amp;D \\| annual\") | Total |\n| --- | --- |\n"
 }
+
+test "Markdown keeps literal ordered markers in paragraphs and after breaks" {
+    assert markdown("<p>2025. Field notes</p>")? == "2025\\. Field notes\n"
+    assert markdown("<p>2) North entrance</p>")? == "2\\) North entrance\n"
+    assert markdown("<p>Address<br>1. Market Street</p>")? == "Address  \n1\\. Market Street\n"
+    assert markdown("<p><span>12</span>. Platform</p>")? == "12\\. Platform\n"
+    assert markdown("<p>12<span>) Platform</span></p>")? == "12\\) Platform\n"
+    assert markdown("<p>1.<em> Revised</em></p>")? == "1\\. *Revised*\n"
+}
+
+test "Markdown protects only one to nine digit markers and keeps list structure" {
+    assert markdown("<p>12.99 USD</p><p>1234567890. SKU</p>")? == "12.99 USD\n\n1234567890. SKU\n"
+    assert markdown("<p>123456789. SKU</p>")? == "123456789\\. SKU\n"
+    assert markdown("<html><body><ol><li>1. First</li><li>West</li></ol></body></html>")? == "1. 1\\. First\n2. West\n"
+    assert markdown("<pre>1. First</pre>")? == "```\n1. First\n```\n"
+}

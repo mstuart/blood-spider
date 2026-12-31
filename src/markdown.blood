@@ -11,6 +11,27 @@ priv fn md_literal(text: str) -> str {
     move s
 }
 
+// An ordered list marker can span inline fragments. CommonMark accepts
+// one to nine digits followed by a period or closing parenthesis.
+priv fn md_append_inline(mut out: str, item: str) {
+    let n = 0u64
+    while n < item.len() && n < 9 && std.text.is_ascii_digit(item.byte(n)) { n += 1 }
+    if n < item.len() && (item.byte(n) == '.' || item.byte(n) == ')') &&
+        (n+1 == item.len() || item.byte(n+1) == ' ') {
+        let start = out.len()
+        while start > 0 && n + (out.len()-start) < 9 && std.text.is_ascii_digit(out.byte(start-1)) {
+            start -= 1
+        }
+        if (n > 0 || start < out.len()) && (start == 0 || out.byte(start-1) == '\n') {
+            out.push(item[0..n])
+            out.push("\\")
+            out.push(item[n..item.len()])
+            return
+        }
+    }
+    out.push(item)
+}
+
 // Keep ordinary relative paths, queries and fragments. Only HTTP(S) and
 // mailto are accepted as explicit schemes. Never pass through raw HTML.
 priv fn md_link(raw: str) -> str {
@@ -218,7 +239,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
             }
             if value.is_empty() { continue }
             out.push(gap)
-            out.push(md_literal(value))
+            md_append_inline(mut out, md_literal(value))
             gap = if std.text.is_ascii_space(raw.byte(raw.len()-1)) || raw.ends_with(" ") { " " } else { "" }
             continue
         }
@@ -296,7 +317,8 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         }
         if mode is .Cell && !gap.is_empty() { gap = " " }
         out.push(gap)
-        out.push(item)
+        if block || tag == "li" || tag == "body" || tag == "html" { out.push(item) }
+        else { md_append_inline(mut out, item) }
         if out.len() > 4194304 { fail .Limit }
         gap = if trailing || (mode is .Cell && block) { " " }
             else if block { "\n\n" } else if cell { " \\| " } else { "" }

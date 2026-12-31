@@ -81,6 +81,19 @@ test "compressed replies enforce both limits and validate checksums" {
     assert (try decoded_body(plain.to_vec(), "", 1)) is .Err(.Limit)
 }
 
+test "deflate accepts bounded raw streams without retrying a damaged zlib stream" {
+    let plain: [u8] = "one two three one two three one two three one two three one two three"
+    let raw = std.compress.deflate.deflate(plain)
+    assert decoded_body(raw.clone(), "deflate", plain.len())? == plain.to_vec()
+    assert (try decoded_body(raw.clone(), "deflate", plain.len() - 1)) is .Err(.Limit)
+    let _ = raw.pop()?
+    assert (try decoded_body(raw, "deflate", PAGE_BYTES)) is .Err(.Content)
+    let wrapped = std.compress.deflate.deflate_zlib(plain)
+    let at = wrapped.len() - 1
+    wrapped[at] = wrapped[at] ^ 1
+    assert (try decoded_body(wrapped, "deflate", PAGE_BYTES)) is .Err(.Content)
+}
+
 test "a HEAD reply can advertise a compressed body without sending one" {
     let metadata: [u8] = "200\n0\n{\"content-encoding\":[\"gzip\"]}"
     let output = std.sys.BytesOutput { status: .Code { code: 0 }, stdout: [], stderr: metadata.to_vec() }

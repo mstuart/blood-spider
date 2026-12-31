@@ -71,6 +71,13 @@ with tempfile.TemporaryDirectory() as tmp:
           {"name":"Sam Bell"},{"@type":"Person","givenName":"Jo","familyName":"Li"}
         ]}</script><article><p>Researchers recorded the tides every day.</p></article>""")
     assert json.loads(run("article", file))["author"] == "Sam Bell; Jo Li"
+    file.write_text("""<html><head><title>Research archive</title>
+        <meta name="DC.title" content="Tide tables"><meta name="DCTERMS.creator" content="Ali Hart">
+        <meta name="DC.Date.Issued" content="2008"><meta name="DCTERMS.modified" content="2019">
+        </head><body><article><p>The tides were recorded at the main pier.</p></article></body></html>""")
+    assert json.loads(run("article", file)) == dict(
+        title="Tide tables", author="Ali Hart", published="2008",
+        canonical="", text="The tides were recorded at the main pier.", blocks=1)
     file.write_text("<nav>Menu</nav>")
     assert run("article", file, "--text", status=1) == ""
     run("article", file, "--output", file, status=2)

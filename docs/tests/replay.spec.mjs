@@ -8,6 +8,24 @@ for (const route of ["report", "benchmarks"]) {
     page,
   }) => {
     await page.goto(`/${route}.html#body-replay`);
+    const unfamiliar = page.locator("#unfamiliar");
+    await expect(unfamiliar).toContainText("0.8260");
+    await expect(unfamiliar).toContainText("0.8699");
+    await expect(unfamiliar).toContainText("-0.0116");
+    const refill = page.locator("#refills");
+    const wider = JSON.parse(
+      await readFile("../benchmarks/window_tail/wider.json", "utf8")
+    );
+    const rolling = JSON.parse(
+      await readFile("../benchmarks/window_tail/rolling.json", "utf8")
+    );
+    await expect(refill).toContainText(
+      wider.runs["https/sparse"].summary.window64.service_span_ms.toFixed(2)
+    );
+    await expect(refill).toContainText(
+      rolling.runs["http/sparse"].summary.rolling.service_span_ms.toFixed(2)
+    );
+    await expect(refill.getByRole("row")).toHaveCount(7);
     const deep = page.locator("#deep-pages");
     await expect(deep).toContainText("0.8457");
     await expect(deep).toContainText("0.8513");
@@ -22,7 +40,7 @@ for (const route of ["report", "benchmarks"]) {
     await expect(later).toContainText("0.8617");
     await expect(later).toContainText("0.8257");
     await expect(later).toContainText("0.8313");
-    await expect(later).toContainText("212 pages remain reserved");
+    await expect(later).toContainText("set aside 212 pages");
     const fields = page.locator("#attribute-coverage");
     await expect(fields).toContainText("3,195");
     await expect(fields).toContainText("428");
@@ -57,6 +75,8 @@ for (const route of ["report", "benchmarks"]) {
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
       [
+        unfamiliar,
+        refill,
         deep,
         sparse,
         mixed,
@@ -71,6 +91,6 @@ for (const route of ["report", "benchmarks"]) {
         node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       )
     );
-    expect(fit).toEqual(new Array(10).fill(true));
+    expect(fit).toEqual(new Array(12).fill(true));
   });
 }

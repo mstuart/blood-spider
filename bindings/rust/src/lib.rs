@@ -428,6 +428,7 @@ impl Spider {
         pages: &[&str],
         mode: &str,
         arg: Option<&str>,
+        flag: Option<&str>,
         key: &str,
     ) -> io::Result<Vec<Page<T>>> {
         let mut command = Command::new(&self.binary);
@@ -439,8 +440,15 @@ impl Spider {
                     "expected a nonempty selector or URL without NUL",
                 ));
             }
+            if flag.is_some() && value.starts_with("--") {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    "a repair selector cannot start with --",
+                ));
+            }
             command.arg(value);
         }
+        command.args(flag);
         self.run(pages, mode, command, |line| {
             let page = decode(line, key)?;
             let ok = matches!(page, Page::Ok(_));
@@ -509,7 +517,7 @@ impl Spider {
     }
 
     pub fn css_many(&self, pages: &[&str], selector: &str) -> io::Result<Vec<Page<Vec<String>>>> {
-        self.batch(pages, "css", Some(selector), "values")
+        self.batch(pages, "css", Some(selector), None, "values")
     }
 
     pub fn xpath_many(
@@ -517,27 +525,68 @@ impl Spider {
         pages: &[&str],
         expression: &str,
     ) -> io::Result<Vec<Page<Vec<String>>>> {
-        self.batch(pages, "xpath", Some(expression), "values")
+        self.batch(pages, "xpath", Some(expression), None, "values")
+    }
+
+    /// Apply the repair parser to every page before CSS selection.
+    pub fn css_repaired_many(
+        &self,
+        pages: &[&str],
+        selector: &str,
+    ) -> io::Result<Vec<Page<Vec<String>>>> {
+        self.batch(
+            pages,
+            "css",
+            Some(selector),
+            Some("--repair-html"),
+            "values",
+        )
+    }
+
+    /// Apply the repair parser to every page before XPath selection.
+    pub fn xpath_repaired_many(
+        &self,
+        pages: &[&str],
+        expression: &str,
+    ) -> io::Result<Vec<Page<Vec<String>>>> {
+        self.batch(
+            pages,
+            "xpath",
+            Some(expression),
+            Some("--repair-html"),
+            "values",
+        )
     }
 
     pub fn links_many(&self, pages: &[&str], base_url: &str) -> io::Result<Vec<Page<Vec<String>>>> {
-        self.batch(pages, "links", Some(base_url), "links")
+        self.batch(pages, "links", Some(base_url), None, "links")
     }
 
     pub fn article_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Article>>> {
-        self.batch(pages, "article", None, "article")
+        self.batch(pages, "article", None, None, "article")
     }
 
     pub fn collection_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
-        self.batch(pages, "collection", None, "collection")
+        self.batch(pages, "collection", None, None, "collection")
     }
 
     pub fn collection_filtered_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
-        self.batch(pages, "collection", Some("--filter-controls"), "collection")
+        self.batch(
+            pages,
+            "collection",
+            None,
+            Some("--filter-controls"),
+            "collection",
+        )
     }
 
     pub fn markdown_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
-        self.batch(pages, "markdown", None, "markdown")
+        self.batch(pages, "markdown", None, None, "markdown")
+    }
+
+    /// Keep the position of every page, including pages with no main content.
+    pub fn markdown_main_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
+        self.batch(pages, "markdown", None, Some("--main"), "markdown")
     }
 
     pub fn css(&self, html: &str, selector: &str) -> io::Result<Vec<String>> {
@@ -546,6 +595,29 @@ impl Spider {
 
     pub fn xpath(&self, html: &str, expression: &str) -> io::Result<Vec<String>> {
         self.xpath_many(&[html], expression)?.remove(0).into_value()
+    }
+
+    /// Select with the repair parser. It keeps the first duplicate attribute.
+    ///
+    /// ```
+    /// use blood_spider::Spider;
+    /// let spider = Spider::default();
+    /// let html = "<li data-id=A data-id=B>Oak";
+    /// assert_eq!(spider.css_repaired(html, "li::attr(data-id)")?, ["A"]);
+    /// assert_eq!(spider.xpath_repaired(html, "//li/@data-id")?, ["A"]);
+    /// # Ok::<(), std::io::Error>(())
+    /// ```
+    pub fn css_repaired(&self, html: &str, selector: &str) -> io::Result<Vec<String>> {
+        self.css_repaired_many(&[html], selector)?
+            .remove(0)
+            .into_value()
+    }
+
+    /// Select with XPath after repairing the HTML.
+    pub fn xpath_repaired(&self, html: &str, expression: &str) -> io::Result<Vec<String>> {
+        self.xpath_repaired_many(&[html], expression)?
+            .remove(0)
+            .into_value()
     }
 
     pub fn links(&self, html: &str, base_url: &str) -> io::Result<Vec<String>> {
@@ -564,6 +636,17 @@ impl Spider {
         self.collection_filtered_many(&[html])?
             .remove(0)
             .into_value()
+    }
+
+    /// Return Markdown without likely navigation and other surrounding content.
+    ///
+    /// ```
+    /// use blood_spider::Spider;
+    /// assert_eq!(Spider::default().markdown_main("<nav>Home</nav>")?, "");
+    /// # Ok::<(), std::io::Error>(())
+    /// ```
+    pub fn markdown_main(&self, html: &str) -> io::Result<String> {
+        self.markdown_main_many(&[html])?.remove(0).into_value()
     }
 
     pub fn markdown(&self, html: &str) -> io::Result<String> {

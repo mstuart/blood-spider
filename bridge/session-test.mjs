@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.26.0" };
+const identity = { name: "session-test", version: "0.27.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -49,7 +49,7 @@ try {
   }
   assert.equal(schema.properties.fields.maxProperties, 16);
   assert.equal(schema.properties.keyAttr.type, "string");
-  assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_session"]);
+  assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_read", "spider_session"]);
   const open = { op: "open", url: origin + "/session" };
   await tool(stdio, { ...open, url: other + "/trap" }, true);
   await tool(stdio, { ...open, loadPath: "sensitive" }, true);

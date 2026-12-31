@@ -35,6 +35,66 @@ fn selectors() -> Result<()> {
 }
 
 #[test]
+fn repaired_selectors() -> Result<()> {
+    let spider = Spider::default();
+    let html = "<li data-id=A data-id=B>Oak";
+    let large = "<li data-id=x>Hi</li>".repeat(1001);
+    let css = "li::attr(data-id)";
+    let xpath = "//li/@data-id";
+    assert_eq!(spider.css(html, css)?, ["B"]);
+    assert_eq!(spider.xpath(html, xpath)?, ["B"]);
+    assert_eq!(spider.css_repaired(html, css)?, ["A"]);
+    assert_eq!(spider.xpath_repaired(html, xpath)?, ["A"]);
+    let pages = ["", &large, html];
+    let expected = vec![
+        Page::Ok(vec![]),
+        Page::Error("limit".into()),
+        Page::Ok(vec!["A".into()]),
+    ];
+    assert_eq!(spider.css_repaired_many(&pages, css)?, expected);
+    assert_eq!(spider.xpath_repaired_many(&pages, xpath)?, expected);
+    assert_eq!(
+        spider.css_repaired(&large, css).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    for bad in [" ", "a\0", "--repair-html"] {
+        assert_eq!(
+            spider.css_repaired_many(&[], bad).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(
+            spider.xpath_repaired(html, bad).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn main_markdown() -> Result<()> {
+    let spider = Spider::default();
+    let nav = "<nav>Home</nav>";
+    let html = "<nav>Home</nav><main><h1>News</h1></main>";
+    let deep = "<div>".repeat(1025);
+    assert_eq!(spider.markdown(html)?, "Home\n\n# News\n");
+    assert_eq!(spider.markdown_main(html)?, "# News\n");
+    assert_eq!(spider.markdown_main(nav)?, "");
+    assert_eq!(
+        spider.markdown_main_many(&[nav, &deep, html])?,
+        vec![
+            Page::Empty(String::new()),
+            Page::Error("limit".into()),
+            Page::Ok("# News\n".into())
+        ]
+    );
+    assert_eq!(
+        spider.markdown_main(&deep).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    Ok(())
+}
+
+#[test]
 fn collections() -> Result<()> {
     use blood_spider::{Collection, CollectionRegion};
     let spider = Spider::default();

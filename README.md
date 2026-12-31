@@ -262,6 +262,16 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.27
+
+- Keep four connections busy when one page is slow. Try [rolling requests for HTTP](docs/rolling.md) or [a larger request window for HTTPS](docs/https.md#refill-a-larger-https-window). The worker still checks for backoff instructions before starting more requests.
+- [Read the main content or repair HTML](docs/integrations.md#keep-just-the-main-content-or-repair-saved-html) in Python, JavaScript or Rust. You can pass a single saved page or a batch of pages.
+- Use [`spider_read`](docs/pages/guide.md#connect-an-mcp-client) to turn HTML into Markdown or read an article or directory through MCP. The tool only processes the HTML in the call.
+- [Wait for content inside a frame](docs/browser.md#authorize-assets-and-frames) even if the page replaces the entire iframe while loading.
+- [Read XLSX workbooks](docs/documents.md) that contain blank cells saved by openpyxl, without losing the other values in the worksheet.
+
+[Compare throughput and memory](benchmarks/refill_memory/RESULTS.md) on small and large responses. [Check extraction accuracy on 212 pages from 147 sites](benchmarks/webmain/PROSPECTIVE_RESULTS.md).
+
 ## What changed in 0.26
 
 - Check for a [change of fare or billing group](docs/adaptive.md#check-a-form-field-against-its-label) when an input sits inside its label or a fieldset. Existing snapshots work.

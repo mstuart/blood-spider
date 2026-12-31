@@ -25,7 +25,7 @@ A client that launches MCP servers over stdio can use the following configuratio
 
 ## Tools
 
-The existing `spider_extract` and `spider_compare` tools still take supplied HTML. Two additional tools accept absolute URLs.
+The offline tools `spider_read`, `spider_extract` and `spider_compare` still take supplied HTML. They do not consume the network budget. Two additional tools accept absolute URLs.
 
 | Tool                 | Arguments                                              | Result                                                        |
 | -------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |

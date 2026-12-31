@@ -1,0 +1,31 @@
+namespace spider
+
+test "offline MCP reader takes markup and matches the batch output" {
+    let page = "<nav>Menu</nav><main><h1>Fare</h1><p>Adult ticket</p></main>"
+    let raw = std.json.encode(page)
+    for mode in ["markdown", "article", "collection", "main_markdown"] {
+        let args = "{\"mode\":\"$mode\",\"html\":$raw}"
+        let body = tool_result("spider_read",args)?
+        let filtered = mode == "main_markdown"
+        let reply = if filtered { batch_record("markdown",raw,"",.None,.None,true) }
+                    else { batch_record(mode,raw) }
+        assert body == reply.line.trim()
+        if filtered { assert !body.contains("Menu") && body.contains("# Fare") }
+        if mode == "markdown" { assert body.contains("Menu") }
+    }
+}
+
+test "offline MCP reader validates input and cannot accept file or network capabilities" {
+    for args in [
+        r#"{"mode":"url","html":"hi"}"#, r#"{"mode":"markdown","file":"a.html"}"#,
+        r#"{"mode":"article","html":"a","url":"https://example.org"}"#,
+        r#"{"mode":true,"html":"x"}"#, r#"{"html":"x"}"#, r#"{"mode":"article","html":""}"#,
+        r#"{"mode":"article","html":"x","html":"y"}"#,
+    ] {
+        let invalid: Option<str> = try tool_result("spider_read",args)
+        assert invalid is .None
+    }
+    let huge = "x".repeat(2097153)
+    let large: Option<str> = try tool_result("spider_read","{\"mode\":\"article\",\"html\":\"$huge\"}")
+    assert large is .None
+}

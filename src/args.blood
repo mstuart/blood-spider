@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.26.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.27.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -40,7 +40,7 @@ priv const HELP: str = r#"spider 0.26.0 — extract web data and detect selector
   spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
                         | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100]
                         | --memory MEMORY [--recover-at 75..100])
-  spider crawl URL [--depth N] [--limit N] [--jobs N] [--window N] [--state FILE | --journal DIR] [--resume]
+  spider crawl URL [--depth N] [--limit N] [--jobs N] [--window N [--rolling]] [--state FILE | --journal DIR] [--resume]
                    [--keep-going] [--stats FILE]
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
@@ -95,6 +95,7 @@ priv struct Options {
     coverage: u64 = 0
     stats: str = ""
     stream: bool = false
+    rolling: bool = false
     net: CrawlOptions = CrawlOptions {}
 }
 
@@ -179,6 +180,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if (cmd == "crawl" || offline) && key == "--collections" { cfg.collections = true; continue }
         if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
+        if cmd == "crawl" && key == "--rolling" { cfg.rolling = true; continue }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
         if cmd == "crawl" && key == "--paginate" { cfg.net.paginate = true; continue }
         if cmd == "crawl" && key == "--auto-throttle" { cfg.net.auto_throttle = true; continue }
@@ -243,6 +245,10 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             else { fail .Option }
         } else { fail .Option }
     }
+    if cfg.rolling && (!cfg.stream || cfg.net.window == 0 || cfg.net.window > 16 ||
+        !cfg.net.https_pool.is_empty() || !cfg.net.renderer.is_empty() || cfg.net.keep_going ||
+        cfg.articles || cfg.collections || cfg.discovery || !cfg.baseline.is_empty() || !cfg.memory.is_empty() ||
+        !std.text.ascii_lower_str(cfg.input).starts_with("http://")) { fail .Option }
     if cfg.filter_controls && cmd != "collection" && !cfg.collections { fail .Option }
     if (cfg.large_file || cfg.repair_html) && !cfg.net.renderer.is_empty() { fail .Option }
     if cfg.repair_html && cmd == "extract" && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
@@ -259,8 +265,12 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if !cfg.output.is_empty() || (seen.contains("--format") && cfg.format != .Jsonl) { fail .Format }
         cfg.format = .Jsonl
     }
-    if cfg.net.window > 0 && (!options_valid(cfg.net) ||
-        (cfg.input.starts_with("https://") && cfg.net.https_pool.is_empty())) { fail .Value }
+    if cfg.net.window > 0 {
+        let parts = std.text.split_once(cfg.input, "://") ?? fail Usage.Value
+        let secure = parts.before.eq_ignore_ascii_case("https")
+        if !options_valid(cfg.net) || (cfg.net.window > 16 && !secure) ||
+            (secure && cfg.net.https_pool.is_empty()) { fail .Value }
+    }
     if !valid_filters(cfg.net.filters) { fail .Value }
     if !cfg.net.filters.follow_attr.is_empty() && cfg.net.follow.is_empty() { fail .Option }
     if cfg.net.paginate && !cfg.net.follow.is_empty() { fail .Option }

@@ -54,6 +54,18 @@ function extractArgs(options) {
 
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
+function booleanOption(options, name) {
+  if (options === undefined) return false;
+  if (!object(options) || Object.keys(options).some((key) => key !== name)) {
+    throw new TypeError(`Expected options with ${name}`);
+  }
+  const value = Object.hasOwn(options, name) ? options[name] : undefined;
+  if (value !== undefined && typeof value !== "boolean") {
+    throw new TypeError(`${name} must be a boolean`);
+  }
+  return value === true;
+}
+
 function checkRows(rows, ok, recovery) {
   if (!Array.isArray(rows) || !rows.length) throw new Error("Expected rows");
   const keys = new Set();
@@ -200,25 +212,25 @@ export class Spider {
     this.timeoutMs = timeoutMs;
   }
 
-  async #batch(mode, pages, arg) {
+  async #batch(mode, pages, arg, options) {
     const args = ["batch", mode];
     const rule = mode === "extract" ? extractArgs(arg) : undefined;
     if (rule) args.push(...rule.args);
-    if (mode === "collection" && arg !== undefined) {
-      if (!object(arg) || Object.keys(arg).some((key) => key !== "filterControls")) {
-        throw new TypeError("Expected collection options with filterControls");
-      }
-      const filter = Object.hasOwn(arg, "filterControls") ? arg.filterControls : undefined;
-      if (filter !== undefined && typeof filter !== "boolean") {
-        throw new TypeError("filterControls must be a boolean");
-      }
-      if (filter) args.push("--filter-controls");
+    if (mode === "collection" && booleanOption(options, "filterControls")) {
+      args.push("--filter-controls");
+    }
+    if (mode === "markdown" && booleanOption(options, "main")) {
+      args.push("--main");
     }
     if (["css", "xpath", "links"].includes(mode)) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
         throw new TypeError("Expected a nonempty selector or URL without NUL");
       }
       args.push(arg);
+      if (mode !== "links" && booleanOption(options, "repairHtml")) {
+        if (arg.startsWith("--")) throw new TypeError("A repair selector cannot start with --");
+        args.push("--repair-html");
+      }
     }
     const frames = encode(pages);
     const { output, failed } = await new Promise((resolve, reject) => {
@@ -279,11 +291,11 @@ export class Spider {
   extract(html, options) {
     return this.extractMany([html], options).then(unwrap);
   }
-  cssMany(pages, selector) {
-    return this.#batch("css", pages, selector);
+  cssMany(pages, selector, options) {
+    return this.#batch("css", pages, selector, options);
   }
-  xpathMany(pages, expression) {
-    return this.#batch("xpath", pages, expression);
+  xpathMany(pages, expression, options) {
+    return this.#batch("xpath", pages, expression, options);
   }
   linksMany(pages, baseUrl) {
     return this.#batch("links", pages, baseUrl);
@@ -292,17 +304,17 @@ export class Spider {
     return this.#batch("article", pages);
   }
   collectionMany(pages, options) {
-    return this.#batch("collection", pages, options);
+    return this.#batch("collection", pages, undefined, options);
   }
-  markdownMany(pages) {
-    return this.#batch("markdown", pages);
+  markdownMany(pages, options) {
+    return this.#batch("markdown", pages, undefined, options);
   }
 
-  css(html, selector) {
-    return this.cssMany([html], selector).then(unwrap);
+  css(html, selector, options) {
+    return this.cssMany([html], selector, options).then(unwrap);
   }
-  xpath(html, expression) {
-    return this.xpathMany([html], expression).then(unwrap);
+  xpath(html, expression, options) {
+    return this.xpathMany([html], expression, options).then(unwrap);
   }
   links(html, baseUrl) {
     return this.linksMany([html], baseUrl).then(unwrap);
@@ -313,8 +325,8 @@ export class Spider {
   collection(html, options) {
     return this.collectionMany([html], options).then(unwrap);
   }
-  markdown(html) {
-    return this.markdownMany([html]).then(unwrap);
+  markdown(html, options) {
+    return this.markdownMany([html], options).then(unwrap);
   }
 }
 

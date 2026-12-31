@@ -66,6 +66,49 @@ test("selectors preserve duplicates and continue after errors", async () => {
   ]);
 });
 
+test("selector repair is opt-in and retains empty and rejected pages", async () => {
+  const html = "<li data-id=A data-id=B>Oak";
+  const many = "<li data-id=x>Hi</li>".repeat(1001);
+  const repair = { repairHtml: true };
+  for (const [mode, selector] of [["css", "li::attr(data-id)"], ["xpath", "//li/@data-id"]]) {
+    assert.deepEqual(await spider[mode](html, selector), ["B"]);
+    assert.deepEqual(await spider[mode](html, selector, { repairHtml: false }), ["B"]);
+    assert.deepEqual(await spider[mode](html, selector, repair), ["A"]);
+    const batch = (pages, arg, options) => spider[mode + "Many"](pages, arg, options);
+    assert.deepEqual(await batch(["", many, html], selector, repair), [
+      { ok: true, value: [] },
+      { ok: false, error: "limit" },
+      { ok: true, value: ["A"] },
+    ]);
+    await assert.rejects(spider[mode](many, selector, repair), /limit/);
+    for (const arg of [" ", "a\0", "--repair-html"]) {
+      await assert.rejects(batch([], arg, repair), TypeError);
+    }
+    for (const options of [true, null, [], { main: true }, { repairHtml: 1 }]) {
+      await assert.rejects(batch([], selector, options), TypeError);
+    }
+  }
+});
+
+test("main Markdown keeps empty output distinct from rejected pages", async () => {
+  const nav = "<nav>Home</nav>";
+  const html = nav + "<main><h1>News</h1></main>";
+  const deep = "<div>".repeat(1025);
+  const main = { main: true };
+  assert.equal(await spider.markdown(html, { main: false }), "Home\n\n# News\n");
+  assert.equal(await spider.markdown(html, main), "# News\n");
+  assert.equal(await spider.markdown(nav, main), "");
+  assert.deepEqual(await spider.markdownMany([nav, deep, html], main), [
+    { ok: false, value: "" },
+    { ok: false, error: "limit" },
+    { ok: true, value: "# News\n" },
+  ]);
+  await assert.rejects(spider.markdown(deep, main), /limit/);
+  for (const options of [true, null, [], { repairHtml: true }, { main: "false" }]) {
+    await assert.rejects(spider.markdownMany([], options), TypeError);
+  }
+});
+
 test("readers retain empty results and handle simultaneous large writes and reads", async () => {
   const result = await spider.article(story);
   assert.equal(result.title, "News");

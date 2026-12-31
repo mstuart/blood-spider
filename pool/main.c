@@ -18,7 +18,7 @@
 #include <string.h>
 #include <strings.h>
 
-enum { MAX_BATCH = 16, MAX_URL = 8192, MAX_VALUE = 8192 };
+enum { MAX_BATCH = 16, MAX_REFILL = 64, MAX_URL = 8192, MAX_VALUE = 8192 };
 enum { SLOT_BYTES = 2097152, STORE_BYTES = MAX_BATCH * SLOT_BYTES, EXTERNAL = 65536 };
 
 // A private fixed-size anonymous store advertises BSM1 to a Linux parent.
@@ -59,16 +59,18 @@ typedef struct {
     char *host, *port;
     const char *ca;
     long version;
+    size_t remaining;
 } Pool;
 
 typedef struct {
     CURLU *url;
     CURL *easy;
-    bool added, trailers, mapped;
+    bool added, trailers, mapped, done;
     unsigned seen;
     uint32_t code, status, lengths[FIELDS];
     char values[FIELDS][MAX_VALUE];
-    size_t limit, used;
+    size_t limit, used, capacity;
+    size_t *remaining;
     char *body;
 } Slot;
 
@@ -88,7 +90,8 @@ static int line(char *buf, size_t limit) {
 }
 
 static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs) {
-    bool window = !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
+    bool refill = !strncmp(s, "BSR1 ", 5);
+    bool window = refill || !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
     if (!window && strncmp(s, "BSP1 ", 5)) return false;
     s += 5;
     long *fields[] = {count, timeout, limit, jobs};
@@ -99,7 +102,8 @@ static bool batch_header(char *s, long *count, long *timeout, long *limit, long 
         if (*s++ != (i == n - 1 ? '\0' : ' ')) return false;
     }
     if (!window) *jobs = *count;
-    return *count <= MAX_BATCH && *timeout <= 120000 && *jobs <= MAX_BATCH &&
+    bool valid_count = refill ? *count > MAX_BATCH && *count <= MAX_REFILL : *count <= MAX_BATCH;
+    return valid_count && *timeout <= 120000 && *jobs <= MAX_BATCH &&
            ((!window && *limit == 524288) || *limit == 2097152);
 }
 
@@ -129,9 +133,25 @@ static bool same_origin(Pool *p, CURLU *url, const char *raw) {
 
 static size_t body(char *data, size_t size, size_t n, void *ctx) {
     Slot *s = ctx;
-    if (size != 1 || n > s->limit - s->used) {
+    if (size != 1 || n > s->limit - s->used || (s->remaining && n > *s->remaining)) {
         s->code = TOO_LARGE;
         return 0;
+    }
+    if (!n) return 0;
+    if (s->remaining) {
+        // BSR1 reserves bytes as they arrive. Count the entire window, even
+        // after earlier slots have been flushed, and round up by at most 16 KiB.
+        if (s->used + n > s->capacity) {
+            size_t capacity = (s->used + n + 16383) & ~(size_t)16383;
+            char *more = realloc(s->body, capacity);
+            if (!more) {
+                s->code = TRANSPORT;
+                return 0;
+            }
+            s->body = more;
+            s->capacity = capacity;
+        }
+        *s->remaining -= n;
     }
     memcpy(s->body + s->used, data, n);
     s->used += n;
@@ -201,7 +221,7 @@ static bool configure(Pool *p, Slot *s) {
     SET(CURLOPT_NOSIGNAL, 1L);
     // Wait for ALPN before opening competing connections to a cold origin.
     if (p->version == CURL_HTTP_VERSION_2TLS) SET(CURLOPT_PIPEWAIT, 1L);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.26.0");
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.27.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);
@@ -212,10 +232,12 @@ static bool configure(Pool *p, Slot *s) {
     return true;
 }
 
-static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit, char *store) {
+static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
+                    char *store, size_t *remaining) {
     s->code = s->status = s->seen = 0;
-    s->used = 0;
-    s->trailers = false;
+    s->used = s->capacity = 0;
+    s->remaining = remaining;
+    s->done = s->trailers = false;
     memset(s->lengths, 0, sizeof(s->lengths));
     if (!s->url) s->url = curl_url();
     if (!s->url) return false;
@@ -228,6 +250,7 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
         curl_easy_setopt(s->easy, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit)) return false;
     s->limit = (size_t)limit;
     s->mapped = store != NULL;
+    if (remaining) return true;
     s->body = store ? store : malloc(s->limit);
     return s->body != NULL;
 }
@@ -260,6 +283,7 @@ static uint32_t result(Slot *s, CURLcode code) {
 static bool can_refill(Slot *slots, long started) {
     for (long i = 0; i < started; i++) {
         Slot *s = &slots[i];
+        if (s->remaining && (s->code == CONTENT || s->code == TOO_LARGE)) return false;
         if (!s->lengths[2]) continue; // Retry-After
         long status;
         if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status)) return false;
@@ -271,26 +295,7 @@ static bool can_refill(Slot *slots, long started) {
     return true;
 }
 
-static bool perform(CURLM *multi, Slot *slots, long count, long jobs) {
-    long next = 0;
-    int running = 0;
-    do {
-        // Add only runnable transfers. libcurl starts its timeout on admission.
-        while (next < count && running < jobs) {
-            Slot *s = &slots[next++];
-            if (s->code) continue;
-            if (curl_multi_add_handle(multi, s->easy)) return false;
-            s->added = true;
-            running++;
-        }
-        if (curl_multi_perform(multi, &running)) return false;
-        if (next < count && running < jobs) {
-            if (!can_refill(slots, next)) return false;
-            continue;
-        }
-        if (running && curl_multi_poll(multi, NULL, 0, 1000, NULL)) return false;
-    } while (running || next < count);
-
+static void completions(CURLM *multi, Slot *slots, long count) {
     CURLMsg *msg;
     int left;
     while ((msg = curl_multi_info_read(multi, &left))) {
@@ -298,12 +303,50 @@ static bool perform(CURLM *multi, Slot *slots, long count, long jobs) {
         for (long i = 0; i < count; i++) {
             Slot *s = &slots[i];
             if (s->easy == msg->easy_handle) {
+                s->done = true;
                 s->code = result(s, msg->data.result);
                 break;
             }
         }
     }
-    return true;
+}
+
+static bool reply(const Slot *s, bool shared);
+
+static bool perform(CURLM *multi, Slot *slots, long count, long jobs, bool refill) {
+    long next = 0, sent = 0;
+    int running = 0;
+    do {
+        // Add only runnable transfers. libcurl starts its timeout on admission.
+        while (next < count && running < jobs) {
+            Slot *s = &slots[next++];
+            if (s->code) {
+                s->done = true;
+                continue;
+            }
+            if (curl_multi_add_handle(multi, s->easy)) return false;
+            s->added = true;
+            running++;
+        }
+        if (curl_multi_perform(multi, &running)) return false;
+        if (refill) completions(multi, slots, next);
+        if (next < count && running < jobs && !can_refill(slots, next)) return false;
+        if (refill && sent < next && slots[sent].done) {
+            // Flush only a contiguous prefix. Preserve the headers for every
+            // backoff check, including transfers whose bodies are incomplete.
+            do {
+                Slot *s = &slots[sent++];
+                if (!reply(s, false)) return false;
+                free(s->body);
+                s->body = NULL;
+            } while (sent < next && slots[sent].done);
+            if (fflush(stdout)) return false;
+        }
+        if (next < count && running < jobs) continue;
+        if (running && curl_multi_poll(multi, NULL, 0, 1000, NULL)) return false;
+    } while (running || next < count);
+    if (!refill) completions(multi, slots, count);
+    return !refill || sent == count;
 }
 
 static bool word(uint32_t v) {
@@ -323,23 +366,27 @@ static bool reply(const Slot *s, bool shared) {
         size_t n = s->lengths[i];
         if (fwrite(s->values[i], 1, n, stdout) != n) return false;
     }
-    if (shared && s->used >= EXTERNAL) return true;
+    if (!s->used || (shared && s->used >= EXTERNAL)) return true;
     return fwrite(s->body, 1, s->used, stdout) == s->used;
 }
 
 static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, long jobs,
                   char *store, bool shared) {
+    bool refill = count > MAX_BATCH;
+    p->remaining = STORE_BYTES;
     // Validate every input line before issuing the first GET.
     for (long i = 0; i < count; i++) {
         char raw[MAX_URL + 1];
-        char *buffer = store ? store + i * SLOT_BYTES : NULL;
-        if (line(raw, MAX_URL) != 1 || !prepare(p, slots + i, raw, timeout, limit, buffer)) return false;
+        char *buffer = store && !refill ? store + i * SLOT_BYTES : NULL;
+        if (line(raw, MAX_URL) != 1 ||
+            !prepare(p, slots + i, raw, timeout, limit, buffer, refill ? &p->remaining : NULL)) return false;
     }
-    if (!perform(p->multi, slots, count, jobs)) return false;
+    if (!perform(p->multi, slots, count, jobs, refill)) return false;
     for (long i = 0; i < count; i++) {
         Slot *s = slots + i;
         if (s->added && curl_multi_remove_handle(p->multi, s->easy)) return false;
         s->added = false;
+        if (refill) continue;
         if (!reply(s, shared)) return false;
         if (!s->mapped) free(s->body);
         s->body = NULL;
@@ -353,7 +400,7 @@ int main(void) {
     int rc = 1;
     char *store = NULL;
     Pool p = {0};
-    Slot *slots = calloc(MAX_BATCH, sizeof(Slot));
+    Slot *slots = calloc(MAX_REFILL, sizeof(Slot));
     if (!slots) goto done;
     const curl_version_info_data *info = curl_version_info(CURLVERSION_NOW);
     if (!info || info->version_num < 0x075800 || !(info->features & CURL_VERSION_SSL)) goto done;
@@ -384,13 +431,12 @@ int main(void) {
             if (!p.multi || curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS,
                                                (long)MAX_BATCH)) goto done;
         }
-        // Use the same allocation for all three protocols to avoid a
-        // second set of live body buffers when the last wave is smaller.
+        // Fixed batches share the 16-slot store. BSR1 always uses the pipe.
         if (!batch(&p, slots, count, timeout, limit, jobs, store, shared)) break;
     }
 done:
     if (slots) {
-        for (long i = 0; i < MAX_BATCH; i++) {
+        for (long i = 0; i < MAX_REFILL; i++) {
             Slot *s = slots + i;
             if (s->added) curl_multi_remove_handle(p.multi, s->easy);
             curl_easy_cleanup(s->easy);

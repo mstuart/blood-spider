@@ -13,6 +13,14 @@ export interface Collection {
   region: "main" | "document";
 }
 
+export interface MarkdownOptions {
+  main?: boolean;
+}
+
+export interface SelectorOptions {
+  repairHtml?: boolean;
+}
+
 export interface CollectionOptions {
   filterControls?: boolean;
 }
@@ -48,16 +56,17 @@ export class Spider {
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
   extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;
-  css(html: string, selector: string): Promise<string[]>;
-  xpath(html: string, expression: string): Promise<string[]>;
+  css(html: string, selector: string, options?: SelectorOptions): Promise<string[]>;
+  xpath(html: string, expression: string, options?: SelectorOptions): Promise<string[]>;
   links(html: string, baseUrl: string): Promise<string[]>;
   article(html: string): Promise<Article>;
   collection(html: string, options?: CollectionOptions): Promise<Collection>;
-  markdown(html: string): Promise<string>;
-  cssMany(pages: Iterable<string>, selector: string): Promise<Page<string[]>[]>;
+  markdown(html: string, options?: MarkdownOptions): Promise<string>;
+  cssMany(pages: Iterable<string>, selector: string, options?: SelectorOptions): Promise<Page<string[]>[]>;
   xpathMany(
     pages: Iterable<string>,
     expression: string,
+    options?: SelectorOptions,
   ): Promise<Page<string[]>[]>;
   linksMany(
     pages: Iterable<string>,
@@ -65,5 +74,5 @@ export class Spider {
   ): Promise<Page<string[]>[]>;
   articleMany(pages: Iterable<string>): Promise<Page<Article>[]>;
   collectionMany(pages: Iterable<string>, options?: CollectionOptions): Promise<Page<Collection>[]>;
-  markdownMany(pages: Iterable<string>): Promise<Page<string>[]>;
+  markdownMany(pages: Iterable<string>, options?: MarkdownOptions): Promise<Page<string>[]>;
 }

@@ -59,6 +59,75 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
+async function unfamiliar(repo) {
+  const { rows, summary } = await load("webmain/prospective-results");
+  const { readers, paired } = summary;
+  const [lo, hi] = paired.candidate_md_minus_trafilatura_md.paired95;
+  if (
+    Object.keys(rows).length !== 212 ||
+    hi >= 0 ||
+    readers.candidate_text.statuses.empty !== 7
+  ) {
+    throw new Error("Review the first run on the 147 reserved sites");
+  }
+  const row = (label, name) => {
+    const md = readers[`${name}_md`];
+    const plain = readers[`${name}_text`];
+    return `<tr><th scope="row">${label}</th><td>${md.f1.toFixed(4)}</td><td>${plain.f1.toFixed(4)}</td></tr>`;
+  };
+  return `<section id="unfamiliar" aria-label="First results on 212 mixed pages">
+<h2>Did the filter work on other sites?</h2>
+<p>Trafilatura scored higher on Markdown word F1 on 212 pages from 147 sites. We fixed the readers and scoring method before the first run. These sites were separate from the 176 pages we used to refine the filter.</p>
+<table class="spider-runs" aria-label="Mean word F1 on reserved mixed pages"><thead><tr><th scope="col">Reader</th><th scope="col">Markdown</th><th scope="col">Plain text</th></tr></thead><tbody>
+${row("Spider 0.26", "candidate")}
+${row("Spider 0.25", "previous")}
+${row("Trafilatura 2.4", "trafilatura")}
+</tbody></table>
+<p>Spider 0.26 recovered two failed Markdown conversions. One still failed, and the article reader returned seven empty results. The 95% paired interval for Spider 0.26 minus Trafilatura on Markdown runs from ${lo.toFixed(4)} to ${hi.toFixed(4)}. Word overlap measures text coverage. It cannot tell whether links, code and tables survived.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/PROSPECTIVE_RESULTS.md">Review the first run, status counts and paired intervals</a></p></section>`;
+}
+
+async function refills(repo) {
+  const [http, https, sustained] = await Promise.all([
+    load("window_tail/rolling"),
+    load("window_tail/wider"),
+    load("refill_memory/results"),
+  ]);
+  if (
+    http.sha256.spider !== sustained.binaries.spider ||
+    https.sha256.spider !== sustained.binaries.spider ||
+    https.sha256["spider-pool"] !== sustained.binaries.pool ||
+    sustained.rounds !== 6
+  ) {
+    throw new Error("Review the reader identity and trial counts");
+  }
+  const rows = [
+    [http, "http", "rolling"],
+    [https, "https", "window64"],
+  ]
+    .map(([data, protocol, mode]) => {
+      const timing = data.runs[`${protocol}/sparse`].summary;
+      const memory = sustained.groups[`medium/${protocol}`].summary;
+      return [
+        ["Window 16", "window16"],
+        [mode === "rolling" ? "Rolling" : "Window 64", mode],
+        ["Python", "peer"],
+      ]
+        .map(
+          ([title, key]) =>
+            `<tr><th scope="row">${protocol.toUpperCase()} ${title}</th><td>${timing[key].elapsed_ms.toFixed(2)}</td><td>${timing[key].service_span_ms.toFixed(2)}</td><td>${(memory[key].tree_pss_kib / 1024).toFixed(1)}</td></tr>`
+        )
+        .join("");
+    })
+    .join("");
+  return `<section id="refills" aria-label="Spider 0.27 request window comparisons">
+<h2>When should I refill the request window?</h2>
+<p>For HTTP try <code>--rolling</code>. For HTTPS try <code>--window 64</code> with the matching helper. We kept the number of active requests at four for both Spider and Python (aiohttp and lxml).</p>
+<table class="spider-runs" aria-label="Median command and service times and sampled memory"><thead><tr><th scope="col">Client</th><th scope="col">Command (ms)</th><th scope="col">Service (ms)</th><th scope="col">Memory (MiB)</th></tr></thead><tbody>${rows}</tbody></table>
+<p>On small pages without delays, rolling HTTP took 101 ms versus 52 ms for a fixed window. With larger pages, the wider HTTPS window used more memory. Each time in the table is the median of six local runs with four slow responses among 64 child pages. Command time includes startup. Service time covers the first child request through the last response becoming ready. A separate crawl of 257 pages measured memory with no added delays. The last column shows the median sampled peak across the process tree, including the HTTPS helper. Sampling can miss brief peaks.</p>
+<p><a href="${repo}/blob/main/benchmarks/refill_memory/RESULTS.md">Check the uniform delays, sustained throughput and memory measurements</a></p></section>`;
+}
+
 async function refinements(repo) {
   const [reader, times] = await Promise.all([
     load("webmain/refinement"),
@@ -131,7 +200,7 @@ ${row("Markdown", later.markdown)}
 ${row("Main content", later.main)}
 ${row("Main, larger file", later.main_large)}
 </tbody></table>
-<p>We used these pages during development. Another 212 pages remain reserved. The larger input limit applies to one saved file. Neither score tests whether a code block still runs or whether the columns in a table line up.</p>
+<p>We used these pages during development. We set aside 212 pages on other sites for the separate comparison above. The larger input limit applies to one saved file. Neither score tests whether a code block still runs or whether the columns in a table line up.</p>
 <p><a href="${repo}/blob/main/benchmarks/webmain/DEVELOPMENT.md">Check each mode and replay the comparison</a></p></section>`;
 }
 
@@ -185,7 +254,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await unfamiliar(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

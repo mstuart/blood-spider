@@ -39,7 +39,7 @@ def session(proc, host, base):
     request(proc, None, "notifications/initialized")
     tools = request(proc, next(ids), "tools/list")["tools"]
     assert {tool["name"] for tool in tools} == {
-        "spider_extract", "spider_compare", "spider_fetch", "spider_fetch_batch"
+        "spider_extract", "spider_compare", "spider_read", "spider_fetch", "spider_fetch_batch"
     }
 
     def call(error=False, **arguments):
@@ -77,6 +77,11 @@ def session(proc, host, base):
     offline = request(proc, next(ids), "tools/call", name="spider_extract",
                       arguments=dict(html="<h1>offline</h1>", schema=schema))
     assert json.loads(offline["content"][0]["text"])[0]["data"] == {"heading": "offline"}
+    read = request(proc, next(ids), "tools/call", name="spider_read",
+                   arguments=dict(html=f"<nav>Links</nav><main><h1>Title</h1><img src='{url}'></main>",
+                                  mode="main_markdown"))
+    assert json.loads(read["content"][0]["text"]) == {"ok": True, "markdown": "# Title\n"}
+    assert len(host.visits) == before
     proc.stdin.close()
     assert proc.wait(timeout=3) == 0 and not proc.stderr.read() and not proc.stdout.read()
 

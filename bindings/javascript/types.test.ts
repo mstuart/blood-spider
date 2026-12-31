@@ -1,7 +1,23 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type Collection, type CollectionOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
+  const repair: SelectorOptions = { repairHtml: true };
+  const main: MarkdownOptions = { main: true };
+  const css: Promise<string[]> = spider.css(html, "li", repair);
+  const xpath: Promise<string[]> = spider.xpath(html, "//li", repair);
+  const cssPages: Promise<Page<string[]>[]> = spider.cssMany([html], "li", repair);
+  const xpathPages: Promise<Page<string[]>[]> = spider.xpathMany([html], "//li", repair);
+  const markdown: Promise<string> = spider.markdown(html, main);
+  const markdownPages: Promise<Page<string>[]> = spider.markdownMany([html], main);
+  // @ts-expect-error Main content selection only applies to Markdown.
+  spider.css(html, "li", main);
+  // @ts-expect-error Repair requires a boolean.
+  spider.xpathMany([html], "//li", { repairHtml: "yes" });
+  // @ts-expect-error Markdown does not accept selector options.
+  spider.markdown(html, repair);
+  // @ts-expect-error Pass an options object.
+  spider.markdownMany([html], true);
   const collections: Promise<Page<Collection>[]> = spider.collectionMany([html]);
   const list: Promise<Collection> = spider.collection(html);
   const options: CollectionOptions = { filterControls: true };
@@ -42,5 +58,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
+  return { css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
 }

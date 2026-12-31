@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.26 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.27 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -14,6 +14,8 @@ fn main() -> std::io::Result<()> {
     Ok(())
 }
 ```
+
+Use `spider.markdown_main(html)?` to omit likely navigation and other surrounding content. For malformed HTML, try `spider.css_repaired(html, "li")?` or `spider.xpath_repaired(html, "//li")?`. Repair can change which duplicate attribute wins. Append `_many` to each method for batches. Empty Markdown produces `Page::Empty`. A selector with no matches produces `Page::Ok` with an empty vector.
 
 To omit likely menus, filters and action links, call `spider.collection_filtered(html)?` or `spider.collection_filtered_many(&pages)?`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 

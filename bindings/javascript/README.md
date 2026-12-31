@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.26 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.27 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -11,6 +11,8 @@ for (const page of await spider.markdownMany(["<p>Hello</p>", ""])) {
   console.log(page.error ?? page.value);
 }
 ```
+
+Use `await spider.markdown(html, { main: true })` to omit likely navigation and other surrounding content. For malformed HTML, try `await spider.css(html, "li", { repairHtml: true })` or `await spider.xpath(html, "//li", { repairHtml: true })`. Repair can change which duplicate attribute wins. The same options work on the corresponding `Many` methods. Empty Markdown retains `value: ""` with `ok: false`. A selector with no matches returns `[]` with `ok: true`.
 
 To omit likely menus, filters and action links, call `await spider.collection(html, { filterControls: true })` or `await spider.collectionMany(pages, { filterControls: true })`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 

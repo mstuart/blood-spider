@@ -123,24 +123,48 @@ async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, d
   }
 }
 
-export async function perform(page, action, origin, defaultMs) {
-  if (action.frame !== undefined) {
-    const { frame: selector, ...inner } = action;
-    const handle = await page.locator("css=" + selector).elementHandle();
+// Frameworks may replace the entire iframe while a wait is polling.
+// Re-resolve only read-only waits. An interaction may already have taken
+// effect before detachment, and a collection may already have advanced.
+async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) {
+  const waiting = action.wait !== undefined;
+  const deadline = performance.now() + (action.timeoutMs ?? defaultMs);
+  function remaining() {
+    if (!waiting) return defaultMs;
+    const timeout = Math.ceil(deadline - performance.now());
+    check(timeout > 0); // Zero disables Playwright's timeout.
+    return timeout;
+  }
+
+  const owner = page.locator("css=" + selector);
+  for (;;) {
+    const handle = await owner.elementHandle({ timeout: remaining() });
+    let frame;
     try {
-      const frame = await handle.contentFrame();
+      frame = await handle.contentFrame();
+      // The owner itself can disappear between elementHandle and
+      // contentFrame, before Playwright returns a Frame to check.
+      if (!frame && waiting && !await handle.evaluate(node => node.isConnected)) continue;
       check(frame && frame.parentFrame() === page.mainFrame());
       await frame.waitForURL((url) => url.origin === origin && /^https?:$/.test(url.protocol),
-        { waitUntil: "domcontentloaded", timeout: defaultMs });
+        { waitUntil: "domcontentloaded", timeout: remaining() });
       target(frame.url(), origin);
+      const inner = waiting ? { ...action, timeoutMs: remaining() } : action;
       const result = await perform(frame, inner, origin, defaultMs);
       check(!frame.isDetached());
       target(frame.url(), origin);
+      if (waiting) remaining();
       return result;
+    } catch (error) {
+      if (!waiting || page.isClosed() || !frame?.isDetached()) throw error;
     } finally {
       await handle.dispose();
     }
   }
+}
+
+export async function perform(page, action, origin, defaultMs) {
+  if (action.frame !== undefined) return inFrame(page, action, origin, defaultMs);
   if (action.navigate) {
     await page.goto(target(action.navigate, origin).href, { waitUntil: "domcontentloaded" });
     return;

@@ -151,22 +151,28 @@ priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: P
                 continue
             },
         }
-        let result = try { finish_request(urls, i, move first, depth, origin, policy, opts, index, mut state.queue[slot], mut pool)? }
-            catch { e => {
-                if depth > 0 && skippable(e) { continue }
-                fail e
-            } }
-        let .Some(page) = result else { continue }
-        if !index.finished.insert(page.url.clone()) { continue }
-        let _ = index.known.insert(page.url.clone())
-        state.queue[slot].result = page.url.clone()
-        index.bytes += page.html.len()
-        if index.bytes > HTML_BYTES { fail .Limit }
-        if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
-            discover_links(page, origin, policy, opts.follow, opts.paginate, mut state.queue, mut index, opts.filters)?
-        }
-        state.pages.push(move page)
+        commit_reply(urls, i, move first, depth, origin, policy, opts, slot, mut state, mut index, mut pool)?
     }
+}
+
+priv fn commit_reply(urls: [str], i: u64, move first: Reply, depth: u64, origin: str, policy: Policy,
+    opts: CrawlOptions, slot: u64, mut state: Checkpoint, mut index: Index, mut pool: Option<std.sys.PipeChild>)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let result = try { finish_request(urls, i, move first, depth, origin, policy, opts, index, mut state.queue[slot], mut pool)? }
+        catch { e => {
+            if depth > 0 && skippable(e) { return }
+            fail e
+        } }
+    let .Some(page) = result else { return }
+    if !index.finished.insert(page.url.clone()) { return }
+    let _ = index.known.insert(page.url.clone())
+    state.queue[slot].result = page.url.clone()
+    index.bytes += page.html.len()
+    if index.bytes > HTML_BYTES { fail .Limit }
+    if depth < opts.depth && state.queue.len() < QUEUE_LIMIT {
+        discover_links(page, origin, policy, opts.follow, opts.paginate, mut state.queue, mut index, opts.filters)?
+    }
+    state.pages.push(move page)
 }
 
 /// A pull-based iterator. Each next_page call drains committed work before

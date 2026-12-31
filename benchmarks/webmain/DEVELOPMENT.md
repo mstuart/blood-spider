@@ -4,7 +4,7 @@ If you need plain text, use `article FILE --text`. If you need a section with he
 
 ## What changed in Spider 0.25.0
 
-We used all 176 pages from the [first comparison](RESULTS.md) to measure the changes. These are development results on known pages. The 212 reserved pages have no scores.
+We used all 176 pages from the [first comparison](RESULTS.md) to measure the changes. These are development results on known pages. We kept 212 pages separate for [the subsequent comparison](PROSPECTIVE_RESULTS.md).
 
 | Mode | Word F1 | Four-token F1 | Better | Worse | Errors |
 | --- | ---: | ---: | ---: | ---: | ---: |

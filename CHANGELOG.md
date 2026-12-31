@@ -1,23 +1,25 @@
-# Blood Spider 0.26.0
+# Blood Spider 0.27.0
 
-## Catch a change of label even when the input stays put
+## Choose a reader and a request window
 
-[Saved layouts](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/adaptive.md#check-a-form-field-against-its-label) can now detect a switch from an adult fare to a child fare when the label wraps the input. For a control without an individual label, Spider can also check the nearest fieldset legend. The CLI reuses the original HTML in existing snapshots.
+See the [first run on 212 previously unscored pages](https://github.com/mstuart/blood-spider/blob/v0.27.0/benchmarks/webmain/PROSPECTIVE_RESULTS.md). Trafilatura led on Markdown word F1. The [144 local crawls](https://github.com/mstuart/blood-spider/blob/v0.27.0/benchmarks/refill_memory/RESULTS.md) show when a larger window helped and how much memory it used.
 
-## Read prices from web components
+## Spend less time waiting for slow pages
 
-Set `"shadow": true` on a [collection field](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/browser.md#collect-rows-by-key) to look inside open shadow roots when the usual lookup finds nothing. Spider searches within the current row. Closed roots stay inaccessible.
+For HTTP crawls that stream results, add [`--rolling`](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/rolling.md) to refill free connections across request windows. Output stays in discovery order. If a request fails, treat any rows already written as partial output.
 
-## Check selectors that depend on whitespace
+For HTTPS, install the matching [`spider-pool` helper](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/https.md#refill-a-larger-https-window). A window can now include up to 64 pages, with at most 16 active requests. Windows above 16 have a combined body limit of 32 MiB before and after decompression. Start with smaller windows for large pages. Both new options are opt-in.
 
-Native CSS `:empty` now excludes elements containing whitespace. This can change results when a page includes indented elements. Use `--repair-html` on saved documents to distinguish repeated spaces from nonbreaking spaces in class names. [Compare the 111 targeted checks with Chromium](https://github.com/mstuart/blood-spider/tree/v0.26.0/benchmarks/css_selectors).
+## Convert saved HTML from your application
 
-## Keep article references and read deeper pages
+The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/integrations.md#keep-just-the-main-content-or-repair-saved-html) can keep just the main content as Markdown and repair common missing end tags before CSS or XPath queries. Use these options on a single document or in a batch.
 
-The [main content filter](https://github.com/mstuart/blood-spider/blob/v0.26.0/benchmarks/webmain/REFINEMENT.md) can retain a bibliography in an article footer and remove redundant formatting from deeply nested pages. It improved five results on 176 development pages. The other 171 stayed the same.
+With [`spider_read` over MCP](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/pages/guide.md#connect-an-mcp-client), pass HTML and choose Markdown, main-content Markdown, article text or collection text. This tool makes no network requests.
 
-## Recover expired work sooner
+## Follow a frame when a page replaces it
 
-A [local frontier worker](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/frontier.md) waiting for a crawl delay now checks for earlier lease expirations and newly available work. The queue format stays the same.
+[Browser waits](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/browser.md#authorize-assets-and-frames) can follow an iframe replacement under the original deadline. The replacement must still match the selector and be a direct child on the same origin. Spider never repeats a click or form action after the frame detaches.
 
-A [separate comparison of 72 crawls](https://github.com/mstuart/blood-spider/tree/v0.26.0/benchmarks/window_tail) shows how a few slow requests affect a four-connection client. It reports the full command time and the time the server spent handling the child requests.
+## Read spreadsheets with blank cells
+
+The [XLSX reader](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/documents.md) accepts blank inline string cells from openpyxl. A missing description no longer makes the entire worksheet fail. Duplicate addresses and malformed values still fail validation.

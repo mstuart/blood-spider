@@ -385,7 +385,7 @@ Expect `pages[0].network[0].json` to contain both products. The condition select
 
 Set `"resourceOrigins":["https://static.example.org"]` only for asset hosts you trust. Each of up to eight additional origins must include the scheme and any non-default port. The plan checks that origin's robots rules and crawl delay before loading its first resource. Only script, stylesheet, image, font and media GETs are eligible. The `block` list still applies. Asset requests omit credentials, Set-Cookie is discarded, and redirects must stay on that asset origin. A third-party script runs with the page's privileges and can read its data. Use a separate plan for sensitive sites.
 
-Set `"frames":true` on the plan to allow same-origin subdocuments. To operate inside a direct child, add a `frame` selector to a selector-based action. Spider resolves one frame per action. For example, these actions wait for and read the title in an embedded card.
+Set `"frames":true` on the plan to allow same-origin subdocuments. To operate inside a direct child, add a `frame` selector to a selector-based action. For example, these actions wait for and read the title in an embedded card.
 
 ```json
 [
@@ -393,6 +393,8 @@ Set `"frames":true` on the plan to allow same-origin subdocuments. To operate in
   { "frame": "iframe#card", "extract": "h2" }
 ]
 ```
+
+A wait can follow a replacement iframe that matches the same selector. Its `timeoutMs` includes finding the frame, loading the child document and meeting the condition across replacements. Each replacement must be a direct child on the plan origin. Spider never repeats clicks, form actions, collections or extractions after a frame detaches.
 
 The extraction reports the child URL. The page HTML still describes the outer document. The 12-document budget includes frame requests. Cross-origin frames remain blocked even on approved asset hosts. Frame actions require an HTTP(S) URL on the plan origin.
 

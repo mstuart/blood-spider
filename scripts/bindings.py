@@ -64,6 +64,7 @@ def test(binary, folder):
     def run(*args, cwd=ROOT):
         subprocess.run(args, env=env, cwd=cwd, check=True, timeout=300)
 
+    run(sys.executable, "-B", "-m", "doctest", "blood_spider/__init__.py", cwd=ROOT / "bindings/python")
     run(
         sys.executable,
         "-B",

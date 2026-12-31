@@ -1,5 +1,7 @@
 # How slow responses affect request windows
 
+For newer results, [compare rolling HTTP and larger HTTPS windows in 0.27](../refill_memory/RESULTS.md).
+
 A Spider 0.25 prototype with four jobs and a 16-page window finished all 24 paired crawls sooner than an aiohttp and lxml client. The server saw a different pattern. When four of 64 children were slow, the Python client kept more connections busy and finished serving the children sooner in all 12 pairs.
 
 Use the **elapsed time** to estimate the cost of launching a fresh process for this crawl. Use the **service span** to see how long the server spent on the child requests, including idle gaps. Neither measurement predicts throughput on a public site or for a long-lived client.

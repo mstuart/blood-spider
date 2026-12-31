@@ -22,7 +22,7 @@ If your libcurl build supports HTTP/2 and you have Node.js 18 or later, run this
 python3 pool/http2.py ./spider-pool
 ```
 
-The local HTTP/2 server waits for all 16 streams on the connection that served `robots.txt` before it sends any page responses. It also checks that a window with four active requests can refill while one stream is still open and that a fresh worker can share its first connection.
+The local HTTP/2 server waits for all 16 streams on the connection that served `robots.txt` before it sends any page responses. It also checks that windows of 16 and 64 URLs with four active requests can refill while one stream is still open and that a fresh worker can share its first connection.
 
 To compare fixed batches with [a larger window](../docs/https.md#keep-requests-moving-when-some-pages-are-slow), run the loopback benchmark.
 
@@ -58,7 +58,7 @@ https://example.com/b
 
 The numbers specify the URL count (1 to 16), timeout per transfer in milliseconds (1 to 120000), and maximum body size in bytes (524288 for robots or 2097152 for pages). Each URL can contain up to 8192 bytes. The worker rejects credentials and fragments and pins the first valid host and effective port. Malformed framing ends the process with a nonzero exit code. Close stdin between batches to exit cleanly.
 
-When a page batch has more URLs than active slots, Spider sends a BSW1 header instead. The fourth number limits active requests to 1 through 16. BSW1 accepts only the page size limit. Spider always uses BSP1 for robots.
+For up to 16 pages with more URLs than active slots, Spider sends a BSW1 header instead unless it uses the optional memory store. The fourth number limits active requests to 1 through 16. BSW1 accepts only the page size limit. Spider always uses BSP1 for robots.
 
 ```text
 BSW1 3 15000 2097152 2
@@ -69,7 +69,11 @@ https://example.com/c
 
 The worker starts `/a` and `/b` together. Whichever finishes first frees a slot for `/c`, which gets its own 15-second timeout. If a 408, 429, 500, 502, 503, or 504 response carries a nonempty `Retry-After` header while requests remain queued, the worker exits with a failure before issuing another GET. It returns no frames for that batch.
 
-Both protocols use the same response format. Read one binary frame per URL in input order. Each frame starts with seven little-endian unsigned 32-bit integers. The first two are the result code and HTTP status. The remaining five give the byte lengths of `Content-Type`, `Location`, `Retry-After`, `Content-Encoding`, and the body. The corresponding bytes follow in that order without separators. The worker trims header whitespace and removes chunk framing. It leaves content encodings intact. Spider enforces the body limit again after decompression.
+For [larger windows](../docs/https.md#refill-a-larger-https-window), Spider sends BSR1 with the same four fields as BSW1. BSR1 accepts 17 through 64 page URLs and 1 through 16 active requests. It always uses the pipe. The helper flushes completed responses in input order as soon as all preceding responses are available. It stops admitting queued requests on the same backoff signals. Discard the entire window if any frame is missing or invalid. A helper that predates BSR1 exits on this header. No earlier protocol requires an upgrade.
+
+BSR1 limits the sum of transferred body bytes to 32 MiB across the window, including bodies already sent to the parent. Spider independently checks that limit and caps the total after decompression at 32 MiB. The usual per-page and header limits still apply. Allow additional memory for headers, connection state and buffers in both processes.
+
+The protocols use the same response format. Read one binary frame per URL in input order. Each frame starts with seven little-endian unsigned 32-bit integers. The first two are the result code and HTTP status. The remaining five give the byte lengths of `Content-Type`, `Location`, `Retry-After`, `Content-Encoding`, and the body. The corresponding bytes follow in that order without separators. The worker trims header whitespace and removes chunk framing. It leaves content encodings intact. Spider enforces the body limit again after decompression.
 
 | Code | Meaning |
 | --- | --- |
@@ -91,10 +95,10 @@ SPIDER_POOL_MEMFD=1 ./spider crawl https://example.com/ --https-pool ./spider-po
   --jobs 4 --window 4 --delay-ms 0 --retries 0 --stream
 ```
 
-Use this setting only when every process that can inspect your worker's file descriptors is trusted with the response bodies. A process running as your user with access to `/proc/<worker-pid>/fd` may read current or previous response bytes while the worker is alive. A process that opens the file can retain its own descriptor even after the worker exits. The worker uses an unnamed memory-backed file with owner-read permission. Once enabled, it stages **all batches** there, including robots, small responses and replies sent in full on the pipe. It reserves 32 MiB of address space in 16 slots of 2 MiB each. Pages can remain resident until the worker exits. The client reads bodies into separate owned buffers.
+Use this setting only when every process that can inspect your worker's file descriptors is trusted with the response bodies. A process running as your user with access to `/proc/<worker-pid>/fd` may read current or previous response bytes while the worker is alive. A process that opens the file can retain its own descriptor even after the worker exits. The worker uses an unnamed memory-backed file with owner-read permission. Once enabled, it stages batches of up to 16 URLs there, including robots, small responses and replies sent in full on the pipe. It reserves 32 MiB of address space in 16 slots of 2 MiB each. Pages can remain resident until the worker exits. The client reads bodies into separate owned buffers.
 
 The worker offers this protocol only after receiving the first ordinary request. Descriptor 3 must be free. The kernel must support `memfd_create` and seals against growth, shrinkage and future writes. With older peers, an unavailable descriptor, a file size limit below 32 MiB, missing kernel support or inaccessible `/proc`, the client keeps all bodies on the pipe. The worker always checks TLS and enforces the existing per-response size limits.
 
-When `--window` is set and Spider verifies the store, it sends BSM1 for every page batch, even when the remaining request count fits within `--jobs`. The worker gets at most one active slot per requested URL. Robots requests, including redirected policy checks, and crawls without `--window` still use BSP1.
+When `--window` is set and Spider verifies the store, it sends BSM1 for each page batch of up to 16 URLs, even when the remaining request count fits within `--jobs`. The worker gets at most one active slot per requested URL. Robots requests, including redirected policy checks, and crawls without `--window` still use BSP1.
 
 The optional BSM1 request uses the BSW1 fields. The frame header still gives the full wire body length. Bodies shorter than 65,536 bytes follow their metadata as usual. Larger bodies, including exactly 65,536 bytes, are omitted from the pipe and read from the worker's descriptor 3 at the zero-based frame index times 2,097,152. Only a client that opened and verified the 32 MiB store before the window may send BSM1. Consume all bodies before sending another request, which can reuse their slots. Invalid metadata, failed body reads and timeouts follow the existing error paths. A failed handoff never automatically reissues a window through another protocol. On a Linux host that supports this mode, run `python3 -I -B pool/store.py ./spider-pool` to exercise the opt-in, fallback, limits and slot reuse.

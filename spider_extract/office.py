@@ -308,7 +308,12 @@ def worksheet(doc, root, part, strings, name):
             continue
         if kind == "inlineStr":
             inline = cell.find("x:is", NS)
-            require(inline is not None, "missing inline string")
+            if inline is None:
+                # openpyxl writes an empty string as a childless inlineStr cell.
+                # Its address is already reserved, even for an implicit column.
+                blank = len(cell) == 0 and not (cell.text or "").strip(" \t\r\n")
+                require(blank, "missing inline string")
+                continue
             value = rich_string(inline)
         elif kind == "s":
             require(value and value.isdecimal() and int(value) < len(strings), "invalid shared string index")

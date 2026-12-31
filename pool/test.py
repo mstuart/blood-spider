@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check BSP1 and BSW1 against a loopback HTTPS origin. Run python3 pool/test.py ./spider-pool."""
+"""Check BSP1, BSW1 and BSR1 against a loopback HTTPS origin. Run python3 pool/test.py ./spider-pool."""
 
 import contextlib
 import gzip
@@ -58,6 +58,18 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 status = 500
         elif path == "/slow":
             site.release.wait(3)
+        elif path == "/barrier":
+            if not site.release.wait(5):
+                status = 500
+        elif path == "/backoff-body":
+            self.wfile.write(b"HTTP/1.1 503 Busy\r\nRetry-After: 30\r\nContent-Length: 2\r\n\r\nx")
+            site.first.set()
+            site.release.wait(5)
+            self.wfile.write(b"x")
+            return
+        elif path == "/free-slot":
+            site.first.wait(3)
+            site.release.wait(0.15)
         elif path == "/truncated":
             self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\nx")
             self.close_connection = True
@@ -159,7 +171,8 @@ def environment(**values):
 
 
 def request(urls, timeout=7000, limit=PAGE, jobs=None):
-    header = f"BSP1 {len(urls)} {timeout} {limit}" if jobs is None else f"BSW1 {len(urls)} {timeout} {limit} {jobs}"
+    window = "BSR1" if len(urls) > 16 else "BSW1"
+    header = f"BSP1 {len(urls)} {timeout} {limit}" if jobs is None else f"{window} {len(urls)} {timeout} {limit} {jobs}"
     return (header + "\n" + "".join(url + "\n" for url in urls)).encode()
 
 
@@ -181,10 +194,15 @@ def worker(binary, **env):
         timer = threading.Timer(30, child.kill)
         timer.start()
 
-        def run(*urls, **options):
+        def run(*urls, after_first=None, **options):
             child.stdin.write(request(urls, **options))
             child.stdin.flush()
-            return [frame(child.stdout) for _ in urls]
+            replies = []
+            for url in urls:
+                replies.append(frame(child.stdout))
+                if len(replies) == 1 and after_first:
+                    after_first()
+            return replies
 
         try:
             yield run
@@ -209,7 +227,7 @@ def check_transport(binary, site):
         assert [p for p, _, _ in clients] == ["/redirect", "/gzip"]
         assert clients[0][1] == clients[1][1], "expected the same TLS socket across waves"
         for _, _, headers in clients:
-            assert headers["User-Agent"] == "BloodSpider/0.26.0"
+            assert headers["User-Agent"] == "BloodSpider/0.27.0"
             assert headers["Accept-Encoding"] == "gzip, deflate"
             assert not headers.get("Cookie") and not headers.get("Authorization")
 
@@ -282,6 +300,49 @@ def check_window(binary, site):
     assert [path for path, _, _ in site.clients] == ["/gzip"]
 
 
+def check_refill(binary, site):
+    url = site.url
+    site.clients.clear()
+    site.release.clear()
+    with worker(binary, CURL_CA_BUNDLE=site.ca, SPIDER_POOL_MEMFD="1") as run:
+        assert run(url + "/robots.txt", limit=ROBOTS)[0][-1] == b"/robots.txt"
+        # The second response cannot finish until the parent sees the first.
+        paths = ["/prefix", "/barrier"] + [f"/page/{i}" for i in range(62)]
+        replies = run(*(url + path for path in paths), jobs=4, after_first=site.release.set)
+        assert replies == [(200, b"", b"", b"", b"", path.encode()) for path in paths]
+        # A full 32 MiB fits. Even flushed bytes count against this window.
+        bodies = [url + f"/sized/{PAGE}"] * 16
+        results = run(*bodies, url + "/sized/1", jobs=1)
+        assert results[-1] == 3 and all(item[-1] == b"x" * PAGE for item in results[:-1])
+        assert run(url + "/again")[0][-1] == b"/again"
+
+    # A helper can have flushed a prefix when a later backoff ends the exchange.
+    site.clients.clear()
+    paths = ["/first-ok", "/gzip"] + ["/forbidden"] * 15
+    proc = subprocess.run([binary], input=request([url + p for p in paths], jobs=1),
+                          env=environment(CURL_CA_BUNDLE=site.ca), capture_output=True, timeout=5)
+    assert proc.returncode == 1 and not proc.stderr
+    assert proc.stdout == FRAME.pack(0, 200, 0, 0, 0, 0, 9) + b"/first-ok"
+    assert [path for path, _, _ in site.clients] == paths[:2]
+
+    # Backoff must also stop refills before the server finishes its body.
+    site.clients.clear()
+    site.first.clear()
+    site.release.clear()
+    paths = ["/backoff-body", "/free-slot"] + ["/forbidden"] * 15
+    try:
+        # Warm the TLS connection as the CLI does, so the first request does
+        # not hold the second one behind protocol negotiation.
+        data = request([url + "/robots.txt"], limit=ROBOTS) + request([url + p for p in paths], jobs=2)
+        proc = subprocess.run([binary], input=data, env=environment(CURL_CA_BUNDLE=site.ca),
+                              capture_output=True, timeout=4)
+        assert proc.returncode == 1 and not proc.stderr
+        assert proc.stdout == FRAME.pack(0, 200, 0, 0, 0, 0, 11) + b"/robots.txt"
+        assert sorted(path for path, _, _ in site.clients) == paths[:2] + ["/robots.txt"]
+    finally:
+        site.release.set()
+
+
 def check_tls(binary, site):
     url = site.url + "/tls"
     with worker(binary) as run:
@@ -300,7 +361,8 @@ def check_framing(binary, site):
                  b"BSP1 +1 1 524288\n", b"BSP1 1 1 524288 x\n", b"BSP1 1 1 524288",
                  good + b"\n", good + b"x" * 8193 + b"\n", good + b"x\x00y\n",
                  good + b"x\r\n", good + b"x", request([site.url + "/ok", "x"])[:-1]]
-    for header in ("BSW1 1 1 2097152", "BSW1 1 1 2097152 0", "BSW1 1 1 2097152 17",
+    for header in ("BSR1 16 1 2097152 4", "BSR1 65 1 2097152 4", "BSR1 17 1 2097152 17",
+                   "BSR1 17 1 524288 4", "BSW1 17 1 2097152 4", "BSW1 1 1 2097152", "BSW1 1 1 2097152 0", "BSW1 1 1 2097152 17",
                    "BSW1 1 1 524288 1", "BSW1 1 1 2097152 2 x", "BSP1 1 1 2097152 1"):
         malformed.append(f"{header}\n{site.url}/invalid\n".encode())
     malformed.append(request([site.url + "/ok", site.url + "/bad"], jobs=1)[:-1])
@@ -319,6 +381,7 @@ def main():
         site.clients.clear()
         check_transport(binary, site)
         check_window(binary, site)
+        check_refill(binary, site)
     print("HTTPS pool checks passed")
 
 

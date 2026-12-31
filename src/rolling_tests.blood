@@ -1,0 +1,35 @@
+namespace spider
+
+test "rolling HTTP streaming is explicit and incompatible options fail closed" {
+    let args: Vec<str> = ["crawl", "http://example.test", "--stream", "--rolling",
+        "--window", "16", "--delay-ms", "0", "--retries", "0"]
+    assert read_args(args.view_of())?.rolling
+    let no_window = ["crawl", "http://example.test", "--stream", "--rolling"]
+    assert (try read_args(no_window)) is .Err(_)
+    for flag in ["--rolling", "--articles", "--collections", "--discover", "--auto-throttle", "--keep-going"] {
+        let bad = args.clone()
+        bad.push(flag.clone())
+        assert (try read_args(bad.view_of())) is .Err(_)
+    }
+    for flag in ["--https-pool", "--renderer", "--cookies", "--journal", "--state"] {
+        let bad = args.clone()
+        bad.push(flag.clone())
+        bad.push("path")
+        assert (try read_args(bad.view_of())) is .Err(_)
+    }
+    args[1] = "https://example.test"
+    assert (try read_args(args.view_of())) is .Err(_)
+    args[1] = "http://example.test"
+    args[2] = "--paginate"
+    assert (try read_args(args.view_of())) is .Err(_)
+}
+
+test "rolling HTTP fetch releases streaming handles across multiple chunks" {
+    provide { http.Client.Stub(http.ClientStubConfig.empty().with_chunk_size(3u64)) } {
+        let stop = std.sync.Atomic.new<u32>(0u32)
+        http.ClientStubCtrl.on_get("/test", 200u16, "abcdef")
+        let reply = rolling_fetch("http://example.test/test", 1000, stop)?
+        assert reply.status == 200 && reply.body.len() == 6
+        assert http.ClientStubCtrl.open_body_count() == 0
+    }
+}

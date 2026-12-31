@@ -32,6 +32,47 @@ class ClientTest(unittest.TestCase):
             ["https://example.org/news/a"],
         )
 
+    def test_repaired_selectors(self):
+        html = "<li data-id=A data-id=B>Oak"
+        large = "<li data-id=x>Hi</li>" * 1001
+        expected = [Page(True, []), Page(False, error="limit"), Page(True, ["A"])]
+        for select, batch, selector in (
+            (self.spider.css, self.spider.css_many, "li::attr(data-id)"),
+            (self.spider.xpath, self.spider.xpath_many, "//li/@data-id"),
+        ):
+            with self.subTest(selector=selector):
+                self.assertEqual(select(html, selector), ["B"])
+                self.assertEqual(select(html, selector, repair_html=False), ["B"])
+                self.assertEqual(select(html, selector, repair_html=True), ["A"])
+                self.assertEqual(batch(iter(["", large, html]), selector, repair_html=True), expected)
+                with self.assertRaisesRegex(SpiderError, "limit"):
+                    select(large, selector, repair_html=True)
+                for bad in (" ", "a\0", "--repair-html"):
+                    with self.assertRaises(ValueError):
+                        batch([], bad, repair_html=True)
+                with self.assertRaises(TypeError):
+                    select(html, selector, True)
+                with self.assertRaises(TypeError):
+                    batch([], selector, repair_html=1)
+
+    def test_main_markdown(self):
+        nav = "<nav>Home</nav>"
+        html = nav + "<main><h1>News</h1></main>"
+        deep = "<div>" * 1025
+        self.assertEqual(self.spider.markdown(html, main=False), "Home\n\n# News\n")
+        self.assertEqual(self.spider.markdown(html, main=True), "# News\n")
+        self.assertEqual(self.spider.markdown(nav, main=True), "")
+        self.assertEqual(
+            self.spider.markdown_many([nav, deep, html], main=True),
+            [Page(False, ""), Page(False, error="limit"), Page(True, "# News\n")],
+        )
+        with self.assertRaisesRegex(SpiderError, "limit"):
+            self.spider.markdown(deep, main=True)
+        with self.assertRaises(TypeError):
+            self.spider.markdown(html, True)
+        with self.assertRaises(TypeError):
+            self.spider.markdown_many([], main="false")
+
     def test_collections(self):
         html = "<nav>Home</nav><main><ul><li><a>北</a></li><li>West</li></ul></main>"
         listing = Collection("北\n\nWest", 2, "main")

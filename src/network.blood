@@ -82,16 +82,20 @@ priv fn native_error(error: http.ClientError) -> CrawlError {
     }
 }
 
+priv fn native_request(url: str, timeout: u64, max: u64) -> http.ClientRequest fails { CrawlError } {
+    let req = http.ClientRequest.get(url)
+        .with_timeout(http.ClientTimeout { total_ms: timeout, connect_ms: timeout, headers_ms: timeout, idle_ms: timeout })
+        .with_max_response_bytes(max)
+        .with_header("User-Agent", USER_AGENT) ?? fail CrawlError.Transport
+    req.with_header("Accept-Encoding", "gzip, deflate") ?? fail CrawlError.Transport
+}
+
 // Only retryable client errors belong to individual slots.
 priv fn native_wave(urls: [str], pending: [u64], timeout: u64, max: u64, isolated: bool = false, capacity: u64 = 0)
     -> Vec<Result<Reply, CrawlError>> needs { http.Client } fails { CrawlError } {
     let requests = Vec.with_capacity<http.ClientRequest>(pending.len())
     for index in pending {
-        let req = http.ClientRequest.get(urls[index])
-            .with_timeout(http.ClientTimeout { total_ms: timeout, connect_ms: timeout, headers_ms: timeout, idle_ms: timeout })
-            .with_max_response_bytes(max)
-            .with_header("User-Agent", USER_AGENT) ?? fail CrawlError.Transport
-        let encoded = req.with_header("Accept-Encoding", "gzip, deflate") ?? fail CrawlError.Transport
+        let encoded = native_request(urls[index], timeout, max)?
         requests.push(move encoded)
     }
     let jobs = if capacity == 0 { requests.len() } else { std.num.min<u64>(capacity,requests.len()) }

@@ -233,6 +233,12 @@ def _frames(pages: Iterable[str]) -> tuple[bytearray, int]:
     return data, count
 
 
+def _flag(name: str, enabled: bool) -> tuple[str, ...]:
+    if type(enabled) is not bool:
+        raise TypeError(f"{name} must be a boolean")
+    return ("--" + name.replace("_", "-"),) if enabled else ()
+
+
 def _extract_options(
     schema: str | os.PathLike[str] | None,
     baseline: str | os.PathLike[str] | None,
@@ -307,12 +313,15 @@ class Spider:
         parse: Callable[[object], T],
         options: tuple[str, ...] = (),
     ) -> list[Page[T]]:
-        args = [self.binary, "batch", mode, *options]
+        args = [self.binary, "batch", mode]
         if mode in ("css", "xpath", "links"):
             arg = _string(arg)
             if not arg.strip() or "\0" in arg:
                 raise ValueError("expected a nonempty selector or URL without NUL")
+            if options and arg.startswith("--"):
+                raise ValueError("a repair selector cannot start with --")
             args.append(arg)
+        args.extend(options)
         data, count = _frames(pages)
         try:
             proc = _execute(args, data, self.timeout)
@@ -369,13 +378,17 @@ class Spider:
             [html], schema=schema, baseline=baseline, memory=memory, recover_at=recover_at
         )[0].unwrap()
 
-    def css_many(self, pages: Iterable[str], selector: str) -> list[Page[list[str]]]:
-        return self._batch("css", selector, pages, "values", _strings)
+    def css_many(
+        self, pages: Iterable[str], selector: str, *, repair_html: bool = False
+    ) -> list[Page[list[str]]]:
+        options = _flag("repair_html", repair_html)
+        return self._batch("css", selector, pages, "values", _strings, options)
 
     def xpath_many(
-        self, pages: Iterable[str], expression: str
+        self, pages: Iterable[str], expression: str, *, repair_html: bool = False
     ) -> list[Page[list[str]]]:
-        return self._batch("xpath", expression, pages, "values", _strings)
+        options = _flag("repair_html", repair_html)
+        return self._batch("xpath", expression, pages, "values", _strings, options)
 
     def links_many(self, pages: Iterable[str], base_url: str) -> list[Page[list[str]]]:
         return self._batch("links", base_url, pages, "links", _strings)
@@ -386,19 +399,23 @@ class Spider:
     def collection_many(
         self, pages: Iterable[str], *, filter_controls: bool = False
     ) -> list[Page[Collection]]:
-        if type(filter_controls) is not bool:
-            raise TypeError("filter_controls must be a boolean")
-        options = ("--filter-controls",) if filter_controls else ()
+        options = _flag("filter_controls", filter_controls)
         return self._batch("collection", None, pages, "collection", _collection, options)
 
-    def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
-        return self._batch("markdown", None, pages, "markdown", _string)
+    def markdown_many(self, pages: Iterable[str], *, main: bool = False) -> list[Page[str]]:
+        return self._batch("markdown", None, pages, "markdown", _string, _flag("main", main))
 
-    def css(self, html: str, selector: str) -> list[str]:
-        return self.css_many([html], selector)[0].unwrap()
+    def css(self, html: str, selector: str, *, repair_html: bool = False) -> list[str]:
+        """Select from saved HTML. Repair can change which duplicate attribute wins.
 
-    def xpath(self, html: str, expression: str) -> list[str]:
-        return self.xpath_many([html], expression)[0].unwrap()
+        >>> html = "<li data-id=A data-id=B>Oak"
+        >>> Spider().css(html, "li::attr(data-id)", repair_html=True)
+        ['A']
+        """
+        return self.css_many([html], selector, repair_html=repair_html)[0].unwrap()
+
+    def xpath(self, html: str, expression: str, *, repair_html: bool = False) -> list[str]:
+        return self.xpath_many([html], expression, repair_html=repair_html)[0].unwrap()
 
     def links(self, html: str, base_url: str) -> list[str]:
         return self.links_many([html], base_url)[0].unwrap()
@@ -409,8 +426,13 @@ class Spider:
     def collection(self, html: str, *, filter_controls: bool = False) -> Collection:
         return self.collection_many([html], filter_controls=filter_controls)[0].unwrap()
 
-    def markdown(self, html: str) -> str:
-        return self.markdown_many([html])[0].unwrap()
+    def markdown(self, html: str, *, main: bool = False) -> str:
+        """Use main=True to omit likely navigation and other surrounding content.
+
+        >>> Spider().markdown("<nav>Home</nav>", main=True)
+        ''
+        """
+        return self.markdown_many([html], main=main)[0].unwrap()
 
 
 _workers: weakref.WeakSet[_Pipes] = weakref.WeakSet()

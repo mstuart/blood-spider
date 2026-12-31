@@ -1,0 +1,180 @@
+namespace spider
+
+// Each active or submitted job reserves PAGE_BYTES until the coordinator
+// receives the response. Finished jobs hold their actual decoded bytes.
+// A second bound limits lookahead even for empty or tiny replies.
+priv const ROLLING_MAX_AHEAD: u64 = 64
+
+priv struct RollingResult {
+    id: u64
+    output: Result<Reply, CrawlError>
+}
+
+@derive(Copy)
+priv struct RollingOutput {
+    any: bool = false
+    issues: bool = false
+}
+
+priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Reply
+    needs { http.Client } fails { CrawlError } {
+    let request = native_request(url, timeout, PAGE_BYTES)?
+    let opened = try { http.Client.open(request)? } catch { err => fail native_error(err) }
+    let (status, headers, body) = http.OpenedResponse.into_parts(move opened)
+    defer http.Client.close_body_quiet(move body)
+    // Never drain a slow body before publishing a rate limit. Invalid or
+    // repeated Retry-After fields are terminal as in the native batch path.
+    let retry = try single_header(headers, "retry-after")
+    if retry is .Err(_) {
+        stop.store(1u32, std.sync.Ordering.Release)
+        fail .Transport
+    }
+    if retry is .Ok(value) && retryable(status.to_u64()) && !value.is_empty() {
+        stop.store(1u32, std.sync.Ordering.Release)
+        fail .Status(status.to_u64())
+    }
+    let data: Vec<u8> = []
+    loop {
+        let ask = std.num.min<u64>(65536, PAGE_BYTES+1-data.len())
+        let chunk = try { http.Client.read_body(mut body, ask)? } catch { err => fail native_error(err) }
+        if chunk.data.len() > PAGE_BYTES-data.len() { fail .Limit }
+        data.push_bytes(chunk.data.view_of())
+        if chunk.done { break }
+        if chunk.data.is_empty() { fail .Transport }
+    }
+    native_reply(http.ClientResponse { status, headers: move headers, body: move data }, PAGE_BYTES)?
+}
+
+priv fn rolling_worker(urls: [str], timeout: u64, tasks: std.sync.Channel<u64>,
+    done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>) needs { http.Client } {
+    loop {
+        let id = tasks.recv() ?? return
+        if stop.load(std.sync.Ordering.Acquire) != 0 { return }
+        let output = try rolling_fetch(urls[id], timeout, stop)
+        if output is .Err(_) { stop.store(1u32, std.sync.Ordering.Release) }
+        if done.send(RollingResult { id, output: move output }) is .Err(_) { return }
+    }
+}
+
+priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Contract,
+    selection: CliSelection, mut emitted: RollingOutput, tasks: std.sync.Channel<u64>,
+    done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    let limit = stream.opts.window * PAGE_BYTES
+    let count = std.num.min<u64>(ROLLING_MAX_AHEAD, stream.opts.window*4)
+    let ready: Vec<Option<Reply>> = []
+    for i in 0..count { ready.push(.None) }
+    let used = 0u64
+    let active = 0u64
+    let submitted = 0u64
+    let first = 0u64
+    let slot = start
+    let depth = stream.state.queue[start].depth
+    while first < urls.len() {
+        // Redirects use Spider's usual single-hop policy path. Drain active
+        // work first so a redirect never takes an extra slot or races a 429.
+        let drain = false
+        while ready[first % count] is .Some(value) && stop.load(std.sync.Ordering.Acquire) == 0 {
+            if redirect_status(value.status) && active > 0 { drain = true; break }
+            let reply = std.mem.replace(mut ready[first % count], .None) ?? fail problem("missing response")
+            used -= reply.body.len()
+            while slot < stream.state.cursor && !stream.state.queue[slot].attempted { slot += 1 }
+            if slot >= stream.state.cursor || stream.state.queue[slot].url != urls[first] { fail problem("invalid rolling order") }
+            try {
+                commit_reply(urls, first, move reply, depth, stream.origin, stream.policy, stream.opts,
+                    slot, mut stream.state, mut stream.index, mut pool)?
+            } catch { e => fail problem("crawl failed ($e)") }
+            if (try stream.state.pages.pop()) is .Ok(page) {
+                stream.index.bytes = 0
+                emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
+            }
+            slot += 1
+            first += 1
+        }
+        if first == urls.len() { break }
+        while !drain && submitted < urls.len() && active < stream.opts.jobs &&
+            submitted-first < count && used <= limit-PAGE_BYTES && stop.load(std.sync.Ordering.Acquire) == 0 {
+            if tasks.send(submitted) is .Err(_) { fail problem("worker stopped") }
+            submitted += 1
+            active += 1
+            used += PAGE_BYTES
+        }
+        if active == 0 { fail problem("invalid rolling credits") }
+        let result = done.recv_timeout((stream.opts.timeout_ms + 1000) * 1000000).ok() ?? fail problem("rolling response timeout")
+        active -= 1
+        let id = result.id
+        let reply = match move result.output {
+            .Ok(r) => move r,
+            .Err(e) => fail problem("crawl failed ($e)"),
+        }
+        used = used-PAGE_BYTES+reply.body.len()
+        ready[id % count] = .Some(move reply)
+    }
+}
+
+priv fn rolling_level(urls: [str], start: u64, mut stream: CrawlStream, spec: Contract,
+    selection: CliSelection, mut emitted: RollingOutput)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client,
+        http.ClientReactorCtrl, std.tasks.Tasks } fails { Problem } {
+    let jobs = std.num.min<u64>(stream.opts.jobs, urls.len())
+    let timeout = stream.opts.timeout_ms
+    let tasks = std.sync.Channel.new<u64>(jobs)
+    defer tasks.release()
+    let done = std.sync.Channel.new<RollingResult>(jobs)
+    defer done.release()
+    let stop = std.sync.Atomic.new<u32>(0u32)
+    scope {
+        let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        for i in 0..jobs {
+            let worker: std.tasks.Task<(), std.tasks.NoError> = fork {
+                rolling_worker(urls, timeout, tasks, done, stop)
+            }
+            workers.push_linear(move worker)
+        }
+        let outcome = try rolling_pump(urls, start, mut stream, spec, selection, mut emitted, tasks, done, stop)
+        stop.store(1u32, std.sync.Ordering.Release)
+        tasks.close()
+        done.close()
+        if outcome is .Err(_) { http.ClientReactorCtrl.close() }
+        Vec.drain_with<std.tasks.Task<(), std.tasks.NoError>>(move workers, |move worker: std.tasks.Task<(), std.tasks.NoError>| {
+            let _ = std.tasks.Task.join<(), std.tasks.NoError>(move worker)
+        })
+        if outcome is .Err(err) { fail err }
+    }
+}
+
+priv fn rolling_cli(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client,
+        http.ClientReactorCtrl, std.tasks.Tasks } fails { Problem } {
+    if !distinct_paths(cfg) { fail problem("use distinct input, output, schema and stats paths") }
+    let selection = prepare_selection(cfg)?
+    let spec = if selection is .Rows(plan) { plan.contract() } else { Contract { fields: [cfg.direct.clone()] } }
+    let session = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+    defer CrawlSession.close(move session)
+    let emitted = RollingOutput {}
+    // Seed, robots and any origin with a crawl delay use the existing path.
+    loop {
+        let item = try { session.next_page()? } catch { e => fail problem("crawl failed ($e)") }
+        let .Some(page) = item else { break }
+        emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
+        if session.stream.policy.delay_ms == 0 { break }
+    }
+    session.stream.state.pages = []
+    session.stream.index.bytes = 0
+    while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {
+        let urls: Vec<str> = []
+        let start = session.stream.state.cursor
+        let depth = session.stream.state.queue[start].depth
+        while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit &&
+            session.stream.state.queue[session.stream.state.cursor].depth == depth {
+            let group = try { select_wave(mut session.stream.state, session.stream.index, session.stream.origin,
+                session.stream.policy, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+            for url in move group { urls.push(move url) }
+        }
+        if !urls.is_empty() { rolling_level(urls.view_of(), start, mut session.stream, spec, selection, mut emitted)? }
+    }
+    let partial = report_crawl(cfg, session.stats() ?? fail problem("missing crawl report"))?
+    if emitted.issues || !emitted.any || partial { 1 } else { 0 }
+}

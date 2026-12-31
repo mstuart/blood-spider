@@ -18,6 +18,7 @@ const topics = [
   "jsonld",
   "adaptive",
   "https",
+  "rolling",
   "query",
   "request",
   "browser",

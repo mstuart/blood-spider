@@ -347,6 +347,7 @@ def office(tmp):
     assert [(b["cell"], b["text"]) for b in result["blocks"]] == [("A1", "Blue"), ("C1", "Pen"), ("D1", "2")]
     assert result["blocks"][0]["sheet"] == "Stock" and result["issues"]
     assert result["blocks"][0]["confidence"] > result["blocks"][2]["confidence"]
+    empty_inline_strings(book, main, parts)
     sheet = parts["xl/sheet.xml"]
     parts["xl/sheet.xml"] = sheet.replace("<t>Pen</t>", '<t xml:space="preserve"> Pen </t>')
     archive(book, main, parts)
@@ -376,6 +377,39 @@ def office(tmp):
         parts["xl/sheet.xml"] = sparse.replace('r="Z3"', bad)
         archive(book, main, parts)
         run("read", book, status=2)
+
+
+def empty_inline_strings(book, main, parts):
+    """openpyxl writes empty inline strings without an <is> element."""
+    part = "xl/sheet.xml"
+
+    def read(rows, status=0):
+        sheet = f'<worksheet xmlns="{X}"><sheetData>{rows}</sheetData></worksheet>'
+        archive(book, main, {**parts, part: sheet})
+        return run("read", book, status=status)
+
+    blank = '<c r="B2" t="inlineStr"></c>'
+    rows = f"""<row r="2"><c t="inlineStr"><is><t>AC-12</t></is></c>{blank}<c><v>0</v></c></row>
+        <row><c t="inlineStr"/><c t="inlineStr"><is><t/></is></c><c><v>4</v></c>
+        <c t="inlineStr"><is><t xml:space="preserve"> </t></is></c></row>"""
+    report = read(rows)
+    assert not report["issues"]
+    assert [(b["cell"], b["text"], b["location"]) for b in report["blocks"]] == [
+        ("A2", "AC-12", part + "#A2"),
+        ("C2", "0", part + "#C2"),
+        ("C3", "4", part + "#C3"),
+        ("D3", " ", part + "#D3"),
+    ]
+    empty = read(f'<row r="2">{blank}</row>', status=1)
+    assert not empty["blocks"] and not empty["issues"]
+    # A blank still owns its address. Never discard a malformed payload as blank.
+    for replacement in (
+        blank + '<c r="B2"><v>9</v></c>',
+        '<c t="inlineStr"><v>9</v></c>',
+        '<c t="inlineStr">9</c>',
+        '<c t="inlineStr">&#160;</c>',
+    ):
+        read(rows.replace(blank, replacement), status=2)
 
 
 def charts(slides, main, base):

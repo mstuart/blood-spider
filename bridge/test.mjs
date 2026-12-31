@@ -12,7 +12,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const token = randomBytes(32).toString("hex");
-const identity = { name: "spider-test", version: "0.26.0" };
+const identity = { name: "spider-test", version: "0.27.0" };
 const scratch = await mkdtemp(join(tmpdir(), "spider-bridge-test-"));
 const script = new URL("./server.mjs", import.meta.url).pathname;
 const plan = join(scratch, "plan.json");
@@ -36,6 +36,7 @@ try {
   assert.deepEqual((await stdio.listTools()).tools.map((t) => t.name).sort(), [
     "spider_compare",
     "spider_extract",
+    "spider_read",
   ]);
   const result = await stdio.callTool({
     name: "spider_extract",
@@ -45,6 +46,11 @@ try {
     },
   });
   assert.equal(JSON.parse(result.content[0].text)[0].data.title, "Hi");
+  const read = await stdio.callTool({
+    name: "spider_read",
+    arguments: { html: "<nav>Menu</nav><main><h1>Hello</h1></main>", mode: "main_markdown" },
+  });
+  assert.deepEqual(JSON.parse(read.content[0].text), { ok: true, markdown: "# Hello\n" });
   await stdio.close();
 
   site.listen(0, "127.0.0.1");
@@ -98,7 +104,8 @@ try {
     new StreamableHTTPClientTransport(url, { requestInit: { headers } }),
   );
   const names = (await client.listTools()).tools.map((tool) => tool.name);
-  assert.equal(names.length, 5);
+  assert.equal(names.length, 6);
+  assert.ok(names.includes("spider_read"));
   const fetched = await client.callTool({
     name: "spider_fetch",
     arguments: { url: origin + "/", css: "h1" },

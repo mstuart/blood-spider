@@ -25,4 +25,4 @@ These breakdowns use the source's difficulty labels. They are exploratory. The o
 
 The [public protocol commit](https://github.com/mstuart/blood-spider/commit/cb8dee0) fixed the sample and scoring code before we ran either reader. The first measurement completed without interruption. A second run reproduced the counts, statuses and output digests for all four readers. See the [archived results](results.json) and [replay instructions](MEASUREMENT.md).
 
-The [split](README.md) covers 158 sites. The remaining 212 reserved pages have no scores. These are mixed page types and custom text metrics. The comparison doesn't judge whether a code block runs or whether a table retained its structure.
+The [split](README.md) covers 158 sites. At the time of this run, 212 pages remained reserved for [a separate comparison](PROSPECTIVE_RESULTS.md). These are mixed page types and custom text metrics. The comparison doesn't judge whether a code block runs or whether a table retained its structure.

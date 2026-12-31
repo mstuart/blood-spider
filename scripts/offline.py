@@ -294,6 +294,15 @@ class Offline(unittest.TestCase):
         def call(id_, name, arguments):
             requests.append(dict(id=id_, method="tools/call", params=dict(name=name, arguments=arguments)))
 
+        supplied = "<nav>Menu</nav><main><h1>東京</h1><p>Adult fare</p></main>"
+        read = dict(html=supplied, mode="main_markdown")
+        for mode in ("markdown", "main_markdown", "article", "collection"):
+            call(mode, "spider_read", dict(read, mode=mode))
+        call("empty", "spider_read", dict(read, html="<nav>Only a menu</nav>"))
+        call("bad-mode", "spider_read", dict(read, mode="json"))
+        call("network", "spider_read", dict(read, url="https://example.invalid/"))
+        call("path", "spider_read", dict(read, file="page.html"))
+        call("missing", "spider_read", {"mode": "article"})
         call(2, "spider_extract", extract)
         call(3, "spider_compare", compare)
         call(4, "spider_extract", dict(extract, file="page.html"))
@@ -313,8 +322,8 @@ class Offline(unittest.TestCase):
         self.assertEqual(hello["protocolVersion"], init["protocolVersion"])
         self.assertIn("tools", hello["capabilities"])
         tools = {tool["name"]: tool["inputSchema"] for tool in by_id["list"]["result"]["tools"]}
-        self.assertEqual(set(tools), {"spider_extract", "spider_compare"})
-        for name, args in [("spider_extract", extract), ("spider_compare", compare)]:
+        self.assertEqual(set(tools), {"spider_extract", "spider_compare", "spider_read"})
+        for name, args in [("spider_extract", extract), ("spider_compare", compare), ("spider_read", read)]:
             self.assertEqual(set(tools[name]["properties"]), set(args))
             self.assertFalse(tools[name]["additionalProperties"])
 
@@ -332,7 +341,13 @@ class Offline(unittest.TestCase):
             dict(key="FN-01", field="price", reason="value", before="29.00", after="30.00")
         ])
         self.assertEqual(delta["rows"][0]["data"]["price"], 30)
-        for id_ in (4, 5, 6, 7):
+        self.assertEqual(payload("empty"), {"ok": False, "markdown": ""})
+        self.assertIn("Menu", payload("markdown")["markdown"])
+        self.assertNotIn("Menu", payload("main_markdown")["markdown"])
+        self.assertIn("# 東京", payload("main_markdown")["markdown"])
+        for mode in ("article", "collection"):
+            self.assertIn("text", payload(mode)[mode])
+        for id_ in (4, 5, 6, 7, "bad-mode", "network", "path", "missing"):
             self.assertIs(by_id[id_]["result"]["isError"], True)
         self.assertEqual(by_id[8]["error"]["code"], -32602)
         self.assertEqual(payload(10)["rows"], [])

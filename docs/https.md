@@ -59,11 +59,26 @@ Use the matching `spider-pool` executable and a site that permits concurrent req
   --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
 ```
 
-Set `--window` to at least `--jobs` and at most 16. Set both `--delay-ms` and `--retries` to zero. You can't combine a window with `--auto-throttle`, `--cookies`, `--state`, or `--journal`. A positive robots crawl delay forces one request at a time.
+Set `--window` to at least `--jobs`. The maximum is 16 for HTTP and 64 for HTTPS with the current helper. Keep `--jobs` at 16 or fewer. Set both `--delay-ms` and `--retries` to zero. You can't combine a window with `--auto-throttle`, `--cookies`, `--state`, or `--journal`. A positive robots crawl delay forces one request at a time.
 
 Each request gets its own timeout when the helper starts it. A retryable response with a nonempty `Retry-After` header stops the crawl. If URLs are still queued in the helper, it stops before starting them and Spider reports a transport error.
 
 For HTTP URLs, omit `--https-pool`. The native client counts timeout from window submission, including time waiting for a slot. The HTTPS helper starts a separate timer for each active request. The native client can finish a window it has already accepted before Spider sees a retry response. It stops before scheduling the next window. See [measured HTTP and HTTPS timings](../benchmarks/windows/) for pages with uniform and mixed response times.
+
+### Refill a larger HTTPS window
+
+If a few slow pages regularly hold up the next 16 URLs, try a larger window on a site that permits concurrent requests without a delay. Rebuild [the HTTPS helper](../pool/README.md#build-and-verify-the-worker) first. This example lets up to four requests run at once across 64 children of the seed.
+
+```sh
+./spider crawl https://example.com/ --https-pool ./spider-pool \
+  --jobs 4 --window 64 --delay-ms 0 --retries 0 --depth 1 --limit 65 --stream
+```
+
+The helper sends completed responses to Spider in order while other requests continue. Spider waits for the full window before emitting its pages. A larger window can increase the time to the first child result. A failed exchange discards that window, including any responses the helper already sent. Check the exit status even if you received earlier results.
+
+On a [local test with 256 pages of about 512 kB each](https://github.com/mstuart/blood-spider/blob/main/benchmarks/refill_memory/RESULTS.md), a window of 64 reduced the median elapsed time from 424 to 333 ms. Peak sampled memory across Spider and the helper rose from 29.4 to 47.7 MiB.
+
+Each window allows up to 32 MiB of response bodies on the wire and 32 MiB after decompression. The 2 MiB limit per body still applies. If you reach a limit or use an older helper, try `--window 16` or smaller. Spider never automatically repeats a failed window. Batches of more than 16 URLs travel over the pipe even when the Linux memory store is enabled.
 
 ## Stream from Blood
 

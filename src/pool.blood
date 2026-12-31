@@ -77,10 +77,14 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     // An explicit window can use the store even when all its requests
     // start together. Robots and ordinary batches have zero capacity.
     let queued = capacity > 0 && pending.len() > capacity
-    let store: Option<std.os.Fd> = if capacity > 0 { pool_store(child) } else { .None }
+    // The shared store has 16 fixed slots. Larger windows always use framed
+    // pipe replies and keep the same total payload budget at each stage.
+    let refill = pending.len() > 16
+    if refill && (!queued || pending.len() > 64 || max != PAGE_BYTES || isolated) { fail .Options }
+    let store: Option<std.os.Fd> = if capacity > 0 && !refill { pool_store(child) } else { .None }
     defer close_store(move store)
     if queued || store.is_some() {
-        let protocol = if store.is_some() { "BSM1" } else { "BSW1" }
+        let protocol = if refill { "BSR1" } else if store.is_some() { "BSM1" } else { "BSW1" }
         let jobs = std.num.min<u64>(capacity,pending.len())
         input = "$protocol ${pending.len()} $timeout $max $jobs\n"
     }
@@ -95,6 +99,8 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     let bytes = std.bytes.Bytes.with_capacity(16384)
     let replies = Vec.with_capacity<Result<Reply, CrawlError>>(pending.len())
     let at = 0u64
+    let wire_left = HTML_BYTES
+    let decoded_left = HTML_BYTES
     for index in 0..pending.len() {
         read_until(mut child, mut bytes, at + 28, deadline)?
         let header = bytes.view_of()
@@ -118,7 +124,8 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
         }
         if status < 200 || status > 599 || ct > 8192 || loc > 8192 || retry > 8192 || enc > 8192 { fail .Transport }
         if !isolated && status == 206 { fail .Status(status) }
-        if len > max { fail .Limit }
+        if len > max || len > wire_left { fail .Limit }
+        wire_left -= len
         let external = store.is_some() && len >= 65536
         let end = at + ct + loc + retry + enc + if external { 0u64 } else { len }
         read_until(mut child, mut bytes, end, deadline)?
@@ -146,6 +153,10 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
             Reply { status, content_type, location, retry_after, body: move body }
         }
         if !isolated && parsed is .Err(e) { fail e }
+        if parsed is .Ok(response) {
+            if response.body.len() > decoded_left { fail .Limit }
+            decoded_left -= response.body.len()
+        }
         replies.push(move parsed)
         at = end
         // Discard complete frames without losing a prefix of the next frame.

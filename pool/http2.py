@@ -36,11 +36,11 @@ server.on("stream", (stream, headers) => {
     return
   }
   streams.push([stream, path])
-  if (path.startsWith("/window/")) {
+  if (path.startsWith("/window/") || path.startsWith("/refill/")) {
     // Require four concurrent streams, then hold the first while the other
     // three slots refill. Only the last stream can release the first.
     if (streams.length < 4) return
-    if (!streams.some(([, url]) => url === "/window/15")) {
+    if (!streams.some(([, url]) => url === "/window/15" || url === "/refill/63")) {
       for (const [pending, url] of streams.splice(1).reverse()) pending.end(url)
       return
     }
@@ -64,8 +64,8 @@ def main():
                 with worker(binary, CURL_CA_BUNDLE=str(Path(tmp) / "ca.pem")) as run:
                     assert run(origin + "/robots.txt") == [(200, b"", b"", b"", b"", b"h2")], \
                         "the worker must negotiate HTTP/2"
-                    for name, jobs in (("page", None), ("window", 4)):
-                        paths = [f"/{name}/{i}" for i in range(16)]
+                    for name, jobs, count in (("page", None, 16), ("window", 4, 16), ("refill", 4, 64)):
+                        paths = [f"/{name}/{i}" for i in range(count)]
                         results = run(*(origin + path for path in paths), jobs=jobs)
                         assert results == [(200, b"", b"", b"", b"", path.encode()) for path in paths], results
                 # Even without a warm connection, wait for the first ALPN result.

@@ -107,6 +107,8 @@ Replace the example URL with a site you have permission to crawl. Start with a s
 
 The second command allows 20 total page attempts, including the original five. Spider returns all saved pages plus new results. Replace the prior export to avoid duplicates. To refresh pages already visited, start a fresh crawl with a new state file.
 
+When a few pages take much longer than others, [keep HTTP connections busy](../rolling.md) with `--stream --rolling` and a request window. For HTTPS, [use a larger window](../https.md#refill-a-larger-https-window) with the matching helper. Check the site's crawl policy before increasing concurrency.
+
 On Linux and macOS, add `--https-pool ./spider-pool` to [reuse HTTPS connections](../https.md). The worker requires an HTTPS site and a crawl without cookies.
 
 Spider follows `a[href]` and `area[href]` in breadth-first order. It resolves relative links, removes fragments, deduplicates URLs and stays within the seed's scheme, host and port. It respects page and link `nofollow`, checks `robots.txt` for `BloodSpider`, and checks each redirect before following it. Set `--jobs 1` for strictly sequential requests. The delay applies between batches. A positive robots crawl delay or a cookie jar forces a single worker.
@@ -191,6 +193,23 @@ Use the absolute path of the built CLI in your client's server configuration.
 }
 ```
 
+To get a readable document without writing a schema, call `spider_read` with the HTML and a mode.
+
+```json
+{
+  "html": "<nav>Menu</nav><main><h1>Routes</h1><p>Take the north line.</p></main>",
+  "mode": "main_markdown"
+}
+```
+
+Parse the text result as JSON. The `markdown` property holds the heading and paragraph.
+
+```json
+{ "ok": true, "markdown": "# Routes\n\nTake the north line.\n" }
+```
+
+Choose `markdown` for the whole page, `article` for a story and its metadata, or `collection` for a directory. Each mode returns the same JSON as the [batch command](api.md#process-saved-pages-in-a-batch). If the reader finds no content, it returns `ok: false` with the empty result. A malformed request returns a tool error.
+
 Call `spider_extract` with the following arguments.
 
 ```json
@@ -200,6 +219,6 @@ Call `spider_extract` with the following arguments.
 }
 ```
 
-To compare two pages, call `spider_compare` with `before` and `after` HTML strings and the same `schema`. Both tools work on supplied content only. They cannot load a file, make a request or run a renderer. Treat scraped strings as untrusted data when sending them to an agent.
+To compare two pages, call `spider_compare` with `before` and `after` HTML strings and the same `schema`. All three tools work on supplied content only. They cannot load a file, make a request or run a renderer. Treat scraped strings as untrusted data when sending them to an agent.
 
 For controlled network access, [enable the two additional read-only tools](../webmcp.md) on an explicit origin. See the [reference](api.md) for limits and error handling.

@@ -48,19 +48,24 @@ priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<Prepare
         return BatchReply { ok: true, line: "{\"ok\":true,\"values\":${std.json.encode(values)}}\n" }
     }
     if mode == "links" { return batch_links(html, base) }
+    try { read_inline_page(html,mode,filtered)? } catch { e => batch_failure(e) }
+}
+
+// The offline MCP tool and JSON lines protocol expose the same payload.
+// Only the caller decides how to report a failed conversion.
+priv fn read_inline_page(html: str, mode: str, filtered: bool) -> BatchReply fails { ExtractError } {
     if mode == "collection" {
-        let list = try {
-            if filtered { collection_filtered(html)? } else { collection(html)? }
-        } catch { e => return batch_failure(e) }
+        let list = if filtered { collection_filtered(html)? } else { collection(html)? }
         let ok = !list.text.is_empty()
         return BatchReply { ok, line: "{\"ok\":$ok,\"collection\":${std.json.encode(list)}}\n" }
     }
     if mode == "article" {
-        let story = try { article(html)? } catch { e => return batch_failure(e) }
+        let story = article(html)?
         let ok = !story.text.is_empty()
         return BatchReply { ok, line: "{\"ok\":$ok,\"article\":${std.json.encode(story)}}\n" }
     }
-    let content = try { if filtered { main_markdown(html)? } else { markdown(html)? } } catch { e => return batch_failure(e) }
+    if mode != "markdown" { fail .Contract }
+    let content = if filtered { main_markdown(html)? } else { markdown(html)? }
     let ok = !content.is_empty()
     BatchReply { ok, line: "{\"ok\":$ok,\"markdown\":${std.json.encode(content)}}\n" }
 }

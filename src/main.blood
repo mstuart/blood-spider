@@ -297,7 +297,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.26.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.27.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {
@@ -306,6 +306,15 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if cfg.command == "export" || cfg.command == "audit" {
         return try { if cfg.command == "audit" { audit_command(cfg)? } else { export_journal(cfg)? } } catch {
             Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+        }
+    }
+    if cfg.rolling {
+        return provide { std.tasks.Tasks = std.tasks.PoolTasks } {
+            provide { http.Client.Reactor(pool_config()) } {
+                try { rolling_cli(cfg)? } catch {
+                    Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+                }
+            }
         }
     }
     provide { http.Client.Reactor(pool_config()) } {

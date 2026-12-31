@@ -39,7 +39,7 @@ def session(proc):
     assert "tools" in hello["capabilities"]
     request(proc, None, "notifications/initialized")
     names = {tool["name"] for tool in request(proc, 2, "tools/list")["tools"]}
-    assert names == {"spider_extract", "spider_compare"}
+    assert names == {"spider_extract", "spider_compare", "spider_read"}
     schema = {"fields": [{"name":"title", "css":"p"}]}
     a, b = "<p>青 🐍</p>", "<p>日本</p>"
     result = request(proc, 3, "tools/call", name="spider_extract", arguments=dict(schema=schema, html=a))
@@ -48,7 +48,11 @@ def session(proc):
     assert json.loads(result["content"][0]["text"])["changes"][0]["after"] == "日本"
     result = request(proc, 5, "tools/call", name="spider_extract", arguments=dict(schema=schema, html=a, file="file"))
     assert result["isError"]
-    assert request(proc, 6, "ping") == {}
+    bad = request(proc, 6, "tools/call", name="spider_read", arguments=dict(mode="bad", html=a))
+    assert bad["isError"]
+    read = request(proc, 7, "tools/call", name="spider_read", arguments=dict(mode="main_markdown", html=a))
+    assert json.loads(read["content"][0]["text"]) == {"ok": True, "markdown": "青 🐍\n"}
+    assert request(proc, 8, "ping") == {}
     proc.stdin.close()
     assert proc.wait(timeout=3) == 0 and not proc.stderr.read() and not proc.stdout.read()
 

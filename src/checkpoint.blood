@@ -48,7 +48,8 @@ priv fn options_valid(opts: CrawlOptions) -> bool {
     valid_filters(opts.filters) && (opts.filters.follow_attr.is_empty() || !opts.follow.is_empty()) &&
         (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
         opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
-        (opts.window == 0 || (opts.jobs <= opts.window && opts.window <= 16 &&
+        (opts.window == 0 || (opts.jobs <= opts.window &&
+            (opts.window <= 16 || (opts.window <= 64 && !opts.https_pool.is_empty())) &&
             opts.delay_ms == 0 && opts.retries == 0 && !opts.auto_throttle && opts.cookies.is_empty() &&
             opts.state.is_empty() && opts.journal.is_empty())) &&
         opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&

@@ -4,6 +4,8 @@ A reader that finds paragraphs in a news story can miss code, equations or table
 
 The source has a manually calibrated Markdown reference for each page. All 545 style labels are empty. Treat all pages as mixed content. The labels cannot establish which pages are articles. The dataset includes English, Chinese and pages with no language label. The source metadata can assign a page to several content categories.
 
+Read the [first comparison on the 212 reserved pages](PROSPECTIVE_RESULTS.md) and the [protocol fixed before that run](PROSPECTIVE.md). We now use those pages for development.
+
 ## Select sites before measuring readers
 
 Pin the source file and check all 545 records. Run the overlap audit without executing any reader or page scripts. Compare against the 1,333 earlier reader fixtures, 500 Dragnet inputs, and all 2,008 WCXB entries, including unused and overlapping pages.

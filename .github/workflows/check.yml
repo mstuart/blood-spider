@@ -91,6 +91,7 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/run.py --verify --split holdout
       - run: python3 -I -B benchmarks/unseen/layouts.py
       - run: python3 -I -B benchmarks/wcxb/run.py --verify
+      - run: python3 -I -B benchmarks/reserved/run.py --verify
       - name: Check saved associations, field recovery and reader limits
         run: |
           python3 -I -B benchmarks/associations/test.py

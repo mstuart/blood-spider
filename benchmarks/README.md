@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+The latest [reserved domain comparison](reserved/) checks both 0.16 and 0.15 against Trafilatura on 330 articles across 320 domains. Spider returned more exact articles but missed ten. All ten contribute zero to the primary score.
+
 For 0.16, compare [one command per page with a persistent batch](checked/), [incremental and full queue exports](changes/), [memory and speed on sustained HTTP and HTTPS crawls](sustained/) and [article precision on repeated preview cards](cards/).
 
 For 0.15, [compare field recovery](associations/) across grouped table columns and accessible labels. The [reader depth check](depth/) reports the cost of extracting more text on a noisy page. The [1,333-page replay](reader-0.15.0.json) tracks changes on the earlier article and snippet collections. These are regression checks. Use the first run on each collection to assess generalization.

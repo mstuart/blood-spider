@@ -318,12 +318,18 @@ function unwrap([page]) {
 const maxBuffer = 64 * 1024 ** 2;
 
 export class Spider {
-  constructor({
-    binary = process.env.SPIDER_BIN ?? "spider",
-    timeoutMs = 30000,
-  } = {}) {
+  #httpsPool;
+
+  constructor(options = {}) {
+    const { binary = process.env.SPIDER_BIN ?? "spider", timeoutMs = 30000 } = options;
+    const httpsPool = Object.hasOwn(options, "httpsPool") ? options.httpsPool : undefined;
     if (typeof binary !== "string" || !binary || binary.includes("\0")) {
       throw new TypeError("Invalid Spider executable");
+    }
+    if (httpsPool !== undefined && (typeof httpsPool !== "string" || !httpsPool.trim() ||
+        httpsPool.trimStart().startsWith("--") || httpsPool.includes("://") ||
+        httpsPool.includes("\0") || !httpsPool.isWellFormed())) {
+      throw new TypeError("Invalid httpsPool executable path");
     }
     if (
       !Number.isInteger(timeoutMs) ||
@@ -336,6 +342,7 @@ export class Spider {
     }
     this.binary = binary;
     this.timeoutMs = timeoutMs;
+    this.#httpsPool = httpsPool;
   }
 
   async #batch(mode, pages, arg, options, preserveLines = false) {
@@ -410,7 +417,7 @@ export class Spider {
   }
 
   crawlPages(url, options) {
-    return new CrawlStream(this.binary, this.timeoutMs, url, options);
+    return new CrawlStream(this.binary, this.timeoutMs, url, options, this.#httpsPool);
   }
 
   extractSession(options) {
@@ -513,6 +520,35 @@ function crawlOrigin(url) {
   return parsed.origin;
 }
 
+function scheduleArgs({ jobs, delayMs, retries, window, rolling, rollingPerWorker }, secure, httpsPool) {
+  const args = [];
+  if (secure && httpsPool !== undefined) args.push("--https-pool", httpsPool);
+  for (const [name, flag, value, min, max] of [
+    ["jobs", "--jobs", jobs, 1, 16],
+    ["delayMs", "--delay-ms", delayMs, 0, 60000],
+    ["retries", "--retries", retries, 0, 5],
+    ["window", "--window", window, jobs ?? 2, secure ? 64 : 16],
+  ]) {
+    if (value === undefined) continue;
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new RangeError(`${name} must be an integer from ${min} to ${max}`);
+    }
+    args.push(flag, String(value));
+  }
+  if (window !== undefined) {
+    if (delayMs !== 0 || retries !== 0) throw new TypeError("window requires delayMs and retries set to 0");
+    if (secure && !httpsPool) throw new TypeError("An HTTPS window requires httpsPool on Spider");
+  }
+  const modes = booleanArgs({ rolling, rollingPerWorker }, {
+    rolling: "--rolling", rollingPerWorker: "--rolling-per-worker",
+  });
+  if (modes.length > 1) throw new TypeError("Choose either rolling or rollingPerWorker");
+  if (modes.length && window === undefined) throw new TypeError("Rolling crawls require a window");
+  if (secure && rollingPerWorker) throw new TypeError("rollingPerWorker requires HTTP");
+  if (secure && rolling && window <= 16) throw new RangeError("HTTPS rolling requires a window from 17 to 64");
+  return args.concat(modes);
+}
+
 // Pull from stdout only on demand. readline can buffer arbitrarily many lines
 // or grow an unterminated line without checking its size.
 async function* crawlFrames(stdout) {
@@ -557,12 +593,14 @@ class CrawlStream {
   #closed = false;
   #failure;
 
-  constructor(binary, timeout, url, options = {}) {
+  constructor(binary, timeout, url, options = {}, httpsPool) {
     this.#origin = crawlOrigin(url);
-    if (!object(options) || Object.keys(options).some(key => !["follow", "depth", "limit"].includes(key))) {
-      throw new TypeError("Expected crawl options with follow, depth or limit");
+    const keys = ["follow", "depth", "limit", "jobs", "delayMs", "retries", "window", "rolling", "rollingPerWorker"];
+    if (!object(options) || Object.keys(options).some(key => !keys.includes(key))) {
+      throw new TypeError(`Expected crawl options from ${keys.join(", ")}`);
     }
-    const { depth = 2, limit = 50, follow } = { ...options };
+    const settings = { __proto__: null, ...options };
+    const { depth = 2, limit = 50, follow } = settings;
     if (!Number.isInteger(depth) || depth < 0 || depth > 32) {
       throw new RangeError("depth must be an integer from 0 to 32");
     }
@@ -577,6 +615,7 @@ class CrawlStream {
       }
       args.push("--follow", follow);
     }
+    args.push(...scheduleArgs(settings, this.#origin.startsWith("https://"), httpsPool));
     this.#depth = depth;
     this.#limit = limit;
     this.#timeout = timeout;

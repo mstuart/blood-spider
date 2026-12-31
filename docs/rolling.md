@@ -52,8 +52,14 @@ Leave off `--rolling` to wait for a complete window before emitting results. A f
 
 ## Options and failures
 
-Both protocols require zero delay and zero retries. Use `--rolling` with raw page output, CSS, XPath or a schema. Cookies, checkpoints, journals, automatic throttling, renderers, reader modes and `--keep-going` are incompatible. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots and path checks.
+Both rolling options support raw pages, CSS, XPath, a schema, or one reader. To use a reader, replace `--css h1` in any example above with [`--articles`](articles.md), [`--collections`](collections.md), or [`--discover`](discover.md). You can add `--filter-controls` to `--collections`.
+
+Article and collection readers skip pages with no matching text. Discovery writes a report for every page and exits with `1` if the crawl finds no items or any report contains JSON-LD issues. Spider still follows eligible links on pages that yield no results.
+
+Both protocols require zero delay and zero retries. Omit cookies, checkpoints, journals, automatic throttling, renderers, `--detail`, and `--keep-going`. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots, and path checks.
 
 Each timeout starts when a worker opens a request. A retryable status with a nonempty `Retry-After` header stops admission without waiting for the body. A fatal error cancels outstanding work. Previously written lines remain valid, and the command exits with an error. Treat those lines as a partial result.
 
-Run `python3 -I -B scripts/rolling.py ./spider` to check these behaviors against a local HTTP fixture. For HTTPS run `python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool`. On Linux, use `python3 -I -B scripts/rolling_stress.py ./spider` to check the same worker pool on one CPU, with blocked output and during cancellation. This second command needs `taskset`.
+Run `python3 -I -B scripts/rolling.py ./spider` to check these behaviors against a local HTTP fixture. For HTTPS run `python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool`. To compare reader output, stats, and exit codes with fixed windows on both protocols, run `python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool`.
+
+On Linux, use `python3 -I -B scripts/rolling_stress.py ./spider` to check the same worker pool on one CPU, with blocked output and during cancellation. This command needs `taskset`.

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/departures.*", "benchmarks/verify.py", "benchmarks/check_extraction.py", "benchmarks/unseen/body.*", "benchmarks/prospective/**", "scripts/batch_extract.py", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "benchmarks/positions/**", "benchmarks/form_groups/**", "benchmarks/markdown/**", "scripts/projected_text.py", "scripts/frontier_release.py", "scripts/filter_controls.py", "scripts/reader_file.py", "scripts/xpath_positions.py", "scripts/xpath_removed.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/check_client_examples.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/departures.*", "benchmarks/verify.py", "benchmarks/check_extraction.py", "benchmarks/unseen/body.*", "benchmarks/prospective/**", "scripts/batch_extract.py", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "benchmarks/positions/**", "benchmarks/form_groups/**", "benchmarks/markdown/**", "scripts/projected_text.py", "scripts/frontier_release.py", "scripts/filter_controls.py", "scripts/reader_file.py", "scripts/xpath_positions.py", "scripts/xpath_removed.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/check_client_examples.py", "scripts/check_crawl_schedule.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -59,10 +59,10 @@ jobs:
           node-version: 24
       - name: Test the clients against the Linux release and package them
         run: |
-          tar -xzf dist/blood-spider-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP" spider
+          tar -xzf dist/blood-spider-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP" spider spider-pool
           python3.12 scripts/bindings.py "$RUNNER_TEMP/spider"
           python3.12 scripts/package_clients.py dist
-          python3.12 scripts/check_client_examples.py dist "$RUNNER_TEMP/spider"
+          python3.12 scripts/check_client_examples.py dist "$RUNNER_TEMP/spider" --pool "$RUNNER_TEMP/spider-pool"
       - run: |
           python3 scripts/formula.py dist > dist/blood-spider.rb
           ruby -c dist/blood-spider.rb

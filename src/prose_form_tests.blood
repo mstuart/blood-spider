@@ -1,0 +1,65 @@
+namespace spider
+
+priv const FORM_LEAD: str = "The city will reopen the east bridge in early September."
+priv const FORM_TAIL: str = "Crews have replaced every damaged rail on the upper deck."
+
+test "prose recovers only the story from a page-wide postback form" {
+    let start = "<html><body><div><form method='post' id='aspnetForm'><input type='hidden' name='__VIEWSTATE'>"
+    let fields = "<fieldset><legend>Question</legend><p>Send feedback</p></fieldset><select><option>Yes</option></select>"
+    let inline = "<label>Choose</label><input value='draft'><output>Private</output><i role='textbox'>Notes</i>"
+    let lead = "<p>$FORM_LEAD <a href='/map'>Map$inline</a>.</p>"
+    let body = "<article><h1>Bridge</h1>$lead$fields<p><strong>$FORM_TAIL</strong></p><p>Stay safe.</p></article>"
+    let html = "$start<p>Unrelated prompt.</p><main>$body</main><button>Submit</button></form></div></body></html>"
+    let plain = "$FORM_LEAD Map.\n$FORM_TAIL\nStay safe."
+    let markdown = "$FORM_LEAD [Map](/map).\n\n**$FORM_TAIL**\n\nStay safe.\n"
+    assert prose_text(html)? == plain
+    assert prose_markdown(html)? == markdown
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, false)? == plain
+    let other = large_reader_document(html, "prose")?
+    assert render_prose(mut other, true)? == markdown
+}
+
+test "prose recognizes explicit form story bodies and discards embedded widgets" {
+    let noise = "<div class='newsletter'><p>$FORM_TAIL</p><input type='email'></div>"
+    let controls = "<p class='sendFeedback'>Vote</p><p role='search'>Find</p><textarea>Draft</textarea>"
+    let body = "<p>$FORM_LEAD</p>$noise$controls<p>$FORM_TAIL</p>"
+    for attr in ["itemprop='articleBody'", "class='story-body'", "role='article'"] {
+        let html = "<form><section $attr>$body</section></form>"
+        assert prose_text(html)? == "$FORM_LEAD\n$FORM_TAIL"
+        assert prose_markdown(html)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
+    }
+}
+
+test "prose excludes ordinary forms and ambiguous or unsubstantiated article markup" {
+    let parts = "<p>$FORM_LEAD</p><p>$FORM_TAIL</p>"
+    let story = "<article>$parts</article>"
+    for attr in ["name='loginForm'", "name='loginform'", "class='feed-back'", "action='/sign-in'", "id='siteSearch'",
+        "role='SEARCH'", "aria-label='Send feedback'", "class='subscription'", "role='form'", "hidden"] {
+        let html = "<form $attr>$story</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+    let linked = "<p><a href='/more'>$FORM_TAIL</a></p>"
+    let deep = "<div>".repeat(65)
+    for inside in ["<main>$parts</main>", "$story$story", "<section hidden>$story</section>",
+        "<fieldset>$story</fieldset>", "<div class='feedback'>$story</div>", "<input type='password'>$story",
+        "<article><p>$FORM_LEAD</p>$linked<p hidden>$FORM_TAIL</p></article>", "$deep$story"] {
+        let html = "<form>$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+    let form = "<form>$story</form>"
+    assert prose_text("$form$form")?.is_empty()
+    assert prose_text("<div hidden>$form</div>")?.is_empty()
+    assert prose_text("<article>$form</article>")?.is_empty()
+    assert prose_text("$form<p>Existing story.</p>")? == "Existing story."
+    assert prose_markdown("$form<p>Existing story.</p>")? == "Existing story.\n"
+}
+
+test "prose form markers distinguish research and commentary from controls" {
+    let body = "<article id='researchBrief'><p>$FORM_LEAD</p><p class='commentary'>$FORM_TAIL</p></article>"
+    let html = "<form class='research' action='/research/paper.aspx'>$body</form>"
+    assert prose_text(html)? == "$FORM_LEAD\n$FORM_TAIL"
+    assert prose_markdown(html)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
+}

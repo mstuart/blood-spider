@@ -1,15 +1,17 @@
 # Prose extraction on older news layouts
 
-Spider 0.40.0 improved word F1 on **20 of 1,171 DAnIEL pages** in both plain text and Markdown. The other 1,151 pages tied with [0.39.0](PROSE.md). On this 2011–2012 sample, the [original Spider article reader and Trafilatura](RESULTS.md) still scored higher on average. Both collections below are development data. Test the readers on a sample of your own archive before choosing one.
+Compared with [0.40.0](layouts40.json), Spider 0.41.0 improved word F1 and four-token F1 on **39 of 1,171 DAnIEL pages** across 22 sites. Plain text and Markdown improved on the same pages. On the other 1,132 pages, all statuses, counts, and output digests stayed the same. The [original Spider article reader and Trafilatura](RESULTS.md) still had higher average scores on this 2011–2012 sample.
 
-On pages without explicit story markup, [`prose`](../../docs/query.md#read-the-body-of-a-story) can now recover lines separated by `<br>` inside a single `<div>` that also contains a block such as a dateline. It can also trim short groups of links before or after a group of substantial paragraphs. Check the first and last paragraphs for missing text and stray navigation.
+Older news sites sometimes nest a table with the story inside a larger cell with navigation links. [`prose`](../../docs/query.md#read-the-body-of-a-story) can narrow the selection to one inner cell if it contains substantial text and no other paragraphs compete with it. This can leave out the headline along with the navigation. If you need the title, try [`article`](../../docs/articles.md) and check the opening paragraphs against the original page.
 
 ## Compare the readers
 
-The [0.40.0 report](layouts40.json) gives each of the 385 sites equal weight. The last column compares each 0.40.0 prose mode with its 0.39.0 counterpart. The [paired 95% intervals](EXPERIMENT.md#score-and-verify) resample whole sites 10,000 times and describe variation within this sample.
+The [0.41.0 report](layouts41.json) gives each of the 385 sites equal weight. The last column compares each prose mode with the same mode in the previous version. The [paired 95% intervals](EXPERIMENT.md#score-and-verify) resample whole sites 10,000 times. Both collections on this page are development data. Test the readers on a sample of your own archive before choosing one.
 
-| Reader | Word F1 | Four-token F1 | Word F1 change from 0.39.0 (95% interval) |
+| Reader | Word F1 | Four-token F1 | Word F1 change from previous version (95% interval) |
 | --- | ---: | ---: | ---: |
+| Prose text 0.41.0 | 0.8219 | 0.8102 | +0.0102 (+0.0052 to +0.0161) |
+| Prose Markdown 0.41.0 | 0.8169 | 0.8050 | +0.0102 (+0.0052 to +0.0161) |
 | Prose text 0.40.0 | 0.8116 | 0.7997 | +0.0120 (+0.0047 to +0.0209) |
 | Prose Markdown 0.40.0 | 0.8068 | 0.7946 | +0.0118 (+0.0046 to +0.0205) |
 | Prose text 0.39.0 | 0.7996 | 0.7859 | |
@@ -17,30 +19,54 @@ The [0.40.0 report](layouts40.json) gives each of the 385 sites equal weight. Th
 | Spider 0.28.0 `article --text` | 0.8785 | 0.8698 | |
 | Trafilatura 2.4.0 text | 0.8535 | 0.8419 | |
 
-The [scorer](PROSE.md#how-the-comparison-works) counts repeated words and consecutive four-token sequences against the same plain text references. It scores the text of rendered Markdown, so formatting and link destinations need separate checks. Both versions returned empty output on the same eight pages in each mode. Those pages scored zero.
+The [scorer](PROSE.md#how-the-comparison-works) counts repeated words and consecutive four-token sequences against the same plain text references. It scores the text of rendered Markdown, so formatting and link destinations need separate checks. All three prose versions returned empty output on the same eight pages in each mode. Those pages scored zero.
 
-## Inspect the changes
+On the [newer sample of 191 articles from 97 sites](../publishers/PROSE.md), [0.41.0](../publishers/layouts41.json) matched [0.40.0](../publishers/layouts40.json) on every status, token count, and output digest. Site mean word F1 stayed at 0.9447 for text and 0.9446 for Markdown.
 
-The same 20 pages across 15 sites improved on both metrics in both modes. On 15 pages, both matching and unmatched word counts rose. The other five lost unmatched words. On the page whose digest starts with `76fec65`, both modes lost one match and dropped 130 unmatched words, raising F1.
+## Which words did 0.41.0 lose?
+
+On 38 of the 39 changed pages, Spider returned fewer unmatched words. On 31 of those pages, it also matched fewer reference words, but the gain in precision outweighed the loss in recall. Only one page gained matches. Both modes added 160 matches and 15 unmatched words on that page.
+
+| Mode | Matches gained | Matches lost | Net matches | Unmatched words added | Unmatched words removed | Net unmatched words |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Text | 160 | 345 | −185 | 15 | 8,625 | −8,610 |
+| Markdown | 160 | 336 | −176 | 15 | 8,581 | −8,566 |
+
+We replayed both builds on all 39 changed pages and checked the counts and output digests against the saved reports. On **29 pages**, both modes lost a match for the complete first reference paragraph. On 25 of those pages, the paragraph also appeared in the HTML `<title>` after tokenization.
+
+Of the 335 later reference paragraphs, both modes kept all 328 that matched in full before and gained five on one page. When we excluded the first paragraph from each reference, neither mode lost a single-word match or a four-token match. The [paragraph check](layout_losses.py) looks for consecutive tokens anywhere in the output. A repeated passage can preserve a match, and the first paragraph can include more than a headline. The scores above use the full references.
+
+## What changed in 0.40.0?
+
+Spider 0.40.0 recovered lines separated by `<br>` inside a single `<div>` and trimmed short groups of links around substantial paragraphs. Compared with [0.39.0](PROSE.md), both modes improved on 20 pages across 15 sites and tied on the other 1,151 pages. On 15 pages, both matching and unmatched word counts rose. The other five lost unmatched words. On the page whose digest starts with `76fec65`, both modes lost one match and dropped 130 unmatched words, raising F1.
 
 | Mode | Matches gained | Matches lost | Net matches | Unmatched words added | Unmatched words removed | Net unmatched words |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Text | 5,658 | 1 | +5,657 | 797 | 278 | +519 |
 | Markdown | 5,649 | 1 | +5,648 | 1,034 | 278 | +756 |
 
-On the [newer sample of 191 articles from 97 sites](../publishers/PROSE.md), [0.40.0](../publishers/layouts40.json) matched [0.39.0](../publishers/prose.json) on every status, token count, and output digest. Site mean word F1 stayed at 0.9447 for text and 0.9446 for Markdown.
-
 ## Verify the saved reports offline
 
-Run from the repository root with Python 3.12. Only the standard library and files in the checkout are required. The first command prints the comparisons with article and Trafilatura. Add `--pages` to the second command to inspect individual changes by digest. Look for `candidate_minus_earlier` in the publisher results.
+Run from the repository root with Python 3.12. Only the standard library and files in the checkout are required. The first Python command prints the comparisons with article and Trafilatura. Add `--pages` to `compare_prose.py` to inspect individual changes by digest. Look for `candidate_minus_earlier` in the publisher results.
 
 ```sh
 d=benchmarks/daniel
 p=benchmarks/publishers
-python3 -I -B -S "$d/prose.py" --verify "$d/layouts40.json"
-python3 -I -B -S "$d/compare_prose.py" "$d/prose.json" "$d/layouts40.json"
-python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
+python3 -I -B -S "$d/prose.py" --verify "$d/layouts41.json"
+python3 -I -B -S "$d/compare_prose.py" "$d/layouts40.json" "$d/layouts41.json"
+python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
 ```
+
+## Replay the paragraph check
+
+Prepare the [Waddle archive](README.md#reproduce-the-audit) and [Python environment](PROSE.md#replay-or-measure-a-build) outside the checkout. Keep `$d` from above. Set `$before` and `$after` to your 0.40.0 and 0.41.0 executables, respectively. Disable network access before running the check.
+
+```sh
+"$py" -I -B "$d/layout_losses.py" --archive "$work/waddle.tar.gz" \
+  --before "$before" --after "$after"
+```
+
+The script checks each changed output against the corresponding report and prints counts without page text. Expect `first_lost` to be 29 and `later_lost` to be 0 in both modes.
 
 ## Measure a build offline
 
@@ -55,4 +81,4 @@ Disable network access and choose unused output paths. Both runners call `spider
   --source "$work/news.tar.gz" --binary "$candidate" --baseline-binary "$baseline"
 ```
 
-To compare the new build with 0.39.0, substitute these two output paths for the corresponding `layouts40.json` paths in the verification commands.
+To compare the new build with 0.40.0, substitute these two output paths for the corresponding `layouts41.json` paths in the verification commands.

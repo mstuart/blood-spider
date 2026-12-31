@@ -402,7 +402,8 @@ class Spider:
     """One subprocess per call or explicit session. The timeout is in seconds."""
 
     def __init__(
-        self, binary: str | os.PathLike[str] | None = None, *, timeout: float = 30
+        self, binary: str | os.PathLike[str] | None = None, *, timeout: float = 30,
+        https_pool: str | os.PathLike[str] | None = None,
     ):
         self.binary = (
             os.fspath(binary)
@@ -414,6 +415,11 @@ class Spider:
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("timeout must be positive and finite")
         self.timeout = timeout
+        self._https_pool = None if https_pool is None else _string(os.fspath(https_pool))
+        if self._https_pool is not None:
+            path = self._https_pool
+            if not path.strip() or path.lstrip().startswith("--") or "\0" in path or "://" in path:
+                raise ValueError("invalid https_pool executable path")
 
     def _batch(
         self,
@@ -451,10 +457,19 @@ class Spider:
         return results
 
     def crawl_pages(
-        self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50
+        self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
+        jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
+        window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
     ) -> CrawlStream:
-        """Start one live crawl. Use a context manager and exhaust the iterator to verify completion."""
-        return CrawlStream(self, url, follow=follow, depth=depth, limit=limit)
+        """Start a live crawl. Exhaust the iterator in a context manager to verify completion.
+
+        A window requires delay_ms=0 and retries=0. For HTTPS windows, configure
+        a trusted https_pool executable on Spider. Choose at most one rolling mode.
+        """
+        return CrawlStream(
+            self, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
+            retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+        )
 
     def extract_session(
         self,
@@ -1058,7 +1073,9 @@ class CrawlStream(_Worker, Iterator[CrawlPage]):
     """A single live CLI crawl. Iterating to EOF checks its final exit status."""
 
     def __init__(
-        self, client: Spider, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50
+        self, client: Spider, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
+        jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
+        window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
     ):
         self._origin = _crawl_origin(url)
         if type(depth) is not int or not 0 <= depth <= 32:
@@ -1073,6 +1090,37 @@ class CrawlStream(_Worker, Iterator[CrawlPage]):
             ):
                 raise ValueError("invalid follow selector")
             args.extend(["--follow", follow])
+        secure = self._origin[0] == "https"
+        if secure and client._https_pool is not None:
+            args.extend(["--https-pool", client._https_pool])
+        for name, value, low, high in (
+            ("jobs", jobs, 1, 16), ("delay_ms", delay_ms, 0, 60000), ("retries", retries, 0, 5),
+        ):
+            if value is not None:
+                if type(value) is not int or not low <= value <= high:
+                    raise ValueError(f"{name} must be an integer from {low} to {high}")
+                args.extend(["--" + name.replace("_", "-"), str(value)])
+        if window is not None:
+            minimum = 2 if jobs is None else jobs  # Spider's default is two jobs.
+            maximum = 64 if secure else 16
+            if type(window) is not int or not minimum <= window <= maximum:
+                raise ValueError(f"window must be an integer from {minimum} to {maximum}")
+            if delay_ms != 0 or retries != 0:
+                raise ValueError("window requires delay_ms=0 and retries=0")
+            if secure and client._https_pool is None:
+                raise ValueError("HTTPS windows require Spider(https_pool=...)")
+            args.extend(["--window", str(window)])
+        modes = _flag("rolling", rolling) + _flag("rolling_per_worker", rolling_per_worker)
+        if modes:
+            if len(modes) > 1:
+                raise ValueError("choose either rolling or rolling_per_worker")
+            if window is None:
+                raise ValueError("rolling modes require a window")
+            if secure and rolling_per_worker:
+                raise ValueError("rolling_per_worker requires HTTP")
+            if secure and window <= 16:
+                raise ValueError("rolling over HTTPS requires a window from 17 to 64")
+            args.extend(modes)
         self._limit = limit
         self._depth = depth
         self._last_depth = -1

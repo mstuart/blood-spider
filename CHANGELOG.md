@@ -1,25 +1,25 @@
-# Blood Spider 0.40.0
+# Blood Spider 0.41.0
 
-## Check what a price means
+## Stream pages and extracted records
 
-Spider can now [withhold a price](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same) when a page changes the recorded currency, unit or variant. The amount and product key can stay the same. Inspect the fingerprint to see which attributes Spider recorded. The check also works when a moved selector has an independent witness.
+Choose the job count, delay, retry limit and window from [Python, Node.js or Rust](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/integrations.md#schedule-concurrent-requests). The default settings stay the same. Use a rolling window only where the site permits concurrent requests without a delay.
 
-## Select one item and wait for the whole list
+The [rolling CLI](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/rolling.md#options-and-failures) also streams article, collection and discovery results. Check the exit code after the last row. A late request can still fail.
 
-Use [`(//li)[1]`](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/query.md#select-one-match-across-several-parents) for the first item across several lists. Use `//li[1]` for the first item under each parent.
+For a [persistent queue](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/frontier.md#control-the-workload), a local worker can keep its HTTPS connections across consecutive batches on one origin. It closes the helper on a failed visit, an origin change or exit.
 
-For a list that loads in pieces, set [`rowCountAttr`](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/browser.md#wait-for-all-rows-on-each-page) on the page marker. The browser waits for the full count before it advances. Scroll collection also checks whether a pane grew after reaching the old bottom.
+## Select a parent and check an offer
 
-## Read saved stories and Office files
+Use [`article:has(> ul > li.tag)`](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/query.md#select-a-parent-with-a-specific-child-path) to match an article with a tagged item in a direct child list. The selector can also follow adjacent and later siblings.
 
-The [prose readers](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/daniel/LAYOUTS.md) recovered text split by line breaks inside a single article block. Word F1 rose on 20 of 1,171 older articles and tied on the rest. The older `article --text` reader still scored higher overall on that sample.
+When an Offer supplies an unambiguous [currency in a sibling `meta` element](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), Spider can now withhold a price if its currency changes or disappears. The product key, amount and selector can all stay the same.
 
-The [document readers](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/documents.md#read-text-and-metadata) preserve worksheet order across standalone chart sheets. The Word reader skips deleted cells and their note references.
+## Replace a completed export
 
-## Recover from worker errors
+Use [`--output FILE`](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/pipeline.md#replace-an-export-file-safely) with `python3 -m pipeline export` or `conflicts`. A reader opening the file sees the previous snapshot until the new file replaces it. Omit the option to stream JSON Lines to stdout.
 
-Python, Node.js and Rust expose [single-page rejection reasons](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/integrations.md#handle-a-rejected-page). Upgrade [pipeline workers and the coordinator](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/pipeline.md#connect-another-host) together. A worker can retry a lost failure report once without restarting an accepted delay.
+## Read stories in older layouts
 
-## Reuse secure connections
+The prose readers separate a story from navigation in nested tables. On [1,171 older news pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/daniel/LAYOUTS.md), both modes improved word F1 on 39 pages and tied on the rest. They also omitted some opening text. Use `article` if you need a headline, and check the first paragraph on a sample of your pages.
 
-The HTTPS helper can retain up to 16 idle connections across windows. In [eight paired local runs](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/mixed_rolling/POOL.md) with 16 jobs and 16 pages per window, the change cut connections from 199 to 16 and raised the median paired rate by 28.6%. [Compare window sizes and rolling output](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/mixed_rolling/RESULTS.md) before choosing a schedule.
+On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/ispras/RESULTS.md), 0.41 matched all 0.39 prose results. Trafilatura had the higher average word F1 on those sites. The paired 95% interval included a tie.

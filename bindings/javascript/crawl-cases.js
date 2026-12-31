@@ -17,7 +17,7 @@ const item = "<h1>Café</h1>\n";
 const options = { follow: "a.product", depth: 1, limit: 25 };
 
 // Gate the second response so the seed must arrive before the crawl finishes.
-async function catalog(t, status = 200) {
+async function catalog(t, status = 200, listing = index) {
   const requests = [];
   let requested;
   const pending = new Promise(resolve => { requested = resolve; });
@@ -31,7 +31,8 @@ async function catalog(t, status = 200) {
       res.end(html);
     };
     if (req.url === "/robots.txt") send("User-agent: *\nDisallow: /blocked\n");
-    else if (req.url === "/") send(index);
+    else if (req.url === "/") send(listing);
+    else if (req.url === "/first") send("First");
     else if (req.url === "/item") {
       requested(res);
       if (status !== 200) send(item, status);
@@ -72,6 +73,23 @@ test("depth zero only requests the seed and robots denial rejects", async t => {
   assert.deepEqual(requests, ["/robots.txt", "/", "/robots.txt"]);
 });
 
+const fast = { jobs: 2, delayMs: 0, retries: 0, window: 16 };
+
+for (const mode of ["rolling", "rollingPerWorker"]) {
+  test(`${mode} yields the first child while the second is still pending`, { timeout: 12000 }, async t => {
+    const { url, spider, pending } = await catalog(t, 200, '<a class="product" href="/first">First</a>' + index);
+    const pages = spider.crawlPages(url, { ...options, ...fast, [mode]: true });
+    t.after(() => pages.close());
+    assert.equal((await pages.next()).value.url, url);
+    assert.equal((await pages.next()).value.url, url + "first");
+    const response = await pending;
+    response.setHeader("Content-Type", "text/html");
+    response.end("Second");
+    assert.equal((await pages.next()).value.url, url + "item");
+    assert.equal((await pages.next()).done, true);
+  });
+}
+
 test("a late 503 rejects after a valid seed", async t => {
   const { url, spider } = await catalog(t, 503);
   const pages = spider.crawlPages(url, options);
@@ -99,21 +117,24 @@ const good = JSON.stringify(seed);
 const follow = 'a[data-name="a b"]';
 const done = { done: true, value: undefined };
 
-async function stub(t, body, { timeoutMs = 4000, crawl = { depth: 1, follow } } = {}) {
+async function stub(t, body, {
+  timeoutMs = 4000, crawl = { depth: 1, follow }, seedUrl = url, httpsPool, flags = [],
+} = {}) {
   const dir = await mkdtemp(join(tmpdir(), "crawl stub "));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const binary = join(dir, "crawl.cjs");
-  const args = ["crawl", url, "--stream", "--depth", String(crawl.depth ?? 2), "--limit", String(crawl.limit ?? 50)];
+  const args = ["crawl", seedUrl, "--stream", "--depth", String(crawl.depth ?? 2), "--limit", String(crawl.limit ?? 50)];
   if (crawl.follow) args.push("--follow", crawl.follow);
+  args.push(...flags);
   await writeFile(binary, `#!/usr/bin/env node
 const fs = require("node:fs");
 fs.writeFileSync(__filename + ".pid", String(process.pid));
 require("node:assert/strict").deepEqual(process.argv.slice(2), ${JSON.stringify(args)});
-const seed = ${good};
+const seed = ${JSON.stringify({ ...seed, url: seedUrl })};
 const good = JSON.stringify(seed);
 const hang = () => setInterval(() => {}, 30000);
 ${body}\n`, { mode: 0o700 });
-  const pages = new Spider({ binary, timeoutMs }).crawlPages(url, crawl);
+  const pages = new Spider({ binary, timeoutMs, httpsPool }).crawlPages(seedUrl, crawl);
   t.after(() => pages.close());
   return {
     pages, binary,
@@ -125,6 +146,57 @@ ${body}\n`, { mode: 0o700 });
     },
   };
 }
+
+test("only explicit scheduling flags reach the CLI and only HTTPS uses the helper", async t => {
+  const http = "http://example.test/";
+  const httpsPool = "/trusted helper/spider-pool";
+  const helper = ["--https-pool", httpsPool];
+  const zero = ["--delay-ms", "0", "--retries", "0"];
+  const fixed = ["--jobs", "2", ...zero, "--window", "16"];
+  for (const [seedUrl, crawl, flags] of [
+    [http, { rolling: false, rollingPerWorker: false }, []],
+    [http, { jobs: 16, delayMs: 60000, retries: 5 }, ["--jobs", "16", "--delay-ms", "60000", "--retries", "5"]],
+    [http, { jobs: 1, delayMs: 0, retries: 0, window: 1 }, ["--jobs", "1", ...zero, "--window", "1"]],
+    [http, { ...fast, rolling: true }, [...fixed, "--rolling"]],
+    [http, { ...fast, rollingPerWorker: true }, [...fixed, "--rolling-per-worker"]],
+    [url, {}, helper],
+    [url, fast, [...helper, ...fixed]],
+    [url, { delayMs: 0, retries: 0, window: 17, rolling: true }, [...helper, ...zero, "--window", "17", "--rolling"]],
+    ["HTTPS://example.test/", { ...fast, window: 64 }, [...helper, "--jobs", "2", ...zero, "--window", "64"]],
+  ]) {
+    const { pages } = await stub(t, "console.log(good)", { seedUrl, crawl, httpsPool, flags });
+    assert.equal((await pages.next()).value.url, seedUrl);
+    assert.deepEqual(await pages.next(), done);
+  }
+});
+
+test("invalid schedules and helper paths fail before spawn", () => {
+  const binary = "/missing/spider";
+  const http = "http://example.test/";
+  const spider = new Spider({ binary, httpsPool: "./spider-pool" });
+  for (const httpsPool of [null, true, 1, "", " ", "--jobs", " --renderer", url, "a\0b", "\ud800"]) {
+    assert.throws(() => new Spider({ binary, httpsPool }), TypeError);
+  }
+  for (const key of ["jobs", "delayMs", "retries", "window"]) {
+    for (const value of [-1, false, 1.5, NaN, "1", Infinity, null]) {
+      assert.throws(() => spider.crawlPages(http, { [key]: value }), RangeError);
+    }
+  }
+  for (const bad of [
+    { jobs: 0 }, { jobs: 17 }, { delayMs: 60001 }, { retries: 6 }, { window: 0 }, { window: 17 },
+    { delayMs: 0, retries: 0, window: 1 }, { ...fast, jobs: 4, window: 3 },
+  ]) assert.throws(() => spider.crawlPages(http, bad), RangeError);
+  for (const bad of [
+    { httpsPool: "./spider-pool" }, { delayMs: 0, window: 16 }, { retries: 0, window: 16 },
+    { ...fast, retries: 1 }, { ...fast, delayMs: 1 }, { rolling: true }, { rollingPerWorker: true },
+    { ...fast, rolling: true, rollingPerWorker: true }, { ...fast, rolling: "false" },
+    { ...fast, rollingPerWorker: 1 }, { ...fast, rolling: null },
+  ]) assert.throws(() => spider.crawlPages(http, bad), TypeError);
+  assert.throws(() => new Spider({ binary }).crawlPages(url, fast), /httpsPool/);
+  assert.throws(() => spider.crawlPages(url, { ...fast, window: 65 }), RangeError);
+  assert.throws(() => spider.crawlPages(url, { ...fast, rolling: true }), RangeError);
+  assert.throws(() => spider.crawlPages(url, { ...fast, window: 17, rollingPerWorker: true }), TypeError);
+});
 
 test("reject invalid seeds and unsupported crawl options before starting Spider", async () => {
   const spider = new Spider({ binary: "/missing/spider" });
@@ -224,7 +296,19 @@ test("enforce attempt, depth, HTML, frame and diagnostic budgets", async t => {
 
 test("deadline includes incomplete lines and the wait for exit", async t => {
   for (const body of ["process.stdout.write('x')", "process.stdout.end()"]) {
-    const { pages, reaped } = await stub(t, body + "; hang()", { timeoutMs: 400 });
+    const { pages, reaped, binary } = await stub(t, body + '; fs.writeFileSync(__filename + ".ready", "yes"); hang()', { timeoutMs: 400 });
+    // Start the read deadline after the worker has written the fragment
+    // or closed stdout. A slow Node startup would test a different timeout.
+    const expires = Date.now() + 10000;
+    for (;;) {
+      try {
+        await readFile(binary + ".ready");
+        break;
+      } catch (error) {
+        if (error.code !== "ENOENT" || Date.now() >= expires) throw error;
+        await delay(10);
+      }
+    }
     await assert.rejects(pages.next(), /timed out/);
     await reaped();
   }

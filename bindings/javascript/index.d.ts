@@ -12,6 +12,18 @@ export interface CrawlOptions {
   follow?: string;
   depth?: number;
   limit?: number;
+  /** Maximum concurrent requests, from 1 to 16. Defaults to 2. */
+  jobs?: number;
+  /** Delay in milliseconds, from 0 to 60000. Defaults to 250. */
+  delayMs?: number;
+  /** Retries from 0 to 5. Defaults to 2. */
+  retries?: number;
+  /** At least jobs, up to 16 for HTTP or 64 with the HTTPS helper. Set delayMs and retries to 0. */
+  window?: number;
+  /** Stream in discovery order during a window. HTTPS requires a window of at least 17. */
+  rolling?: boolean;
+  /** Use a separate HTTP connection per worker. Requires a window and excludes rolling. */
+  rollingPerWorker?: boolean;
 }
 
 export interface CrawlStream extends AsyncIterator<CrawlPage, void> {
@@ -132,7 +144,12 @@ export interface ExtractSession {
 }
 
 export class Spider {
-  constructor(options?: { binary?: string; timeoutMs?: number });
+  constructor(options?: {
+    binary?: string;
+    timeoutMs?: number;
+    /** Trusted spider-pool executable path for HTTPS crawls only. */
+    httpsPool?: string;
+  });
   binary: string;
   timeoutMs: number;
   /** Start one network crawl. Exhaust the iterator to check the final exit status. */

@@ -24,7 +24,7 @@ mod crawl;
 mod jsonld;
 mod readers;
 mod session;
-pub use crawl::{CrawlOptions, CrawlPage, CrawlStream};
+pub use crawl::{CrawlOptions, CrawlPage, CrawlSchedule, CrawlStream, PooledSpider};
 pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
 pub use readers::LargeFile;
 pub use session::{ArchiveSession, ExtractSession, JsonLdSession, MarkdownSession, ProseSession};

@@ -13,6 +13,7 @@ priv struct Labels {
     compact: bool = false
     has_skus: bool = false
     has_product_ids: bool = false
+    offer_currencies: Map<bsoup.Node, str> = Map.new()
     columns: Map<bsoup.Node, str> = Map.new()
     aria_columns: Map<bsoup.Node, str> = Map.new()
     grouped_columns: Map<bsoup.Node, str> = Map.new()
@@ -158,6 +159,7 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         if !labels.has_skus && page.has_attr(n,"data-sku") { labels.has_skus = true }
         if !labels.has_product_ids && page.has_attr(n,"data-product-id") { labels.has_product_ids = true }
         if page.name(n) == "table" { index_table(page, n, mut labels) }
+        if page.has_attr(n,"itemscope") { index_offer_currency(page,n,mut labels) }
         let tag = page.name(n)
         if tag == "form" || tag == "section" || page.has_attr(n,"role") || page.has_attr(n,"form") {
             collect_control_scopes(page, n, mut scopes)

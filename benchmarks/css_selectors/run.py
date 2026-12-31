@@ -38,6 +38,27 @@ def page(content):
 
 
 PAGES = [page(CONTENT), page(CONTENT[::-1]), page(CONTENT[2:])]
+ARTICLES = [
+    "<article id='direct'><ul><li class='tag'>A</li><li>B</li></ul></article>",
+    "<article id='nested'><ul></ul><div><ul><li class='tag'>C</li></ul></div></article>",
+    "<article id='gap'><h2>Title</h2><p> </p></article>",
+    "<article id='blank'><h2>Title</h2><p class='a>b' data-x='), > +'></p></article>",
+]
+RELATIVE_PAGES = [
+    "<!doctype html><html><body>" + "".join(items) + "</body></html>"
+    for items in (ARTICLES, ARTICLES[::-1], ARTICLES[::2] + ARTICLES[1::2])
+]
+RELATIVE_SELECTORS = [
+    "article:has(> ul > li.tag)", "article:has(ul li.tag)", "article:has(>ul>li+li)",
+    "article:has(~ article > p:empty)", "article:has(+ article > h2 + p:empty)",
+    "article:has(+ article p:empty, > h2 ~ p:empty, > img)",
+    "article:has(> h2 + p):has(+ article p)", "article:not(:has(> ul > li.tag, > div li))",
+    "article:has(> :is(h1, h2) + p:nth-child(2 of h2, p):empty)",
+    "article:HAS(h2 + p[data-x='), > +'])", r"article:\68 as(> h2 /* ) , > */ + .a\>b)",
+    r"article:has(> \75 l  li)", "article:is(:has(h2 + p), :has(ul > li))",
+    "article:nth-child(2 of :has(ul li))", "article:has(> ul)", "article:has(> h2)",
+]
+
 CLASS_SEPARATORS = [
     " ", "  ", "\t", "\r\n", "\f", "&#9;", "&#13;", "&#x20;",
     "\u00a0", "&nbsp;", "&#160;", "&#xA0;", "\u2003", "&emsp;", "\u202f", "\u200b",
@@ -151,6 +172,7 @@ def main():
     failed = False
     for suite, pages, selectors, flags in [
         ("empty", PAGES, SELECTORS, []),
+        ("relative", RELATIVE_PAGES, RELATIVE_SELECTORS, []),
         ("class", CLASS_PAGES, CLASS_SELECTORS, ["--repair-html"]),
         ("lists", [list_page()], LIST_SELECTORS, ["--repair-html"]),
     ]:

@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.40 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.41 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -51,7 +51,7 @@ Each JSON-encoded HTML string must still fit in 4 MiB including quotes and escap
 
 ## Stream live pages
 
-Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. Use an ASCII hostname (Punycode for internationalized names) or an IP address, omit credentials, and keep the URL within 8,192 UTF-8 bytes. HTTPS requires curl 8.4 or later.
+Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. Use an ASCII hostname (Punycode for internationalized names) or an IP address, omit credentials, and keep the URL within 8,192 UTF-8 bytes. By default, HTTPS requires curl 8.4 or later.
 
 For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
 
@@ -73,11 +73,49 @@ fn main() -> std::io::Result<()> {
 
 The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted product page at depth 1 in discovery order. Each line prints the depth, HTTP status, final URL, and decoded HTML size in bytes. The CLI enforces same-origin navigation, robots rules, and deduplication.
 
-`CrawlOptions::default()` follows links on `a` and `area` elements to depth 2, with a limit of 50 page attempts including the seed. You can set `follow` to a CSS selector of up to 512 UTF-8 bytes, `depth` to 0 through 32, and `limit` to 1 through 1,000. The client accepts only these three options.
+`CrawlOptions::default()` follows links on `a` and `area` elements to depth 2, with a limit of 50 page attempts including the seed. You can set `follow` to a CSS selector of up to 512 UTF-8 bytes, `depth` to 0 through 32, and `limit` to 1 through 1,000.
 
 Exhaust the `CrawlStream` and check each result with `?` to catch a nonzero exit even after the last page. A malformed reply or timeout also returns an I/O error and ends the stream. Each `next()` gets its own `Spider::timeout` (30 seconds by default), including the final wait for process exit. Time spent processing a page doesn't count. Rust reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
 
 Breaking out of the loop above drops the stream, cancels the remaining crawl, and waits for the CLI to stop. If you iterate by mutable reference, call `pages.close()` or drop the stream to cancel. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
+
+## Schedule live requests
+
+Use `crawl_pages_with_schedule` when a slow page keeps other requests waiting. Check that `spider --help` lists `--rolling`. Run this example against a local HTTP site that permits concurrent requests without a delay. Replace the URL with your server's address.
+
+```rust
+use blood_spider::{CrawlOptions, CrawlSchedule, Spider};
+
+fn main() -> std::io::Result<()> {
+    let url = "http://127.0.0.1:8000/";
+    let options = CrawlOptions { depth: 1, ..Default::default() };
+    let schedule = CrawlSchedule {
+        jobs: 4,
+        delay_ms: 0,
+        retries: 0,
+        window: Some(16),
+        rolling: true,
+        ..Default::default()
+    };
+    for page in Spider::default().crawl_pages_with_schedule(url, options, schedule)? {
+        println!("{}", page?.url);
+    }
+    Ok(())
+}
+```
+
+The loop prints the seed URL first, then linked URLs in discovery order. Up to four requests can run at once. A positive robots crawl delay forces one request at a time. Read the stream to the end because a later error can leave you with partial results.
+
+`crawl_pages` and `CrawlSchedule::default()` use 2 jobs, a 250 ms delay, 2 retries, and no window. Set `jobs` to 1 through 16, `delay_ms` to 0 through 60,000, and `retries` to 0 through 5. Every window requires zero delay and zero retries. Invalid schedules return `std::io::ErrorKind::InvalidInput` before the CLI starts.
+
+| Protocol | Fixed window | `rolling` | `rolling_per_worker` |
+| --- | --- | --- | --- |
+| HTTP | `jobs` through 16 | `jobs` through 16 | `jobs` through 16 |
+| HTTPS with helper | `jobs` through 64 | 17 through 64 | Unsupported |
+
+Choose at most one [rolling mode](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md). Both require a window. For HTTP, `rolling` shares connections and `rolling_per_worker` lets each worker keep its own connection. Leave both flags false to wait for the full window before receiving its pages.
+
+Every HTTPS window requires a matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). It runs with your permissions, so never accept its path from request data or pages. In the example, use an HTTPS URL and replace `Spider::default()` with `Spider::default().with_https_pool("/usr/local/bin/spider-pool")` using your trusted local path. Increase `window` to `Some(64)` to keep rolling enabled. The configured client skips the helper on HTTP.
 
 ## Read embedded JSON-LD
 

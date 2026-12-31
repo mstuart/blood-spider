@@ -1,0 +1,46 @@
+namespace spider
+
+test "CSS has follows child and descendant steps from the same branch" {
+    let html = "<article id=a><ul><li class=tag>A</li><li>B</li></ul></article><article id=b><ul></ul><div><ul><li class=tag>C</li></ul></div></article><article id=c><ul><li>D</li></ul></article>"
+    let doc = Document.parse(html)?
+    let direct = doc.css("article:has(> ul > li.tag)::attr(id)")?
+    assert direct.len() == 1 && direct[0] == "a"
+    let nested = doc.css("article:has(ul li.tag)::attr(id)")?
+    assert nested.len() == 2 && nested[0] == "a" && nested[1] == "b"
+    let steps = doc.query([.Css("article"), .Filter(":has(> ul>li + li)")], Projection { get: "attr", attr: "id" })?
+    assert steps.len() == 1 && steps[0] == "a"
+    let missing = doc.css("article:not(:has(> ul > li.tag, > div li))::attr(id)")?
+    assert missing.len() == 1 && missing[0] == "c"
+}
+
+test "CSS has keeps sibling directions, alternatives and nested filters" {
+    let doc = Document.parse_compatible("<section id=a></section><section id=b><h2>B</h2><p> </p></section><section id=c><h2>C</h2><p></p></section>")?
+    let adjacent = doc.css("section:has(+ section > h2 + p:empty)::attr(id)")?
+    assert adjacent.len() == 1 && adjacent[0] == "b"
+    let before = doc.css("section:has(~ section > p:empty)::attr(id)")?
+    assert before.len() == 2 && before[0] == "a" && before[1] == "b"
+    let either = doc.css("section:has(+ section p:empty, > h2 ~ p:empty, > img)::attr(id)")?
+    assert either.len() == 2 && either[0] == "b" && either[1] == "c"
+    let both = doc.css("section:has(> h2 + p):has(+ section p)::attr(id)")?
+    assert both.len() == 1 && both[0] == "b"
+    assert doc.css("section:has(> :is(h1, h2) + p:nth-child(2 of h2, p):empty)::attr(id)")?[0] == "c"
+}
+
+test "CSS has recognizes escaped tokens and leaves quoted punctuation intact" {
+    let doc = Document.parse("<div id=a data-note=':has(a b)'><p class='a>b' data-x='), > +'><b>B</b></p></div>")?
+    assert doc.css(r#"div:\68 as( > .a\>b /* ) , > */ > b )"#)?.len() == 1
+    assert doc.css(r#"div:HAS(p[data-x='), > +'] b)"#)?.len() == 1
+    assert doc.css(r#"[data-note=':has(a b)']:has(> \70  b)"#)?.len() == 1
+    assert doc.css(r#"div:has(> \70 b)"#)?.is_empty()
+    for css in ["div:has(p >)", "div:has(p > + b)", "div:has(p b,)", "div:has(p b", "div:has(p > b:has(i))"] {
+        assert (try doc.css(css)) is .Err(ExtractError.Selector)
+    }
+}
+
+test "CSS has applies the byte limit before expanding relative selectors" {
+    let name = "a".repeat(502)
+    let css = ".$name:has(p b)"
+    let doc = Document.parse("<div class='$name'><p><b>B</b></p></div>")?
+    assert css.len() == 512 && doc.css(css)?.len() == 1
+    assert (try doc.css("$css ")) is .Err(ExtractError.Limit)
+}

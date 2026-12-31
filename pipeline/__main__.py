@@ -2,16 +2,60 @@
 
 import argparse
 import asyncio
+from contextlib import contextmanager
 from http.client import HTTPException
 import json
+import os
 from pathlib import Path
 import sqlite3
+import stat
 import sys
+import tempfile
 
 from .plan import integer, read_json, seed_rows
 from .remote import Remote, serve
 from .store import Queue, initialize
 from .worker import middleware, work
+
+
+@contextmanager
+def export_stream(database, path):
+    if path is None:
+        yield sys.stdout
+        return
+    database = database.resolve(strict=True)
+    path = path.parent.resolve(strict=True) / path.name
+    # SQLite can create and remove sidecars while another process exports.
+    reserved = {database.name.casefold() + suffix for suffix in ("", "-wal", "-shm", "-journal")}
+    if path.parent.samefile(database.parent) and path.name.casefold() in reserved:
+        raise ValueError("choose an output file separate from the queue and its journals")
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or path.samefile(database):
+            raise ValueError("expected a dedicated regular output file")
+
+    # Stream into the same directory so replacement is a single rename.
+    stream = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent,
+                                         prefix=".pipeline-", delete=False)
+    temporary = Path(stream.name)
+    try:
+        with stream:
+            yield stream
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    if os.name == "posix":
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
 
 def main():
@@ -37,7 +81,11 @@ def main():
     for name, help_text in [("status", "show counts and the first 20 failures"),
                             ("export", "write uncontested records as JSON Lines"),
                             ("conflicts", "write all observations for disputed keys as JSON Lines")]:
-        commands.add_parser(name, help=help_text).add_argument("database", type=Path)
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("database", type=Path)
+        if name in ("export", "conflicts"):
+            command.add_argument("--output", type=Path, metavar="FILE",
+                                 help="atomically replace FILE with the JSON Lines snapshot")
     server = commands.add_parser("serve", help="serve leases and accept results on loopback")
     server.add_argument("database", type=Path)
     server.add_argument("--port", type=int, default=9786)
@@ -58,7 +106,8 @@ def main():
     if args.command == "serve":
         serve(queue, integer(args.port, 0, 65535))
     elif args.command in ("export", "conflicts"):
-        count = queue.export(conflicts=args.command == "conflicts")
+        with export_stream(args.database, args.output) as stream:
+            count = queue.export(conflicts=args.command == "conflicts", stream=stream)
         if count and args.command == "export":
             print(f"pipeline: excluded {count} disputed {'key' if count == 1 else 'keys'}. "
                   "Run python3 -m pipeline conflicts DATABASE.", file=sys.stderr)

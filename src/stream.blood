@@ -64,6 +64,14 @@ priv fn stream_pages(cfg: Options, spec: Contract, selection: CliSelection) -> u
 priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: bool, mut issues: bool,
     position: Option<u64> = .None)
     needs { std.sys.Stdio } fails { Problem } {
+    if selection is .Reader(reader) {
+        // Discovery writes a report even when it finds no items.
+        let row = reader_record(page, reader, mut any, mut issues)?
+        if !row.is_empty() {
+            std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
+        }
+        return
+    }
     let writer = Writer { format: .Jsonl }
     if selection is .Direct(direct) { emit_values(mut writer, page, spec, direct)? }
     else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
@@ -102,12 +110,7 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
     loop {
         let item = reader.next_page() ?? fail problem("cannot read committed page")
         let .Some(page) = item else { break }
-        if cfg.discovery || cfg.articles || cfg.collections {
-            let row = reader_record(page, cfg, mut any, mut issues)?
-            if !row.is_empty() {
-                std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
-            }
-        } else { emit_page(page, spec, selection, mut any, mut issues, .Some(position))? }
+        emit_page(page, spec, selection, mut any, mut issues, .Some(position))?
         position += 1
     }
     let partial = report_crawl(cfg, reader.stats())?

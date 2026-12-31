@@ -9,7 +9,7 @@ priv fn large_reader_document(html: str, mode: str) -> Document fails { ExtractE
 }
 
 priv fn render_prose(mut doc: Document, as_markdown: bool) -> str fails { ExtractError } {
-    if as_markdown { write_prose_markdown(mut doc.page)? } else { prose_plain(doc.page)? }
+    if as_markdown { write_prose_markdown(mut doc.page)? } else { prose_plain(mut doc.page)? }
 }
 
 priv fn render_markdown(mut doc: Document, main_only: bool) -> str fails { ExtractError } {
@@ -53,14 +53,24 @@ priv fn read_article(cfg: Options) -> u8
     write_result(cfg.output, output, if empty { 1 } else { 0 })?
 }
 
-priv fn reader_record(page: Page, cfg: Options, mut found: bool, mut review: bool) -> str fails { Problem } {
-    if cfg.collections {
-        let list = page_collection(page_document(page, "collection")?, cfg.filter_controls)?
+@derive(Copy)
+priv enum ReaderSelection { Articles, Collections(bool), Discovery }
+
+priv fn reader_selection(cfg: Options) -> Option<ReaderSelection> {
+    if cfg.articles { return .Some(ReaderSelection.Articles) }
+    if cfg.collections { return .Some(ReaderSelection.Collections(cfg.filter_controls)) }
+    if cfg.discovery { return .Some(ReaderSelection.Discovery) }
+    .None
+}
+
+priv fn reader_record(page: Page, reader: ReaderSelection, mut found: bool, mut review: bool) -> str fails { Problem } {
+    if reader is .Collections(filter_controls) {
+        let list = page_collection(page_document(page, "collection")?, filter_controls)?
         if list.text.is_empty() { return "" }
         found = true
         return "{\"source\":${std.json.encode(page.url)},\"collection\":${std.json.encode(list)}}"
     }
-    if cfg.discovery {
+    if reader is .Discovery {
         let report = try { discover(page.html)? } catch { e => fail problem("cannot discover records ($e)") }
         if !report.items.is_empty() { found = true }
         if !report.issues.is_empty() { review = true }
@@ -73,7 +83,7 @@ priv fn reader_record(page: Page, cfg: Options, mut found: bool, mut review: boo
     }
 }
 
-priv fn crawl_readers(cfg: Options) -> u8
+priv fn crawl_readers(cfg: Options, reader: ReaderSelection) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let stream = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
     defer CrawlSession.close(move stream)
@@ -85,21 +95,16 @@ priv fn crawl_readers(cfg: Options) -> u8
     loop {
         let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
-        let row = reader_record(page, cfg, mut found, mut review)?
+        let row = reader_record(page, reader, mut found, mut review)?
         if row.is_empty() { continue }
-        if cfg.stream {
-            std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
-        } else {
-            if list && any { output.push(",") }
-            output.push(row)
-            if !list { output.push("\n") }
-            if output.len() > 67108862 { fail problem("crawl export exceeds 64 MiB, use --stream") }
-        }
+        if list && any { output.push(",") }
+        output.push(row)
+        if !list { output.push("\n") }
+        if output.len() > 67108862 { fail problem("crawl export exceeds 64 MiB, use --stream") }
         any = true
     }
     if list { output.push("]\n") }
     let partial = report_crawl(cfg, stream.stats() ?? fail problem("missing crawl report"))?
     let code: u8 = if found && !review && !partial { 0 } else { 1 }
-    if cfg.stream { return code }
     write_result(cfg.output, output, code)?
 }

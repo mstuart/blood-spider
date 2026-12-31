@@ -1,0 +1,142 @@
+namespace spider
+
+// Some publishers put the entire page inside a postback form. Only retry
+// an empty reading, and only under ordinary, visible layout wrappers.
+priv fn prose_form_part(word: str) -> bool {
+    match word {
+        "login" | "signin" | "search" | "searchbox" | "feedback" | "register" |
+        "registration" | "survey" | "contact" | "password" => true,
+        _ => prose_module_part(word),
+    }
+}
+
+// Match siteSearch, sign-in and loginform without suppressing a
+// publisher's research or commentary sections.
+priv fn prose_form_widget(raw: str) -> bool {
+    let i = 0u64
+    let previous = ""
+    while i < raw.len() {
+        let word = prose_marker_word(raw, mut i)
+        if prose_form_part(word) { return true }
+        if word.len() > 4 && word.ends_with("form") && prose_form_part(word[0..word.len()-4]) { return true }
+        if (previous == "sign" && (word == "in" || word == "up")) ||
+            (previous == "log" && word == "in") || (previous == "feed" && word == "back") ||
+            (previous == "news" && word == "letter") { return true }
+        previous = word.clone()
+    }
+    false
+}
+
+priv fn prose_form_control(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    if tag == "input" || tag == "label" || tag == "fieldset" || tag == "legend" ||
+        tag == "output" || tag == "datalist" || tag == "option" || tag == "search" ||
+        page.has_attr(node, "contenteditable") { return true }
+    let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
+    md_omit("", role) || role == "form" || role == "button" || role == "textbox" ||
+        role == "searchbox" || role == "combobox" || role == "checkbox" || role == "radio" ||
+        prose_form_widget(signal(page, node, "id", "")) ||
+        prose_form_widget(signal(page, node, "class", ""))
+}
+
+priv fn prose_outer_form(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if inactive_markup(page, node) || prose_form_control(page, node) { return false }
+    for key in ["name", "action", "aria-label"] {
+        if prose_form_widget(signal(page, node, key, "")) { return false }
+    }
+    let cursor = node
+    for _ in 0..8 {
+        cursor = page.parent(cursor) ?? return false
+        if cursor == page.root() { return true }
+        let tag = page.name(cursor)
+        if tag != "html" && tag != "body" && tag != "div" { return false }
+        if prose_omit(page, cursor) || prose_form_control(page, cursor) { return false }
+    }
+    false
+}
+
+// Find a single explicit story. Ignore controls even when they occur
+// inside inline formatting. Neither links nor hidden text supply evidence.
+priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsoup.Node>) -> Option<bsoup.Node> {
+    let story: Option<bsoup.Node> = .None
+    let inside = false
+    let link: Option<bsoup.Node> = .None
+    let paragraph: Option<bsoup.Node> = .None
+    let words = 0u64
+    let passages = 0u64
+    let depth = 0u64
+    let parent = form
+    let cursor = page.first_child(form)
+    loop {
+        let .Some(node) = cursor else {
+            if parent == form { break }
+            if paragraph == .Some(parent) {
+                if words >= 8 { passages += 1 }
+                paragraph = .None
+            }
+            if link == .Some(parent) { link = .None }
+            if story == .Some(parent) { inside = false }
+            cursor = page.next_sibling(parent)
+            parent = page.parent(parent) ?? return .None
+            depth -= 1
+            continue
+        }
+        cursor = page.next_sibling(node)
+        if page.kind(node) is .Text | .CData {
+            if link is .None && paragraph is .Some(_) { words += prose_size(page.data(node)) }
+            continue
+        }
+        if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "input" {
+            let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+            if kind == "password" || kind == "email" || kind == "search" { return .None }
+        }
+        if prose_form_control(page, node) {
+            if inside { prune.push(node) }
+            continue
+        }
+        if tag == "a" {
+            if !inside { continue }
+            if link is .None { link = .Some(node) }
+        }
+        if tag == "article" || signal(page, node, "role", "").eq_ignore_ascii_case("article") ||
+            (!inside && md_story_body(page, node, tag, article_marker(page, node))) {
+            if story is .Some(_) { return .None }
+            story = .Some(node)
+            inside = true
+        }
+        if inside && tag == "p" && paragraph is .None {
+            paragraph = .Some(node)
+            words = 0
+        }
+        if depth >= 64 { return .None }
+        depth += 1
+        parent = node
+        cursor = page.first_child(node)
+    }
+    if passages < 2 { return .None }
+    story
+}
+
+// Promote just the story on the disposable reader tree. Keep the form
+// itself excluded in both the ordinary block scan and Markdown pruning.
+priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+    let nodes = prose_nodes(page)?
+    if !nodes.is_empty() { return move nodes }
+    let found: Option<bsoup.Node> = .None
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if !(page.kind(node) is .Tag) || page.name(node) != "form" || !prose_outer_form(page, node) { continue }
+        if found is .Some(_) { return [] }
+        found = .Some(node)
+    }
+    let form = found ?? return []
+    let prune: Vec<bsoup.Node> = []
+    let story = prose_form_story(page, form, mut prune) ?? return []
+    for node in prune { page.decompose(node) }
+    let tail: Vec<bsoup.Node> = [story]
+    try { page.insert_after(form, tail)? } catch { _ => fail ExtractError.Html }
+    prose_nodes(page)?
+}

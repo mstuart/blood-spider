@@ -1,8 +1,16 @@
 namespace spider
 
+// One candidate column inside a layout table.
+@derive(Copy)
+priv struct ProseColumn {
+    node: bsoup.Node
+    words: u64
+    linked: u64
+    paragraphs: u64
+}
+
 // A prose block owns its inline descendants. Lists and quotations can
 // contain further blocks, so decide ownership before descending into them.
-@derive(Copy)
 priv struct ProseFrame {
     node: bsoup.Node
     start: u64 = 0
@@ -14,6 +22,11 @@ priv struct ProseFrame {
     owner: bool = false
     nested: bool = false
     children: bool = false
+    in_cell: bool = false
+    paragraphs: u64 = 0
+    lines: u64 = 0
+    column: Option<ProseColumn> = .None
+    competing: bool = false
 }
 
 @derive(Copy)
@@ -85,8 +98,7 @@ priv fn prose_module_part(part: str) -> bool {
 
 // Split only at ASCII word boundaries or camel case. For example,
 // "relatedLinks" is a module, but "unrelated" gives no evidence.
-priv fn prose_module(raw: str) -> bool {
-    let i = 0u64
+priv fn prose_marker_word(raw: str, mut i: u64) -> str {
     while i < raw.len() {
         if !std.text.is_ascii_alpha(raw.byte(i)) { i += 1; continue }
         let start = i
@@ -95,7 +107,15 @@ priv fn prose_module(raw: str) -> bool {
             if raw.byte(i-1) >= 'a' && raw.byte(i) <= 'Z' { break }
             i += 1
         }
-        if prose_module_part(std.text.ascii_lower_str(raw[start..i].clone())) { return true }
+        return std.text.ascii_lower_str(raw[start..i].clone())
+    }
+    ""
+}
+
+priv fn prose_module(raw: str) -> bool {
+    let i = 0u64
+    while i < raw.len() {
+        if prose_module_part(prose_marker_word(raw, mut i)) { return true }
     }
     false
 }
@@ -164,11 +184,12 @@ priv fn prose_size(raw: str) -> u64 {
 // A single legacy DIV may contain several long lines separated by BR
 // and a small block such as a dateline. Adopting it also renders its
 // descendants, so reject marked modules even if they produced no blocks.
-priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node) -> bool {
+priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node> = .None) -> bool {
     let node = root
     while node != page.root() {
         let (weight, secondary) = prose_signals(page, node, tag_name(page, node), false, true)
         if weight > 0 || secondary { return false }
+        if outer == .Some(node) { break }
         node = page.parent(node) ?? return false
     }
     for child in page.descendants(root) {
@@ -205,6 +226,39 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
     prose_region(page, frame, tag, mut scan)
 }
 
+// A nested layout table can make a whole page look like one cell.
+// Fold each subtree into its parent once. Do not count a qualifying
+// column again for the surrounding wrapper or guess between columns.
+priv fn prose_cell(page: bsoup.Soup, frame: ProseFrame, mut parent: ProseFrame) {
+    let tag = page.name(frame.node)
+    let plain = frame.words - frame.linked
+    parent.lines += frame.lines + frame.breaks
+    parent.paragraphs += frame.paragraphs
+    if tag == "p" && plain >= 10 && frame.linked * 4 <= plain { parent.paragraphs += 1 }
+    if frame.competing { parent.competing = true }
+    let found = frame.column
+    if !found.is_some() && tag == "td" && plain >= 60 && frame.linked * 6 <= frame.words &&
+        (frame.paragraphs >= 3 || frame.lines + frame.breaks >= 3) {
+        found = .Some(ProseColumn { node: frame.node, words: frame.words, linked: frame.linked, paragraphs: frame.paragraphs })
+    }
+    if found is .Some(_) {
+        if parent.column is .Some(_) { parent.competing = true }
+        parent.column = found
+    }
+}
+
+// Narrow only the outer cell. Preserve paragraphs and cells elsewhere
+// on the page, including any standfirst or closing note. Require actual
+// navigation outside the proposed column and no competing paragraphs.
+priv fn prose_layout(page: bsoup.Soup, frame: ProseFrame) -> Option<ProseColumn> {
+    let column = frame.column ?? return .None
+    if frame.competing || frame.linked < column.linked + 12 ||
+        frame.paragraphs != column.paragraphs ||
+        (column.words - column.linked) * 2 < frame.words - frame.linked ||
+        !prose_mixed_safe(page, column.node, .Some(frame.node)) { return .None }
+    .Some(column)
+}
+
 priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError } {
     let stack: Vec<ProseFrame> = []
     let frame = ProseFrame { node: page.root() }
@@ -225,21 +279,29 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
             let entry = ProseFrame { node, nested, start: scan.blocks.len(),
+                in_cell: frame.in_cell || tag == "td",
                 owner: !nested && prose_owner(tag), anchor: frame.anchor || tag == "a" }
-            stack.push(std.mem.replace(mut frame, entry))
+            stack.push(std.mem.replace(mut frame, move entry))
             cursor = page.first_child(node)
             continue
         }
         if stack.is_empty() { break }
         let parent = stack.pop() ?? fail ExtractError.Limit
-        if !frame.nested { prose_close(page, frame, mut scan)? }
+        if parent.in_cell { prose_cell(page, frame, mut parent) }
+        if !frame.nested {
+            if frame.owner && frame.in_cell && prose_layout(page, frame) is .Some(column) {
+                let owned = ProseFrame { node: column.node, words: column.words, linked: column.linked,
+                    owner: true, start: frame.start }
+                prose_close(page, owned, mut scan)?
+            } else { prose_close(page, frame, mut scan)? }
+        }
         let block = frame.owner || frame.children || prose_container(page.name(frame.node))
         if !block { parent.direct += frame.words }
         parent.children = parent.children || block
         parent.words += frame.words
         parent.linked += frame.linked
         cursor = page.next_sibling(frame.node)
-        frame = parent
+        frame = move parent
     }
     // Keep the original selection on modern pages or competing columns.
     if scan.mixed is .Some(candidate) {
@@ -391,8 +453,8 @@ priv fn prose_prune(mut page: bsoup.Soup) fails { ExtractError } {
     for node in skipped { page.decompose(node) }
 }
 
-priv fn prose_plain(page: bsoup.Soup) -> str fails { ExtractError } {
-    let nodes = prose_nodes(page)?
+priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {
+    let nodes = prose_reader_nodes(mut page)?
     let skipped: Vec<bsoup.Node> = []
     let out = ""
     for node in nodes {
@@ -409,5 +471,5 @@ priv fn prose_plain(page: bsoup.Soup) -> str fails { ExtractError } {
 /// Returns normalized blocks in document order, separated by newlines.
 pub fn prose_text(html: str) -> str fails { ExtractError } {
     let page = parse_page(html)?
-    prose_plain(page)?
+    prose_plain(mut page)?
 }

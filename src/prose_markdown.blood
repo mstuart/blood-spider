@@ -3,7 +3,7 @@ namespace spider
 // Work on the disposable reader document. The caller can still use any
 // URL or formatting policy supported by the normal Markdown writer.
 priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
-    let blocks = prose_nodes(page)?
+    let blocks = prose_reader_nodes(mut page)?
     prose_prune(mut page)?
     let out = ""
     let work = 0u64

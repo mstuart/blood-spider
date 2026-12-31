@@ -1,0 +1,113 @@
+{
+  "protocol": {
+    "files": {
+      "manifest.json": "1b09a2271e61d7d5d62cc4461cbf149811ae8908c4693fc51629be13496214c8",
+      "PROTOCOL.md": "e293f4fb9ec9002940feec2aafa28ca60a3a31466e6e5ab16da263d6be49a176",
+      "screen.py": "bae7d8886b8d4f8b066405816a4e3a4897cb9cf1836da0fc86b3e2e9fc20fd18",
+      "test.py": "fb8db82dc390f8c6315f47dcd6d2eddd3b50ef02c9c91f7bba53dd513d0790bf",
+      "compare.py": "2a06de8b9f5372172fc1ba39f781464847ffbcd597dd124a96867e9ba0592c22",
+      "test_compare.py": "416a3911084ff3ea0f0262f1879525570c13f5d3659f3a7cba029e57c66bc1a1",
+      "../regions/experiment.py": "9a85b4e8c1e935b05bdd46c45eab0d806e7d8393405130afe002d6f0bb09946c",
+      "../regions/screen.py": "cec1c25882959ce08e39d7e9fc46854f6a1b6cb4f0242aa0eefc4d7015762500",
+      "../daniel/audit_sites.py": "e0d2307b77e9cd68bf352aab06660bddc9f62202819703302187f5913abb43b3",
+      "../webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+      "../webmain/prospective.py": "ced077c0075c7b5895055be4f4ac18378e29803f92a41ba69d7cb40020adf4b8",
+      "../webmain/select_pages.py": "e782b1e1b56bea25c1b6e31cff28cc69198766a8626b2c773558f01b905c127d",
+      "../wcxb/audit.py": "f5cf88579181df853f2f83605383036e9901a1e9dd93825a24b1bb431b009f5b",
+      "../wcxb/source.py": "6710507625dc0b0cd5af0e56d7796f20b0a633f1552450f1a84a9186dbd40348",
+      "../unseen/prepare.py": "6cd3c20db4a3ea0479d43ce3f4409461227b7c5a3276abb9ee0574ebbe0b5678",
+      "../quality/run.py": "2ff3b5fad2970c694f21b8f80427a951338c99edf2b41c378b80266abffb8c31",
+      "../articles/run.py": "a785d5d9840cec458e61f3f96d250ae67fbdd3bb839ac0b0727f336180648392",
+      "../snippets/run.py": "96a414794670f622966d5cffd70de890e8cdc9f856cf646b4ccbba9fc2d6dec6",
+      "../readability/run.py": "a2371c3f897622307c2123d7d04637aa1963bb15f597db29f30ad9051083e6dc",
+      "../readability/previous.json": "c1c0aff6512b05b1ea7063c7355176f9a3db46fb8049b926a8471dcc6a2d76b1",
+      "../readability/results.json": "7d7f4b525872655cf17b12cfa74491cdcad04e85cb1bd5eda79e10492251b16d",
+      "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02",
+      "CLARIFICATIONS.md": "291e35551fa709040f27ac23135f6c90705f391bef2c4a0e5be1d3f7cac11f31",
+      "EXPERIMENT.md": "a8f0a74386f5cbb288e00d682636ef697b1380a050b98fe407057228de8d3e89",
+      "../publishers/screen.py": "67992d4cd853555a11114ea12b4d72c260b3961a68650bb147107303f128ca06",
+      "../publishers/compare.py": "f923de9d5a4cc3b89bbff9ee20fe772599366cac3bde805e39fdfe23f0806d0e"
+    },
+    "membership": "5e7f31c8c5e61c75a7f5a343130149715d0d5577dec69f8cd3e62cf281aea9fc",
+    "order": "dbf843cae8304dca4f7da4c56e37e9ef4157b177b875ffb11d9ffef2e72474bb",
+    "pages": 625,
+    "sites": 105,
+    "over_limit": 0,
+    "releases": {
+      "candidate": "0.39.0",
+      "previous": "0.38.0"
+    },
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2"
+    },
+    "python": "3.12.14",
+    "target": "linux-x86_64",
+    "commands": {
+      "candidate_text": [
+        "prose",
+        "INPUT",
+        "--large-file"
+      ],
+      "previous_text": [
+        "article",
+        "INPUT",
+        "--large-file",
+        "--text"
+      ],
+      "candidate_md": [
+        "prose",
+        "INPUT",
+        "--large-file",
+        "--markdown"
+      ]
+    },
+    "trafilatura": {
+      "trafilatura_text": {
+        "output_format": "txt",
+        "include_comments": false
+      },
+      "trafilatura_md": {
+        "output_format": "markdown",
+        "include_comments": false
+      }
+    },
+    "reader_order": [
+      "candidate_text",
+      "trafilatura_text",
+      "previous_text",
+      "candidate_md",
+      "trafilatura_md"
+    ],
+    "timeout_seconds": 30,
+    "primary": "site_mean_word_f1_candidate_text_minus_trafilatura_text",
+    "bootstrap_order": "ascending_site_mean_difference",
+    "seed": 4101,
+    "draws": 10000
+  },
+  "sha256": {
+    "candidate": {
+      "archive": "f8f15eceb7499bc4b7ccf39a6b5acfcfe1fa2ccdf3f3082f00afbc415c378ad7",
+      "binary": "d981d32e036fbe95b62b6b0d6a19aa4fe6bbf93511fa36aa0183ad98f047b409",
+      "checksums": "935a5a86dcc489d6d4303c3c697de95e0f2cda47283becacc4e24488ae77399a"
+    },
+    "previous": {
+      "archive": "51c036f61593ee9726b413825f76b25d67e3fff096f9f73da75e2235f0d61648",
+      "binary": "183e5cc51d43f97bc6b8d30cd7d4d3c6f0727ab4ebb0bef135a582416da46852",
+      "checksums": "492029fdf908bab0f45dfb34f6a4fb7bba5a0a312349c67f99c3ac4518509bf9"
+    }
+  }
+}

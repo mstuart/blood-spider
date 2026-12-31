@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.40 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.41 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -41,7 +41,7 @@ Run `python3 -m unittest discover -s tests` from this directory. See the [integr
 
 ## Stream live pages
 
-Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. HTTPS requires curl 8.4 or later.
+Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. HTTPS uses curl 8.4 or later unless you configure the HTTPS helper.
 
 For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
 
@@ -61,6 +61,29 @@ The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted pr
 Exhaust the iterator to check completion. A nonzero exit raises `SpiderError` even if the CLI already returned pages. A malformed reply or timeout also raises `SpiderError` and stops the crawl. Each `next()` has its own timeout in seconds, including the final wait for process exit. Time spent processing a page doesn't count. Python reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
 
 Use one consumer per `CrawlStream`. If you break out of the loop or raise an exception, leaving `with` cancels the remaining crawl and waits for the CLI to stop. You can also call `pages.close()`. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
+
+## Schedule concurrent requests
+
+Use a window when you have permission to send concurrent requests without a delay. Run this example against a local HTTP site that links to several pages. Replace the port if needed.
+
+```python
+from blood_spider import Spider
+
+with Spider().crawl_pages(
+    "http://127.0.0.1:8000/", depth=1, limit=65,
+    jobs=4, window=16, delay_ms=0, retries=0, rolling=True,
+) as pages:
+    for page in pages:
+        print(page.depth, page.status, page.url)
+```
+
+Spider fetches up to four pages at once and starts more requests as slots open. Pages still arrive in discovery order, so a slow first child can hold up later results. A positive crawl delay in `robots.txt` forces one request at a time.
+
+Omit the scheduling options to keep the CLI defaults of 2 jobs, a 250 ms delay, and 2 retries. You can set `jobs` from 1 to 16, `delay_ms` from 0 to 60,000, and `retries` from 0 to 5. Every `window` requires explicit `delay_ms=0` and `retries=0`. Set it to at least `jobs`, up to 16 for HTTP or 64 for HTTPS.
+
+For a fixed window, omit both rolling options. Spider waits for the whole window before emitting its pages. For HTTP, choose `rolling=True` to share a connection pool or `rolling_per_worker=True` to let each worker keep its own connection. Choose only one.
+
+For any HTTPS window, create the client with `Spider(https_pool="/absolute/path/to/spider-pool")`. Replace the path with your matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports `rolling=True` with a window of 17 to 64. See [rolling schedules](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) for buffering and failure behavior.
 
 ## Read embedded JSON-LD
 

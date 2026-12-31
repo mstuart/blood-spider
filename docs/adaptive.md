@@ -212,7 +212,18 @@ A change to 31.25 can pass. If a saved currency, unit, or variant changes or dis
 
 Spider applies these checks to non-key fields that read `data-price`. On an element with the `price` token in `itemprop`, it also checks text and the `content` and `value` attributes.
 
-Spider checks the closest `data-currency`, `data-unit`, and `data-variant-id` independently, starting at the element and searching up to eight ancestors within the row. Empty or oversized attributes hide outer values. Each raw attribute can contain up to 256 bytes. A class name such as `price` alone supplies no evidence. Currency symbols and metadata on sibling elements fall outside these checks.
+Spider checks the closest `data-currency`, `data-unit`, and `data-variant-id` independently, starting at the element and searching up to eight ancestors within the row. Empty or oversized attributes hide outer values. Each raw attribute can contain up to 256 bytes. A class name such as `price` or a currency symbol alone supplies no evidence.
+
+If the search finds no `data-currency`, Spider can also read `price_currency` from a Schema.org Offer. For example, changing only `content="USD"` to `content="GBP"` here triggers `drift` for the price.
+
+```html
+<article data-sku="A" itemscope itemtype="https://schema.org/Offer">
+  <b class="price" itemprop="price">29.00</b>
+  <meta itemprop="priceCurrency" content="USD">
+</article>
+```
+
+Use a single `price` element and a single `meta` with `itemprop="priceCurrency"` as direct children of the same Offer within the row. Spider checks this pairing when you read the price's text, `content`, or `value`. It skips Offers with `itemref` or duplicate properties and keeps nested Offers separate. An empty or invalid `data-currency` blocks this fallback.
 
 Run `python3 -I -B scripts/price_context.py ./spider` to [check price changes and recovery](../scripts/price_context.py) on synthetic pages. Add `--writer ./older-spider` to create the recordings with an older executable.
 

@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.40 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.41 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -53,7 +53,7 @@ Each JSON-encoded HTML string must still fit in 4 MiB including quotes and escap
 
 ## Stream live pages
 
-Call `crawlPages` to start one `spider crawl --stream` process. It makes network requests, so only crawl sites you have permission to access. Supply a trusted HTTP or HTTPS URL without credentials. HTTPS requires curl 8.4 or later.
+Call `crawlPages` to start one `spider crawl --stream` process. It makes network requests, so only crawl sites you have permission to access. Supply a trusted HTTP or HTTPS URL without credentials. By default, HTTPS requires curl 8.4 or later.
 
 For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
 
@@ -72,7 +72,7 @@ for await (const page of pages) {
 
 The async iterator yields the seed at depth 0, followed by accepted product pages at depth 1 in discovery order. Each `CrawlPage` contains the final URL, HTTP status, depth, and decoded HTML. Spider follows same-origin links, checks robots rules, and deduplicates URLs.
 
-The client rejects options outside this table before starting Spider.
+You can combine these options with [request scheduling](#schedule-concurrent-requests). The client rejects unknown options before starting Spider.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
@@ -83,6 +83,37 @@ The client rejects options outside this table before starting Spider.
 Read to the end to check completion. A nonzero exit rejects with `SpiderError`, even after you receive valid pages. A malformed reply or timeout also stops the crawl with `SpiderError`. Each `next()` gets its own `timeoutMs` budget, including the final wait for process exit. Time spent processing a page doesn't count. Node reads one record at a time and limits HTML to 2 MiB per page and diagnostics to 1 MiB per crawl.
 
 Use one consumer per `CrawlStream` and await each `next()` before calling it again. A `break` or exception inside `for await` cancels the remaining crawl and waits for the CLI to stop. If you iterate manually, call `await pages.close()` to stop early. This also ends a pending read. Early cancellation skips the final status check. On Windows, a running HTTPS request can continue in curl until its own deadline.
+
+## Schedule concurrent requests
+
+Use a window on a site that permits concurrent requests without a delay. This example uses a local HTTP server with links to several pages. Change the port to match your server.
+
+```js
+import { Spider } from "blood-spider";
+
+const pages = new Spider().crawlPages("http://127.0.0.1:8000/", {
+  depth: 1, limit: 65,
+  jobs: 4, window: 16, delayMs: 0, retries: 0, rolling: true,
+});
+for await (const page of pages) {
+  console.log(page.depth, page.status, page.url);
+}
+```
+
+Spider runs up to four requests at once and starts more as slots open. Pages arrive in discovery order, so a slow first child can delay output. A positive crawl delay in `robots.txt` forces one request at a time. If the iterator throws, treat the pages you received as a partial result.
+
+Omit scheduling options to keep the CLI defaults. Set both `delayMs` and `retries` explicitly to 0 whenever you set `window`.
+
+| Option | Default | Accepted values |
+| --- | --- | --- |
+| `jobs` | `2` | 1 to 16 concurrent requests |
+| `delayMs` | `250` | 0 to 60,000 milliseconds |
+| `retries` | `2` | 0 to 5 retries |
+| `window` | Off | At least `jobs`, up to 16 for HTTP or 64 for HTTPS |
+
+With a fixed window, Spider waits for the whole window before yielding its pages. To read pages sooner over HTTP, set either `rolling: true` to share a connection pool or `rollingPerWorker: true` to let each worker reuse its own connection. Both options require a window and default to `false`.
+
+For any HTTPS window, configure the matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md) with `new Spider({ httpsPool: "/absolute/path/to/spider-pool" })`. Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports [rolling output](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) with `rolling: true` and a window of 17 to 64.
 
 ## Read embedded JSON-LD
 

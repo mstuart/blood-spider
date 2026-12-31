@@ -5,6 +5,11 @@ url=https://example.test/
 seed='{"url":"https://example.test/","html":"hello","status":200,"depth":0}'
 item='{"url":"https://example.test/a","html":"item","status":200,"depth":1}'
 case "${2#"$url"}" in
+    schedule|http://example.test/schedule)
+        target=$2
+        shift 7
+        IFS='|'
+        printf '{"url":"%s","html":"%s","status":200,"depth":0}\n' "$target" "$*" ;;
     defaults) [ "$#" = 7 ] && [ "$5" = 2 ] && [ "$7" = 50 ] || exit 2; echo "$seed" ;;
     empty) exit 0 ;;
     malformed) echo broken ;;

@@ -8,6 +8,7 @@ import time
 import tracemalloc
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 from blood_spider import CrawlPage, CrawlStream, Spider, SpiderError
@@ -47,6 +48,9 @@ class LiveCrawlTest(unittest.TestCase):
                     if not fixture.release.wait(15):
                         return
                     body, status = ITEM, fixture.status
+                elif self.path == "/other":
+                    fixture.release.set()
+                    body = "Other"
                 else:
                     body, status = "", 404
                 data = body.encode("utf-8")
@@ -88,6 +92,19 @@ class LiveCrawlTest(unittest.TestCase):
             with Spider(timeout=5).crawl_pages(self.url + "blocked") as pages:
                 next(pages)
         self.assertEqual(self.requests, ["/robots.txt", "/", "/robots.txt"])
+
+    def test_concurrent_requests_preserve_discovery_order(self):
+        # The first child cannot finish until the second request arrives.
+        for mode in ({}, {"rolling": True}, {"rolling_per_worker": True}):
+            self.release.clear()
+            with self.subTest(mode=mode), Spider(timeout=5).crawl_pages(
+                self.url, jobs=2, window=4, delay_ms=0, retries=0, **mode,
+            ) as pages:
+                self.assertEqual(list(pages), [
+                    CrawlPage(self.url, INDEX, 200, 0),
+                    CrawlPage(self.url + "item", ITEM, 200, 1),
+                    CrawlPage(self.url + "other", "Other", 200, 1),
+                ])
 
     def test_late_503_surfaces_after_seed(self):
         self.status = 503
@@ -164,11 +181,71 @@ class CrawlProtocolTest(unittest.TestCase):
                 ("depth", [-1, 33, False, 1.5]), ("limit", [0, 1001, True, 1.5]),
                 ("follow", ["", " ", "--renderer", "a\0", "é" * 257, True]),
                 ("renderer", ["file"]), ("cookies", ["jar"]),
+                ("jobs", [0, 17, False, True, 1.5, "--jobs"]),
+                ("delay_ms", [-1, 60001, False, 0.0, "0"]),
+                ("retries", [-1, 6, False, 0.0, "0"]),
+                ("rolling", [0, 1, None, "true"]), ("rolling_per_worker", [0, 1, None, "true"]),
+                ("https_pool", ["spider-pool"]),
             ):
                 for value in bad:
                     with self.subTest(key=key, value=value), self.assertRaises((ValueError, TypeError)):
                         Spider().crawl_pages(URL, **{key: value})
             popen.assert_not_called()
+
+    def test_invalid_schedules_never_spawn(self):
+        http = "http://example.test/"
+        windowed = dict(delay_ms=0, retries=0)
+        with patch("blood_spider.subprocess.Popen") as popen:
+            for path in ("", " ", "\0pool", "--renderer", " --jobs", URL, True, b"helper"):
+                with self.subTest(path=path), self.assertRaises((TypeError, ValueError)):
+                    Spider(https_pool=path)
+            spider = Spider(https_pool="spider-pool")
+            for options in (
+                dict(window=2, delay_ms=0), dict(window=2, retries=0),
+                dict(window=2, delay_ms=1, retries=0), dict(window=2, delay_ms=0, retries=1),
+                dict(rolling=True), dict(rolling_per_worker=True),
+                dict(window=2, rolling=True, rolling_per_worker=True, **windowed),
+                dict(jobs=4, window=3, **windowed),
+                *(dict(window=n, **windowed) for n in (0, 1, 17, True, 4.0, "4")),
+            ):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    spider.crawl_pages(http, **options)
+            with self.assertRaises(ValueError):
+                Spider().crawl_pages(URL, window=2, **windowed)
+            for options in (
+                dict(window=65), dict(window=16, rolling=True), dict(window=17, rolling_per_worker=True),
+            ):
+                with self.subTest(options=options), self.assertRaises(ValueError):
+                    spider.crawl_pages(URL, **windowed, **options)
+            popen.assert_not_called()
+
+    def test_schedule_arguments_and_helper_scope(self):
+        helper = Path("trusted folder") / "spider-pool"
+        spider = Spider("stub", https_pool=helper)
+        http = "http://example.test/"
+        pool = ["--https-pool", str(helper)]
+        zeros = ["--delay-ms", "0", "--retries", "0"]
+
+        def check(url, expected, **options):
+            with patch("blood_spider.subprocess.Popen", side_effect=OSError("stub")) as popen:
+                with self.assertRaisesRegex(SpiderError, "stub"):
+                    spider.crawl_pages(url, **options)
+            self.assertEqual(popen.call_args.args[0], [
+                "stub", "crawl", url, "--stream", "--depth", "2", "--limit", "50", *expected,
+            ])
+
+        check(http, [])
+        check(URL.upper(), pool)
+        check(http, ["--jobs", "16", "--delay-ms", "60000", "--retries", "5"],
+              jobs=16, delay_ms=60000, retries=5)
+        check(http, ["--jobs", "1", *zeros, "--window", "1", "--rolling-per-worker"],
+              jobs=1, delay_ms=0, retries=0, window=1, rolling_per_worker=True)
+        check(http, [*zeros, "--window", "16", "--rolling"],
+              delay_ms=0, retries=0, window=16, rolling=True)
+        check(URL, [*pool, *zeros, "--window", "2"], delay_ms=0, retries=0, window=2)
+        for size in (17, 64):
+            check(URL, [*pool, *zeros, "--window", str(size), "--rolling"],
+                  delay_ms=0, retries=0, window=size, rolling=True)
 
     def test_empty_or_bad_seed(self):
         bad = [

@@ -6,7 +6,7 @@ test "rolling HTTP streaming is explicit and incompatible options fail closed" {
     assert read_args(args.view_of())?.rolling
     let no_window = ["crawl", "http://example.test", "--stream", "--rolling"]
     assert (try read_args(no_window)) is .Err(_)
-    for flag in ["--rolling", "--articles", "--collections", "--discover", "--auto-throttle", "--keep-going"] {
+    for flag in ["--rolling", "--auto-throttle", "--keep-going"] {
         let bad = args.clone()
         bad.push(flag.clone())
         assert (try read_args(bad.view_of())) is .Err(_)
@@ -29,7 +29,7 @@ test "per-worker rolling uses native HTTP and never silently changes pool modes"
         "--window", "16", "--delay-ms", "0", "--retries", "0"]
     let cfg = read_args(args.view_of())?
     assert cfg.rolling && cfg.per_worker
-    for flag in ["--rolling", "--rolling-per-worker", "--keep-going", "--articles"] {
+    for flag in ["--rolling", "--rolling-per-worker", "--keep-going"] {
         let bad = args.clone()
         bad.push(flag.clone())
         assert (try read_args(bad.view_of())) is .Err(_)
@@ -43,6 +43,27 @@ test "per-worker rolling uses native HTTP and never silently changes pool modes"
     assert read_args(args.view_of())?.rolling
     args[3] = "--rolling-per-worker"
     assert (try read_args(args.view_of())) is .Err(_)
+}
+
+test "rolling readers accept a single reader and keep selector and format checks" {
+    for flag in ["--rolling", "--rolling-per-worker"] {
+        for mode in ["--articles", "--collections", "--discover"] {
+            let args: Vec<str> = ["crawl", "http://example.test", "--stream", flag.clone(),
+                "--window", "16", "--delay-ms", "0", "--retries", "0", mode.clone()]
+            let cfg = read_args(args.view_of())?
+            assert cfg.rolling && cfg.stream && cfg.format == .Jsonl
+            assert reader_selection(cfg) is .Some(_)
+            for key in ["--css", "--xpath", "--schema", "--format"] {
+                let bad = args.clone()
+                bad.push(key.clone())
+                bad.push("json")
+                assert (try read_args(bad.view_of())) is .Err(_)
+            }
+            args.push("--filter-controls")
+            if mode == "--collections" { assert read_args(args.view_of())?.filter_controls }
+            else { assert (try read_args(args.view_of())) is .Err(_) }
+        }
+    }
 }
 
 test "rolling HTTP fetch releases streaming handles across multiple chunks" {

@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.40](CHANGELOG.md) | [Check the currency, unit and variant](docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), [wait for every row](docs/browser.md#wait-for-all-rows-on-each-page) and [pick one match across several lists](docs/query.md#select-one-match-across-several-parents). |
+| [0.41](CHANGELOG.md) | [Schedule requests from your client](docs/integrations.md#schedule-concurrent-requests), [match a path inside `:has()`](docs/query.md#select-a-parent-with-a-specific-child-path) and [replace an export file safely](docs/pipeline.md#replace-an-export-file-safely). |
+| [0.40](https://github.com/mstuart/blood-spider/releases/tag/v0.40.0) | [Check the currency, unit and variant](docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), [wait for every row](docs/browser.md#wait-for-all-rows-on-each-page) and [pick one match across several lists](docs/query.md#select-one-match-across-several-parents). |
 | [0.39](https://github.com/mstuart/blood-spider/releases/tag/v0.39.0) | [Crawl listings and details](docs/detail.md), [check product identity](docs/adaptive.md#catch-a-price-from-a-different-product) and [read story bodies](docs/query.md#read-the-body-of-a-story). |
 | [0.38](https://github.com/mstuart/blood-spider/releases/tag/v0.38.0) | [Check grouped table headers](docs/adaptive.md#check-a-table-with-grouped-headers), [read nested API rows](docs/browser.md#read-a-nested-array) and [reuse a JSON-LD worker](docs/integrations.md#reuse-a-json-ld-worker). |
 | [0.37](https://github.com/mstuart/blood-spider/releases/tag/v0.37.0) | [Keep a Markdown worker open](docs/integrations.md#reuse-a-markdown-worker), [advance through duplicate pages](docs/browser.md#continue-past-a-page-of-duplicates) and [check price evidence](docs/discover.md#check-a-price-before-you-import-it). |

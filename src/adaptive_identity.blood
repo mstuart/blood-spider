@@ -84,7 +84,7 @@ priv fn container_marker(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) 
 // at most eight ancestors, including the selected row. An empty or
 // oversized identifier shadows an outer one. Never read the projection.
 priv fn product_identifier(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node,
-    name: str, attr: str) -> Option<str> {
+    name: str, attr: str, fallback: Option<str> = .None) -> Option<str> {
     if name == attr { return .None }
     let cursor = node
     for _ in 0..9 {
@@ -97,17 +97,21 @@ priv fn product_identifier(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node
         let .Some(parent) = page.parent(cursor) else { break }
         cursor = parent
     }
-    .None
+    fallback.clone()
 }
 
 // Only explicit amount projections inherit this context. Other fields in
 // the same row can keep tracking stock, titles or the attributes themselves.
-priv fn price_context(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, attr: str, mut fp: Fingerprint) {
+priv fn price_context(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, attr: str, mut fp: Fingerprint) {
     if attr != "data-price" {
         if !attr.is_empty() && attr != "content" && attr != "value" { return }
         if fp.itemprop.is_empty() || !fp.itemprop.split_whitespace().any({ token => token == "price" }) { return }
     }
-    if product_identifier(page,scope,node,"data-currency",attr) is .Some(raw) {
+    // A sibling lies outside the row if the price itself is the row.
+    let offer: Option<str> = if node != scope && attr != "data-price" {
+        labels.offer_currencies.get_cloned(node)
+    } else { .None }
+    if product_identifier(page,scope,node,"data-currency",attr,offer) is .Some(raw) {
         let code = raw.trim()
         if discovery_valid("currency",code) { fp.price_currency = .Some(std.text.ascii_upper_str(code)) }
     }
@@ -158,7 +162,7 @@ priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsou
         column: column_label(page, labels, scope, node), reference: linked_label(page, labels, node, attr),
         prefix: leading_label(page, labels, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
     }
-    price_context(page, scope, node, attr, mut fp)
+    price_context(page, labels, scope, node, attr, mut fp)
     move fp
 }
 

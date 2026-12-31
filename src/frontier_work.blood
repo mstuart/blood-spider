@@ -130,21 +130,32 @@ priv fn work_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.Pi
     move result
 }
 
-priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>, local_path: str = "")
+// A remote execute owns a single claim. Close its helper before writing the reply.
+priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>)
+    -> WorkResult needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    execute_lease(cfg,lease,mut cache,mut pool,"")?
+}
+
+priv fn execute_lease(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>,
+    mut pool: Option<std.sys.PipeChild>, local_path: str)
     -> WorkResult needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
     if !valid_lease(lease,frontier_now()) { fail problem("invalid or expired lease") }
     let opts = cfg.net.clone()
     if lease.origin.starts_with("http://") { opts.https_pool = "" }
     let plan = prepare_field(Field { name: "value", css: cfg.selector.clone() }) ?? fail problem("invalid selector")
-    let pool = start_pool(lease.items[0].url,opts) ?? {
-        // A local worker owns its claim and hasn't sent any requests yet.
-        // After dispatch only expiry or an explicit release can return it.
-        if !local_path.is_empty() {
-            release_work(local_path,lease,0) ?? fail problem("cannot open HTTPS pool or release local claim")
+    if pool.is_none() && !opts.https_pool.is_empty() {
+        let opened = start_pool(lease.items[0].url,opts) ?? {
+            // A local worker owns its claim and hasn't sent any requests yet.
+            // After dispatch only expiry or an explicit release can return it.
+            if !local_path.is_empty() {
+                release_work(local_path,lease,0) ?? fail problem("cannot open HTTPS pool or release local claim")
+            }
+            fail problem("cannot open HTTPS pool")
         }
-        fail problem("cannot open HTTPS pool")
+        close_pool(std.mem.replace(mut pool, move opened))
     }
-    defer close_pool(move pool)
     let start = std.sys.Clock.now()
     let wait = 0u64
     let pages: Vec<WorkPage> = []
@@ -257,6 +268,9 @@ priv fn frontier_command(args: [str]) -> u8
         }
         return 0
     }
+    let pool: Option<std.sys.PipeChild> = .None
+    defer close_pool(move pool)
+    let pool_origin = ""
     let processed = 0u64
     let failed = 0u64
     while processed < cfg.limit {
@@ -272,11 +286,20 @@ priv fn frontier_command(args: [str]) -> u8
         if cfg.action == "claim" { return send_claim(path,lease)? }
         // A retry must fetch the current robots policy even in a long-lived worker.
         if refresh { cache.clear() }
-        let result = execute_work(cfg,lease,mut cache,path)?
+        // The helper binds to one HTTPS origin. Drop it before switching,
+        // including when the next lease uses the native HTTP client.
+        if !cfg.net.https_pool.is_empty() && pool_origin != lease.origin {
+            close_pool(pool.take())
+            pool_origin = lease.origin.clone()
+        }
+        let result = execute_lease(cfg,lease,mut cache,mut pool,path)?
         commit_work(path,result) ?? fail problem("work lease expired or queue unavailable")
         processed += result.pages.len()
         for page in result.pages {
-            if !page.error.is_empty() { failed += 1 }
+            if !page.error.is_empty() {
+                failed += 1
+                close_pool(pool.take())
+            }
         }
     }
     if cfg.action == "claim" { return write_result("","null\n",0)? }

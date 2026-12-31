@@ -22,6 +22,20 @@ export async function checkCrawl(spider: Spider, url: string) {
   }
   await pages.close();
   await spider.crawlPages(url).return();
+  const fast: CrawlOptions = { jobs: 4, delayMs: 0, retries: 0, window: 16 };
+  await spider.crawlPages("http://localhost/", { ...fast, rollingPerWorker: true }).close();
+  const pooled = new Spider({ httpsPool: "./spider-pool" });
+  await pooled.crawlPages("https://example.org/", { ...fast, window: 64, rolling: true }).close();
+  // @ts-expect-error The helper is configured on the client.
+  spider.crawlPages(url, { httpsPool: "./spider-pool" });
+  // @ts-expect-error The helper needs an executable path.
+  new Spider({ httpsPool: true });
+  // @ts-expect-error A window is numeric.
+  spider.crawlPages(url, { window: "16" });
+  // @ts-expect-error Rolling takes a boolean.
+  spider.crawlPages(url, { ...fast, rolling: "false" });
+  // @ts-expect-error Per-worker rolling takes a boolean.
+  spider.crawlPages(url, { ...fast, rollingPerWorker: 1 });
   // @ts-expect-error Supply a seed URL.
   spider.crawlPages();
   // @ts-expect-error Only a CSS selector is accepted.

@@ -52,9 +52,25 @@ jobs:
         run: |
           d=benchmarks/daniel
           python3 -I -B -S "$d/test_compare_prose.py"
+          python3 -I -B -S "$d/test_layout_losses.py"
           python3 -I -B -S "$d/compare_prose.py" "$d/prose.json" "$d/layouts40.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts40.json" "$d/layouts41.json"
           p=benchmarks/publishers
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
+      - name: Verify Russian news selection, scores and follow-up
+        run: |
+          r=benchmarks/ispras
+          python3 -IBS "$r/test_compare.py"
+          python3 -IBS "$r/test_development.py"
+          python3 -IBS "$r/compare.py" --select
+          python3 -IBS "$r/compare.py" --check-freeze
+          python3 -IBS "$r/compare.py" --verify "$r/results.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
+      - name: Check local HTTPS queue measurements
+        run: |
+          python3 -IBS benchmarks/frontier_https/test.py
+          python3 -IBS benchmarks/frontier_https/run.py --verify benchmarks/frontier_https/results.json
       - name: Check mixed-page schedules and connection reuse
         run: |
           r=benchmarks/mixed_rolling
@@ -117,6 +133,7 @@ jobs:
           python3 -I -B scripts/grouped_columns.py ./spider
           python3 -I -B benchmarks/product_slots.py ./spider
           python3 -I -B scripts/price_context.py ./spider
+          python3 -I -B scripts/offer_currency.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -179,7 +196,9 @@ jobs:
           python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/references.json
           python3 -I -B -S benchmarks/publishers/test_compare.py
           python3 -I -B -S benchmarks/publishers/test_followup.py
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts40.json" "$d/layouts41.json"
           p=benchmarks/publishers
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/boundaries.json" --against "$p/sections.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/prose.json" --against "$p/sections.json"
           python3 -I -B -S scripts/test_check_client_examples.py
@@ -280,6 +299,7 @@ jobs:
           "$py" -I -B scripts/xpath_parent.py ./spider
           "$py" -I -B scripts/xpath_groups.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
+          "$py" -I -B benchmarks/ispras/test.py
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
           sudo apt-get update
@@ -313,6 +333,8 @@ jobs:
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
+          python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool
+          python3 -B scripts/frontier_https.py ./spider ./spider-pool
           python3 -B scripts/compact_frames.py ./spider
           python3 -I -B benchmarks/inline_memory/test.py
           python3 -I -B benchmarks/inline_memory/run.py --verify benchmarks/inline_memory/results.json
@@ -379,6 +401,7 @@ jobs:
         run: |
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
+          python3 -IB benchmarks/css_selectors/run.py ./spider ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/buttons.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/scope.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"

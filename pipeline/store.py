@@ -263,7 +263,7 @@ class Queue:
                 "SELECT id,attempts,error FROM seeds WHERE state='failed' ORDER BY id LIMIT 20")]
             return counts
 
-    def export(self, *, conflicts=False):
+    def export(self, *, conflicts=False, stream=None):
         with self.connection() as db:
             # Read the exit status and rows from the same committed snapshot.
             db.execute("BEGIN")
@@ -285,5 +285,5 @@ class Queue:
                 result = dict(key=row["key"], source=row["source"], data=data)
                 if conflicts:
                     result["occurrences"] = row["occurrences"]
-                print(encode(result).decode())
+                print(encode(result).decode(), file=stream)
             return count

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+[Check the first results on 625 Russian articles](ispras/RESULTS.md) and [see what the prose readers lose when they remove navigation](daniel/LAYOUTS.md#which-words-did-0410-lose). To measure persistent crawling, [compare HTTPS queue workers](frontier_https/).
+
 For 0.40, compare [crawl schedules with aiohttp and lxml](mixed_rolling/), [check how many TLS connections Spider reused](mixed_rolling/POOL.md) and [measure the change on older article layouts](daniel/LAYOUTS.md).
 
 Compare the [article scores on 97 unfamiliar sites](publishers/RESULTS.md), the [first results against annotated HTML on 4,611 sites](regions/RESULTS.md), the [first results on 385 historical news sites](daniel/RESULTS.md) and the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.

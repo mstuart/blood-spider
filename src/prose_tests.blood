@@ -15,11 +15,11 @@ test "prose removes hidden and inactive content even inside an inline link" {
     let paragraph = "<p>Take <a href='/path'>the <b>east</b>$hidden</a> route<br>by noon.</p>"
     let html = "<main><p hidden>Hidden block</p>$paragraph<script>noise</script><p>Re<em>turn</em> soon.</p></main>"
     let page = parse_page(html)?
-    assert prose_plain(page)? == "Take the east route by noon.\nReturn soon."
+    assert prose_plain(mut page)? == "Take the east route by noon.\nReturn soon."
     prose_prune(mut page)?
     let nodes = prose_nodes(page)?
     assert nodes.len() == 2 && !page.text(nodes[0]).contains("private")
-    assert prose_plain(page)? == prose_text(html)?
+    assert prose_plain(mut page)? == prose_text(html)?
 }
 
 test "prose prefers a substantial body and retains unlinked short closing paragraphs" {

@@ -226,7 +226,7 @@ def check_crawl(work, env, source, filename, command, *, gate_timeout=10):
         raise ValueError(f"{filename} unexpected crawl requests {requests!r} or pages {lines!r}")
 
 
-def exercise(directory, binary, work):
+def exercise(directory, binary, work, pool=None):
     base = f"blood-spider-{VERSION}"
     env = {**os.environ, "SPIDER_BIN": str(binary)}
 
@@ -317,12 +317,18 @@ def exercise(directory, binary, work):
     check_crawl(work, env, client_example("rust", "rust", heading),
                 "src/main.rs", ["cargo", "run", "--quiet", "--offline"])
     print("Python, Node.js and Rust streamed the catalog before the product response")
+    if pool is not None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from check_crawl_schedule import examples as schedule_examples
+        schedule_examples(work, binary, pool, load_wheel)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("binary", type=Path)
+    parser.add_argument("--pool", type=Path, help="Verify streaming with the matching HTTPS helper")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
-        exercise(args.directory.resolve(strict=True), args.binary.resolve(strict=True), Path(temp))
+        pool = args.pool.resolve(strict=True) if args.pool is not None else None
+        exercise(args.directory.resolve(strict=True), args.binary.resolve(strict=True), Path(temp), pool)

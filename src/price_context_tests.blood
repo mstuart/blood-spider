@@ -82,3 +82,75 @@ test "a retired unmarked selector still constrains the price currency in memory"
         assert extract_memory(html.replace("USD","JPY"),memory,75)?[0].fields[0].status == "drift"
     }
 }
+
+priv const OFFER_HTML: str = r#"<article data-sku="A" itemscope itemtype="https://schema.org/Offer">
+    <b class="price" itemprop="price">29.00</b>
+    <meta itemprop="priceCurrency" content="USD">
+    <span class="stock">8</span></article>"#
+
+test "a saved Offer currency constrains the same price and witness after a class rename" {
+    let c = parse_contract(QUOTE_SCHEMA)?
+    let first = record(OFFER_HTML,QUOTE_SCHEMA)?
+    assert first.expected[0].fields[1].fingerprint.price_currency == .Some("USD")
+    let fresh = OFFER_HTML.replace("USD"," usd ").replace("29.00","31.25")
+    let second = record(fresh,QUOTE_SCHEMA)?
+    let extra = ",\"price_currency\":\"USD\""
+    let saved = read_snapshot(std.json.encode(first).replace(extra,""))?
+    assert saved.expected == first.expected
+    let history = learn_memory([move first,move second])?
+    let memory = read_memory(history.replace(extra,""))?
+    for html in [fresh.clone(),fresh.replace("class=\"price\"","class=\"new\"")] {
+        assert recover(html,c,saved.expected.view_of(),75)?[0].fields[1].value == "31.25"
+        let changed = html.replace(" usd ","GBP")
+        let rows = recover(changed,c,saved.expected.view_of(),75)?
+        let amount = rows[0].fields[1]
+        assert amount.status == "drift" && amount.detail.contains("price currency")
+        assert amount.value.is_empty() && amount.witness_value.is_empty()
+        assert rows[0].key == "A" && rows[0].fields[2].value == "8"
+        assert extract_memory(changed,memory,75)?[0].fields[1].status == "drift"
+    }
+}
+
+test "duplicate or unusable Offer metadata cannot confirm a saved currency" {
+    let c = parse_contract(QUOTE_SCHEMA)?
+    let saved = extract(OFFER_HTML,c,[])?
+    for html in [OFFER_HTML.replace("priceCurrency","currency"),OFFER_HTML.replace("USD","US"),
+        OFFER_HTML.replace("USD","x".repeat(257)),OFFER_HTML.replace("<meta","<meta hidden"),
+        OFFER_HTML.replace("itemscope","itemref='other' itemscope"),OFFER_HTML.replace("itemscope",""),
+        OFFER_HTML.replace("/Offer","/Product"),OFFER_HTML.replace("<meta","<meta itemprop=priceCurrency content=USD><meta"),
+        OFFER_HTML.replace("<meta","<div><meta itemprop=priceCurrency content=EUR></div><meta"),
+        OFFER_HTML.replace("<meta","<meta itemprop='cost price' content=10><meta"),
+        OFFER_HTML.replace("<b ","<b data-currency='' ")] {
+        assert extract(html,c,[])?[0].fields[1].fingerprint.price_currency is .None
+        assert extract(html,c,saved.view_of())?[0].fields[1].status == "drift"
+    }
+    let explicit = OFFER_HTML.replace("<article ","<article data-currency=CAD ")
+    assert extract(explicit,c,[])?[0].fields[1].fingerprint.price_currency == .Some("CAD")
+    let single = Contract { rows: "b", fields: [Field { name: "price", css: ":scope" }] }
+    assert extract(OFFER_HTML,single,[])?[0].fields[0].fingerprint.price_currency is .None
+}
+
+test "nested and neighboring Offers keep their own currencies" {
+    let c = Contract { rows: "article", fields: [
+        Field { name: "retail", css: "#retail", attr: "content" },
+        Field { name: "addon", css: "#addon", attr: "content" },
+        Field { name: "wholesale", css: "#wholesale", attr: "content" },
+    ] }
+    let html = r#"<article><div itemscope itemtype="https://schema.org/Offer">
+        <meta id="retail" itemprop="price" content="30">
+        <div itemscope itemprop="addOn" itemtype="https://schema.org/Offer">
+            <meta id="addon" itemprop="price" content="5"><meta itemprop="priceCurrency" content="CAD">
+        </div><meta itemprop="priceCurrency" content="USD"></div>
+        <div itemscope itemtype="http://schema.org/Offer">
+            <meta itemprop="priceCurrency" content="EUR"><meta id="wholesale" itemprop="price" content="19">
+        </div></article>"#
+    let saved = extract(html,c,[])?
+    assert saved[0].fields[0].fingerprint.price_currency == .Some("USD")
+    assert saved[0].fields[1].fingerprint.price_currency == .Some("CAD")
+    assert saved[0].fields[2].fingerprint.price_currency == .Some("EUR")
+    let changed = extract(html.replace("CAD","GBP"),c,saved.view_of())?
+    assert changed[0].fields[0].value == "30" && changed[0].fields[1].status == "drift"
+    assert changed[0].fields[2].value == "19"
+    let missing = html.replace("USD","")
+    assert extract(missing,c,[])?[0].fields[0].fingerprint.price_currency is .None
+}

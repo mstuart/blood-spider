@@ -100,9 +100,10 @@ priv fn emit_rows(mut writer: Writer, source: str, html: str, spec: Contract, pr
 
 priv struct DirectSelection { field: PreparedField, json_suffix: str }
 
-priv enum CliSelection { Pages, Direct(DirectSelection), Rows(PreparedContract) }
+priv enum CliSelection { Pages, Direct(DirectSelection), Rows(PreparedContract), Reader(ReaderSelection) }
 
 priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fails { Problem } {
+    if reader_selection(cfg) is .Some(reader) { return .Reader(reader) }
     if !cfg.schema.is_empty() {
         let json = read_file(cfg.schema, 131072)?
         let plan = try { parse_prepared(json)? } catch { e => fail problem("invalid schema ($e)") }
@@ -150,7 +151,7 @@ priv fn run_cli(cfg: Options) -> u8
     if cfg.command == "jsonld" { return jsonld_cli(cfg)? }
     if cfg.command == "article" { return read_article(cfg)? }
     if cfg.command == "collection" { return read_collection(cfg)? }
-    if cfg.articles || cfg.collections || cfg.discovery { return crawl_readers(cfg)? }
+    if !cfg.stream && reader_selection(cfg) is .Some(reader) { return crawl_readers(cfg, reader)? }
     if cfg.command == "xpath" {
         let page = one_page(cfg)?
         let out = try { xpath_json(page.html, cfg.direct.xpath, cfg.xml)? } catch {
@@ -315,7 +316,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.40.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.41.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

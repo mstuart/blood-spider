@@ -1,0 +1,48 @@
+namespace spider
+
+// Index each typed Offer once. Only pair direct children, but count
+// competing properties inside wrappers too. Nested items own their subtree.
+priv fn index_offer_currency(page: bsoup.Soup, offer: bsoup.Node, mut labels: Labels) {
+    let kind = signal(page,offer,"itemtype","").trim()
+    if kind != "https://schema.org/Offer" && kind != "http://schema.org/Offer" { return }
+    if page.has_attr(offer,"itemref") || inactive_markup(page,offer) { return }
+    let price: Option<bsoup.Node> = .None
+    let currency: Option<bsoup.Node> = .None
+    let cursor = page.first_child(offer) ?? return
+    loop {
+        if page.kind(cursor) is .Tag {
+            let nested = page.has_attr(cursor,"itemscope")
+            if page.attr(cursor,"itemprop") is .Some(raw) {
+                if raw.len() > 256 { return }
+                for token in raw.to_owned().split_whitespace() {
+                    if token != "price" && token != "priceCurrency" { continue }
+                    if nested || page.parent(cursor) != .Some(offer) || inactive_markup(page,cursor) { return }
+                    if token == "price" {
+                        if price.is_some() { return }
+                        price = .Some(cursor)
+                    } else {
+                        if currency.is_some() { return }
+                        currency = .Some(cursor)
+                    }
+                }
+            }
+            if !nested && page.first_child(cursor) is .Some(child) {
+                cursor = child
+                continue
+            }
+        }
+        while cursor != offer {
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            cursor = page.parent(cursor) ?? return
+        }
+        if cursor == offer { break }
+    }
+    let amount = price ?? return
+    let source = currency ?? return
+    if amount == source || page.name(source) != "meta" { return }
+    let code = signal(page,source,"content","").trim()
+    if discovery_valid("currency",code) { labels.offer_currencies.insert(amount,move code) }
+}

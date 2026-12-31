@@ -234,7 +234,7 @@ Spider scores sections by how many words appear outside links. It favors a subst
 
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 
-Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages.
+Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages. On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/ispras/RESULTS.md), `prose` returned text on 613 pages. Check for partial stories even when the reader succeeds.
 
 The plain reader writes one line per selected block. A quotation or a list item can include several paragraphs. The Markdown reader keeps inline markup and uses bullets for list items. An empty result exits with code `1`. Add `--output FILE` to save a result. Use `--large-file` for a regular saved file of up to 4 MiB. Network input retains the 2 MiB HTML limit.
 
@@ -356,6 +356,17 @@ This mode keeps the first occurrence of a repeated attribute. It separates direc
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
 
 In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.
+
+## Select a parent with a specific child path
+
+Use `:has()` to return an article ID when a list directly inside that article contains a tagged item.
+
+```sh
+page='"<article id=a><ul><li class=tag>A</li></ul></article><article id=b><div><ul><li class=tag>B</li></ul></div></article>"'
+printf '%s\n' "$page" | ./spider batch css 'article:has(> ul > li.tag)::attr(id)'
+```
+
+The values are `["a"]`. The `div` in the second article puts its list one level deeper. Use `article:has(ul > li.tag)::attr(id)` to get `["a","b"]`. You can also follow siblings inside `:has()`. For example, `article:has(> ul > li.tag + li)` requires another list item immediately after the tagged one.
 
 ## Match empty elements
 

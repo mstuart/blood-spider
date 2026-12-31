@@ -513,6 +513,39 @@ def transactions(db, url, run):
     assert queue.status() == dict(before, leased=0, done=3, filtered=4)
 
 
+def atomic_exports(db, run):
+    queue = Queue(db)
+    job = queue.call("claim", {"hooks": middleware([])[0]})
+    rows = [dict(key=k, source=job["url"], data={"title": "café"}) for k in "AB"]
+    assert queue.call("finish", job | dict(records=rows, filtered=0))["accepted"]
+    expected = run("export", db).encode()
+    output = db.with_name("products.jsonl")
+    previous = b'{"key":"previous"}\n'
+    output.write_bytes(previous)
+    # The first row has been written by the time the damaged second row
+    # aborts the export. Preserve the previous publication across a restart.
+    with queue.connection() as conn:
+        conn.execute("UPDATE observations SET data='bad' WHERE key='B'")
+    assert not run("export", db, "--output", output, code=2)
+    assert output.read_bytes() == previous and not list(db.parent.glob(".pipeline-*"))
+    with queue.connection() as conn:
+        conn.execute("UPDATE observations SET data=(SELECT data FROM observations WHERE key='A') WHERE key='B'")
+    assert not run("export", db, "--output", output)
+    assert output.read_bytes() == expected
+    if os.name == "posix":
+        assert output.stat().st_mode & 0o077 == 0
+    for suffix in ("", "-shm", "-wal", "-journal"):
+        run("export", db, "--output", str(db) + suffix, code=2)
+
+    # Both commands still publish a complete snapshot when they exit 1.
+    second = queue.call("claim", {"hooks": middleware([])[0]})
+    changed = dict(rows[0], source=second["url"], data={"title": "new"})
+    assert queue.call("finish", second | dict(records=[changed], filtered=0))["accepted"]
+    for action in ("export", "conflicts"):
+        assert not run(action, db, "--output", output, code=1)
+        assert output.read_bytes() == run(action, db, code=1).encode()
+
+
 def decimal_prices(directory, plan, path, origin, exe, run):
     # Both prices round to the same float. No part of the affected seed
     # should commit, including the valid first row of the /cent page.
@@ -755,6 +788,9 @@ async def process(data, source, key):
         db = Path(directory, "transactions.db")
         init(left.url + "/a", left.url + "/b", left.url + "/drop")
         transactions(db, left.url, run)
+        db = Path(directory, "exports.db")
+        init(left.url + "/a", left.url + "/b")
+        atomic_exports(db, run)
         db = Path(directory, "receipts.db")
         init(left.url + "/a", left.url + "/drop")
         completion_receipts(db)

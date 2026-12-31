@@ -17,7 +17,7 @@ Use `python3 -m pipeline` to split a crawl across processes or hosts. SQLite sto
    python3 -m pipeline init crawl.db examples/pipeline.json
    python3 -m pipeline work crawl.db --workers 4 --spider ./spider --persistent
    python3 -m pipeline status crawl.db
-   python3 -m pipeline export crawl.db > products.jsonl
+   python3 -m pipeline export crawl.db --output products.jsonl
    ```
 
 3. Check that `status` reports 2 completed seeds (`done`), 1 record, 1 duplicate, and 0 conflicts. Both pages contain the same SKU and values. The export uses the higher-priority seed's URL and the second stage lowercases the title.
@@ -105,7 +105,7 @@ With this field, `149109234501231.01` and `149109234501231.00` stay distinct. If
 
 With `type: "number"`, the pipeline accepts a decimal only if writing the parsed Python float back to JSON preserves its decimal value. For example, `29.00` can become `29.0`. Integer tokens such as `9007199254740993` stay integers. If rounding would change a value, the worker fails the seed without retrying or committing any of its rows. Check `status` for the precision error.
 
-The same check applies when reading plans and stored JSON for export. Discard partial output if an export exits 2. Older queues may already contain rounded values or count different prices as duplicates. The database cannot recover lost digits. Recrawl into a new queue with a text field to verify those records.
+The same check applies when reading plans and stored JSON for export. Older queues may already contain rounded values or count different prices as duplicates. The database cannot recover lost digits. Recrawl into a new queue with a text field to verify those records.
 
 ## Review conflicting records
 
@@ -113,7 +113,7 @@ If two pages give different prices for the same key, both seeds can finish succe
 
 ```sh
 python3 -m pipeline status crawl.db
-python3 -m pipeline conflicts crawl.db > conflicts.jsonl
+python3 -m pipeline conflicts crawl.db --output conflicts.jsonl
 ```
 
 For example, if the second page in the local example lists a price of 39.00, `status` reports 2 completed seeds, 0 records, 0 duplicates, and 1 conflict. The review file contains two lines.
@@ -142,6 +142,14 @@ The queue compares `data` after stages and middleware, grouped by the original k
 | `conflicts` | The review file is empty.                        | Wrote observations for all conflicting keys.                    |
 
 These commands exit 2 for setup or operational errors. `status` exits 0 when it can read the counts, even if seeds failed or values conflict. Each export represents one committed snapshot. A later batch can make a previously exported key disputed. Before publishing a final export, stop adding seeds and check that `queued`, `leased`, `failed`, and `conflicts` are all zero.
+
+### Replace an export file safely
+
+Use `--output FILE` with `export` or `conflicts` when other processes read the file. Choose a dedicated file in a private local directory. The command writes a temporary file in that directory, syncs it, and atomically replaces the destination. Exit codes 0 and 1 both publish a complete snapshot, even if it contains zero rows. Each command takes its own snapshot.
+
+If a row fails validation or the disk fills before replacement, the previous file stays intact. A process killed before replacement can leave a private `.pipeline-*` file. Rerun the command to publish a fresh snapshot. On POSIX, a directory sync failure after replacement can return exit 2 with the new file already visible.
+
+Omit `--output` to stream JSON Lines to stdout. Shell redirection with `>` truncates an existing file before the command starts. Discard partial stdout on exit 2.
 
 ## Upgrade an existing queue
 

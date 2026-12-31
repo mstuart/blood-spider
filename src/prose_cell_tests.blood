@@ -1,0 +1,27 @@
+namespace spider
+
+test "prose drops the navigation around a single story in a nested layout table" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let story = "<p>$line</p><p><strong>$line</strong></p><p>$line</p>"
+    let links = "<a href='/'>Yesterday today tomorrow current archive letters news opinions weather travel sports schedules directory</a>"
+    let table = "<table><tr><td>$links<table><tr><td>$story</td></tr></table></td></tr></table>"
+    let html = "<p>Outside.</p>$table<p>Done.</p>"
+    assert prose_text(html)? == "Outside.\n$line $line $line\nDone."
+    assert prose_markdown(html)? == "Outside.\n\n$line\n\n**$line**\n\n$line\n\nDone.\n"
+    let breaks = "<td>$line<br>$line<br>$line<br>Done.</td>"
+    assert prose_text("<table><tr><td>$links<table><tr>$breaks</tr></table></td></tr></table>")? == "$line $line $line Done."
+}
+
+test "prose leaves competing columns, surrounding paragraphs and ordinary data tables alone" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let cell = "<td><p>$line</p><p>$line</p><p>$line</p></td>"
+    let links = "<a href='/'>Index yesterday today tomorrow current archive letters news weather travel sports schedules directory</a>"
+    let first = "<table><tr><td>$links<table><tr>"
+    let last = "</tr></table></td></tr></table>"
+    assert prose_text("$first$cell$cell$last")?.contains("Index")
+    assert prose_text("$first$cell<td><p>$line</p></td>$last")?.contains("Index")
+    assert prose_text("$first<td class='comments'><p>$line</p><p>$line</p><p>$line</p></td>$last")?.contains("Index")
+    let note = "Index for scheduled arrivals and departures at this station."
+    assert prose_text("<table><tr><td>$note<table><tr>$cell</tr></table></td></tr></table>")?.contains(note)
+    assert prose_text("<table><tr><td>$links<p>$line</p><p>$line</p><p>$line</p></td></tr></table>")?.contains("Index")
+}

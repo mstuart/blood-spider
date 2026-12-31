@@ -53,8 +53,8 @@ class Pages(Fixture):
 
 
 @contextmanager
-def origin(secure):
-    with tempfile.TemporaryDirectory() as tmp, Server(("127.0.0.1", 0), Pages) as site:
+def origin(secure, handler=Pages):
+    with tempfile.TemporaryDirectory() as tmp, Server(("127.0.0.1", 0), handler) as site:
         if secure:
             tls = certificate(Path(tmp))
             site.socket = tls.wrap_socket(site.socket, server_side=True, do_handshake_on_connect=False)

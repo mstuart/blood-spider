@@ -5,6 +5,7 @@ use std::{
     collections::HashSet,
     io::{self, Error, ErrorKind},
     net::{Ipv4Addr, Ipv6Addr},
+    path::{Path, PathBuf},
     process::Command,
 };
 
@@ -13,7 +14,7 @@ const URL_LIMIT: usize = 8192;
 // A JSON escape can take six bytes for a single input byte.
 const FRAME_LIMIT: usize = 6 * (PAGE_LIMIT + URL_LIMIT) + 1024;
 
-/// Options for [`Spider::crawl_pages`]. Only these crawl flags are supported.
+/// Link selection and bounds for [`Spider::crawl_pages`] and [`Spider::crawl_pages_with_schedule`].
 #[derive(Debug, Clone, Copy)]
 pub struct CrawlOptions<'a> {
     /// Follow links matching this CSS selector, or all a and area links by default.
@@ -31,6 +32,122 @@ impl Default for CrawlOptions<'_> {
             depth: 2,
             limit: 50,
         }
+    }
+}
+
+/// Request scheduling for [`Spider::crawl_pages_with_schedule`].
+/// Set both `delay_ms` and `retries` to zero to use a window.
+#[derive(Debug, Clone, Copy)]
+pub struct CrawlSchedule {
+    /// Maximum concurrent requests, from 1 to 16 (default 2).
+    pub jobs: u8,
+    /// Request delay in milliseconds, from 0 to 60,000 (default 250).
+    pub delay_ms: u32,
+    /// Retries per request, from 0 to 5 (default 2).
+    pub retries: u8,
+    /// From `jobs` through 16 for HTTP or 64 for HTTPS with [`Spider::with_https_pool`].
+    pub window: Option<u8>,
+    /// Stream in discovery order as requests finish. HTTPS requires a window of 17 to 64.
+    pub rolling: bool,
+    /// Give each HTTP worker its own connection. Use instead of `rolling`.
+    pub rolling_per_worker: bool,
+}
+
+impl Default for CrawlSchedule {
+    fn default() -> Self {
+        Self {
+            jobs: 2,
+            delay_ms: 250,
+            retries: 2,
+            window: None,
+            rolling: false,
+            rolling_per_worker: false,
+        }
+    }
+}
+
+fn input(message: &'static str) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
+impl CrawlSchedule {
+    fn append_args(self, command: &mut Command, https: bool, has_pool: bool) -> io::Result<()> {
+        if !(1..=16).contains(&self.jobs) {
+            return Err(input("expected jobs from 1 to 16"));
+        }
+        if self.delay_ms > 60_000 {
+            return Err(input("expected delay_ms from 0 to 60000"));
+        }
+        if self.retries > 5 {
+            return Err(input("expected retries from 0 to 5"));
+        }
+        if self.rolling && self.rolling_per_worker {
+            return Err(input("choose only one rolling mode"));
+        }
+        command.args([
+            "--jobs",
+            &self.jobs.to_string(),
+            "--delay-ms",
+            &self.delay_ms.to_string(),
+            "--retries",
+            &self.retries.to_string(),
+        ]);
+        let Some(window) = self.window else {
+            if self.rolling || self.rolling_per_worker {
+                return Err(input("rolling requires a window"));
+            }
+            return Ok(());
+        };
+        if self.delay_ms != 0 || self.retries != 0 {
+            return Err(input("a window requires zero delay_ms and retries"));
+        }
+        if https && !has_pool {
+            return Err(input("an HTTPS window requires with_https_pool"));
+        }
+        let max_window = if https { 64 } else { 16 };
+        if !(self.jobs..=max_window).contains(&window) {
+            return Err(input(
+                "window must be at least jobs and at most 16 for HTTP or 64 for HTTPS",
+            ));
+        }
+        if https && (self.rolling_per_worker || (self.rolling && window <= 16)) {
+            return Err(input(
+                "use rolling with a window of 17 to 64 to stream an HTTPS window",
+            ));
+        }
+        command.args(["--window", &window.to_string()]);
+        if self.rolling {
+            command.arg("--rolling");
+        } else if self.rolling_per_worker {
+            command.arg("--rolling-per-worker");
+        }
+        Ok(())
+    }
+}
+
+/// A crawl client configured with [`Spider::with_https_pool`].
+#[derive(Debug, Clone)]
+pub struct PooledSpider {
+    spider: Spider,
+    helper: PathBuf,
+}
+
+impl PooledSpider {
+    /// Like [`Spider::crawl_pages`], using the helper for HTTPS.
+    pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
+        self.spider
+            .start_crawl(url, options, None, Some(&self.helper))
+    }
+
+    /// Like [`Spider::crawl_pages_with_schedule`], using the helper for HTTPS.
+    pub fn crawl_pages_with_schedule(
+        &self,
+        url: &str,
+        options: CrawlOptions<'_>,
+        schedule: CrawlSchedule,
+    ) -> io::Result<CrawlStream> {
+        self.spider
+            .start_crawl(url, options, Some(schedule), Some(&self.helper))
     }
 }
 
@@ -126,10 +243,39 @@ fn origin(url: &str) -> Option<Origin> {
 }
 
 impl Spider {
+    /// Configure a trusted local `spider-pool` executable for HTTPS crawls only.
+    /// It runs with your permissions. Never take its path from a request or page.
+    pub fn with_https_pool(self, path: impl Into<PathBuf>) -> PooledSpider {
+        PooledSpider {
+            spider: self,
+            helper: path.into(),
+        }
+    }
+
     /// Start a live crawl of a trusted HTTP(S) URL without credentials.
     /// The configured timeout applies to each call to `next()`, including final shutdown.
     pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
-        let input = |message| Error::new(ErrorKind::InvalidInput, message);
+        self.start_crawl(url, options, None, None)
+    }
+
+    /// Start a [`Self::crawl_pages`] stream with explicit request scheduling.
+    /// Invalid schedules return [`ErrorKind::InvalidInput`] before Spider starts.
+    pub fn crawl_pages_with_schedule(
+        &self,
+        url: &str,
+        options: CrawlOptions<'_>,
+        schedule: CrawlSchedule,
+    ) -> io::Result<CrawlStream> {
+        self.start_crawl(url, options, Some(schedule), None)
+    }
+
+    fn start_crawl(
+        &self,
+        url: &str,
+        options: CrawlOptions<'_>,
+        schedule: Option<CrawlSchedule>,
+        pool: Option<&Path>,
+    ) -> io::Result<CrawlStream> {
         let origin = origin(url).ok_or_else(|| input("invalid HTTP(S) crawl URL"))?;
         if self.timeout.is_zero() {
             return Err(input("expected a positive timeout"));
@@ -159,6 +305,23 @@ impl Spider {
                 return Err(input("invalid follow selector"));
             }
             command.args(["--follow", follow]);
+        }
+        let pool = pool.filter(|_| origin.https);
+        if let Some(path) = pool {
+            let path = path
+                .to_str()
+                .ok_or_else(|| input("expected a UTF-8 HTTPS helper path"))?;
+            if path.trim().is_empty()
+                || path.trim_start().starts_with('-')
+                || path.contains("://")
+                || path.contains('\0')
+            {
+                return Err(input("expected a trusted local HTTPS helper path"));
+            }
+            command.args(["--https-pool", path]);
+        }
+        if let Some(schedule) = schedule {
+            schedule.append_args(&mut command, origin.https, pool.is_some())?;
         }
         Ok(CrawlStream {
             reader: Some(CrawlReader::start(command, self.timeout)?),

@@ -1,0 +1,81 @@
+namespace spider
+
+// bsoup accepts one compound per relative selector. Keep each subsequent
+// step relative to the node matched by the preceding step. For example,
+// :has(> ul > li) becomes :has(> ul:is(:has(> li))). The :is() groups
+// the next test into the current compound. At a comma, start again from
+// the original subject. Only retry selectors the native parser rejected.
+priv fn css_relative_chains(css: str) -> str {
+    if !css.contains("(") { return "" }
+    let expanded = ""
+    let from = 0u64
+    let i = 0u64
+    let quote = 0u8
+    let attribute = false
+    let depth = 0u64
+    let compound = false
+    let space = 0u64
+    let close = 0u64
+    while i < css.len() {
+        let b = css.byte(i)
+        if quote != 0 {
+            if b == '\\' { let _ = css_escape_value(css, mut i); continue }
+            if b == quote { quote = 0 }
+            i += 1
+            continue
+        }
+        if b == '/' && i+1 < css.len() && css.byte(i+1) == '*' {
+            let end = std.text.find_sub_in(css, i+2, css.len(), "*/") ?? return ""
+            i = end + 2
+            continue
+        }
+        if depth == 1 && !attribute {
+            if b == ',' || b == ')' {
+                if close > 0 {
+                    expanded.push(css[from..i])
+                    expanded.push("))".repeat(close))
+                    from = i
+                    close = 0
+                }
+                compound = false
+                space = 0
+            } else if link_space(b) {
+                // Delay a descendant step until we see what follows.
+                // The space may just surround an explicit combinator.
+                if compound && space == 0 { space = i }
+            } else {
+                let explicit = b == '>' || b == '+' || b == '~'
+                if compound && (space != 0 || explicit) {
+                    let split = if space == 0 { i } else { space }
+                    expanded.push(css[from..split])
+                    expanded.push(":is(:has(")
+                    from = split
+                    close += 1
+                }
+                compound = !explicit
+                space = 0
+            }
+        }
+        if b == '\\' { let _ = css_escape_value(css, mut i); continue }
+        i += 1
+        if b == 34 || b == 39 { quote = b; continue }
+        if b == '[' { attribute = true; continue }
+        if b == ']' { attribute = false; continue }
+        if attribute { continue }
+        if b == ':' {
+            let start = css_pseudo_end(css, i, "has", true)
+            if start != 0 {
+                // Reject nested :has() in the source, including in :is().
+                if depth != 0 { return "" }
+                depth = 1
+                i = start
+            }
+        } else if depth != 0 {
+            if b == '(' { depth += 1 }
+            if b == ')' { depth -= 1 }
+        }
+    }
+    if depth != 0 || from == 0 { return "" }
+    expanded.push(css[from..css.len()])
+    move expanded
+}

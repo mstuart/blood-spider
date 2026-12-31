@@ -69,11 +69,18 @@ Use `spider batch xpath '//a/@href'` to read raw link attributes. To resolve rel
 
 ### Collect links from saved pages
 
-Use `spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream. Group pages by base URL if their relative paths differ.
+Use `spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream.
 
 ```sh
 printf '%s\n' '"<a href=\"../report\">Read</a>"' | spider batch links https://example.org/news/index
 # {"ok":true,"links":["https://example.org/report"]}
+```
+
+For pages with different base URLs, omit `BASE_URL`. Each line must then be an object with exactly two strings, `url` and `html`. Spider resolves links independently for each line. Invalid records produce `expected_page` or `invalid_url` errors and processing continues.
+
+```sh
+printf '%s\n' '{"url":"https://example.org/docs/","html":"<a href=faq>FAQ</a>"}' | spider batch links
+# {"ok":true,"links":["https://example.org/docs/faq"]}
 ```
 
 Spider reads `a[href]` and `area[href]` in document order. It honors the first HTML base, same-origin checks and nofollow directives. It removes fragments and duplicate destinations. An empty list succeeds. At 1,000 distinct links Spider returns a `limit` error for that page to avoid returning a partial list. The command uses the same framing limits as the text modes. It never requests `robots.txt`. Check the site's policy before fetching any URLs.

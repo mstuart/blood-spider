@@ -168,12 +168,31 @@ priv fn atom_url(xml: bsoup.Soup, root: bsoup.Node, entry: bsoup.Node, link: bso
     move base
 }
 
+// RSS 2.0 defaults isPermaLink to true. Some publishers also omit
+// the flag on opaque identifiers, which are not crawl destinations.
+priv fn rss_permalink(xml: bsoup.Soup, item: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+    let ids = seed_children(xml, item, "guid")
+    if ids.is_empty() { return }
+    if ids.len() != 1 { fail .Contract }
+    let id = ids[0]
+    let flag = xml.attr(id, "isPermaLink")
+    if flag is .Some(value) && !value.trim().eq_ignore_ascii_case("true") { return }
+    let url = seed_text(xml, id)?.trim()
+    if flag is .None {
+        let scheme = std.text.split_once(url, "://") ?? return
+        if !scheme.before.eq_ignore_ascii_case("https") && !scheme.before.eq_ignore_ascii_case("http") { return }
+    }
+    add_seed(mut seeds, url)?
+}
+
 priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
     if xml.name(root) == "rss" && xml.namespace(root).is_empty() {
         let channels = seed_children(xml, root, "channel")
         if channels.len() != 1 { fail .Contract }
         for item in seed_children(xml, channels[0], "item") {
-            for link in seed_children(xml, item, "link") {
+            let links = seed_children(xml, item, "link")
+            if links.is_empty() { rss_permalink(xml, item, mut seeds)? }
+            for link in links {
                 add_seed(mut seeds, seed_text(xml, link)?)?
             }
         }

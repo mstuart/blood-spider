@@ -78,6 +78,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert json.loads(run("article", file)) == dict(
         title="Tide tables", author="Ali Hart", published="2008",
         canonical="", text="The tides were recorded at the main pier.", blocks=1)
+    file.write_text("""<html><head><title>Morning Bulletin</title>
+        <meta name="parsely-title" content="New pier"><meta name="parsely-author" content="Nic Hall">
+        <meta name="parsely-link" content="https://example.org/pier">
+        <meta name="parsely-pub-date" content="2023-08-12T07:00:00Z"><meta name="parsely-type" content="post">
+        </head><body><article><p>Work on the pier will start in September.</p></article></body></html>""")
+    assert json.loads(run("article", file)) == dict(
+        title="New pier", author="Nic Hall", published="2023-08-12T07:00:00Z",
+        canonical="https://example.org/pier", text="Work on the pier will start in September.", blocks=1)
     file.write_text("<nav>Menu</nav>")
     assert run("article", file, "--text", status=1) == ""
     run("article", file, "--output", file, status=2)

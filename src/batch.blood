@@ -14,12 +14,32 @@ priv fn batch_failure(err: ExtractError) -> BatchReply {
     batch_error("invalid_html")
 }
 
-// A record is strictly a JSON string. Never interpret its content as a path
-// or URL, and drop the parsed page before reading another record.
+// A mixed archive supplies its own base per page. Reject ambiguous keys
+// before resolving anything and never carry a URL into the next frame.
+priv fn archive_links(node: std.json.DocNode) -> BatchReply {
+    if !node.is_object() { return batch_error("expected_page") }
+    let has_url = false
+    let has_html = false
+    let it = node.fields()
+    while it.next(node) is .Some(item) {
+        if !item.value.is_str() { return batch_error("expected_page") }
+        if item.key_str() == "url" && !has_url { has_url = true }
+        else if item.key_str() == "html" && !has_html { has_html = true }
+        else { return batch_error("expected_page") }
+    }
+    let .Some(url) = node.get("url") else { return batch_error("expected_page") }
+    let .Some(html) = node.get("html") else { return batch_error("expected_page") }
+    let base = start_url(url.as_str() ?? return batch_error("expected_page")) ?? return batch_error("invalid_url")
+    batch_links(html.as_str() ?? return batch_error("expected_page"), base)
+}
+
+// Never interpret the HTML as a path or URL. Drop the parsed page before
+// reading another record.
 priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<PreparedField> = .None) -> BatchReply {
     let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
     let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
     let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
+    if mode == "links" && base.is_empty() { return archive_links(doc.root()) }
     let .Some(html) = doc.root().as_str() else { return batch_error("expected_string") }
     if field is .Some(plan) {
         let values = try { plan.select_values(html)? } catch { e => return batch_failure(e) }
@@ -39,7 +59,7 @@ priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<Prepare
 // Exclude LF or CRLF from the 4 MiB wire limit. Only complete frames
 // produce replies. A framing or I/O error ends the stream immediately.
 priv fn serve_batch(mode: str, arg: str = "") -> u8 needs { std.sys.Stdio } {
-    let base = if mode == "links" { start_url(arg) ?? return 2 } else { "" }
+    let base = if mode == "links" && !arg.is_empty() { start_url(arg) ?? return 2 } else { "" }
     let field: Option<PreparedField> = .None
     if mode == "css" || mode == "xpath" {
         let spec = Field { name: "value" }

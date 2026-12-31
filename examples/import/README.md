@@ -18,11 +18,17 @@ Use shell redirection to save the array, for example `./spider seeds examples/im
 | Format | How Spider chooses URLs |
 | --- | --- |
 | Sitemap | Read direct `url/loc` children of `urlset`. For a `sitemapindex`, return each `sitemap/loc` URL without opening the referenced sitemap. By default, ignore extension elements such as image locations and language alternates. |
-| RSS | Read `channel/item/link` in RSS 2.0 and RSS 1.0 item links under an RDF root. Ignore channel links. |
+| RSS | Read `channel/item/link` in RSS 2.0, falling back to a permalink GUID when an item has no link. For RSS 1.0, read item links under an RDF root. Ignore channel links. |
 | Atom | Read direct `entry/link` elements with `rel="alternate"` or no `rel` and take their `href`. Other relations and entries without matching links contribute no URLs. |
 | CSV | Require a header with exactly one `url` column, ignoring case and surrounding whitespace. Each data row must have the same number of columns. Use commas and LF or CRLF. Double quotes allow embedded commas and line breaks. Write a literal quote as two consecutive quotes inside a quoted field. A UTF-8 BOM is accepted. |
 
 Leading and trailing whitespace is trimmed. Each URL must be absolute after resolution and pass the crawler's URL checks. Unresolved relative URLs, credentials, and unsupported schemes fail the entire import. Spider normalizes hosts, ports and path segments, drops fragments and keeps the first occurrence of each canonical URL. An empty valid source returns `[]` and the CLI exits with code 1.
+
+## Import RSS 2.0 permalinks
+
+An item with no `link` can supply a URL in its direct `guid` element. For example, `<guid>https://example.org/catalog/a</guid>` contributes the same URL as `<guid isPermaLink="true">https://example.org/catalog/a</guid>`.
+
+Spider skips GUIDs marked `isPermaLink="false"`, even when they look like URLs. Without the attribute, Spider considers only values starting with `http://` or `https://`. Explicit permalinks must pass the URL checks. Multiple direct GUIDs on an item without a link fail the import. If an item has a `link`, Spider ignores the GUID regardless of element order.
 
 ## Resolve relative Atom links
 

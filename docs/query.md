@@ -99,7 +99,9 @@ Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HT
 
 The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
-Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers.
+Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
+
+Inline code preserves spaces at both ends and converts each line break to a space. Use `<pre>` for code blocks that need to keep their line breaks.
 
 Spider keeps nonempty link titles and collapses whitespace in them. For example, `<a href="/guide" title="Field manual">Guide</a>` becomes `[Guide](/guide "Field manual")`. If Spider drops the destination, it also drops the title.
 

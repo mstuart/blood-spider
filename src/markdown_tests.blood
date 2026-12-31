@@ -53,3 +53,17 @@ test "Markdown protects only one to nine digit markers and keeps list structure"
     assert markdown("<html><body><ol><li>1. First</li><li>West</li></ol></body></html>")? == "1. 1\\. First\n2. West\n"
     assert markdown("<pre>1. First</pre>")? == "```\n1. First\n```\n"
 }
+
+test "Markdown keeps status placeholders distinct from headings, rules and empty list items" {
+    assert markdown("<p>Pending<br>===</p><p>Out<br>---</p>")? == "Pending  \n\\===\n\nOut  \n\\---\n"
+    assert markdown("<p>+</p><p>-</p><p>-- --</p>")? == "\\+\n\n\\-\n\n\\-- --\n"
+    assert markdown("<p>-20%</p><hr><p>+30%</p>")? == "-20%\n\n---\n\n+30%\n"
+}
+
+test "Markdown pads inline code for CommonMark and normalizes line breaks only outside pre" {
+    assert markdown("<code> x </code>")? == "`  x  `\n"
+    assert markdown("<code> </code>")? == "` `\n"
+    assert markdown("<code> x</code>")? == "` x`\n"
+    assert markdown("<code>a\n\nb</code>")? == "`a  b`\n"
+    assert markdown("<pre><code>a\n\nb</code></pre>")? == "```\na\n\nb\n```\n"
+}

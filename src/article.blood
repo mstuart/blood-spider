@@ -38,6 +38,9 @@ priv struct Reading {
     heading: str = ""
     citation: PublicationMeta = PublicationMeta {}
     dublin: PublicationMeta = PublicationMeta {}
+    parsely: PublicationMeta = PublicationMeta {}
+    parsely_link: str = ""
+    parsely_nonpost: bool = false
     lines: Vec<Passage> = []
     best: Region = Region {}
     external: Region = Region {}
@@ -96,6 +99,18 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
         if name.is_empty() { name = reading_attr(page, node, "name") }
         let key = std.text.ascii_lower_str(name)
         let value = reading_attr(page, node, "content")
+        if in_head && key.starts_with("parsely-") {
+            // A section page can carry the same tags as a post. Check its
+            // type independently of where that tag occurs in the head.
+            if key == "parsely-type" && !value.eq_ignore_ascii_case("post") { state.parsely_nonpost = true }
+            else if key == "parsely-author" { publication_author(page, node, value, mut state.parsely) }
+            else if key == "parsely-title" && state.parsely.title.is_empty() { state.parsely.title = move value }
+            else if key == "parsely-pub-date" && state.parsely.date.is_empty() { state.parsely.date = move value }
+            else if key == "parsely-link" && state.parsely_link.is_empty() && discovery_url(value) {
+                state.parsely_link = move value
+            }
+            return
+        }
         if in_head && key == "citation_author" {
             publication_author(page, node, value, mut state.citation)
             return
@@ -418,6 +433,10 @@ priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { 
         article_jsonld(doc, mut state.story)
         publication_fallback(state.citation, mut state.story)
         publication_fallback(state.dublin, mut state.story)
+        if !state.parsely_nonpost {
+            publication_fallback(state.parsely, mut state.story)
+            if state.story.canonical.is_empty() { state.story.canonical = move state.parsely_link }
+        }
     }
     if state.story.title.is_empty() { state.story.title = state.title.clone() }
     let span = state.best

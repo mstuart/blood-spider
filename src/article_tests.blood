@@ -254,3 +254,28 @@ test "archive tags keep revision dates separate and respect higher priority auth
     assert story.author == "Alice Finch" && story.published.is_empty()
     assert article("<head>$tags<meta name='DC.Date.Issued' content='2007'></head>")?.published == "2007"
 }
+
+test "Parse.ly fills missing post metadata and ignores section pages in any tag order" {
+    let tags = r#"<meta name="parsely-title" content="A new daytime service starts this weekend.">
+        <meta name="parsely-author" content="Sam Park"><meta name="parsely-author" content="Lee Hall">
+        <meta name="parsely-pub-date" content="2024-06-05T08:00:00Z">
+        <meta name="parsely-link" content="https://example.org/day">"#
+    let post = article("<head>$tags<meta name='parsely-type' content='POST'></head><article><p>A new daytime service starts this weekend.</p></article>")?
+    assert post.title == "A new daytime service starts this weekend." && post.text == post.title
+    assert post.author == "Sam Park; Lee Hall" && post.published == "2024-06-05T08:00:00Z"
+    assert post.canonical == "https://example.org/day"
+    let section = "<meta name='parsely-type' content='sectionpage'>"
+    assert article("<head>$tags$section</head>")?.author.is_empty()
+    assert article("<head>$section$tags</head>")?.canonical.is_empty()
+}
+
+test "Parse.ly metadata cannot replace editorial values or supply unsafe links" {
+    let tags = r#"<meta name="parsely-link" content="javascript:alert(1)">
+        <meta name="parsely-author" content="Sam Park"><meta name="parsely-title" content="Daily">
+        <meta name="parsely-pub-date" content="2020"><meta name="DC.Creator" content="Ana Lee">"#
+    let story = article("<head>$tags</head><article><h1>Station news</h1></article>")?
+    assert story.title == "Station news" && story.author == "Ana Lee" && story.published == "2020"
+    assert story.canonical.is_empty()
+    let links = "<meta name='parsely-link' content='/old'><link rel='canonical' href='/new'>"
+    assert article("<head>$links</head>")?.canonical == "/new"
+}

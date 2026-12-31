@@ -112,4 +112,22 @@ with subprocess.Popen([BINARY, "batch", "markdown"], stdin=subprocess.PIPE,
     finally:
         if proc.poll() is None:
             proc.kill()
+# Never reuse a previous origin, including after a malformed object.
+records = [
+    '{"url":"https://one.invalid/p","html":"<a href=q>"}',
+    '{"url":"https://one.invalid/","\\u0075rl":"https://other.invalid/","html":""}',
+    '{"html":"<a href=x>"}',
+    '{"url":"file:///etc/","html":""}',
+    '{"url":"https://two.invalid/sub/","html":"<a href=q>"}',
+]
+archive = subprocess.run([BINARY, "batch", "links"], input=("\n".join(records) + "\n").encode(),
+                         timeout=10, capture_output=True)
+assert archive.returncode == 1
+assert [json.loads(row) for row in archive.stdout.splitlines()] == [
+    {"ok": True, "links": ["https://one.invalid/q"]},
+    {"ok": False, "error": "expected_page"},
+    {"ok": False, "error": "expected_page"},
+    {"ok": False, "error": "invalid_url"},
+    {"ok": True, "links": ["https://two.invalid/sub/q"]},
+]
 print("Batch checks passed for conversions, selectors, links, recovery and framing")

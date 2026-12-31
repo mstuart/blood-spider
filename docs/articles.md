@@ -36,20 +36,22 @@ Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when exactly one root 
 - Research and technical publications include `ScholarlyArticle`, `MedicalScholarlyArticle`, and `TechArticle`.
 - News coverage includes `NewsArticle`, `AnalysisNewsArticle`, `BackgroundNewsArticle`, `OpinionNewsArticle`, `ReportageNewsArticle`, `ReviewNewsArticle`, and `AskPublicNewsArticle`.
 
-Spider skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata. Spider checks Highwire citation tags and Dublin Core tags in the document head. Each source fills fields left empty by higher-priority sources.
+Spider skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata. Spider checks Highwire citation, Dublin Core, and Parse.ly tags in the document head. Each source fills fields left empty by higher-priority sources.
 
-| Field       | Sources in order of preference                                                                                                                                |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`     | Open Graph title, Twitter card title, first visible `h1`, JSON-LD `headline` or `name`, `citation_title`, Dublin Core title, document title                   |
-| `author`    | First `author` or `byl` meta value, JSON-LD `author`, `citation_author`, Dublin Core creators                                                                 |
-| `published` | `article:published_time` or `datePublished` meta value, JSON-LD `datePublished`, first `citation_publication_date` or `citation_date`, Dublin Core issue date |
-| `canonical` | Canonical link, `og:url`, JSON-LD `url`, then JSON-LD `mainEntityOfPage` as a string or an object with `@id`                                                  |
+| Field       | Sources in order of preference                                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`     | Open Graph title, Twitter card title, first visible `h1`, JSON-LD `headline` or `name`, `citation_title`, Dublin Core title, `parsely-title`, document title                      |
+| `author`    | First `author` or `byl` meta value, JSON-LD `author`, `citation_author`, Dublin Core creators, `parsely-author`                                                                   |
+| `published` | `article:published_time` or `datePublished` meta value, JSON-LD `datePublished`, first `citation_publication_date` or `citation_date`, Dublin Core issue date, `parsely-pub-date` |
+| `canonical` | Canonical link, `og:url`, JSON-LD `url`, JSON-LD `mainEntityOfPage` as a string or an object with `@id`, `parsely-link`                                                           |
 
 For Dublin Core, Spider accepts the prefixes `DC.` and `DCTERMS.` regardless of case. It reads `title`, `creator`, and the first `issued` or `date.issued` value. A general `DC.date` or a revision date such as `DCTERMS.modified` leaves `published` empty unless another source supplies a publication date.
 
+Spider uses individual Parse.ly tags when `parsely-type` is absent or set to `post`. Other values, including `sectionpage`, exclude all Parse.ly fields. Spider ignores the combined `parsely-page` tag.
+
 JSON-LD authors can be strings or objects. Spider prefers the publisher's `name`. If a `Person` or an untyped author object has no usable `name`, Spider joins `givenName` and `familyName` in that order with one space. Both parts must be present.
 
-Spider joins names from a JSON-LD array, repeated `citation_author` tags, or repeated Dublin Core creator tags with `; ` in source order. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
+Spider joins names from the first qualifying source with `; ` in source order. It accepts JSON-LD arrays and repeated Highwire, Dublin Core, or Parse.ly author tags. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
 
 ## Stream a collection
 

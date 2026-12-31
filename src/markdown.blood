@@ -5,7 +5,16 @@ priv fn md_literal(text: str) -> str {
     let s = text.replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("*", "\\*").replace("_", "\\_").replace("[", "\\[").replace("]", "\\]")
         .replace("`", "\\`").replace("~", "\\~").replace("|", "\\|")
-    if s.starts_with("#") || s.starts_with("- ") || s.starts_with("+ ") || s.starts_with("!") {
+    // A dash or equals run can underline the preceding line as a heading.
+    if s.starts_with("-") || s.starts_with("=") {
+        let marker = s.byte(0)
+        let only_marks = true
+        for i in 1..s.len() {
+            if s.byte(i) != marker && s.byte(i) != ' ' { only_marks = false; break }
+        }
+        if only_marks { return "\\$s" }
+    }
+    if s == "+" || s.starts_with("#") || s.starts_with("- ") || s.starts_with("+ ") || s.starts_with("!") {
         return "\\$s"
     }
     move s
@@ -54,7 +63,9 @@ priv fn md_link(raw: str) -> str {
 priv fn md_code(text: str, block: bool) -> str {
     let ticks = if block { 3u64 } else { 1u64 }
     let run = 0u64
+    let all_spaces = true
     for i in 0..text.len() {
+        if text.byte(i) != ' ' { all_spaces = false }
         if text.byte(i) == 96 {
             run += 1
             if run >= ticks { ticks = run + 1 }
@@ -67,7 +78,9 @@ priv fn md_code(text: str, block: bool) -> str {
         return "$fence\n$text$ending$fence"
     }
     if text.is_empty() { return "" }
-    let pad = if text.starts_with("`") || text.ends_with("`") { " " } else { "" }
+    // CommonMark removes one space on both ends of a nonblank span.
+    let trim_pair = !all_spaces && text.starts_with(" ") && text.ends_with(" ")
+    let pad = if trim_pair || text.starts_with("`") || text.ends_with("`") { " " } else { "" }
     "$fence$pad$text$pad$fence"
 }
 
@@ -261,9 +274,10 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         if tag == "hr" { item = "---" }
         else if tag == "pre" || tag == "code" {
             let text = md_join(page, child, depth+1, .Verbatim, mut work)?
-            if mode is .Cell {
-                text = text.replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+            if tag == "code" {
+                text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
             }
+            if mode is .Cell { text = text.replace("|", "\\|") }
             item = md_code(text, tag == "pre")
         } else if tag == "img" {
             if page.attr(child, "alt") is .Some(alt) { item = md_literal(clean_spaces(alt)) }

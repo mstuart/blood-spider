@@ -133,3 +133,31 @@ test "Atom requires a valid HTTP base for relative links and checks the resolved
         assert (try seed_urls(xml, "feed")) is .Err(ExtractError.Value)
     }
 }
+
+test "RSS 2.0 imports direct permalink GUIDs only as a fallback" {
+    let source = r#"<rss version="2.0" xmlns:ext="urn:publisher"><channel>
+        <item><guid><![CDATA[https://SITE.test/one#top]]></guid></item>
+        <item><guid isPermaLink="true">https://site.test/two</guid></item>
+        <item><guid>https://site.test/two</guid></item>
+        <item><guid isPermaLink="false">https://site.test/id</guid></item>
+        <item><guid>opaque-id</guid></item>
+        <item><guid>https://site.test/other</guid><link>https://site.test/three</link></item>
+        <item><ext:guid>https://site.test/ignored</ext:guid></item>
+        <item><ext:meta><guid>https://site.test/nested</guid></ext:meta></item>
+    </channel></rss>"#
+    let urls = seed_urls(source, "feed")?
+    assert urls.len() == 3
+    assert urls[0] == "https://site.test/one" && urls[1] == "https://site.test/two"
+    assert urls[2] == "https://site.test/three"
+}
+
+test "RSS fallback shares link validation and the candidate budget" {
+    for guid in ["<guid>https://user@site.test/</guid>", "<guid isPermaLink='true'>file:///x</guid>"] {
+        let source = "<rss><channel><item>$guid</item></channel></rss>"
+        assert (try seed_urls(source, "feed")) is .Err(ExtractError.Value)
+    }
+    let ambiguous = "<rss><channel><item><guid>https://one.test</guid><guid>https://two.test</guid></item></channel></rss>"
+    assert (try seed_urls(ambiguous, "feed")) is .Err(ExtractError.Contract)
+    let items = "<item><guid>https://site.test/</guid></item>".repeat(1001)
+    assert (try seed_urls("<rss><channel>$items</channel></rss>", "feed")) is .Err(ExtractError.Limit)
+}

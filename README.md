@@ -258,6 +258,19 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## When to use a request window
+
+If a slow response regularly stalls a batch, try [a request window](docs/https.md#keep-requests-moving-when-some-pages-are-slow) on a site that permits concurrent requests with no delay. Keep four requests in flight and queue up to 16 URLs at the same depth.
+
+```sh
+./spider crawl https://example.org/ --https-pool ./spider-pool \
+  --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
+```
+
+On a [65-page local crawl](benchmarks/windows/) with mixed response times, the median for Spider 0.13 fell from 250 to 155 ms over HTTP and from 287 to 178 ms over HTTPS. Each comparison used six paired rounds at the same concurrency. Uniform HTTP responses took 124 ms with fixed batches and 128 ms with a window. Keep fixed batches for cookies, retries, automatic throttling or checkpoints.
+
+For large persistent crawls, compare [queue costs at one million URLs](benchmarks/scale/). A local worker can now visit another origin while one waits. Use [`--robots-ttl-ms`](docs/frontier.md#control-the-workload) to reuse a policy briefly within a worker.
+
 ## Performance on 0.12
 
 The [0.12 benchmarks](benchmarks/field/) measure one million queued URLs, title extraction on 10,000 Rust documentation pages, verified HTTP and HTTPS crawls, Chromium startup, crash recovery and multilingual article quality. Each task checks the output before reporting a time. The [raw results](benchmarks/field/results/) include unsuccessful extractions and memory samples.
@@ -288,6 +301,8 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 ## Extraction accuracy
 
 ### Article text
+
+On [292 articles from 47 held-out domains](benchmarks/unseen/), Spider 0.13 and 0.12 had identical F1 of 0.8829. Trafilatura 2.4 scored 0.9239. Spider matched the reference exactly on 47 pages and returned no article on 33. Trafilatura had 29 exact matches and no empty results. Check for missing articles before using a new site in production.
 
 We froze Spider 0.6 before evaluating 134 new fixtures. Spider scored **0.9733 precision** and **0.9076 recall**. Trafilatura returned text on all 134 pages, with **0.9448 precision** and **0.9213 recall**. Spider abstained four times. The difference in F1 on this set is inconclusive.
 

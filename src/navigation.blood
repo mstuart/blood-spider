@@ -78,7 +78,9 @@ priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.s
             continue
         }
         if reply.status >= 200 && reply.status < 300 {
-            return policy_for(std.text.from_utf8_lossy(reply.body.view_of()))?
+            let rules = policy_for(std.text.from_utf8_lossy(reply.body.view_of()))?
+            rules.fetched = true
+            return move rules
         }
         if reply.status == 404 || reply.status == 410 { return Policy {} }
         if retryable(reply.status) { fail .Status(reply.status) }

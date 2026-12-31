@@ -11,8 +11,9 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
     let _ = db.exec("BEGIN IMMEDIATE")?
-    let now = frontier_now()
+    ensure_counts(mut db)?
     loop {
+        let now = frontier_now()
         let ready = db.query_params("SELECT origin,ticket,width FROM origins WHERE ready=1 AND due<=? ORDER BY due,origin LIMIT 1", [.Int(now.to_i64())])?
         if ready.rows.is_empty() { let _ = db.exec("COMMIT")?; return .None }
         let row = ready.rows[0]
@@ -42,6 +43,24 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
         let _ = db.exec("COMMIT")?
         return .Some(move lease)
     }
+}
+
+// A local worker that found nothing due may still have delayed work to do.
+// Never wait for another worker's lease. A fresh claim rechecks availability
+// after this reader closes, including any work that arrived in the meantime.
+priv fn frontier_wait(path: str) -> Option<u64> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let next = db.query("SELECT due FROM origins WHERE ready=1 AND active=0 ORDER BY due,origin LIMIT 1")?
+    if next.rows.is_empty() { return .None }
+    let due = next.rows[0].vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+    let now = frontier_now()
+    if due <= now.to_i64() { return .Some(0) }
+    if due.to_u64()-now > 60000 { fail .Corrupt }
+    .Some(due.to_u64()-now)
 }
 
 priv fn valid_lease(lease: WorkLease, now: u64) -> bool {
@@ -85,24 +104,28 @@ priv fn commit_work(path: str, result: WorkResult)
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
     let _ = db.exec("BEGIN IMMEDIATE")?
+    ensure_counts(mut db)?
     let now = frontier_now()
     if lease.expires <= now { fail .Usage }
     let changed = db.exec_params("UPDATE origins SET due=?,width=?,active=0 WHERE origin=? AND ticket=? AND due=? AND active=?",
         [.Int((now+result.delay_ms).to_i64()), .Int(next_width(result).to_i64()), bsqlite.OwnedVal.text(lease.origin),
         .Int(lease.ticket.to_i64()), .Int(lease.expires.to_i64()), .Int(lease.items.len().to_i64())])?
     if changed != 1 { fail .Usage }
+    let errors = 0i64
     for i in 0..lease.items.len() {
         let item = lease.items[i]
         let page = result.pages[i]
-        if page.id != item.id || page.links.len() > 1000 || page.values.len() > 1000 ||
+        if page.id != item.id || page.links.len() >= QUEUE_LIMIT || page.values.len() > 1000 ||
             page.url != item.url || (item.remaining == 0 && !page.links.is_empty()) ||
             page.status > 599 || page.error.len() > 128 { fail .Usage }
+        if !page.links.is_empty() && std.json.encode(page).len() > 2097152 { fail .ResourceLimit }
         let state = if page.error.is_empty() { 1i64 } else { 2i64 }
         if !page.redirect.is_empty() {
             if state != 1 || !redirect_status(page.status) || item.hops >= 5 || page.redirect == item.url ||
                 !same_destination(page.redirect,lease.origin) || !page.links.is_empty() || !page.values.is_empty() { fail .Usage }
             frontier_insert(mut db, [page.redirect.clone()], item.remaining, item.hops+1)?
         } else if state == 1 && (page.status < 200 || page.status >= 300 || page.status == 206) { fail .Usage }
+        if state == 2 { errors += 1 }
         if state == 2 && (!page.links.is_empty() || !page.values.is_empty()) { fail .Usage }
         for link in page.links {
             if !same_destination(link,lease.origin) { fail .Usage }
@@ -117,6 +140,10 @@ priv fn commit_work(path: str, result: WorkResult)
         if n != 1 { fail .Usage }
         if !page.links.is_empty() { frontier_insert(mut db, page.links.view_of(), item.remaining-1)? }
     }
+    let count = lease.items.len().to_i64()
+    let updated = db.exec_params("UPDATE frontier_counts SET pending=pending-?,succeeded=succeeded+?,failed=failed+? WHERE id=1 AND pending>=?",
+        [.Int(count),.Int(count-errors),.Int(errors),.Int(count)])?
+    if updated != 1 { fail .Corrupt }
     let pending = db.query_params("SELECT id FROM queue WHERE origin=? AND state=0 LIMIT 1", [bsqlite.OwnedVal.text(lease.origin)])?
     if pending.rows.is_empty() {
         let _ = db.exec_params("UPDATE origins SET ready=0 WHERE origin=?", [bsqlite.OwnedVal.text(lease.origin)])?
@@ -125,23 +152,59 @@ priv fn commit_work(path: str, result: WorkResult)
     let _ = db.exec("COMMIT")?
 }
 
+// Older queues lack a summary row. A read can always fall back to counting
+// their pages. Build the row once, inside the first writer's transaction.
+priv fn has_counts(mut db: bsqlite.Database) -> bool needs { std.sys.Fs } fails { bsqlite.Error } {
+    let found = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='frontier_counts'")?
+    !found.rows.is_empty()
+}
+
+priv fn scan_counts(mut db: bsqlite.Database) -> Vec<i64> needs { std.sys.Fs } fails { bsqlite.Error } {
+    let counts = db.query("SELECT state,count(*) FROM queue GROUP BY state")?
+    let values: Vec<i64> = [0,0,0]
+    for row in counts.rows {
+        let state = row.vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+        if state < 0 || state > 2 { fail .Corrupt }
+        values[state.to_u64()] = row.vals[1].as_i64() ?? fail bsqlite.Error.Corrupt
+    }
+    move values
+}
+
+priv fn ensure_counts(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
+    if has_counts(mut db)? { return }
+    let values = scan_counts(mut db)?
+    let _ = db.exec("CREATE TABLE frontier_counts(id INTEGER PRIMARY KEY,pending INTEGER NOT NULL,succeeded INTEGER NOT NULL,failed INTEGER NOT NULL)")?
+    let _ = db.exec_params("INSERT INTO frontier_counts VALUES(1,?,?,?)",
+        [.Int(values[0]),.Int(values[1]),.Int(values[2])])?
+}
+
+priv fn read_counts(mut db: bsqlite.Database) -> Vec<i64> needs { std.sys.Fs } fails { bsqlite.Error } {
+    if !has_counts(mut db)? { return scan_counts(mut db)? }
+    let counts = db.query("SELECT pending,succeeded,failed FROM frontier_counts WHERE id=1")?
+    if counts.rows.len() != 1 { fail .Corrupt }
+    let values: Vec<i64> = []
+    for field in counts.rows[0].vals {
+        let n = field.as_i64() ?? fail bsqlite.Error.Corrupt
+        if n < 0 { fail .Corrupt }
+        values.push(n)
+    }
+    move values
+}
+
 priv fn frontier_summary(path: str) -> str needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    // The common path reads one summary row. Serialize the open and close
+    // with writers so a last-reader WAL cleanup cannot race the next open.
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
     let db = bsqlite.Database.open(path)?
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
     let _ = db.exec("BEGIN")?
-    let counts = db.query("SELECT state,count(*) FROM queue GROUP BY state")?
-    let values: Vec<u64> = [0,0,0]
-    for row in counts.rows {
-        let state = row.vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
-        if state < 0 || state > 2 { fail .Corrupt }
-        values[state.to_u64()] = (row.vals[1].as_i64() ?? fail bsqlite.Error.Corrupt).to_u64()
-    }
+    let values = read_counts(mut db)?
     let now = frontier_now()
-    let active = db.query_params("SELECT coalesce(sum(active),0) FROM origins WHERE due>?", [.Int(now.to_i64())])?
+    let active = db.query_params("SELECT coalesce(sum(active),0) FROM origins WHERE ready=1 AND due>?", [.Int(now.to_i64())])?
     let leased = active.rows[0].vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+    if leased < 0 || leased > values[0] { fail .Corrupt }
     let _ = db.exec("COMMIT")?
     "{\"pending\":${values[0]},\"succeeded\":${values[1]},\"failed\":${values[2]},\"leased\":$leased}\n"
 }
@@ -159,9 +222,22 @@ priv fn export_snapshot(path: str) -> bsqlite.Database needs { std.sys.Fs, std.s
     move db
 }
 
+// Serialize last-reader WAL cleanup with the next database open, even if
+// the stream failed. Do not hold the lock while stdout is blocked.
 priv fn frontier_export(path: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { bsqlite.Error } {
     let db = export_snapshot(path)?
+    let streamed = try stream_export(mut db)
+    let guard = frontier_guard(path) ?? {
+        bsqlite.Database.close(move db)
+        fail bsqlite.Error.Busy
+    }
+    defer unlock_journal(move guard)
     defer bsqlite.Database.close(move db)
+    if streamed is .Err(e) { fail e }
+    let _ = db.exec("COMMIT")?
+}
+
+priv fn stream_export(mut db: bsqlite.Database) needs { std.sys.Fs, std.sys.Stdio } fails { bsqlite.Error } {
     let cursor = 0i64
     loop {
         let records = db.query_params("SELECT id,result FROM queue WHERE id>? AND state!=0 ORDER BY id LIMIT 16", [.Int(cursor)])?
@@ -172,5 +248,4 @@ priv fn frontier_export(path: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Cl
             std.sys.Stdio.write_out_no_sigpipe("$line\n") ?? fail bsqlite.Error.Usage
         }
     }
-    let _ = db.exec("COMMIT")?
 }

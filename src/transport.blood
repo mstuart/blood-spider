@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.12.0"
+priv const USER_AGENT: str = "BloodSpider/0.13.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -253,10 +253,11 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
             limit.timeout_ms = std.num.min<u64>(opts.timeout_ms, expires-now)
         }
         check_cookie_jar(jar)?
+        let capacity = if opts.window > 0 && !robots { opts.jobs } else { 0u64 }
         let outputs = if pool.is_some() {
-            pool_wave(mut pool, urls, pending.view_of(), limit.timeout_ms, max, isolated)?
+            pool_wave(mut pool, urls, pending.view_of(), limit.timeout_ms, max, isolated, capacity)?
         } else if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
-            native_wave(urls, pending.view_of(), limit.timeout_ms, max, isolated)?
+            native_wave(urls, pending.view_of(), limit.timeout_ms, max, isolated, capacity)?
         } else {
             curl_wave(urls, pending.view_of(), limit, max, jar, transfer, isolated)?
         }
@@ -267,6 +268,8 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
         for output in move outputs {
             let index = pending[i]
             i += 1
+            if opts.window > 0 && output is .Ok(reply) && retryable(reply.status) &&
+                !reply.retry_after.is_empty() { fail .Status(reply.status) }
             if attempt < retries {
                 if output is .Err(error) && (!isolated || error is .Transport || error is .Timeout) {
                     retry.push(index)

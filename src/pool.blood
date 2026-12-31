@@ -46,14 +46,21 @@ priv fn attribute_text(bytes: [u8]) -> str fails { CrawlError } {
 // Read an entire wave in order. A read can cross a frame boundary. Validate
 // all declared sizes before using them as offsets or requesting more bytes.
 priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64],
-    timeout: u64, max: u64, isolated: bool = false) -> Vec<Result<Reply, CrawlError>>
+    timeout: u64, max: u64, isolated: bool = false, capacity: u64 = 0) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let input = "BSP1 ${pending.len()} $timeout $max\n"
+    let budget = timeout
+    if capacity > 0 && pending.len() > capacity {
+        input = "BSW1 ${pending.len()} $timeout $max $capacity\n"
+        // Each slot has its own timer, starting on dispatch. Include time
+        // spent queued behind earlier requests in the outer pipe deadline.
+        budget = timeout * pending.len()
+    }
     for i in pending {
         input.push(urls[i])
         input.push("\n")
     }
-    let deadline = std.sys.Clock.now() + (timeout + 1000) * 1000000
+    let deadline = std.sys.Clock.now() + (budget + 1000) * 1000000
     child.write_all(input) ?? fail CrawlError.Transport
     let bytes = std.bytes.Bytes.new()
     let replies: Vec<Result<Reply, CrawlError>> = []
@@ -106,10 +113,10 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
 }
 
 priv fn pool_wave(mut pool: Option<std.sys.PipeChild>, urls: [str], pending: [u64],
-    timeout: u64, max: u64, isolated: bool = false) -> Vec<Result<Reply, CrawlError>>
+    timeout: u64, max: u64, isolated: bool = false, capacity: u64 = 0) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let child = pool.take() ?? fail CrawlError.Transport
-    let result = try worker_exchange(mut child, urls, pending, timeout, max, isolated)
+    let result = try worker_exchange(mut child, urls, pending, timeout, max, isolated, capacity)
     close_pool(std.mem.replace(mut pool, .Some(move child)))
     match move result {
         .Ok(replies) => move replies,

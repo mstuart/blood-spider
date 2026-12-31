@@ -1,4 +1,4 @@
-"""Replay the three 0.6 corpora against a different executable, including published archives."""
+"""Replay the release reader on 1,333 pinned pages. Review changes with --candidate."""
 
 import argparse
 import json
@@ -8,32 +8,65 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from articles.run import binary_info, digest, extract
+from articles import run as articles
 from quality import run as paired
 from readability import run as fresh
 
+REVIEW = ROOT / "reader-0.13.0.json"
 
-def replay(binary, work, pages, reference):
-    outputs = []
+
+def replay(binary, work, name, pages, reference):
+    from trafilatura.utils import normalize_unicode, remove_control_characters
+
+    outputs, rows, statuses, changes = [], [], [], []
     failures = {}
     path = work / "page.html"
-    for key, body in pages:
+    for index, (key, body, label) in enumerate(pages):
         path.write_bytes(body)
-        text, status = extract(binary, path)
+        text, status = articles.extract(binary, path)
+        if name == "snippets":
+            canonical = normalize_unicode(remove_control_characters(text))
+            row = list(paired.snippets.count(label, canonical))
+        elif name == "articles":
+            canonical = text
+            row = list(articles.compare(articles.TOKEN.findall(label.get("articleBody") or ""),
+                                        articles.TOKEN.findall(text)))
+        else:
+            canonical = text
+            row = list(fresh.compare(fresh.reference_tokens(label), fresh.TOKEN.findall(text)))
+        if status == "ok" and not canonical.strip():
+            status = "empty"
         if status != "ok":
             failures[key] = status
-        elif not text.strip():
-            failures[key] = "empty"
         outputs.append(text)
-    if failures != reference["failures"] or digest(outputs) != reference["output_sha256"]:
-        raise ValueError("Reader output or status changed. Rerun and review the scored comparison.")
-    return {"pages": len(outputs), "output_sha256": digest(outputs), "non_ok": len(failures)}
+        statuses.append(status)
+        rows.append(row)
+        page_sha = paired.digest(text.encode())
+        if row != reference["rows"][index] or (
+                "digests" in reference and page_sha != reference["digests"][index]):
+            changes.append(dict(index=index, before=reference["rows"][index], after=row,
+                                output_sha256=page_sha))
+    if failures != reference["failures"]:
+        raise ValueError(f"{name}: reader failure map changed. Review every new status.")
+    if name == "readability":
+        scores = fresh.scores(dict(rows=rows, failures=failures))
+        previous = reference["scores"]
+    else:
+        scores = paired.summary(name, rows, statuses)
+        previous = reference["scores"]["all"]
+    if scores["f1"] < previous["f1"] - 1e-12:
+        raise ValueError(f"{name}: reader F1 regressed")
+    return dict(pages=len(outputs), output_sha256=articles.digest(outputs),
+                previous_sha256=reference["output_sha256"], non_ok=len(failures),
+                status_sha256=paired.fingerprint(failures), changes=changes,
+                previous_f1=round(previous["f1"], 10), scores={
+                    k: round(v, 10) if isinstance(v, float) else v for k, v in scores.items()})
 
 
 def measure(args):
     binary = args.spider.resolve(strict=True)
-    info = binary_info(binary)
-    report = {"executable": info}
+    info = articles.binary_info(binary)
+    report = {}
     archive = json.loads(paired.RESULTS.read_text())
     with TemporaryDirectory() as tmp:
         for name in ("articles", "snippets"):
@@ -41,23 +74,27 @@ def measure(args):
             if paired.fingerprint(data) != paired.INPUT_PINS[name]:
                 raise ValueError(f"{name} inputs changed")
             run = archive[name]["live"]["article"]
-            reference = dict(output_sha256=run["output_sha256"],
-                             failures={key: status for key, status in zip(data["ids"], run["status"], strict=True)
-                                       if status != "ok"})
-            inputs = ((key, html.encode()) for key, (_, html, _) in zip(data["ids"], pages, strict=True))
-            report[name] = replay(binary, Path(tmp), inputs, reference)
+            run["failures"] = {key: status for key, status in zip(data["ids"], run["status"], strict=True)
+                               if status != "ok"}
+            inputs = ((key, html.encode(), label) for key, (label, html, _) in zip(data["ids"], pages, strict=True))
+            report[name] = replay(binary, Path(tmp), name, inputs, run)
         ids, sources = fresh.inputs(args.readability)
         reference = json.loads(fresh.RESULTS.read_text())["readers"]["spider"]
-        pages = ((page[0], raw.decode(errors="replace").encode())
-                 for page, (raw, _) in zip(ids, sources, strict=True))
-        report["readability"] = replay(binary, Path(tmp), pages, reference)
-    if info != binary_info(binary):
+        pages = ((page[0], raw.decode(errors="replace").encode(), label)
+                 for page, (raw, label) in zip(ids, sources, strict=True))
+        report["readability"] = replay(binary, Path(tmp), "readability", pages, reference)
+    if info != articles.binary_info(binary):
         raise ValueError("Executable changed during replay")
-    return report
+    if args.candidate:
+        return report
+    if report != json.loads(REVIEW.read_bytes()):
+        raise ValueError("Reader changed. Score and review a candidate before updating the reference.")
+    return {"executable": info, **report}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ["spider", "articles", "snippets", "readability"]:
         parser.add_argument("--" + flag, type=Path, required=True)
+    parser.add_argument("--candidate", action="store_true", help="Print a proposed scorecard for manual review")
     print(json.dumps(measure(parser.parse_args()), indent=2))

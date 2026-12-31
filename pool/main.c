@@ -1,4 +1,4 @@
-// BSP1 is a private, one-origin GET transport. Blood owns crawl policy.
+// Private one-origin GET transport. Blood owns crawl policy.
 #include <curl/curl.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -49,17 +49,20 @@ static int line(char *buf, size_t limit) {
     }
 }
 
-static bool batch_header(char *s, long *count, long *timeout, long *limit) {
-    if (strncmp(s, "BSP1 ", 5)) return false;
+static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs) {
+    bool window = !strncmp(s, "BSW1 ", 5);
+    if (!window && strncmp(s, "BSP1 ", 5)) return false;
     s += 5;
-    long *fields[] = {count, timeout, limit};
-    for (int i = 0; i < 3; ++i) {
+    long *fields[] = {count, timeout, limit, jobs};
+    int n = window ? 4 : 3;
+    for (int i = 0; i < n; ++i) {
         if (*s < '1' || *s > '9') return false;
         *fields[i] = strtol(s, &s, 10);
-        if (*s++ != (i == 2 ? '\0' : ' ')) return false;
+        if (*s++ != (i == n - 1 ? '\0' : ' ')) return false;
     }
-    return *count <= MAX_BATCH && *timeout <= 120000 &&
-           (*limit == 524288 || *limit == 2097152);
+    if (!window) *jobs = *count;
+    return *count <= MAX_BATCH && *timeout <= 120000 && *jobs <= MAX_BATCH &&
+           ((!window && *limit == 524288) || *limit == 2097152);
 }
 
 // Use the very same URL object for validation and transfer. Reject ambiguous
@@ -144,17 +147,10 @@ invalid:
     return 0;
 }
 
-static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit) {
-    s->url = curl_url();
-    if (!s->url) return false;
-    if (!same_origin(p, s->url, raw)) {
-        s->code = TRANSPORT;
-        return true;
-    }
-    s->limit = (size_t)limit;
-    s->body = malloc(s->limit);
+// Each slot owns its URL and callback storage for the life of the worker.
+static bool configure(Pool *p, Slot *s) {
     s->easy = curl_easy_init();
-    if (!s->body || !s->easy) return false;
+    if (!s->easy) return false;
 #define SET(option, value) do { if (curl_easy_setopt(s->easy, option, value)) return false; } while (0)
     SET(CURLOPT_CURLU, s->url);
     SET(CURLOPT_PROTOCOLS_STR, "https");
@@ -165,9 +161,9 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit)
     if (p->ca) SET(CURLOPT_CAINFO, p->ca);
     SET(CURLOPT_HTTP_VERSION, p->version);
     SET(CURLOPT_NOSIGNAL, 1L);
-    SET(CURLOPT_TIMEOUT_MS, timeout);
-    SET(CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.12.0");
+    // Wait for ALPN before opening competing connections to a cold origin.
+    if (p->version == CURL_HTTP_VERSION_2TLS) SET(CURLOPT_PIPEWAIT, 1L);
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.13.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);
@@ -175,9 +171,26 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit)
     SET(CURLOPT_HEADERFUNCTION, header);
     SET(CURLOPT_HEADERDATA, s);
 #undef SET
-    if (curl_multi_add_handle(p->multi, s->easy)) return false;
-    s->added = true;
     return true;
+}
+
+static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit) {
+    s->code = s->status = s->seen = 0;
+    s->used = 0;
+    s->trailers = false;
+    memset(s->lengths, 0, sizeof(s->lengths));
+    if (!s->url) s->url = curl_url();
+    if (!s->url) return false;
+    if (!same_origin(p, s->url, raw)) {
+        s->code = TRANSPORT;
+        return true;
+    }
+    if (!s->easy && !configure(p, s)) return false;
+    if (curl_easy_setopt(s->easy, CURLOPT_TIMEOUT_MS, timeout) ||
+        curl_easy_setopt(s->easy, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit)) return false;
+    s->limit = (size_t)limit;
+    s->body = malloc(s->limit);
+    return s->body != NULL;
 }
 
 static uint32_t result(Slot *s, CURLcode code) {
@@ -203,12 +216,41 @@ static uint32_t result(Slot *s, CURLcode code) {
     }
 }
 
-static bool perform(CURLM *multi, Slot *slots, long count) {
-    int running;
+// Check headers even if the response body is still arriving. Spider handles
+// retry policy, but a queued URL must not start after a server backoff.
+static bool can_refill(Slot *slots, long started) {
+    for (long i = 0; i < started; i++) {
+        Slot *s = &slots[i];
+        if (!s->lengths[2]) continue; // Retry-After
+        long status;
+        if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status)) return false;
+        switch (status) {
+            case 408: case 429: case 500: case 502: case 503: case 504:
+                return false;
+        }
+    }
+    return true;
+}
+
+static bool perform(CURLM *multi, Slot *slots, long count, long jobs) {
+    long next = 0;
+    int running = 0;
     do {
+        // Add only runnable transfers. libcurl starts its timeout on admission.
+        while (next < count && running < jobs) {
+            Slot *s = &slots[next++];
+            if (s->code) continue;
+            if (curl_multi_add_handle(multi, s->easy)) return false;
+            s->added = true;
+            running++;
+        }
         if (curl_multi_perform(multi, &running)) return false;
+        if (next < count && running < jobs) {
+            if (!can_refill(slots, next)) return false;
+            continue;
+        }
         if (running && curl_multi_poll(multi, NULL, 0, 1000, NULL)) return false;
-    } while (running);
+    } while (running || next < count);
 
     CURLMsg *msg;
     int left;
@@ -245,29 +287,22 @@ static bool reply(const Slot *s) {
     return fwrite(s->body, 1, s->used, stdout) == s->used;
 }
 
-static bool batch(Pool *p, long count, long timeout, long limit) {
-    Slot *slots = calloc((size_t)count, sizeof(Slot));
-    if (!slots) return false;
-    bool ok = false;
+static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, long jobs) {
+    // Validate every input line before issuing the first GET.
     for (long i = 0; i < count; i++) {
         char raw[MAX_URL + 1];
-        if (line(raw, MAX_URL) != 1 || !prepare(p, slots + i, raw, timeout, limit)) goto done;
+        if (line(raw, MAX_URL) != 1 || !prepare(p, slots + i, raw, timeout, limit)) return false;
     }
-    if (!perform(p->multi, slots, count)) goto done;
-    for (long i = 0; i < count; i++) {
-        if (!reply(slots + i)) goto done;
-    }
-    ok = fflush(stdout) == 0;
-done:
+    if (!perform(p->multi, slots, count, jobs)) return false;
     for (long i = 0; i < count; i++) {
         Slot *s = slots + i;
-        if (s->added) curl_multi_remove_handle(p->multi, s->easy);
-        curl_easy_cleanup(s->easy);
-        curl_url_cleanup(s->url);
+        if (s->added && curl_multi_remove_handle(p->multi, s->easy)) return false;
+        s->added = false;
+        if (!reply(s)) return false;
         free(s->body);
+        s->body = NULL;
     }
-    free(slots);
-    return ok;
+    return fflush(stdout) == 0;
 }
 
 int main(void) {
@@ -275,6 +310,8 @@ int main(void) {
     if (curl_global_init(CURL_GLOBAL_DEFAULT)) return 1;
     int rc = 1;
     Pool p = {0};
+    Slot *slots = calloc(MAX_BATCH, sizeof(Slot));
+    if (!slots) goto done;
     const curl_version_info_data *info = curl_version_info(CURLVERSION_NOW);
     if (!info || info->version_num < 0x075800 || !(info->features & CURL_VERSION_SSL)) goto done;
     p.version = info->features & CURL_VERSION_HTTP2 ? CURL_HTTP_VERSION_2TLS : CURL_HTTP_VERSION_1_1;
@@ -293,11 +330,21 @@ int main(void) {
             rc = 0;
             break;
         }
-        long count, timeout, limit;
-        if (read < 0 || !batch_header(buf, &count, &timeout, &limit) ||
-            !batch(&p, count, timeout, limit)) break;
+        long count, timeout, limit, jobs;
+        if (read < 0 || !batch_header(buf, &count, &timeout, &limit, &jobs) ||
+            !batch(&p, slots, count, timeout, limit, jobs)) break;
     }
 done:
+    if (slots) {
+        for (long i = 0; i < MAX_BATCH; i++) {
+            Slot *s = slots + i;
+            if (s->added) curl_multi_remove_handle(p.multi, s->easy);
+            curl_easy_cleanup(s->easy);
+            curl_url_cleanup(s->url);
+            free(s->body);
+        }
+        free(slots);
+    }
     if (p.multi) curl_multi_cleanup(p.multi);
     curl_slist_free_all(p.headers);
     curl_free(p.host);

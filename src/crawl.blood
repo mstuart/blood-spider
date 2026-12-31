@@ -62,7 +62,8 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
 }
 
 priv fn wave_width(opts: CrawlOptions, policy: Policy) -> u64 {
-    if !opts.cookies.is_empty() || policy.delay_ms > 0 { 1 } else { opts.jobs }
+    if !opts.cookies.is_empty() || policy.delay_ms > 0 { return 1 }
+    std.num.max<u64>(opts.window,opts.jobs)
 }
 
 // Fill from one BFS level only. Skipped URLs, including previous redirect
@@ -218,6 +219,7 @@ priv fn begin_crawl(url: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeC
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let seed = start_url(url)?
     let origin = (std.url.parse(seed) ?? fail CrawlError.Url).origin()
+    if opts.window > 0 && origin.starts_with("https://") && opts.https_pool.is_empty() { fail .Options }
     if !opts.follow.is_empty() {
         let _ = compile_css(opts.follow) ?? fail CrawlError.Options
     }

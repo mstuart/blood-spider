@@ -279,3 +279,31 @@ test "Parse.ly metadata cannot replace editorial values or supply unsafe links" 
     let links = "<meta name='parsely-link' content='/old'><link rel='canonical' href='/new'>"
     assert article("<head>$links</head>")?.canonical == "/new"
 }
+
+test "article keeps photo essays in document order without credits or navigation" {
+    let a = "The last train of the evening leaves the central station."
+    let b = "A bell rings as the guard returns to the empty platform."
+    let story = article("<article class='feature--gallery'><figure><figcaption>The last <em>train</em> of the evening leaves the central station.<span class='photo__credit'>Photographer</span></figcaption></figure><div class='slide__caption'>$b</div><nav><p>$a</p></nav></article>")?
+    assert story.blocks == 2 && story.text == "$a\n\n$b"
+    let photos = "<figure><figcaption>$a</figcaption></figure><figure><figcaption>$b</figcaption></figure>"
+    assert article("<body class='page-gallery'>$photos</body>")?.text == "$a\n\n$b"
+    assert article("<main class='photo-essay'>$photos</main>")?.text == "$a\n\n$b"
+    assert article("<article class='slideshow'>$photos</article>")?.text == "$a\n\n$b"
+}
+
+test "article limits photo captions to the gallery scope" {
+    let body = "Service resumed at six in the morning after a night of repairs."
+    let image = "<figure><figcaption>The bridge at night, surrounded by work boats and cranes.</figcaption></figure>"
+    for label in ["has-gallery", "inline-gallery", "with-gallery", "no-gallery", "tag-gallery", "category-gallery"] {
+        assert article("<body class='$label'><article><p>$body</p><div class='gallery'>$image</div></article></body>")?.text == body
+    }
+    assert article("<article class='gallery'><p>$body</p></article>$image")?.text == body
+}
+
+test "article distinguishes interactive FAQ widgets from ordinary FAQ prose" {
+    let a = "The new ticket is valid on all lines of the underground."
+    let b = "Children under twelve can travel for free with an adult."
+    let extra = "Open the mobile app to view passenger details for other lines."
+    let html = "<article><p>$a</p><div class='inline-prompt'>$extra</div><section class='interactive-content' id='inline-faq-trains'><p>$extra</p></section><section id='inline-faq-travel'><p>$b</p></section></article>"
+    assert article(html)?.text == "$a\n\n$b"
+}

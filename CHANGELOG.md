@@ -1,26 +1,32 @@
-# Blood Spider 0.12.0
+# Blood Spider 0.13.0
 
-You can now share a crawl across workers, render a page only when a field is missing and monitor a queue as it runs.
+Spider can keep fetching pages when one request takes longer than the others. The persistent queue now handles concurrent exports more reliably and can move on to another origin while the first waits.
 
-## Try the native queue
+## Try a request window
+
+On sites that allow concurrent requests without a delay, keep four requests in flight and queue up to 16 pages at one depth.
 
 ```sh
-printf '%s\n' 'https://example.org/' 'https://example.org/#again' | spider frontier enqueue pages
-spider frontier status pages
+spider crawl https://example.org/ --https-pool ./spider-pool \
+  --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
 ```
 
-The queue contains one pending URL. The commands above make no network requests. On a site you can crawl, use `spider frontier work pages --css h1 --adaptive` and `spider frontier export pages`.
+Use the matching helper from this release for HTTPS. Omit `--https-pool` for HTTP. [Request windows](https://github.com/mstuart/blood-spider/blob/v0.13.0/docs/https.md#keep-requests-moving-when-some-pages-are-slow) preserve discovery order. A larger window can delay the first streamed result and retain more HTML. Keep the default fixed batches for retries, cookies, checkpoints and automatic throttling.
 
-- [Persistent queues](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/frontier.md) store URLs and results in SQLite. Workers lease one origin at a time. An expired lease can be reclaimed. Use an authenticated channel between hosts and a single local coordinator for the database.
-- [Browser plans](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/browser.md) can check a selector over HTTP before launching Chromium. Reuse an isolated browser pool, allow specific asset origins or same-origin frames and capture selected API fields.
-- [Document readers](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/documents.md) add optional Python support for static CSS, XPath 1.0, XML, PDF and Office text, multilingual articles, structured data and schema suggestions.
-- [Operations](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/operations.md) includes a local dashboard, CPU and memory sampling, Prometheus metrics, OpenTelemetry export and Python plugins.
-- [Clients and editor integration](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/integrations.md) let you run the CLI from Python, Node.js, Rust and VS Code.
+On the [65-page local comparison](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/windows), a window cut median time for mixed response times from 250 to 155 ms over HTTP and from 287 to 178 ms over HTTPS. With uniform HTTP responses, fixed batches were 4 ms faster.
 
-## Upgrading
+## Upgrade persistent queues
 
-Keep existing journals and pipeline databases in their original workflows. Start the new frontier in a fresh private directory. Workers must use the same version. Choose a lease longer than the expected request, retry and delay budget. A repeated request is possible after a worker crashes.
+Stop the workers, back up the closed queue directory and upgrade every worker and the coordinator together. The first write builds counts from existing tasks. Use the backup if you need to roll back.
 
-Install the native archive for your platform and verify it against `SHA256SUMS.txt`. The client archives require the native CLI. The optional Python readers, dashboard and browser adapters live in the source checkout.
+- `frontier status` reads saved counts. Resubmitting completed URLs leaves their origins idle.
+- `frontier export` keeps a consistent snapshot while other workers commit. Spider coordinates database cleanup with concurrent opens.
+- `frontier work` can fetch from another origin while one waits. Use `--robots-ttl-ms 30000` to reuse a successful policy for up to 30 seconds in that worker. The default still checks each batch.
 
-[Inspect the benchmark protocols and raw samples](https://github.com/mstuart/blood-spider/tree/v0.12.0/benchmarks/field). The million-URL test measures scheduling. The 10,000-page test selects titles from Rust documentation. Neither measures extraction quality on arbitrary sites. Download `reader.json` for the separate check of the packaged Linux executable on 1,333 saved pages.
+[Read the queue guide](https://github.com/mstuart/blood-spider/blob/v0.13.0/docs/frontier.md) and [inspect the million-URL comparison](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/scale).
+
+## Check article results
+
+The reader handles more photo gallery layouts. Across 1,333 previously scored pages, three outputs changed and Spider recovered two additional wanted snippets. The packaged Linux check now scores every page and verifies all output digests and failure statuses against the reviewed report. Download `reader.json` with the archive and verify both against `SHA256SUMS.txt`.
+
+On a separate [292-page test from 47 held-out domains](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/unseen), Spider 0.12 and 0.13 had identical results. Spider scored 0.8829 F1 and missed 33 articles. Trafilatura 2.4 scored 0.9239. Check for empty results on unfamiliar sites.

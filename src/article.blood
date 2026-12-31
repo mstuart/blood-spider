@@ -180,9 +180,23 @@ priv fn article_marker(page: bsoup.Soup, n: bsoup.Node) -> str {
     std.text.ascii_lower_str("$classes $id").replace("_", "-")
 }
 
-priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
+// A gallery page can tell its whole story in captions. A gallery widget
+// embedded in a regular story does not establish that reading mode.
+priv fn photo_story(tag: str, mark: str) -> bool {
+    if tag != "article" && tag != "main" && tag != "body" { return false }
+    for token in mark.split_whitespace() {
+        if token.starts_with("has-") || token.starts_with("with-") || token.starts_with("no-") ||
+            token.starts_with("inline-") || token.starts_with("tag-") || token.starts_with("category-") { continue }
+        if token == "gallery" || token == "slideshow" || token == "photo-essay" ||
+            token.ends_with("-gallery") || token.ends_with("-slideshow") { return true }
+    }
+    false
+}
+
+priv fn reading_skip(tag: str, mark: str, role: str, gallery: bool) -> bool {
     if tag == "aside" && !mark.contains("direct-content") { return true }
-    if tag == "fieldset" || tag == "nav" || tag == "footer" || tag == "figure" || tag == "figcaption" ||
+    if !gallery && (tag == "figure" || tag == "figcaption") { return true }
+    if tag == "fieldset" || tag == "nav" || tag == "footer" ||
         tag == "button" || tag == "iframe" || tag == "svg" || tag == "video" ||
         tag == "audio" || tag == "canvas" || tag == "select" || tag == "dialog" ||
         role == "menubar" || role == "alertdialog" || role == "menu" || role == "toolbar" || role == "search" ||
@@ -204,7 +218,8 @@ priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
             token.ends_with("-related") || token.ends_with("-social") ||
             token.ends_with("-newsletter") || token == "navigation" { return true }
         for part in token.split("-") {
-            if part == "caption" || part == "comments" || (part == "teaser" && !body) || part == "teasers" ||
+            if (part == "caption" && !gallery) || (gallery && (part == "credit" || part == "credits")) ||
+                part == "comments" || (part == "teaser" && !body) || part == "teasers" ||
                 part == "popup" || token == "modal" || token == "modal-body" || part == "disclaimer" || part == "sociable" ||
                 part == "rating" || part == "cta" || part == "captcha" || part == "subscribe" ||
                 part == "signup" || part == "taglist" || token == "toc" || token == "toc-container" || token == "toc-list" || part == "sharedaddy" ||
@@ -227,13 +242,18 @@ priv fn reading_skip(tag: str, mark: str, role: str) -> bool {
             if (tag != "div" && tag != "section") || !(mark.contains("content") || mark.contains("entry")) { return true }
         }
     }
+    if !gallery && (mark.contains("figcaption") || mark.contains("wp-caption") || mark.contains("photo-caption")) { return true }
+    // Inline prompts and interactive FAQ widgets can be longer than the
+    // surrounding story. Ordinary FAQ sections can be the story itself.
+    if mark.contains("inline-prompt") || (mark.contains("interactive-") &&
+        (mark.contains("-faq-") || mark.contains("faq-widget"))) { return true }
     if mark.contains("share-") && !mark.contains("share-zone") { return true }
     for key in ["sidebar-item", "author-section", "author-details", "reading-time", "print-button", "more-articles",
         "buybox", "post-navigation", "table-of-contents", "call-to-action", "comment-", "comments-", "commentlist", "related-", "recommended-", "more-stories", "advertisement-slot",
         "newsletter-", "cookie-", "outbrain", "social-share", "social-buttons", "byline", "tags-list",
-        "breadcrumb", "copyright", "figcaption", "author-bio", "author-box", "suggested-",
+        "breadcrumb", "copyright", "author-bio", "author-box", "suggested-",
         "read-next", "recirculat", "most-read", "promo-", "post-meta", "article-meta",
-        "translation-banner", "news-ticker", "wp-caption", "photo-caption", "rollover-block", "tooltip",
+        "translation-banner", "news-ticker", "rollover-block", "tooltip",
         "ad-slot", "sub-head", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
         if mark.contains(key) { return true }
     }
@@ -256,7 +276,7 @@ priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
 }
 
 priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
-    linked: bool, mut state: Reading) fails { ExtractError } {
+    linked: bool, gallery: bool, mut state: Reading) fails { ExtractError } {
     if depth > 128 { fail .Limit }
     for child in page.children(node) {
         if page.kind(child) is .Text | .CData {
@@ -276,23 +296,24 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         if tag == "head" {
             // Broken documents sometimes leave HEAD open around BODY. Visit
             // elements normally but never emit free text from the head itself.
-            read_blocks(page, child, depth+1, "head", false, mut state)?
+            read_blocks(page, child, depth+1, "head", false, false, mut state)?
             continue
         }
         if tag == "br" { state.breaks += 1; state.buffer.push("\n"); continue }
         let mark = article_marker(page, child)
-        if reading_skip(tag, mark, signal(page, child, "role", "")) { continue }
+        let photos = gallery || photo_story(tag, mark)
+        if reading_skip(tag, mark, signal(page, child, "role", ""), photos) { continue }
         // A table row can consist entirely of one-digit cells. Keep cell
         // boundaries while scoring and selecting the row as a unit.
         if tag == "td" || tag == "th" {
             state.buffer.push(" ")
-            read_blocks(page, child, depth+1, parent, linked, mut state)?
+            read_blocks(page, child, depth+1, parent, linked, photos, mut state)?
             state.buffer.push(" ")
             continue
         }
-        let block = md_block(tag) || tag == "li" || tag == "address"
+        let block = md_block(tag) || tag == "li" || tag == "address" || (photos && tag == "body")
         if !block {
-            read_blocks(page, child, depth+1, parent, linked || tag == "a", mut state)?
+            read_blocks(page, child, depth+1, parent, linked || tag == "a", photos, mut state)?
             continue
         }
         finish_passage(mut state, parent)?
@@ -308,7 +329,7 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         let headlines = state.headlines
         let before = state.mass
         let cost = state.noise
-        read_blocks(page, child, depth+1, tag, linked, mut state)?
+        read_blocks(page, child, depth+1, tag, linked, photos, mut state)?
         finish_passage(mut state, tag)?
         if tag == "article" { state.story_depth -= 1 }
         if tag == "p" || tag == "li" || tag == "tr" { continue }
@@ -423,7 +444,7 @@ pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
 priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ExtractError } {
     let page = doc.page
     let state = Reading {}
-    read_blocks(page, page.root(), 0, "body", false, mut state)?
+    read_blocks(page, page.root(), 0, "body", false, false, mut state)?
     finish_passage(mut state, "body")?
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }
     // Suppress repeated headings using only the original HTML signals.

@@ -1,0 +1,158 @@
+{
+  "completed_origins": 1000,
+  "pending_origins": 100,
+  "pending_urls": 1000000,
+  "rounds": 7,
+  "builds": {
+    "old": {
+      "version": "spider 0.12.0",
+      "sha256": "48313c804e20de692ed1f2c92a8fe1846fdbf3104a3fe0ad0da7f52c7d419a8e",
+      "load_ns": 22004080337,
+      "median_ns": {
+        "duplicate": 46371342,
+        "empty_claim": 57309476,
+        "completed_status": 3335923,
+        "pending_status": 91740383
+      }
+    },
+    "current": {
+      "version": "spider 0.13.0",
+      "sha256": "65fa6d0f5dabc8c6d89e0e34d86947847a18f31305e52743de801a2f186cae52",
+      "load_ns": 23532228289,
+      "median_ns": {
+        "duplicate": 13615151,
+        "empty_claim": 4291917,
+        "completed_status": 2616269,
+        "pending_status": 1984243
+      }
+    }
+  },
+  "trials": [
+    {
+      "build": "old",
+      "round": 1,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 75496856,
+      "empty_claim_ns": 59155810,
+      "completed_status_ns": 3281110,
+      "pending_status_ns": 147439366
+    },
+    {
+      "build": "current",
+      "round": 1,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 18071626,
+      "empty_claim_ns": 6563293,
+      "completed_status_ns": 2616269,
+      "pending_status_ns": 1819980
+    },
+    {
+      "build": "current",
+      "round": 2,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 10316343,
+      "empty_claim_ns": 4291917,
+      "completed_status_ns": 3780452,
+      "pending_status_ns": 19670318
+    },
+    {
+      "build": "old",
+      "round": 2,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 46017634,
+      "empty_claim_ns": 43791757,
+      "completed_status_ns": 2713686,
+      "pending_status_ns": 67659831
+    },
+    {
+      "build": "old",
+      "round": 3,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 37908609,
+      "empty_claim_ns": 41715792,
+      "completed_status_ns": 3335923,
+      "pending_status_ns": 272465523
+    },
+    {
+      "build": "current",
+      "round": 3,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 41144341,
+      "empty_claim_ns": 7771031,
+      "completed_status_ns": 2836366,
+      "pending_status_ns": 3315302
+    },
+    {
+      "build": "current",
+      "round": 4,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 64895223,
+      "empty_claim_ns": 9163047,
+      "completed_status_ns": 7408465,
+      "pending_status_ns": 5975327
+    },
+    {
+      "build": "old",
+      "round": 4,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 301057490,
+      "empty_claim_ns": 200957439,
+      "completed_status_ns": 12445299,
+      "pending_status_ns": 118546291
+    },
+    {
+      "build": "old",
+      "round": 5,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 46371342,
+      "empty_claim_ns": 57309476,
+      "completed_status_ns": 3895766,
+      "pending_status_ns": 85635546
+    },
+    {
+      "build": "current",
+      "round": 5,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 13037481,
+      "empty_claim_ns": 4027594,
+      "completed_status_ns": 2348226,
+      "pending_status_ns": 1964928
+    },
+    {
+      "build": "current",
+      "round": 6,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 13615151,
+      "empty_claim_ns": 3722119,
+      "completed_status_ns": 2127984,
+      "pending_status_ns": 1984243
+    },
+    {
+      "build": "old",
+      "round": 6,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 35299350,
+      "empty_claim_ns": 42600320,
+      "completed_status_ns": 2875865,
+      "pending_status_ns": 91740383
+    },
+    {
+      "build": "old",
+      "round": 7,
+      "ready_after_duplicates": 1000,
+      "duplicate_ns": 76156825,
+      "empty_claim_ns": 59188435,
+      "completed_status_ns": 3894273,
+      "pending_status_ns": 67601027
+    },
+    {
+      "build": "current",
+      "round": 7,
+      "ready_after_duplicates": 0,
+      "duplicate_ns": 11842811,
+      "empty_claim_ns": 3843022,
+      "completed_status_ns": 2128755,
+      "pending_status_ns": 1693079
+    }
+  ]
+}

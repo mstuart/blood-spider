@@ -65,7 +65,43 @@ priv fn frontier_wave(lease: WorkLease, policy: Policy, opts: CrawlOptions, plan
     move output
 }
 
-priv fn execute_work(cfg: FrontierConfig, lease: WorkLease) -> WorkResult
+// An explicit operator TTL applies only to successfully parsed 2xx policy
+// responses. Missing files and errors must be retried on the next lease.
+// Entries never cross worker processes or origins.
+priv struct WorkerPolicy {
+    origin: str
+    at: u64
+    rules: Policy
+}
+
+priv fn work_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>,
+    expires: u64, ttl: u64, mut cache: Vec<WorkerPolicy>) -> Policy
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { CrawlError } {
+    if ttl == 0 { return policy_with_pool(origin,opts,mut pool,expires)? }
+    let now = std.sys.Clock.now()
+    let slot = cache.len()
+    let oldest = 0u64
+    for i in 0..cache.len() {
+        if cache[i].origin == origin {
+            if now >= cache[i].at && now-cache[i].at < ttl*1000000 {
+                return cache[i].rules.clone()
+            }
+            slot = i
+            break
+        }
+        if cache[i].at < cache[oldest].at { oldest = i }
+    }
+    let rules = policy_with_pool(origin,opts,mut pool,expires)?
+    if rules.fetched {
+        let record = WorkerPolicy { origin: origin.clone(), at: now, rules: rules.clone() }
+        if slot == 8 { slot = oldest }
+        if slot < cache.len() { cache[slot] = move record }
+        else { cache.push(move record) }
+    }
+    move rules
+}
+
+priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>) -> WorkResult
     needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
     if !valid_lease(lease,frontier_now()) { fail problem("invalid or expired lease") }
     let opts = cfg.net.clone()
@@ -76,7 +112,7 @@ priv fn execute_work(cfg: FrontierConfig, lease: WorkLease) -> WorkResult
     let start = std.sys.Clock.now()
     let wait = 0u64
     let pages: Vec<WorkPage> = []
-    let policy = try policy_with_pool(lease.origin,opts,mut pool,lease.expires)
+    let policy = try work_policy(lease.origin,opts,mut pool,lease.expires,cfg.robots_ttl_ms,mut cache)
     match policy {
         .Ok(rules) => {
             wait = rules.delay_ms
@@ -116,11 +152,12 @@ priv fn frontier_width(cfg: FrontierConfig, available: u64) -> u64 needs { std.s
 priv fn frontier_command(args: [str]) -> u8
     needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Process, http.Client } fails { Problem } {
     let cfg = frontier_config(args)?
+    let cache: Vec<WorkerPolicy> = []
     if cfg.action == "execute" {
         if cfg.dir != "-" { fail problem("use frontier execute - for a trusted lease on stdin") }
         let msg = frontier_input()?
         let lease = std.json.decode_bytes<WorkLease>(msg) ?? fail problem("invalid claim")
-        let result = execute_work(cfg,lease)?
+        let result = execute_work(cfg,lease,mut cache)?
         return write_result("", "${std.json.encode(result)}\n",0)?
     }
     let path = frontier_file(cfg.dir,cfg.action == "enqueue")?
@@ -148,17 +185,22 @@ priv fn frontier_command(args: [str]) -> u8
     while processed < cfg.limit {
         let width = frontier_width(cfg,cfg.limit-processed)?
         let next = take_work(path,width,cfg.lease_ms,cfg.adaptive) ?? fail problem("cannot lease queue")
-        let .Some(lease) = next else { break }
+        let .Some(lease) = next else {
+            if cfg.action == "claim" { break }
+            let wait = frontier_wait(path) ?? fail problem("cannot read queue schedule")
+            let .Some(delay) = wait else { break }
+            sleep_ms(delay)
+            continue
+        }
         if cfg.action == "claim" {
             return write_result("", "${std.json.encode(lease)}\n",0)?
         }
-        let result = execute_work(cfg,lease)?
+        let result = execute_work(cfg,lease,mut cache)?
         commit_work(path,result) ?? fail problem("work lease expired or queue unavailable")
         processed += result.pages.len()
         for page in result.pages {
             if !page.error.is_empty() { failed += 1 }
         }
-        if result.delay_ms > 0 && processed < cfg.limit { sleep_ms(result.delay_ms) }
     }
     if cfg.action == "claim" { return write_result("","null\n",0)? }
     write_result("", "{\"processed\":$processed,\"failed\":$failed}\n", if failed == 0 { 0u8 } else { 1u8 })?

@@ -25,7 +25,21 @@ Check `values` for `["Field Notes"]`. The `submitted` count includes duplicates.
 - Use `--adaptive` to start at one request per origin, increase by one after a fast batch and halve after failures, long responses or a robots delay. Use [resource monitoring](operations.md) and `--pressure FILE` to cap the batch at half the specified jobs from 75% pressure and one at 90%. The file must contain an integer percentage. Keep the monitor running.
 - Select values with `--css SELECTOR`. The default selector is `title`. Keep the selector consistent across processes. Results do not include page bodies. Use the [bindings](integrations.md) for direct extraction on saved HTML.
 
-Spider checks robots rules for each batch. A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.
+By default, Spider reads `robots.txt` before every batch. To reduce repeat requests in a local `work` process, choose a short lifetime in milliseconds.
+
+```sh
+./spider frontier work sample-queue --css h1 --jobs 4 --robots-ttl-ms 30000
+```
+
+This command reuses a parsed policy for up to 30 seconds. A site can change its rules during that interval. Leave the option at zero when you need a fresh check for each batch. The maximum is 3,600,000 ms. Each worker keeps up to eight origins in memory and only reuses successful 2xx responses. Missing files, errors and expired policies trigger another lookup on the next batch. Restarting a worker clears its cache. Remote `execute` always checks the policy.
+
+A local worker can visit another ready origin while the first waits for its crawl delay. If every available origin has a future deadline, `work` waits until the earliest one without holding the database lock. It exits if all remaining tasks belong to active leases. A separate `claim` always returns immediately when no work is ready.
+
+A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.
+
+## Upgrade a queue from 0.12
+
+Stop all workers, then back up the closed queue directory. Upgrade the coordinator and workers together. The first `enqueue`, `claim` or completed write builds counters from existing tasks in one transaction. Allow time for a scan on a large queue. Subsequent writes update the counters as they commit. You can read or export an older queue before migration. To roll back, restore the backup before starting older writers. They do not maintain the counters.
 
 ## Interpret an export
 

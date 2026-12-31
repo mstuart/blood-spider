@@ -1,10 +1,12 @@
 """Exercise a real on-disk queue with local HTTP and process boundaries."""
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import select
 import sqlite3
 import subprocess
 import sys
@@ -31,6 +33,9 @@ class Site(BaseHTTPRequestHandler):
         body = "<title>Page " + self.path + "</title>"
         if self.path == "/robots.txt":
             body = "User-agent: *\nDisallow: /private\n"
+            if getattr(self.server, "delayed", False):
+                self.server.robots_at.append(time.time_ns() // 1_000_000)
+                body += "Crawl-delay: 1.5\n"
         elif self.path in ("/a","/b"):
             body += ('<a href="/shared#now">Shared</a><a href="/private">Private</a>'
                      '<a href="https://example.invalid/">Other</a><a href="/child">More</a>')
@@ -79,6 +84,106 @@ def run_claim(claim):
     return call("execute","--delay-ms","0",data=json.dumps(claim),folder="-")
 
 
+def checked_status(folder, *, legacy=False):
+    """Cross-check a quiescent queue against its individual tasks and tickets."""
+    snapshot = call("status", folder=folder)
+    with closing(sqlite3.connect((folder / "frontier.db").as_uri() + "?mode=ro", uri=True)) as db:
+        counts = dict(db.execute("SELECT state,count(*) FROM queue GROUP BY state"))
+        assert counts.keys() <= {0, 1, 2}, counts
+        pending, succeeded, failed = (counts.get(i, 0) for i in range(3))
+        leased, = db.execute("""
+            SELECT count(*) FROM queue q JOIN origins o USING(origin)
+            WHERE q.state=0 AND q.ticket>0 AND q.ticket=o.ticket AND o.active>0 AND o.due>?
+        """, (time.time_ns() // 1_000_000,)).fetchone()
+        if legacy:
+            assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='frontier_counts'").fetchall()
+        else:
+            rows = db.execute("SELECT id,pending,succeeded,failed FROM frontier_counts").fetchall()
+            assert rows == [(1, pending, succeeded, failed)], (rows, counts)
+    expected = dict(pending=pending, succeeded=succeeded, failed=failed, leased=leased)
+    assert snapshot == expected, (snapshot, expected)
+    return snapshot
+
+
+def upgrade(folder, action):
+    # Recreate the 0.12 schema without requiring a second binary in CI.
+    folder.mkdir(mode=0o700)
+    origin = "https://old.invalid"
+    expires = time.time_ns() // 1_000_000 + 600_000
+    with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        db.executescript("""
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE origins(origin TEXT PRIMARY KEY, ready INTEGER DEFAULT 1,
+                due INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, active INTEGER DEFAULT 0,
+                width INTEGER DEFAULT 1);
+            CREATE INDEX schedule ON origins(ready,due,origin);
+            CREATE TABLE queue(id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, origin TEXT NOT NULL,
+                remaining INTEGER NOT NULL, hops INTEGER DEFAULT 0, state INTEGER DEFAULT 0,
+                ticket INTEGER DEFAULT 0, result TEXT);
+            CREATE INDEX pending ON queue(origin,state,id);
+        """)
+        db.execute("INSERT INTO origins(origin,due,ticket,active) VALUES(?,?,2,1)", (origin, expires))
+        for i, state in enumerate((1, 2, 0), start=1):
+            url = f"{origin}/{i}"
+            result = dict(id=i, url=url, status=200 if state == 1 else 404,
+                          error="" if state == 1 else "Status", redirect="", values=[], links=[])
+            db.execute("INSERT INTO queue(url,origin,remaining,state,ticket,result) VALUES(?,?,0,?,?,?)",
+                       (url, origin, state, 1 if state else 2, json.dumps(result) if state else None))
+    before = invoke("export", folder=folder)
+    assert len(before.splitlines()) == 2
+    initial = dict(pending=1, succeeded=1, failed=1, leased=1)
+    assert checked_status(folder, legacy=True) == initial
+    if action == "enqueue":
+        invoke("enqueue", folder=folder, data=f"{origin}/1#repeat\n{origin}/4\n")
+        expected = dict(pending=2, succeeded=1, failed=1, leased=1)
+    elif action == "claim":
+        assert call("claim", folder=folder) is None
+        expected = initial
+    else:
+        item = dict(id=3, url=origin + "/3", remaining=0, hops=0)
+        lease = dict(origin=origin, ticket=2, expires=expires, items=[item])
+        page = dict(id=3, url=item["url"], status=200)
+        reply = dict(lease=lease, elapsed_ms=1, delay_ms=0, pages=[page])
+        # A failed first completion must also roll back schema and lease changes.
+        bad_reply = dict(reply, pages=[dict(page, id=4)])
+        invoke("complete", folder=folder, data=json.dumps(bad_reply), code=2)
+        assert checked_status(folder, legacy=True) == initial
+        invoke("complete", folder=folder, data=json.dumps(reply))
+        expected = dict(pending=0, succeeded=2, failed=1, leased=0)
+    assert checked_status(folder) == expected
+    assert invoke("export", folder=folder).startswith(before)
+
+
+def reply_limits(folder):
+    origin = "https://limit.invalid"
+    invoke("enqueue", "--depth", "1", folder=folder, data=f"{origin}/a\n{origin}/b\n")
+    lease = call("claim", folder=folder)
+    first = dict(id=1, url=origin + "/a", status=200, links=[origin + "/child"])
+    page = dict(id=2, url=origin + "/b", status=200, error="", redirect="", values=[],
+                links=[f"{origin}/p/{i}/" for i in range(1000)])
+    reply = dict(lease=lease, elapsed_ms=1, delay_ms=0, pages=[first, page])
+
+    def reject():
+        # The first page inserts a child before the malformed second page rolls back the batch.
+        invoke("complete", folder=folder, data=json.dumps(reply), code=2)
+        assert checked_status(folder) == dict(pending=2, leased=2, succeeded=0, failed=0)
+        assert not invoke("export", folder=folder)
+
+    reject()
+    # Match the worker's compact ASCII representation including all default fields.
+    links = page["links"]
+    links.pop()
+    size = len(json.dumps(page, separators=(",", ":")))
+    padding, extra = divmod(2 * 1024 * 1024 - size, len(links))
+    for i in range(len(links)):
+        links[i] += "x" * (padding + (i < extra))
+    links[-1] += "x"
+    reject()
+    links[-1] = links[-1][:-1]
+    invoke("complete", folder=folder, data=json.dumps(reply))
+    assert checked_status(folder) == dict(pending=1000, leased=0, succeeded=2, failed=0)
+
+
 def contention(folder):
     # All origins are distinct, so no successful claim can block another one.
     urls = [f"https://site-{i}.invalid/test" for i in range(24)]
@@ -89,7 +194,7 @@ def contention(folder):
         list(pool.map(submit, urls))
     assert call("status", folder=folder)["pending"] == len(urls)
 
-    def together(operation, items):
+    def together(operation, items, reader="status"):
         workers = len(items) + 8
         barrier = threading.Barrier(workers, timeout=10)
 
@@ -97,6 +202,8 @@ def contention(folder):
             barrier.wait()
             if i < len(items):
                 return operation(items[i])
+            if reader == "export":
+                return invoke("export", folder=folder)
             return call("status", folder=folder)
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -123,12 +230,60 @@ def contention(folder):
     for snapshot in snapshots:
         assert snapshot["pending"] == snapshot["leased"] and snapshot["failed"] == 0, snapshot
         assert snapshot["pending"] + snapshot["succeeded"] == len(urls), snapshot
-    assert call("status", folder=folder) == {
+    assert checked_status(folder) == {
         "pending": 0, "leased": 0, "succeeded": len(urls), "failed": 0,
     }
+    # A short export can close the last WAL reader just as the next process opens.
+    expected = invoke("export", folder=folder)
+    for _ in range(4):
+        empty, exports = together(claim, range(8), reader="export")
+        assert all(lease is None for lease in empty)
+        assert all(snapshot == expected for snapshot in exports)
+    duplicates = "".join(url + "#again\n" for url in urls)
+    assert call("enqueue", folder=folder, data=duplicates) == {"submitted": len(urls)}
+    # Inspect before an empty claim can silently repair spuriously ready origins.
+    with closing(sqlite3.connect(folder / "frontier.db")) as db:
+        assert db.execute("SELECT count(*) FROM origins WHERE ready=1").fetchone() == (0,)
+    assert claim(None) is None
+    invoke("enqueue", folder=folder, data=duplicates + urls[0] + "/new\n")
+    assert claim(None)["items"][0]["url"] == urls[0] + "/new"
+    assert checked_status(folder) == dict(pending=1, leased=1, succeeded=len(urls), failed=0)
+    assert call("work", folder=folder) == dict(processed=0, failed=0)
     rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
     assert sorted(row["values"] for row in rows) == sorted([url] for url in urls), rows
     assert [row["id"] for row in rows] == list(range(1, len(urls)+1))
+
+
+def slow_export(folder):
+    invoke("enqueue", folder=folder, data="https://example.invalid/first\n")
+
+    def finish(value):
+        lease = call("claim", folder=folder)
+        item, = lease["items"]
+        page = dict(id=item["id"], url=item["url"], status=200, values=[value])
+        reply = dict(lease=lease, elapsed_ms=1, delay_ms=0, pages=[page])
+        invoke("complete", folder=folder, data=json.dumps(reply))
+
+    # Keep stdout blocked while a second result commits. The reader must retain
+    # its original snapshot without monopolizing the coordinator lock.
+    finish("x" * 500_000)
+    with subprocess.Popen([binary, "frontier", "export", folder], stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, env=local_env) as reader:
+        try:
+            assert select.select([reader.stdout], [], [], 5)[0]
+            assert reader.poll() is None
+            invoke("enqueue", folder=folder, data="https://example.invalid/second\n")
+            finish("second")
+            assert checked_status(folder)["succeeded"] == 2
+            assert reader.poll() is None
+            data, error = reader.communicate(timeout=5)
+            assert reader.returncode == 0, error
+        finally:
+            if reader.poll() is None:
+                reader.kill()
+    first, = data.splitlines()
+    first_again, second = invoke("export", folder=folder).encode().splitlines()
+    assert first == first_again and json.loads(second)["values"] == ["second"]
 
 
 def kill_worker(folder, origin):
@@ -180,9 +335,9 @@ def kill_writer(folder):
         finally:
             writer.kill()
             writer.wait(timeout=5)
-    assert call("status", folder=folder)["pending"] == 8192
+    assert checked_status(folder)["pending"] == 8192
     invoke("enqueue", folder=folder, data=seeds)
-    assert call("status", folder=folder)["pending"] == 12288
+    assert checked_status(folder)["pending"] == 12288
     with sqlite3.connect(folder / "frontier.db") as db:
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert db.execute("SELECT count(DISTINCT url) FROM queue").fetchone() == (12288,)
@@ -200,7 +355,7 @@ def mixed_results(folder, origin):
     assert partial["status"] == 206 and partial["error"] and not partial["values"], rows
     assert blocked["status"] == 0 and "Robots" in blocked["error"] and not blocked["values"], rows
     assert not seen["/private"], seen
-    assert call("status", folder=folder) == {
+    assert checked_status(folder) == {
         "pending": 0, "leased": 0, "succeeded": 1, "failed": 2,
     }
 
@@ -216,6 +371,7 @@ def redirects(folder, origin):
     assert [row["redirect"] for row in pages[:2]] == [origin+"/target"]*2
     assert pages[2]["values"] == ["Page /target"] and pages[-1]["values"] == ["Page /target-new"]
     assert pages[4]["error"] and pages[4]["redirect"] == ""
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=5, failed=1)
 
 
 def expired_delay(folder, origin):
@@ -224,6 +380,40 @@ def expired_delay(folder, origin):
     assert not seen["/late"], seen
     assert call("status", folder=folder)["pending"] == 1
     assert not invoke("export", folder=folder)
+
+
+def fair_schedule(folder):
+    # The origin with the lower sort key wins the first claim. Blocked paths
+    # incur a robots delay between batches without a separate page fetch.
+    with ThreadingHTTPServer(("127.0.0.1", 0), Site) as a, ThreadingHTTPServer(("127.0.0.1", 0), Site) as b:
+        slow, fast = sorted((a, b), key=lambda site: str(site.server_port))
+        slow.delayed = True
+        slow.robots_at = []
+        for site in (a, b):
+            threading.Thread(target=site.serve_forever, daemon=True).start()
+        delayed = f"http://127.0.0.1:{slow.server_port}"
+        ready = f"http://127.0.0.1:{fast.server_port}"
+        invoke("enqueue", folder=folder,
+               data=f"{delayed}/private-1\n{delayed}/private-2\n{ready}/available\n")
+
+        def deadline():
+            with closing(sqlite3.connect(folder / "frontier.db")) as db:
+                return db.execute("SELECT due FROM origins WHERE origin=?", (delayed,)).fetchone()[0]
+
+        try:
+            flags = ("--delay-ms", "0", "--jobs", "1")
+            assert call("work", *flags, "--limit", "2", folder=folder, code=1) == dict(processed=2, failed=1)
+            due = deadline()
+            assert time.time_ns() // 1_000_000 < due, "ready origin waited for the other site's delay"
+            assert seen["/available"] == 1 and call("claim", folder=folder) is None
+            # Local work waits for the outstanding cooldown, then exits as soon as drained.
+            assert call("work", *flags, folder=folder, code=1) == dict(processed=1, failed=1)
+            assert len(slow.robots_at) == 2 and slow.robots_at[1] >= due
+            assert time.time_ns() // 1_000_000 < deadline(), "worker slept after the queue drained"
+            assert checked_status(folder) == dict(pending=0, leased=0, succeeded=1, failed=2)
+        finally:
+            a.shutdown()
+            b.shutdown()
 
 
 with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),Site) as http:
@@ -235,7 +425,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     assert submitted["submitted"] == 3
     assert call("status") == {"pending":2,"succeeded":0,"failed":0,"leased":0}
     invoke("enqueue",data=origin+"/good\nfile:///tmp/oops\n",code=2)
-    assert call("status")["pending"] == 2
+    assert checked_status(queue)["pending"] == 2
     old = call("claim","--jobs","2","--lease-ms","300")
     assert len(old["items"]) == 2 and lease_jobs(2) is None
     assert call("status")["leased"] == 2
@@ -249,10 +439,10 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     for change in ({"pages":reply["pages"][:1]},
                    {"pages":[reply["pages"][0],{**reply["pages"][1],"links":["https://else.invalid/"]}]}):
         invoke("complete",data=json.dumps({**reply,**change}),code=2)
-        assert call("status")["succeeded"] == 0
+        assert checked_status(queue)["succeeded"] == 0
     invoke("complete",data=json.dumps(reply))
     invoke("complete",data=json.dumps(reply),code=2)
-    assert call("status")["pending"] == 2
+    assert checked_status(queue)["pending"] == 2
     assert call("work","--delay-ms","0","--limit","1") == {"processed":1,"failed":0}
     assert call("work","--delay-ms","0") == {"processed":1,"failed":0}
     assert seen["/shared"] == 1 and not seen["/private"] and not seen["/deep"],seen
@@ -285,11 +475,16 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     if os.name=="posix":
         queue.chmod(0o755)
         invoke("status",code=2)
+        slow_export(Path(tmp) / "slow-export")
     kill_writer(Path(tmp) / "writer")
     kill_worker(Path(tmp) / "worker", origin)
     mixed_results(Path(tmp) / "mixed", origin)
     expired_delay(Path(tmp) / "late", origin)
+    fair_schedule(Path(tmp) / "fair")
     redirects(Path(tmp) / "redirects", origin)
     contention(Path(tmp) / "concurrent")
+    for action in ("enqueue", "claim", "complete"):
+        upgrade(Path(tmp) / ("legacy-" + action), action)
+    reply_limits(Path(tmp) / "reply-limits")
     http.shutdown()
 print("Frontier passed canonicalization, deduplication, concurrent leases, recovery, limits and robots")

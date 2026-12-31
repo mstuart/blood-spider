@@ -9,6 +9,7 @@ priv struct FrontierConfig {
     limit: u64 = 1000
     depth: u64 = 0
     lease_ms: u64 = 600000
+    robots_ttl_ms: u64 = 0
     adaptive: bool = false
     pressure: str = ""
     selector: str = "title"
@@ -78,6 +79,7 @@ priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {
         if issue && k == "--pressure" { cfg.pressure = v.clone(); continue }
         let n = std.num.parse_u64(v) ?? fail problem("expected an unsigned number")
         if issue && k == "--jobs" && n > 0 && n <= 16 { cfg.jobs = n }
+        else if run && k == "--robots-ttl-ms" && n <= 3600000 { cfg.robots_ttl_ms = n }
         else if run && k == "--limit" && n > 0 && n <= 10000000 { cfg.limit = n }
         else if issue && k == "--lease-ms" && n >= 100 && n <= 86400000 { cfg.lease_ms = n }
         else if cfg.action == "enqueue" && k == "--depth" && n <= 32 { cfg.depth = n }
@@ -142,7 +144,9 @@ priv fn frontier_init(path: str) needs { std.sys.Fs, std.sys.Clock } fails { bsq
         CREATE INDEX IF NOT EXISTS schedule ON origins(ready,due,origin);
         CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, remaining INTEGER NOT NULL, hops INTEGER DEFAULT 0, state INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, result TEXT);
         CREATE INDEX IF NOT EXISTS pending ON queue(origin,state,id);
-        COMMIT"#)?
+        "#)?
+    ensure_counts(mut db)?
+    let _ = db.exec("COMMIT")?
 }
 
 // Only URLs that pass the same canonicalization as the network client enter
@@ -150,18 +154,22 @@ priv fn frontier_init(path: str) needs { std.sys.Fs, std.sys.Clock } fails { bsq
 priv fn frontier_insert(mut db: bsqlite.Database, urls: [str], remaining: u64, hops: u64 = 0)
     needs { std.sys.Fs } fails { bsqlite.Error } {
     let origins = Set.new<str>()
+    let inserted = 0i64
     let st = db.prepare("INSERT OR IGNORE INTO queue(url,origin,remaining,hops) VALUES(?,?,?,?)")?
     let fill: Result<(), bsqlite.Error> = try {
         for raw in urls {
             let url = start_url(raw) ?? fail bsqlite.Error.Usage
             let parsed = std.url.parse(url) ?? fail bsqlite.Error.Usage
             let origin = parsed.origin()
-            let _ = origins.insert(origin.clone())
             st.bind(1u32, bsqlite.OwnedVal.text(url))?
             st.bind(2u32, bsqlite.OwnedVal.text(origin))?
             st.bind(3u32, .Int(remaining.to_i64()))?
             st.bind(4u32, .Int(hops.to_i64()))?
             if st.step(mut db)? != .Done { fail bsqlite.Error.Corrupt }
+            if db.changes() == 1 {
+                inserted += 1
+                let _ = origins.insert(origin.clone())
+            }
             st.reset(mut db)?
         }
     }
@@ -171,6 +179,10 @@ priv fn frontier_insert(mut db: bsqlite.Database, urls: [str], remaining: u64, h
         .WrongOwner(orphan) => { bsqlite.internal.release_statement(move orphan); fail bsqlite.Error.Usage },
     }
     if fill is .Err(e) { fail e }
+    if inserted == 0 { return }
+    if db.exec_params("UPDATE frontier_counts SET pending=pending+? WHERE id=1", [.Int(inserted)])? != 1 {
+        fail .Corrupt
+    }
     for origin in origins.items_view() {
         let _ = db.exec_params("INSERT OR IGNORE INTO origins(origin) VALUES(?)", [bsqlite.OwnedVal.text(origin)])?
         let _ = db.exec_params("UPDATE origins SET ready=1 WHERE origin=? AND ready=0", [bsqlite.OwnedVal.text(origin)])?

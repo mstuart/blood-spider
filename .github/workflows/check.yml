@@ -63,10 +63,19 @@ jobs:
       - name: Verify concurrent claims, lease recovery and the disk queue
         run: |
           python3 scripts/frontier.py ./spider
-          python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40
-          python3 benchmarks/field/frontier.py --spider ./spider --urls 10000
+          python3 -B scripts/worker_policy.py ./spider
+          mkdir "$RUNNER_TEMP/queue"
+          python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
+          python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 --robots-ttl-ms 60000 > "$RUNNER_TEMP/queue/cached.json"
+          python3 -B benchmarks/field/frontier.py --spider ./spider --urls 10000 > "$RUNNER_TEMP/queue/frontier.json"
+          python3 -I -B benchmarks/scale/verify.py
           python3 -I -B benchmarks/field/verify.py
           python3 -I -B benchmarks/field/multilingual.py --verify benchmarks/field/results/languages.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: queue-results
+          path: ${{ runner.temp }}/queue
+          if-no-files-found: error
       - run: python3 scripts/journal.py ./spider
       - run: python3 scripts/offline_journal.py ./spider
       - run: python3 scripts/audit.py ./spider
@@ -77,6 +86,8 @@ jobs:
       - run: python3 -I -B benchmarks/replay/run.py --verify
       - run: python3 -I -B benchmarks/catalog/run.py --verify benchmarks/catalog/spider-0.9.0.json
       - run: python3 -I -B benchmarks/time_reader.py --verify
+      - run: python3 -I -B benchmarks/unseen/run.py --verify
+      - run: python3 -I -B benchmarks/unseen/run.py --verify --split holdout
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify
@@ -109,6 +120,9 @@ jobs:
           python3 pool/test.py ./spider-pool
           python3 pool/http2.py ./spider-pool
           python3 scripts/https.py ./spider ./spider-pool
+          python3 -B scripts/window.py ./spider ./spider-pool
+          python3 -I -B benchmarks/windows/run.py --verify
+          python3 -I -B pool/throughput.py ./spider-pool --rounds 2 > "$RUNNER_TEMP/pool.json"
       - run: python3 benchmarks/spiders.py --verify
       - run: python3 benchmarks/workers.py --verify
       - run: python3 scripts/workflows.py ./spider

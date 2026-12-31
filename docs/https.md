@@ -33,6 +33,23 @@ The helper runs with your permissions and receives full URLs including query str
 
 Spider rejects the flag on an HTTP seed or with `--cookies`. A worker failure stops the run. To use a private certificate authority, point `CURL_CA_BUNDLE` at a trusted PEM file. If the variable is empty, Spider checks `SSL_CERT_FILE`, then uses libcurl's default trust configuration. Check the [worker tests](../pool/README.md) to diagnose a transport error.
 
+## Keep requests moving when some pages are slow
+
+By default, Spider waits for every request in a batch to finish before it starts the next batch. Use `--window` to queue more pages at the same depth than you want to fetch at once. The helper starts the next queued request as soon as a slot opens. Spider still returns pages in discovery order after the window finishes, so a larger window can delay streamed output and hold more HTML in memory.
+
+Use the matching `spider-pool` executable and a site that permits concurrent requests without a delay. This example queues up to 16 URLs and runs at most four requests at a time.
+
+```sh
+./spider crawl https://example.com/ --https-pool ./spider-pool \
+  --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
+```
+
+Set `--window` to at least `--jobs` and at most 16. Set both `--delay-ms` and `--retries` to zero. You can't combine a window with `--auto-throttle`, `--cookies`, `--state`, or `--journal`. A positive robots crawl delay forces one request at a time.
+
+Each request gets its own timeout when the helper starts it. A retryable response with a nonempty `Retry-After` header stops the crawl. If URLs are still queued in the helper, it stops before starting them and Spider reports a transport error.
+
+For HTTP URLs, omit `--https-pool`. The native client can finish a window it has already accepted before Spider sees a retry response. It stops before scheduling the next window. See [measured HTTP and HTTPS timings](../benchmarks/windows/) for pages with uniform and mixed response times.
+
 ## Stream from Blood
 
 Set `CrawlOptions.https_pool` when calling `fetch`, `crawl` or `run_spider`. To pull one page at a time, use `open_session`. Supply the same effects and HTTP reactor as the [hooks example](../examples/hooks/src/main.blood).

@@ -19,7 +19,7 @@ const server = http2.createSecureServer({
   allowHTTP1: false,
 })
 const streams = []
-let first
+let first, cold
 server.on("unknownProtocol", socket => socket.destroy())
 server.on("stream", (stream, headers) => {
   const path = headers[":path"]
@@ -28,16 +28,26 @@ server.on("stream", (stream, headers) => {
     stream.end(first.alpnProtocol)
     return
   }
-  if (stream.session !== first) {
+  const fresh = path.startsWith("/cold/")
+  if (fresh && !cold) cold = stream.session
+  if (stream.session !== (fresh ? cold : first)) {
     stream.respond({ ":status": 421 })
     stream.end()
     return
   }
-  // Require all requests to overlap on the original session, then reply in reverse.
   streams.push([stream, path])
-  if (streams.length === 16) {
-    for (const [pending, url] of streams.reverse()) pending.end(url)
+  if (path.startsWith("/window/")) {
+    // Require four concurrent streams, then hold the first while the other
+    // three slots refill. Only the last stream can release the first.
+    if (streams.length < 4) return
+    if (!streams.some(([, url]) => url === "/window/15")) {
+      for (const [pending, url] of streams.splice(1).reverse()) pending.end(url)
+      return
+    }
+  } else if (streams.length < 16) {
+    return
   }
+  for (const [pending, url] of streams.splice(0).reverse()) pending.end(url)
 })
 server.listen(0, "127.0.0.1", () => console.log(server.address().port))
 """
@@ -54,7 +64,13 @@ def main():
                 with worker(binary, CURL_CA_BUNDLE=str(Path(tmp) / "ca.pem")) as run:
                     assert run(origin + "/robots.txt") == [(200, b"", b"", b"", b"", b"h2")], \
                         "the worker must negotiate HTTP/2"
-                    paths = [f"/page/{i}" for i in range(16)]
+                    for name, jobs in (("page", None), ("window", 4)):
+                        paths = [f"/{name}/{i}" for i in range(16)]
+                        results = run(*(origin + path for path in paths), jobs=jobs)
+                        assert results == [(200, b"", b"", b"", b"", path.encode()) for path in paths], results
+                # Even without a warm connection, wait for the first ALPN result.
+                with worker(binary, CURL_CA_BUNDLE=str(Path(tmp) / "ca.pem")) as run:
+                    paths = [f"/cold/{i}" for i in range(16)]
                     results = run(*(origin + path for path in paths))
                     assert results == [(200, b"", b"", b"", b"", path.encode()) for path in paths], results
             finally:

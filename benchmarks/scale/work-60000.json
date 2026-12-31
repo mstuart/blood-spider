@@ -1,0 +1,48 @@
+{
+  "binary": "65fa6d0f5dabc8c6d89e0e34d86947847a18f31305e52743de801a2f186cae52",
+  "robots_ttl_ms": 60000,
+  "workers": [
+    {
+      "processed": 248,
+      "failed": 0
+    },
+    {
+      "processed": 253,
+      "failed": 0
+    },
+    {
+      "processed": 249,
+      "failed": 0
+    },
+    {
+      "processed": 250,
+      "failed": 0
+    }
+  ],
+  "origins": [
+    {
+      "peak": 4,
+      "pages": 250,
+      "policies": 2
+    },
+    {
+      "peak": 4,
+      "pages": 250,
+      "policies": 2
+    },
+    {
+      "peak": 4,
+      "pages": 250,
+      "policies": 2
+    },
+    {
+      "peak": 4,
+      "pages": 250,
+      "policies": 2
+    }
+  ],
+  "snapshots": 44,
+  "verified": 1000,
+  "work_ns": 8784239544,
+  "pages_per_second": 113.84
+}

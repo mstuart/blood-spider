@@ -1,0 +1,112 @@
+{
+  "articles": {
+    "pages": 181,
+    "output_sha256": "97a020171ce9231b3ab8a55c9ef3909046c5a3e5af467c3aa4a0a62d5efee2ec",
+    "previous_sha256": "97a020171ce9231b3ab8a55c9ef3909046c5a3e5af467c3aa4a0a62d5efee2ec",
+    "non_ok": 0,
+    "status_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "changes": [],
+    "previous_f1": 0.978746333,
+    "scores": {
+      "f1": 0.978746333,
+      "precision": 0.9706739504,
+      "recall": 0.9869541058,
+      "accuracy": 0.3535911602,
+      "empty": 0,
+      "pages": 181,
+      "abstained": 0,
+      "errors": 0
+    }
+  },
+  "snippets": {
+    "pages": 1018,
+    "output_sha256": "478e50fc4f8afc2e0ab72c37c20fb4b74bf39319cae5dfb2e955da987690b85f",
+    "previous_sha256": "039fef63aa91dcf4585156a3b708802b406384566f224440473a37d74841a3f7",
+    "non_ok": 6,
+    "status_sha256": "d176a8fd308af8fff9e83f290082c61e9f0d8aa72252be2c01c591fb005f0513",
+    "changes": [
+      {
+        "index": 499,
+        "before": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "output_sha256": "7f897e1810b007e99e8c3b8ae339a8a447c2820974e1959484b614ee7c76678f"
+      },
+      {
+        "index": 851,
+        "before": [
+          1,
+          0,
+          2,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "output_sha256": "71c47842ccc5b0118156731c44619d945b4c46b1d692a2d36856cf642564c83e"
+      },
+      {
+        "index": 891,
+        "before": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "output_sha256": "cd528ed071f97bbcd72c8e914c57be419b875f77a06ddc9f419823bc217996fc"
+      }
+    ],
+    "previous_f1": 0.9330928173,
+    "scores": {
+      "pages": 1018,
+      "tp": 2847,
+      "fp": 274,
+      "fn": 132,
+      "tn": 2536,
+      "precision": 0.9122076258,
+      "recall": 0.9556898288,
+      "accuracy": 0.9298669891,
+      "f1": 0.933442623,
+      "empty": 6,
+      "abstained": 5,
+      "errors": 1
+    }
+  },
+  "readability": {
+    "pages": 134,
+    "output_sha256": "3d5ed57dcf43c6bcb97ed4a95b678349ddf36795cb40c7c202457aed0dde2291",
+    "previous_sha256": "3d5ed57dcf43c6bcb97ed4a95b678349ddf36795cb40c7c202457aed0dde2291",
+    "non_ok": 4,
+    "status_sha256": "c2b467c41d8a422659a4708e91940367de3545f22b6c3f59f5187f9e7ae39174",
+    "changes": [],
+    "previous_f1": 0.9392923779,
+    "scores": {
+      "f1": 0.9392923779,
+      "precision": 0.9733322997,
+      "recall": 0.9075529291,
+      "accuracy": 0.1567164179,
+      "empty": 4,
+      "exact": 21,
+      "abstained": 4,
+      "errors": 0
+    }
+  }
+}

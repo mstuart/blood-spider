@@ -1,0 +1,29 @@
+namespace spider
+
+test "a request window bounds the lookahead independently of concurrent jobs" {
+    let opts = CrawlOptions { jobs: 4, window: 16, delay_ms: 0, retries: 0 }
+    assert options_valid(opts)
+    assert wave_width(opts, Policy {}) == 16
+    assert wave_width(opts, Policy { delay_ms: 500 }) == 1
+    opts.window = 3
+    assert !options_valid(opts)
+    opts.window = 17
+    assert !options_valid(opts)
+    opts.window = 0
+    assert options_valid(opts)
+    assert wave_width(opts, Policy {}) == 4
+}
+
+test "CLI windows require explicit stateless scheduling and a capable HTTPS transport" {
+    let args: Vec<str> = ["crawl", "http://example.org", "--css", "h1", "--jobs", "4", "--window", "12",
+        "--delay-ms", "0", "--retries", "0"]
+    assert read_args(args.view_of())?.net.window == 12
+    args[1] = "https://example.org"
+    assert (try read_args(args.view_of())) is .Err(_)
+    args.push("--https-pool")
+    args.push("./spider-pool")
+    assert read_args(args.view_of())?.net.window == 12
+    args.push("--state")
+    args.push("state.json")
+    assert (try read_args(args.view_of())) is .Err(_)
+}

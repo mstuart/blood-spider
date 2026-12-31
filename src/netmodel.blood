@@ -4,6 +4,7 @@ pub struct CrawlOptions {
     pub depth: u64 = 2
     pub limit: u64 = 50
     pub jobs: u64 = 2
+    pub window: u64 = 0
     pub delay_ms: u64 = 250
     pub timeout_ms: u64 = 15000
     pub retries: u64 = 2

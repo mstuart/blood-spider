@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check BSP1 against a loopback HTTPS origin. Run python3 pool/test.py ./spider-pool."""
+"""Check BSP1 and BSW1 against a loopback HTTPS origin. Run python3 pool/test.py ./spider-pool."""
 
 import contextlib
 import gzip
@@ -51,6 +51,9 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             if not site.second.wait(4):
                 status = 500
         elif path == "/second":
+            if not site.first.wait(4):
+                status = 500
+        elif path == "/quick":
             if not site.first.wait(4):
                 status = 500
         elif path == "/slow":
@@ -155,8 +158,9 @@ def environment(**values):
     return env
 
 
-def request(urls, timeout=7000, limit=PAGE):
-    return (f"BSP1 {len(urls)} {timeout} {limit}\n" + "".join(url + "\n" for url in urls)).encode()
+def request(urls, timeout=7000, limit=PAGE, jobs=None):
+    header = f"BSP1 {len(urls)} {timeout} {limit}" if jobs is None else f"BSW1 {len(urls)} {timeout} {limit} {jobs}"
+    return (header + "\n" + "".join(url + "\n" for url in urls)).encode()
 
 
 def frame(stream):
@@ -205,7 +209,7 @@ def check_transport(binary, site):
         assert [p for p, _, _ in clients] == ["/redirect", "/gzip"]
         assert clients[0][1] == clients[1][1], "expected the same TLS socket across waves"
         for _, _, headers in clients:
-            assert headers["User-Agent"] == "BloodSpider/0.12.0"
+            assert headers["User-Agent"] == "BloodSpider/0.13.0"
             assert headers["Accept-Encoding"] == "gzip, deflate"
             assert not headers.get("Cookie") and not headers.get("Authorization")
 
@@ -241,6 +245,43 @@ def check_transport(binary, site):
         assert wave(longest)[0][-1] == longest.encode()
 
 
+def check_window(binary, site):
+    url = site.url
+    site.clients.clear()
+    site.first.clear()
+    site.second.clear()
+    site.release.clear()
+    with worker(binary, CURL_CA_BUNDLE=site.ca) as run:
+        assert run(url + "/robots.txt", limit=ROBOTS)[0][-1] == b"/robots.txt"
+        # /first waits for /second, which can only start when /quick frees
+        # its connection. A fixed batch of two would time out at this gate.
+        paths = ["/first", "/quick", "/second"] + [f"/page/{i}?name=x" for i in range(13)]
+        results = run(*(url + path for path in paths), jobs=2)
+        assert results == [(200, b"", b"", b"", b"", path.encode()) for path in paths]
+        peers = {path: peer for path, peer, _ in site.clients}
+        assert len(site.clients) == len(peers) == 17 and len(set(peers.values())) == 2
+        assert peers["/quick"] == peers["/second"] != peers["/first"]
+        # The queued request gets its own deadline after /slow times out.
+        assert run(url + "/slow", url + "/ok", jobs=1, timeout=250) == [
+            2, (200, b"", b"", b"", b"", b"/ok")]
+        site.release.set()
+        # Reuse the same slots with rejected URLs, errors, and new headers.
+        assert run(url + "/redirect", "https://127.0.0.1:1/", url + "/duplicate/0", jobs=1) == [
+            (302, b"", b"/unvisited", b"", b"", b"/redirect"), 4, 5]
+        paths = ["/clean", "/again", "/empty"]
+        assert run(*(url + path for path in paths), jobs=4) == [
+            (200, b"", b"", b"", b"", path.encode()) for path in paths]
+        assert run(url + "/sized/524289", limit=ROBOTS) == [3]
+        assert run(url + "/sized/524289")[0][-1] == b"x" * 524289
+    # A 503 with Retry-After stops the window before any later GET can start.
+    site.clients.clear()
+    data = request([url + "/gzip", url + "/forbidden"], jobs=1)
+    proc = subprocess.run([binary], input=data, env=environment(CURL_CA_BUNDLE=site.ca),
+                          capture_output=True, timeout=5)
+    assert proc.returncode == 1 and proc.stdout == proc.stderr == b""
+    assert [path for path, _, _ in site.clients] == ["/gzip"]
+
+
 def check_tls(binary, site):
     url = site.url + "/tls"
     with worker(binary) as run:
@@ -259,6 +300,10 @@ def check_framing(binary, site):
                  b"BSP1 +1 1 524288\n", b"BSP1 1 1 524288 x\n", b"BSP1 1 1 524288",
                  good + b"\n", good + b"x" * 8193 + b"\n", good + b"x\x00y\n",
                  good + b"x\r\n", good + b"x", request([site.url + "/ok", "x"])[:-1]]
+    for header in ("BSW1 1 1 2097152", "BSW1 1 1 2097152 0", "BSW1 1 1 2097152 17",
+                   "BSW1 1 1 524288 1", "BSW1 1 1 2097152 2 x", "BSP1 1 1 2097152 1"):
+        malformed.append(f"{header}\n{site.url}/invalid\n".encode())
+    malformed.append(request([site.url + "/ok", site.url + "/bad"], jobs=1)[:-1])
     for data in malformed:
         proc = subprocess.run([binary], input=data, env=environment(CURL_CA_BUNDLE=site.ca),
                               capture_output=True, timeout=5)
@@ -273,6 +318,7 @@ def main():
         check_tls(binary, site)
         site.clients.clear()
         check_transport(binary, site)
+        check_window(binary, site)
     print("HTTPS pool checks passed")
 
 

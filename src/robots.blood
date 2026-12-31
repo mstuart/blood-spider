@@ -6,6 +6,7 @@ priv struct Rule {
 }
 
 priv struct Policy {
+    priv fetched: bool = false
     priv rules: Vec<Rule> = []
     priv delay_ms: u64 = 0
 }

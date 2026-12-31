@@ -102,6 +102,9 @@ if __name__ == "__main__":
     parser.add_argument("--writer", type=Path, help="Create snapshots and memory using a previous CLI")
     parser.add_argument("--before", action="store_true", help="Verify the previously accepted changes")
     args = parser.parse_args()
+    args.binary = args.binary.resolve(strict=True)
+    if args.writer is not None:
+        args.writer = args.writer.resolve(strict=True)
     with TemporaryDirectory() as tmp:
         counts = check(args, Path(tmp))
     print(f"Verified {sum(counts.values())} batch prices and 12 direct checks: {dict(counts)}")

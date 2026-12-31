@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.39](CHANGELOG.md) | [Crawl listings and details](docs/detail.md), [check product identity](docs/adaptive.md#catch-a-price-from-a-different-product) and [read story bodies](docs/query.md#read-the-body-of-a-story). |
+| [0.40](CHANGELOG.md) | [Check the currency, unit and variant](docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), [wait for every row](docs/browser.md#wait-for-all-rows-on-each-page) and [pick one match across several lists](docs/query.md#select-one-match-across-several-parents). |
+| [0.39](https://github.com/mstuart/blood-spider/releases/tag/v0.39.0) | [Crawl listings and details](docs/detail.md), [check product identity](docs/adaptive.md#catch-a-price-from-a-different-product) and [read story bodies](docs/query.md#read-the-body-of-a-story). |
 | [0.38](https://github.com/mstuart/blood-spider/releases/tag/v0.38.0) | [Check grouped table headers](docs/adaptive.md#check-a-table-with-grouped-headers), [read nested API rows](docs/browser.md#read-a-nested-array) and [reuse a JSON-LD worker](docs/integrations.md#reuse-a-json-ld-worker). |
 | [0.37](https://github.com/mstuart/blood-spider/releases/tag/v0.37.0) | [Keep a Markdown worker open](docs/integrations.md#reuse-a-markdown-worker), [advance through duplicate pages](docs/browser.md#continue-past-a-page-of-duplicates) and [check price evidence](docs/discover.md#check-a-price-before-you-import-it). |
 | [0.36](https://github.com/mstuart/blood-spider/releases/tag/v0.36.0) | [Detect a recycled table key](docs/adaptive.md#detect-a-recycled-row-key), [read scanned PDF pages](docs/documents.md#read-scanned-pdf-pages) and [process JSON-LD in batches](docs/jsonld.md#read-several-saved-pages). |
@@ -468,7 +469,7 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
-| [191 news articles after development](benchmarks/publishers/PROSE.md) | 0.39 prose Markdown against edited article text, word F1 averaged by site | 0.9446 | 0.9233 |
+| [191 news articles after development](benchmarks/daniel/LAYOUTS.md) | 0.40 prose Markdown against edited article text, word F1 averaged by site | 0.9446 | 0.9233 |
 | [191 news articles on 97 sites](benchmarks/publishers/RESULTS.md) | 0.37 main Markdown against edited article text, word F1 averaged by site | 0.8011 | 0.9233 |
 | [5,593 mixed pages on 4,611 sites](benchmarks/regions/RESULTS.md) | 0.33 main Markdown against annotated HTML, word F1 averaged by site | 0.7947 | 0.8180 |
 | [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |

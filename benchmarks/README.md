@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.40, compare [crawl schedules with aiohttp and lxml](mixed_rolling/), [check how many TLS connections Spider reused](mixed_rolling/POOL.md) and [measure the change on older article layouts](daniel/LAYOUTS.md).
+
 Compare the [article scores on 97 unfamiliar sites](publishers/RESULTS.md), the [first results against annotated HTML on 4,611 sites](regions/RESULTS.md), the [first results on 385 historical news sites](daniel/RESULTS.md) and the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
 
 For 0.39, compare [prose on 191 publisher articles](publishers/PROSE.md) with [results on 1,171 older articles](daniel/PROSE.md). Check [large pages in a resident worker](reader_throughput/) and [1,000-page crawls against aiohttp and lxml](sustained_peer/).

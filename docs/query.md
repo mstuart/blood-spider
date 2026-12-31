@@ -226,6 +226,10 @@ Check the [timetable](/timetable) before you leave.
 
 Spider scores sections by how many words appear outside links. It favors a substantial article body over more general containers. A small group of sharing controls, comments or recommendations can drop out even inside the selected section. This can remove useful paragraphs from discussions and omit a story split across several articles. Compare a few pages with the full Markdown output.
 
+Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
+
+Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages.
+
 The plain reader writes one line per selected block. A quotation or a list item can include several paragraphs. The Markdown reader keeps inline markup and uses bullets for list items. An empty result exits with code `1`. Add `--output FILE` to save a result. Use `--large-file` for a regular saved file of up to 4 MiB. Network input retains the 2 MiB HTML limit.
 
 When a page contains one unambiguous JSON-LD story, Spider can use its `articleBody` to locate the end of a story. It checks that both ends align with visible blocks and that most four-word sequences match in order. It keeps a substantial lead even if the metadata starts later. Only visible blocks supply the output. An excerpt can still omit a continuation in a different layout. Check the last paragraph against the page.

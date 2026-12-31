@@ -2,6 +2,8 @@
 
 Use this benchmark to check whether [rolling requests](../../docs/rolling.md) close the gap on the [mixed workload](../sustained_peer/RESULTS.md). In the earlier comparison, Spider's active throughput at 16 jobs was 0.83 times Python's on HTTP and 0.70 times Python's on HTTPS. Spider led at four jobs. This runner measures both clients again in every round.
 
+[See the results](RESULTS.md) for all 128 crawls or [compare the two HTTPS helpers](POOL.md) with the same CLI. To verify both published tables from the repository root, run `python3 -IBS benchmarks/mixed_rolling/tables.py`.
+
 ## Run the comparison
 
 Use an idle Linux host with OpenSSL, Python 3.12, aiohttp 3.14.5, lxml 6.2.1, a release build of Spider, and the [matching HTTPS helper](../../pool/README.md#build-and-verify-the-worker). From the repository root, activate the Python environment and check all 16 configurations on 101 pages. The smoke test writes no report.

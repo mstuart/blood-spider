@@ -2,6 +2,8 @@
 
 Use `--rolling` when a downstream consumer can handle partial results. A late failure leaves previously written rows on stdout. Check the exit status before treating a crawl as complete.
 
+On [1,000 local pages with mixed response times](https://github.com/mstuart/blood-spider/blob/main/benchmarks/mixed_rolling/RESULTS.md), rolling helped most at 16 jobs. For HTTP, try a window of 16. For HTTPS, compare a fixed window of 64 with rolling at 64. On that workload, increasing the HTTPS window from 16 to 64 had a bigger effect than adding rolling. Check the [option limits](#options-and-failures) before testing.
+
 ## Refill HTTP requests
 
 Use `--rolling` with `crawl --stream` when one slow HTTP response leaves connections idle between request windows.

@@ -13,6 +13,32 @@ An explicit binary path takes precedence over `SPIDER_BIN`. The default is `spid
 
 For a one-shot batch, the timeout covers the child process and its input, output and diagnostic pipes. A successful exit with an open output pipe can still time out. Point `SPIDER_BIN` directly at the CLI or use `exec` in a shell wrapper. The client stops its direct child on timeout. A separate helper that inherits the pipes can keep running and hold a reader thread open until it closes them.
 
+## Handle a rejected page
+
+A batch can contain a bad input between two valid pages. Read the error on that page and continue processing the other results. For a single-page call, use the structured reason to distinguish an input problem from a failed worker.
+
+| Client | Check the rejection reason | No page reason |
+| --- | --- | --- |
+| Python | `error.page_error` on `SpiderError` | `None` |
+| Node.js | `error.pageError` on `SpiderError` | `undefined` |
+| Rust | `blood_spider::page_error(&error)` on an I/O error | `None` |
+
+Link resolution requires an absolute base URL. This Python example unpacks an archived page, handles `invalid_url` and lets other failures reach the caller.
+
+```python
+from blood_spider import Spider, SpiderError
+
+try:
+    page = {"html": '<a href="today">Today</a>', "url": "/news/"}
+    links = Spider().archive_links([page])[0].unwrap()
+except SpiderError as error:
+    if error.page_error != "invalid_url":
+        raise
+    print("Provide a full base URL, such as https://example.org/news/")
+```
+
+In Rust, a rejected page from `extract` still returns `Extraction::Error`. Keep the error separate from rows with a field marked `drift`. Those rows can still contain useful values in other fields.
+
 ## Stream live pages
 
 Start with a trusted URL on a site you have permission to crawl. Use `follow` to choose which links to visit. For example, `a.product` follows product links from a catalog. The first page has depth 0 and counts toward `limit`. Each result contains the final URL, HTTP status, depth and HTML.

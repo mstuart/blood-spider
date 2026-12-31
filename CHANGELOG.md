@@ -1,21 +1,25 @@
-# Blood Spider 0.39.0
+# Blood Spider 0.40.0
 
-## Read listing pages and save details
+## Check what a price means
 
-Use [`crawl --paginate --detail 'a.book' --schema detail.json`](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/detail.md) to follow the next listing and extract rows only from the linked books. Include listing requests in the depth and attempt budgets. A journal can resume both kinds of work and export just the details.
+Spider can now [withhold a price](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same) when a page changes the recorded currency, unit or variant. The amount and product key can stay the same. Inspect the fingerprint to see which attributes Spider recorded. The check also works when a moved selector has an independent witness.
 
-Use [`/..` in native XPath](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/query.md#read-a-value-from-a-parent-or-sibling) to reach the enclosing item from a title or link. Spider returns each parent once within the current scope.
+## Select one item and wait for the whole list
 
-## Check which product supplied a price
+Use [`(//li)[1]`](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/query.md#select-one-match-across-several-parents) for the first item across several lists. Use `//li[1]` for the first item under each parent.
 
-If the same row key now identifies a different item, Spider can [withhold the price](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/adaptive.md#catch-a-price-from-a-different-product) and report drift. Inspect existing snapshots and record a new one where the item needs SKU evidence.
+For a list that loads in pieces, set [`rowCountAttr`](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/browser.md#wait-for-all-rows-on-each-page) on the page marker. The browser waits for the full count before it advances. Scroll collection also checks whether a pane grew after reaching the old bottom.
 
-## Choose a reader for saved stories
+## Read saved stories and Office files
 
-Use [`prose`](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/query.md#read-the-body-of-a-story) for the visible story body in plain text or Markdown. On [191 development articles](https://github.com/mstuart/blood-spider/blob/v0.39.0/benchmarks/publishers/PROSE.md), prose Markdown averaged 0.9446 word F1 by site. On [1,171 older pages](https://github.com/mstuart/blood-spider/blob/v0.39.0/benchmarks/daniel/PROSE.md), the existing article reader scored higher than prose. Check headings, leads and endings on a few of your own pages.
+The [prose readers](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/daniel/LAYOUTS.md) recovered text split by line breaks inside a single article block. Word F1 rose on 20 of 1,171 older articles and tied on the rest. The older `article --text` reader still scored higher overall on that sample.
 
-Python, Node.js and Rust clients can reuse [prose workers](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/integrations.md#read-larger-saved-pages). In reader batches, append `--large-file` to accept more than 2 MiB of HTML. Each encoded JSON line must still fit in 4 MiB including quotes and escapes.
+The [document readers](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/documents.md#read-text-and-metadata) preserve worksheet order across standalone chart sheets. The Word reader skips deleted cells and their note references.
 
-## Recover an interrupted claim
+## Recover from worker errors
 
-Upgrade the [pipeline coordinator and workers](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/pipeline.md#connect-another-host) together. If the coordinator commits a lease and the reply gets lost, the worker can retry the same claim once. A retry during the lease returns the original work without consuming another attempt. Opening an older database adds a receipt table. Back up the queue first.
+Python, Node.js and Rust expose [single-page rejection reasons](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/integrations.md#handle-a-rejected-page). Upgrade [pipeline workers and the coordinator](https://github.com/mstuart/blood-spider/blob/v0.40.0/docs/pipeline.md#connect-another-host) together. A worker can retry a lost failure report once without restarting an accepted delay.
+
+## Reuse secure connections
+
+The HTTPS helper can retain up to 16 idle connections across windows. In [eight paired local runs](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/mixed_rolling/POOL.md) with 16 jobs and 16 pages per window, the change cut connections from 199 to 16 and raised the median paired rate by 28.6%. [Compare window sizes and rolling output](https://github.com/mstuart/blood-spider/blob/v0.40.0/benchmarks/mixed_rolling/RESULTS.md) before choosing a schedule.

@@ -206,11 +206,39 @@ ${row("Spider 0.35", previews.current)}
 <p><a href="${repo}/blob/main/benchmarks/webmain/LISTINGS.md">Compare both collection modes on all 388 pages</a></p></section>`;
 }
 
+async function mixedCrawls(repo) {
+  const { groups, config } = await load("mixed_rolling/results");
+  const { summary } = await load("mixed_rolling/reuse");
+  const rows = [];
+  for (const scheme of ["http", "https"]) {
+    for (const jobs of [4, 16]) {
+      const group = groups[`mixed/${scheme}/${jobs}`];
+      if (group.rows.length !== config.rounds * 4) {
+        throw new Error("Check the mixed crawl trial count");
+      }
+      const results = group.summary;
+      for (const schedule of config.cases[scheme]) {
+        const sample = results[schedule];
+        const pair = results.ratios[`${schedule}_over_peer`]?.active_pps;
+        const wins = pair ? `${pair.faster}/${config.rounds}` : "—";
+        rows.push(`<tr><th scope="row">${scheme.toUpperCase()} × ${jobs}</th><td>${schedule === "peer" ? "Python" : schedule}</td><td>${sample.pps.toFixed(0)}</td><td>${sample.active_pps.toFixed(0)}</td><td>${wins}</td></tr>`);
+      }
+    }
+  }
+  const fixed = summary.fixed16.after_over_before;
+  return `<section id="mixed-crawls" aria-label="Local crawl comparison">
+<h2>Does a larger request window help?</h2>
+<p>Compare Spider with aiohttp and lxml on the same 1,000 local pages. Each run had to return every expected URL and heading. The server delayed 43 replies. Each row shows the median pages per second over eight runs. The full rate includes startup. The active rate starts with the robots request and includes shutdown.</p>
+<table class="spider-runs" aria-label="Mixed crawl speeds"><thead><tr><th scope="col">Protocol × jobs</th><th scope="col">Client</th><th scope="col">Full</th><th scope="col">Active</th><th scope="col">Active wins vs. Python</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+<p>The number after a schedule is the window size. With <code>private16</code>, each HTTP worker can reuse its own connection. On HTTPS, compare <code>rolling64</code> with <code>fixed64</code> to isolate the effect of processing replies as they arrive.</p>
+<p>In a <a href="${repo}/blob/main/benchmarks/mixed_rolling/POOL.md">separate comparison of HTTPS helpers</a>, retaining up to 16 connections improved the full rate by ${((fixed.pps - 1) * 100).toFixed(1)}% at 16 jobs with a fixed window of 16. This is a paired result on one host. <a href="${repo}/blob/main/benchmarks/mixed_rolling/RESULTS.md">Inspect the paired rates and limits</a> before choosing a schedule.</p></section>`;
+}
+
 async function storyBodies(repo) {
   const [recent, first, older] = await Promise.all([
-    load("publishers/prose"),
+    load("publishers/layouts40"),
     load("publishers/results"),
-    load("daniel/prose"),
+    load("daniel/layouts40"),
   ]);
   if (
     Object.keys(recent.rows).length !== 191 ||
@@ -235,9 +263,9 @@ async function storyBodies(repo) {
   return `<section id="story-bodies" aria-label="Prose development results">
 <h2>Which reader should I use for a story?</h2>
 <p>For a story without the headline, try <code>prose</code>. Check the lead and last paragraph on several sites first. Both samples below were used during development. The table shows word F1 averaged by site, with empty results scored as zero.</p>
-<table class="spider-runs" aria-label="Story body word F1 by site"><thead><tr><th scope="col">Sample</th><th scope="col">Spider 0.39 prose</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+<table class="spider-runs" aria-label="Story body word F1 by site"><thead><tr><th scope="col">Sample</th><th scope="col">Spider 0.40 prose</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>${rows.join("")}</tbody></table>
 <p>On the <a href="${repo}/blob/main/benchmarks/publishers/PROSE.md">191 articles from 97 sites</a>, both readers returned Markdown. We compared the text after removing formatting. Spider scored higher on ${delta.better} pages, lower on ${delta.worse} and tied on ${delta.tied}.</p>
-<p>On the <a href="${repo}/blob/main/benchmarks/daniel/PROSE.md">older DAnIEL pages from 385 sites</a>, both readers returned plain text. Spider's earlier <code>article --text</code> reader scored ${old.article.site_f1.toFixed(4)} on that sample. Use it as a second check, especially on older sites.</p></section>`;
+<p>On the <a href="${repo}/blob/main/benchmarks/daniel/LAYOUTS.md">older DAnIEL pages from 385 sites</a>, the comparison used plain text. Spider returned no body on ${old.text.statuses.empty} pages. Spider's earlier <code>article --text</code> reader scored ${old.article.site_f1.toFixed(4)} on that sample. Use it as a second check, especially on older sites.</p></section>`;
 }
 
 async function publishers(repo) {
@@ -537,7 +565,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await storyBodies(repo)}${await publishers(repo)}${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await storyBodies(repo)}${await mixedCrawls(repo)}${await publishers(repo)}${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

@@ -251,6 +251,13 @@ def exercise(directory, binary, work):
     load_wheel = f"import sys\nsys.path.insert(0, {str(wheel)!r})\n"
     (work / "example.py").write_text(load_wheel + py, encoding="utf8")
     python_out = run(sys.executable, "-I", "-S", "-B", "example.py")
+    guide = (ROOT / "docs/integrations.md").read_text(encoding="utf8")
+    section = guide.split("## Handle a rejected page\n", 1)[1].split("\n## ", 1)[0]
+    (rejected,) = re.findall(r"```python\n(.*?)\n```", section, flags=re.DOTALL)
+    (work / "rejected.py").write_text(load_wheel + rejected, encoding="utf8")
+    guidance = run(sys.executable, "-I", "-S", "-B", "rejected.py")
+    if guidance != "Provide a full base URL, such as https://example.org/news/\n":
+        raise ValueError("the installed Python client did not expose the page rejection")
 
     with tarfile.open(directory / f"{base}.tgz", "r:gz") as archive:
         archive.extractall(work / "node_modules", filter="data")

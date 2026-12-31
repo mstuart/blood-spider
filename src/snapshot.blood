@@ -78,6 +78,7 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
             fp.aria_group = observed.fingerprint.aria_group.clone()
             fp.form_name = observed.fingerprint.form_name.clone()
             fp.region_name = observed.fingerprint.region_name.clone()
+            fp.aria_column = observed.fingerprint.aria_column.clone()
             if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
                 // A neighboring row header was previously stored as a field label.
                 fp.column = observed.fingerprint.column.clone()

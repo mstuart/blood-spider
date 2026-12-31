@@ -67,6 +67,9 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
             if upgraded.fingerprint.region_name is .None {
                 upgraded.fingerprint.region_name = now.fields[j].fingerprint.region_name.clone()
             }
+            if upgraded.fingerprint.aria_column is .None {
+                upgraded.fingerprint.aria_column = now.fields[j].fingerprint.aria_column.clone()
+            }
             if upgraded != now.fields[j] { return false }
         }
     }

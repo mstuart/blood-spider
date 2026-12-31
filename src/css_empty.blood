@@ -22,9 +22,8 @@ priv fn css_escape_value(css: str, mut at: u64) -> u64 {
     value
 }
 
-priv fn empty_pseudo_end(css: str, start: u64) -> u64 {
+priv fn css_pseudo_end(css: str, start: u64, name: str) -> u64 {
     let at = start
-    let name = "empty"
     for j in 0..name.len() {
         let c = name.byte(j)
         if at >= css.len() { return 0 }
@@ -41,11 +40,10 @@ priv fn empty_pseudo_end(css: str, start: u64) -> u64 {
     at
 }
 
-// bsoup's :empty ignores blank text. Its own-text predicate with an
-// empty needle detects any direct text run, including a single space.
-// Add that check at the pseudo-class so it also applies inside :not(),
-// :has(), sibling combinators and positional filters. No DOM changes.
-priv fn css_empty_text(css: str) -> str {
+// Apply static HTML corrections at the pseudo-class so they also work
+// inside :not(), :has(), sibling combinators and positional filters.
+// Keep the original document and its attribute selectors intact.
+priv fn css_static_pseudos(css: str) -> str {
     if !css.contains(":") { return "" }
     let expanded = ""
     let from = 0u64
@@ -70,10 +68,19 @@ priv fn css_empty_text(css: str) -> str {
         if b == ']' { attribute = false; continue }
         if b != ':' || attribute { continue }
         if i < css.len() && css.byte(i) == ':' { i += 1; continue }
-        let end = empty_pseudo_end(css, i)
-        if end == 0 { continue }
-        expanded.push(css[from..end])
-        expanded.push(r#":not(:-soup-contains-own(""))"#)
+        let end = css_pseudo_end(css, i, "empty")
+        if end != 0 {
+            // An empty needle detects any direct text, including whitespace.
+            expanded.push(css[from..end])
+            expanded.push(r#":not(:-soup-contains-own(""))"#)
+        } else {
+            end = css_pseudo_end(css, i, "indeterminate")
+            if end == 0 { continue }
+            // Only script can set a checkbox's indeterminate property.
+            // Keep bsoup's radio group and progress tests.
+            expanded.push(css[from..end])
+            expanded.push(":not(input[type=checkbox i])")
+        }
         from = end
         i = end
     }

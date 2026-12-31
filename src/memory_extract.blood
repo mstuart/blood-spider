@@ -41,6 +41,12 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         }
         if old.status != "ok" { continue }
         let fp = old.fingerprint
+        // A positional selector can survive even when its slot has no
+        // identity marker. An older layout cannot waive a heading mismatch.
+        if hits.len() == 1 && fp.aria_column.is_some() &&
+            fp.aria_column != aria_column_label(page,labels,scope,hits[0]) {
+            return problem_field(field, "drift", "snapshot $source ARIA column changed or cannot be confirmed")
+        }
         if !marked(fp) && fp.anchor.name.is_empty() { continue }
         let found = false
         for node in page.descendants(scope) {

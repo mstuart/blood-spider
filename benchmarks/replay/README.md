@@ -1,5 +1,7 @@
 # Reuse a saved crawl
 
+[Check the 0.35 manifest comparison](MANIFEST.md) for current recording and export measurements. This page describes the original 0.9 comparison.
+
 If you already have a journal, [export its saved HTML](../../docs/offline.md) to test a schema without contacting the site again. Crawl again when you need current prices.
 
 On a local site with 100 products, Spider 0.9.0 produced identical JSON Lines for all three operations. Each row contained the source URL, title, integer price in cents, and field checks.

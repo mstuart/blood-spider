@@ -12,6 +12,7 @@ priv struct Labels {
     // Batch output omits diagnostic fingerprints and suggested selectors.
     compact: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
+    aria_columns: Map<bsoup.Node, str> = Map.new()
     controls: Map<bsoup.Node, str> = Map.new()
     legends: Map<bsoup.Node, str> = Map.new()
     groups: Map<bsoup.Node, str> = Map.new()
@@ -144,6 +145,7 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         let tag = page.name(n)
         if tag == "form" || tag == "section" || page.has_attr(n,"role") || page.has_attr(n,"form") {
             collect_control_scopes(page, n, mut scopes)
+            if tag != "table" && page.has_attr(n,"role") { index_aria_columns(page,n,mut labels) }
         }
         if page.name(n) == "legend" && page.parent(n) is .Some(group) && page.name(group) == "fieldset" {
             let context = field_context(page,page.root(),n)
@@ -377,14 +379,16 @@ priv fn scope_title(page: bsoup.Soup, labels: Labels, node: bsoup.Node, group: b
 }
 
 priv fn has_saved_group(fp: Fingerprint) -> bool {
-    fp.legend.is_some() || fp.aria_group.is_some() || fp.form_name.is_some() || fp.region_name.is_some()
+    fp.legend.is_some() || fp.aria_group.is_some() || fp.form_name.is_some() || fp.region_name.is_some() ||
+        fp.aria_column.is_some()
 }
 
 priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
     (old.legend.is_some() && old.legend != now.legend) ||
         (old.aria_group.is_some() && old.aria_group != now.aria_group) ||
         (old.form_name.is_some() && old.form_name != now.form_name) ||
-        (old.region_name.is_some() && old.region_name != now.region_name)
+        (old.region_name.is_some() && old.region_name != now.region_name) ||
+        (old.aria_column.is_some() && old.aria_column != now.aria_column)
 }
 
 priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
@@ -392,6 +396,7 @@ priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
     else if old.aria_group.is_some() && old.aria_group != now.aria_group { "ARIA group changed or cannot be confirmed" }
     else if old.form_name.is_some() && old.form_name != now.form_name { "form name changed or cannot be confirmed" }
     else if old.region_name.is_some() && old.region_name != now.region_name { "region name changed or cannot be confirmed" }
+    else if old.aria_column.is_some() && old.aria_column != now.aria_column { "ARIA column changed or cannot be confirmed" }
     else { "column header or accessible name changed" }
 }
 

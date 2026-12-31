@@ -36,6 +36,8 @@ priv struct Checkpoint {
     priv attempts: u64 = 0
     priv queue: Vec<Visit> = []
     priv pages: Vec<Page> = []
+    @std.Json(omit_empty)
+    priv manifest_sha256: str = ""
 }
 
 priv struct Index {
@@ -59,14 +61,22 @@ priv fn options_valid(opts: CrawlOptions) -> bool {
 }
 
 // Both resume and offline readers must validate the header before using the
-// cursor or indexing the queue. Only version 2 stores pages in separate files.
+// cursor or indexing the queue. Version 4 adds a checksum to the version 2
+// manifest. Both map to the same in-memory segmented representation.
 priv fn decode_checkpoint(bytes: [u8], version: u64) -> Checkpoint fails { CrawlError } {
     let state = std.json.decode_bytes<Checkpoint>(bytes) ?? fail CrawlError.State
-    if state.version != version || state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT ||
+    if version == 2 {
+        if !state.pages.is_empty() || !std.bytes.eq(bytes, std.json.encode(state)) { fail .State }
+        if state.version == 4 {
+            let expected = std.mem.replace(mut state.manifest_sha256, "")
+            if expected.len() != 64 || expected != std.enc.hex_32(std.crypto.sha256(std.json.encode(state))) { fail .State }
+            state.version = 2
+        }
+    }
+    if !state.manifest_sha256.is_empty() || state.version != version || state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT ||
         state.queue[0].url != state.seed || state.queue[0].depth != 0 ||
         state.cursor > state.queue.len() || state.attempts > state.cursor ||
         state.pages.len() > state.attempts { fail .State }
-    if version == 2 && (!state.pages.is_empty() || !std.bytes.eq(bytes, std.json.encode(state))) { fail .State }
     move state
 }
 

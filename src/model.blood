@@ -55,6 +55,8 @@ pub struct Fingerprint {
     @std.Json(omit_empty)
     pub region_name: Option<str> = .None
     @std.Json(omit_empty)
+    pub aria_column: Option<str> = .None
+    @std.Json(omit_empty)
     pub repeated_label: Option<bool> = .None
 }
 

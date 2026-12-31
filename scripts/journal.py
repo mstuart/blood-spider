@@ -11,6 +11,14 @@ import threading
 from network import KeepAlive, server
 from stream_limits import LargePages, PATHS
 
+def seal_manifest(data):
+    """Recalculate a v4 checksum when testing a separate semantic invariant."""
+    import re
+    bare, count = re.subn(rb',"manifest_sha256":"[0-9a-f]{64}"}$', b'}', data)
+    assert count == 1
+    return bare[:-1] + b',"manifest_sha256":"' + hashlib.sha256(bare).hexdigest().encode() + b'"}'
+
+
 PAGES = {
     "/robots.txt": "User-agent: *\nAllow: /\n",
     "/": '<a href="/a">A</a><a href="/b">B</a><a href="/c">C</a>',
@@ -130,7 +138,7 @@ def check_invalid(site, directory, folder):
     assert wrong != data
     last.write_bytes(wrong)
     digest = hashlib.sha256(wrong).hexdigest().encode()
-    manifest.write_bytes(original.replace(hashlib.sha256(data).hexdigest().encode(), digest))
+    manifest.write_bytes(seal_manifest(original.replace(hashlib.sha256(data).hexdigest().encode(), digest)))
     reject(site, directory, "--resume")
     manifest.write_bytes(original)
     last.write_bytes(data)

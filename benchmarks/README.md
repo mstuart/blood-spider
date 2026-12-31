@@ -2,6 +2,8 @@
 
 Compare the [first results on 385 historical news sites](daniel/RESULTS.md) with the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
 
+For 0.35, [compare the two journal formats](replay/MANIFEST.md), [see what the news preview filter removed](daniel/PREVIEWS.md) and [compare saved form controls and escaped identifiers with Chromium](css_selectors/#form-controls-and-escaped-identifiers).
+
 For 0.34, [compare fixed and rolling HTTP on four workloads](scheduling/RESULTS.md). The 128 crawls use the same 0.33 binary and include separate pairs with memory sampling enabled.
 
 For 0.33, [compare a scheduling prototype over 504 HTTP and HTTPS crawls](sustained/COMPARE.md), [see which links the Markdown reader dropped](webmain/PANELS.md) and [check XPath predicate order against lxml](../scripts/xpath_last.py).

@@ -1,31 +1,20 @@
-# Blood Spider 0.34.0
+# Blood Spider 0.35.0
 
-## Retry a worker reply after a lost acknowledgment
+## Back up a journal before you resume
 
-Save the worker's reply in a private file and run `spider frontier complete DIR --idempotent < reply.json`. If the connection drops, send the same bytes again with the same option. The coordinator can acknowledge an earlier commit without repeating link discovery or adding duplicate changes. Requeuing a completed visit invalidates its batch receipt.
+A change to the saved cursor could silently skip a pending URL. Spider now verifies a checksum over the manifest before exporting rows or resuming requests. Version 2 journals remain readable. The next commit writes version 4, which older clients reject. [Copy the directory first](https://github.com/mstuart/blood-spider/blob/v0.35.0/docs/journal.md#resume-a-journal-from-an-earlier-version) if you may need to roll back. Offline export leaves it unchanged.
 
-Use the option on the first submission. [Read how to handle lost replies](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/frontier.md#retry-a-completion-after-a-lost-acknowledgment) before enabling retries.
+## Detect a recycled ARIA grid cell
 
-## Keep distinct prices separate
+If a selector points at a different column after the headings move, Spider withholds the value. [Check the heading and review the new layout](https://github.com/mstuart/blood-spider/blob/v0.35.0/docs/adaptive.md#detect-a-recycled-aria-grid-cell) before approving another recording.
 
-A queue can round two large decimal prices to the same number. Both [pipeline worker modes](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/pipeline.md#preserve-exact-prices) now reject a seed if storing a decimal would change its value. Use a text field for prices that need every digit. Earlier queues cannot reconstruct lost digits. Recrawl affected records into a new queue. Discard a partial export if the command exits with code 2.
+## Query saved HTML
 
-## Resolve each saved page's links against its own URL
+- [Match an ID that ends in a space](https://github.com/mstuart/blood-spider/blob/v0.35.0/docs/query.md#use-identifiers-copied-from-a-browser) without losing the escaped character.
+- Use `:indeterminate` for unselected radio groups and progress bars without a value. Use `[indeterminate]` for the literal attribute. [See how this affects checkboxes](https://github.com/mstuart/blood-spider/blob/v0.35.0/docs/query.md#match-indeterminate-controls-in-saved-html).
 
-Use `archive_links` in Python or Rust and `archiveLinks` in Node.js to pass a URL with each HTML document. All three clients run one offline process per batch. The [archive example](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/integrations.md#resolve-links-from-different-page-urls) shows how the same relative link can lead to different sites.
+## Keep unrelated headlines out of a story
 
-## Wait for the right API response
+The article reader can [separate repeated linked previews from the story](https://github.com/mstuart/blood-spider/blob/v0.35.0/docs/articles.md#separate-a-story-from-linked-previews). Check news roundups before importing them. Some lists belong in the article.
 
-A preview and a selected product can use the same path. Add a [query filter](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/browser.md#distinguish-requests-to-the-same-path) to the capture rule to wait for the selected product. Each specified parameter must occur exactly once. Plans without the filter keep matching by path.
-
-## Refresh cached pages with new validators
-
-When a server returns 304 with a new ETag for a date-only cache entry, Spider fetches the full page before saving that tag. It also checks the full response before replacing a weak ETag with a strong one. This can add one request. A failed follow-up leaves the previous [cache and HTML](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/refresh.md) in place.
-
-## Use an installed CLI with the Node adapters
-
-Set `SPIDER_BIN` to the absolute path of a trusted executable before starting the browser renderer or MCP bridge outside the checkout. Paths can include spaces. The adapters still require the matching Node source and dependencies. Without the variable, they use the CLI in the checkout.
-
-## Choose an HTTP schedule
-
-[Compare 128 local crawls](https://github.com/mstuart/blood-spider/blob/v0.34.0/benchmarks/scheduling/RESULTS.md) with four jobs and a window of 16. Rolling delivered the first child earlier in both delayed tests. It finished sooner in all eight pairs with four slow pages and used more CPU on all four workloads.
+[Review the lost and retained matches on 23 changed news pages](https://github.com/mstuart/blood-spider/blob/v0.35.0/benchmarks/daniel/PREVIEWS.md) and [compare recording and replay times on 100 products](https://github.com/mstuart/blood-spider/blob/v0.35.0/benchmarks/replay/MANIFEST.md).

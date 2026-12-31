@@ -83,6 +83,27 @@ When a table repeats a label such as **Fare** for different groups, use `headers
 
 Use `tbody tr` for the row selector. Spider records `adult fare` for the first value and `adult tax` for the second. Each data cell needs one `scope="col"` header. It can also reference headers with `scope="colgroup"` and a row header with `scope="row"` in the current row. Spider ignores the row header when forming the column name. It reads up to four unique IDs per cell. References must resolve to visible, unambiguous headers in the same table. If two cells share a name, Spider discards both mappings. A broken reference disqualifies that cell. Other cells with unique, valid headers can still match.
 
+### Detect a recycled ARIA grid cell
+
+A grid can reuse the same element for different columns. In this example, set `rows` to `[role=row][data-sku]` and select stock with `div:nth-child(2)`. Use the row's `data-sku` as the key.
+
+```html
+<div role="grid">
+  <div role="row">
+    <div role="columnheader">Orders</div>
+    <div role="columnheader">Stock</div>
+  </div>
+  <div role="row" data-sku="A">
+    <div role="gridcell">12</div>
+    <div role="gridcell" data-testid="slot2">7</div>
+  </div>
+</div>
+```
+
+Check for `fingerprint.aria_column` with the value `stock` in the recording. A change from 7 to 8 can pass. If the second heading changes to **Orders**, Spider reports `drift` and withholds the value even if the test ID and number stay the same. The heading alone cannot authorize a replacement at `--recover-at 75`. Review the column order and update the selector.
+
+This check covers rectangular `role="grid"` and `role="table"` containers built without a native table. Use direct rows or one level of `rowgroup`, a first row of short, distinct, visible `columnheader` labels and matching rows of `gridcell` or `cell` elements respectively. The first cell can be a `rowheader`. Spider checks the cell and up to seven levels inside it. Spans, hidden rows, externally owned cells and column indexes that disagree with source order prevent confirmation. If the recording has no usable heading, the ordinary field checks apply.
+
 ### Check a form field against its label
 
 An input ID can stay the same when the price changes from an adult fare to a child fare. If you read `#fare` with `"attr": "value"`, record the page with a visible label.
@@ -166,7 +187,7 @@ Both checks use the [ARIA group naming rules](#check-a-named-aria-group). A chan
 
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend, ARIA group, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

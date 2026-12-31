@@ -81,6 +81,12 @@ Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buf
 
 The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. If a group of recommendation cards competes with a longer section of prose outside those cards, the reader can select that separate section. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
 
+### Separate a story from linked previews
+
+A page can show other headlines and summaries inside the story container. The article reader checks for at least three adjacent cards in a marked news list. Each needs a linked title and a short summary. Spider omits these cards only when the selected region contains at least two substantial paragraphs outside the list.
+
+Review a roundup if the introductions carry part of the story. The [news comparison](../benchmarks/daniel/PREVIEWS.md) reports both extra text removed and reference matches lost. To keep every summary, select the list items directly. A page that consists entirely of a list may work better with the [collection reader](collections.md).
+
 ### Read an older news layout
 
 An older page can put an entire story inside a heading, a table cell marked as a menu or a single link. If the normal reader returns no body and finds no article element, Spider can check a single candidate against the document title and the amount of prose. Two candidates are ambiguous. A link also needs a matching linked headline and article metadata.

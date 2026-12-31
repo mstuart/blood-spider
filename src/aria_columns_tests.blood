@@ -1,0 +1,77 @@
+namespace spider
+
+priv const STOCK_GRID: str = r#"<div role=grid aria-colcount=2>
+    <div role=row><div role=columnheader>Orders</div><div role=columnheader>Stock</div></div>
+    <div role=row data-sku=A><div role=gridcell>3</div><div role=gridcell aria-colindex=2><b id=slot class=value>7</b></div></div></div>"#
+priv const STOCK_SCHEMA: str = r#"{"rows":"[role=row][data-sku]","fields":[{"name":"stock","css":"b.value","type":"integer"}]}"#
+
+test "ARIA headings veto recycled grid slots without promoting the next matching heading" {
+    let c = parse_contract(STOCK_SCHEMA)?
+    let table = STOCK_GRID.replace("role=gridcell","role=cell").replace("role=grid ","role=table ")
+    for html in [STOCK_GRID.clone(),table.clone()] {
+        let rows = extract(html,c,[])?
+        assert rows[0].fields[0].fingerprint.aria_column == .Some("stock")
+        let fresh = html.replace(">7<",">8<").replace("Stock","<em>STOCK</em>")
+        assert extract(fresh,c,rows.view_of())?[0].fields[0].value == "8"
+        let moved = fresh.replace("class=value","class=other")
+        assert recover(moved,c,rows.view_of(),75)?[0].fields[0].status == "recovered"
+        for bad in [
+            html.replace("Stock","Shipped"),
+            moved.replace("STOCK","Orders"),
+            html.replace("Orders","Stock"),
+            html.replace("aria-colcount=2","aria-colcount=3"),
+            html.replace("aria-colindex=2","aria-colindex=1"),
+            html.replace("aria-colindex=2","aria-owns=slot"),
+            html.replace("role=columnheader>Stock","role=columnheader hidden>Stock"),
+            html.replace("role=columnheader>Stock","role=columnheader aria-label=Returns>Stock"),
+            html.replace("role=columnheader>Stock","role=columnheader aria-rowspan=2>Stock"),
+            html.replace("<div role=columnheader>Orders</div>",""),
+        ] {
+            assert extract(bad,c,rows.view_of())?[0].fields[0].status == "drift"
+            assert recover(bad,c,rows.view_of(),75)?[0].fields[0].status == "drift"
+        }
+    }
+}
+
+test "older ARIA recordings rebuild column names and reject forged names" {
+    let saved = record(STOCK_GRID,STOCK_SCHEMA)?
+    let second = record(STOCK_GRID.replace(">7<",">8<"),STOCK_SCHEMA)?
+    let text = std.json.encode(saved)
+    let history = learn_memory([saved.clone(),second.clone()])?
+    let extra = ",\"aria_column\":\"stock\""
+    assert text.contains(extra)
+    let legacy = text.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == saved.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == saved.expected
+    let memory = read_memory(history.replace(extra,""))?
+    assert extract_memory(STOCK_GRID,memory,75)?[0].fields[0].status == "ok"
+    let changed = STOCK_GRID.replace("Stock","Returns")
+    assert extract_memory(changed,memory,75)?[0].fields[0].status == "drift"
+    for value in ["returns","","x".repeat(97)] {
+        let forged = ",\"aria_column\":\"$value\""
+        assert (try read_snapshot(text.replace(extra,forged))) is .Err(InputError.Snapshot)
+        assert (try read_memory(history.replace(extra,forged))) is .Err(MemoryError.Unverified)
+    }
+}
+
+test "a surviving unmarked selector still checks its approved ARIA heading" {
+    let grid = STOCK_GRID.replace("id=slot ","")
+    let first = record(grid,STOCK_SCHEMA)?
+    let second = record(grid.replace("role=grid ","role=presentation "),STOCK_SCHEMA)?
+    let memory = read_memory(learn_memory([first.clone(),second.clone()])?)?
+    let fresh = grid.replace(">7<",">8<")
+    assert extract_memory(fresh,memory,75)?[0].fields[0].status == "ok"
+    assert extract_memory(fresh.replace("Stock","Returns"),memory,75)?[0].fields[0].status == "drift"
+}
+
+test "an ARIA heading alone cannot move an unmarked field or cross a nested row" {
+    let c = Contract { rows: "[role=row][data-sku]", fields: [
+        Field { name: "stock", css: "div:nth-child(2)", kind: "integer" },
+    ] }
+    let saved = extract(STOCK_GRID,c,[])?
+    let reordered = STOCK_GRID.replace(">Stock<",">Pending<").replace(">Orders<",">Stock<")
+    assert recover(reordered,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    let inner = STOCK_GRID.replace("<b id", "<div role=row><b id").replace("</b>", "</b></div>")
+    let nested = extract(inner,parse_contract(STOCK_SCHEMA)?,[])?
+    assert nested[0].fields[0].fingerprint.aria_column is .None
+}

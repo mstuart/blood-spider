@@ -9,6 +9,7 @@ import tempfile
 import threading
 
 from network import KeepAlive, server
+from journal import seal_manifest
 
 
 class Pages(KeepAlive):
@@ -70,7 +71,7 @@ def check(binary, folder, site):
     assert json.loads(stats.read_text()) == dict(attempted=0, succeeded=0, pending=1,
                                                 failed=0, failures=[], skipped=0)
 
-    # Completed journals without filters use the original 0.7 layout.
+    # Completed journals without filters continue to omit the filter field.
     plain = folder / "plain"
     finished = run("crawl", site.url + "/", "--stream", "--journal", plain, "--depth", "0")
     assert "filters" not in json.loads((plain / "manifest.json").read_bytes())
@@ -82,11 +83,24 @@ def check(binary, folder, site):
     assert len(pages) == 1 and site.visits == {"/robots.txt": 1, "/": 1}
     original = manifest.read_bytes()
     assert json.loads(original)["queue"][2]["original"].endswith("/more?ref=1")
+    assert original == seal_manifest(original)
+    assert json.loads(original)["version"] == 4
+    # This edit still passes structural validation. In an unsealed manifest the
+    # next child would be counted as skipped without ever requesting it.
+    for changed in [original.replace(b'"cursor":1', b'"cursor":2'),
+                    original.replace(b'/pending"', b'/another"'),
+                    original.replace(b'"version":4', b'"version":2'),
+                    original.split(b',"manifest_sha256":')[0] + b'}']:
+        assert changed != original
+        manifest.write_bytes(changed)
+        export(status=2)
+        run(*crawl, "--resume", status=2)
+        assert not site.visits and manifest.read_bytes() == changed
     # These paths would prevent a live resume. The reader only needs the journal.
     inert = original.replace(b'"cookies":""', b'"cookies":"private.jar"').replace(
         b'"renderer":""', b'"renderer":"absent.mjs"')
     assert inert != original
-    manifest.write_bytes(inert)
+    manifest.write_bytes(seal_manifest(inert))
     orphan = directory / "page-3.json"
     orphan.write_text("uncommitted")
     before = {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in directory.glob("*.json")}
@@ -109,15 +123,19 @@ def check(binary, folder, site):
     assert before == {p.name: (p.stat().st_mtime_ns, p.read_bytes()) for p in directory.glob("*.json")}
 
     # Reject inconsistent options and pending visits before yielding the seed.
-    for old, new in [(b'"version":2', b'"version":1'), (b'"depth":1', b'"depth":33'),
+    for old, new in [(b'"version":4', b'"version":1'), (b'"depth":1', b'"depth":33'),
                      (b'"follow":""', b'"follow":"["'), (b'"cursor":1', b'"cursor":5'),
                      (b'/pending"', b'/pending#bad"'),
                      (b'"ref"', b'"bad key"'), (b'/more?ref=1', b'/other?ref=1')]:
         altered = original.replace(old, new, 1)
         assert altered != original
-        manifest.write_bytes(altered)
+        manifest.write_bytes(seal_manifest(altered))
         export(status=2)
-    manifest.write_bytes(original)
+    # Read a legacy v2 journal without changing it. Upgrade only when new
+    # work commits. A crash before this point leaves the old layout readable.
+    legacy = original.split(b',"manifest_sha256":')[0].replace(b'"version":4', b'"version":2', 1) + b'}'
+    manifest.write_bytes(legacy)
+    assert export() == pages and manifest.read_bytes() == legacy
     orphan.unlink()
 
     # While a writer owns the lock, its previous manifest is off limits.
@@ -144,6 +162,7 @@ def check(binary, folder, site):
     last = directory / "page-2.json"
     data = last.read_bytes()
     good = manifest.read_bytes()
+    assert good == seal_manifest(good) and json.loads(good)["version"] == 4
     last.unlink()
     export(status=2)
     last.write_bytes(data.replace(b"Island", b"Cliffs"))
@@ -152,8 +171,8 @@ def check(binary, folder, site):
     broken = data.replace(b'"status":200', b'"status":206')
     assert broken != data
     last.write_bytes(broken)
-    manifest.write_bytes(good.replace(hashlib.sha256(data).hexdigest().encode(),
-                                      hashlib.sha256(broken).hexdigest().encode()))
+    manifest.write_bytes(seal_manifest(good.replace(hashlib.sha256(data).hexdigest().encode(),
+                                                    hashlib.sha256(broken).hexdigest().encode())))
     export(status=2)
     manifest.write_bytes(good)
     last.write_bytes(data)

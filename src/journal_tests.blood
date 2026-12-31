@@ -7,6 +7,18 @@ test "segmented checkpoints bind each result digest to a completed visit" {
         cursor: 1, attempts: 1, paginate: true,
         queue: [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/", sha256: digest.clone() },
             Visit { url: "$origin/b", depth: 1 }] }
+    let legacy = std.json.encode(state)
+    let saved = encode_manifest(mut state)
+    assert std.json.encode(state) == legacy
+    assert std.json.encode(decode_checkpoint(legacy, 2)?) == legacy
+    assert std.json.encode(decode_checkpoint(saved, 2)?) == legacy
+    assert (try decode_checkpoint(saved, 1)) is .Err(.State)
+    assert (try decode_checkpoint(saved, 3)) is .Err(.State)
+    let other = std.json.decode_bytes<Checkpoint>(saved) ?? fail CrawlError.State
+    other.cursor += 1
+    assert (try decode_checkpoint(std.json.encode(other), 2)) is .Err(.State)
+    other.manifest_sha256 = ""
+    assert (try decode_checkpoint(std.json.encode(other), 2)) is .Err(.State)
     let index = build_index(state, origin)?
     assert index.finished.contains_str("$origin/")
     assert index.known.contains_str("$origin/b")

@@ -1,0 +1,86 @@
+namespace spider
+
+// Keep only the current run of adjacent siblings. Each candidate is at
+// most six passages, independent of the number or depth of its wrappers.
+@derive(Copy)
+priv struct NewsPreviews {
+    parent: Option<bsoup.Node> = .None
+    first: u64 = 0
+    previous: u64 = 0
+    end: u64 = 0
+    count: u64 = 0
+    destination: bool = false
+    found: bool = false
+}
+
+priv fn news_list(tag: str, mark: str) -> bool {
+    if !mark.contains("news") || (tag != "div" && tag != "ul" && tag != "ol" && tag != "section") {
+        return false
+    }
+    for token in mark.split_whitespace() {
+        if token == "news-list" || token == "newslist" { return true }
+    }
+    false
+}
+
+priv fn preview_shape(lines: [Passage]) -> bool {
+    if lines.len() < 2 || lines.len() > 6 { return false }
+    let title = lines[0]
+    if !title.destination || title.text.len() < 8 || title.text.len() > 480 ||
+        title.links * 4 < title.text.len() * 3 { return false }
+    let summary = false
+    for i in 1..lines.len() {
+        let line = lines[i]
+        if line.tag != "p" && line.tag != "div" && line.tag != "li" { return false }
+        let size = line.text.len()
+        if size > 800 { return false }
+        // Allow short dates or labels alongside one plain summary.
+        if size >= 40 && line.links * 4 <= size {
+            if summary { return false }
+            summary = true
+        } else if size > 80 { return false }
+    }
+    summary
+}
+
+priv fn note_preview(mark: str, start: u64, mut state: Reading) {
+    let item = false
+    for token in mark.split_whitespace() {
+        if token == "news-item" || token == "newsitem" { item = true; break }
+    }
+    let end = state.lines.len()
+    if !item || !preview_shape(state.lines.view_of()[start..end]) { return }
+    let run = state.previews
+    if run.count == 0 || run.end != start ||
+        state.lines[run.previous].text == state.lines[start].text ||
+        state.lines[run.first].text == state.lines[start].text {
+        run.first = start
+        run.count = 0
+    }
+    run.previous = start
+    run.end = end
+    run.count += 1
+    if run.count >= 3 {
+        run.found = true
+        let first = if run.count == 3 { run.first } else { start }
+        for i in first..end { state.lines[i].preview = true }
+    }
+    state.previews = move run
+}
+
+// Preserve a standalone listing. Only remove previews when separate
+// substantial paragraphs survive in the selected region itself.
+priv fn exclude_previews(mut lines: Vec<Passage>, span: Region) {
+    let paragraphs = 0u64
+    for i in span.start..span.end {
+        let line = lines[i]
+        if line.listed || line.tag != "p" || line.text.len() < 100 ||
+            line.links * 4 > line.text.len() || !useful_passage(line) || reading_notice(line) { continue }
+        paragraphs += 1
+        if paragraphs == 2 { break }
+    }
+    if paragraphs < 2 { return }
+    for i in span.start..span.end {
+        if lines[i].preview { lines[i].card = true }
+    }
+}

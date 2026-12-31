@@ -18,7 +18,7 @@ test "CSS empty respects escapes and skips literal text and longer names" {
     assert doc.css(r#"[data-note=":empty"]"#)?.len() == 2
     assert doc.css(r#"[data-note=':empty']:\65 mpty"#)?.len() == 1
     for css in [r#".state\3A empty"#, "p/* :empty */", "p:emptyish", "q|empty", "::empty", "p:empty()", "p:empty-x", "p:emptyé", r#"p:empty\31"#, r#":-soup-contains("a\":empty")"#] {
-        assert css_empty_text(css).is_empty()
+        assert css_static_pseudos(css).is_empty()
     }
     assert (try doc.css("p:emptyish")) is .Err(ExtractError.Selector)
     assert (try doc.css("p:empty()")) is .Err(ExtractError.Selector)

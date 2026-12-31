@@ -76,6 +76,8 @@ spider crawl https://example.org/shop --paginate --discover --depth 10 \
 
 For a wider crawl, [filter links](docs/filters.md) with `--allow-path /shop/ --deny-path /shop/cart --drop-query utm_source`. Use only keys you know the site ignores when selecting content.
 
+When you upgrade from 0.34 or earlier, [back up the full journal](docs/journal.md#resume-a-journal-from-an-earlier-version) first. A new commit upgrades the manifest.
+
 If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
 
 For a native Blood integration, [prepare a contract once](docs/prepared.md) or reuse a parsed document for queries, discovery, article text and Markdown.
@@ -107,7 +109,7 @@ spider audit shop-run --schema examples/product.json --min-coverage 80 &&
 
 The [audit](docs/audit.md) fails if fewer than 80% of the saved pages have fully verified rows. It also fails on key errors and conflicting fields, even above that threshold. Check `pending` before treating an interrupted crawl as complete. [Offline export](docs/offline.md) streams the saved pages in discovery order.
 
-In a [100-product loopback test](benchmarks/replay/), exporting saved pages took 6.58 ms and a fresh crawl took 23.80 ms. Recording the journal cost 315.16 ms up front. Reuse is useful when you need to try several schemas or check the same data without contacting the server.
+In a [100-product loopback test](benchmarks/replay/MANIFEST.md), Spider 0.35 took about 271 ms to record a journal. Exporting those pages took 6.4 ms without contacting the site. A fresh crawl took 21.1 ms. Recording adds work up front. Reuse the journal to try different schemas on the same data.
 
 For JavaScript lists, [collect by product ID](docs/browser.md#collect-rows-by-key) to keep different products even when they cost the same. When two seeds return different prices for one SKU, the [pipeline](docs/pipeline.md) keeps that SKU out of the export. Use `python3 -m pipeline conflicts crawl.db` to inspect the competing records.
 
@@ -270,7 +272,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.34](CHANGELOG.md) | [Resolve links across different sites in one batch](docs/integrations.md#resolve-links-from-different-page-urls), [wait for a specific API request](docs/browser.md#distinguish-requests-to-the-same-path) and [preserve exact prices](docs/pipeline.md#preserve-exact-prices). |
+| [0.35](CHANGELOG.md) | [Check ARIA column headings](docs/adaptive.md#detect-a-recycled-aria-grid-cell), [match indeterminate controls](docs/query.md#match-indeterminate-controls-in-saved-html) and [check the journal before resuming](docs/journal.md#resume-a-journal-from-an-earlier-version). |
+| [0.34](https://github.com/mstuart/blood-spider/releases/tag/v0.34.0) | [Resolve links across different sites in one batch](docs/integrations.md#resolve-links-from-different-page-urls), [wait for a specific API request](docs/browser.md#distinguish-requests-to-the-same-path) and [preserve exact prices](docs/pipeline.md#preserve-exact-prices). |
 | [0.33](https://github.com/mstuart/blood-spider/releases/tag/v0.33.0) | [Check a label against its browser row](docs/browser.md#match-a-label-to-its-row) and [identify merged spreadsheet headings](docs/documents.md). |
 | [0.32](https://github.com/mstuart/blood-spider/releases/tag/v0.32.0) | [Catch a control that moved to another form](docs/adaptive.md#check-which-form-owns-a-control) and [read older news layouts](docs/articles.md). |
 | [0.31](https://github.com/mstuart/blood-spider/releases/tag/v0.31.0) | [Resolve feed links](benchmarks/feed_bases/) and [include presentation notes](docs/documents.md). |

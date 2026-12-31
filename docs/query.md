@@ -76,6 +76,21 @@ Check for duplicate attributes if a saved link differs from the browser. In 0.24
 
 CSS paths generated for a fragment now start with a selector for a top-level element. This avoids matching an identical path inside another element. Generate a new path if the document structure changes.
 
+### Use identifiers copied from a browser
+
+Use `"#" + CSS.escape(id)` in the browser to build an ID selector. Keep the final space if the escaped name ends in a backslash followed by a space. Some exports include spaces in IDs even though HTML disallows them.
+
+```sh
+printf '%s\n' '<b id="fare ">Express</b><b id="fare�">Local</b>' > fares.html
+./spider extract fares.html --css '#fare\ ::text' --values
+printf '%s\n' '{"steps":[{"css":"#fare\\ "}]}' > fare.json
+./spider query fares.html --query fare.json
+```
+
+Both commands select `Express`. Shell single quotes preserve the backslash. JSON requires two backslashes to represent one. Earlier versions trimmed the escaped space and could select the ID ending in the replacement character `�`.
+
+For classes, pass one token at a time to `CSS.escape()`. In `class="fare express"`, the space separates two classes. Use `.fare.express` to require both.
+
 ### Terminal selectors
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
@@ -238,6 +253,18 @@ printf '%s\n' '"<i id=blank></i><i id=gap> </i><i id=note><!--ok--></i>"' | ./sp
 ```
 
 The values are `["blank","note"]`. The same rule applies inside `:not()`, `:has()` and sibling selectors, including crawl link selection. This can change previous query results on whitespace-only elements. Attribute strings and escaped class names such as `.state\:empty` remain literal. The 512-byte limit applies to the selector you supply, including any projection.
+
+## Match indeterminate controls in saved HTML
+
+Use `:indeterminate` to find radio buttons in groups with no selection and progress bars without a `value` attribute.
+
+```sh
+page='"<input id=all type=checkbox indeterminate><progress id=upload></progress>"'
+printf '%s\n' "$page" | ./spider batch css ':indeterminate::attr(id)'
+printf '%s\n' "$page" | ./spider batch css '[indeterminate]::attr(id)'
+```
+
+The first query returns `["upload"]`. A checkbox gets its mixed state from the JavaScript property `input.indeterminate`. Saved HTML cannot preserve that property. If you used `:indeterminate` to find checkboxes with the literal attribute, switch to `[indeterminate]`. The second query returns `["all"]` even if the attribute reads `indeterminate="false"`.
 
 ## Preserve class separators in saved HTML
 

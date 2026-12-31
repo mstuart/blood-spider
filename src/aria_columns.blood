@@ -1,0 +1,75 @@
+namespace spider
+
+priv fn grid_role(page: bsoup.Soup, node: bsoup.Node) -> str {
+    std.text.ascii_lower_str(signal(page,node,"role","").trim())
+}
+
+// Record a veto only. A recycled cell can keep its ID after the headings
+// move. Never infer a new target from a grid column alone.
+priv fn index_aria_columns(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
+    let role = grid_role(page,table)
+    if role != "table" && role != "grid" { return }
+    if page.has_attr(table,"aria-owns") { return }
+    let context = field_context(page,page.root(),table)
+    if context == "inactive" || context == "deep" { return }
+    let rows: Vec<bsoup.Node> = []
+    for child in page.children(table) {
+        if !(page.kind(child) is .Tag) { continue }
+        if grid_role(page,child) == "rowgroup" {
+            if inactive_markup(page,child) || page.has_attr(child,"aria-owns") { return }
+            for row in page.children(child) {
+                if page.kind(row) is .Tag { rows.push(row) }
+            }
+        } else { rows.push(child) }
+    }
+    if rows.len() < 2 { return }
+    let headers: Vec<str> = []
+    let cells: Vec<bsoup.Node> = []
+    let seen = Set.new<str>()
+    for row in rows {
+        if grid_role(page,row) != "row" || inactive_markup(page,row) ||
+            page.has_attr(row,"aria-owns") || page.has_attr(row,"aria-colindex") { return }
+        let position = 0u64
+        for cell in page.children(row) {
+            if !(page.kind(cell) is .Tag) { continue }
+            position += 1
+            if page.has_attr(cell,"aria-owns") || page.has_attr(cell,"aria-colspan") ||
+                page.has_attr(cell,"aria-rowspan") || page.has_attr(cell,"colspan") ||
+                page.has_attr(cell,"rowspan") || inactive_markup(page,cell) { return }
+            if page.has_attr(cell,"aria-colindex") && signal(page,cell,"aria-colindex","") != "$position" { return }
+            let kind = grid_role(page,cell)
+            if row == rows[0] {
+                if kind != "columnheader" || page.has_attr(cell,"aria-label") ||
+                    page.has_attr(cell,"aria-labelledby") { return }
+                let name = inline_label(page,cell)
+                if name.is_empty() || !seen.insert(name.clone()) { return }
+                headers.push(move name)
+            } else {
+                if !(kind == "rowheader" && position == 1) &&
+                    !(role == "grid" && kind == "gridcell") && !(role == "table" && kind == "cell") { return }
+                cells.push(cell)
+            }
+        }
+        if position == 0 || position != headers.len() { return }
+    }
+    if page.has_attr(table,"aria-colcount") && signal(page,table,"aria-colcount","") != "${headers.len()}" { return }
+    for i in 0..cells.len() { labels.aria_columns.insert(cells[i],headers[i % headers.len()].clone()) }
+}
+
+// Bind only to a direct cell of the selected row. Stop at nested rows and
+// tables so that an outer heading cannot label a nested grid's values.
+priv fn aria_column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> Option<str> {
+    if labels.aria_columns.is_empty() { return .None }
+    let cursor = node
+    for _ in 0..8 {
+        if cursor == scope || page.name(cursor) == "table" { break }
+        let .Some(parent) = page.parent(cursor) else { break }
+        if parent == scope { return labels.aria_columns.get_cloned(cursor) }
+        if page.has_attr(cursor,"role") {
+            let role = grid_role(page,cursor)
+            if role == "row" || role == "table" || role == "grid" { break }
+        }
+        cursor = parent
+    }
+    .None
+}

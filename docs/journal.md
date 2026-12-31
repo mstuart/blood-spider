@@ -26,6 +26,12 @@ Spider writes and syncs each new `page-N.json` before atomically replacing `mani
 
 Before sending requests or producing output, Spider checks the queue, page URLs, response statuses, depths, and SHA-256 checksums. It reads one saved page at a time for validation and again for replay. If a segment is missing or damaged, restore a complete backup or start in a new directory. A checksum detects corruption. Anyone who can edit the directory can also replace its checksums.
 
+### Resume a journal from an earlier version
+
+Spider writes version 4 manifests. A checksum covers the queue, the cursor, the crawl options and each saved page's checksum. A damaged cursor could otherwise cause a pending visit to look like a skipped one. Spider stops with exit code `2` before replaying pages or fetching more data when the manifest fails validation.
+
+Spider also reads version 2 journals. They lack a manifest checksum, so use a trusted copy and verify the pending work before you resume. [Offline export](offline.md) leaves the format unchanged. The next journal commit upgrades the manifest. Older readers reject version 4. To keep a rollback option, close the session and copy the entire directory before upgrading. Use that copy with the old reader.
+
 ## Protect the journal
 
 - Use a local filesystem that supports advisory locks, atomic renames, and durable file and directory writes. One session holds the lock until it closes. Leave `.manifest.json.lock` in place between runs.

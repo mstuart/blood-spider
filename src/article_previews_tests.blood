@@ -1,0 +1,49 @@
+namespace spider
+
+priv fn news_stub(title: str, name: str) -> str {
+    let summary = "Trains on this route will stop at the northern platform during the weekend."
+    "<li class='$name'><div><h2><a href='/$title'>$title</a></h2><p>$summary</p></div></li>"
+}
+
+test "article drops repeated linked news previews before or after independent prose" {
+    let lead = corridor_text()
+    let end = "The next phase. $lead"
+    let body = "<h1>Roads</h1><p>$lead</p><p>$end</p>"
+    let a = news_stub("Northbound", "news-item")
+    let b = news_stub("Southbound", "news-item")
+    let c = news_stub("Eastbound", "news-item")
+    let list = "<ul class='news-list'>$a$b$c</ul>"
+    for contents in ["$list$body", "$body$list", "$list$body$list"] {
+        let story = article("<article>$contents</article>")?
+        assert story.title == "Roads" && story.blocks == 2 && story.text == "$lead\n\n$end"
+    }
+    let camel = list.replace("news-list", "newsList").replace("news-item", "newsItem")
+        .replace("<ul ", "<div ").replace("</ul>", "</div>")
+        .replace("<li ", "<div ").replace("</li>", "</div>")
+    assert article("<article>$body$camel</article>")?.text == "$lead\n\n$end"
+}
+
+test "article preserves standalone news lists and incomplete or unrelated groups" {
+    let lead = corridor_text()
+    let a = news_stub("Northbound", "news-item")
+    let b = news_stub("Southbound", "news-item")
+    let c = news_stub("Eastbound", "news-item")
+    let list = "<ul class='news-list'>$a$b$c</ul>"
+    assert article("<main><h1>Routes</h1>$list</main>")?.text.contains("northern platform")
+    let intro = "<div class='news-list'><p>$lead</p><p>$lead</p>$a$b$c</div>"
+    assert article("<main><h1>Routes</h1>$intro</main>")?.text.contains("northern platform")
+    for group in ["<ul class='news-list'>$a$b$a</ul>", "<ul class='news-list'>$a$b</ul>",
+        "<ul class='news-list'>$a<li>Service interruption</li>$b$c</ul>",
+        "<ul class='news-list'>$a$b</ul><ul class='news-list'>$c</ul>"] {
+        let story = article("<article><h1>Roads</h1><p>$lead</p>$group<p>$lead</p></article>")?
+        assert story.text.contains("northern platform")
+    }
+    for group in [list.replace("news-list", "news-listing"), list.replace("news-item", "news-item-detail"),
+        list.replace("<ul ", "<ul itemprop='articleBody' "),
+        list.replace("href=", "name="), list.replace("href='/", "href='#"),
+        list.replace("</p>", "</p><p>$lead</p>"),
+        list.replace("<a ", "<span ").replace("</a>", "</span>")] {
+        let story = article("<article><h1>Roads</h1><p>$lead</p>$group<p>$lead</p></article>")?
+        assert story.text.contains("northern platform")
+    }
+}

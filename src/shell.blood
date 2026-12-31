@@ -7,7 +7,7 @@ priv fn shell_eval(doc: Document, html: str, line: str) -> str fails { ExtractEr
     }
     let pair = std.text.split_once(line, " ") ?? fail ExtractError.Contract
     let values = match pair.before {
-        "css" => doc.css(pair.after.trim())?,
+        "css" => doc.css(css_trim(pair.after))?,
         "xpath" => doc.xpath(pair.after.trim())?,
         _ => fail ExtractError.Contract,
     }
@@ -33,6 +33,7 @@ priv fn query_shell(html: str) -> u8 needs { std.sys.Stdio } fails { Problem } {
             let cmd = line.to_str() ?? fail problem("expected a UTF-8 command")
             line.clear()
             let clean = cmd.trim()
+            if clean.starts_with("css ") { clean = css_trim(cmd) }
             if clean == "quit" || clean == "exit" { return 0 }
             if clean.is_empty() { continue }
             let result = try { shell_eval(doc, html, clean)? } catch {

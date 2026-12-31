@@ -1,0 +1,37 @@
+namespace spider
+
+test "CSS indeterminate separates checkbox state from a literal attribute" {
+    let doc = Document.parse("<form id=a><input id=x type=checkbox indeterminate><input id=y type=CHECKBOX checked indeterminate=false></form><form id=b><input id=z type=radio></form>")?
+    let ids = doc.css("[indeterminate]::attr(id)")?
+    assert ids.len() == 2 && ids[0] == "x" && ids[1] == "y"
+    assert doc.css("input:checked:indeterminate")?.is_empty()
+    assert doc.css("input:checked:not(:indeterminate)::attr(id)")?[0] == "y"
+    let groups = doc.css("form:has(> :indeterminate)::attr(id)")?
+    assert groups.len() == 1 && groups[0] == "b"
+    let mixed = doc.query([.Css("input"), .Filter(":INDETERMINATE")], Projection { get: "attr", attr: "id" })?
+    assert mixed.len() == 1 && mixed[0] == "z"
+}
+
+test "CSS indeterminate preserves radio groups and progress" {
+    let doc = Document.parse_compatible("<form><input id=a type=radio name=r><input id=b type=radio name=r></form><form><input id=c type=radio name=r checked><input id=d type=radio name=r></form><progress id=e type=checkbox></progress><progress id=f value=0></progress>")?
+    let ids = doc.css(r#":\69 ndeterminate::attr(id)"#)?
+    assert ids.len() == 3 && ids[0] == "a" && ids[1] == "b" && ids[2] == "e"
+    assert doc.css("input:indeterminate + input::attr(id)")?[0] == "b"
+    assert doc.css("progress:empty:indeterminate::attr(id)")?[0] == "e"
+    assert doc.css("progress:indeterminate:empty::attr(id)")?[0] == "e"
+}
+
+test "CSS indeterminate respects literal tokens and the original byte limit" {
+    let doc = Document.parse("<p class='state:indeterminate' data-k=':indeterminate'></p><progress></progress>")?
+    assert doc.css(r#".state\:indeterminate"#)?.len() == 1
+    assert doc.css("[data-k=':indeterminate']")?.len() == 1
+    for css in ["p/* :indeterminate */", "p:indeterminate()", "::indeterminate", "p:indeterminate-x", "p:indeterminateé", r#".state\3a indeterminate"#, r#"p:indeterminate\31"#, r#":-soup-contains(":indeterminate")"#] {
+        assert css_static_pseudos(css).is_empty()
+    }
+    assert (try doc.css("p:indeterminate()")) is .Err(ExtractError.Selector)
+    let name = "a".repeat(497)
+    let css = ".$name:indeterminate"
+    let sized = Document.parse("<progress class='$name'></progress>")?
+    assert css.len() == 512 && sized.css(css)?.len() == 1
+    assert (try sized.css("$css ")) is .Err(ExtractError.Limit)
+}

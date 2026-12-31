@@ -14,6 +14,9 @@ pub struct Article {
 
 priv struct Passage {
     card: bool = false
+    listed: bool = false
+    destination: bool = false
+    preview: bool = false
     text: str
     links: u64
     tag: str
@@ -57,6 +60,7 @@ priv struct Reading {
     parsely_link: str = ""
     parsely_nonpost: bool = false
     lines: Vec<Passage> = []
+    previews: NewsPreviews = NewsPreviews {}
     best: Region = Region {}
     loose_run: Region = Region {}
     loose_paragraphs: u64 = 0
@@ -170,6 +174,8 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
 // Group inline fragments before deciding whether the enclosing block is
 // prose. Splitting on every tag would corrupt punctuation and linked words.
 priv fn finish_passage(mut state: Reading, tag: str) fails { ArticleLimit } {
+    let destination = state.previews.destination
+    state.previews.destination = false
     if state.buffer.is_empty() { return }
     let breaks = state.breaks
     state.breaks = 0
@@ -194,7 +200,8 @@ priv fn finish_passage(mut state: Reading, tag: str) fails { ArticleLimit } {
     } else {
         state.noise += 18 + std.num.min<u64>(links, 180)
     }
-    state.lines.push(Passage { text: move text, links, tag: tag.clone() })
+    let listed = state.previews.parent is .Some(_)
+    state.lines.push(Passage { text: move text, links, tag: tag.clone(), listed, destination })
 }
 
 priv fn article_marker(page: bsoup.Soup, n: bsoup.Node) -> str {
@@ -382,6 +389,14 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let cost = frame.cost
     finish_passage(mut state, tag)?
     if tag == "article" { state.story_depth -= 1 }
+    if state.previews.parent is .Some(list) {
+        if child == list { state.previews.parent = .None }
+        else if (tag == "div" || tag == "li") && page.parent(child) == .Some(list) &&
+            frame.articles == state.article_count && frame.headlines == state.headlines &&
+            signal(page, child, "itemprop", "") != "articleBody" {
+            note_preview(mark, start, mut state)
+        }
+    }
     if tag == "p" && state.article_count == 0 && state.body is .Some(body) &&
         page.parent(child) is .Some(parent) && parent == body {
         loose_paragraph(mut state, start, state.mass - before)
@@ -586,10 +601,18 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             }
             entry.gallery = photos
             entry.linked = frame.linked || tag == "a"
+            if tag == "a" && state.previews.parent is .Some(_) && discovery_url(reading_attr(page, child, "href")) {
+                state.previews.destination = true
+            }
             entry.cell = tag == "td" || tag == "th"
             entry.block = md_block(tag) || tag == "li" || tag == "address" || (photos && tag == "body")
             if entry.block {
                 finish_passage(mut state, frame.tag)?
+                if !photos && state.previews.parent is .None && news_list(tag, mark) &&
+                    signal(page, child, "itemprop", "") != "articleBody" {
+                    state.previews.parent = .Some(child)
+                    state.previews.count = 0
+                }
                 entry.start = state.lines.len()
                 entry.articles = state.article_count
                 entry.prose = state.prose_blocks
@@ -878,6 +901,7 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     }
     if span.rank == 0 && state.mass > 0 { span.end = state.lines.len() }
     exclude_cards(mut state.lines, span)
+    if state.previews.found && !state.heading.is_empty() { exclude_previews(mut state.lines, span) }
     let end = span.end
     while end > span.start {
         let last = state.lines[end-1]

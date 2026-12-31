@@ -1,0 +1,474 @@
+{
+  "before": "spider 0.32.0",
+  "after": "spider 0.35.0",
+  "scores": [
+    {
+      "word": {
+        "by_site": 0.8864490333188255,
+        "by_page": 0.8966922941794493
+      },
+      "four": {
+        "by_site": 0.8776609229534529,
+        "by_page": 0.8888235074323357
+      },
+      "statuses": {
+        "ok": 1171,
+        "empty": 0,
+        "error": 0,
+        "timeout": 0
+      }
+    },
+    {
+      "word": {
+        "by_site": 0.8884922030509296,
+        "by_page": 0.9049922448909351
+      },
+      "four": {
+        "by_site": 0.8797276689812507,
+        "by_page": 0.8971387136357372
+      },
+      "statuses": {
+        "ok": 1171,
+        "empty": 0,
+        "error": 0,
+        "timeout": 0
+      }
+    }
+  ],
+  "summary": {
+    "changed_pages": 23,
+    "changed_sites": 2,
+    "languages": {
+      "Russian": 23
+    },
+    "matched_delta": -94,
+    "extra_delta": -16071,
+    "lost_matches": 18,
+    "word": {
+      "higher": 23,
+      "lower": 0,
+      "tied": 1148
+    },
+    "four": {
+      "higher": 23,
+      "lower": 0,
+      "tied": 1148
+    }
+  },
+  "changes": {
+    "02cdefdeb71bf8a9b87b7a02708189e2bac72c161da57bcfa8ecf98f1aa1fa6d": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.21242124212421243,
+        0.6428571428571429
+      ],
+      "four": [
+        0.20452488687782805,
+        0.6312849162011173
+      ],
+      "matched_delta": -1,
+      "extra_delta": -746,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "049d1f23ba6c5901444db6cb87f300509ad3f31ce6b084e4fd7317a53e2c5c2f": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.48700906344410877,
+        0.8748615725359912
+      ],
+      "four": [
+        0.46573681018799273,
+        0.8561872909698997
+      ],
+      "matched_delta": -8,
+      "extra_delta": -744,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "0af2963d6d4d02559e9f7eceae5360d52abb749e4c0f3739323034839de704e7": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.16535433070866143,
+        0.6588235294117647
+      ],
+      "four": [
+        0.15841584158415842,
+        0.642570281124498
+      ],
+      "matched_delta": 0,
+      "extra_delta": -761,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "0f7f920a7e85f32409b7664f22cca72330cf180bfb2dfc7697b12cd95ecc4eef": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.32676518883415434,
+        0.8140495867768595
+      ],
+      "four": [
+        0.3201320132013201,
+        0.8117154811715481
+      ],
+      "matched_delta": -2,
+      "extra_delta": -732,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "1bb95d1353aed9eea93e4c05a45d929a7a92bf52c971185874307ce0800dff61": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.23508137432188064,
+        0.7463556851311953
+      ],
+      "four": [
+        0.22363636363636363,
+        0.7299703264094956
+      ],
+      "matched_delta": -2,
+      "extra_delta": -761,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "1ec6a55a2ae6f31d979a876b32d5c209f2d6026030da86fb4cf97e92e28a9010": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.45799457994579945,
+        0.8868421052631579
+      ],
+      "four": [
+        0.4530612244897959,
+        0.883289124668435
+      ],
+      "matched_delta": -1,
+      "extra_delta": -715,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "20119d7f53d9acc817a1d70dc3f746ea012ef53f7f7f8e24f90c1959776d19f5": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.3453689167974882,
+        0.842911877394636
+      ],
+      "four": [
+        0.3391167192429022,
+        0.8333333333333334
+      ],
+      "matched_delta": 0,
+      "extra_delta": -752,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "3e41a06b8167534d68c484736bfc2e97d68f035e91510a24a684e7f79e0b88df": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.4927367809413132,
+        0.8851774530271399
+      ],
+      "four": [
+        0.478134110787172,
+        0.8613445378151261
+      ],
+      "matched_delta": 0,
+      "extra_delta": -763,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "486b446cf2e3ea798dfd15387cb7a2e74ea9a64dbeb2200d737d1b3e609eff85": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.3973703433162893,
+        0.8024502297090352
+      ],
+      "four": [
+        0.3727072633895818,
+        0.7851622874806801
+      ],
+      "matched_delta": -10,
+      "extra_delta": -706,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "5a7deb0450dd5b0072840947b8eb942da8084d1d65c244136b4227d41d841cf2": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.32,
+        0.7751937984496124
+      ],
+      "four": [
+        0.3167202572347267,
+        0.7725490196078432
+      ],
+      "matched_delta": 0,
+      "extra_delta": -734,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "6411cf33420b076babf7d6d2bd555f4c7161a60e890f2217690834b1cc917e66": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.2814569536423841,
+        0.7191011235955056
+      ],
+      "four": [
+        0.2545757071547421,
+        0.6970387243735763
+      ],
+      "matched_delta": -10,
+      "extra_delta": -753,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "6899e53b555360a4575a78745178fc357b15064af10ca5f5348aaaae51eadb81": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.30505709624796085,
+        0.7398373983739838
+      ],
+      "four": [
+        0.29180327868852457,
+        0.7325102880658436
+      ],
+      "matched_delta": -5,
+      "extra_delta": -729,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "71df61e170ef929e1b7262e85981e4d3e6e411e2e5b87c08f8a37397c3af73bd": {
+      "language": "Russian",
+      "site": "548f593160466052948558a70d95815df958a8ec789b220640eea06c9404b1b3",
+      "word": [
+        0.3838120104438642,
+        0.879746835443038
+      ],
+      "four": [
+        0.35789473684210527,
+        0.8774193548387097
+      ],
+      "matched_delta": -8,
+      "extra_delta": -442,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "9bb6474f104ad83b50237aef528825674a0a6167e629efb9a35d0911d57e3b6c": {
+      "language": "Russian",
+      "site": "548f593160466052948558a70d95815df958a8ec789b220640eea06c9404b1b3",
+      "word": [
+        0.6295436968290796,
+        0.9842041312272175
+      ],
+      "four": [
+        0.6247086247086248,
+        0.9840881272949816
+      ],
+      "matched_delta": -2,
+      "extra_delta": -468,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "a209962e4e110631a8945722053b749abaea452937618c87ab9b40413e907b9b": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.17105263157894737,
+        0.5562913907284768
+      ],
+      "four": [
+        0.14366729678638943,
+        0.5135135135135135
+      ],
+      "matched_delta": -7,
+      "extra_delta": -755,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "ab28d9bd17aa148a9057719cd5a96109d4fce271161373c3e1cc4c8b4e638e82": {
+      "language": "Russian",
+      "site": "548f593160466052948558a70d95815df958a8ec789b220640eea06c9404b1b3",
+      "word": [
+        0.5352112676056338,
+        0.7457627118644068
+      ],
+      "four": [
+        0.5182186234817814,
+        0.7293447293447294
+      ],
+      "matched_delta": -2,
+      "extra_delta": -284,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "bc73ce43e9085e84160b5b334c09ed0a2e1578f2950d16fd2dd02c18554763a3": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.4714548802946593,
+        0.87115165336374
+      ],
+      "four": [
+        0.4534812076401725,
+        0.8450057405281286
+      ],
+      "matched_delta": -2,
+      "extra_delta": -750,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "c08e31f10c219d695ec58a02217527cb144f44531c10f69ac23d6b294848d2c7": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.2475685234305924,
+        0.7513513513513513
+      ],
+      "four": [
+        0.23822222222222222,
+        0.7362637362637363
+      ],
+      "matched_delta": -1,
+      "extra_delta": -760,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "c15b40bbf972f750dc67da14a8aa84a8c277ecc8d4d83403b8367972541eb6bf": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.48481238832638474,
+        0.8867102396514162
+      ],
+      "four": [
+        0.4793783622235505,
+        0.8793859649122807
+      ],
+      "matched_delta": 0,
+      "extra_delta": -761,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "c2316d5533b03ca0d591a91695150049f7a9c30c6b57602cd25fbe39a6339e3f": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.28422876949740034,
+        0.6940639269406392
+      ],
+      "four": [
+        0.24912891986062718,
+        0.6620370370370371
+      ],
+      "matched_delta": -12,
+      "extra_delta": -704,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "e70a86c266a30c726cf43dcb38547d5a72e5a8ddd2e3d9b1f706b78000c5e046": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.531284302963776,
+        0.902738432483475
+      ],
+      "four": [
+        0.5220264317180616,
+        0.9002849002849003
+      ],
+      "matched_delta": -6,
+      "extra_delta": -757,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "ea02e41ad0a4c6ada00153a9253ca92360db22769fdfc5cd91c059b792298a12": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.38372093023255816,
+        0.794912559618442
+      ],
+      "four": [
+        0.3532846715328467,
+        0.7768860353130016
+      ],
+      "matched_delta": -14,
+      "extra_delta": -733,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    },
+    "ea2afee2e56f1d007dc10a4b165b983b3fe4527170e1e2d1ac69371c097a3a22": {
+      "language": "Russian",
+      "site": "e693e605d81b26d35e3197ae31eb6a5a57cb155d1c486068446b1537d8110b27",
+      "word": [
+        0.4830097087378641,
+        0.8961625282167043
+      ],
+      "four": [
+        0.47868453105968334,
+        0.8931818181818182
+      ],
+      "matched_delta": -1,
+      "extra_delta": -761,
+      "status": [
+        "ok",
+        "ok"
+      ]
+    }
+  }
+}

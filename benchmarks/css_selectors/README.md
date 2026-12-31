@@ -30,3 +30,39 @@ The `lists` suite checks 122 selectors with `--repair-html`. Fourteen combinatio
 The published Linux x86-64 0.29.0 binary (SHA-256 `e91d510d48fd374f80f1fc98830f6d09fceb3d77d52b404dd1f3ae0bc2cff13f`) matched Chromium 156.0.8078.79 in 19 of 122 comparisons. All 103 differences returned valid results with the wrong IDs. For example, Chromium treats `external&nbsp;NoFollow` as a single token. Splitting at the nonbreaking space makes `[rel~=nofollow]` select the wrong link. The examples deliberately concentrate on these separators.
 
 The local release build of 0.31.0 matched the same Chromium version in all 122 comparisons. Both versions of Spider matched Chromium on the other 75 empty-element and 36 class comparisons. The [test](run.py) prints each binary’s checksum so you can identify your own builds.
+
+## Static form controls
+
+Run [the form check](forms.py) with one binary at a time. It uses the same offline Chromium setup and exits with an error on any difference.
+
+```sh
+python3 -B benchmarks/css_selectors/forms.py ./spider --chromium /usr/bin/chromium
+blood test --dev --engine native --frozen -k 'CSS indeterminate'
+```
+
+The 19 selectors run on two synthetic pages. They check `:indeterminate` on checkboxes, radio groups and progress bars, including nested selectors and escaped names. The controls check literal attributes, class names and `:checked`. The test compares ordered IDs from saved HTML. It leaves the live JavaScript property on checkboxes at its default value.
+
+## Escaped IDs and classes
+
+[The escape check](escapes.py) asks Chromium to generate selectors with `CSS.escape()`. It compares the ordered matches with `extract --values`, a saved query plan using `::attr(data-key)` and the interactive shell. It exits with an error on any difference.
+
+```sh
+python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium /usr/bin/chromium
+blood test --dev --engine native --frozen -k 'CSS escapes'
+```
+
+The fixture includes IDs with spaces, backslashes, punctuation, leading digits and non-ASCII characters. It pairs IDs ending in spaces with IDs ending in `�` so the check catches a selector that returns the wrong element. Class checks also cover escaped spaces that should match no token. Each interface gets the same 44 selectors.
+
+## Form controls and escaped identifiers
+
+Spider 0.35 matched Chromium 156.0.8078.79 on 38 static control queries and 132 checks of escaped identifiers. On the same examples, 0.33 matched 16 and 99. Among the 33 identifier disagreements, 30 returned a nonempty result. An escaped trailing space can be part of the identifier. Trimming it can select a different element.
+
+These are targeted regressions. They measure the selectors in [forms.py](forms.py) and the lookup paths in [escapes.py](escapes.py). The checks include radio groups and progress bars. Static HTML cannot reveal an indeterminate checkbox set through JavaScript. [See the query examples](../../docs/query.md#match-indeterminate-controls-in-saved-html).
+
+From the repository root, install the locked Playwright dependency and point both tests at the same local Chromium executable.
+
+```sh
+npm ci --prefix docs --ignore-scripts
+python3 -B benchmarks/css_selectors/forms.py ./spider --chromium /usr/bin/chromium
+python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium /usr/bin/chromium
+```

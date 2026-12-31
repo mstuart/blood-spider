@@ -1,0 +1,37 @@
+namespace spider
+
+test "CSS escapes preserve trailing spaces before projections and in plans" {
+    let html = "<b id='fare '>space</b><b id='fare�' class='fare�'>wrong</b><b id='fare  ' data-k='double'>two</b><b id='fare'>bare</b>"
+    let doc = Document.parse(html)?
+    assert doc.css(r#"#fare\ "#)?[0] == "space"
+    assert doc.css(r#"  #fare\    ::text  "#)?[0] == "space"
+    assert doc.css(r#"#fare\ \ ::attr(data-k)"#)?[0] == "double"
+    assert doc.css(r#".fare\ "#)?.is_empty()
+    assert doc.css("  #fare   ")?[0] == "bare"
+    assert query_json(html, r##"{"steps":[{"css":"#fare\\ "}]}"##)? == r#"{"count":1,"values":["space"]}"#
+    assert shell_eval(doc, html, r#"css #fare\ "#)? == r#"{"count":1,"values":["space"]}"#
+    let field = Field { name: "fare", css: r#"#fare\ ::text"#, witness: r#"#fare\ "# }
+    assert (try compile_field(field)) is .Err(ExtractError.Contract)
+}
+
+test "CSS escapes distinguish odd and even backslash runs and literal punctuation" {
+    let html = r#"<i id='a\'>one</i><i id='a\ '>one plus space</i><i id='a\\'>two</i><i id='a\\ '>two plus space</i><i id='区:分 '>fare</i><i id='x::text'>literal</i>"#
+    let doc = Document.parse(html)?
+    assert doc.css(r#"#a\\   "#)?[0] == "one"
+    assert doc.css(r#"#a\\\   "#)?[0] == "one plus space"
+    assert doc.css(r#"#a\\\\  ::text"#)?[0] == "two"
+    assert doc.css(r#"#a\\\\\  ::text"#)?[0] == "two plus space"
+    assert doc.css(r#"#区\:分\ "#)?[0] == "fare"
+    assert doc.css(r#"#x\:\:text"#)?[0] == "literal"
+    assert doc.css(r#"[id="区:分 "]::text"#)?[0] == "fare"
+    assert doc.css(r#"#区\:分\20 "#)?[0] == "fare"
+    assert (try doc.css("#a\\\n")) is .Err(ExtractError.Selector)
+}
+
+test "CSS escapes enforce the input byte limit before trimming" {
+    let name = "a".repeat(509)
+    let doc = Document.parse("<i id='$name '>yes</i>")?
+    let css = "#$name\\ "
+    assert css.len() == 512 && doc.css(css)?[0] == "yes"
+    assert (try doc.css("$css ")) is .Err(ExtractError.Limit)
+}

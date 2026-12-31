@@ -30,12 +30,17 @@ for (const route of ["report", "benchmarks"]) {
     const newsData = JSON.parse(
       await readFile("../benchmarks/daniel/development.json", "utf8")
     );
+    const previews = JSON.parse(
+      await readFile("../benchmarks/daniel/previews.json", "utf8")
+    );
     await expect(changedNews.locator("tbody td")).toHaveText(
-      [newsData.baseline, newsData.current].flatMap((group) => [
-        group.word.by_site.toFixed(4),
-        group.four.by_site.toFixed(4),
-        String(group.statuses.empty),
-      ])
+      [newsData.baseline, newsData.current, previews.current].flatMap(
+        (group) => [
+          group.word.by_site.toFixed(4),
+          group.four.by_site.toFixed(4),
+          String(group.statuses.empty),
+        ]
+      )
     );
     const listings = JSON.parse(
       await readFile("../benchmarks/webmain/listings32.json", "utf8")
@@ -84,6 +89,31 @@ for (const route of ["report", "benchmarks"]) {
       ["small", "medium"].flatMap((key) =>
         ["window64", "incremental", "peer"].map((mode) =>
           (groups[`${key}/https`].summary[mode].tree_pss_kib / 1024).toFixed(1)
+        )
+      )
+    );
+    const delays = page.locator("#rolling-delays");
+    const schedules = JSON.parse(
+      await readFile("../benchmarks/scheduling/results.json", "utf8")
+    );
+    const profiles = ["small", "medium", "uniform", "sparse"].map(
+      (key) => schedules.groups[key].summary
+    );
+    await expect(
+      delays.locator("table").first().locator("tbody td")
+    ).toHaveText(
+      profiles.flatMap((s) => [
+        s.plain_fixed.elapsed_ms.toFixed(1),
+        s.plain_rolling.elapsed_ms.toFixed(1),
+        `${s.plain_rolling_faster}/8`,
+      ])
+    );
+    await delays.locator("summary").click();
+    await expect(delays.locator("details tbody td")).toHaveText(
+      profiles.flatMap((s) =>
+        ["child_ms", "cpu_ms"].map(
+          (key) =>
+            `${s.plain_fixed[key].toFixed(1)} / ${s.plain_rolling[key].toFixed(1)}`
         )
       )
     );

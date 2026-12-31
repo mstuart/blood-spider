@@ -4,7 +4,7 @@ Use `spider learn` when a site alternates between layouts or mixes them on the s
 
 ## Try a page with two layouts
 
-Run the commands from the repository root with Spider 0.34. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+Run the commands from the repository root with Spider 0.35. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
 
 ### 1. Record and review the layouts
 
@@ -85,6 +85,8 @@ This check reads the markup. It cannot evaluate an external stylesheet. For page
 ## How Spider resolves disagreements
 
 Spider aligns rows by key and checks each field independently. A direct match against the latest snapshot can pass without recovery. Older selectors and saved identities can still block it. If two layouts point to different elements, Spider reports `conflict` even when both elements contain the same value. A selector with multiple hits or a repeated matching identity requires review.
+
+When a saved selector still matches a [cell in an ARIA grid](adaptive.md#detect-a-recycled-aria-grid-cell), Spider checks the heading recorded for that selector. If the heading changed or disappeared, Spider withholds the value even when every selector points to the same cell.
 
 For a replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, accessible references, [fieldset legends](adaptive.md#check-a-form-field-against-its-label), [ARIA groups](adaptive.md#check-a-named-aria-group) and [form and region names](adaptive.md#check-which-form-owns-a-control) must still agree where present. Spider derives missing evidence from the trusted HTML in an older memory file. It rejects a stored group name that contradicts that HTML. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
 

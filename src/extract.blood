@@ -46,9 +46,25 @@ priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Sou
 priv fn compile_css(css: str) -> bsoup.Selector fails { ExtractError } {
     if css.len() > 512 { fail .Limit }
     if css.trim().is_empty() || css.contains("\0") { fail .Selector }
-    let adjusted = css_empty_text(css)
+    let adjusted = css_static_pseudos(css)
     let source = if adjusted.is_empty() { css } else { adjusted }
     try { bsoup.Selector.compile(source)? } catch { _ => fail ExtractError.Selector }
+}
+
+// A backslash escapes the first trailing whitespace byte unless another
+// backslash escapes it. Keep the pair intact for the CSS parser, including
+// invalid escapes such as a backslash followed by a newline.
+priv fn css_trim(raw: str) -> str {
+    let start = 0u64
+    let end = raw.len()
+    while start < end && link_space(raw.byte(start)) { start += 1 }
+    while end > start && link_space(raw.byte(end - 1)) { end -= 1 }
+    if end < raw.len() {
+        let slash = end
+        while slash > start && raw.byte(slash - 1) == '\\' { slash -= 1 }
+        if (end - slash) % 2 == 1 { end += 1 }
+    }
+    raw[start..end].clone()
 }
 
 // A projection belongs to the entire selector and can only occur at its end.
@@ -60,10 +76,10 @@ priv struct CssProjection {
 
 priv fn css_projection(raw: str) -> CssProjection fails { ExtractError } {
     if raw.len() > 512 { fail .Limit }
-    let css = raw.trim()
+    let css = css_trim(raw)
     let result = CssProjection { selector: css.clone() }
     if css.ends_with("::text") {
-        result.selector = css[0..css.len()-6].trim()
+        result.selector = css_trim(css[0..css.len()-6])
         result.text = true
     } else if css.ends_with(")") && css.contains("::attr(") {
         // Walk back over the final name so quoted attribute values containing
@@ -75,7 +91,7 @@ priv fn css_projection(raw: str) -> CssProjection fails { ExtractError } {
             if name.len() > 128 { fail .Limit }
             if name.is_empty() || name_end(name, 0) != name.len() { fail .Selector }
             result.attr = std.text.ascii_lower_str(name)
-            result.selector = css[0..start-7].trim()
+            result.selector = css_trim(css[0..start-7])
         }
     }
     if result.selector.is_empty() && (result.text || !result.attr.is_empty()) { result.selector = ":scope" }
@@ -103,11 +119,11 @@ priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
             col.attr = css.attr.clone()
             col.project_attr = !css.attr.is_empty()
         }
-        if field.witness.trim() == css.selector && !field.witness.is_empty() { fail .Contract }
+        if css_trim(field.witness) == css.selector && !field.witness.is_empty() { fail .Contract }
         if css.selector != ":scope" { col.css = .Some(compile_css(css.selector)?) }
     }
     if !field.witness.is_empty() {
-        if field.witness.trim() == field.css.trim() { fail .Contract }
+        if css_trim(field.witness) == css_trim(field.css) { fail .Contract }
         col.witness = .Some(compile_css(field.witness)?)
     }
     move col

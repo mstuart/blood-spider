@@ -30,6 +30,8 @@ py=$work/python/bin/python
 "$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt -r benchmarks/markdown/requirements.txt
 "$py" -I -B benchmarks/markdown/check.py "$work/spider"
 "$py" -I -B scripts/xpath_positions.py "$work/spider"
+"$py" -I -B scripts/xpath_removed.py "$work/spider"
+"$py" -I -B benchmarks/positions/verify.py
 "$py" -I -B benchmarks/attributes/check.py "$work/spider"
 git init -q "$work/articles"
 git -C "$work/articles" fetch -q --depth 1 https://github.com/scrapinghub/article-extraction-benchmark.git 4a3bc979f76c0df73cb95fe272e2fc1b96f9f010

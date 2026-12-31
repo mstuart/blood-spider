@@ -215,6 +215,7 @@ jobs:
           py="$RUNNER_TEMP/xpath/bin/python"
           "$py" -I -B scripts/union_xpath.py ./spider
           "$py" -I -B scripts/xpath_positions.py ./spider
+          "$py" -I -B scripts/xpath_removed.py ./spider
           "$py" -I -B scripts/xpath_last.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
           "$py" -I -B benchmarks/positions/verify.py

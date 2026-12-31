@@ -1,0 +1,4495 @@
+{
+  "freeze_sha256": "6f263fb98012ab7bcc6769975d55c145dd1fe9eecf49ca91f89a0aeca96a11ad",
+  "order_sha256": "11b1f475adcd83833d9a66d31618f2cf7dc9ec0de0d85d2567e8982014cd2da5",
+  "rows_sha256": "e6bc0ede84cabc27ab3c7a84d6da8356d83fb36271b12e27801171f1889a79db",
+  "rows": {
+    "b257ed2c1e3acaf34554800868fc2c041a2745074d960f52114f1d8a91932f60": {
+      "candidate": [
+        421,
+        282,
+        276,
+        "ok",
+        "969e615ccaff01ccea14c1c5c58f7e03b9287260d71039bf89e02b45d57d0399"
+      ],
+      "previous": [
+        421,
+        282,
+        276,
+        "ok",
+        "969e615ccaff01ccea14c1c5c58f7e03b9287260d71039bf89e02b45d57d0399"
+      ],
+      "trafilatura": [
+        366,
+        282,
+        276,
+        "ok",
+        "dab0a1124a77d97ff46b9977c7e597a9dbb095bff9fa36b9ce9c2e2b7d2872e5"
+      ]
+    },
+    "663dfe1ee95be6172d47bf63bb14bb2d8d564c3dd0bde2ad72ee70be34fd1055": {
+      "candidate": [
+        440,
+        386,
+        383,
+        "ok",
+        "d763962bd686bfc99ec189d4824f267e2e13583534f442659eade6c37c127700"
+      ],
+      "previous": [
+        440,
+        386,
+        383,
+        "ok",
+        "d763962bd686bfc99ec189d4824f267e2e13583534f442659eade6c37c127700"
+      ],
+      "trafilatura": [
+        402,
+        386,
+        383,
+        "ok",
+        "16651e81bd49e2cc39b666f02cb7e8db85f58b72739e34b4159e16daf914fbab"
+      ]
+    },
+    "762400d9b572db77d062cfc529a4e285f7fdd3489b7bbdb65ae858e4e996ec85": {
+      "candidate": [
+        1432,
+        882,
+        873,
+        "ok",
+        "36d0705ea318bed105f919979a206f88880f28fdc214bd674b6080b741f565d1"
+      ],
+      "previous": [
+        1532,
+        882,
+        873,
+        "ok",
+        "668d8becbe3e1f30c139192d66a54199fd3a2ee580e67ef7f5d25d1722707cdf"
+      ],
+      "trafilatura": [
+        821,
+        814,
+        793,
+        "ok",
+        "7b095fed82dabb409e5a16b8e951509c019bdc5db0dad58999fb4da7b67afef4"
+      ]
+    },
+    "ead36c024ef6faaef8ab45edfcdabcea4fdfd40b476e79a39a81ed434025bb2a": {
+      "candidate": [
+        1893,
+        1318,
+        1297,
+        "ok",
+        "d00689d96b1daae0136a204d6d88b7e9f97edc4b5c655fd48cf624608163167d"
+      ],
+      "previous": [
+        1993,
+        1318,
+        1297,
+        "ok",
+        "a3badf3f811e17d6e2d5acf44761e26d0b2f7c77c3f5690423422fbb6d887b86"
+      ],
+      "trafilatura": [
+        1239,
+        1225,
+        1188,
+        "ok",
+        "16182ee18819cf0c2d95db23af098fcb65c028df233efdb623ce0c10fbd6fc29"
+      ]
+    },
+    "5361982d8191f2775eb6875fa049dbebf5c445a42e0d89ffe9dbd47128d6e9b2": {
+      "candidate": [
+        363,
+        296,
+        293,
+        "ok",
+        "5e76b1474c941254287ca81c8f2d167f8362d30123cae810cd899032d4a253c5"
+      ],
+      "previous": [
+        363,
+        296,
+        293,
+        "ok",
+        "5e76b1474c941254287ca81c8f2d167f8362d30123cae810cd899032d4a253c5"
+      ],
+      "trafilatura": [
+        308,
+        296,
+        293,
+        "ok",
+        "71617bee94813efbe57a997548652296ecc430025075c25f0e5afec9c60a87e9"
+      ]
+    },
+    "b60d20097ef6cb2e6bd4e88fff85267ad45c6f76bfec46c358d7874f8ca0c389": {
+      "candidate": [
+        106,
+        37,
+        34,
+        "ok",
+        "4823352bbe30df153afd6419eb35e183a95b0f579e1fe27a9b2485984ddc4d58"
+      ],
+      "previous": [
+        106,
+        37,
+        34,
+        "ok",
+        "4823352bbe30df153afd6419eb35e183a95b0f579e1fe27a9b2485984ddc4d58"
+      ],
+      "trafilatura": [
+        62,
+        37,
+        34,
+        "ok",
+        "e678176989f1660b2d4da76e98cbe24b9816a43a8d4401582f6b47a38426dbb6"
+      ]
+    },
+    "6977f4af3b17e0657e591d16be7abea4c2cd0d9a651599b663b1029c75efe109": {
+      "candidate": [
+        1160,
+        1071,
+        1068,
+        "ok",
+        "c4fa01ca4905f23ad794ccad3bb8cd28613e517f451a7d07ad9e1c6eca6c37b4"
+      ],
+      "previous": [
+        1160,
+        1071,
+        1068,
+        "ok",
+        "c4fa01ca4905f23ad794ccad3bb8cd28613e517f451a7d07ad9e1c6eca6c37b4"
+      ],
+      "trafilatura": [
+        1083,
+        1071,
+        1068,
+        "ok",
+        "5a53258b7a9a9f33fdee153938415528e6ab590233941555d708a6d3c0b3ef84"
+      ]
+    },
+    "09bd15a58e295ebe1fff28947e5c9657e5c343f6861379e7e6be5c91b62b7733": {
+      "candidate": [
+        765,
+        536,
+        533,
+        "ok",
+        "4d93b5cc3d8e31d7c55a45c05a5613dec84e70404c447bb0b9647ca8905f6ffc"
+      ],
+      "previous": [
+        765,
+        536,
+        533,
+        "ok",
+        "4d93b5cc3d8e31d7c55a45c05a5613dec84e70404c447bb0b9647ca8905f6ffc"
+      ],
+      "trafilatura": [
+        580,
+        536,
+        533,
+        "ok",
+        "c8d83eaba8f25b1659f7db4e1891411271dcc76bece46e31e2afcba53c14c056"
+      ]
+    },
+    "2628d75653eb023f7d8a21f96569a0373e08fb841f0e33036e9c9beb47745728": {
+      "candidate": [
+        550,
+        434,
+        429,
+        "ok",
+        "593b7c368aa3f2dc6ece880ae4ce5bd6411827c027a13350d919481e635ce650"
+      ],
+      "previous": [
+        550,
+        434,
+        429,
+        "ok",
+        "593b7c368aa3f2dc6ece880ae4ce5bd6411827c027a13350d919481e635ce650"
+      ],
+      "trafilatura": [
+        515,
+        434,
+        429,
+        "ok",
+        "6a5619499bcba9a3c6b8b1182b657d00f1ea17ad795fb4ae673d309a757b2ec6"
+      ]
+    },
+    "dbad45a927fa7b39f9d00740e8082c8ebd63d70fb42c1f633a1fdf86a25ecdbc": {
+      "candidate": [
+        1713,
+        1553,
+        1491,
+        "ok",
+        "2d12b1d070de6c22f849e11964529609c70ca5e957784f57a404d3f9c0110db5"
+      ],
+      "previous": [
+        1713,
+        1553,
+        1491,
+        "ok",
+        "2d12b1d070de6c22f849e11964529609c70ca5e957784f57a404d3f9c0110db5"
+      ],
+      "trafilatura": [
+        1572,
+        1553,
+        1550,
+        "ok",
+        "658b6d2c2993bc59429344c6f8c9fdf7bc8003b8b057e1a37d8d709754e194b3"
+      ]
+    },
+    "372b92a0de71532935141743f899a25bf78598bd5533b61c47702774c4e88f2f": {
+      "candidate": [
+        475,
+        238,
+        235,
+        "ok",
+        "3ae7719334fef4cef826db1664908c28bf16a95e8a349751ab7245a95160d9a9"
+      ],
+      "previous": [
+        475,
+        238,
+        235,
+        "ok",
+        "3ae7719334fef4cef826db1664908c28bf16a95e8a349751ab7245a95160d9a9"
+      ],
+      "trafilatura": [
+        283,
+        238,
+        235,
+        "ok",
+        "0dc5fc9444df2228d05d9bdad4f7255bd2fb45094dd4a37e1009b546fd824353"
+      ]
+    },
+    "7c2fa67a85181157a119f692383caaa60db7de8270f4ffeee35f8d6aeb9bbb8f": {
+      "candidate": [
+        1715,
+        1637,
+        1634,
+        "ok",
+        "ffdefb53174d95b3331ff031b7bf1941eba56a9057343806803acaf238546ea0"
+      ],
+      "previous": [
+        1715,
+        1637,
+        1634,
+        "ok",
+        "ffdefb53174d95b3331ff031b7bf1941eba56a9057343806803acaf238546ea0"
+      ],
+      "trafilatura": [
+        1637,
+        1637,
+        1634,
+        "ok",
+        "d1ebc5162e4a647d577698fc9df8a61ac62236426d07a6e2914656c1299f2658"
+      ]
+    },
+    "8b36e521c8099101431344bd57d799322acd4426d51c6a11bbe0338c906f58c7": {
+      "candidate": [
+        942,
+        919,
+        916,
+        "ok",
+        "6b0a950f04051d02edbea7466c90a3a037cb2c56f6188e7662c29fce72c7122d"
+      ],
+      "previous": [
+        942,
+        919,
+        916,
+        "ok",
+        "6b0a950f04051d02edbea7466c90a3a037cb2c56f6188e7662c29fce72c7122d"
+      ],
+      "trafilatura": [
+        919,
+        919,
+        916,
+        "ok",
+        "c3a42d4f6298f564dac9817f512320370251dd2e820c87a8d335f1a9152fc89e"
+      ]
+    },
+    "5b4b2dfe14b55d7f88b3925b04ea541b7b5c936821c067802f13d508aab7cf7d": {
+      "candidate": [
+        913,
+        322,
+        313,
+        "ok",
+        "3ab441bb8a618013358248c59531fc3473a31609272ffc105459324b60fc86ee"
+      ],
+      "previous": [
+        913,
+        322,
+        313,
+        "ok",
+        "3ab441bb8a618013358248c59531fc3473a31609272ffc105459324b60fc86ee"
+      ],
+      "trafilatura": [
+        366,
+        322,
+        319,
+        "ok",
+        "4169b2106261eb3ee8dc67921783244e80b4beb6dfbc6d7e5148896526b5bad9"
+      ]
+    },
+    "cd668a8a4b9d88d225e4ee42a9076ac94a3149595b8641d2f706dbed1dc78ca4": {
+      "candidate": [
+        1362,
+        811,
+        802,
+        "ok",
+        "6911fd4ec6f0781d4b11153c2709ebd4b1ea6f6a64e7e86917a4486196c72262"
+      ],
+      "previous": [
+        1362,
+        811,
+        802,
+        "ok",
+        "6911fd4ec6f0781d4b11153c2709ebd4b1ea6f6a64e7e86917a4486196c72262"
+      ],
+      "trafilatura": [
+        858,
+        811,
+        808,
+        "ok",
+        "43a8b7c62e59cabfa746cc5456957269b2766305b442a54b96f09144086d9554"
+      ]
+    },
+    "d8553e1c4623f83910dbe5ce546b3fd5ac7e3cd1f06cbdc68fe1320b57d5e535": {
+      "candidate": [
+        1041,
+        850,
+        832,
+        "ok",
+        "3c4163c5ac22b099284f0ef99ee98104e6cb9f62677d2a3aeb9d94300097bbd9"
+      ],
+      "previous": [
+        1041,
+        850,
+        832,
+        "ok",
+        "3c4163c5ac22b099284f0ef99ee98104e6cb9f62677d2a3aeb9d94300097bbd9"
+      ],
+      "trafilatura": [
+        913,
+        850,
+        841,
+        "ok",
+        "e45310929fbec0669fbcdbbd284ee28b4b87395ebe18711d6714998fe7d1afd4"
+      ]
+    },
+    "26e242ec2643c079a413b6dc42c2d9a4ff8448add2408353b4af8bc35068346c": {
+      "candidate": [
+        1182,
+        990,
+        972,
+        "ok",
+        "659bdbaf290b780ba6aec328c78f0f5fce5edb9dcc865d41025051d502d7fc46"
+      ],
+      "previous": [
+        1182,
+        990,
+        972,
+        "ok",
+        "659bdbaf290b780ba6aec328c78f0f5fce5edb9dcc865d41025051d502d7fc46"
+      ],
+      "trafilatura": [
+        1053,
+        991,
+        985,
+        "ok",
+        "9a2f88e86bb93d16af8b3e8c34413912bd2b9a83220b51bffba0d6d245349409"
+      ]
+    },
+    "40fae6bdacc4f8a20b543e21ad53a5ad747249cde99982b5215fce11527ce5bb": {
+      "candidate": [
+        1369,
+        1356,
+        1339,
+        "ok",
+        "91688ad2dff2584bcb7095c6233c2d1ec9cc08b8b5f9b4953a990f52d9199c2c"
+      ],
+      "previous": [
+        1369,
+        1356,
+        1339,
+        "ok",
+        "91688ad2dff2584bcb7095c6233c2d1ec9cc08b8b5f9b4953a990f52d9199c2c"
+      ],
+      "trafilatura": [
+        1271,
+        1271,
+        1268,
+        "ok",
+        "f8d2d383d22964fb1a32af1f6a547848178e59da6ed131423cd7158e76515a8d"
+      ]
+    },
+    "335ff285c029ebf834d4b6697aa0cafa79d50f8ac40c2f3658357759580e2cfd": {
+      "candidate": [
+        1503,
+        1419,
+        1404,
+        "ok",
+        "e7fce738cef510ebf5797582a96d266e48f23286902e4638b6b9fb3e9cd4c946"
+      ],
+      "previous": [
+        1503,
+        1419,
+        1404,
+        "ok",
+        "e7fce738cef510ebf5797582a96d266e48f23286902e4638b6b9fb3e9cd4c946"
+      ],
+      "trafilatura": [
+        1298,
+        1298,
+        1295,
+        "ok",
+        "65a78ddf3df6a76d91ba0d89efcb2e20aa1368d04bb97e7446cb977648be3bca"
+      ]
+    },
+    "6ee9c0a6c5d8ba0f7d841d90a7aacbdfa7800ff0563997a47a4bdc9e8f32c30b": {
+      "candidate": [
+        360,
+        266,
+        257,
+        "ok",
+        "c9c19b362d1576a6ee336b76a80df99809df1170c196e784cca4bcc9b4396707"
+      ],
+      "previous": [
+        360,
+        266,
+        257,
+        "ok",
+        "c9c19b362d1576a6ee336b76a80df99809df1170c196e784cca4bcc9b4396707"
+      ],
+      "trafilatura": [
+        282,
+        266,
+        260,
+        "ok",
+        "7194b40cb1a0dfcce6e6eae7b5b35994ea5fd71a976aadf83669f155483fce8f"
+      ]
+    },
+    "5c021798563778e0a86f87d46379a075173bdf247fa02eee9ffff00cb831ee30": {
+      "candidate": [
+        859,
+        763,
+        751,
+        "ok",
+        "2ca3d352bd40e92f3377220be5b0d270a56ada28e1a40c32ed4e2ae973f1ba0f"
+      ],
+      "previous": [
+        859,
+        763,
+        751,
+        "ok",
+        "2ca3d352bd40e92f3377220be5b0d270a56ada28e1a40c32ed4e2ae973f1ba0f"
+      ],
+      "trafilatura": [
+        802,
+        763,
+        751,
+        "ok",
+        "9be2788df99f309ee252104d2d346ddc27ef65b2bb0bc2225f7694390fb6fa33"
+      ]
+    },
+    "e877de68208f4d6760bb47c9ec77b703c8889a93225ca55ee72c974a4d7ba68c": {
+      "candidate": [
+        4689,
+        4175,
+        4157,
+        "ok",
+        "9fa82d14c1e79df63ef46b31295813ed538a3cd784b59ef89b4e4974879d38c0"
+      ],
+      "previous": [
+        4689,
+        4175,
+        4157,
+        "ok",
+        "9fa82d14c1e79df63ef46b31295813ed538a3cd784b59ef89b4e4974879d38c0"
+      ],
+      "trafilatura": [
+        4111,
+        4110,
+        4101,
+        "ok",
+        "91913676aee2ce38c3d39933c63d89cccf19db50499c3ef213cbe90382ce6b48"
+      ]
+    },
+    "57ca5cf9afe6f51b23934bb53670e804ff559cebba61a4668f2094512f06e60a": {
+      "candidate": [
+        1470,
+        1120,
+        1108,
+        "ok",
+        "17d056b3d204fa1504f41808bce3ee4c8d84d393179d73d2b9c72badab47ed3b"
+      ],
+      "previous": [
+        1470,
+        1120,
+        1108,
+        "ok",
+        "17d056b3d204fa1504f41808bce3ee4c8d84d393179d73d2b9c72badab47ed3b"
+      ],
+      "trafilatura": [
+        1169,
+        1106,
+        1100,
+        "ok",
+        "06008c4d040ff7b2660dbdcd443d35a6bf2a4c6ede509981a244635664589a94"
+      ]
+    },
+    "fc795f6d03979720aa1082ef9be847f84684bb5a1a6b8f73e434d0294618b0b9": {
+      "candidate": [
+        937,
+        722,
+        698,
+        "ok",
+        "9c9c6d2fe4c8d6f494d184233d238ab20035963889fda4c3911c46860a914cf3"
+      ],
+      "previous": [
+        937,
+        722,
+        698,
+        "ok",
+        "9c9c6d2fe4c8d6f494d184233d238ab20035963889fda4c3911c46860a914cf3"
+      ],
+      "trafilatura": [
+        867,
+        722,
+        704,
+        "ok",
+        "18bef4938a57a2cb1aecc45d5579186d028b98faa1de7cc38f136616289955eb"
+      ]
+    },
+    "1682af393d6e19b07af8566f5a5891af61bcbe097f1be2912d546f213fa440e5": {
+      "candidate": [
+        1158,
+        955,
+        937,
+        "ok",
+        "3449e3648fe52cdc2b24a4ddfdfe625c778e435a8de20a16707126ea81a633cf"
+      ],
+      "previous": [
+        1158,
+        955,
+        937,
+        "ok",
+        "3449e3648fe52cdc2b24a4ddfdfe625c778e435a8de20a16707126ea81a633cf"
+      ],
+      "trafilatura": [
+        1102,
+        955,
+        937,
+        "ok",
+        "76985a0358ac8adb229eaaa28509de7069d6ce578c33f73f5ed777d116c11242"
+      ]
+    },
+    "75517725bf72e1add88020fbc484297eff813091435a8f418f42f67b76615212": {
+      "candidate": [
+        2428,
+        2346,
+        2343,
+        "ok",
+        "b906eec9eb3fcff5417f8c450e1b94bb75cf870a850f56bc3a6d63e0fcedc1b3"
+      ],
+      "previous": [
+        2428,
+        2346,
+        2343,
+        "ok",
+        "b906eec9eb3fcff5417f8c450e1b94bb75cf870a850f56bc3a6d63e0fcedc1b3"
+      ],
+      "trafilatura": [
+        2350,
+        2346,
+        2343,
+        "ok",
+        "560330b38bee547635a0a2322d072495aecbd801f50ad6176c3a76ab468feca2"
+      ]
+    },
+    "40087e3ca4a48d22d7ff8b7c3a85523f6ed75651673afdebcaaeb7eb57a1e4e0": {
+      "candidate": [
+        1901,
+        1829,
+        1826,
+        "ok",
+        "610d4f287c3d92d3b48916ff8e8111c648d32c638b8fa44102086cc56a1a58f2"
+      ],
+      "previous": [
+        1901,
+        1829,
+        1826,
+        "ok",
+        "610d4f287c3d92d3b48916ff8e8111c648d32c638b8fa44102086cc56a1a58f2"
+      ],
+      "trafilatura": [
+        1832,
+        1829,
+        1826,
+        "ok",
+        "5d18cbab486ba62e040fef4edf44b134d412d85c7be0da6f5d8a5752e0354dd8"
+      ]
+    },
+    "9b9513df746bcb37227f1f9dd11a10beb224292e228a1ca11ac873e1d5c52bd1": {
+      "candidate": [
+        551,
+        512,
+        509,
+        "ok",
+        "16a0943fca0efffa27293e1f6540985aded28863a3b56c2d3930e09392562a54"
+      ],
+      "previous": [
+        551,
+        512,
+        509,
+        "ok",
+        "16a0943fca0efffa27293e1f6540985aded28863a3b56c2d3930e09392562a54"
+      ],
+      "trafilatura": [
+        521,
+        512,
+        509,
+        "ok",
+        "334f6d9a5081bfeb85a557566dc7420800b6ee2dc4529f681927189e66325988"
+      ]
+    },
+    "800a3412ea7b395372bf70efac6b6375caa8566cc97f24b0002c3569d6682bf5": {
+      "candidate": [
+        813,
+        767,
+        764,
+        "ok",
+        "e49befc179adca074a6e6db9f5d466669e9df26e7717460a42774673d2f1c185"
+      ],
+      "previous": [
+        813,
+        767,
+        764,
+        "ok",
+        "e49befc179adca074a6e6db9f5d466669e9df26e7717460a42774673d2f1c185"
+      ],
+      "trafilatura": [
+        776,
+        767,
+        764,
+        "ok",
+        "e62b95535c5a16440c2f222d21d461dc84913c5a9b53febc71bc365016ad74ec"
+      ]
+    },
+    "922b5e31f0729f8ab9401a4bfa783376a2bffc906aada881729d072d5c59b7b8": {
+      "candidate": [
+        2649,
+        2062,
+        2011,
+        "ok",
+        "505015a37c396261f97c30cc1a0133863e3595852310a0771d2820c80ac2010f"
+      ],
+      "previous": [
+        2649,
+        2062,
+        2011,
+        "ok",
+        "505015a37c396261f97c30cc1a0133863e3595852310a0771d2820c80ac2010f"
+      ],
+      "trafilatura": [
+        2363,
+        2059,
+        2024,
+        "ok",
+        "3e9e2e3323eee30bafaa6bef949fd3f9f3a8ca3535f4e30b80d6524c323a78f7"
+      ]
+    },
+    "316da9945f4b1cf80e328ebb01a9b5513a413266a5d6272c9de2dc7751cfb17d": {
+      "candidate": [
+        6025,
+        4905,
+        4785,
+        "ok",
+        "e9690a9a9004b939702d051007b932c381ca7a4b51b2af766eebb66540f62080"
+      ],
+      "previous": [
+        6025,
+        4905,
+        4785,
+        "ok",
+        "e9690a9a9004b939702d051007b932c381ca7a4b51b2af766eebb66540f62080"
+      ],
+      "trafilatura": [
+        5743,
+        4905,
+        4833,
+        "ok",
+        "3ee11e4cf31a750e4b20ea9c8a50dc00050f3382fbaef0fa91e03f5e54b37e87"
+      ]
+    },
+    "439c00c4801a451c594cb844810a167192ba6f6d1ce717fb5be225e1771ec41f": {
+      "candidate": [
+        665,
+        601,
+        586,
+        "ok",
+        "2205d9811fe358ac802e4139c5e4de1710ccd61d0d7cc5ea6f2b8b7c1da0cef5"
+      ],
+      "previous": [
+        665,
+        601,
+        586,
+        "ok",
+        "2205d9811fe358ac802e4139c5e4de1710ccd61d0d7cc5ea6f2b8b7c1da0cef5"
+      ],
+      "trafilatura": [
+        582,
+        577,
+        568,
+        "ok",
+        "b525dee14824dc39273f5b8ca1856ecaebc6e921933869efc8f368a2a2e87a51"
+      ]
+    },
+    "35695eea88b666359f8c128fbca7dc0f83aac85de2592a0001364be39d27fc4c": {
+      "candidate": [
+        1898,
+        1026,
+        1020,
+        "ok",
+        "7fd7e6b6bf9171fb6ac29c3855b01f6d9d7ae3266ff87579b13b2325b1cfd494"
+      ],
+      "previous": [
+        1898,
+        1026,
+        1020,
+        "ok",
+        "7fd7e6b6bf9171fb6ac29c3855b01f6d9d7ae3266ff87579b13b2325b1cfd494"
+      ],
+      "trafilatura": [
+        1060,
+        1026,
+        1023,
+        "ok",
+        "f90988cc2faa7c71010fed29343e9366512d3fd3dbf757afc4b0136d622ca713"
+      ]
+    },
+    "fcfaed92bb4c3542a2e6bdc3992421f96302c0969b532e151f37143d45b106e4": {
+      "candidate": [
+        573,
+        506,
+        503,
+        "ok",
+        "06919929d1edf56d6dfb4f0662973b40894afa76bda648d2a8a6361bf2499843"
+      ],
+      "previous": [
+        573,
+        506,
+        503,
+        "ok",
+        "06919929d1edf56d6dfb4f0662973b40894afa76bda648d2a8a6361bf2499843"
+      ],
+      "trafilatura": [
+        543,
+        506,
+        503,
+        "ok",
+        "e18d1b878931c371b44bfc1690ec4b58a35da845ebb6b9db0282e8f6960c7d73"
+      ]
+    },
+    "6773ecca51954dae6d30c449c8854b92c9906817b2c85b8e014621e546ef8451": {
+      "candidate": [
+        518,
+        441,
+        438,
+        "ok",
+        "6bfbc3fb5f25ed9ddc7233f349264c55ec57dc6c2193f4518df896d59aedbd5b"
+      ],
+      "previous": [
+        518,
+        441,
+        438,
+        "ok",
+        "6bfbc3fb5f25ed9ddc7233f349264c55ec57dc6c2193f4518df896d59aedbd5b"
+      ],
+      "trafilatura": [
+        503,
+        441,
+        438,
+        "ok",
+        "fe3f9b38e04bee798cbe2d6cbd1eb7b1e81bc22ac891c3c8a8f0763081902323"
+      ]
+    },
+    "45a031f3e1e61b56c47ac37df840c4580074096fed348e16314d4f2b79f96011": {
+      "candidate": [
+        597,
+        576,
+        573,
+        "ok",
+        "1936f66a8bc43e467ec0ce2a4342ed28b8793206c7ed827f9ae9bcbcf5603025"
+      ],
+      "previous": [
+        597,
+        576,
+        573,
+        "ok",
+        "1936f66a8bc43e467ec0ce2a4342ed28b8793206c7ed827f9ae9bcbcf5603025"
+      ],
+      "trafilatura": [
+        589,
+        576,
+        573,
+        "ok",
+        "c044bebf37a4cdb18c517de5e493e7724712b71fda617ddc423614aa1aabe49c"
+      ]
+    },
+    "79fa326898799e4294c8fd7b7a6dfd33979df70f1f7a3b39f4ad37d1924a03b8": {
+      "candidate": [
+        1235,
+        335,
+        326,
+        "ok",
+        "d9ce53a69b9aa68c9aab8d382e3f327347595341ce90ce1f5265810ed421023c"
+      ],
+      "previous": [
+        1235,
+        335,
+        326,
+        "ok",
+        "d9ce53a69b9aa68c9aab8d382e3f327347595341ce90ce1f5265810ed421023c"
+      ],
+      "trafilatura": [
+        342,
+        335,
+        326,
+        "ok",
+        "32f55d21291f9ad16698e2f2997c32f2bae47f3256b4fca37ec4e87e2b9697af"
+      ]
+    },
+    "597e25202b3fee5ca9efff442bb62328f84fdeed81dfa4256f2eaf9c19773cf1": {
+      "candidate": [
+        1274,
+        349,
+        340,
+        "ok",
+        "5fcd1f3c3bf2bde7dc8f348778d0340aa681adf7d8cc1206f95d8dbba8672b3d"
+      ],
+      "previous": [
+        1274,
+        349,
+        340,
+        "ok",
+        "5fcd1f3c3bf2bde7dc8f348778d0340aa681adf7d8cc1206f95d8dbba8672b3d"
+      ],
+      "trafilatura": [
+        355,
+        349,
+        340,
+        "ok",
+        "288af838ae3084c503c5d050cad4ddbe5c05d12a05b976aa979ad63f289106b2"
+      ]
+    },
+    "7b665223530855a621f7cf6cf6e1ca64f39cb1a9f6efee1a38aa8334cb02d502": {
+      "candidate": [
+        310,
+        289,
+        286,
+        "ok",
+        "bad62ca8d75d9c663ebcf7a1345f3f82ed3a48e45475e99482200374796d57b5"
+      ],
+      "previous": [
+        310,
+        289,
+        286,
+        "ok",
+        "bad62ca8d75d9c663ebcf7a1345f3f82ed3a48e45475e99482200374796d57b5"
+      ],
+      "trafilatura": [
+        289,
+        289,
+        286,
+        "ok",
+        "6cc1c3d27315db445bf2a5241b2d45020d68a82ab03641dc98f50b40cc47e3a6"
+      ]
+    },
+    "9884a6e3b9b4602c5a712b78fc6b71e825f883056ff43874a73f72b3d48838c4": {
+      "candidate": [
+        744,
+        210,
+        207,
+        "ok",
+        "b07cb2d1f98a3e66ae27b88d8b6efca172beba5967492f085e91bf619e679f70"
+      ],
+      "previous": [
+        744,
+        210,
+        207,
+        "ok",
+        "b07cb2d1f98a3e66ae27b88d8b6efca172beba5967492f085e91bf619e679f70"
+      ],
+      "trafilatura": [
+        210,
+        210,
+        207,
+        "ok",
+        "4c86f58e379246e7290b7841adbf8335209084a118f7d839ce3deadad2516a3e"
+      ]
+    },
+    "e69cf8b1ce3312a7038a188ac3109193f2b769b60f28ab10374cd5f83b5bf6bb": {
+      "candidate": [
+        1122,
+        777,
+        774,
+        "ok",
+        "0b30a817f05ff5507baf3d8a14bd6a2e9acb600ce82b1bb936f2b36c10618792"
+      ],
+      "previous": [
+        1122,
+        777,
+        774,
+        "ok",
+        "0b30a817f05ff5507baf3d8a14bd6a2e9acb600ce82b1bb936f2b36c10618792"
+      ],
+      "trafilatura": [
+        943,
+        777,
+        774,
+        "ok",
+        "cbd3ffda0a719d22e6f9a89acc050b165a7d14158e294471c4e6429d312f509d"
+      ]
+    },
+    "8d5efd0c02e1ef40dbe08e736e5a6a0083645bc8c7cd30d2e48e1850a14075ed": {
+      "candidate": [
+        964,
+        679,
+        676,
+        "ok",
+        "32a3a2e64c4f45bdb5fd75a22d418af5ce695b6b1f2208c365cfcee45f874921"
+      ],
+      "previous": [
+        964,
+        679,
+        676,
+        "ok",
+        "32a3a2e64c4f45bdb5fd75a22d418af5ce695b6b1f2208c365cfcee45f874921"
+      ],
+      "trafilatura": [
+        691,
+        679,
+        676,
+        "ok",
+        "844bb59b6730d13d70f3646ff4f83aa4aa216ee927293fb523f22dc005fa9553"
+      ]
+    },
+    "f6aaa5820907c371087c095bc5ef2292aeaa8cf541a6a53a0e9ded8bfb8d2dac": {
+      "candidate": [
+        388,
+        326,
+        320,
+        "ok",
+        "22311af5dd54d2848e6cdd87d704bd670d5fd2ab47ecff9bbb8f03f6364a0c4d"
+      ],
+      "previous": [
+        388,
+        326,
+        320,
+        "ok",
+        "22311af5dd54d2848e6cdd87d704bd670d5fd2ab47ecff9bbb8f03f6364a0c4d"
+      ],
+      "trafilatura": [
+        298,
+        298,
+        295,
+        "ok",
+        "25cc2d3d823e6bff7cf9d039520e5ca5c232e361de624ceaf82cce6678b1ecf1"
+      ]
+    },
+    "9a69b6044bac0796fc28d53e54eccb73aed08f61daf31735e13ae1aa50112617": {
+      "candidate": [
+        554,
+        158,
+        155,
+        "ok",
+        "b1cd40eb59cdb72d6b533b0ac6353999a51a8011cecea3eaf0ef1ff22dd7e36b"
+      ],
+      "previous": [
+        554,
+        158,
+        155,
+        "ok",
+        "b1cd40eb59cdb72d6b533b0ac6353999a51a8011cecea3eaf0ef1ff22dd7e36b"
+      ],
+      "trafilatura": [
+        172,
+        158,
+        155,
+        "ok",
+        "7d221c6db097d51d66e9fd4b7663d11dbced1f134a69fdce4017d0421ed0bdff"
+      ]
+    },
+    "e8553d2556d5b6c79fdb80145ef428d196c92b4607c4c67f2393a2fb5ab39ab3": {
+      "candidate": [
+        908,
+        790,
+        787,
+        "ok",
+        "3c63081bd59b1c0cfef9904734688a17f06dc0f855063df3bf2695527f0c3ae0"
+      ],
+      "previous": [
+        908,
+        790,
+        787,
+        "ok",
+        "3c63081bd59b1c0cfef9904734688a17f06dc0f855063df3bf2695527f0c3ae0"
+      ],
+      "trafilatura": [
+        790,
+        790,
+        787,
+        "ok",
+        "f81fbd3058fc1e5868f9800d2b79c142a3d569eabdd54c5ebaf41fbefd8dc432"
+      ]
+    },
+    "1822ef7cc30224728797812471dd4be1568981a6463744081ae9d49fb42bd338": {
+      "candidate": [
+        517,
+        379,
+        376,
+        "ok",
+        "4fdc45e8eee9c084bbbb9b7c1090e7cf8be8fd7b6ef03323d62e60cad2c5c144"
+      ],
+      "previous": [
+        517,
+        379,
+        376,
+        "ok",
+        "4fdc45e8eee9c084bbbb9b7c1090e7cf8be8fd7b6ef03323d62e60cad2c5c144"
+      ],
+      "trafilatura": [
+        379,
+        379,
+        376,
+        "ok",
+        "c0a074ce6c6b51d992943d635c6a8b36ecec8f5bf5fc15bc883c111aeb190d8f"
+      ]
+    },
+    "5129537ba0086fd8591fe220d37a7c52b27940c045b204b6d110753539ec9b16": {
+      "candidate": [
+        560,
+        511,
+        505,
+        "ok",
+        "e5f3d2b3d1f454482d8e3eede0aa95e2232131023e97ea2c512b786e9ce96265"
+      ],
+      "previous": [
+        560,
+        511,
+        505,
+        "ok",
+        "e5f3d2b3d1f454482d8e3eede0aa95e2232131023e97ea2c512b786e9ce96265"
+      ],
+      "trafilatura": [
+        523,
+        503,
+        499,
+        "ok",
+        "e9780436d5702ccd25d43d302b2b2ad7756d7bf4194baed5d893811a711f4906"
+      ]
+    },
+    "32f6f375801e75672d1e4055bec0a8237d0e08046eb868bd100605d9b4427d34": {
+      "candidate": [
+        805,
+        734,
+        728,
+        "ok",
+        "01e6f7086d7980d7f77e61896e2adfc5519e8ba2730b69524cd5800a701e3a1c"
+      ],
+      "previous": [
+        805,
+        734,
+        728,
+        "ok",
+        "01e6f7086d7980d7f77e61896e2adfc5519e8ba2730b69524cd5800a701e3a1c"
+      ],
+      "trafilatura": [
+        765,
+        731,
+        727,
+        "ok",
+        "712d28331eb70471d2c72de4e7aebcb7c31b14e567dd76b59ce2ab3cbbf44b16"
+      ]
+    },
+    "d2674a61c91a974b741bfc1423049bc399b405e129b6fec48c54e99fc5a88570": {
+      "candidate": [
+        524,
+        519,
+        516,
+        "ok",
+        "92ed250f5df39b2afe111036dc6176f7f1a916ceea1200e39e6cc282647c5f80"
+      ],
+      "previous": [
+        524,
+        519,
+        516,
+        "ok",
+        "92ed250f5df39b2afe111036dc6176f7f1a916ceea1200e39e6cc282647c5f80"
+      ],
+      "trafilatura": [
+        519,
+        519,
+        516,
+        "ok",
+        "55af7e81387f69582227ab9afd3f614b3c5260793377fd529ed1b737def08860"
+      ]
+    },
+    "37329d09e1b370b14b085dcd8efdb73cc607d2ff0bc586d4cc7217101efbc4ec": {
+      "candidate": [
+        1078,
+        1074,
+        1071,
+        "ok",
+        "205b7990194cfe1c0cbd3afedaabc42c56ebb018455e3283e1ca43c439339256"
+      ],
+      "previous": [
+        1078,
+        1074,
+        1071,
+        "ok",
+        "205b7990194cfe1c0cbd3afedaabc42c56ebb018455e3283e1ca43c439339256"
+      ],
+      "trafilatura": [
+        1074,
+        1074,
+        1071,
+        "ok",
+        "678a4bd4091212ea5743b787b0299276d5a69b801c404bdbb926b82dcdfdc7e2"
+      ]
+    },
+    "4bc3bbc18e135010a673106165c1a122f42c36c631e1bc7a658eae6e04723a5b": {
+      "candidate": [
+        689,
+        255,
+        249,
+        "ok",
+        "1ee16e81d2e6224b5a54d811d2f0294784626f3b238f605cd8604328e0c4fe9a"
+      ],
+      "previous": [
+        689,
+        255,
+        249,
+        "ok",
+        "1ee16e81d2e6224b5a54d811d2f0294784626f3b238f605cd8604328e0c4fe9a"
+      ],
+      "trafilatura": [
+        375,
+        255,
+        252,
+        "ok",
+        "6416d0e7622e4b1393de1b3d7baa51143d29f0683c8910b1f22a7a876cf246cc"
+      ]
+    },
+    "3bf04bfba42367f4cd059b0c1ad35e51530e6c2247df9fdd13a4450342e0fdb9": {
+      "candidate": [
+        860,
+        201,
+        195,
+        "ok",
+        "6f1374c0a3873d02897542514cd48fbe05c0fa5d4b27163bc399e4c698e9187b"
+      ],
+      "previous": [
+        860,
+        201,
+        195,
+        "ok",
+        "6f1374c0a3873d02897542514cd48fbe05c0fa5d4b27163bc399e4c698e9187b"
+      ],
+      "trafilatura": [
+        547,
+        201,
+        195,
+        "ok",
+        "943301464ce59c7cc89c7aa4cbd4d1fa42b634388f24b55e3857eba7a13f180f"
+      ]
+    },
+    "50ad6ddad3190a5183d27ced4a90a948e472d9170d47d8eece619472dd636947": {
+      "candidate": [
+        522,
+        507,
+        500,
+        "ok",
+        "4c878c1802626f717b2e8fb6184969bbdb33559d76b458ae96466f1732059226"
+      ],
+      "previous": [
+        522,
+        507,
+        500,
+        "ok",
+        "4c878c1802626f717b2e8fb6184969bbdb33559d76b458ae96466f1732059226"
+      ],
+      "trafilatura": [
+        502,
+        502,
+        499,
+        "ok",
+        "877298b0703c47f4cb9ad94292ae8df72ad52782734a2cf8794057ac2af4144c"
+      ]
+    },
+    "4cd75fc9c96f73ab91a3412ebad2121fda506f3503d67a701e1dff6ff55d87b8": {
+      "candidate": [
+        523,
+        512,
+        507,
+        "ok",
+        "9aa67644b6e653be8d611d7d814f43b65e6218f23d2799ef80d953ef388fc43a"
+      ],
+      "previous": [
+        523,
+        512,
+        507,
+        "ok",
+        "9aa67644b6e653be8d611d7d814f43b65e6218f23d2799ef80d953ef388fc43a"
+      ],
+      "trafilatura": [
+        510,
+        510,
+        507,
+        "ok",
+        "436aa98e50ebf153b785d0f8fd6cbd2c552e4b86d3fca0a87330c897a0f3e307"
+      ]
+    },
+    "c8ec4879e15ebde7b921ce09c2ace0cc01b5467a73464b326e5ebd01af0fbdba": {
+      "candidate": [
+        821,
+        716,
+        697,
+        "ok",
+        "c56794268288ab45e1f27fcecae7a80c9b8a6900096ffc0b8bcc20f5693062f3"
+      ],
+      "previous": [
+        821,
+        716,
+        697,
+        "ok",
+        "c56794268288ab45e1f27fcecae7a80c9b8a6900096ffc0b8bcc20f5693062f3"
+      ],
+      "trafilatura": [
+        671,
+        662,
+        642,
+        "ok",
+        "a306e749a5ee2a3bb03abc28fe123c7c50b176392b129d126309216a504480ed"
+      ]
+    },
+    "79158168388f45809fd0be73d723127e4a6e5df89bf335230d1d9138e51886ab": {
+      "candidate": [
+        2512,
+        2281,
+        2263,
+        "ok",
+        "8d7b147f38dce5e297caae77e9430201ab1f49553a1d4fa238a1da7e562cc872"
+      ],
+      "previous": [
+        2512,
+        2281,
+        2263,
+        "ok",
+        "8d7b147f38dce5e297caae77e9430201ab1f49553a1d4fa238a1da7e562cc872"
+      ],
+      "trafilatura": [
+        2185,
+        2147,
+        2046,
+        "ok",
+        "671f0d10681234b63da391cf4e0590500a364f64e929d21e5c753a7848b470eb"
+      ]
+    },
+    "14044cffde474c8bb6b4901feb9bf59b4182b0e1b1e1043f754405b9ed6d4724": {
+      "candidate": [
+        2493,
+        1014,
+        1008,
+        "ok",
+        "83692ee9b576cd7e5cb207fc6427d37860d8608f47b6af7d5a3f64e2a1646a08"
+      ],
+      "previous": [
+        2493,
+        1014,
+        1008,
+        "ok",
+        "83692ee9b576cd7e5cb207fc6427d37860d8608f47b6af7d5a3f64e2a1646a08"
+      ],
+      "trafilatura": [
+        1042,
+        1014,
+        1011,
+        "ok",
+        "899957ab84c8c6bec3626c5ba60f45eec1ebd9c4406067fa8356de498e3550ee"
+      ]
+    },
+    "2e501cbb324972fa714cd270b4b1888f892641a7f111f9dba7d185578f02b63b": {
+      "candidate": [
+        1695,
+        176,
+        170,
+        "ok",
+        "f1f3eeac7fa08659a0fad177fbafece4b0cf9ff2e02c5207a4162fb7ca82a9be"
+      ],
+      "previous": [
+        1695,
+        176,
+        170,
+        "ok",
+        "f1f3eeac7fa08659a0fad177fbafece4b0cf9ff2e02c5207a4162fb7ca82a9be"
+      ],
+      "trafilatura": [
+        738,
+        53,
+        0,
+        "ok",
+        "41693a7111818ec26f43aabfcd9059eec7d9960ba60a4a119afae6d0644613d9"
+      ]
+    },
+    "389dd46d81d356f9a8c33fce4a346cabe74db568a38bd163ca38f36b3e1e99b1": {
+      "candidate": [
+        752,
+        372,
+        363,
+        "ok",
+        "4c50102f7030a4f34abf5a6647347bbbfcc5986c921f9b775f1c4066bce383b7"
+      ],
+      "previous": [
+        752,
+        372,
+        363,
+        "ok",
+        "4c50102f7030a4f34abf5a6647347bbbfcc5986c921f9b775f1c4066bce383b7"
+      ],
+      "trafilatura": [
+        456,
+        372,
+        369,
+        "ok",
+        "de9c4f6bea8b2a42d15838b4eeb847cb8a27df0c7771ad609f6493ff548f97b8"
+      ]
+    },
+    "dd23b687a6191173c2114affcd96e17aa660a9de5a92a7867b93bd5d107feff0": {
+      "candidate": [
+        3281,
+        2421,
+        2353,
+        "ok",
+        "9ecd8c61ab8ed7916c8078a589226da5624a8b1a80dcb60d85ddb9c4333513d7"
+      ],
+      "previous": [
+        3281,
+        2421,
+        2353,
+        "ok",
+        "9ecd8c61ab8ed7916c8078a589226da5624a8b1a80dcb60d85ddb9c4333513d7"
+      ],
+      "trafilatura": [
+        2453,
+        2406,
+        2392,
+        "ok",
+        "3cd1c21f6497b3a78d6ef5319b44cb6fc230f1d7535416693053d9f8fb87f5fd"
+      ]
+    },
+    "f4fe32cffb80146c37a66602e9a4da352dc623d5409c030ffb4cf2367a77ef50": {
+      "candidate": [
+        900,
+        708,
+        702,
+        "ok",
+        "ec40ea956a63779f89314299f89ca3c507d3fec17a87dc74d1afb96cf4111280"
+      ],
+      "previous": [
+        900,
+        708,
+        702,
+        "ok",
+        "ec40ea956a63779f89314299f89ca3c507d3fec17a87dc74d1afb96cf4111280"
+      ],
+      "trafilatura": [
+        718,
+        708,
+        705,
+        "ok",
+        "ea7fa90a1046b2dd7b18038f280d88b0483ae6aafd2026bd0bde0b14abb650ea"
+      ]
+    },
+    "4e6e5737c702956821802521a7c3e28c373686e173fd31c1a47b78f859ca7aa7": {
+      "candidate": [
+        1262,
+        1050,
+        1044,
+        "ok",
+        "b4b41371a57b31551e6951faf3ddfad5b3fd59ce7cf9543db44d1da24abf9401"
+      ],
+      "previous": [
+        1262,
+        1050,
+        1044,
+        "ok",
+        "b4b41371a57b31551e6951faf3ddfad5b3fd59ce7cf9543db44d1da24abf9401"
+      ],
+      "trafilatura": [
+        1067,
+        1050,
+        1047,
+        "ok",
+        "39b5ed1afa0373aa77d6fb59c6cadf8b8f9b25226f0e9fcc67ba408b07df56d7"
+      ]
+    },
+    "e455e19daba1e7845c45f763814d7da8138a112a242ea5a9814ac3ac631fc682": {
+      "candidate": [
+        836,
+        810,
+        807,
+        "ok",
+        "91f8a147e39bd2dee96042baf748086d28511b0472af85f702b356bf40ae430c"
+      ],
+      "previous": [
+        836,
+        810,
+        807,
+        "ok",
+        "91f8a147e39bd2dee96042baf748086d28511b0472af85f702b356bf40ae430c"
+      ],
+      "trafilatura": [
+        830,
+        810,
+        807,
+        "ok",
+        "5c1a48bf1080895dd6fa91774e1b39994aa651f965774bbdd82df3ee5bfb70fa"
+      ]
+    },
+    "35d3066e8705f3e166b9bbcf789d41cdd7ef1932eae1aeb8bde280a0ec70f808": {
+      "candidate": [
+        1005,
+        965,
+        959,
+        "ok",
+        "cac2eb7464bda6d4e6b5a04c87aa146491b73b6041d13839a848642a24195db2"
+      ],
+      "previous": [
+        1005,
+        965,
+        959,
+        "ok",
+        "cac2eb7464bda6d4e6b5a04c87aa146491b73b6041d13839a848642a24195db2"
+      ],
+      "trafilatura": [
+        992,
+        965,
+        959,
+        "ok",
+        "3f616ea8add7f49151e0cb1c139fd3e19bf251fb5e059fd738a3ea7227d6629b"
+      ]
+    },
+    "33f3aa2a16fdbcf0893093a83f06bea59d06c58f77301bcbdc867a3cf05b5132": {
+      "candidate": [
+        811,
+        464,
+        456,
+        "ok",
+        "0ada487ca28596360e4081fe7aad4acfa9f53b49c2bb9dc9646a06a70185f984"
+      ],
+      "previous": [
+        811,
+        464,
+        456,
+        "ok",
+        "0ada487ca28596360e4081fe7aad4acfa9f53b49c2bb9dc9646a06a70185f984"
+      ],
+      "trafilatura": [
+        446,
+        438,
+        432,
+        "ok",
+        "b0ae63290962ff0c3d502f888a217f52e1d75001f76b250ae98358d0ee853ce8"
+      ]
+    },
+    "a49a1885fc65f638263b889860cf38db78fc13bc44212bbb45ad35f589fcccde": {
+      "candidate": [
+        794,
+        450,
+        441,
+        "ok",
+        "fbe04cc9f463c4ec6b61a23cf0d7b4877be4fff95c72181d8d3c91d958430f79"
+      ],
+      "previous": [
+        794,
+        450,
+        441,
+        "ok",
+        "fbe04cc9f463c4ec6b61a23cf0d7b4877be4fff95c72181d8d3c91d958430f79"
+      ],
+      "trafilatura": [
+        442,
+        435,
+        428,
+        "ok",
+        "5bb751bffdb2ff79b04578b9fc9c389802308f37d0911822bec5c78d47721697"
+      ]
+    },
+    "921e7527a61776e785e0223cb20fc7b19c9fd552054184b51391a01e7306af79": {
+      "candidate": [
+        8213,
+        6386,
+        6164,
+        "ok",
+        "8224b62515a84d2470d8326ffb6d75a19cebe789cc672420d4d0e9b224d1a7c0"
+      ],
+      "previous": [
+        8213,
+        6386,
+        6164,
+        "ok",
+        "8224b62515a84d2470d8326ffb6d75a19cebe789cc672420d4d0e9b224d1a7c0"
+      ],
+      "trafilatura": [
+        6651,
+        6379,
+        6372,
+        "ok",
+        "cdc25d2baf8f401a3ccb1b1d399ca43d4443c43ef15a775a07133685a57ae08a"
+      ]
+    },
+    "a46fd63e90660ad7254a0dfd9868c7078e99555bb6203e5bd39adc6736665311": {
+      "candidate": [
+        1375,
+        528,
+        519,
+        "ok",
+        "9e4732732757e72f3ab5c3bdb6c63c65e3ca3b287d56b175be22448b59481b4d"
+      ],
+      "previous": [
+        1375,
+        528,
+        519,
+        "ok",
+        "9e4732732757e72f3ab5c3bdb6c63c65e3ca3b287d56b175be22448b59481b4d"
+      ],
+      "trafilatura": [
+        799,
+        528,
+        525,
+        "ok",
+        "d257e69c63ab87d3c773a667c0ba9e21b78d16043434c56bb27984d10dbe748b"
+      ]
+    },
+    "054a81853a7699f8f51faadeb50ec9837895899ff5f229188e32a3c3d27a563d": {
+      "candidate": [
+        846,
+        740,
+        737,
+        "ok",
+        "168896ecbcc90a13f87ae97a571ebc9c3255400d1dc6fb8c9010eb3e20c96683"
+      ],
+      "previous": [
+        846,
+        740,
+        737,
+        "ok",
+        "168896ecbcc90a13f87ae97a571ebc9c3255400d1dc6fb8c9010eb3e20c96683"
+      ],
+      "trafilatura": [
+        823,
+        740,
+        737,
+        "ok",
+        "2e937e021ca5790ad76a201335e76e35a56781d130063d4b8695948cf07ca010"
+      ]
+    },
+    "b190e2c09240dd385c523759da638e191d23dd7fd7e7f22e6abf191b98ff4e18": {
+      "candidate": [
+        1873,
+        1797,
+        1767,
+        "ok",
+        "8a08c32d4c5a7975f122d7bb43d35186a81ff0af66b2abc87d1533c6a8c78f30"
+      ],
+      "previous": [
+        1873,
+        1797,
+        1767,
+        "ok",
+        "8a08c32d4c5a7975f122d7bb43d35186a81ff0af66b2abc87d1533c6a8c78f30"
+      ],
+      "trafilatura": [
+        1785,
+        1785,
+        1782,
+        "ok",
+        "53ee45827b29a02ad9b4633efc448c2a33ebbf84cdcc933cbed7f6949aacd3eb"
+      ]
+    },
+    "3f6b5d19899b089d157f3af59cacb4778bd269b8798ac0b0ff61515c6a39b5d9": {
+      "candidate": [
+        445,
+        340,
+        328,
+        "ok",
+        "e057acd431a2e9eb17c8f0bdb1f3939e0c61e8d1e3f7cd95c13fca33baa1dace"
+      ],
+      "previous": [
+        445,
+        340,
+        328,
+        "ok",
+        "e057acd431a2e9eb17c8f0bdb1f3939e0c61e8d1e3f7cd95c13fca33baa1dace"
+      ],
+      "trafilatura": [
+        380,
+        340,
+        328,
+        "ok",
+        "39c45bb06da69c9bd5fc543f56449eeb996d482026c61ea363bcbafa53e2fae5"
+      ]
+    },
+    "ea0b09618f3b7cd256befeef91d48e38e20e123ac868cdb1da7bced1c78dc2fd": {
+      "candidate": [
+        800,
+        530,
+        507,
+        "ok",
+        "77bf614975a09e49f7148a9f26a450750c161bbaac4be04d012f4253fd48cacb"
+      ],
+      "previous": [
+        800,
+        530,
+        507,
+        "ok",
+        "77bf614975a09e49f7148a9f26a450750c161bbaac4be04d012f4253fd48cacb"
+      ],
+      "trafilatura": [
+        532,
+        530,
+        521,
+        "ok",
+        "ce72a870c5e9d6d244380fb6a27f7cdfcb844a35537e8c2ee1da341a7cc6ec58"
+      ]
+    },
+    "0a1b3f37ec504a8bad5260a5773ae54ff60a19771acdfcb9c432e362378f4f6a": {
+      "candidate": [
+        930,
+        456,
+        447,
+        "ok",
+        "cbc404f984494722dae4435f13e13d358eef52e9aed11b3978a77d1690222276"
+      ],
+      "previous": [
+        930,
+        456,
+        447,
+        "ok",
+        "cbc404f984494722dae4435f13e13d358eef52e9aed11b3978a77d1690222276"
+      ],
+      "trafilatura": [
+        459,
+        439,
+        432,
+        "ok",
+        "30bd836e610fb7243c532539742b3ba97be6719101e23ec3ba7c9dba78536b61"
+      ]
+    },
+    "717e964f668d9af9786d2864ef0defb76f73ca1764b47e7ff54936edf700b655": {
+      "candidate": [
+        1156,
+        713,
+        704,
+        "ok",
+        "3a34dcb38c91e3bab57684fff5c6d7042df30b8badc2a342f8389da5e73cc8d2"
+      ],
+      "previous": [
+        1156,
+        713,
+        704,
+        "ok",
+        "3a34dcb38c91e3bab57684fff5c6d7042df30b8badc2a342f8389da5e73cc8d2"
+      ],
+      "trafilatura": [
+        722,
+        706,
+        700,
+        "ok",
+        "6bb4cbfaf93a44e562834a06f048944b420a35a70bec4777cd48b7c31966dd08"
+      ]
+    },
+    "2d7a8d8745f9ac8ff2a15204b710863d7861f9c4d19ee146a95f7126684e20cc": {
+      "candidate": [
+        2388,
+        1847,
+        1821,
+        "ok",
+        "b2f9c608cfc3b751d344bbdecf092bcb6d26600cd77887b5befad6835ee96c14"
+      ],
+      "previous": [
+        2388,
+        1847,
+        1821,
+        "ok",
+        "b2f9c608cfc3b751d344bbdecf092bcb6d26600cd77887b5befad6835ee96c14"
+      ],
+      "trafilatura": [
+        1954,
+        1847,
+        1838,
+        "ok",
+        "2fe47d3b53cd3cc9c51814223b28445ec0b048ae1a6f4cd499c2e3dd700af444"
+      ]
+    },
+    "f98fee1ae334bc7be342deb08696811f063447c905f47ce495929e7394c6eb5d": {
+      "candidate": [
+        2411,
+        1713,
+        1671,
+        "ok",
+        "a69e12cbef5398230dc890dce2a989b07c56365526e5fe7f828c47f579668f3f"
+      ],
+      "previous": [
+        2411,
+        1713,
+        1671,
+        "ok",
+        "a69e12cbef5398230dc890dce2a989b07c56365526e5fe7f828c47f579668f3f"
+      ],
+      "trafilatura": [
+        1895,
+        1706,
+        1661,
+        "ok",
+        "1ebc400a335fd7914dac23a8e5053450a2f193e976591391da98ca155d9f3b22"
+      ]
+    },
+    "81eaa6574e55c42d514f10b73ee7347bc6b1cbbbd74df83e2e0b1d3185b116dc": {
+      "candidate": [
+        1061,
+        963,
+        948,
+        "ok",
+        "de18b511de15a30d1f10716ec50394748aa80dc01e90d2d1a4542b0643ee0ae2"
+      ],
+      "previous": [
+        1061,
+        963,
+        948,
+        "ok",
+        "de18b511de15a30d1f10716ec50394748aa80dc01e90d2d1a4542b0643ee0ae2"
+      ],
+      "trafilatura": [
+        928,
+        928,
+        922,
+        "ok",
+        "17b138c6ad760265116625f856b2311c23e765b6bee45599b17992963e6bdca3"
+      ]
+    },
+    "0b2dc4db674c93f796b9130859fd7f7fd4955075cbc7ef543d7a0aa68c397acc": {
+      "candidate": [
+        776,
+        563,
+        500,
+        "ok",
+        "4093fcf5d94659d2e3a50679a76fb1b7fb70eaa8f73f67421e0a8687321c0c2b"
+      ],
+      "previous": [
+        776,
+        563,
+        500,
+        "ok",
+        "4093fcf5d94659d2e3a50679a76fb1b7fb70eaa8f73f67421e0a8687321c0c2b"
+      ],
+      "trafilatura": [
+        659,
+        539,
+        484,
+        "ok",
+        "d92b1c2bbaee90c56671de6e2de6d3bc8ca0d59207604bc91f4581eb7851cd6f"
+      ]
+    },
+    "a9306e60a929b426ab7092515431b403ce2d5c52f7f33c1dc126996a009dbce9": {
+      "candidate": [
+        914,
+        719,
+        710,
+        "ok",
+        "4bf5528180e6de805cb7ed7e2499f0c7000af831a6245d85cb3cd22beff0104d"
+      ],
+      "previous": [
+        1027,
+        719,
+        710,
+        "ok",
+        "7c6476cf5317cb0709f4c79a58178cfccb11e963ea63a0b7ee43596c0335935b"
+      ],
+      "trafilatura": [
+        735,
+        719,
+        716,
+        "ok",
+        "6cd0e1cd60647771404dac089035beb7873c767994f24b57b2c85be9de3f36ed"
+      ]
+    },
+    "753ea0a0dd4414d3033d4fb827842015d46c128346c8b9fbb686ffac6a56cd44": {
+      "candidate": [
+        232,
+        182,
+        179,
+        "ok",
+        "2d590c4028dcdb0b49b6a5fb30c0ca5e8dd50a40adf9c77efd63e91e27d90c95"
+      ],
+      "previous": [
+        345,
+        182,
+        179,
+        "ok",
+        "41e33dcbd7cea248e51b908472584bf5e06c7afc12037b9cfcb77b3916bc5be9"
+      ],
+      "trafilatura": [
+        186,
+        182,
+        179,
+        "ok",
+        "4eb43e72fd7e40bb930829c02e05c8eb8aef6963b76bfb1358f9315367a2e878"
+      ]
+    },
+    "b593c0b9d0e0c1c812ced7cf86af8562d8d54de96478dee5918ae393bcd174e4": {
+      "candidate": [
+        928,
+        435,
+        426,
+        "ok",
+        "418a706cd535134e499e837d247e0d70f51149077d743b05108d36387bb72175"
+      ],
+      "previous": [
+        928,
+        435,
+        426,
+        "ok",
+        "418a706cd535134e499e837d247e0d70f51149077d743b05108d36387bb72175"
+      ],
+      "trafilatura": [
+        493,
+        429,
+        422,
+        "ok",
+        "8a1a27dcdabf4c69d7cc14e2c0c75f66fc07000b8faf8c7a76cbc37401722e89"
+      ]
+    },
+    "091d4c85c7159965aed23dd7d370fa2627e1c3951a15ab90bc6ae3afccf73bd6": {
+      "candidate": [
+        1785,
+        562,
+        556,
+        "ok",
+        "6dff28f90ef64c64cb365d9018307a98f86c8da5b8952d18cb3825b9ee491ffc"
+      ],
+      "previous": [
+        1785,
+        562,
+        556,
+        "ok",
+        "6dff28f90ef64c64cb365d9018307a98f86c8da5b8952d18cb3825b9ee491ffc"
+      ],
+      "trafilatura": [
+        1369,
+        557,
+        550,
+        "ok",
+        "4e1882510460ebdf406f0fdbcf2879c8b28878e211f47fb57a2d6a71d4b86937"
+      ]
+    },
+    "8bb37fa5e465b6c16768b423333a116997c4d387db7aca26741de5e9a4f8fa3e": {
+      "candidate": [
+        779,
+        747,
+        744,
+        "ok",
+        "ac04fc73cf86e54a0748ddbe4a4b3a6073955b48b818407630443e584cc4be1e"
+      ],
+      "previous": [
+        779,
+        747,
+        744,
+        "ok",
+        "ac04fc73cf86e54a0748ddbe4a4b3a6073955b48b818407630443e584cc4be1e"
+      ],
+      "trafilatura": [
+        747,
+        747,
+        744,
+        "ok",
+        "c5510513eac65a174d30aefe97995a5c7f5cd4f7ffda179acda9dbf89b9515f1"
+      ]
+    },
+    "0f10f56bad5e99c7f960b4d646606022bffebeb97dba41c4310c9aff4376e145": {
+      "candidate": [
+        648,
+        612,
+        609,
+        "ok",
+        "80e296c4e70482e9eac18def939c374b48be3453c6cad4ad7e83e0910df34077"
+      ],
+      "previous": [
+        648,
+        612,
+        609,
+        "ok",
+        "80e296c4e70482e9eac18def939c374b48be3453c6cad4ad7e83e0910df34077"
+      ],
+      "trafilatura": [
+        612,
+        612,
+        609,
+        "ok",
+        "f79ab3cd743330076ed9f4c9b45e79ab3b506706b9fb9b6b15ce754c304bb792"
+      ]
+    },
+    "07da34e45197c596611e7373afced30db8b01646549fa1ffa7e7825fcbc30877": {
+      "candidate": [
+        2049,
+        1112,
+        1046,
+        "ok",
+        "98bb26a31f6d2df7ff8a9440f5cd4409754b5c0f7e83df3710fca43ad31038d8"
+      ],
+      "previous": [
+        2049,
+        1112,
+        1046,
+        "ok",
+        "98bb26a31f6d2df7ff8a9440f5cd4409754b5c0f7e83df3710fca43ad31038d8"
+      ],
+      "trafilatura": [
+        1271,
+        1105,
+        1087,
+        "ok",
+        "c7833853caa8fddb9ebd4c582546d57ddf20866bdc88920f440db8fef0421d7b"
+      ]
+    },
+    "20b6dc9a2aa8206e0199113a0e55d48bb2aa0ce67575908c3f753779ccf02ce6": {
+      "candidate": [
+        907,
+        709,
+        691,
+        "ok",
+        "1273f68db8277e5f35fc42c01dc1d6779bc04348f249efafee838291a8ff0c25"
+      ],
+      "previous": [
+        907,
+        709,
+        691,
+        "ok",
+        "1273f68db8277e5f35fc42c01dc1d6779bc04348f249efafee838291a8ff0c25"
+      ],
+      "trafilatura": [
+        685,
+        685,
+        682,
+        "ok",
+        "60b452b3b07a4d887352fa36988fc34fc6f04b3c317065a2508863e5d40025ef"
+      ]
+    },
+    "d3e5da26f23a618240e7f8057e2b8a91dcb70aa45c82723cd9013ab5fe19f704": {
+      "candidate": [
+        461,
+        217,
+        208,
+        "ok",
+        "633b600d25baf33e7ad8c5a046ea8f03f6f80f7846943dc2883986263de7e7bf"
+      ],
+      "previous": [
+        461,
+        217,
+        208,
+        "ok",
+        "633b600d25baf33e7ad8c5a046ea8f03f6f80f7846943dc2883986263de7e7bf"
+      ],
+      "trafilatura": [
+        331,
+        217,
+        211,
+        "ok",
+        "3882f2bbe31cc9ca06aab46a4f536d8fe6e7990a0d93b69c1b6421980e91d685"
+      ]
+    },
+    "424b7e90efdf4a561c1d49fe7ba78bcfe10c4406c0cab92835d627bff7cd4f5b": {
+      "candidate": [
+        410,
+        274,
+        268,
+        "ok",
+        "46c2628d48bb371bd33c4999b48a2dc0912a59a173d4a3e8b3d9800a67b64a57"
+      ],
+      "previous": [
+        410,
+        274,
+        268,
+        "ok",
+        "46c2628d48bb371bd33c4999b48a2dc0912a59a173d4a3e8b3d9800a67b64a57"
+      ],
+      "trafilatura": [
+        274,
+        274,
+        268,
+        "ok",
+        "93085024ff30eeaf3dd6bf30ebfaaaac0222f3654bfdf78c195ec3bbd76a388b"
+      ]
+    },
+    "9b11e1cbaafc02c2e5e392835a948eb1b80c83a267683179ee5d0d1a53b241a0": {
+      "candidate": [
+        632,
+        456,
+        453,
+        "ok",
+        "8652443a2b19223ed82cde3b550cd50336154dba9d49d15123bb0d333177a0ca"
+      ],
+      "previous": [
+        632,
+        456,
+        453,
+        "ok",
+        "8652443a2b19223ed82cde3b550cd50336154dba9d49d15123bb0d333177a0ca"
+      ],
+      "trafilatura": [
+        458,
+        456,
+        453,
+        "ok",
+        "4e5a7dea7bd32748766fe1958d39d438a72e8e5311e79c0bea5a3f83ce81ef88"
+      ]
+    },
+    "99b28e705f7c8bc8ef1ca1e889a0ecc797a3bc2375e7389086198d410bbf5a08": {
+      "candidate": [
+        789,
+        519,
+        507,
+        "ok",
+        "efa0b356b6bcff8de7bdaf4ffa77cb7e8199c2878f49c0da9c7eb5893e6fdf42"
+      ],
+      "previous": [
+        789,
+        519,
+        507,
+        "ok",
+        "efa0b356b6bcff8de7bdaf4ffa77cb7e8199c2878f49c0da9c7eb5893e6fdf42"
+      ],
+      "trafilatura": [
+        535,
+        519,
+        516,
+        "ok",
+        "ac38d8770961ff8f4ed240e6d6d48ac1f3a437c752500c9356d58a07b6356f11"
+      ]
+    },
+    "13925ace6fab813afd26ab99f084cab13cb4f3f7499da7fcde7f8310691edf86": {
+      "candidate": [
+        813,
+        505,
+        496,
+        "ok",
+        "ee4978b8e6a197eddb8c5b9a7405283cd0b366d879467a8b6adcd4ad8bda8fe3"
+      ],
+      "previous": [
+        813,
+        505,
+        496,
+        "ok",
+        "ee4978b8e6a197eddb8c5b9a7405283cd0b366d879467a8b6adcd4ad8bda8fe3"
+      ],
+      "trafilatura": [
+        518,
+        486,
+        472,
+        "ok",
+        "972c4ca418a35d0e654aa8f392fee6b0986b05a90abd0589bf93413c20695595"
+      ]
+    },
+    "89704788b811a416bfe9e8136322efc5ac20648c026602d4af3f5c70099f3799": {
+      "candidate": [
+        823,
+        526,
+        517,
+        "ok",
+        "819c9f41a63e9310fee80173b38e02d46aeb002d8868f0db8eeb24dac6befc8e"
+      ],
+      "previous": [
+        823,
+        526,
+        517,
+        "ok",
+        "819c9f41a63e9310fee80173b38e02d46aeb002d8868f0db8eeb24dac6befc8e"
+      ],
+      "trafilatura": [
+        521,
+        501,
+        490,
+        "ok",
+        "da64be35034a2579d8ace401464a6d81a48b1f199dc5b621eb3e3f684d0fb868"
+      ]
+    },
+    "8f011331e061fa8bf5f162b55563c0444d0f529c228647d80b65ecda54e09794": {
+      "candidate": [
+        682,
+        562,
+        552,
+        "ok",
+        "119664d3d15508b89a2d6c143d0c79acd29565f31abc6c1dfecf9789045ae9a1"
+      ],
+      "previous": [
+        682,
+        562,
+        552,
+        "ok",
+        "119664d3d15508b89a2d6c143d0c79acd29565f31abc6c1dfecf9789045ae9a1"
+      ],
+      "trafilatura": [
+        557,
+        557,
+        554,
+        "ok",
+        "98e1091615a6efc954ca6a6cdaa3ae07383b44a116934a3a60df75a3b72d80d0"
+      ]
+    },
+    "2ba5079e0f2ae6d0911e5829ea584d5dc2aadc4c03f94a16d2e50be566202b15": {
+      "candidate": [
+        1983,
+        1696,
+        1645,
+        "ok",
+        "c9cad91d4c2a848eb00213d3d1067211e35a6f96862b13b56354feb31f3672de"
+      ],
+      "previous": [
+        1983,
+        1696,
+        1645,
+        "ok",
+        "c9cad91d4c2a848eb00213d3d1067211e35a6f96862b13b56354feb31f3672de"
+      ],
+      "trafilatura": [
+        1692,
+        1682,
+        1674,
+        "ok",
+        "dd469e58604dbb4c80ca354b77f45c70cc4a03abe2ab36ea7e8ae7ff42ca5d01"
+      ]
+    },
+    "74848dff5f088071492e4bc31dd644f4c5ef692d7db2a401eddf9f7030510ac8": {
+      "candidate": [
+        9684,
+        9225,
+        9163,
+        "ok",
+        "30d6a98a25dd44548f8d4f972f6937faf36b917a191ba40fdb1ea18a34ca89de"
+      ],
+      "previous": [
+        9684,
+        9225,
+        9163,
+        "ok",
+        "30d6a98a25dd44548f8d4f972f6937faf36b917a191ba40fdb1ea18a34ca89de"
+      ],
+      "trafilatura": [
+        9382,
+        9225,
+        9208,
+        "ok",
+        "ba1f44bfead40e2d5ae3db98d28f6df61edf7f00c577fa525ff452d543bd49bf"
+      ]
+    },
+    "323e4faa4871e40aa3fe2aeb9e0945e1aad15874a5a67ea07ad6604c031b4066": {
+      "candidate": [
+        1062,
+        806,
+        797,
+        "ok",
+        "5942fadb3a6ade2bda10291bc6dcb15115e715bd90a25aa122bdeef47a4828a2"
+      ],
+      "previous": [
+        1062,
+        806,
+        797,
+        "ok",
+        "5942fadb3a6ade2bda10291bc6dcb15115e715bd90a25aa122bdeef47a4828a2"
+      ],
+      "trafilatura": [
+        809,
+        792,
+        787,
+        "ok",
+        "1ebc73befdb6f3ffdb33890cd4f5b8d3dbc234aaa9a81986f59ccb18327764eb"
+      ]
+    },
+    "d1f320bc8798854a458011e99563dbf4a22e22145dcf2b78d2988982a818e4ea": {
+      "candidate": [
+        515,
+        327,
+        315,
+        "ok",
+        "88f6f4fadf03661a8e562e16b02f740024bd2e304ea6b69b3bbe7492b1441df6"
+      ],
+      "previous": [
+        515,
+        327,
+        315,
+        "ok",
+        "88f6f4fadf03661a8e562e16b02f740024bd2e304ea6b69b3bbe7492b1441df6"
+      ],
+      "trafilatura": [
+        337,
+        305,
+        293,
+        "ok",
+        "8435ed6d3969a09c53eec604752de64d8ab94a12dce72cdda1cdc311df5528aa"
+      ]
+    },
+    "e65c2c8a6946058bcdc883732fd3b6b7030840f54ea6c1e0d22e804fa14ed4c6": {
+      "candidate": [
+        1236,
+        1087,
+        1075,
+        "ok",
+        "f3c419498e2f14a2a79aa71c88d82e76c7a7d246346b1c9dfc3cdfd6a91433b1"
+      ],
+      "previous": [
+        1236,
+        1087,
+        1075,
+        "ok",
+        "f3c419498e2f14a2a79aa71c88d82e76c7a7d246346b1c9dfc3cdfd6a91433b1"
+      ],
+      "trafilatura": [
+        1106,
+        1060,
+        1050,
+        "ok",
+        "18373396b7292dd001fcb01c6b452224dc53cfd20aa46349207aa0028f76cbde"
+      ]
+    },
+    "a9beacffcaaf55b50c445791e7d5c8f5b9ea665dd7c6b1fe50c99fe2c9cd9a1e": {
+      "candidate": [
+        2114,
+        225,
+        216,
+        "ok",
+        "8e06253083b85efe7f7d137442bd29ddcac8701c2abab0c65defc24a318855f1"
+      ],
+      "previous": [
+        2114,
+        225,
+        216,
+        "ok",
+        "8e06253083b85efe7f7d137442bd29ddcac8701c2abab0c65defc24a318855f1"
+      ],
+      "trafilatura": [
+        1756,
+        208,
+        182,
+        "ok",
+        "e5ed47d7c8e2d48bfecb3cfce5a248f24ce41a4209564f6884f608fab3845849"
+      ]
+    },
+    "390455962e45203c01fc373eef195f6850a36be4fc0deb7c2761decb3533c602": {
+      "candidate": [
+        2443,
+        483,
+        477,
+        "ok",
+        "dccee31cfc6836f2c0d924559ad7b387e9988215a650a67cf9463fef6fa9ac0c"
+      ],
+      "previous": [
+        2443,
+        483,
+        477,
+        "ok",
+        "dccee31cfc6836f2c0d924559ad7b387e9988215a650a67cf9463fef6fa9ac0c"
+      ],
+      "trafilatura": [
+        2007,
+        473,
+        449,
+        "ok",
+        "744afa303ff23c7c4cd4441bac679a0bbb7c5cc3bed7349ff96c6cd60b8b64d7"
+      ]
+    },
+    "8b0c9c879bd3b086d674b845600e2a37702aa1999ba40a352be0abb1a52af802": {
+      "candidate": [
+        923,
+        846,
+        812,
+        "ok",
+        "58a79698d72055e17ca60297edc327acac298b2c80631fb3d4be02309476a236"
+      ],
+      "previous": [
+        923,
+        846,
+        812,
+        "ok",
+        "58a79698d72055e17ca60297edc327acac298b2c80631fb3d4be02309476a236"
+      ],
+      "trafilatura": [
+        860,
+        846,
+        840,
+        "ok",
+        "1403340122d77526ba4763977cceedba3b685d1798a4554b3cd29e747af9cd14"
+      ]
+    },
+    "c627ccb5318b518b9d42c0ded8028f1155f807916530aefbf66d0041c4270797": {
+      "candidate": [
+        754,
+        675,
+        642,
+        "ok",
+        "88b72128b7b180e03c7b0c669c9d2d5e68351326e83772def4334751609f4b80"
+      ],
+      "previous": [
+        754,
+        675,
+        642,
+        "ok",
+        "88b72128b7b180e03c7b0c669c9d2d5e68351326e83772def4334751609f4b80"
+      ],
+      "trafilatura": [
+        685,
+        675,
+        672,
+        "ok",
+        "f623ab526312377b6fa69c63f073e38f5971e0cd81dbae0c0da68810dbf0cf9f"
+      ]
+    },
+    "3d6c305c024a679313bdea28bd957cdfd354766dcce0089fdaeb358403644a43": {
+      "candidate": [
+        2999,
+        1487,
+        1409,
+        "ok",
+        "6e88eb7f287174f17ac1596692a537b598dd48c27dd4a6fcb2ed0dd0819762ae"
+      ],
+      "previous": [
+        2999,
+        1487,
+        1409,
+        "ok",
+        "6e88eb7f287174f17ac1596692a537b598dd48c27dd4a6fcb2ed0dd0819762ae"
+      ],
+      "trafilatura": [
+        1476,
+        1476,
+        1473,
+        "ok",
+        "8de3179d187eeffe95b25388618a14a473961b7a3b2f2870b3cff1288a0f7bbf"
+      ]
+    },
+    "6a7a5e430ef0d42313c47c11848ce384a7acd5278cc4b926abc5bac2fc7d394c": {
+      "candidate": [
+        1453,
+        1082,
+        1025,
+        "ok",
+        "e76d252c79944bcb30e96a2899700cd4a59fde670f6addc7b9b64b4b62dbbfcb"
+      ],
+      "previous": [
+        1453,
+        1082,
+        1025,
+        "ok",
+        "e76d252c79944bcb30e96a2899700cd4a59fde670f6addc7b9b64b4b62dbbfcb"
+      ],
+      "trafilatura": [
+        1116,
+        1081,
+        1043,
+        "ok",
+        "ab4a2cc1023a5196b6c69e7841743ae361bafa8035abb6ad12a6e34f769d9686"
+      ]
+    },
+    "be071ef2d59ca72ec9f7aeefc9cbbbba43294dd1ed047895c9474c41acbb536b": {
+      "candidate": [
+        1563,
+        1259,
+        1241,
+        "ok",
+        "7ad7233b917a5fe5a20ef33e33771b2d546b235debc2d899ec48f2fccc9676f1"
+      ],
+      "previous": [
+        1828,
+        1259,
+        1241,
+        "ok",
+        "7c2999ab4553382752802f7e2e37484d01edc88efea8af52afbdbabb52bfc03e"
+      ],
+      "trafilatura": [
+        1420,
+        1238,
+        1222,
+        "ok",
+        "eac8904fe140eddbc199ad5fb5e98094d2e33791973d67eb19137ead2385cc3f"
+      ]
+    },
+    "5b774ea5959b708d59288c0536b8a2923c1bf2aff138afef0e98006af257bf2e": {
+      "candidate": [
+        680,
+        541,
+        523,
+        "ok",
+        "c967d3867313c4458dfe331ee61533351f024512495ac3a60089e47c57a4d5e3"
+      ],
+      "previous": [
+        944,
+        541,
+        523,
+        "ok",
+        "39109fb60e58d7732360eba835b7462b49aefbfca3be377eb6aa66be4e595132"
+      ],
+      "trafilatura": [
+        563,
+        526,
+        517,
+        "ok",
+        "3b8398799518d9c03b72cc5fc40a0ff64721cd0178b524c26d19e1fcb964fe0a"
+      ]
+    },
+    "51d247576745e6bd090acbd0b029a02716868f87d86bb2e759cba310356bb971": {
+      "candidate": [
+        816,
+        573,
+        564,
+        "ok",
+        "c8fa84fff54eadebe0d9ca13ce8d189ae70a0e2a0d43bc9d872bdb6ce832db34"
+      ],
+      "previous": [
+        899,
+        573,
+        564,
+        "ok",
+        "8b08090313777b823d797167a25f38673a2f4b577f78bd01af48319ae4175be3"
+      ],
+      "trafilatura": [
+        589,
+        573,
+        570,
+        "ok",
+        "85e2799b05ed4ac3a114df5466cb5b90096c32c451d6e63cfe60d8eb0e6583ff"
+      ]
+    },
+    "6f810a6f53e8e438bc06802869ad64d876d9f1a36b33e48bf3ae1563c837a124": {
+      "candidate": [
+        1193,
+        988,
+        979,
+        "ok",
+        "c9ddb98fc466dd27e2981402a1794295218367dfcd752550ef7bdf3ecd847d61"
+      ],
+      "previous": [
+        1276,
+        988,
+        979,
+        "ok",
+        "b434beaa38d1ebb72d000b39d01a99a74a3acde43011bb6a6a4d94b0c3ef9e41"
+      ],
+      "trafilatura": [
+        1001,
+        988,
+        985,
+        "ok",
+        "de096f1b3d4f179f4a96f569bfd2773a01dee858b741eb36ba60b05842fd6c78"
+      ]
+    },
+    "7170e6147e468897a43300a0aa66717b5904e8b4d1e0b08295df229e49aedf37": {
+      "candidate": [
+        2710,
+        393,
+        384,
+        "ok",
+        "345d54d8cdf0caf980059b96b1a816ced36c31723f7e459b255e4cb8efa4b98f"
+      ],
+      "previous": [
+        2738,
+        393,
+        384,
+        "ok",
+        "1eebd4c0e53e18cb64f4c6aea88690b2ac37c988f8b156943d8eac5e6e59c2f1"
+      ],
+      "trafilatura": [
+        427,
+        393,
+        390,
+        "ok",
+        "a818edcf240e9f37396884bd7761e2b85b42f514cd8cdc57aef81914fda85e87"
+      ]
+    },
+    "e2b518cd712099b9296bef8050fe33317922104ff6204f02c7b8362febfde4cc": {
+      "candidate": [
+        2809,
+        404,
+        395,
+        "ok",
+        "02ab1f0341b34c18e6fbd76801ec117c6b267427044cfb83ca6dec478a71c9e7"
+      ],
+      "previous": [
+        2837,
+        404,
+        395,
+        "ok",
+        "fdfbe934fd3324df6d1d84e8db1cfafdf10606717bdcdba4a8f8cc130b45bc1a"
+      ],
+      "trafilatura": [
+        420,
+        404,
+        401,
+        "ok",
+        "7101ca97ed54443679f59b37bc2ac063c97a500ec96c4693cb28275eb706ba97"
+      ]
+    },
+    "4f884609287b21f972f3ebedcc32b40e1dddcf94d626d5c02a05bf9245e69ee9": {
+      "candidate": [
+        873,
+        750,
+        744,
+        "ok",
+        "cd1d1884810affcf15379a678527d95e5a83e513d7dc57b4e7a2e810432d9478"
+      ],
+      "previous": [
+        873,
+        750,
+        744,
+        "ok",
+        "cd1d1884810affcf15379a678527d95e5a83e513d7dc57b4e7a2e810432d9478"
+      ],
+      "trafilatura": [
+        734,
+        734,
+        731,
+        "ok",
+        "9924264acf6f068ac64df7f9ffc132a80bc902a2bda2b0af80d6848b354a6dd9"
+      ]
+    },
+    "fce0a678e1a4bf961de767b7203b29aea984090ffba54a0461e14c9b109518d9": {
+      "candidate": [
+        1681,
+        1535,
+        1529,
+        "ok",
+        "0d949143ce3173252bd5800fd62369456f03c3de7523334d993960394b2c0fef"
+      ],
+      "previous": [
+        1681,
+        1535,
+        1529,
+        "ok",
+        "0d949143ce3173252bd5800fd62369456f03c3de7523334d993960394b2c0fef"
+      ],
+      "trafilatura": [
+        1509,
+        1509,
+        1506,
+        "ok",
+        "a9d8a38a74d65bb4debfb4ca0f72e2b21d6717ac70cdcc9273582b929b9dccaa"
+      ]
+    },
+    "f594c3c76c6d24171d0db525830a27cc75097bef1aec9c8d5775eef4c3ca62ad": {
+      "candidate": [
+        1729,
+        1349,
+        1331,
+        "ok",
+        "8c5417310dc0d7ec93b2f8d8fe149461648e0a47e435695ed7d74ac74a84a049"
+      ],
+      "previous": [
+        1729,
+        1349,
+        1331,
+        "ok",
+        "8c5417310dc0d7ec93b2f8d8fe149461648e0a47e435695ed7d74ac74a84a049"
+      ],
+      "trafilatura": [
+        1317,
+        1315,
+        1300,
+        "ok",
+        "c4b12251a82439a0c52e49ee49b908dd2a808ef5004cb8ae63b414344857402c"
+      ]
+    },
+    "27e822ba8fc38a75114ef749efa60102a885d2d075e0e956686fe08cf1cbf883": {
+      "candidate": [
+        5886,
+        5446,
+        5144,
+        "ok",
+        "6fe55a5229461b7d0d16e03207464ba65cfccdecaf3dedb96c4dec5f681d2968"
+      ],
+      "previous": [
+        5886,
+        5446,
+        5144,
+        "ok",
+        "6fe55a5229461b7d0d16e03207464ba65cfccdecaf3dedb96c4dec5f681d2968"
+      ],
+      "trafilatura": [
+        5607,
+        5370,
+        5166,
+        "ok",
+        "57e9fbb1dcb7ef020664154d56c0ed2076d216069f4ab6270933aea0029b6e32"
+      ]
+    },
+    "40f3dba505881839245f76581332602d0e1a751a40dbad77d38a0d2eeca06a3e": {
+      "candidate": [
+        989,
+        692,
+        683,
+        "ok",
+        "00574e6b16acf7ab4d57bdd091be5541e698dd13ba912d70f7d8ea4e0d8a78e0"
+      ],
+      "previous": [
+        989,
+        692,
+        683,
+        "ok",
+        "00574e6b16acf7ab4d57bdd091be5541e698dd13ba912d70f7d8ea4e0d8a78e0"
+      ],
+      "trafilatura": [
+        707,
+        692,
+        686,
+        "ok",
+        "e1570fcde28d13cb09186186217a0cbf1ad71b9ba6a19b153f83eecf189ac66a"
+      ]
+    },
+    "8590914810862e130ce1a9e6c0f153b4da7cfc457210dd1ef6a147fae7949df0": {
+      "candidate": [
+        2907,
+        2660,
+        2607,
+        "ok",
+        "4864c0d5661611889a17418164bb8df7ec2b696dac99cdd3c2248529d359d337"
+      ],
+      "previous": [
+        2907,
+        2660,
+        2607,
+        "ok",
+        "4864c0d5661611889a17418164bb8df7ec2b696dac99cdd3c2248529d359d337"
+      ],
+      "trafilatura": [
+        2816,
+        2660,
+        2648,
+        "ok",
+        "c36ec0d740ca55fbc1ba3c2d6059b09102986da9f67f950843ae7e6ed82a98e3"
+      ]
+    },
+    "ce44c7b883629d333c1a729d5fdeb8c29d4f3a23b4e6ae7c457720b76834f60c": {
+      "candidate": [
+        538,
+        479,
+        464,
+        "ok",
+        "ece09d0fdf87a9bfb7fa17fd75c4b4f30bfd600ba151168fe7f839bc5f769e8f"
+      ],
+      "previous": [
+        538,
+        479,
+        464,
+        "ok",
+        "ece09d0fdf87a9bfb7fa17fd75c4b4f30bfd600ba151168fe7f839bc5f769e8f"
+      ],
+      "trafilatura": [
+        503,
+        479,
+        476,
+        "ok",
+        "bce5bdde8e67b2479ffaef76206d8ffdbc5ca404df6f04487c7974fbc50eed68"
+      ]
+    },
+    "d35ddfce67e2ed5163079f26075c5094fe81f4a0b109f9db96f52e3ee9826dac": {
+      "candidate": [
+        564,
+        442,
+        436,
+        "ok",
+        "d7d90542c6312d7747fd8812bfa3d87aefc753bb39698076bfa5e21411f37916"
+      ],
+      "previous": [
+        564,
+        442,
+        436,
+        "ok",
+        "d7d90542c6312d7747fd8812bfa3d87aefc753bb39698076bfa5e21411f37916"
+      ],
+      "trafilatura": [
+        449,
+        442,
+        436,
+        "ok",
+        "bbcd29fccb7a59514eadcad08e8bd589d90d0d3a75f72ab156f6f330ae963a70"
+      ]
+    },
+    "2432ced9084eec22edc35245e79cac4bbfbb63ff9513c187c79027850bdffba2": {
+      "candidate": [
+        491,
+        284,
+        281,
+        "ok",
+        "039efe7cf7bf5916cf11200dcab81e746dae822a45d9c6fa9e3dbe466501b7fe"
+      ],
+      "previous": [
+        491,
+        284,
+        281,
+        "ok",
+        "039efe7cf7bf5916cf11200dcab81e746dae822a45d9c6fa9e3dbe466501b7fe"
+      ],
+      "trafilatura": [
+        326,
+        284,
+        281,
+        "ok",
+        "4bd7a21e78d61fa6de3c85c940a230367f93efe62e49d9b70e858935268ef058"
+      ]
+    },
+    "1e9207b2e49d107cddeabba39862955d7586628f6d5157f50c8c38960392fc1f": {
+      "candidate": [
+        953,
+        414,
+        405,
+        "ok",
+        "f2a82ff683a86cccfeed7eb7b520758521725d34a09aff2ced213116a43e0897"
+      ],
+      "previous": [
+        953,
+        414,
+        405,
+        "ok",
+        "f2a82ff683a86cccfeed7eb7b520758521725d34a09aff2ced213116a43e0897"
+      ],
+      "trafilatura": [
+        454,
+        414,
+        408,
+        "ok",
+        "1a8db5b145e1680147bbeb4242f26863b06fa68267767804c97c2e777701260d"
+      ]
+    },
+    "6fe8616d3727095caaa962062787a12cfc7fb20750661e417ef795b440272742": {
+      "candidate": [
+        698,
+        243,
+        240,
+        "ok",
+        "0d19ad8d0bd0f5438679f141ef5a30586cce57a5255a6d6aa36d6e564a220e9c"
+      ],
+      "previous": [
+        698,
+        243,
+        240,
+        "ok",
+        "0d19ad8d0bd0f5438679f141ef5a30586cce57a5255a6d6aa36d6e564a220e9c"
+      ],
+      "trafilatura": [
+        243,
+        243,
+        240,
+        "ok",
+        "025445946a716f03d3dcba6afeff57f8cb177f83bb8c955c403dfc1cafabc33b"
+      ]
+    },
+    "9ac7ed7614190769a4b92fcd815c70d0a87d5192695fccd6b9c6993588faaa75": {
+      "candidate": [
+        1013,
+        795,
+        789,
+        "ok",
+        "62e8758dd50283ae279ed3858e2857048d5aa5ad9310cb6fe5fc8abb67d67d82"
+      ],
+      "previous": [
+        1013,
+        795,
+        789,
+        "ok",
+        "62e8758dd50283ae279ed3858e2857048d5aa5ad9310cb6fe5fc8abb67d67d82"
+      ],
+      "trafilatura": [
+        843,
+        795,
+        792,
+        "ok",
+        "78becf98018ae2fd2ef8f190f248d6e78acf54cfe258de0cfa6b4f8b75783bc6"
+      ]
+    },
+    "87301505725fd5b8137feb23ec7ee2aec45f3e64bdef3febede7800fc67ca80f": {
+      "candidate": [
+        1549,
+        1254,
+        1088,
+        "ok",
+        "d2d97112dd0939e8b5b1938df9738bdf5b1a64b36aec5ae350cd7e66b2486f9a"
+      ],
+      "previous": [
+        1549,
+        1254,
+        1088,
+        "ok",
+        "d2d97112dd0939e8b5b1938df9738bdf5b1a64b36aec5ae350cd7e66b2486f9a"
+      ],
+      "trafilatura": [
+        1256,
+        1208,
+        1094,
+        "ok",
+        "c9bc7c5ab2a92ce87dcd237bfdab9142a2336ac4292fa073b4ed0aa3d5849b20"
+      ]
+    },
+    "8ea9be0a377c7a8e4f0f22bab1e03aee8af38d073e0b929c2d6cc6260fddf4a3": {
+      "candidate": [
+        1156,
+        1091,
+        1082,
+        "ok",
+        "fb0f5ee34b48c2b44be6e516c3d09389e62a54b441590c0bc3795a85a68408af"
+      ],
+      "previous": [
+        1156,
+        1091,
+        1082,
+        "ok",
+        "fb0f5ee34b48c2b44be6e516c3d09389e62a54b441590c0bc3795a85a68408af"
+      ],
+      "trafilatura": [
+        1107,
+        1091,
+        1082,
+        "ok",
+        "d657e182724e57729d6116a409f6bff6378599c670afda06db49861b6e869931"
+      ]
+    },
+    "9240b7dcf8181dcc029b5fd6849de59490241c3d7071a863afabcb308b105cfb": {
+      "candidate": [
+        596,
+        515,
+        506,
+        "ok",
+        "de6a2b3f3d1c4e7f9df579fd6a11b2f17c2012767ea75813afcc42c053791311"
+      ],
+      "previous": [
+        596,
+        515,
+        506,
+        "ok",
+        "de6a2b3f3d1c4e7f9df579fd6a11b2f17c2012767ea75813afcc42c053791311"
+      ],
+      "trafilatura": [
+        561,
+        515,
+        506,
+        "ok",
+        "4d68aa59d76ef4694e8a06a86d17ccf9f6df64853bf7a3d82a6b43c8053c99d6"
+      ]
+    },
+    "963d7820850abfd6ed0ee59cec2feee723a8fc67f523e01490717ffaa5ae5e80": {
+      "candidate": [
+        6588,
+        439,
+        427,
+        "ok",
+        "ce967f584ee3e90be84b4c07bac7a0e7ad04b795107537d82db546e592b114c8"
+      ],
+      "previous": [
+        6588,
+        439,
+        427,
+        "ok",
+        "ce967f584ee3e90be84b4c07bac7a0e7ad04b795107537d82db546e592b114c8"
+      ],
+      "trafilatura": [
+        673,
+        439,
+        433,
+        "ok",
+        "177a9f24f9b35a75aa50efb6249ad1e9c94c9983b70cd106c8100203c3b7f30a"
+      ]
+    },
+    "9a5a5e25ba40197c68ba3ce8cc27602bfde60b9dc5d07b5c592535f8a2a590f5": {
+      "candidate": [
+        1156,
+        1028,
+        882,
+        "ok",
+        "6eb8c785eae70641b2fb49ad85947b5d8ea7fcba0bc13c4f6dfa1984c2bb10e1"
+      ],
+      "previous": [
+        1156,
+        1028,
+        882,
+        "ok",
+        "6eb8c785eae70641b2fb49ad85947b5d8ea7fcba0bc13c4f6dfa1984c2bb10e1"
+      ],
+      "trafilatura": [
+        1009,
+        969,
+        891,
+        "ok",
+        "c8b0be42a8d9665f208e20b56fd9854cf85dbf6b1831b82faec6fca1cbbd3ff9"
+      ]
+    },
+    "48389e8a016c712ef80590145ae9711fe931bc6b1a2a150a1f68d400871751ea": {
+      "candidate": [
+        653,
+        564,
+        549,
+        "ok",
+        "764198e0eb308e36913c4ffb785855c4e1c9a5319f86a415b101da215be89cee"
+      ],
+      "previous": [
+        653,
+        564,
+        549,
+        "ok",
+        "764198e0eb308e36913c4ffb785855c4e1c9a5319f86a415b101da215be89cee"
+      ],
+      "trafilatura": [
+        609,
+        550,
+        532,
+        "ok",
+        "be2ae93311b7bb75b6d8f11405f91e024171d6ca6bf05bcc493ba0286a33cc93"
+      ]
+    },
+    "080eb773dfcc3b08adc4f3a2e6a71c6da94355fdfeb5dcdb94d2142ea0b44564": {
+      "candidate": [
+        7990,
+        7860,
+        7836,
+        "ok",
+        "629da0b089a82a1c04c80be384a9d293b6dc2fef51ca60db22b2dafc384aab26"
+      ],
+      "previous": [
+        7990,
+        7860,
+        7836,
+        "ok",
+        "629da0b089a82a1c04c80be384a9d293b6dc2fef51ca60db22b2dafc384aab26"
+      ],
+      "trafilatura": [
+        7923,
+        7849,
+        7818,
+        "ok",
+        "a16745fad987a916b3052eab7045b775cc519eae96a12e850ecaf97def22b45a"
+      ]
+    },
+    "c499f805aabf53920131674f7919afcaa37c792ee7af0101b1258898a344f9b0": {
+      "candidate": [
+        2584,
+        215,
+        212,
+        "ok",
+        "0db91d1f803eb24da8b659ef260878d4950a3100225a3e8458b8b4875ef334c8"
+      ],
+      "previous": [
+        2584,
+        215,
+        212,
+        "ok",
+        "0db91d1f803eb24da8b659ef260878d4950a3100225a3e8458b8b4875ef334c8"
+      ],
+      "trafilatura": [
+        1331,
+        215,
+        212,
+        "ok",
+        "b49f62b4b1f4c8fdd32c25ae67a4a00fd3070c8b9383699e137f1e9c660dc334"
+      ]
+    },
+    "a2e10f0d66248b402fd2665e7fa81c20f976c23c23e3ad6aff12a515c919ff50": {
+      "candidate": [
+        6970,
+        242,
+        239,
+        "ok",
+        "9bc1f83a11c6fca70e9b98e65fc23a3fd07cb37b1a6599d0747abf6c4235e173"
+      ],
+      "previous": [
+        6970,
+        242,
+        239,
+        "ok",
+        "9bc1f83a11c6fca70e9b98e65fc23a3fd07cb37b1a6599d0747abf6c4235e173"
+      ],
+      "trafilatura": [
+        5603,
+        242,
+        239,
+        "ok",
+        "931b9b2a3d10a8b94acc099eb2b389555a9930b8618538455d5a19d575acccea"
+      ]
+    },
+    "8fb18fb528a0528010010d2a03ebdbc11eefe20205f60476cdbbeac5ed10fe63": {
+      "candidate": [
+        416,
+        298,
+        292,
+        "ok",
+        "b422349e6bc64c740ddaeb58ed1ad37ed65e59223e0a52733ddb51c9f6c10b65"
+      ],
+      "previous": [
+        416,
+        298,
+        292,
+        "ok",
+        "b422349e6bc64c740ddaeb58ed1ad37ed65e59223e0a52733ddb51c9f6c10b65"
+      ],
+      "trafilatura": [
+        312,
+        283,
+        280,
+        "ok",
+        "b8cf2319df0b42178ef8e6846df600d8c8b90fb62b193a5dc97185be40780433"
+      ]
+    },
+    "2abaa609ec55a321b62a63745904ba51501e7897cf8c6097c234808cd56fc1e7": {
+      "candidate": [
+        1211,
+        991,
+        970,
+        "ok",
+        "3e7ce886bd8dd268cc86a238b450948841c4f3141fe0774fa994848588fbccd0"
+      ],
+      "previous": [
+        1211,
+        991,
+        970,
+        "ok",
+        "3e7ce886bd8dd268cc86a238b450948841c4f3141fe0774fa994848588fbccd0"
+      ],
+      "trafilatura": [
+        1061,
+        984,
+        956,
+        "ok",
+        "2674858e732ae509c22e69a1c84f9e1cb5d90f63c9b1c87b8fc58f68991de6a9"
+      ]
+    },
+    "749ee7fc6fa9c279f9a0de9e86c2ef07b1ea09a737d91b890c0e75e85a889af6": {
+      "candidate": [
+        348,
+        293,
+        287,
+        "ok",
+        "668c0d07d64ada2ed72f9c77644b3006203dd626a9aa8da41b78970e8085fbdd"
+      ],
+      "previous": [
+        348,
+        293,
+        287,
+        "ok",
+        "668c0d07d64ada2ed72f9c77644b3006203dd626a9aa8da41b78970e8085fbdd"
+      ],
+      "trafilatura": [
+        304,
+        293,
+        287,
+        "ok",
+        "68dca44f7544ad8f92b672c404cf9dcc20f1bcec67ebc2bd1625afb515a43c20"
+      ]
+    },
+    "30206bcc723cc075596bf6d541393eaa5f762368c3e4254077252fff9261254c": {
+      "candidate": [
+        1104,
+        969,
+        957,
+        "ok",
+        "f87e96afb2235eafdefdc1788a04940f562b69cdb9666f0e47ce13adb075d277"
+      ],
+      "previous": [
+        1104,
+        969,
+        957,
+        "ok",
+        "f87e96afb2235eafdefdc1788a04940f562b69cdb9666f0e47ce13adb075d277"
+      ],
+      "trafilatura": [
+        985,
+        969,
+        963,
+        "ok",
+        "d908004282c081382c9eaa541006057bbae73363e26e877a52e0e70cbdb4a9d5"
+      ]
+    },
+    "f62ee40f89c4e9cc8bc583803e156a6f30e2350b9e78d1325fc439abcbf0a817": {
+      "candidate": [
+        1220,
+        384,
+        370,
+        "ok",
+        "5890c9bdac68a70096d95ee6440ef59085785a6270ff073235b5cb505fd45c60"
+      ],
+      "previous": [
+        1220,
+        384,
+        370,
+        "ok",
+        "5890c9bdac68a70096d95ee6440ef59085785a6270ff073235b5cb505fd45c60"
+      ],
+      "trafilatura": [
+        374,
+        373,
+        368,
+        "ok",
+        "7bff7d382dd0fde3dc02131fad841802079cd59f264fe22fa3754ce327a44f28"
+      ]
+    },
+    "5251589289c90d8952bff9f7ff1abfe13bc8946cd38a40a4fab2d28ed7f41f0f": {
+      "candidate": [
+        1493,
+        664,
+        655,
+        "ok",
+        "f67d5ff1d7125c65b91f178e1f11c7c051b832b86ad847dd39ef2bba54068932"
+      ],
+      "previous": [
+        1493,
+        664,
+        655,
+        "ok",
+        "f67d5ff1d7125c65b91f178e1f11c7c051b832b86ad847dd39ef2bba54068932"
+      ],
+      "trafilatura": [
+        647,
+        647,
+        644,
+        "ok",
+        "be8c50eab70238a22478a13d78ec9c25daa0d8aba51a67c3f49723c41f8a35fd"
+      ]
+    },
+    "c32b4bde35597124c7e5be154886bbcfe3d05cb51afb48c68ff8d004d154984c": {
+      "candidate": [
+        1309,
+        925,
+        919,
+        "ok",
+        "d67eaec9dd848e51bef8285e2ad47b8ee5420853f887349392ddb4f6463f6b7e"
+      ],
+      "previous": [
+        1459,
+        925,
+        919,
+        "ok",
+        "72967c04c4a14a8e1db81c020abe3aebea227a8e20846bf0ee2feea3ff1fd0bd"
+      ],
+      "trafilatura": [
+        928,
+        925,
+        919,
+        "ok",
+        "f631b28589ad0a9ac4a800d074c0202117530df58e5c36e717eb3b7f7b27a760"
+      ]
+    },
+    "b2090cf92fbf9de045818855112cc9bf47576fcb7fce7261372ff863f7e0c391": {
+      "candidate": [
+        750,
+        405,
+        399,
+        "ok",
+        "4b4fe150dbbeef4a92f0206351b1e03c2cb77c6f17464e8188d1ee16335a2ee2"
+      ],
+      "previous": [
+        868,
+        405,
+        399,
+        "ok",
+        "553f0c684396aec40ba044ae90d1ddd684f55e8889749dc25e94a6fbb46070d1"
+      ],
+      "trafilatura": [
+        392,
+        392,
+        389,
+        "ok",
+        "5a1a39c85acb6adbf1dba5e63f23fda77c0d510f7b683d5e2b295b12b789fd79"
+      ]
+    },
+    "cf4777859b21860ecf59e83bf69b209364cd612572af5cb060fac6f51d1e26d7": {
+      "candidate": [
+        1057,
+        880,
+        869,
+        "ok",
+        "9c891ad7777bc6a8e5763b8425e89d9d95aba8a5079436f5d3dedef971277619"
+      ],
+      "previous": [
+        1057,
+        880,
+        869,
+        "ok",
+        "9c891ad7777bc6a8e5763b8425e89d9d95aba8a5079436f5d3dedef971277619"
+      ],
+      "trafilatura": [
+        894,
+        878,
+        875,
+        "ok",
+        "f61e88fd2b58c84a9187893204ff93f966183c4337afbd2d8fe0c99eacba18cd"
+      ]
+    },
+    "ab7220bae1fd1a597b8c2d391dc1f9fa1f3600106d4e5e94809c009c293ea1d6": {
+      "candidate": [
+        679,
+        275,
+        266,
+        "ok",
+        "83d990c31b4218d79d54af4cc5d89e94a4759ee735bf1100a4a27fcb073aa04a"
+      ],
+      "previous": [
+        679,
+        275,
+        266,
+        "ok",
+        "83d990c31b4218d79d54af4cc5d89e94a4759ee735bf1100a4a27fcb073aa04a"
+      ],
+      "trafilatura": [
+        306,
+        269,
+        262,
+        "ok",
+        "a6a8cf10d51e0915572d9e987236056bb56f6285adc97e8c82222e4840f1d1a0"
+      ]
+    },
+    "acb9641eb176bdfa3b6c30cb4d99b916dab9894b8ef629d5af5c6aecbfdc804f": {
+      "candidate": [
+        887,
+        682,
+        670,
+        "ok",
+        "7618b205b5c068dc77995cf4ac50df29a0640b5c190fcefe9d28b973f2542e12"
+      ],
+      "previous": [
+        887,
+        682,
+        670,
+        "ok",
+        "7618b205b5c068dc77995cf4ac50df29a0640b5c190fcefe9d28b973f2542e12"
+      ],
+      "trafilatura": [
+        720,
+        682,
+        673,
+        "ok",
+        "50f95fce6f222591fbf819944b43f564b651a687e639773e125e0cfe938c83c4"
+      ]
+    },
+    "9701c6e85315cbb1afed4e1152604b4742379d0078a381bce842a6c7e42ef9a0": {
+      "candidate": [
+        2784,
+        2360,
+        2328,
+        "ok",
+        "4fd3b8354353577ec9a1d4f6861a594025d1c8843fa4fc0dc08c6198b1207c4f"
+      ],
+      "previous": [
+        2784,
+        2360,
+        2328,
+        "ok",
+        "4fd3b8354353577ec9a1d4f6861a594025d1c8843fa4fc0dc08c6198b1207c4f"
+      ],
+      "trafilatura": [
+        2407,
+        2360,
+        2348,
+        "ok",
+        "91b0a4222fe0c5013ebc28640e6472cce79ec658b97e532d74773949bd37e1ef"
+      ]
+    },
+    "54ed4ff09906d4ca7144cd9f0024ccac5a1a78ce6dfd12323c3e380ab2815b7d": {
+      "candidate": [
+        2209,
+        1641,
+        1617,
+        "ok",
+        "7b605ded0ef92571de7739b29cf6bb351f28d469b68d930bd8c03f5b48a588c2"
+      ],
+      "previous": [
+        2209,
+        1641,
+        1617,
+        "ok",
+        "7b605ded0ef92571de7739b29cf6bb351f28d469b68d930bd8c03f5b48a588c2"
+      ],
+      "trafilatura": [
+        1695,
+        1623,
+        1617,
+        "ok",
+        "90dd347105a6ab87c163cf4a527ea3f08e5eb8665250044a4dd5006f8ae4947c"
+      ]
+    },
+    "d89cf7d0b4037cec655b8969d3786c1fcf0caec1c4f66703b16e74291b94863d": {
+      "candidate": [
+        1668,
+        1221,
+        1206,
+        "ok",
+        "426b1020daa157af0cd88532309e7814bc38ee8717def2173bd172420cc8ebb7"
+      ],
+      "previous": [
+        1668,
+        1221,
+        1206,
+        "ok",
+        "426b1020daa157af0cd88532309e7814bc38ee8717def2173bd172420cc8ebb7"
+      ],
+      "trafilatura": [
+        1241,
+        1206,
+        1199,
+        "ok",
+        "1cedbf65342670e48a8104f0e6972865464288b8dcc3d857e62d6586442f75e4"
+      ]
+    },
+    "b8bcb46681d644e98e9b41bcd7980eec3912c090c26f01770a1d1d7702f182bc": {
+      "candidate": [
+        763,
+        634,
+        607,
+        "ok",
+        "1eac0697d14816ae5e57f5ae0533946f366935f8941f5153cd2ab778a60fa0d9"
+      ],
+      "previous": [
+        763,
+        634,
+        607,
+        "ok",
+        "1eac0697d14816ae5e57f5ae0533946f366935f8941f5153cd2ab778a60fa0d9"
+      ],
+      "trafilatura": [
+        628,
+        624,
+        621,
+        "ok",
+        "9ab00a1decbb746349d48fce03f3a341e15c338147597377d729f12da4f0dfa6"
+      ]
+    },
+    "9eeb2109f257864d03cf91bbfcf92de6d6cc446886d1a69d2f494cb29acee21d": {
+      "candidate": [
+        947,
+        765,
+        753,
+        "ok",
+        "5d6f6c91264d348a3ce9a8c2427e5a283e694ec202b303a618c84f2eb86614bb"
+      ],
+      "previous": [
+        947,
+        765,
+        753,
+        "ok",
+        "5d6f6c91264d348a3ce9a8c2427e5a283e694ec202b303a618c84f2eb86614bb"
+      ],
+      "trafilatura": [
+        758,
+        758,
+        755,
+        "ok",
+        "398f24489601ccf3b9614f04bf1bf16dac37d0bac7ee4ab01f629c13d82538c9"
+      ]
+    },
+    "7dee6e067ca979954ec08292d18fd69c1acde363894d074db7cbad8ea90d27d2": {
+      "candidate": [
+        940,
+        812,
+        809,
+        "ok",
+        "9292c55312cf52a9d433cb35cf89de7229e5f225fdcb7c62914947ffb37fd3ea"
+      ],
+      "previous": [
+        940,
+        812,
+        809,
+        "ok",
+        "9292c55312cf52a9d433cb35cf89de7229e5f225fdcb7c62914947ffb37fd3ea"
+      ],
+      "trafilatura": [
+        816,
+        812,
+        809,
+        "ok",
+        "e28fcd8ae6f3b6d649f16e526677a9ca277e8cb47dba1888005eee9294fc6edc"
+      ]
+    },
+    "5169e46da5e6eccf538cb75562334b8a732f93e7d6b2f9e4e46585bb941929ad": {
+      "candidate": [
+        1004,
+        883,
+        880,
+        "ok",
+        "cb14a4c4fc8ecce022730d6f5841ba28c7fcc3e9b2ff571be51d814b0636991f"
+      ],
+      "previous": [
+        1004,
+        883,
+        880,
+        "ok",
+        "cb14a4c4fc8ecce022730d6f5841ba28c7fcc3e9b2ff571be51d814b0636991f"
+      ],
+      "trafilatura": [
+        883,
+        883,
+        880,
+        "ok",
+        "19e48476d6d0a50a0d5f5261f3e74149784946e4d3cd982265056f831248e957"
+      ]
+    },
+    "2f2e3fc81d16b19d02587ac79f59242bea111d0824b07064571771b7566ae07c": {
+      "candidate": [
+        1233,
+        916,
+        913,
+        "ok",
+        "f9e3e0e634c7cd7f2c32b3a976d44b4935e46d06cba169e905fe3af8757452d1"
+      ],
+      "previous": [
+        1233,
+        916,
+        913,
+        "ok",
+        "f9e3e0e634c7cd7f2c32b3a976d44b4935e46d06cba169e905fe3af8757452d1"
+      ],
+      "trafilatura": [
+        916,
+        916,
+        913,
+        "ok",
+        "bac4c0a243454defd5ab207840238b97d6c693cb38c443bda9c65f274b40a562"
+      ]
+    },
+    "701536bb34b3bcbaa41d0d31416f84741922fa60ff758f63087546e78d1a557c": {
+      "candidate": [
+        1194,
+        793,
+        785,
+        "ok",
+        "8574a013fe558c89e248c4bcce52bc5bb906aca2dfecf5413d01bf4ded5483e2"
+      ],
+      "previous": [
+        1194,
+        793,
+        785,
+        "ok",
+        "8574a013fe558c89e248c4bcce52bc5bb906aca2dfecf5413d01bf4ded5483e2"
+      ],
+      "trafilatura": [
+        912,
+        793,
+        785,
+        "ok",
+        "6f0d5dc88931e23dfcc86c8b25b2abece43d65dde4b8e468c6066cff24504556"
+      ]
+    },
+    "fbe9fda347215c6e1295d24a475ed125623ef209a19ff6fb0456036c83a0d99d": {
+      "candidate": [
+        1730,
+        1467,
+        1440,
+        "ok",
+        "a5430dcaa84ce238da3a300e4e4732e987086eabe549fd67a578e8914e0e4974"
+      ],
+      "previous": [
+        1730,
+        1467,
+        1440,
+        "ok",
+        "a5430dcaa84ce238da3a300e4e4732e987086eabe549fd67a578e8914e0e4974"
+      ],
+      "trafilatura": [
+        1455,
+        1455,
+        1452,
+        "ok",
+        "be37b3eaf424a37b09a20a007c52ed48526abef08fd370ad8d2df6aa435fc2cd"
+      ]
+    },
+    "2a29703d750d7fbf0c3b2a1f02f6b9e78273cc0a2d0ff9988972346c9d85b96e": {
+      "candidate": [
+        1201,
+        1087,
+        1065,
+        "ok",
+        "d18f3c2e473250386096710eb1329733d575c4065cfebe81d4a01016e4148eca"
+      ],
+      "previous": [
+        1201,
+        1087,
+        1065,
+        "ok",
+        "d18f3c2e473250386096710eb1329733d575c4065cfebe81d4a01016e4148eca"
+      ],
+      "trafilatura": [
+        1080,
+        1080,
+        1077,
+        "ok",
+        "379042fc4b94885073f090b304680037a304c7c5eb85546207d72bc5661ac88e"
+      ]
+    },
+    "f3ebb4ed591467cae594592885dc6a12ea2d13d4aab06ae98ce7101f73b52409": {
+      "candidate": [
+        592,
+        440,
+        422,
+        "ok",
+        "9c245b1bc2ddaed420d5c120ed703f7464b1852dc93d58ee857cf230f5803ee1"
+      ],
+      "previous": [
+        592,
+        440,
+        422,
+        "ok",
+        "9c245b1bc2ddaed420d5c120ed703f7464b1852dc93d58ee857cf230f5803ee1"
+      ],
+      "trafilatura": [
+        509,
+        440,
+        425,
+        "ok",
+        "2c4446e20e3584526f2f7e834bdaefe10d8145ac83ebad341977361b89687a01"
+      ]
+    },
+    "aa56d0fef7dd282eba6089441e7f823acf7797fa1ef76ebe3b1a6ea8afe67793": {
+      "candidate": [
+        689,
+        607,
+        601,
+        "ok",
+        "cb4439ccf3ed3bd08b28815c535522a7dfd91d42683693fd3ebaee91a004a6d7"
+      ],
+      "previous": [
+        689,
+        607,
+        601,
+        "ok",
+        "cb4439ccf3ed3bd08b28815c535522a7dfd91d42683693fd3ebaee91a004a6d7"
+      ],
+      "trafilatura": [
+        641,
+        607,
+        604,
+        "ok",
+        "064cdf3d6822a2af7ecfd8162d48b46118c30d25b161ebde5e6f9d589479db24"
+      ]
+    },
+    "008063ade116f6f3ae07ca90961a247c56e9e858279272bc3f90c3018fe0ae2c": {
+      "candidate": [
+        524,
+        522,
+        519,
+        "ok",
+        "64eb920b58ee0190bedfa77f39b586d1bcb1db211e5d0db38fa5ff43c253df95"
+      ],
+      "previous": [
+        524,
+        522,
+        519,
+        "ok",
+        "64eb920b58ee0190bedfa77f39b586d1bcb1db211e5d0db38fa5ff43c253df95"
+      ],
+      "trafilatura": [
+        522,
+        522,
+        519,
+        "ok",
+        "7898410799f23aab78cbb240c8a30c4f11b5396643c83b8b97ed30dd10b8716e"
+      ]
+    },
+    "1041a6298734ee34e65930eb3b2e1cb9b8c4564757e4072f646109db4853e85c": {
+      "candidate": [
+        503,
+        450,
+        447,
+        "ok",
+        "ec2531343c360deaea1effefbb4b395e366350331d8e0903d521dbc363c76861"
+      ],
+      "previous": [
+        503,
+        450,
+        447,
+        "ok",
+        "ec2531343c360deaea1effefbb4b395e366350331d8e0903d521dbc363c76861"
+      ],
+      "trafilatura": [
+        465,
+        450,
+        447,
+        "ok",
+        "292cdcf942c1407020904fdd5bda306a0972e1c1a16b9c86097509b5d09ac7f7"
+      ]
+    },
+    "c933d456d38d8de1bd41ddfcb159b512243f90dc86915035ef4a8cbc8aa1bf4b": {
+      "candidate": [
+        472,
+        154,
+        151,
+        "ok",
+        "800d5390aa211e39bf3abda4cd861581136cc039a7ccaf1336b331710aff894f"
+      ],
+      "previous": [
+        472,
+        154,
+        151,
+        "ok",
+        "800d5390aa211e39bf3abda4cd861581136cc039a7ccaf1336b331710aff894f"
+      ],
+      "trafilatura": [
+        154,
+        154,
+        151,
+        "ok",
+        "b303db2a1bc8547d9ce6f9ee6a68061ee234b81b03aba482bbbb7ad6e60f57e9"
+      ]
+    },
+    "e2dd3aae546815caeb106819a9be5f9623fe41d373416250c37c7303b12ab5d7": {
+      "candidate": [
+        936,
+        545,
+        536,
+        "ok",
+        "d8822e9c23b559c1e5ee40782218da0661fe6b272423921c210ba219feab4b99"
+      ],
+      "previous": [
+        936,
+        545,
+        536,
+        "ok",
+        "d8822e9c23b559c1e5ee40782218da0661fe6b272423921c210ba219feab4b99"
+      ],
+      "trafilatura": [
+        583,
+        545,
+        536,
+        "ok",
+        "5b99044a0c9bd3dd0c55ae6281f59b12d56ef9cd248b2876b2676e46bd2a3774"
+      ]
+    },
+    "21e6e36fa7e5564d50cef88211473beb429f3b9432b8733483541160abc08315": {
+      "candidate": [
+        893,
+        731,
+        728,
+        "ok",
+        "cd6a4117350ed87c803d721748bec6015b59a26a5145f53dbf8b704283e7b4ea"
+      ],
+      "previous": [
+        893,
+        731,
+        728,
+        "ok",
+        "cd6a4117350ed87c803d721748bec6015b59a26a5145f53dbf8b704283e7b4ea"
+      ],
+      "trafilatura": [
+        731,
+        731,
+        728,
+        "ok",
+        "22eece18d94285e8361ec31eb07880fd7f61d9d11423b4ac6ab58c92adbac8cd"
+      ]
+    },
+    "ad959871a5b47cfa0c88009229ea5b425b0f42f8c808d1121f811489f49c5573": {
+      "candidate": [
+        1059,
+        774,
+        765,
+        "ok",
+        "bf7fcfdc5a878d399659019a72f3b586e345e4c076f5722243c94d4da1be4bd7"
+      ],
+      "previous": [
+        1059,
+        774,
+        765,
+        "ok",
+        "bf7fcfdc5a878d399659019a72f3b586e345e4c076f5722243c94d4da1be4bd7"
+      ],
+      "trafilatura": [
+        834,
+        774,
+        768,
+        "ok",
+        "e45c29b6dd16e143c072271548ea0755b6f162f6a6889b64718c010580c4e018"
+      ]
+    },
+    "a084e08b87e45610cc54b9e1586bf7fa7e0ab9b6f70a3277c0e4310bb2fa819e": {
+      "candidate": [
+        4225,
+        2019,
+        2010,
+        "ok",
+        "802abc0d07c7930a304ff4213b7c06ac806afd0f9c0b0810e1bb6c334b2e6d4d"
+      ],
+      "previous": [
+        4225,
+        2019,
+        2010,
+        "ok",
+        "802abc0d07c7930a304ff4213b7c06ac806afd0f9c0b0810e1bb6c334b2e6d4d"
+      ],
+      "trafilatura": [
+        4061,
+        2019,
+        2016,
+        "ok",
+        "96984a93fa1c1340215b73f63b7c5f28afdc6ad4a4e65aecde9151117d986ade"
+      ]
+    },
+    "387a304290c872b0e67ee0ddacbc4f0bf93c1714aebaebb5c7ea5c8c7758200e": {
+      "candidate": [
+        1514,
+        1150,
+        1138,
+        "ok",
+        "b28dba14fd95dc85ef7ceca8421e194d2461343839776f80c936e518cb3aa3bc"
+      ],
+      "previous": [
+        1514,
+        1150,
+        1138,
+        "ok",
+        "b28dba14fd95dc85ef7ceca8421e194d2461343839776f80c936e518cb3aa3bc"
+      ],
+      "trafilatura": [
+        1318,
+        1150,
+        1147,
+        "ok",
+        "cb6a1145fa5f929b2b8fbadd89b6414bc84e736a455904f3c9bead1786911294"
+      ]
+    },
+    "291a0e2f5b944a2995d3bc4a38da40f14146a1df601435a71445852c35f7d733": {
+      "candidate": [
+        7651,
+        6268,
+        6178,
+        "ok",
+        "e8036b514ac1e13e769a50dc3712a4c62726eeed23fbe75d17773e7325a931d8"
+      ],
+      "previous": [
+        7651,
+        6268,
+        6178,
+        "ok",
+        "e8036b514ac1e13e769a50dc3712a4c62726eeed23fbe75d17773e7325a931d8"
+      ],
+      "trafilatura": [
+        6598,
+        6197,
+        6108,
+        "ok",
+        "c4defed0e4bc77471e5e2b85e17b2384d2924f9c1959d4d39d23f4e3810e11e9"
+      ]
+    },
+    "6e4aa58456d8f65aa84547594801e1b3a73085b5515440675cdf23913e19d4b6": {
+      "candidate": [
+        1499,
+        773,
+        764,
+        "ok",
+        "491becf679ed773735d3afb1098dce6fe52dc52922af1ae5f047f27396c6ee9e"
+      ],
+      "previous": [
+        1499,
+        773,
+        764,
+        "ok",
+        "491becf679ed773735d3afb1098dce6fe52dc52922af1ae5f047f27396c6ee9e"
+      ],
+      "trafilatura": [
+        870,
+        773,
+        770,
+        "ok",
+        "e65f322fab91848cafd0b55542d216041e0cbea87bcfd9331be1f4f9bc0f0897"
+      ]
+    },
+    "7839b1384575a5090be6e3227146b6a905b282ea98cbf3f77c8d48ccb5912e2f": {
+      "candidate": [
+        743,
+        590,
+        584,
+        "ok",
+        "356860a3b39c6a1c33e53b7174f650519ec46c40ede4796d0346185b0342e8f0"
+      ],
+      "previous": [
+        743,
+        590,
+        584,
+        "ok",
+        "356860a3b39c6a1c33e53b7174f650519ec46c40ede4796d0346185b0342e8f0"
+      ],
+      "trafilatura": [
+        578,
+        574,
+        571,
+        "ok",
+        "1a9945becc531d96af28f297efb9e0bfcb9613d84350a63a6dc25ca13861da09"
+      ]
+    },
+    "cd41b31e5e70db822f1679147c895b5a459b0141c5b4ff06f33f57841a2e56f3": {
+      "candidate": [
+        1904,
+        1665,
+        1647,
+        "ok",
+        "d8bf1f02c5e56b01e7677b90839849beb3dbfacbe44581f164de1cad5d4b57ec"
+      ],
+      "previous": [
+        1904,
+        1665,
+        1647,
+        "ok",
+        "d8bf1f02c5e56b01e7677b90839849beb3dbfacbe44581f164de1cad5d4b57ec"
+      ],
+      "trafilatura": [
+        1709,
+        1665,
+        1659,
+        "ok",
+        "d0fb9acdedace11b91eff469025dcff9eff82a59646c0a8ee7510e0072bfc4c1"
+      ]
+    },
+    "44e777f08586ca83ab87865e2df2f6bd2c0e2ade6eb323912c5f42b6fc176db4": {
+      "candidate": [
+        1879,
+        1626,
+        1623,
+        "ok",
+        "a0b71c250b6e2046a2673297b951042495af05688391c7ab2ff65003af366cde"
+      ],
+      "previous": [
+        1879,
+        1626,
+        1623,
+        "ok",
+        "a0b71c250b6e2046a2673297b951042495af05688391c7ab2ff65003af366cde"
+      ],
+      "trafilatura": [
+        1662,
+        1626,
+        1623,
+        "ok",
+        "1651e43a7d1ed635eb5c6a9c86bdf26dac44d8459a7ee28c4e2714914fbdc97e"
+      ]
+    },
+    "093cf1d5785b6798379d2af97b2a18d08ece934b88b4b92e7a8cc680fe5f2cab": {
+      "candidate": [
+        1390,
+        1063,
+        1051,
+        "ok",
+        "31570a2e0736b777e18b318726695f754f2b799ed55d11066bb092b617a5736a"
+      ],
+      "previous": [
+        1390,
+        1063,
+        1051,
+        "ok",
+        "31570a2e0736b777e18b318726695f754f2b799ed55d11066bb092b617a5736a"
+      ],
+      "trafilatura": [
+        1207,
+        1063,
+        1051,
+        "ok",
+        "61d1b7059c1dea1899df0ab7a75bd9f6e48f7f526aca4cb093dc4fd0cc8fd4d6"
+      ]
+    },
+    "5c6ea88af4f32d526b2e0d04db08d0233107454e60a78c1c36b2c4950909fb0f": {
+      "candidate": [
+        2205,
+        1787,
+        1761,
+        "ok",
+        "a0f0d02dba085ffbd61c1dda654b7e6b393ddd1d212d3688829a99259df01d99"
+      ],
+      "previous": [
+        2445,
+        1787,
+        1761,
+        "ok",
+        "8f137d42485effcd2551b05e1547f87a3245c8e4ea51c3a1018e6c580f8d363d"
+      ],
+      "trafilatura": [
+        1929,
+        1737,
+        1721,
+        "ok",
+        "736aae7829da84999babfe267a5096aab4d60ccb92d5e3650ec87cebaa0c908b"
+      ]
+    },
+    "281a6acfdd8435c7666dcc1ffef86e77527bca2b2b73a43ae92aae6b2402cef0": {
+      "candidate": [
+        4558,
+        3956,
+        3916,
+        "ok",
+        "d68282af6691d1877d750be5302a679dcc9bfcad38e06c90c8d6e501197554f5"
+      ],
+      "previous": [
+        4558,
+        3956,
+        3916,
+        "ok",
+        "d68282af6691d1877d750be5302a679dcc9bfcad38e06c90c8d6e501197554f5"
+      ],
+      "trafilatura": [
+        4085,
+        3938,
+        3928,
+        "ok",
+        "a2f14f00f6bb6e1593c7aa9b0a7198a0607fdd57427d81592d990f60bb30aeaa"
+      ]
+    },
+    "d626d0a174cf741952ad59db21039872be814498377a966973d2825429cb070f": {
+      "candidate": [
+        902,
+        409,
+        394,
+        "ok",
+        "c294a896cf235a7b88af3181ea8a6c5727f432f7c6d43421f7a79e9aee8ba7d0"
+      ],
+      "previous": [
+        902,
+        409,
+        394,
+        "ok",
+        "c294a896cf235a7b88af3181ea8a6c5727f432f7c6d43421f7a79e9aee8ba7d0"
+      ],
+      "trafilatura": [
+        264,
+        84,
+        23,
+        "ok",
+        "0b33eee7c18c01ec312df94ff0a8cbd1a26f7c3b1c9891cfb8b351b178188774"
+      ]
+    },
+    "1ad121801723d86563c12b3309e5e9595d0d32ea488edbd2bcee5a92f8195286": {
+      "candidate": [
+        1025,
+        572,
+        557,
+        "ok",
+        "2850f0d557a0b2ab12ee35620c2c96becb8337cd1d91be867d1f7b5166d75e37"
+      ],
+      "previous": [
+        1025,
+        572,
+        557,
+        "ok",
+        "2850f0d557a0b2ab12ee35620c2c96becb8337cd1d91be867d1f7b5166d75e37"
+      ],
+      "trafilatura": [
+        257,
+        115,
+        21,
+        "ok",
+        "992815e7016eb6ab8615c30609cc6fd3943f8316c796b0a0921559aaee144f8b"
+      ]
+    },
+    "0d668e5fb9bde98b0d8cca769b4ad2289e3bf803b39b963d3a156e529f1c15e0": {
+      "candidate": [
+        950,
+        830,
+        818,
+        "ok",
+        "e7ca11182734cc3831c6b1db9c40f44e2b652723661d1b437e0424789b7428ab"
+      ],
+      "previous": [
+        950,
+        830,
+        818,
+        "ok",
+        "e7ca11182734cc3831c6b1db9c40f44e2b652723661d1b437e0424789b7428ab"
+      ],
+      "trafilatura": [
+        863,
+        830,
+        827,
+        "ok",
+        "6132b79657fb946ee2ce98740748c57722ccbaea31d863246f7cbca3751920f1"
+      ]
+    },
+    "892da6f7ff7d2e05567938fd7c85cd37eff98789d44e39fb9dd001366dd19e52": {
+      "candidate": [
+        604,
+        584,
+        575,
+        "ok",
+        "899d3a8587eb2659b95e11dee8da8d67f52bf5ec924f5f4a986ce2c335e52db3"
+      ],
+      "previous": [
+        604,
+        584,
+        575,
+        "ok",
+        "899d3a8587eb2659b95e11dee8da8d67f52bf5ec924f5f4a986ce2c335e52db3"
+      ],
+      "trafilatura": [
+        596,
+        584,
+        581,
+        "ok",
+        "78d2bfa4cc22ebb3bdb8674d3a4ff3ff55ee737ad67febf9f65a3a97f31a1eb7"
+      ]
+    },
+    "a4cd7af4d107fbba70f87197f4ef638e80103aeae27e72e989b84487dc9c0b84": {
+      "candidate": [
+        1240,
+        1087,
+        1072,
+        "ok",
+        "0239d6984af5f2574d58da2f43cf2a3da4f81b0877a601c8d6fe238bc8da1887"
+      ],
+      "previous": [
+        1240,
+        1087,
+        1072,
+        "ok",
+        "0239d6984af5f2574d58da2f43cf2a3da4f81b0877a601c8d6fe238bc8da1887"
+      ],
+      "trafilatura": [
+        1082,
+        1080,
+        1071,
+        "ok",
+        "c2d3a4ad2226393b2ded066d84a0db3b958ff237f00975a9d1ab3c887ea4f20f"
+      ]
+    },
+    "92c2eb4c0d275797292b1a4e20f234c30bf55fe9b47d3c5f2b609b4cc901d718": {
+      "candidate": [
+        1160,
+        1036,
+        1021,
+        "ok",
+        "9587b9fac4c5d1c5494221c88411be8792ec28a3aee9bdc7fa287e457699cf55"
+      ],
+      "previous": [
+        1160,
+        1036,
+        1021,
+        "ok",
+        "9587b9fac4c5d1c5494221c88411be8792ec28a3aee9bdc7fa287e457699cf55"
+      ],
+      "trafilatura": [
+        1032,
+        1030,
+        1021,
+        "ok",
+        "0f44eee37ae5a196de39c7c25f5c61895478e2da0a5e63010856eb31f6d49ab7"
+      ]
+    },
+    "559819b35bab99084138f3e7603764eb9a729501b7ea1e60c012ad58342fecd9": {
+      "candidate": [
+        2847,
+        2330,
+        2293,
+        "ok",
+        "a48349478501a742b68991b1898a6e272b56698a03145cc6224977db4de609f7"
+      ],
+      "previous": [
+        2847,
+        2330,
+        2293,
+        "ok",
+        "a48349478501a742b68991b1898a6e272b56698a03145cc6224977db4de609f7"
+      ],
+      "trafilatura": [
+        2450,
+        2330,
+        2299,
+        "ok",
+        "9900b761c3aa04219b76b29051638ff2cd316c29e52fdac3fe6731d90a402f1c"
+      ]
+    },
+    "dbc088cfd3bb8c94c858c7f6e4e74442956a57cf75284da155e8172eaaba1d92": {
+      "candidate": [
+        4567,
+        3906,
+        3867,
+        "ok",
+        "d30ad4366e2f0e24c5db8059a43990b354c8e9b8c286391d7b5acd1e40208e0c"
+      ],
+      "previous": [
+        4567,
+        3906,
+        3867,
+        "ok",
+        "d30ad4366e2f0e24c5db8059a43990b354c8e9b8c286391d7b5acd1e40208e0c"
+      ],
+      "trafilatura": [
+        3915,
+        3895,
+        3887,
+        "ok",
+        "a6cd62c3c43706af80a09c9e35ed5fa444623e1afc989a8a790a43c2f3096688"
+      ]
+    },
+    "05c51ad57520074c697e81e89f914435a57fcf3cc971353454ed1430ff346e5b": {
+      "candidate": [
+        2240,
+        1667,
+        1595,
+        "ok",
+        "b72eebfef838478f7f3ce9c033fb3a934f38e9d16852c5dc9e3f217d8e162d81"
+      ],
+      "previous": [
+        2240,
+        1667,
+        1595,
+        "ok",
+        "b72eebfef838478f7f3ce9c033fb3a934f38e9d16852c5dc9e3f217d8e162d81"
+      ],
+      "trafilatura": [
+        2061,
+        1657,
+        1602,
+        "ok",
+        "9b7215fa4d8e981566cc09dd82ed4ec99ade553b154c97b3490ce0a0c1dd2af9"
+      ]
+    },
+    "7086d7dac8f563422f683ceeb4ba3501f99936d63fe77bd0c6f2ac10e692bf0f": {
+      "candidate": [
+        2070,
+        1714,
+        1676,
+        "ok",
+        "1be86053ae117d618861041f270f83262377e23940ba0069ce8effe4562a3a72"
+      ],
+      "previous": [
+        2070,
+        1714,
+        1676,
+        "ok",
+        "1be86053ae117d618861041f270f83262377e23940ba0069ce8effe4562a3a72"
+      ],
+      "trafilatura": [
+        1914,
+        1714,
+        1694,
+        "ok",
+        "3601b430053c4e8ba5fa076651e4431ff1fba70e5a5b1f9c059b8ed3e1353ded"
+      ]
+    },
+    "c3963a8c578e38b48e6304959d9079c569c85e2f3e67e9ed75626af9974898f8": {
+      "candidate": [
+        2787,
+        1596,
+        1587,
+        "ok",
+        "71914948af1267eb76443f74d7f652af1fd0a3ad9a8bff70b158aaba1abd253d"
+      ],
+      "previous": [
+        2787,
+        1596,
+        1587,
+        "ok",
+        "71914948af1267eb76443f74d7f652af1fd0a3ad9a8bff70b158aaba1abd253d"
+      ],
+      "trafilatura": [
+        1715,
+        1596,
+        1587,
+        "ok",
+        "933e82c4609942132ae630a4c74bf2d175954c803315f35d53b9a7841b4cfa9c"
+      ]
+    },
+    "7d50a1e2a4809e68adaf669756c43853de683de2d70f2f3a545b28ca542fbcf8": {
+      "candidate": [
+        1926,
+        640,
+        610,
+        "ok",
+        "1a931ab25b1c0017e5046c7f854db979fcca8f2284e2ac5e8f708430aef8727d"
+      ],
+      "previous": [
+        1926,
+        640,
+        610,
+        "ok",
+        "1a931ab25b1c0017e5046c7f854db979fcca8f2284e2ac5e8f708430aef8727d"
+      ],
+      "trafilatura": [
+        1086,
+        630,
+        601,
+        "ok",
+        "aab79ab5a9aacecf543fa96215004f2446b47449c14c40e609b142f2a693c131"
+      ]
+    },
+    "2f06e34cd7c58275019dd5ac34c379105a9a8c5e201bf5bad8510ae9a04c0b3b": {
+      "candidate": [
+        1016,
+        258,
+        252,
+        "ok",
+        "9af3f26642bcbd4c85ca9e64c7f6cedba408799ddcba7d817883923b96b66812"
+      ],
+      "previous": [
+        1016,
+        258,
+        252,
+        "ok",
+        "9af3f26642bcbd4c85ca9e64c7f6cedba408799ddcba7d817883923b96b66812"
+      ],
+      "trafilatura": [
+        716,
+        244,
+        231,
+        "ok",
+        "e4bfe8a07aa47f29737fd8c058373a1cf487e99bdd5929fd7827d6b7af644566"
+      ]
+    },
+    "5e712c6936700d9c27d29bd59b64b9078c91d766d5cc7e00fb9d8e79ca3f13b1": {
+      "candidate": [
+        611,
+        231,
+        225,
+        "ok",
+        "3847387bb2e46d4b2095249e346fe18bf0c63b23dc0809eeb3ef2fd49b34432a"
+      ],
+      "previous": [
+        611,
+        231,
+        225,
+        "ok",
+        "3847387bb2e46d4b2095249e346fe18bf0c63b23dc0809eeb3ef2fd49b34432a"
+      ],
+      "trafilatura": [
+        277,
+        217,
+        211,
+        "ok",
+        "9f4cbab3a3c2b3936d67dffcaa48f60330f98d7a6d6dd82d5eea78748a522db4"
+      ]
+    },
+    "18a944a3245574f6990734e809a9149b334fd93c1242dc427fb0d5e39410c318": {
+      "candidate": [
+        409,
+        219,
+        213,
+        "ok",
+        "07e4e9dc9b74a10970150dc9db5309deb2d3aa235eba2f3c39ccae6807aeea85"
+      ],
+      "previous": [
+        409,
+        219,
+        213,
+        "ok",
+        "07e4e9dc9b74a10970150dc9db5309deb2d3aa235eba2f3c39ccae6807aeea85"
+      ],
+      "trafilatura": [
+        219,
+        219,
+        216,
+        "ok",
+        "220f5746192027329e0f19e1861b6ac4b4f6c1f621021241d0975f28dcde49c0"
+      ]
+    },
+    "7be248f11d67c262b1f6d5c8219adaec692b6acb78c31f58394723ed98bd7c86": {
+      "candidate": [
+        422,
+        323,
+        317,
+        "ok",
+        "bc8636e0475f40392baa3ef1b5cb2c047946c1616bfd60e310147c95a3124340"
+      ],
+      "previous": [
+        555,
+        323,
+        317,
+        "ok",
+        "e33d1e66c9517f868ab99151e287b9c861f1be449a6eef4ff7d48236d8c5b154"
+      ],
+      "trafilatura": [
+        323,
+        323,
+        320,
+        "ok",
+        "cd821ea6a51ff925d30697308b5fb9ab825f016c2c2d438fa7dfb9c66369d22d"
+      ]
+    },
+    "133b7c4ee3ae4d23faec5b9f6c15bdaaf5917aa0cad0ed9c9677e5a9729c5d4e": {
+      "candidate": [
+        1273,
+        1054,
+        1018,
+        "ok",
+        "f067e8624a342245de84963b6c0d5d6048bcd487ea34db999653864724f28314"
+      ],
+      "previous": [
+        1273,
+        1054,
+        1018,
+        "ok",
+        "f067e8624a342245de84963b6c0d5d6048bcd487ea34db999653864724f28314"
+      ],
+      "trafilatura": [
+        1110,
+        1054,
+        1051,
+        "ok",
+        "d1513182a5e507e416c73726e387c658b5d71c7b1cc267dad15347411cf2922e"
+      ]
+    },
+    "7bdf5881c6f69e44059bfd5d3bcdce5254572403661a9265c2f7bf7afd83d9e8": {
+      "candidate": [
+        806,
+        594,
+        582,
+        "ok",
+        "91e6891680c8e8b43b3edb1faeffadeecba07ea4b03db4b0d694cfce61107d1e"
+      ],
+      "previous": [
+        806,
+        594,
+        582,
+        "ok",
+        "91e6891680c8e8b43b3edb1faeffadeecba07ea4b03db4b0d694cfce61107d1e"
+      ],
+      "trafilatura": [
+        657,
+        594,
+        585,
+        "ok",
+        "4a9e3c345253071e30ba71a5c04a4c8df27d855cbe14c19638ab41e009503159"
+      ]
+    },
+    "078e7c881af2cbd8b19da2e6361a494f0d894983e09ef66d66b852bb9322cee1": {
+      "candidate": [
+        561,
+        132,
+        126,
+        "ok",
+        "be1637136e57cbe357f8a39516f1e01a4c98dbad50abdfaba3d99ab62ce952d9"
+      ],
+      "previous": [
+        561,
+        132,
+        126,
+        "ok",
+        "be1637136e57cbe357f8a39516f1e01a4c98dbad50abdfaba3d99ab62ce952d9"
+      ],
+      "trafilatura": [
+        159,
+        130,
+        118,
+        "ok",
+        "879a6546e57426436820139a93d9b956910982c305c9fc591f138fc358046512"
+      ]
+    },
+    "0bc7990d58bdec98ddd170859bdc8439172266769367c9711fc2359a2c516262": {
+      "candidate": [
+        1864,
+        123,
+        67,
+        "ok",
+        "f75a3c3b4b859a682670b05db44adb903c56d06716c7074846d4426b38fbdd83"
+      ],
+      "previous": [
+        1864,
+        123,
+        67,
+        "ok",
+        "f75a3c3b4b859a682670b05db44adb903c56d06716c7074846d4426b38fbdd83"
+      ],
+      "trafilatura": [
+        610,
+        87,
+        38,
+        "ok",
+        "1073e3022ed1c6aa021a051bfd07f69a384ccbcf552eafa88a900f582518cbbb"
+      ]
+    }
+  },
+  "summary": {
+    "readers": {
+      "candidate": {
+        "pages": 191,
+        "sites": 97,
+        "statuses": {
+          "ok": 191,
+          "empty": 0,
+          "error": 0,
+          "timeout": 0
+        },
+        "zero_tokens": 0,
+        "page_f1": 0.8007626367698257,
+        "page_four": 0.7886705426118958,
+        "site_f1": 0.8011272265230601,
+        "site_four": 0.7891669171758281
+      },
+      "previous": {
+        "pages": 191,
+        "sites": 97,
+        "statuses": {
+          "ok": 191,
+          "empty": 0,
+          "error": 0,
+          "timeout": 0
+        },
+        "zero_tokens": 0,
+        "page_f1": 0.7959491222708066,
+        "page_four": 0.7838867798178573,
+        "site_f1": 0.7963881478152629,
+        "site_four": 0.7844571300950993
+      },
+      "trafilatura": {
+        "pages": 191,
+        "sites": 97,
+        "statuses": {
+          "ok": 191,
+          "empty": 0,
+          "error": 0,
+          "timeout": 0
+        },
+        "zero_tokens": 0,
+        "page_f1": 0.9226214872437793,
+        "page_four": 0.9119825861518562,
+        "site_f1": 0.9232600564958153,
+        "site_four": 0.9127577493367951
+      }
+    },
+    "paired": {
+      "candidate_minus_trafilatura": {
+        "site_difference": -0.12213282997275524,
+        "paired95": [
+          -0.15007517585489483,
+          -0.09644713309219599
+        ],
+        "page_difference": -0.12185885047395362,
+        "better": 5,
+        "worse": 186,
+        "tied": 0,
+        "four": {
+          "site_difference": -0.12359083216096702,
+          "paired95": [
+            -0.1525926510058148,
+            -0.09581360570697943
+          ],
+          "page_difference": -0.1233120435399604,
+          "better": 7,
+          "worse": 184,
+          "tied": 0
+        }
+      },
+      "candidate_minus_previous": {
+        "site_difference": 0.004739078707797138,
+        "paired95": [
+          0.0013888074571301555,
+          0.009065139798830373
+        ],
+        "page_difference": 0.004813514499019083,
+        "better": 14,
+        "worse": 0,
+        "tied": 177,
+        "four": {
+          "site_difference": 0.004709787080728731,
+          "paired95": [
+            0.0013776314775088062,
+            0.009028490456466205
+          ],
+          "page_difference": 0.004783762794038606,
+          "better": 14,
+          "worse": 0,
+          "tied": 177
+        }
+      }
+    }
+  }
+}

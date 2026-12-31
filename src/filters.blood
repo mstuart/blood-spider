@@ -6,6 +6,8 @@ pub struct UrlFilters {
     pub allow: Vec<str> = []
     pub deny: Vec<str> = []
     pub drop_query: Vec<str> = []
+    @std.Json(omit_empty)
+    pub follow_attr: str = ""
 }
 
 priv fn valid_prefix(prefix: str) -> bool {
@@ -36,12 +38,13 @@ priv fn valid_list(values: [str], query: bool) -> bool {
 }
 
 priv fn valid_filters(filters: UrlFilters) -> bool {
-    valid_list(filters.allow.view_of(), false) && valid_list(filters.deny.view_of(), false) &&
+    (filters.follow_attr.is_empty() || (try attribute_key(filters.follow_attr)) is .Ok(_)) &&
+        valid_list(filters.allow.view_of(), false) && valid_list(filters.deny.view_of(), false) &&
         valid_list(filters.drop_query.view_of(), true)
 }
 
 priv fn saved_filters(filters: UrlFilters) -> Option<UrlFilters> {
-    if filters.allow.is_empty() && filters.deny.is_empty() && filters.drop_query.is_empty() { return .None }
+    if filters.allow.is_empty() && filters.deny.is_empty() && filters.drop_query.is_empty() && filters.follow_attr.is_empty() { return .None }
     .Some(filters.clone())
 }
 

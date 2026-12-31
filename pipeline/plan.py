@@ -1,6 +1,7 @@
 """Validate queue settings separately from the native crawler's selector checks."""
 
 import json
+import re
 from urllib.parse import urlsplit
 
 MAX_BODY = 8 * 1024 * 1024
@@ -79,13 +80,18 @@ def validate_settings(plan):
     for name, (default, limit) in defaults.items():
         integer(plan.setdefault(name, default), 3 if name == "lease_seconds" else 1, limit)
     crawl = members(plan.setdefault("crawl", {}),
-                    "depth limit delay_ms timeout_ms retries follow auto_throttle")
+                    "depth limit delay_ms timeout_ms retries follow follow_attr auto_throttle")
     ranges = {"depth": (0, 32), "limit": (1, 1000), "delay_ms": (0, 60000),
               "timeout_ms": (1, 120000), "retries": (0, 5)}
     for name in ranges.keys() & crawl.keys():
         integer(crawl[name], *ranges[name])
     if not isinstance(crawl.get("follow", ""), str) or type(crawl.get("auto_throttle", False)) is not bool:
         raise ValueError("follow must be a selector and auto_throttle must be a boolean")
+    if "follow_attr" in crawl:
+        attr = crawl["follow_attr"]
+        if not (crawl.get("follow", "").strip() and isinstance(attr, str)
+                and re.fullmatch(r"[a-zA-Z_][a-zA-Z0-9_.-]{0,127}", attr)):
+            raise ValueError("follow_attr requires a selector in follow and a valid attribute name")
     schema = members(plan.get("schema"), "rows fields key")
     fields = schema.get("fields")
     if not isinstance(fields, list) or not 1 <= len(fields) <= 64:

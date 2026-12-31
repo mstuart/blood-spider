@@ -28,13 +28,28 @@ ROOT = """
 """
 
 
+CUSTOM = """
+<base href="/docs/">
+<a class="item" href="wrong" data-url="one?ref=x">One</a>
+<a class="item" data-url="one?ref=y">Duplicate</a>
+<a class="item" data-url="/sale/two">Two</a>
+<a class="item" href="fallback">Missing</a>
+<a class="item" data-url="three" rel="nofollow">Ignore</a>
+<a class="item" data-url="//example.invalid/other">Off site</a>
+<a class="item" data-url="raw?ref=deny">Excluded before cleanup</a>
+<a class="item" data-url="clean?ref=ok">Excluded after cleanup</a>
+<a class="item" data-url="private/4">Filtered</a>
+<a data-url="ignored">Other</a>
+"""
+
+
 class Site(KeepAlive):
     def do_GET(self):
         site = self.server
         with site.lock:
             site.visits[self.path] += 1
         redirect = {"/docs/blocked": "/docs/private/hop", "/docs/ok": "/sale/c?ref=1"}.get(self.path)
-        body = {"/robots.txt": site.robots, "/": ROOT,
+        body = {"/robots.txt": site.robots, "/": ROOT, "/custom": CUSTOM,
                 "/start": '<a href="/docs/next?ref=x" rel="next">go</a>'}.get(self.path, "<p>ok</p>")
         data = body.encode()
         self.send_response(302 if redirect else 200)
@@ -67,7 +82,19 @@ def check(site, folder):
                                         "/docs/blocked", "/docs/ok", "/sale/c"], 1), site.visits
     assert crawl(site, "/", *RULES, "--limit", "2") == ["/", RETAINED]
     assert site.visits == {"/robots.txt": 1, "/": 1, RETAINED: 1}
-    for args in [("--allow-path", "relative"), ("--deny-path", "/x?key"),
+    selector = ("--follow", ".item", "--follow-attr", "DATA-URL")
+    flags = (*selector, *RULES)
+    assert crawl(site, "/custom", *flags) == ["/custom", "/docs/one", "/sale/two"]
+    assert site.visits == dict.fromkeys(["/robots.txt", "/custom", "/docs/one", "/sale/two"], 1)
+    for storage in [("--state", folder / "custom.json"), ("--stream", "--journal", folder / "custom")]:
+        assert crawl(site, "/custom", *flags, *storage, "--limit", "1") == ["/custom"]
+        crawl(site, "/custom", *RULES, "--follow", ".item", *storage, "--resume", status=2)
+        crawl(site, "/custom", *RULES, "--follow", ".item", "--follow-attr", "href",
+              *storage, "--resume", status=2)
+        assert crawl(site, "/custom", *flags, *storage, "--resume") == ["/custom", "/docs/one", "/sale/two"]
+    for args in [("--follow-attr", "href"), ("--follow", "a", "--follow-attr", "a href"),
+                 ("--follow", ".item", "--follow-attr", "x" * 129), ("--paginate", *selector),
+                 ("--allow-path", "relative"), ("--deny-path", "/x?key"),
                  ("--drop-query", "bad&key"), ("--drop-query", "x" * 65),
                  ("--allow-path", "/" + "x" * 256), ("--allow-path", "/", "--allow-path", "/"),
                  tuple(arg for i in range(17) for arg in ("--deny-path", f"/{i}"))]:

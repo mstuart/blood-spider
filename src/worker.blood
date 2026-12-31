@@ -15,7 +15,7 @@ priv fn write_worker_row(id: u64, url: str, row: Row, spec: Contract, mut stats:
 
 priv fn worker_seed(root: std.json.Value) -> JobSeed fails { InputError } {
     let .Some(v) = root.get_view("seed") else { fail .Schema }
-    only_members(v, ["url", "schema", "depth", "limit", "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow"])?
+    only_members(v, ["url", "schema", "depth", "limit", "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow", "follow_attr"])?
     let seed = job_seed(v, .None, [])?
     if seed.schema.key.is_empty() { fail .Schema }
     seed.opts.jobs = 1

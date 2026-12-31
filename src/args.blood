@@ -26,7 +26,7 @@ priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector 
                    [--keep-going] [--stats FILE]
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
-                   [--follow CSS | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
+                   [--follow CSS [--follow-attr NAME] | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
   spider audit DIR --schema FILE [--min-coverage 0..100]
   spider export DIR [--css CSS | --xpath PATH | --schema FILE | --articles | --discover] [--stats FILE]
   spider record INPUT --schema FILE [--output SNAPSHOT]
@@ -155,6 +155,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         else if key == "--allow-path" && cmd == "crawl" { cfg.net.filters.allow.push(v.clone()) }
         else if key == "--deny-path" && cmd == "crawl" { cfg.net.filters.deny.push(v.clone()) }
         else if key == "--drop-query" && cmd == "crawl" { cfg.net.filters.drop_query.push(v.clone()) }
+        else if key == "--follow-attr" && cmd == "crawl" { cfg.net.filters.follow_attr = attribute_key(v) ?? fail Usage.Value }
         else if key == "--follow" && cmd == "crawl" { cfg.net.follow = v.clone() }
         else if key == "--query" && cmd == "query" { cfg.extra = v.clone() }
         else if key == "--against" && cmd == "test" { cfg.extra = v.clone() }
@@ -208,6 +209,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         cfg.format = .Jsonl
     }
     if !valid_filters(cfg.net.filters) { fail .Value }
+    if !cfg.net.filters.follow_attr.is_empty() && cfg.net.follow.is_empty() { fail .Option }
     if cfg.net.paginate && !cfg.net.follow.is_empty() { fail .Option }
     if !cfg.net.journal.is_empty() && (!cfg.stream || !cfg.net.state.is_empty()) { fail .State }
     if cfg.net.resume && cfg.net.state.is_empty() && cfg.net.journal.is_empty() { fail .State }

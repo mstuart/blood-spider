@@ -45,7 +45,8 @@ priv struct Index {
 }
 
 priv fn options_valid(opts: CrawlOptions) -> bool {
-    valid_filters(opts.filters) && (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
+    valid_filters(opts.filters) && (opts.filters.follow_attr.is_empty() || !opts.follow.is_empty()) &&
+        (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
         opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
         opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&
         (opts.journal.is_empty() || opts.state.is_empty()) &&

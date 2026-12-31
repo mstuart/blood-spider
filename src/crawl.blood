@@ -33,11 +33,14 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
         return
     }
     let css = if follow.is_empty() { "a[href], area[href]" } else { follow.clone() }
+    let attribute = if filters.follow_attr.is_empty() { "href" } else {
+        attribute_key(filters.follow_attr) ?? fail CrawlError.Options
+    }
     let links = soup.query(css) ?? fail CrawlError.Content
     for node in links {
         if queue.len() >= QUEUE_LIMIT { break }
         if nofollow(soup.attr(node, "rel") ?? "") { continue }
-        let href = soup.attr(node, "href") ?? continue
+        let href = soup.attr(node, attribute) ?? continue
         let url = link_to(base, href, origin) ?? continue
         enqueue_link(url, page.depth + 1, origin, policy, filters, mut queue, mut index)
     }

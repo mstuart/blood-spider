@@ -55,13 +55,16 @@ priv fn job_sessions(root: std.json.Value) -> Vec<JobSession> fails { InputError
 
 priv fn job_seed(v: std.json.Value, defaults: Option<Contract>, sessions: [JobSession]) -> JobSeed fails { InputError } {
     only_members(v, ["url", "priority", "session", "schema", "keep", "depth", "limit", "jobs",
-        "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow", "paginate"])?
+        "delay_ms", "timeout_ms", "retries", "auto_throttle", "follow", "follow_attr", "paginate"])?
     let url = start_url(read_string(v, "url", "")?) ?? fail InputError.Schema
     let opts = CrawlOptions {
         depth: request_number(v, "depth", 2)?, limit: request_number(v, "limit", 50)?,
         jobs: request_number(v, "jobs", 2)?, delay_ms: request_number(v, "delay_ms", 250)?,
         timeout_ms: request_number(v, "timeout_ms", 15000)?, retries: request_number(v, "retries", 2)?,
         paginate: query_flag(v, "paginate", false)?, auto_throttle: query_flag(v, "auto_throttle", false)?, follow: read_string(v, "follow", "")?,
+    }
+    if v.get_view("follow_attr") is .Some(_) {
+        opts.filters.follow_attr = attribute_key(read_string(v, "follow_attr", "")?) ?? fail InputError.Schema
     }
     if v.get_view("session") is .Some(_) {
         let name = read_string(v, "session", "")?

@@ -31,7 +31,9 @@
         const link = row.querySelector("a");
         link.href = "/items/" + id;
         link.textContent = name;
-        row.querySelector(".price").textContent = price;
+        const label = row.querySelector(".price");
+        label.dataset.item = id;
+        label.textContent = price;
       });
       document.body.style.minHeight = (600 - pairs.length * 100) + "vh";
     }

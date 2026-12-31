@@ -14,6 +14,34 @@ const tasks = [
   ["sparse", "3 of 750 keys"],
 ];
 
+async function rollingTrial(repo) {
+  const rows = [];
+  const reports = await Promise.all(
+    ["refill", "repeat", "third"].map((name) => load(`rolling_buffer/${name}`))
+  );
+  for (const [index, report] of reports.entries()) {
+    for (const [key, label] of [
+      ["small", "8 kB"],
+      ["medium", "512 kB"],
+    ]) {
+      const { summary, rows: trials } = report.groups[key];
+      if (trials.length !== 36 || report.versions.after !== "spider 0.33.0") {
+        throw new Error("Check the HTTP refill trials");
+      }
+      const ms = (mode) => summary[mode].elapsed_ms.toFixed(1);
+      rows.push(
+        `<tr><th scope="row">${index + 1} · ${label}</th><td>${ms("before_rolling")}</td><td>${ms("after_rolling")}</td><td>${ms("after_fixed")}</td></tr>`
+      );
+    }
+  }
+  return `<section id="early-refill" aria-label="Rolling HTTP prototype">
+<h2>Should Spider start a request before writing the next row?</h2>
+<p>We tried starting one more request while Spider processed a successful response. It beat the earlier schedule in 35 of 72 pairs. For 512 kB pages, median peak memory rose in all three sets. We left the change out of 0.33.</p>
+<p>Each cell shows the median time in milliseconds for 12 crawls without added delay. We used 960 small pages or 256 larger ones after the index. The fixed window was fastest on all six medians.</p>
+<table class="spider-runs" aria-label="Rolling HTTP elapsed milliseconds"><thead><tr><th scope="col">Set and size</th><th scope="col">0.32 rolling</th><th scope="col">Trial rolling</th><th scope="col">Trial fixed</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+<p><a href="${repo}/blob/main/benchmarks/sustained/COMPARE.md">Review all 504 crawls, including the HTTPS comparison with aiohttp and lxml</a></p></section>`;
+}
+
 async function peakMemory(repo) {
   const { groups } = await load("refill_memory/incremental");
   const mb = (run) => (run.tree_pss_kib / 1024).toFixed(1);
@@ -166,9 +194,9 @@ ${row("Trafilatura 2.4", "trafilatura")}
 }
 
 async function development(repo) {
-  const { scores, version } = await load("webmain/columns");
+  const { scores, version } = await load("webmain/panels");
   if (
-    version !== "spider 0.30.0" ||
+    version !== "spider 0.33.0" ||
     scores.later_md.pages !== 212 ||
     scores.initial_text.pages !== 176
   ) {
@@ -176,17 +204,17 @@ async function development(repo) {
   }
   const row = (label, data) =>
     `<tr><th scope="row">${label}</th><td>${data.previous.toFixed(4)}</td><td>${data.current.toFixed(4)}</td><td>${data.trafilatura.toFixed(4)}</td></tr>`;
-  return `<section id="known-pages" aria-label="Spider 0.30 on two known sets">
+  return `<section id="known-pages" aria-label="Spider 0.33 on two known sets">
 <h2>What changed on the 388 pages we reviewed?</h2>
 <p>We used both groups during development. The table shows mean word F1. A blank or failed result counts as zero. Markdown keeps the main content. Text uses the article reader. Both allow larger saved files.</p>
-<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.30</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
+<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.33</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
 ${row("176 Markdown", scores.initial_md)}
 ${row("212 Markdown", scores.later_md)}
 ${row("176 text", scores.initial_text)}
 ${row("212 text", scores.later_text)}
 </tbody></table>
-<p>On the later 212 pages, ${scores.later_md.better} Markdown results improved and ${scores.later_md.worse} scored lower. The article reader returned ${scores.later_text.empty} empty results. Keep the original comparison below separate when estimating quality on other sites.</p>
-<p><a href="${repo}/blob/main/benchmarks/webmain/COLUMNS.md">Review every changed score and replay both groups</a></p></section>`;
+<p>Compared with 0.26 on the later 212 pages, ${scores.later_md.better} Markdown results improved and ${scores.later_md.worse} scored lower. The article reader returned ${scores.later_text.empty} empty results. Keep the original comparison below separate when estimating quality on other sites.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/PANELS.md">Review every changed score and replay both groups</a></p></section>`;
 }
 
 async function unfamiliar(repo) {
@@ -384,7 +412,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

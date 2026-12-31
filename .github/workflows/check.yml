@@ -118,6 +118,7 @@ jobs:
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/followup.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/structure.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/columns.json
+      - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/panels.json
       - run: python3 -I -B benchmarks/window_tail/run.py --verify
       - run: python3 -I -B benchmarks/window_tail/test.py
       - name: Verify the frozen WebMainBench comparison and all page-level scores
@@ -133,6 +134,9 @@ jobs:
           python3 -I -B benchmarks/refill_memory/test.py
           python3 -I -B benchmarks/rolling_buffer/test.py
           python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/results.json
+          python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/refill.json
+          python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/repeat.json
+          python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/third.json
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/results.json
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/incremental.json
       - name: Check the multilingual cohort and frozen reader settings
@@ -188,6 +192,7 @@ jobs:
           py="$RUNNER_TEMP/xpath/bin/python"
           "$py" -I -B scripts/union_xpath.py ./spider
           "$py" -I -B scripts/xpath_positions.py ./spider
+          "$py" -I -B scripts/xpath_last.py ./spider
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
           "$py" scripts/documents.py ./spider
@@ -220,6 +225,8 @@ jobs:
           python3 -I -B benchmarks/sustained/run.py --verify
           python3 -I -B benchmarks/sustained/run.py --verify benchmarks/sustained/recheck-0.17.1.json
           python3 -I -B benchmarks/sustained/run.py --verify benchmarks/sustained/guarded.json
+          python3 -I -B benchmarks/sustained/run.py --verify benchmarks/sustained/compare-0.33.0.json
+          python3 -I -B benchmarks/sustained/compare_report.py
           python3 -I -B benchmarks/ingest/run.py --verify
           python3 -I -B benchmarks/windows/run.py --verify
           python3 -I -B pool/throughput.py ./spider-pool --rounds 2 > "$RUNNER_TEMP/pool.json"

@@ -1,6 +1,6 @@
 # Rolling HTTP on a server with no added delay
 
-Fixed windows finished first in most rounds on this loopback server. If the responses arrive at about the same time, start with the default fixed windows. If a slow response holds up the rest of the queue, [check the separate delayed-response trials](../window_tail/).
+Fixed windows finished first in most rounds on this loopback server. If the responses arrive at about the same time, try `--jobs 4 --window 16` with `--rolling` off. If a slow response holds up the rest of the queue, [check the separate delayed-response trials](../window_tail/).
 
 We compared optimized Linux builds from [0.29](https://github.com/mstuart/blood-spider/commit/932c350) and [0.30](https://github.com/mstuart/blood-spider/commit/d8d41f3) built with Blood 0.0.27. The later build reuses the first response buffer. Other source changes and host load can affect the results. This comparison cannot isolate the effect of that change.
 

@@ -421,6 +421,7 @@ def office(tmp):
     assert result["blocks"][0]["sheet"] == "Stock" and result["issues"]
     assert result["blocks"][0]["confidence"] > result["blocks"][2]["confidence"]
     empty_inline_strings(book, main, parts)
+    merged_labels(book, main)
     sheet = parts["xl/sheet.xml"]
     parts["xl/sheet.xml"] = sheet.replace("<t>Pen</t>", '<t xml:space="preserve"> Pen </t>')
     archive(book, main, parts)
@@ -483,6 +484,51 @@ def empty_inline_strings(book, main, parts):
         '<c t="inlineStr">&#160;</c>',
     ):
         read(rows.replace(blank, replacement), status=2)
+
+
+def merged_labels(book, main):
+    """Keep a merged header distinct from a header followed by empty cells."""
+    rows = """<row><c/><c t="inlineStr"><is><t>Orders</t></is></c><c/></row>
+        <row><c t="s"><v>0</v></c><c><v>160</v></c></row>
+        <row><c/><c><v>180</v></c></row>
+        <row><c><f>SUM(B2:B3)</f><v>340</v></c></row>"""
+
+    def read(ranges, data=rows, status=0):
+        merges = "".join(f'<mergeCell ref="{ref}"/>' for ref in ranges)
+        archive(book, main, {
+            main: f'<workbook xmlns="{X}" xmlns:r="{REL}"><sheets><sheet name="Stock" r:id="r1"/>'
+                  '<sheet name="Other" r:id="r2"/></sheets></workbook>',
+            "xl/_rels/workbook.xml.rels": relations(
+                ("worksheet", "stock.xml"), ("worksheet", "other.xml"), ("sharedStrings", "strings.xml")
+            ),
+            "xl/strings.xml": f'<sst xmlns="{X}"><si><r><t>We</t></r><r><t>st</t></r></si></sst>',
+            "xl/stock.xml": f'<worksheet xmlns="{X}"><sheetData>{data}</sheetData>'
+                            f'<mergeCells>{merges}</mergeCells></worksheet>',
+            "xl/other.xml": f'<worksheet xmlns="{X}"><sheetData><row><c r="B1"><v>1</v></c></row>'
+                            '</sheetData></worksheet>',
+        })
+        return run("read", book, status=status)
+
+    plain = read([])
+    merged = read(["A4:B4", "A2:A3", "B1:C1", "D1"])
+    assert merged["text"] == plain["text"] == "Orders\n\nWest\n\n160\n\n180\n\n340\n\n1"
+    assert [b.pop("merged_range", None) for b in merged["blocks"]] == [
+        "B1:C1", "A2:A3", None, None, "A4:B4", None,
+    ]
+    assert merged["blocks"] == plain["blocks"]
+    full = read(["A1:XFD1048576"], '<row><c><v>0</v></c></row>')
+    assert full["blocks"][0]["merged_range"] == "A1:XFD1048576"
+
+    # Keep stored values and warn if the merged display can hide one.
+    extra = read(["B1:C1"], rows.replace("</is></c><c/>", "</is></c><c><v>19</v></c>"), status=1)
+    assert len(extra["issues"]) == 1 and "xl/stock.xml#C1" in extra["issues"][0]
+    assert extra["blocks"][1]["text"] == "19" and extra["blocks"][1]["merged_range"] == "B1:C1"
+    for bad in (
+        ["A1:B2", "B2:C3"], ["A1:B2", "A1:B2"], ["B1:C9", "A2:D3"], ["C2:A2"], ["A3:A2"],
+        [""], ["A1:"], ["A1:B2:C3"], ["A0:B1"], ["A1:XFE1"], ["A1:A1048577"],
+    ):
+        read(bad, status=2)
+    read([f"D{i}:E{i}" for i in range(1, 10002)], status=2)
 
 
 def charts(slides, main, base):

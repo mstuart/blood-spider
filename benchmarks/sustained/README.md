@@ -1,5 +1,7 @@
 # Compare sustained crawls with large responses
 
+[Compare 0.32 and a 0.33 prototype with fixed windows, rolling HTTP and the Python client](../sustained/COMPARE.md).
+
 ## Compare 0.17.1 and 0.15 on the same machine
 
 Spider 0.17.1 used less peak memory than 0.15 in all 72 paired runs with 1.46 MB pages. It finished the 129-page HTTP crawl faster on the first six rounds and the twelve-round repeat. **HTTPS was slower in both comparisons of the 129-page workload.** The two versions split those 18 HTTPS races evenly. Their median paired elapsed time ratio was 1.019 for 0.17.1 divided by 0.15.

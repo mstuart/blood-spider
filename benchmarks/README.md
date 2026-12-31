@@ -2,6 +2,8 @@
 
 Compare the [first results on 385 historical news sites](daniel/RESULTS.md) with the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
 
+For 0.33, [compare a scheduling prototype over 504 HTTP and HTTPS crawls](sustained/COMPARE.md), [see which links the Markdown reader dropped](webmain/PANELS.md) and [check XPath predicate order against lxml](../scripts/xpath_last.py).
+
 For 0.32, [replay the 1,171 news articles](daniel/DEVELOPMENT.md), [check both collection modes on mixed pages](webmain/LISTINGS.md) and [test changes in form ownership](form_groups/#check-form-owners-and-named-regions).
 
 For 0.31, [check list attributes against Chromium](css_selectors/#other-list-attributes) and [compare RSS and Atom links with feedparser](feed_bases/).

@@ -1,0 +1,28 @@
+diff --git a/src/rolling.blood b/src/rolling.blood
+index 9257c63..bc5bee2 100644
+--- a/src/rolling.blood
++++ b/src/rolling.blood
+@@ -103,6 +103,23 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
+             .Ok(r) => move r,
+             .Err(e) => fail problem("crawl failed ($e)"),
+         }
++        // With a full set of workers and no queued replies, hand this slot
++        // straight back before parsing and emitting its successful response.
++        // The replacement inherits the full reservation in used. The response
++        // we still hold must fit alongside it until the commit returns.
++        let ahead = submitted-first
++        if id == first && reply.status >= 200 && reply.status < 300 &&
++            ahead == stream.opts.jobs && active+1 == ahead && stream.opts.window > ahead &&
++            submitted < urls.len() && ahead < count && used <= limit-reply.body.len() &&
++            stop.load(std.sync.Ordering.Acquire) == 0 {
++            if tasks.send(submitted) is .Err(_) { fail problem("worker stopped") }
++            submitted += 1
++            active += 1
++            commit_stream_reply(urls, first, move reply, mut slot, mut stream, spec,
++                selection, mut emitted, mut pool)?
++            first += 1
++            continue
++        }
+         used = used-PAGE_BYTES+reply.body.len()
+         ready[id % count] = .Some(move reply)
+     }

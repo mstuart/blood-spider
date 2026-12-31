@@ -22,7 +22,10 @@ function feed(pane, staged = false) {
         document.querySelectorAll("p").forEach((row, i) => {
           const id = index * 2 + i;
           row.dataset.id = String(id);
-          row.textContent = "Item " + id;
+          const label = document.createElement("span");
+          label.dataset.item = String(id);
+          label.textContent = "Item " + id;
+          row.replaceChildren(label);
         });
         document.body.dataset.index = String(index);
         document.getElementById("pane").setAttribute("aria-busy", "false");
@@ -57,6 +60,20 @@ test("shadow lookup only applies to a named field with a CSS selector", () => {
   assert.equal(schema.properties.shadow.type, "boolean");
 });
 
+test("matching a field to its row key requires a strict descendant and an attribute name", () => {
+  const origin = "http://127.0.0.1";
+  const name = { selector: "span", required: true, matchKeyAttr: "data-item" };
+  validate({ ...action, fields: { name } }, origin);
+  for (const field of [{ matchKeyAttr: "data-item", required: true },
+    { selector: "span", matchKeyAttr: "data-item" }, { ...name, required: false },
+    ...[true, null, "", "bad name", "x".repeat(129)].map(matchKeyAttr => ({ ...name, matchKeyAttr }))]) {
+    assert.throws(() => validate({ ...action, fields: { name: field } }, origin));
+  }
+  assert.throws(() => validate({ ...action, matchKeyAttr: "data-item" }, origin));
+  const schema = sessionTool.inputSchema.properties.fields.additionalProperties.properties;
+  assert.equal(schema.matchKeyAttr.pattern, schema.attr.pattern);
+});
+
 const cards = `<!doctype html><x-card data-id="A"><i>Local</i></x-card>
   <x-card data-id="B"></x-card><button>More</button>
   <script>
@@ -65,14 +82,14 @@ const cards = `<!doctype html><x-card data-id="A"><i>Local</i></x-card>
       const root = card.shadowRoot ?? card.attachShadow({mode: "open"});
       root.innerHTML = '<i>Remote</i><x-price></x-price><x-extra></x-extra>';
       root.querySelector("x-price").attachShadow({mode: "open"}).innerHTML =
-        '<a href="/item/' + card.dataset.id + '">' + price + '</a>';
+        '<a data-item="' + card.dataset.id + '" href="/item/' + card.dataset.id + '">' + price + '</a>';
       root.querySelector("x-extra").attachShadow({mode: "closed"}).innerHTML = "<b>Private</b>";
     }
     paint(a, "$42");
     paint(b, "$75");
     document.querySelector("button").onclick = () => {
       a.dataset.id = "C";
-      setTimeout(() => { paint(a, "$95"); paint(b, "$80"); document.body.id = "ready" }, 40);
+      setTimeout(() => { paint(a, "$95"); paint(b, "$80"); document.body.id = "ready" }, 350);
     };
   </script>`;
 
@@ -109,7 +126,8 @@ test("keyed rows read nested open components together as hosts are reused", asyn
       collect: "x-card", keyAttr: "data-id", loadMore: "button", maxRounds: 1,
       stableMs: 150, timeoutMs: 2000,
       fields: {
-        price: { selector: "a", shadow: true }, url: { selector: "a", shadow: true, attr: "href" },
+        price: { selector: "a", shadow: true },
+        url: { selector: "a", shadow: true, attr: "href", required: true, matchKeyAttr: "data-item" },
         source: { selector: "i", shadow: true }, legacy: { selector: "a" },
         private: { selector: "b", shadow: true },
       },
@@ -208,6 +226,15 @@ test("step through delayed virtual rows in a document, a pane and a same-origin 
       spec("/pane", { ...pane, limit: 5 }),
       spec("/staged", { ...pane, collect: '#pane[aria-busy="false"] p', timeoutMs: 2500 }),
     );
+    // No panel readiness selector. The old labels outlast stableMs on every scroll.
+    const [matched] = await walk(spec("/staged", {
+      ...pane, timeoutMs: 2500, limit: 8,
+      fields: { name: { selector: "span", required: true, matchKeyAttr: "data-item" } },
+    }));
+    assert.deepEqual(matched.rows, expected);
+    assert.deepEqual(matched.conflicts, []);
+    assert.equal(matched.stopReason, "limit");
+    assert.equal(matched.rounds, 3);
     assert.deepEqual(jump.rows, [...expected.slice(0, 2), ...expected.slice(-2)]);
     assert.deepEqual(outside.rows, expected.slice(0, 2));
     for (const collection of [stepped, nested, frame, staged]) {
@@ -255,6 +282,19 @@ test("required fields wait for one nonblank value in every row before a click", 
     const legacy = await read({ timeoutMs: 2500, limit: 2, fields: { price: { selector: "i" } } });
     assert.equal(legacy.rows[1].fields.price, "30");
     await assert.rejects(read());
+    const matched = { price: { ...price, matchKeyAttr: "data-item" } };
+    await page.locator("i").first().evaluate(el => el.dataset.item = "A");
+    await row.evaluate(el => el.innerHTML = '<i data-item="A">42</i>');
+    // A single nonblank price passes required:true even when it belongs to A.
+    const stale = await read({ timeoutMs: 2500, limit: 2 });
+    assert.deepEqual(stale.rows[1], { key: "B", fields: { price: "42" }, conflicted: false });
+    for (const marker of ["A", "b", "B ", null]) {
+      await row.locator("i").evaluate((el, value) => {
+        if (value === null) el.removeAttribute("data-item");
+        else el.dataset.item = value;
+      }, marker);
+      await assert.rejects(read({ fields: matched }));
+    }
     await row.evaluate(el => el.innerHTML = "<i> </i>");
     await assert.rejects(read());
     await row.evaluate(el => el.innerHTML = "");

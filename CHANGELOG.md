@@ -1,17 +1,23 @@
-# Blood Spider 0.32.0
+# Blood Spider 0.33.0
 
-## Check which form owns a field
+## Wait for the label that belongs to a browser row
 
-Spider can now withhold a value when the control moves between named forms or regions. If a control points to a form by ID, Spider looks for one matching native form. A duplicate or missing owner can trigger review even when the price or postal code still matches a second selector.
+A scrolling table can reuse a row for item 102 while it still displays the price for item 101. Add `"matchKeyAttr": "data-id"` to a required field when its child element also identifies the item. Spider waits for exactly one matching element with the row's key and a nonblank value. If the keys never agree, the collection fails at the deadline.
 
-[Check your recording](https://github.com/mstuart/blood-spider/blob/v0.32.0/docs/adaptive.md#check-which-form-owns-a-control) before enabling recovery. The reader rebuilds these names from older saved HTML. Keep a copy of the old recording for rollbacks.
+See the [browser plan and live session example](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/browser.md#match-a-label-to-its-row). Existing plans keep their current behavior.
 
-## Keep completed visits when a pause reaches the lease deadline
+## Select the last matching sibling
 
-A serial [frontier worker](https://github.com/mstuart/blood-spider/blob/v0.32.0/docs/frontier.md#distribute-work) can now return completed visits before the next crawl delay consumes the remaining lease. The coordinator keeps the origin on cooldown and leaves unsent URLs pending. A worker still needs enough time to fetch the robots policy and complete at least one permitted visit.
+`//section[last()][normalize-space(.)='Total']` now reads text only from the last section under each parent. Earlier siblings no longer exhaust the string budget for this query. Move `[last()]` to the end to check every section first. The [predicate limits](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/query.md) still apply to text that Spider reads.
 
-Upgrade the coordinator first. A partial reply caused by normal request spacing includes `crawl_delay_ms`. An earlier coordinator can reject that reply.
+## Find a spreadsheet label's range
 
-## Read older articles and archives
+The [XLSX reader](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/documents.md) includes `merged_range` on values in merged cells. A heading at B1 spanning two columns can now report `B1:C1`. Check `issues` for stored values outside the top-left cell. Spider leaves blank cells empty.
 
-The [article reader](https://github.com/mstuart/blood-spider/blob/v0.32.0/docs/articles.md) checks for a story inside a misplaced heading or table cell when ordinary extraction finds no body. It requires a single candidate with substantial prose and a matching title. Use the [collection reader](https://github.com/mstuart/blood-spider/blob/v0.32.0/docs/collections.md) for an archive with several posts. It now recognizes a layout marked `not-footer` while still excluding a real footer.
+## Read lessons without the related topics menu
+
+The [main Markdown reader](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/query.md#keep-the-main-content) recognizes groups of buttons after a lesson and more side-column names. If the links themselves are your material, compare the full conversion before using `--main`.
+
+## Choose a request schedule
+
+[Review 504 local crawls](https://github.com/mstuart/blood-spider/blob/v0.33.0/benchmarks/sustained/COMPARE.md) before switching schedules. We tested an earlier refill for rolling HTTP and left it out of the release. It finished first against the earlier rolling schedule in 35 of 72 pairs. Fixed windows finished faster than the prototype in 64 of 72 pairs.

@@ -210,7 +210,11 @@ This action reads each product's ID, name, link, and price.
   "fields": {
     "name": { "selector": "a" },
     "href": { "selector": "a", "attr": "href" },
-    "price": { "selector": ".price", "required": true }
+    "price": {
+      "selector": ".price",
+      "required": true,
+      "matchKeyAttr": "data-item"
+    }
   },
   "scroll": true,
   "timeoutMs": 1200
@@ -260,6 +264,20 @@ Each required field needs exactly one match per selected row and a nonblank valu
 
 This setting checks the rows present. It cannot guarantee that the list contains any rows. Use a [list wait](#wait-for-an-update) first if the page must have a result.
 
+### Match a label to its row
+
+A virtual list can reuse a row for product `104` while the price still belongs to product `103`. A single nonblank price can pass `required` and remain unchanged for the entire `stableMs` interval.
+
+If the price carries its own product ID, compare it with the row key. The [example plan](../examples/browser-rows.json) sets `keyAttr` to `data-id` and `matchKeyAttr` to `data-item` on the price field. In the following row, Spider waits for `data-item="104"` on the price before accepting the sample.
+
+```html
+<li data-id="104"><span class="price" data-item="103">$10</span></li>
+```
+
+In a plan or [live session](#keep-a-page-open), set `matchKeyAttr` on a field with a `selector` and `"required": true`. Spider checks the attribute on the same descendant it reads for text or `attr`. The strings must match exactly, including case and whitespace. A missing or different ID restarts the stability check for the whole sample. Spider records no rows or conflicts from that sample. If the mismatch persists until `timeoutMs`, the action fails without advancing the list.
+
+Choose a marker that updates with the field's value. If the application changes both IDs before updating the price, use a completion marker on the panel instead.
+
 ### Choose how to load more
 
 Supply exactly one of `loadMore` or `scroll` in each action.
@@ -303,7 +321,7 @@ Choose a step smaller than the height of the visible list so consecutive samples
 
 Use both options only with `scroll: true`. You can omit either option. A container selector must match one element with a positive client height when Spider scrolls it. Without a step, Spider scrolls directly to the bottom of the panel. The row selector still applies to the whole document or the selected frame. Include the panel in the row selector to exclude unrelated rows.
 
-If a list assigns new keys before their labels or prices arrive, a key can appear stable with the previous row's text. When the application marks the panel busy on every refresh, use a selector such as `#products[aria-busy="false"] [data-id]` to sample only completed updates. A separate wait before collection covers only the first window. Without a completion marker, choose `stableMs` longer than the expected delay between field updates and inspect the results for stale pairs.
+If a list assigns new keys before their labels or prices arrive, [match a label to its row](#match-a-label-to-its-row) on every scroll. When the application marks the panel busy on every refresh, use a selector such as `#products[aria-busy="false"] [data-id]` to sample only completed updates. A separate wait before collection covers only the first window. Without a completion marker, choose `stableMs` longer than the expected delay between field updates and inspect the results for stale pairs.
 
 Spider samples all matches together before the first click or scroll and after each one. Without `keyAttr`, it compares ordered DOM text content, including hidden descendants, or literal attribute values when you specify `attr`. It skips missing attributes and keeps the first occurrence of each exact string, including empty strings. Use a stable identifier such as `data-id` to distinguish items that share a label.
 

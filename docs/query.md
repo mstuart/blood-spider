@@ -116,6 +116,10 @@ Use `//a[normalize-space(.)='Buy now']/@href` to find a link even if its label c
 
 These string predicates can revisit nested content. Each query or field evaluation allows up to 1,000,000 additional node visits and 16 MiB of input text across string predicates, including union branches. Exceeding either bound returns `Limit` and discards partial matches.
 
+Predicate order determines which text counts toward those limits. Use `//section[last()][normalize-space(.)='Total']` to check only the last section under each parent. If its label differs, that parent contributes no match. Use `//section[normalize-space(.)='Total'][last()]` to read every section and keep the last match under each parent.
+
+To [compare both orders with lxml](../scripts/xpath_last.py), run `python3 -I -B scripts/xpath_last.py ./spider` from the repository root with lxml installed. The script also checks that selecting large nested sections still triggers the text limit.
+
 ## Reuse a parsed document in Blood
 
 ```blood
@@ -167,6 +171,8 @@ The library equivalent is `spider.markdown(html)?`. It formats headings, paragra
 With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
 
 To keep the whole page, omit `--main`. The main filter can drop a narrow side column when it follows substantial prose and most of its text is linked. It also checks for a related-product grid after a title and description inside a marked-up product. Both checks require at least eight links. Tables, figures, numbered lists and labeled bibliographies protect content from this filter.
+
+On a lesson page, `--main` can omit a panel of links to other lessons. It looks for at least 24 button links in two or more groups after prose. A list, an explanatory paragraph or a link to a section on the same page rules out this check. If your reading list uses groups of buttons, compare the output with `spider markdown INPUT` before indexing it.
 
 The main filter can retain a long directory when a numbered series or several titled groups account for most of the page. It still ignores navigation menus. Use the full conversion to keep unrelated lists, tiny scrolling strips or fixed boxes placed far outside the viewport.
 

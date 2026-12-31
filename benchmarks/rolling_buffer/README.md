@@ -1,5 +1,7 @@
 # Compare rolling HTTP before and after a buffer change
 
+[Compare 0.32 and a 0.33 prototype with fixed windows, rolling HTTP and the Python client](../sustained/COMPARE.md).
+
 Read the [results from 72 crawls](RESULTS.md) or run your own comparison.
 
 Use two optimized Linux builds from the same toolchain. Keep other host activity low.

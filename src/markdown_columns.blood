@@ -6,6 +6,10 @@ priv fn md_column_marker(word: str) -> bool {
     if word.starts_with("text-") || word.starts_with("align-") { return false }
     if word == "right" || word == "left" || word.ends_with("-right") || word.ends_with("-left") ||
         word.ends_with("-sidebar") || word.starts_with("sidebar-") { return true }
+    // Class and id markers are already lowercase. Match whole compound
+    // names so textRight and other alignment utilities remain unrelated.
+    if word == "colright" || word == "colleft" || word == "columnright" || word == "columnleft" ||
+        word == "contentright" || word == "contentleft" { return true }
     if !word.starts_with("col-") || word.len() < 5 || word.len() > 9 { return false }
     let width = word.byte(word.len()-1)
     if width < '1' || width > '5' { return false }
@@ -25,14 +29,64 @@ priv fn md_described_product(page: bsoup.Soup, part: MdSpan) -> bool {
     false
 }
 
+priv fn md_reference_column(word: str) -> bool {
+    word.contains("bibliograph") || word.contains("reference") || word.contains("citation") ||
+        word == "toc" || word == "ref-list" || word == "table-of-contents" || word == "directory"
+}
+
+// A lesson can end with several groups of buttons for other topics.
+// Require only headings and button links in layout wrappers. Lists,
+// inline links, even short descriptions and structured material stay.
+priv fn md_button_panel(page: bsoup.Soup, part: MdSpan, parent: MdSpan) -> bool {
+    if part.bytes < 600 || part.links * 10 < part.bytes * 9 ||
+        !signal(page,part.node,"role","").is_empty() || signal(page,parent.node,"role","").starts_with("doc-") ||
+        article_marker(page,parent.node).split_whitespace().any({ word => md_reference_column(word) }) { return false }
+    let headings = 0u64
+    let count = 0u64
+    let previous = 0u64
+    for node in page.descendants(part.node) {
+        if page.kind(node) is .Text | .CData {
+            if page.data(node).trim().is_empty() { continue }
+            let owner = page.parent(node) ?? return false
+            let name = page.name(owner)
+            if name != "a" && name != "h2" && name != "h3" { return false }
+            continue
+        }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let role = signal(page,node,"role","")
+        let mark = article_marker(page,node)
+        if mark.split_whitespace().any({ word => md_reference_column(word) }) { return false }
+        if tag == "a" || tag == "h2" || tag == "h3" {
+            let label = page.first_child(node) ?? return false
+            if !(page.kind(label) is .Text) || page.data(label).trim().is_empty() ||
+                page.next_sibling(label) is .Some(_) { return false }
+        }
+        if tag == "a" {
+            let href = page.attr(node,"href") ?? return false
+            if headings == 0 || href.trim().is_empty() || href.trim().starts_with("#") ||
+                (!role.is_empty() && role != "button") ||
+                (role != "button" && !mark.split_whitespace().any({ word => word == "btn" || word == "button" })) {
+                return false
+            }
+            count += 1
+        } else if !role.is_empty() { return false }
+        else if tag == "h2" || tag == "h3" {
+            if headings > 0 && count - previous < 4 { return false }
+            headings += 1
+            previous = count
+        } else if tag != "div" && tag != "section" { return false }
+    }
+    headings >= 2 && count >= 24 && count - previous >= 4
+}
+
 priv fn md_secondary_column(page: bsoup.Soup, tag: str, part: MdSpan, parent: MdSpan, stack: [MdSpan]) -> bool {
     if (tag != "div" && tag != "section") || part.prose > 0 || part.story_body || part.bibliography ||
         part.links == 0 || part.bytes < 150 { return false }
     let side = false
     let products = false
     for word in article_marker(page,part.node).split_whitespace() {
-        if word.contains("bibliograph") || word.contains("reference") || word.contains("citation") ||
-            word == "toc" || word == "ref-list" || word == "table-of-contents" || word == "directory" { return false }
+        if md_reference_column(word) { return false }
         if md_column_marker(word) { side = true }
         if word == "related-products" || word == "product-related" || word == "recommended-products" ||
             word == "product-recommendations" || word == "cross-sells" || word == "upsells" { products = true }
@@ -44,9 +98,10 @@ priv fn md_secondary_column(page: bsoup.Soup, tag: str, part: MdSpan, parent: Md
             if md_described_product(page,stack[stack.len()-1-depth]) { described = true; break }
         }
         if !described { return false }
-    } else if !side || parent.prose == 0 || parent.bytes < 200 || parent.links * 2 > parent.bytes ||
+    } else if parent.prose == 0 || parent.bytes < 200 || parent.links * 2 > parent.bytes ||
         part.links * 10 < part.bytes * 7 { return false }
     if signal(page,part.node,"role","").starts_with("doc-") || md_bibliography(page,part.node) { return false }
+    if !side && !products { return md_button_panel(page, part, parent) }
     let links = 0u64
     for child in page.descendants(part.node) {
         if !(page.kind(child) is .Tag) { continue }

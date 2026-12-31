@@ -70,6 +70,34 @@ test "XPath positions separate earlier and later tests within each step" {
     }
 }
 
+test "XPath last charges trailing predicates only for the selected siblings" {
+    let page = parse_page("<ul><li>skip</li><li>ok</li></ul><ul><li>ok</li><li>no</li></ul>")?
+    let query = parse_xpath("//li[last()][normalize-space(.)='ok']")?
+    let work = XPathWork { visits: 999998, bytes: 16777212 }
+    let result = evaluate_xpath(query, page, page.root(), mut work)?
+    assert result.len() == 1
+    assert work.visits == 1000000 && work.bytes == 16777216
+
+    let bytes = XPathWork { bytes: 16777213 }
+    assert (try evaluate_xpath(query, page, page.root(), mut bytes)) is .Err(ExtractError.Limit)
+    let visits = XPathWork { visits: 999999 }
+    assert (try evaluate_xpath(query, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
+    let before = parse_xpath("//li[normalize-space(.)='ok'][last()]")?
+    let all = XPathWork { bytes: 16777212 }
+    assert (try evaluate_xpath(before, page, page.root(), mut all)) is .Err(ExtractError.Limit)
+}
+
+test "XPath last preserves empty and missing attribute comparisons" {
+    let doc = Document.parse("<ul><li id=a title=''></li><li id=b></li></ul><ul><li id=c title=''></li></ul>")?
+    let empty = doc.xpath("//li[last()][@title='']/@id")?
+    assert empty.len() == 1 && empty[0] == "c"
+    let missing = doc.xpath("//li[last()][not(@title='')]/@id")?
+    assert missing.len() == 1 && missing[0] == "b"
+    assert doc.xpath("//li[last()][@title!='']/@id")?.is_empty()
+    assert doc.xpath("//li[last()][not(@title!='')]/@id")?.len() == 2
+    assert doc.xpath("//li[last()][contains(@title,'')]/@id")?.len() == 2
+}
+
 test "XPath context strings preserve markup boundaries and XML spaces" {
     let html = r#"<section><a id='indent'>
          Buy <b>now</b>

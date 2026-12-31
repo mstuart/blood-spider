@@ -52,3 +52,61 @@ test "main markdown trims product recommendations only after a described product
         assert main_markdown(page)?.contains("Other news")
     }
 }
+
+test "main markdown recognizes compact side column names without matching alignment helpers" {
+    let intro = md_column_intro()
+    let links = md_column_links()
+    for name in ["ContentRight", "ContentLeft", "colRight", "ColLeft", "columnLeft", "ColumnRight"] {
+        let panel = "<div id='$name'>$links</div>"
+        assert main_markdown("<main>$intro$panel</main>")? == markdown(intro)?
+        assert main_markdown("<main>$panel$intro</main>")?.contains("Other news")
+    }
+    for name in ["alignRight", "textLeft", "contentRightNow", "MainContentLeft"] {
+        assert main_markdown("<main>$intro<div class='$name'>$links</div></main>")?.contains("Other news")
+    }
+}
+
+priv fn md_topic_buttons() -> str {
+    let links = ""
+    for i in 0..12 {
+        links.push("<a class='btn compact' href='/topics/$i'>Additional practice material for topic $i</a>")
+    }
+    move links
+}
+
+test "main markdown drops grouped navigation buttons only after prose" {
+    let buttons = md_topic_buttons()
+    let groups = "<h2>Other subjects</h2><div>$buttons</div><h3>More lessons</h3><div>$buttons</div>"
+    let panel = "<section><div>$groups</div></section>"
+    let intro = md_column_intro()
+    let lesson = "<h1>Observation methods</h1>$intro"
+    let page = "<main>$lesson$panel</main>"
+    assert main_markdown(page)? == markdown(lesson)?
+    assert markdown(page)?.contains("Additional practice")
+    for html in ["<main>$panel$lesson</main>", "<main><h1>All subjects</h1>$panel</main>",
+        "<main>$lesson<div class='directory'>$groups</div></main>",
+        "<main>$lesson<div role='doc-bibliography'>$groups</div></main>",
+        "<main>$lesson<div><h2>Only one section</h2>$buttons$buttons</div></main>",
+        "<main>$lesson<div>$groups<p>Complete the practice first.</p></div></main>",
+        "<main>$lesson<div>$groups<figure>Study map</figure></div></main>"] {
+        assert main_markdown(html)?.contains("Additional practice")
+    }
+    for attrs in ["class='btnish'", "class='reading'", "role='link'"] {
+        let readings = page.replace("class='btn compact'",attrs)
+        assert main_markdown(readings)?.contains("Additional practice")
+    }
+    let sections = page.replace("href='/topics/","href='#topic-")
+    assert main_markdown(sections)?.contains("Additional practice")
+}
+
+test "main markdown keeps in-prose lesson links and assigned reading lists" {
+    let intro = md_column_intro()
+    let buttons = md_topic_buttons()
+    let list = "<ul><li>$buttons</li></ul>"
+    let lesson = "<h1>Recording observations</h1>$intro<p>Use the <a class='btn' href='/key'>species key</a> during fieldwork.</p>"
+    let exercises = "<div><h2>Before class</h2>$list<h3>After class</h3>$list</div>"
+    let html = "<main>$lesson$exercises</main>"
+    let result = main_markdown(html)?
+    assert result.contains("[species key](/key)") && result.contains("Additional practice")
+    assert result == markdown(html)?
+}

@@ -323,6 +323,16 @@ def rich_string(node):
     return "".join(spreadsheet_text(t.text or "") for t in node.xpath("x:t | x:r/x:t", namespaces=NS))
 
 
+def cell_position(ref):
+    match = re.fullmatch("([A-Z]{1,3})([1-9][0-9]{0,6})", ref)
+    require(match and int(match[2]) <= 1048576, "malformed cell address")
+    column = 0
+    for char in match[1]:
+        column = column * 26 + ord(char) - 64
+    require(column <= 16384, "column outside worksheet")
+    return int(match[2]), column
+
+
 def worksheet_cells(root):
     """Missing references advance one row or cell, even across empty entries."""
     number = 0
@@ -339,23 +349,64 @@ def worksheet_cells(root):
             ref = cell.get("r")
             if ref is None:
                 column += 1
+                require(column <= 16384, "column outside worksheet")
                 n, letters = column, ""
                 while n:
                     n, rem = divmod(n - 1, 26)
                     letters = chr(65 + rem) + letters
                 ref = letters + str(number)
             else:
-                match = re.fullmatch("([A-Z]{1,3})([1-9][0-9]{0,6})", ref)
-                require(match and int(match[2]) <= 1048576, "malformed cell address")
-                column = 0
-                for char in match[1]:
-                    column = column * 26 + ord(char) - 64
-            require(column <= 16384, "column outside worksheet")
+                _, column = cell_position(ref)
             yield cell, ref
+
+
+def merged_cells(root, blocks, issues):
+    # Visit only range boundaries and stored values. A single merge can cover
+    # the entire sheet, so never enumerate the rows or cells inside a range.
+    end, start, cell = range(3)
+    events = []
+    for i, node in enumerate(root.iterfind("x:mergeCells/x:mergeCell", NS)):
+        require(i < MAX_ITEMS, "too many merged ranges")
+        ref = node.get("ref", "")
+        first, separator, last = ref.partition(":")
+        top, left = cell_position(first)
+        bottom, right = cell_position(last) if separator else (top, left)
+        require(top <= bottom and left <= right, "reversed merged range")
+        if top != bottom or left != right:
+            events.append((top, start, left, right, ref))
+            events.append((bottom + 1, end, left, right, ref))
+    if not events:
+        return
+    for i, block in enumerate(blocks):
+        row, column = cell_position(block["cell"])
+        events.append((row, cell, column, column, i))
+
+    # Active ranges are disjoint. A 16,384-bit index marks their first
+    # columns. The rightmost start at or before "right" is the only possible
+    # match for a cell, and detects any overlap when a new range opens.
+    starts = 0
+    active = {}
+    for _, action, left, right, item in sorted(events):
+        if action == end:
+            starts ^= 1 << (left - 1)
+            del active[left]
+            continue
+        previous = (starts & ((1 << right) - 1)).bit_length()
+        overlaps = previous and active[previous][0] >= left
+        if action == start:
+            require(not overlaps, "overlapping merged ranges")
+            active[left] = right, item
+            starts |= 1 << (left - 1)
+        elif overlaps:
+            block = blocks[item]
+            block["merged_range"] = ref = active[previous][1]
+            if block["cell"] != ref.partition(":")[0]:
+                issues.append(f"{block['location']} stored value outside the merged range's top-left cell")
 
 
 def worksheet(doc, root, part, strings, name):
     addresses = set()
+    first_block = len(doc.result["blocks"])
     require(root.find("x:sheetData", NS) is not None, "missing worksheet data")
     for cell, ref in worksheet_cells(root):
         kind = cell.get("t", "n")
@@ -399,6 +450,8 @@ def worksheet(doc, root, part, strings, name):
             cell=ref,
             strip=False,
         )
+    if root.find("x:mergeCells", NS) is not None:
+        merged_cells(root, doc.result["blocks"][first_block:], doc.result["issues"])
 
 
 CHART_FIELDS = ("tx", "cat", "val", "xVal", "yVal", "bubbleSize")

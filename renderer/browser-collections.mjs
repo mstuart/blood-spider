@@ -74,6 +74,9 @@ async function sample(locator, { attr, keyAttr, fields }, take) {
             if (match) break;
           }
         }
+        // A recycled row can already have its next key while its label still
+        // belongs to the previous item. Check the same node in this DOM task.
+        if (field.matchKeyAttr && (!row[0]?.trim() || read(match, field.matchKeyAttr) !== row[0])) match = null;
         row.push(read(match, field.attr));
       }
       return row;

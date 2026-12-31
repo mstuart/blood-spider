@@ -343,16 +343,19 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
                 counts.insert(parent, n)
                 if n != part.position { continue }
             }
-            // Record the position before checking trailing predicates.
-            // li[last()][@href] must not fall back to an earlier link.
+            // The last sibling is only known after this pass. Defer its
+            // trailing predicates so earlier siblings spend no string budget.
             if part.last { final_child.insert(parent, node) }
-            if !part.after.is_empty() && !fits_tests(page, node, part.after.view_of(), mut work)? { continue }
+            else if !part.after.is_empty() && !fits_tests(page, node, part.after.view_of(), mut work)? { continue }
             current.push(node)
         }
         if part.last {
             let keep: Vec<bsoup.Node> = []
             for n in current {
-                if page.parent(n) is .Some(p) && final_child.get_cloned(p) == .Some(n) { keep.push(n) }
+                if page.parent(n) is .Some(p) && final_child.get_cloned(p) == .Some(n) {
+                    if !part.after.is_empty() && !fits_tests(page, n, part.after.view_of(), mut work)? { continue }
+                    keep.push(n)
+                }
             }
             current = move keep
         }

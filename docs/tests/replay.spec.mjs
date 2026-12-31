@@ -45,8 +45,9 @@ for (const route of ["report", "benchmarks"]) {
     );
     const known = page.locator("#known-pages");
     const latest = JSON.parse(
-      await readFile("../benchmarks/webmain/columns.json", "utf8")
+      await readFile("../benchmarks/webmain/panels.json", "utf8")
     );
+    await expect(known).toContainText("0.33");
     const knownRows = known.getByRole("table").locator("tbody tr");
     await expect(knownRows.locator("td:nth-of-type(2)")).toHaveText(
       ["initial_md", "later_md", "initial_text", "later_text"].map((key) =>
@@ -86,6 +87,22 @@ for (const route of ["report", "benchmarks"]) {
         )
       )
     );
+    const earlyRefill = page.locator("#early-refill");
+    const measurements = [];
+    const comparisons = await Promise.all(
+      ["refill", "repeat", "third"].map((name) =>
+        readFile(`../benchmarks/rolling_buffer/${name}.json`, "utf8")
+      )
+    );
+    for (const rawReport of comparisons) {
+      const { small, medium } = JSON.parse(rawReport).groups;
+      for (const { summary: elapsed } of [small, medium]) {
+        for (const mode of ["before_rolling", "after_rolling", "after_fixed"]) {
+          measurements.push(elapsed[mode].elapsed_ms.toFixed(1));
+        }
+      }
+    }
+    await expect(earlyRefill.locator("tbody td")).toHaveText(measurements);
     const refill = page.locator("#refills");
     const wider = JSON.parse(
       await readFile("../benchmarks/window_tail/wider.json", "utf8")
@@ -153,6 +170,7 @@ for (const route of ["report", "benchmarks"]) {
         known,
         unfamiliar,
         memory,
+        earlyRefill,
         refill,
         deep,
         sparse,

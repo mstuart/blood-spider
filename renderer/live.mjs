@@ -46,6 +46,10 @@ export const sessionTool = {
           properties: {
             selector: { type: "string", minLength: 1, maxLength: 2048, description: "First descendant matching this CSS selector." },
             required: { type: "boolean", description: "Wait for exactly one match with a nonblank value per row. Fail on timeout." },
+            matchKeyAttr: {
+              type: "string", pattern: attributePattern,
+              description: "Wait until this descendant attribute equals the row key. Requires selector and required:true.",
+            },
             shadow: { type: "boolean", description: "Also try the selector inside this row's open shadow roots. Requires selector." },
             attr: { type: "string", pattern: attributePattern, description: "Read this literal attribute instead of text." },
           },

@@ -89,7 +89,7 @@ priv fn candidate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bso
             return problem_field(field, "drift", "replacement text includes inactive descendants")
         }
         if old.context != fp.context { return problem_field(field, "drift", "replacement changed visibility or region") }
-        if changed_relationship(old, fp) { return problem_field(field, "drift", "column header or accessible name changed") }
+        if changed_relationship(old, fp) { return problem_field(field, "drift", relationship_detail(old, fp)) }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         if !same_identity(old, fp) {
             reason.push(", no matching identity marker")

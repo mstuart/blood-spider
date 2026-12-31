@@ -4,7 +4,7 @@ Use `spider learn` when a site alternates between layouts or mixes them on the s
 
 ## Try a page with two layouts
 
-Run the commands from the repository root with Spider 0.27. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+Run the commands from the repository root with Spider 0.28. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
 
 ### 1. Record and review the layouts
 
@@ -86,7 +86,7 @@ This check reads the markup. It cannot evaluate an external stylesheet. For page
 
 Spider aligns rows by key and checks each field independently. A direct match against the latest snapshot can pass without recovery. Older selectors and saved identities can still block it. If two layouts point to different elements, Spider reports `conflict` even when both elements contain the same value. A selector with multiple hits or a repeated matching identity requires review.
 
-For a replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, and accessible references must still agree where present. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
+For a replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, accessible references and [fieldset legends](adaptive.md#check-a-form-field-against-its-label) must still agree where present. Spider 0.28 derives a missing legend from the trusted HTML in an older memory file. It rejects a stored legend that contradicts that HTML. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
 
 Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. Memory requires a matching identity even at 75. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
 

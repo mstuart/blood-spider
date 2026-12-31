@@ -71,7 +71,6 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
     let submitted = 0u64
     let first = 0u64
     let slot = start
-    let depth = stream.state.queue[start].depth
     while first < urls.len() {
         // Redirects use Spider's usual single-hop policy path. Drain active
         // work first so a redirect never takes an extra slot or races a 429.
@@ -80,17 +79,8 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
             if redirect_status(value.status) && active > 0 { drain = true; break }
             let reply = std.mem.replace(mut ready[first % count], .None) ?? fail problem("missing response")
             used -= reply.body.len()
-            while slot < stream.state.cursor && !stream.state.queue[slot].attempted { slot += 1 }
-            if slot >= stream.state.cursor || stream.state.queue[slot].url != urls[first] { fail problem("invalid rolling order") }
-            try {
-                commit_reply(urls, first, move reply, depth, stream.origin, stream.policy, stream.opts,
-                    slot, mut stream.state, mut stream.index, mut pool)?
-            } catch { e => fail problem("crawl failed ($e)") }
-            if (try stream.state.pages.pop()) is .Ok(page) {
-                stream.index.bytes = 0
-                emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
-            }
-            slot += 1
+            commit_stream_reply(urls, first, move reply, mut slot, mut stream, spec,
+                selection, mut emitted, mut pool)?
             first += 1
         }
         if first == urls.len() { break }
@@ -171,6 +161,12 @@ priv fn rolling_cli(cfg: Options) -> u8
             session.stream.state.queue[session.stream.state.cursor].depth == depth {
             let group = try { select_wave(mut session.stream.state, session.stream.index, session.stream.origin,
                 session.stream.policy, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
+            if session.pool.is_some() {
+                if !group.is_empty() {
+                    rolling_secure(group.view_of(), start, mut session, spec, selection, mut emitted)?
+                }
+                break
+            }
             for url in move group { urls.push(move url) }
         }
         if !urls.is_empty() { rolling_level(urls.view_of(), start, mut session.stream, spec, selection, mut emitted)? }

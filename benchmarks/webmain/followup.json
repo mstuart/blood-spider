@@ -1,0 +1,120 @@
+{
+  "version": "spider 0.28.0",
+  "sha256": "5d7ae48b011c6bdac3d19df71eb71e940f8de25b3574324e7109da8862d941c6",
+  "changes": {
+    "md": {
+      "0159606fca57253510e63dd3e4882b658a9a7420aa1539dded79a0d5a90795bb": [
+        595,
+        499,
+        493,
+        "ok",
+        "7e57e00afc95456f2531c71b654ca4d6a32f7971bbd32602965d654a437a0841"
+      ],
+      "252134404770d05751175fc4f0c56d756d5c4849e3fc310d9a6f4692b010a148": [
+        991,
+        768,
+        762,
+        "ok",
+        "deda362c68ed7c60751a100ef25ada161531b3f80e8e8009817f5378dcdb9d5e"
+      ],
+      "a7ec7496b391319d220ac2357a3e15db45211a30b9d54aa62f7b25b9ff088d28": [
+        86894,
+        86799,
+        86793,
+        "ok",
+        "31b33f4561a8f1d8b30fafa96b800f98b31dc6e81452f678d13e621d67d380be"
+      ],
+      "e752852b0d56bf74ca5346eed1c4925da772921e65ff92fa543a602d43f4616f": [
+        2532,
+        2184,
+        2178,
+        "ok",
+        "e7694eded89dac3a8a8c5b0e63f24105175f845890697380eb63051c7af2f0cd"
+      ]
+    },
+    "text": {
+      "48fa9da7c677b405d54577b55318c9e43f0042992b72c3e6c2ce86384c91a304": [
+        27286,
+        27286,
+        27283,
+        "ok",
+        "60a07597772d52c026fb2dbbdd4bda39937d0c287c5874e69a296ad7d682cc96"
+      ],
+      "84829ddd8b3aba87320df074a96833d587bbd596f67c5765ccf7ca147300af3c": [
+        3286,
+        3286,
+        3283,
+        "ok",
+        "4480ebf538c69b06de4980e4187f1b68ead44a233c9dc8a97338cc4d665b2ceb"
+      ],
+      "9f9c86d10443325d5d6c6e59d2b6f15b515ab718b26ee76b605c7d11493519a1": [
+        1120,
+        1120,
+        1117,
+        "ok",
+        "1d072799b58b2e61e72d704164d71e0d781aeb991bceda72d54be3075f292161"
+      ],
+      "a4a5deea386c79ba6bd3005a01e6f0cfda4aba17033a65501020988c910abd92": [
+        1392,
+        1385,
+        1380,
+        "ok",
+        "8812aa3c1c7fe70e041a46c2c628448984e985a1105af9bc9f710f6d8a514237"
+      ]
+    }
+  },
+  "base": [
+    "686e69a28d70fdf28a4dc48b3c30ef6090cace4ede265a62e2145f81124eebeb",
+    "61cefbe09cde22087920c43727dfc75cf3d4d97ff40bc57fc54c43bf67326fee"
+  ],
+  "scores": {
+    "initial_md": {
+      "pages": 176,
+      "previous": 0.851340480512244,
+      "current": 0.851340480512244,
+      "trafilatura": 0.8532187719770815,
+      "four": 0.8328062170691106,
+      "changed": 0,
+      "better": 0,
+      "worse": 0,
+      "empty": 0,
+      "errors": 0
+    },
+    "later_md": {
+      "pages": 212,
+      "previous": 0.8260193149360533,
+      "current": 0.8431145664721634,
+      "trafilatura": 0.8698933264741752,
+      "four": 0.8251311720014428,
+      "changed": 4,
+      "better": 4,
+      "worse": 0,
+      "empty": 0,
+      "errors": 0
+    },
+    "initial_text": {
+      "pages": 176,
+      "previous": 0.8674182104769321,
+      "current": 0.8674182104769321,
+      "trafilatura": 0.8527948124420334,
+      "four": 0.8508211180139956,
+      "changed": 0,
+      "better": 0,
+      "worse": 0,
+      "empty": 2,
+      "errors": 0
+    },
+    "later_text": {
+      "pages": 212,
+      "previous": 0.8432694912388079,
+      "current": 0.8620963606540912,
+      "trafilatura": 0.8712436833310017,
+      "four": 0.8460788714579373,
+      "changed": 4,
+      "better": 4,
+      "worse": 0,
+      "empty": 3,
+      "errors": 0
+    }
+  }
+}

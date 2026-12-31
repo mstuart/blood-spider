@@ -14,6 +14,31 @@ const tasks = [
   ["sparse", "3 of 750 keys"],
 ];
 
+async function peakMemory(repo) {
+  const { groups } = await load("refill_memory/incremental");
+  const mb = (run) => (run.tree_pss_kib / 1024).toFixed(1);
+  const row = ([key, children]) => {
+    const { rows, summary } = groups[`${key}/https`];
+    if (
+      rows.length !== 18 ||
+      rows.some((sample) => sample.complete_samples < 1)
+    ) {
+      throw new Error("Check the HTTPS memory samples");
+    }
+    return `<tr><th scope="row">${children}</th><td>${mb(summary.window64)}</td><td>${mb(summary.incremental)}</td><td>${mb(summary.peer)}</td></tr>`;
+  };
+  return `<section id="https-memory" aria-label="Memory on HTTPS">
+<h2>How much memory did a 64-page window use?</h2>
+<p>Spider 0.28 can release pages as it reads them from its HTTPS helper. We measured the CLI and helper together on Linux, with four jobs and no added delay. The Python client used aiohttp and lxml and wrote smaller records in completion order.</p>
+<table class="spider-runs"><caption>Median peak sampled memory in MiB, six trials per setting</caption><thead><tr><th scope="col">Child pages</th><th scope="col">Buffered</th><th scope="col">Rolling</th><th scope="col">Python</th></tr></thead><tbody>${[
+    ["small", "960 at 8 kB"],
+    ["medium", "256 at 512 kB"],
+  ]
+    .map(row)
+    .join("")}</tbody></table>
+<p>Proportional set size splits shared memory among processes. Sampling can miss short peaks. Check the <a href="${repo}/blob/main/benchmarks/refill_memory/INCREMENTAL.md">elapsed times and all 36 trials</a> before choosing a mode.</p></section>`;
+}
+
 async function firstComparison(repo) {
   const { readers, ids, bootstrap } = await load("prospective/results");
   const { summary } = await load("prospective/development");
@@ -57,6 +82,30 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p>Spider 0.23 recovered six empty articles and improved four partial results. The other ${ids.length - summary.improved.length} outputs stayed the same. Mean word F1 reached ${revised.word.f1.toFixed(4)}. We used these pages during development, so the change measures progress on known articles.</p>
 <p>The reader included more unwanted snippets, up from ${(100 * readers.candidate.scores.without_rate).toFixed(2)}% to ${(100 * revised.without_rate).toFixed(2)}%. Check where each story starts and ends before using the text.</p>
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
+}
+
+async function development(repo) {
+  const { scores, version } = await load("webmain/followup");
+  if (
+    version !== "spider 0.28.0" ||
+    scores.later_md.pages !== 212 ||
+    scores.initial_text.pages !== 176
+  ) {
+    throw new Error("Check the development comparison");
+  }
+  const row = (label, data) =>
+    `<tr><th scope="row">${label}</th><td>${data.previous.toFixed(4)}</td><td>${data.current.toFixed(4)}</td><td>${data.trafilatura.toFixed(4)}</td></tr>`;
+  return `<section id="known-pages" aria-label="Spider 0.28 on two known sets">
+<h2>What changed on the 388 pages we reviewed?</h2>
+<p>We used both groups during development. The table shows mean word F1. A blank or failed result counts as zero. Markdown keeps the main content. Text uses the article reader. Both allow larger saved files.</p>
+<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.28</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
+${row("176 Markdown", scores.initial_md)}
+${row("212 Markdown", scores.later_md)}
+${row("176 text", scores.initial_text)}
+${row("212 text", scores.later_text)}
+</tbody></table>
+<p>On the later 212 pages, ${scores.later_md.better} Markdown results improved and ${scores.later_md.worse} scored lower. The article reader returned ${scores.later_text.empty} empty results. Keep the original comparison below separate when estimating quality on other sites.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/FOLLOWUP.md">Review every changed score and replay both groups</a></p></section>`;
 }
 
 async function unfamiliar(repo) {
@@ -254,7 +303,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await unfamiliar(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await development(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

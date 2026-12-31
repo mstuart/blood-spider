@@ -115,9 +115,25 @@ When a control has no individual label, Spider looks up to eight ancestors for t
 
 A group name can identify a change of group. It cannot distinguish two fields within that group. Give each field its own stable selector.
 
+### Distinguish controls with the same label
+
+A postal code can belong to either the shipping or the billing address. Spider checks both the control's individual label and the nearest fieldset legend when both are available.
+
+```html
+<fieldset>
+  <legend>Shipping address</legend>
+  <input id="postal" name="zip" value="02110">
+  <label for="postal">Postal code</label>
+</fieldset>
+```
+
+Changing the value to `90210` can pass. Changing the legend to `Billing address` triggers review, even when an independent witness returns the same value. A saved legend can veto a match. It never raises the confidence score or approves a replacement by itself.
+
+For a separately named control, `fingerprint.legend` stores a single visible legend of up to six words and 89 bytes, with ASCII case and whitespace normalized. Changing, losing, hiding or duplicating that legend prevents confirmation. Spider stops at the nearest fieldset within eight ancestors, even if it has no usable legend. If the original group name was empty, adding a legend alone does not trigger drift. [Compare the synthetic cases](../benchmarks/form_groups/).
+
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. You can keep using that file. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the new legend. Spider derives it in memory from the embedded HTML. Supplied legends must agree with that HTML. Memory still requires every other saved field and value to match. Spider 0.28 can use earlier files without rewriting them. Older readers may reject a newly saved file containing the optional field. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

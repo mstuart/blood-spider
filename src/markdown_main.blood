@@ -102,6 +102,7 @@ priv fn md_layout(page: bsoup.Soup, node: bsoup.Node) -> bool {
 // document and a layout class can enclose a complete article.
 priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
     let candidates: Vec<MdSpan> = []
+    let directories: Vec<MdDirectory> = []
     let wrappers: Vec<bsoup.Node> = []
     let deep = false
     let stack: Vec<MdSpan> = []
@@ -119,13 +120,16 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             let role = std.text.ascii_lower_str(signal(page,n,"role",""))
             let reference = tag == "footer" && current.article && md_bibliography(page,n)
             if md_skip(page,n) || (!reference && md_omit(tag, role)) || page.has_attr(n, "inert") ||
+                (tag == "marquee" && md_tiny_scroll(page,n)) || (tag == "div" && md_offscreen(page,n)) ||
                 (tag != "s" && tag != "del" && tag != "strike" && inactive_markup(page,n)) {
                 page.decompose(n)
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
             if stack.len() >= 96 { deep = true }
-            if stack.len() >= 24 && (tag == "font" || tag == "span" || tag == "div") {
+            let marker = md_marker(tag)
+            if marker == "*" || marker == "**" || marker == "~~" ||
+                (stack.len() >= 24 && (tag == "font" || tag == "span" || tag == "div")) {
                 wrappers.push(n)
             }
             let mark = article_marker(page,n)
@@ -152,7 +156,8 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
                 (tag == "header" && !parent.inside) ||
                 (tag == "form" && current.prose == 0 && current.bytes < 300) ||
                 ((tag == "ul" || tag == "ol") && current.links > 0 && !parent.inside &&
-                    current.links * 10 > current.bytes * 9 && current.bytes > 200))
+                    current.links * 10 > current.bytes * 9 && current.bytes > 200 &&
+                    !md_directory(page, current, mut directories)))
         if controls || (parent.product_detail && tag == "ul" && current.links > 0 &&
             md_product_grid(page,node,article_marker(page,node))) {
             page.decompose(node)
@@ -167,6 +172,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
         }
         current = parent
     }
+    md_prune_directories(mut page, mut current, directories.view_of())
     let scope = page.root()
     let priority = 0u64
     let weight = current.bytes * 5 - current.links * 4
@@ -189,7 +195,23 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
     if deep {
         for node in wrappers {
             if node == scope || page.is_decomposed(node) { continue }
-            if page.name(node) == "div" && !md_layout(page,node) { continue }
+            let tag = page.name(node)
+            if tag == "div" && !md_layout(page,node) { continue }
+            let marker = md_marker(tag)
+            if !marker.is_empty() {
+                // Keep the first occurrence of each inline style in a run.
+                // Parents are already compacted, so at most three can remain.
+                let ancestor = node
+                let duplicate = false
+                for _ in 0..3 {
+                    ancestor = page.parent(ancestor) ?? break
+                    if ancestor == scope { break }
+                    let style = md_marker(page.name(ancestor))
+                    if style == marker { duplicate = true; break }
+                    if style.is_empty() || style.ends_with(" ") { break }
+                }
+                if !duplicate { continue }
+            }
             try { page.unwrap(node)? } catch { _ => fail ExtractError.Html }
         }
     }

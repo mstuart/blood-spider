@@ -1,0 +1,116 @@
+namespace spider
+
+@derive(Copy)
+priv struct MdDirectory {
+    span: MdSpan
+    grouped: bool
+}
+
+// Ignore serial numbers when counting distinct titles. Repeated labels
+// such as "Page 12 of 300" provide no evidence for a directory.
+priv fn md_directory_title(text: str, mut number: u64) -> str {
+    let title = ""
+    let start = 0u64
+    for i in 0..text.len() {
+        if std.text.is_ascii_digit(text.byte(i)) {
+            title.push(text[start..i])
+            start = i + 1
+        }
+    }
+    title.push(text[start..text.len()])
+    let i = 0u64
+    while i < text.len() && i < 24 && !std.text.is_ascii_digit(text.byte(i)) { i += 1 }
+    let first = i
+    while i < text.len() && std.text.is_ascii_digit(text.byte(i)) { i += 1 }
+    if i > first && i - first <= 9 { number = std.num.parse_u64(text[first..i]) ?? 0 }
+    std.text.ascii_lower_str(title.trim())
+}
+
+// Require the same first path component, including scheme and host on
+// absolute links. Queries and fragments alone must never imply diversity.
+priv fn md_directory_path(path: str, mut prefix: str) -> bool {
+    if path.len() > 1024 || path.contains("?") || path.contains("#") ||
+        path.contains("/../") || md_link(path).is_empty() { return false }
+    let i = 0u64
+    if path.contains(":") {
+        let scheme = std.text.split_once(path, "://") ?? return false
+        i = scheme.before.len() + 3
+        while i < path.len() && path.byte(i) != '/' { i += 1 }
+    }
+    if i < path.len() && path.byte(i) == '/' { i += 1 }
+    while i < path.len() && path.byte(i) != '/' { i += 1 }
+    if i == path.len() || i + 1 == path.len() { return false }
+    if prefix.is_empty() { prefix = path[0..i+1].clone() }
+    path.starts_with(prefix)
+}
+
+// Only inspect flat rows, so nested lists cannot repeatedly rescan one
+// another. A directory can have numbered items or titled groups of links.
+priv fn md_directory(page: bsoup.Soup, part: MdSpan, mut directories: Vec<MdDirectory>) -> bool {
+    if part.links < 1024 { return false }
+    let paths = Set.new<str>()
+    let titles = Set.new<str>()
+    let headings = Set.new<str>()
+    let prefix = ""
+    let count = 0u64
+    let before = 0u64
+    let up = 0u64
+    let down = 0u64
+    let previous = 0u64
+    for row in page.children(part.node) {
+        if !(page.kind(row) is .Tag) { continue }
+        let tag = page.name(row)
+        if tag == "br" { continue }
+        if tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6" {
+            let child = page.first_child(row) ?? return false
+            if !(page.kind(child) is .Text) || page.next_sibling(child) is .Some(_) ||
+                (!headings.is_empty() && count - before < 3) { return false }
+            let heading = page.data(child).trim()
+            if heading.len() < 6 || !headings.insert(heading.clone()) { return false }
+            before = count
+            continue
+        }
+        if tag != "li" && tag != "div" && tag != "p" && tag != "span" && tag != "font" { return false }
+        for link in page.children(row) {
+            if !(page.kind(link) is .Tag) || page.name(link) == "br" { continue }
+            if page.name(link) != "a" { return false }
+            let child = page.first_child(link) ?? return false
+            if !(page.kind(child) is .Text) || page.next_sibling(child) is .Some(_) { return false }
+            let raw = page.attr(link,"href") ?? return false
+            let path = raw.trim()
+            if !md_directory_path(path, mut prefix) { return false }
+            let _ = paths.insert(path.clone())
+            let number = 0u64
+            let title = md_directory_title(page.data(child).trim(), mut number)
+            if title.len() >= 6 { let _ = titles.insert(move title) }
+            if number > 0 && previous > 0 {
+                if number == previous + 1 { up += 1 }
+                if previous == number + 1 { down += 1 }
+            }
+            previous = number
+            count += 1
+        }
+    }
+    if count < 48 || part.links < count * 18 || paths.len() * 10 < count * 9 { return false }
+    let grouped = headings.len() >= 3 && count - before >= 3 && titles.len() * 3 >= count
+    if !grouped && (titles.len() * 4 < count * 3 || (up * 5 < count * 4 && down * 5 < count * 4)) {
+        return false
+    }
+    directories.push(MdDirectory { span: part, grouped })
+    true
+}
+
+// Defer until the entire page has been measured. Several competing lists,
+// or a substantial article alongside one, are evidence against promotion.
+priv fn md_prune_directories(mut page: bsoup.Soup, mut total: MdSpan, directories: [MdDirectory]) {
+    let bytes = total.bytes
+    for entry in directories {
+        let part = entry.span
+        if page.is_decomposed(part.node) { continue }
+        if (entry.grouped || total.heads > 0) && total.prose < 3 && part.bytes * 4 >= bytes * 3 { continue }
+        page.decompose(part.node)
+        total.bytes -= part.bytes
+        total.links -= part.links
+        total.prose -= part.prose
+    }
+}

@@ -39,8 +39,30 @@ test "main markdown compacts nested layout wrappers without exposing hidden text
     assert main_markdown(inline_html)? == "First middle last.\n"
 }
 
+test "main markdown compacts repeated emphasis while preserving links and surrounding text" {
+    let open = "<strong><em>".repeat(60)
+    let close = "</em></strong>".repeat(60)
+    let page = "<main><p>See ${open}<a href='/map'>map</a><b hidden>secret</b>${close} first.</p></main>"
+    assert main_markdown(page)? == "See ***[map](/map)*** first.\n"
+    assert (try markdown(page)) is .Err(ExtractError.Limit)
+    let bold = "${"<b>".repeat(112)}deep${"</b>".repeat(112)}"
+    assert main_markdown(bold)? == "**deep**\n"
+    assert main_markdown("<b role='main'>$bold</b>")? == "**deep**\n"
+    assert (try main_markdown("<b>".repeat(1100))) is .Err(ExtractError.Limit)
+    let shallow = "<p><b><strong>same</strong></b></p>"
+    assert main_markdown(shallow)? == markdown(shallow)?
+}
+
+test "main markdown keeps one of each contiguous inline style" {
+    let mixed = "${"<b><i><del>".repeat(40)}old${"</del></i></b>".repeat(40)}"
+    let page = "<strong>first <em><strike>$mixed</strike></em> last</strong> <s>gone</s>"
+    assert main_markdown(page)? == "**first *~~old~~* last** ~~gone~~\n"
+    let linked = "<b><a href='/a'>${"<b>".repeat(100)}go${"</b>".repeat(100)}</a></b>"
+    assert main_markdown(linked)? == "**[**go**](/a)**\n"
+}
+
 test "main markdown keeps semantic nesting limits after layout compaction" {
-    assert (try main_markdown("${"<b>".repeat(112)}deep${"</b>".repeat(112)}")) is .Err(ExtractError.Limit)
+    assert (try main_markdown("${"<blockquote>".repeat(112)}deep${"</blockquote>".repeat(112)}")) is .Err(ExtractError.Limit)
     let tree = "${"<div>".repeat(150)}<div>A</div><div>B</div>${"</div>".repeat(150)}"
     assert main_markdown(tree)? == "A\n\nB\n"
     let hidden = "<section class='share'>${"<span>".repeat(150)}ignored${"</span>".repeat(150)}</section>"

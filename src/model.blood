@@ -47,6 +47,8 @@ pub struct Fingerprint {
     @std.Json(omit_empty)
     pub reference: str = ""
     @std.Json(omit_empty)
+    pub legend: Option<str> = .None
+    @std.Json(omit_empty)
     pub repeated_label: Option<bool> = .None
 }
 

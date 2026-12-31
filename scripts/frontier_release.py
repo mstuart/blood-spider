@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from copy import deepcopy
 import json
+import os
+import select
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -59,6 +61,90 @@ def release_retry():
     run("complete", data=reply(next_lease))
     fresh = run("changes", "--after", str(removed["seq"]))
     assert fresh["seq"] == removed["seq"] + 1 and fresh["result"]["values"] == ["ok"]
+
+
+def failed_output():
+    run("enqueue", data=seeds)
+    assert run("changes") is True
+    for target in ("closed", "full"):
+        if target == "closed":
+            reader, writer = os.pipe()
+            os.close(reader)
+        else:
+            writer = os.open("/dev/full", os.O_WRONLY)
+        with os.fdopen(writer, "wb") as out:
+            proc = subprocess.run([binary, "frontier", "claim", queue], stdout=out,
+                                  stderr=subprocess.PIPE, timeout=5)
+        assert proc.returncode == 2 and b"unissued claim released" in proc.stderr, proc.stderr
+        assert run("status") == dict(pending=2, leased=0, succeeded=0, failed=0)
+        assert run("changes") is True and run("export") is True
+    retry = run("claim")
+    assert retry["ticket"] == 3 and [item["url"] for item in retry["items"]] == seeds.splitlines()
+    run("complete", data=reply(retry))
+
+
+def interrupted_output(expire):
+    # Keep the writer blocked mid-object while another process reads the queue.
+    urls = [f"https://example.test/{i}/" + "x" * 6200 for i in range(16)]
+    run("enqueue", data="\n".join(urls))
+    args = [binary, "frontier", "claim", queue, "--jobs", "16", "--lease-ms",
+            "1500" if expire else "600000"]
+    with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pipesize=4096) as writer:
+        try:
+            assert select.select([writer.stdout], [], [], 5)[0]
+            assert os.read(writer.stdout.fileno(), 32).startswith(b"{")
+            assert writer.poll() is None
+            assert run("status")["leased"] == 16
+            if expire:
+                with closing(sqlite3.connect(queue / "frontier.db")) as db:
+                    due, = db.execute("SELECT due FROM origins").fetchone()
+                time.sleep(max(0, due / 1000 - time.time()) + 0.05)
+                retry = run("claim", "--jobs", "1")
+                assert retry["ticket"] == 2
+        finally:
+            writer.stdout.close()
+        assert writer.wait(timeout=5) == 2
+        assert (b"unissued claim released" in writer.stderr.read()) == (not expire)
+    if expire:
+        # An expired writer must never release its successor's lease.
+        assert run("status")["leased"] == 1 and run("claim") is None
+    else:
+        assert run("status")["leased"] == 0
+        retry = run("claim", "--jobs", "16")
+        assert retry["ticket"] == 2 and [item["url"] for item in retry["items"]] == urls
+    run("complete", data=reply(retry))
+
+
+def ambiguous_output():
+    # Size the prefix to exactly one pipe page. The closing brace and newline
+    # must wait for room. A failure there is too late for an automatic release.
+    import fcntl
+    import termios
+
+    size = os.sysconf("SC_PAGESIZE")
+    if size > 8192:
+        return
+    seed = "https://example.test/a"
+    run("enqueue", data=seed)
+    sample = subprocess.check_output([binary, "frontier", "claim", queue], timeout=5)
+    assert sample.endswith(b"}\n")
+    # The receiver rejects the prefix alone but accepts JSON without an LF.
+    run("release", data=sample[:-2].decode(), expected=(2,))
+    assert run("release", "--delay-ms", "0", data=sample[:-1].decode()) == {"released": 1}
+    run("complete", data=reply(run("claim")))
+    run("enqueue", data=seed + "x" * (size + 2 - len(sample)))
+    with subprocess.Popen([binary, "frontier", "claim", queue], pipesize=size,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as writer:
+        try:
+            assert select.select([writer.stdout], [], [], 5)[0]
+            buffered = fcntl.ioctl(writer.stdout, termios.FIONREAD, bytes(4))
+            assert int.from_bytes(buffered, sys.byteorder) == size
+        finally:
+            writer.stdout.close()
+        assert writer.wait(timeout=5) == 2
+        assert b"cannot finish writing claim" in writer.stderr.read()
+    assert run("status") == dict(pending=1, leased=1, succeeded=1, failed=0)
+    assert run("claim") is None
 
 
 def expire_during_write_lock():
@@ -146,6 +232,13 @@ with TemporaryDirectory() as folder:
     queue = Path(folder) / "retry"
     release_retry()
     if sys.platform == "linux":
+        queue = Path(folder) / "broken"
+        failed_output()
+        for expire in (False, True):
+            queue = Path(folder) / f"interrupted-{expire}"
+            interrupted_output(expire)
+        queue = Path(folder) / "ambiguous"
+        ambiguous_output()
         queue = Path(folder) / "locked"
         expire_during_write_lock()
 

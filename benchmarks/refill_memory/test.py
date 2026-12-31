@@ -152,6 +152,10 @@ class Checks(unittest.TestCase):
         wide = m.command(site, "window64", paths)
         self.assertEqual(wide[wide.index("--window") + 1], "64")
         self.assertEqual(wide[-2:], ["--https-pool", "mockpool"])
+        early = m.command(site, "incremental", paths)
+        self.assertEqual(early.count("--rolling"), 1)
+        early.remove("--rolling")
+        self.assertEqual(early, wide)
         self.assertEqual(m.command(site, "peer", paths)[-2:], [site.url, "4"])
         for bad in (0, 1, 5, 7, 10000):
             with self.assertRaises(ValueError):

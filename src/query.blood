@@ -232,7 +232,7 @@ priv fn set_projection(mut out: Projection, final_step: bool, kind: str, attr: s
 }
 
 priv fn apply_step(page: bsoup.Soup, scopes: [bsoup.Node], step: QueryStep, final_step: bool,
-    mut out: Projection, mut result: Selection) fails { ExtractError } {
+    mut out: Projection, mut result: Selection, mut work: XPathWork) fails { ExtractError } {
     match step {
         .Css(raw) => {
             let css = css_projection(raw)?
@@ -255,7 +255,7 @@ priv fn apply_step(page: bsoup.Soup, scopes: [bsoup.Node], step: QueryStep, fina
             if !query.attr.is_empty() { set_projection(mut out, final_step, "attr", query.attr)? }
             for n in scopes {
                 visit(mut result, page.descendants(n).len()*query.paths.len())?
-                for item in evaluate_xpath(query, page, n) { include_node(mut result, item)? }
+                for item in evaluate_xpath(query, page, n, mut work)? { include_node(mut result, item)? }
             }
         },
         .Filter(css) | .Closest(css) => {
@@ -377,10 +377,11 @@ pub fn Document.query(doc: Document, steps: [QueryStep], output: Projection) -> 
     if steps.len() > 32 { fail .Limit }
     let current: Vec<bsoup.Node> = [doc.page.root()]
     let out = output.clone()
+    let work = XPathWork {}
     let visits = 0u64
     for i in 0..steps.len() {
         let result = Selection { visits }
-        apply_step(doc.page, current.view_of(), steps[i], i+1 == steps.len(), mut out, mut result)?
+        apply_step(doc.page, current.view_of(), steps[i], i+1 == steps.len(), mut out, mut result, mut work)?
         visits = result.visits
         current = move result.nodes
     }

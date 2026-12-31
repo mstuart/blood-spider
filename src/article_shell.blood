@@ -1,0 +1,89 @@
+namespace spider
+
+// A misplaced closing tag can leave an entire story in a breadcrumb
+// or menu DIV. Distinguish those labels from a semantic NAV or ARIA role.
+// A second candidate is ambiguous, even if one has more text.
+@derive(Copy)
+priv enum ArticleShell { Trail, Page, NonFooter }
+
+priv fn article_shell(mark: str) -> Option<ArticleShell> {
+    if !mark.contains("menu") && !mark.contains("breadcrumb") && !mark.contains("not-footer") &&
+        !mark.contains("cta-") { return .None }
+    let label: Option<ArticleShell> = .None
+    let page = false
+    let other = ""
+    for token in mark.split_whitespace() {
+        if token == "page" { page = true }
+        if label is .Some(_) && (token == "menu" || token == "breadcrumb" || token.starts_with("cta-") ||
+            token == "not-footer" || token.ends_with("-not-footer")) { return .None }
+        if token == "menu" || token == "breadcrumb" { label = .Some(.Trail) }
+        else if token.starts_with("cta-") { label = .Some(.Page) }
+        else if token == "not-footer" || token.ends_with("-not-footer") {
+            label = .Some(.NonFooter)
+            if token.len() > 10 { other.push(token[0..token.len()-11]) }
+            other.push(" ")
+        } else {
+            other.push(token)
+            other.push(" ")
+        }
+    }
+    if (label is .Some(.Page) && !page) || reading_skip("div", other, "", false) { return .None }
+    label
+}
+
+// A page layout can include a call-to-action modifier. Only follow its
+// distinct main column. The page header and any promotions stay outside.
+priv fn shell_main(page: bsoup.Soup, shell: bsoup.Node) -> Option<bsoup.Node> {
+    let main: Option<bsoup.Node> = .None
+    for node in page.children(shell) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let role = signal(page, node, "role", "")
+        if tag != "main" && !(tag == "div" && (role == "main" || signal(page, node, "id", "") == "main")) { continue }
+        if main is .Some(_) || (!role.is_empty() && role != "main") || inactive_markup(page, node) ||
+            reading_skip("div", article_marker(page, node), role, false) { return .None }
+        main = .Some(node)
+    }
+    main
+}
+
+priv fn recover_shell(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
+    let .Some(shell) = state.shell else { return }
+    if state.shell_count != 1 || state.article_count != 0 || state.page_headings != 0 { return }
+    let kind = article_shell(article_marker(page, shell)) ?? return
+    let root = if kind is .Page { shell_main(page, shell) ?? return } else { shell }
+    let retry = Reading { retry_shell: true }
+    read_blocks(page, mut retry, .Some(root))?
+    finish_passage(mut retry, "body")?
+    if retry.best.rank == 0 || retry.article_count > 1 || retry.page_headings > 1 { return }
+    let span = if retry.article_count == 1 { retry.primary } else { retry.best }
+    if kind is .NonFooter {
+        // An explicit negation of a footer label can enclose a long,
+        // unheaded profile. Reject repeated headings and linked summaries.
+        if retry.page_headings != 0 || state.title.is_empty() { return }
+    } else {
+        if retry.heading.len() < 12 || !state.title.starts_with(retry.heading) { return }
+        if kind is .Page && retry.article_count != 1 { return }
+    }
+    let paragraphs = 0u64
+    let long = 0u64
+    for i in span.start..span.end {
+        let line = retry.lines[i]
+        if kind is .NonFooter && (line.tag == "h2" || line.tag == "h3") { return }
+        if line.tag != "p" && !(kind is .NonFooter && line.tag == "div") { continue }
+        if line.text.len() < 120 || line.links * 4 > line.text.len() || !useful_passage(line) ||
+            reading_notice(line) { continue }
+        paragraphs += 1
+        if line.text.len() >= 240 && line.links == 0 { long += 1 }
+    }
+    if kind is .NonFooter {
+        if long < 4 { return }
+    } else if paragraphs < 3 {
+        // Some editors put the entire chapter in one P with line breaks.
+        if span.end != span.start + 1 || long != 1 || retry.prose_blocks < 2 ||
+            retry.lines[span.start].text.len() < 2048 { return }
+    }
+    state.heading = move retry.heading
+    state.lines = move retry.lines
+    state.best = span
+}

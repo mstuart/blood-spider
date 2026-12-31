@@ -1,4 +1,8 @@
-# Keep HTTP connections busy when a response is slow
+# Stream results while requests are in progress
+
+Use `--rolling` when a downstream consumer can handle partial results. A late failure leaves previously written rows on stdout. Check the exit status before treating a crawl as complete.
+
+## Refill HTTP requests
 
 Use `--rolling` with `crawl --stream` when one slow HTTP response leaves connections idle between request windows.
 
@@ -13,10 +17,28 @@ Spider reads `robots.txt` and the seed page first. At each subsequent depth, it 
 
 For each submitted request Spider reserves 2 MiB of page space until the response reaches the coordinator. Completed responses held for ordering count their decoded body length. The total page allowance is 2 MiB times `--window`. Process memory also includes headers, connection state, transient decoding and extraction.
 
-For HTTPS, use [a larger request window](https.md#refill-a-larger-https-window) with the matching helper.
+Use an HTTP window from `--jobs` through 16.
 
-Rolling mode requires an HTTP URL, a window from `--jobs` through 16, zero delay and zero retries. Use it with raw page output, CSS, XPath or a schema. Cookies, checkpoints, journals, automatic throttling, renderers, HTTPS pools, reader modes and `--keep-going` are incompatible. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots and path checks.
+## Read HTTPS pages as they arrive
+
+Use the matching [HTTPS helper](https.md#refill-a-larger-https-window) and set `--window` from 17 through 64. Replace the URL with a site where you can send concurrent requests without a delay.
+
+```sh
+./spider crawl https://example.com/ --https-pool ./spider-pool \
+  --jobs 4 --window 64 --delay-ms 0 --retries 0 --depth 1 --limit 65 \
+  --stream --rolling --css h1
+```
+
+On a [local HTTPS crawl with 256 child pages of about 512 kB each](https://github.com/mstuart/blood-spider/blob/main/benchmarks/refill_memory/INCREMENTAL.md), rolling reduced median peak sampled memory from 48.0 to 17.3 MiB across the CLI and helper. On 960 small pages it saved only 0.3 MiB and took longer. Both tests used four jobs and a window of 64.
+
+The helper sends responses in discovery order. Spider can extract a heading and release its page while the helper fetches later URLs. A slow first page still delays output. If a response redirects, Spider buffers the rest of that window before it follows the redirect. This keeps later responses separate from the next request. The 32 MiB limits for wire bytes and decoded bytes still apply to the entire window.
+
+Leave off `--rolling` to wait for a complete window before emitting results. A failed exchange then discards that window. A positive robots delay forces serial operation in either mode.
+
+## Options and failures
+
+Both protocols require zero delay and zero retries. Use `--rolling` with raw page output, CSS, XPath or a schema. Cookies, checkpoints, journals, automatic throttling, renderers, reader modes and `--keep-going` are incompatible. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots and path checks.
 
 Each timeout starts when a worker opens a request. A retryable status with a nonempty `Retry-After` header stops admission without waiting for the body. A fatal error cancels outstanding work. Previously written lines remain valid, and the command exits with an error. Treat those lines as a partial result.
 
-Run `python3 -I -B scripts/rolling.py ./spider` to check these behaviors against a local HTTP fixture. On Linux, use `python3 -I -B scripts/rolling_stress.py ./spider` to check the same worker pool on one CPU, with blocked output and during cancellation. This second command needs `taskset`.
+Run `python3 -I -B scripts/rolling.py ./spider` to check these behaviors against a local HTTP fixture. For HTTPS run `python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool`. On Linux, use `python3 -I -B scripts/rolling_stress.py ./spider` to check the same worker pool on one CPU, with blocked output and during cancellation. This second command needs `taskset`.

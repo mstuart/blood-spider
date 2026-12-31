@@ -35,6 +35,9 @@ priv struct PublicationMeta {
 
 priv struct Reading {
     story: Article = Article {}
+    shell: Option<bsoup.Node> = .None
+    shell_count: u64 = 0
+    retry_shell: bool = false
     skipped_layout: bool = false
     retry_layout: bool = false
     shared_body: bool = false
@@ -547,13 +550,18 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             let mark = article_marker(page, child)
             let photos = frame.gallery || photo_story(tag, mark)
             let role = signal(page, child, "role", "")
-            if state.retry_layout && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
+            if (state.retry_layout || state.retry_shell) && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
             entry.provisional = frame.provisional || frame.slot
-            if state.retry_slots && (tag == "form" || tag == "input" || tag == "textarea" || role == "form") { continue }
+            if (state.retry_slots || state.retry_shell) && (tag == "form" || tag == "input" || tag == "textarea" || role == "form") { continue }
             let data = tag == "figure" && !photos && state.story_depth > 0 &&
                 article_data_figure(page, child, mark, role)
             if !data && reading_skip(tag, mark, role, photos) &&
                 (state.story_depth != 1 || !story_target(page, child, tag, mark, role, photos)) {
+                if tag == "div" && role.is_empty() && !photos && !frame.linked && state.story_depth == 0 &&
+                    !state.retry_shell && !state.retry_layout && article_shell(mark) is .Some(_) {
+                    state.shell = .Some(child)
+                    state.shell_count += 1
+                }
                 if !reading_layout(tag, mark, role, photos) {
                     if state.story_depth != 1 || (tag != "div" && tag != "section") ||
                         !mark.contains("sharing-controls") ||
@@ -824,6 +832,7 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     }
     if state.prose_blocks == 0 && state.heading.is_empty() && state.best.rank == 0 {
         recover_detached(page, mut state)?
+        if state.best.rank == 0 && state.mass == 0 { recover_shell(page, mut state)? }
     }
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }
     let guide = state.runner_up != 0 && state.runner_up * 2 >= state.largest &&

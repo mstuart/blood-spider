@@ -1,0 +1,83 @@
+namespace spider
+
+priv const LEGEND_FORM: str = "<fieldset><legend>Shipping address</legend><div><input id=postal name=zip value=02110></div><label for=postal>Postal code</label></fieldset><output id=proof value=02110></output>"
+priv const LEGEND_SCHEMA: str = r#"{"fields":[{"name":"zip","css":"input#postal","attr":"value","witness":"output#proof"}]}"#
+
+test "fieldset drift checks the group even when the field name and witness match" {
+    let c = parse_contract(LEGEND_SCHEMA)?
+    let saved = extract(LEGEND_FORM, c, [])?
+    let fp = saved[0].fields[0].fingerprint
+    assert fp.legend == .Some("shipping address") && fp.reference == "postal code"
+    let fresh = LEGEND_FORM.replace("02110", "90210")
+    for source in [
+        fresh.clone(),
+        fresh.replace("Shipping address"," SHIPPING\n  <em>address</em> "),
+        fresh.replace("Shipping address","Shipping&nbsp;address"),
+        "<fieldset><legend>Other</legend>$fresh</fieldset>",
+        "$fresh<fieldset><legend>Billing address</legend></fieldset>",
+    ] {
+        let result = extract(source, c, saved.view_of())?[0].fields[0]
+        assert result.value == "90210" && result.status == "ok"
+    }
+    for source in [
+        fresh.replace("Shipping", "Billing"),
+        fresh.replace("<legend>", "<legend hidden>"),
+        fresh.replace("<legend>", "<legend>Shipping address</legend><legend>"),
+        fresh.replace("Shipping address", ""),
+        fresh.replace("Shipping address", "A".repeat(90)),
+        fresh.replace("<div>", "<fieldset><div>").replace("</div>", "</div></fieldset>"),
+    ] {
+        let problem = extract(source, c, saved.view_of())?[0].fields[0]
+        assert problem.status == "drift" && problem.detail.contains("fieldset group")
+        assert recover(source, c, saved.view_of(), 75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "fieldset drift uses the nearest named group without promoting it to identity" {
+    let c = Contract { fields: [Field { name: "value", css: ".value", attr: "value" }] }
+    let page = "<fieldset><legend>Outer</legend><fieldset><legend></legend><label><input class=value value=3>Amount</label></fieldset></fieldset>"
+    let before = extract(page, c, [])?
+    assert before[0].fields[0].fingerprint.legend is .None
+    let inner = page.replace("<legend></legend>", "<legend>Delivery</legend>")
+    assert extract(inner, c, before.view_of())?[0].fields[0].status == "ok"
+    let saved = extract(inner, c, [])?
+    assert !marked(saved[0].fields[0].fingerprint)
+    assert extract(inner.replace("Outer", "Fees"), c, saved.view_of())?[0].fields[0].status == "ok"
+    assert extract(inner.replace("Delivery", "Fees"), c, saved.view_of())?[0].fields[0].status == "drift"
+    let missing = inner.replace("class=value", "class=missing")
+    assert recover(missing, c, saved.view_of(), 75)?[0].fields[0].status != "recovered"
+}
+
+test "fieldset drift vetoes renewed ARIA references and relocated controls" {
+    let c = Contract { fields: [Field { name: "zip", css: ".value", attr: "value" }] }
+    let page = "<fieldset><legend>Shipping</legend><input class=value aria-labelledby=old value=10><span id=old>Postal code</span></fieldset>"
+    let saved = extract(page,c,[])?
+    let updated = page.replace("old","new").replace("10","20")
+    assert recover(updated,c,saved.view_of(),75)?[0].fields[0].status == "recovered"
+    assert recover(updated.replace("Shipping","Billing"),c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    let moved = page.replace("class=value", "class=other").replace("Shipping","Billing")
+    let rows = recover(moved,c,saved.view_of(),75)?
+    assert export_rows("test", rows.view_of(), c, .Json)?.contains("\"zip\":null")
+}
+
+test "fieldset drift upgrades missing evidence without trusting altered snapshots or memory" {
+    let saved = record(LEGEND_FORM, LEGEND_SCHEMA)?
+    let second = record(LEGEND_FORM.replace("02110","90210"), LEGEND_SCHEMA)?
+    let source = std.json.encode(saved)
+    let extra = ",\"legend\":\"shipping address\""
+    assert source.contains(extra)
+    let legacy = source.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == saved.expected
+    let text = learn_memory([saved.clone(),second.clone()])?
+    let old = text.replace(extra,"")
+    let memory = read_memory(old)?
+    let changed = LEGEND_FORM.replace("Shipping", "Billing")
+    assert extract_memory(changed,memory,75)?[0].fields[0].status == "drift"
+    for value in ["billing", "", "x".repeat(90)] {
+        let forged = ",\"legend\":\"$value\""
+        assert (try read_snapshot(source.replace(extra,forged))) is .Err(InputError.Snapshot)
+        assert (try read_memory(text.replace(extra,forged))) is .Err(MemoryError.Unverified)
+    }
+    let edited = old.replace("\"value\":\"02110\"", "\"value\":\"99999\"")
+    assert (try read_memory(edited)) is .Err(MemoryError.Unverified)
+}

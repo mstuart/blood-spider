@@ -1,0 +1,56 @@
+namespace spider
+
+// Explicitly tiny scrolling strips can hide many screens of unrelated
+// text. A percentage, unknown dimension or ordinary ticker is ambiguous.
+priv fn md_tiny_scroll(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    for key in ["width", "height"] {
+        if page.attr(node, key) is .Some(raw) {
+            let value = std.text.ascii_lower_str(raw.trim())
+            if value.ends_with("px") { value = value[0..value.len()-2].trim() }
+            if value.len() > 3 || value.is_empty() { continue }
+            let size = std.num.parse_u64(value) ?? continue
+            if size <= 4 { return true }
+        }
+    }
+    false
+}
+
+// Only hide a fixed box with both coordinates thousands of pixels outside
+// the viewport. Keep ordinary negative margins and responsive positioning.
+priv fn md_far_offset(value: str) -> bool {
+    if !value.starts_with("-") || !value.ends_with("px") || value.len() < 7 { return false }
+    let pixels = std.num.parse_u64(value[1..value.len()-2]) ?? return false
+    pixels >= 4096
+}
+
+priv fn md_offscreen(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let raw = page.attr(node,"style") ?? return false
+    if raw.len() > 2048 || !raw.contains("-") { return false }
+    let style = std.text.ascii_lower_str(raw.to_owned())
+    let fixed = false
+    let left = false
+    let top = false
+    for rule in style.split(";") {
+        let pair = std.text.split_once(rule, ":") ?? continue
+        let name = pair.before.trim()
+        let value = pair.after.trim()
+        if name == "position" { fixed = value == "fixed" }
+        if name == "left" { left = md_far_offset(value) }
+        if name == "top" { top = md_far_offset(value) }
+        if name == "transform" || name == "translate" || name == "inset" { return false }
+    }
+    fixed && left && top
+}
+
+test "main Markdown omits tiny scrolling strips and doubly offset fixed boxes only" {
+    let markup = "<h1>Roads</h1><marquee height='3px'>hidden ticker</marquee><div style='Position:fixed; left:-9999px; top: -9999px'>offscreen spam</div>"
+    assert main_markdown(markup)? == "# Roads\n"
+    assert markdown(markup)?.contains("hidden ticker") && markdown(markup)?.contains("offscreen spam")
+    for attr in ["height='90%'", "width='36'", "height='4em'", "height='auto'", ""] {
+        assert main_markdown("<marquee $attr>Weather alerts</marquee>")? == "Weather alerts\n"
+    }
+    for css in ["left:-9999px; top:-9999px", "position:fixed;left:-9999px;top:0",
+        "position:fixed;left:-5000px;top:-5000px;top:5px", "position:fixed;left:-5000px;top:-5000px;transform:translate(5000px,5000px)"] {
+        assert main_markdown("<div style='$css'>Keep</div>")? == "Keep\n"
+    }
+}

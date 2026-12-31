@@ -147,6 +147,10 @@ if [ "$claim" != null ]; then
 fi
 ```
 
+Parallel claimants can share a queue. Capture each `claim` in a separate pipe or file and check its exit status before dispatch. On Linux, Spider writes lines up to 4,096 bytes in one operation when it can identify an anonymous pipe through `/proc`. Larger claims and other destinations can require multiple writes. Sharing stdout can mix parts of different claims.
+
+If stdout fails before a complete claim could have reached the receiver, Spider tries to release that batch immediately. A message ending in `unissued claim released` means you can fix the output destination and retry. Discard any partial output. If delivery is uncertain, the process dies, or release fails, check `status` and let any active lease expire.
+
 Replace the SSH host and directory before use. A claim of `null` means there is no work available right now. Other workers may still hold leases. Each lease covers one origin and defaults to ten minutes. Choose a lease long enough for the slowest permitted batch, including delays and retries. A worker that loses its lease can still have performed network requests. Delivery is at least once. A stale or repeated completion cannot overwrite the accepted result.
 
 Spider checks task identities, URL scope, remaining depth and ticket before committing an entire reply and newly discovered links in one transaction. No write transaction stays open during HTTP requests. When a worker dies, the next worker can take its tasks after expiration. A completed task with a recorded error stays in the export for review. A `work` exit code of 1 indicates completed failures, and 2 means an input, storage or worker protocol problem.

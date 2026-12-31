@@ -1,6 +1,6 @@
 # How much memory does a longer crawl window use?
 
-Read the [0.27 results](RESULTS.md) or repeat the experiment below.
+Compare [request windows on HTTP and HTTPS](RESULTS.md) or [buffered and rolling HTTPS output](INCREMENTAL.md).
 
 Compare two settings on one Spider build with the [aiohttp and lxml client](../field/peer_client.py). Use **peak sampled process-tree PSS** to compare the memory in use by the clients. Check the individual RSS high-water mark separately. Both measures exclude the fixture server and measurement programs.
 
@@ -19,10 +19,14 @@ r=benchmarks/refill_memory/measure.py
 "$py" -I -B "$r" --smoke --spider ./spider --pool ./spider-pool
 "$py" -I -B "$r" --run "$work/results.json" --spider ./spider --pool ./spider-pool
 python3 -I -B "$r" --verify "$work/results.json"
+"$py" -I -B "$r" --incremental --run "$work/incremental.json" --spider ./spider --pool ./spider-pool
+python3 -I -B "$r" --verify "$work/incremental.json"
 python3 -I -B benchmarks/refill_memory/test.py
 ```
 
-Use a new report path each time. The default six rounds run all six orders of the three clients once on each workload and protocol, for 72 fresh processes in total plus any HTTPS helpers. Use `--rounds 12` for two cycles. The runner accepts multiples of six up to 60. There is no discarded warmup. Each trial has a 90-second deadline.
+Use a new report path each time. With Spider 0.28 or newer, pass `--incremental` to compare two HTTPS runs at window 64 with the same Python client. One Spider setting adds `--rolling`. This comparison runs 36 trials and keeps `SPIDER_POOL_MEMFD=0` for both settings.
+
+Without `--incremental`, the default six rounds run all six orders of the three clients once on each workload and protocol, for 72 fresh processes in total plus any HTTPS helpers. Use `--rounds 12` for two cycles. The runner accepts multiples of six up to 60. There is no discarded warmup. Each trial has a 90-second deadline.
 
 ## Work per trial
 

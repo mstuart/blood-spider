@@ -67,11 +67,11 @@ priv fn close_store(move store: Option<std.os.Fd>) needs { std.sys.Fs } {
     }
 }
 
-// Read an entire wave in order. A read can cross a frame boundary. Validate
-// all declared sizes before using them as offsets or requesting more bytes.
-priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64],
-    timeout: u64, max: u64, isolated: bool = false, capacity: u64 = 0) -> Vec<Result<Reply, CrawlError>>
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+// One request header covers the whole window. Reuse these bounds for
+// both buffered waves and incremental HTTPS output.
+priv fn write_pool_batch(mut child: std.sys.PipeChild, urls: [str], pending: [u64], timeout: u64,
+    max: u64, isolated: bool, capacity: u64, shared: bool) -> u64
+    needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let input = "BSP1 ${pending.len()} $timeout $max\n"
     let budget = timeout
     // An explicit window can use the store even when all its requests
@@ -81,10 +81,8 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     // pipe replies and keep the same total payload budget at each stage.
     let refill = pending.len() > 16
     if refill && (!queued || pending.len() > 64 || max != PAGE_BYTES || isolated) { fail .Options }
-    let store: Option<std.os.Fd> = if capacity > 0 && !refill { pool_store(child) } else { .None }
-    defer close_store(move store)
-    if queued || store.is_some() {
-        let protocol = if refill { "BSR1" } else if store.is_some() { "BSM1" } else { "BSW1" }
+    if queued || shared {
+        let protocol = if refill { "BSR1" } else if shared { "BSM1" } else { "BSW1" }
         let jobs = std.num.min<u64>(capacity,pending.len())
         input = "$protocol ${pending.len()} $timeout $max $jobs\n"
     }
@@ -96,76 +94,99 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     }
     let deadline = std.sys.Clock.now() + (budget + 1000) * 1000000
     child.write_all(input) ?? fail CrawlError.Transport
-    let bytes = std.bytes.Bytes.with_capacity(16384)
-    let replies = Vec.with_capacity<Result<Reply, CrawlError>>(pending.len())
-    let at = 0u64
-    let wire_left = HTML_BYTES
-    let decoded_left = HTML_BYTES
-    for index in 0..pending.len() {
-        read_until(mut child, mut bytes, at + 28, deadline)?
-        let header = bytes.view_of()
-        let code = std.bytes.load_u32_le(header, at)
-        let status = std.bytes.load_u32_le(header, at + 4).to_u64()
-        let ct = std.bytes.load_u32_le(header, at + 8).to_u64()
-        let loc = std.bytes.load_u32_le(header, at + 12).to_u64()
-        let retry = std.bytes.load_u32_le(header, at + 16).to_u64()
-        let enc = std.bytes.load_u32_le(header, at + 20).to_u64()
-        let len = std.bytes.load_u32_le(header, at + 24).to_u64()
-        at += 28
-        if code != 0 {
-            if status + ct + loc + retry + enc + len != 0 { fail .Transport }
-            if code == 1 { replies.push(.Err(.Transport)); continue }
-            if code == 2 { replies.push(.Err(.Timeout)); continue }
-            if isolated && code == 3 { replies.push(.Err(.Limit)); continue }
-            if isolated && code == 5 { replies.push(.Err(.Content)); continue }
-            if code == 3 { fail .Limit }
-            if code == 5 { fail .Content }
-            fail .Transport
-        }
-        if status < 200 || status > 599 || ct > 8192 || loc > 8192 || retry > 8192 || enc > 8192 { fail .Transport }
-        if !isolated && status == 206 { fail .Status(status) }
-        if len > max || len > wire_left { fail .Limit }
-        wire_left -= len
-        let external = store.is_some() && len >= 65536
-        let end = at + ct + loc + retry + enc + if external { 0u64 } else { len }
-        read_until(mut child, mut bytes, end, deadline)?
-        let data = bytes.view_of()
-        let parsed: Result<Reply, CrawlError> = try {
-            if status == 206 { fail .Status(status) }
-            let content_type = attribute_text(data[at..at + ct])?
-            at += ct
-            let location = attribute_text(data[at..at + loc])?
-            at += loc
-            let retry_after = attribute_text(data[at..at + retry])?
-            at += retry
-            let encoding = attribute_text(data[at..at + enc])?
-            let payload = if external && store is .Some(fd) {
-                let body_bytes = std.bytes.Bytes.with_capacity(len)
-                while body_bytes.len() < len {
-                    if std.sys.Clock.now() >= deadline { fail .Timeout }
-                    let n = std.sys.Fs.read_at(fd, index * PAGE_BYTES + body_bytes.len(),
-                        len - body_bytes.len(), mut body_bytes) ?? fail CrawlError.Transport
-                    if n == 0 { fail .Transport }
-                }
-                body_bytes.into_vec()
-            } else { data[at + enc..end].to_vec() }
-            let body = response_body(move payload, encoding, max, status, false, false)?
-            Reply { status, content_type, location, retry_after, body: move body }
-        }
-        if !isolated && parsed is .Err(e) { fail e }
-        if parsed is .Ok(response) {
-            if response.body.len() > decoded_left { fail .Limit }
-            decoded_left -= response.body.len()
-        }
-        replies.push(move parsed)
-        at = end
-        // Discard complete frames without losing a prefix of the next frame.
-        if at >= 16384 {
-            bytes.consume(at)
-            at = 0
-        }
+    deadline
+}
+
+priv struct PoolFrames {
+    bytes: std.bytes.Bytes
+    deadline: u64
+    at: u64 = 0
+    wire_left: u64 = HTML_BYTES
+    decoded_left: u64 = HTML_BYTES
+}
+
+// A read can cross a frame boundary. Validate declared sizes before
+// requesting the body, and charge wire and decoded budgets separately.
+priv fn read_pool_frame(mut child: std.sys.PipeChild, mut frames: PoolFrames, index: u64, max: u64,
+    isolated: bool, store: Option<std.os.Fd>) -> Result<Reply, CrawlError>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    read_until(mut child, mut frames.bytes, frames.at + 28, frames.deadline)?
+    let header = frames.bytes.view_of()
+    let code = std.bytes.load_u32_le(header, frames.at)
+    let status = std.bytes.load_u32_le(header, frames.at + 4).to_u64()
+    let ct = std.bytes.load_u32_le(header, frames.at + 8).to_u64()
+    let loc = std.bytes.load_u32_le(header, frames.at + 12).to_u64()
+    let retry = std.bytes.load_u32_le(header, frames.at + 16).to_u64()
+    let enc = std.bytes.load_u32_le(header, frames.at + 20).to_u64()
+    let len = std.bytes.load_u32_le(header, frames.at + 24).to_u64()
+    frames.at += 28
+    if code != 0 {
+        if status + ct + loc + retry + enc + len != 0 { fail .Transport }
+        if code == 1 { return .Err(.Transport) }
+        if code == 2 { return .Err(.Timeout) }
+        if isolated && code == 3 { return .Err(.Limit) }
+        if isolated && code == 5 { return .Err(.Content) }
+        if code == 3 { fail .Limit }
+        if code == 5 { fail .Content }
+        fail .Transport
     }
-    if at != bytes.len() { fail .Transport }
+    if status < 200 || status > 599 || ct > 8192 || loc > 8192 || retry > 8192 || enc > 8192 { fail .Transport }
+    if !isolated && status == 206 { fail .Status(status) }
+    if len > max || len > frames.wire_left { fail .Limit }
+    frames.wire_left -= len
+    let external = store.is_some() && len >= 65536
+    let end = frames.at + ct + loc + retry + enc + if external { 0u64 } else { len }
+    read_until(mut child, mut frames.bytes, end, frames.deadline)?
+    let data = frames.bytes.view_of()
+    let parsed: Result<Reply, CrawlError> = try {
+        if status == 206 { fail .Status(status) }
+        let content_type = attribute_text(data[frames.at..frames.at + ct])?
+        frames.at += ct
+        let location = attribute_text(data[frames.at..frames.at + loc])?
+        frames.at += loc
+        let retry_after = attribute_text(data[frames.at..frames.at + retry])?
+        frames.at += retry
+        let encoding = attribute_text(data[frames.at..frames.at + enc])?
+        let payload = if external && store is .Some(fd) {
+            let body_bytes = std.bytes.Bytes.with_capacity(len)
+            while body_bytes.len() < len {
+                if std.sys.Clock.now() >= frames.deadline { fail .Timeout }
+                let n = std.sys.Fs.read_at(fd, index * PAGE_BYTES + body_bytes.len(),
+                    len - body_bytes.len(), mut body_bytes) ?? fail CrawlError.Transport
+                if n == 0 { fail .Transport }
+            }
+            body_bytes.into_vec()
+        } else { data[frames.at + enc..end].to_vec() }
+        let body = response_body(move payload, encoding, max, status, false, false)?
+        Reply { status, content_type, location, retry_after, body: move body }
+    }
+    if !isolated && parsed is .Err(e) { fail e }
+    if parsed is .Ok(response) {
+        if response.body.len() > frames.decoded_left { fail .Limit }
+        frames.decoded_left -= response.body.len()
+    }
+    frames.at = end
+    // Discard complete frames without losing a prefix of the next frame.
+    if frames.at >= 16384 {
+        frames.bytes.consume(frames.at)
+        frames.at = 0
+    }
+    move parsed
+}
+
+priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64],
+    timeout: u64, max: u64, isolated: bool = false, capacity: u64 = 0) -> Vec<Result<Reply, CrawlError>>
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
+    let store: Option<std.os.Fd> = if capacity > 0 && pending.len() <= 16 { pool_store(child) } else { .None }
+    defer close_store(move store)
+    let deadline = write_pool_batch(mut child, urls, pending, timeout, max, isolated, capacity, store.is_some())?
+    let frames = PoolFrames { bytes: std.bytes.Bytes.with_capacity(16384), deadline }
+    let replies = Vec.with_capacity<Result<Reply, CrawlError>>(pending.len())
+    for index in 0..pending.len() {
+        let reply = read_pool_frame(mut child, mut frames, index, max, isolated, store)?
+        replies.push(move reply)
+    }
+    if frames.at != frames.bytes.len() { fail .Transport }
     move replies
 }
 

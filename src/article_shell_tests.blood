@@ -1,0 +1,66 @@
+namespace spider
+
+test "article reads a headed story under a misplaced trail but leaves navigation out" {
+    let title = "Restoring the station roof"
+    let head = "<title>$title | News</title>"
+    let text = "Heavy rain damaged the station roof during the winter. Engineers found cracks where the original tiles met the ridge."
+    let words = "$text After the repairs the station can reopen to passengers."
+    let body = "<div class='article-content'><p>$words</p><p>$words</p><p>$words</p></div>"
+    let inside = "<h1>$title</h1><nav>Home and contact information</nav>$body"
+    for mark in ["breadcrumb", "menu"] {
+        let result = article("$head<div class='$mark'><a href='/'>Homepage</a>$inside</div>")?
+        assert result.text == "$words\n\n$words\n\n$words" && result.blocks == 3
+    }
+    for attrs in ["role='navigation'", "role='menu'", "hidden", "inert", "aria-hidden='true'", "style='display:none'"] {
+        assert article("$head<div id='menu' $attrs>$inside</div>")?.text.is_empty()
+    }
+    for mark in ["menu newsletter", "ad breadcrumb", "menu sidebar", "menu not-footer", "footer menu"] {
+        assert article("$head<div class='$mark'>$inside</div>")?.text.is_empty()
+    }
+    let shell = "<div id='menu'>$inside</div>"
+    assert article("<title>Other news from the town</title>$shell")?.text.is_empty()
+    assert article("$head<nav>$shell</nav>")?.text.is_empty()
+    assert article("$head$shell$shell")?.text.is_empty()
+    assert article("$head<div class='menu'><form>$inside</form></div>")?.text.is_empty()
+    assert article("$head<div class='menu'><article>$inside</article><article>$inside</article></div>")?.text.is_empty()
+    assert article("$head<article><p>$text</p></article>$shell")?.text == text
+}
+
+test "article accepts a chapter separated by breaks but rejects one uninterrupted menu notice" {
+    let title = "A lantern by the old harbour"
+    let text = "At dawn the coast was still too dark to see the small sailing boats in the harbour. ".repeat(10)
+    let head = "<title>$title</title><div id='menu'><h1>$title</h1><div>"
+    let tail = "</div></div>"
+    let story = article("$head<p>$text<br>$text<br>$text</p>$tail")?
+    assert story.blocks == 1 && story.text.starts_with("At dawn")
+    assert article("$head<p>$text$text$text</p>$tail")?.text.is_empty()
+    assert article("$head<p><a href='/'>$text<br>$text<br>$text</a></p>$tail")?.text.is_empty()
+}
+
+test "article locates a distinct main column inside a page with call to action modifiers" {
+    let title = "Building local cycle routes"
+    let words = "After the council approved the revised route, residents planted a row of trees along the cycle track between the library and the harbour."
+    let story = "<h1>$title</h1><article><p>$words</p><p>$words</p><p>$words</p></article>"
+    let head = "<title>$title</title><div class='page cta-right'><header>Invitation</header>"
+    let main = "<div role='main'>$story</div>"
+    assert article("$head$main</div>")?.blocks == 3
+    assert article("$head$story</div>")?.text.is_empty()
+    assert article("$head$main$main</div>")?.text.is_empty()
+    assert article("$head<main hidden>$story</main></div>")?.text.is_empty()
+    assert article("<title>$title</title><div class='cta-right'>$main</div>")?.text.is_empty()
+}
+
+test "article distinguishes a negated footer layout from a real footer or index" {
+    let words = "The history of the lighthouse begins long before the first railway opened. ".repeat(4)
+    let line = "<div class='paragraph'>$words</div>"
+    let text = "<div>$line$line$line$line<footer>Other posts from this year.</footer></div>"
+    let start = "<title>History of the lighthouse</title>"
+    let story = article("$start<div class='theme-not-footer'>$text</div>")?
+    assert story.blocks == 4 && !story.text.contains("Other posts")
+    for mark in ["footer", "newsletter-not-footer", "footer not-footer", "sidebar not-footer", "ad-not-footer"] {
+        assert article("$start<div class='$mark'>$text</div>")?.text.is_empty()
+    }
+    assert article("$start<footer class='theme-not-footer'>$text</footer>")?.text.is_empty()
+    let posts = "<div><h2>Places</h2>$line$line<h2>Hotels</h2>$line$line</div>"
+    assert article("$start<div class='not-footer'>$posts</div>")?.text.is_empty()
+}

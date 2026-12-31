@@ -74,7 +74,9 @@ If a few slow pages regularly hold up the next 16 URLs, try a larger window on a
   --jobs 4 --window 64 --delay-ms 0 --retries 0 --depth 1 --limit 65 --stream
 ```
 
-The helper sends completed responses to Spider in order while other requests continue. Spider waits for the full window before emitting its pages. A larger window can increase the time to the first child result. A failed exchange discards that window, including any responses the helper already sent. Check the exit status even if you received earlier results.
+The helper sends completed responses to Spider in order while other requests continue. By default Spider waits for the full window before emitting its pages. A larger window can increase the time to the first child result. A failed exchange discards that window, including any responses the helper already sent. Check the exit status even if you received earlier results.
+
+To extract each available page sooner, add [`--rolling`](rolling.md#read-https-pages-as-they-arrive). A failure can then leave part of a window on stdout. A redirect delays subsequent rows until the rest of the window has arrived.
 
 On a [local test with 256 pages of about 512 kB each](https://github.com/mstuart/blood-spider/blob/main/benchmarks/refill_memory/RESULTS.md), a window of 64 reduced the median elapsed time from 424 to 333 ms. Peak sampled memory across Spider and the helper rose from 29.4 to 47.7 MiB.
 

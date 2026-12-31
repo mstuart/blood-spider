@@ -1,25 +1,21 @@
-# Blood Spider 0.27.0
+# Blood Spider 0.28.0
 
-## Choose a reader and a request window
+## Process HTTPS pages before the window finishes
 
-See the [first run on 212 previously unscored pages](https://github.com/mstuart/blood-spider/blob/v0.27.0/benchmarks/webmain/PROSPECTIVE_RESULTS.md). Trafilatura led on Markdown word F1. The [144 local crawls](https://github.com/mstuart/blood-spider/blob/v0.27.0/benchmarks/refill_memory/RESULTS.md) show when a larger window helped and how much memory it used.
+Use [`--rolling` with an HTTPS window of 17 through 64 pages](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/rolling.md#read-https-pages-as-they-arrive) to extract and release each available response. Output stays in discovery order. A late failure leaves completed rows on stdout. Check the exit status before you commit the results. Without this flag Spider still waits for the entire window.
 
-## Spend less time waiting for slow pages
+## Check a form field against its group
 
-For HTTP crawls that stream results, add [`--rolling`](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/rolling.md) to refill free connections across request windows. Output stays in discovery order. If a request fails, treat any rows already written as partial output.
+Spider can flag a postal code that moves from shipping to billing even when the input label and a second selector still agree. It can [rebuild the group from the HTML in earlier snapshots and memory files](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/adaptive.md#check-a-form-field-against-its-label). Keep your originals for rollback. Older readers may reject new files that store the optional legend.
 
-For HTTPS, install the matching [`spider-pool` helper](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/https.md#refill-a-larger-https-window). A window can now include up to 64 pages, with at most 16 active requests. Windows above 16 have a combined body limit of 32 MiB before and after decompression. Start with smaller windows for large pages. Both new options are opt-in.
+## Match labels split across elements
 
-## Convert saved HTML from your application
+Use `//a[normalize-space(.)='Buy now']/@href` to match a link that places one word inside a nested element. [Check the targeted comparisons with lxml and Chromium](https://github.com/mstuart/blood-spider/tree/v0.28.0/benchmarks/xpath_strings).
 
-The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/integrations.md#keep-just-the-main-content-or-repair-saved-html) can keep just the main content as Markdown and repair common missing end tags before CSS or XPath queries. Use these options on a single document or in a batch.
+## Recover interrupted queue claims
 
-With [`spider_read` over MCP](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/pages/guide.md#connect-an-mcp-client), pass HTML and choose Markdown, main-content Markdown, article text or collection text. This tool makes no network requests.
+If the receiver could not have received a complete claim, Spider tries to release the lease immediately. An ambiguous final write retains the lease to avoid duplicate work. [Give each claimant its own output stream](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/frontier.md).
 
-## Follow a frame when a page replaces it
+## Read long directories and deeply formatted stories
 
-[Browser waits](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/browser.md#authorize-assets-and-frames) can follow an iframe replacement under the original deadline. The replacement must still match the selector and be a direct child on the same origin. Spider never repeats a click or form action after the frame detaches.
-
-## Read spreadsheets with blank cells
-
-The [XLSX reader](https://github.com/mstuart/blood-spider/blob/v0.27.0/docs/documents.md) accepts blank inline string cells from openpyxl. A missing description no longer makes the entire worksheet fail. Duplicate addresses and malformed values still fail validation.
+The main Markdown filter can keep long numbered or grouped directories and collapse repeated inline styles. The article reader can recover a single story inside a mislabeled page wrapper. [Compare both groups of known pages](https://github.com/mstuart/blood-spider/blob/v0.28.0/benchmarks/webmain/FOLLOWUP.md), including every changed score.

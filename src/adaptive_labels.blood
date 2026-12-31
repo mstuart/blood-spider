@@ -13,6 +13,7 @@ priv struct Labels {
     compact: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
     controls: Map<bsoup.Node, str> = Map.new()
+    legends: Map<bsoup.Node, str> = Map.new()
     names: Map<str, str> = Map.new()
     sources: Map<str, bsoup.Node> = Map.new()
 }
@@ -139,8 +140,8 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         if page.name(n) == "legend" && page.parent(n) is .Some(group) && page.name(group) == "fieldset" {
             let context = field_context(page,page.root(),n)
             let title = inline_label(page,n)
-            let name = if legends.contains(group) || title.is_empty() || title.len() > 89 ||
-                context == "inactive" || context == "deep" { "" } else { "group: $title" }
+            let name = if legends.contains(group) || title.len() > 89 ||
+                context == "inactive" || context == "deep" { "" } else { move title }
             legends.insert(group, move name)
         }
         if page.name(n) == "label" {
@@ -169,16 +170,24 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         }
     }
     if !forms.is_empty() { index_form_labels(page, nodes.view_of(), forms, mut labels) }
-    // A legend names a group, not its individual fields. Only use it as
-    // a fallback for an otherwise unnamed control. Keep the nearest group.
+    // Keep the nearest group's name separate from the individual label.
+    // For unnamed controls preserve the original group fallback exactly.
     if !legends.is_empty() {
         for node in nodes {
-            if !(page.kind(node) is .Tag) || !named_control(page,node) || labels.controls.contains(node) { continue }
+            if !(page.kind(node) is .Tag) || !form_control(page.name(node)) || inactive_markup(page,node) { continue }
             let cursor = node
             for _ in 0..8 {
                 let .Some(parent) = page.parent(cursor) else { break }
                 if page.name(parent) == "fieldset" {
-                    if legends.get_cloned(parent) is .Some(title) { labels.controls.insert(node,move title) }
+                    let title = legends.get_cloned(parent) ?? break
+                    if title.is_empty() { break }
+                    if !labels.controls.contains(node) && !page.has_attr(node,"aria-label") &&
+                        !page.has_attr(node,"aria-labelledby") {
+                        labels.controls.insert(node,"group: $title")
+                    } else {
+                        let normalized = label_text(title.replace("\u{a0}", " "))
+                        if !normalized.is_empty() { labels.legends.insert(node,move normalized) }
+                    }
                     break
                 }
                 cursor = parent
@@ -333,8 +342,18 @@ priv fn linked_label(page: bsoup.Soup, labels: Labels, node: bsoup.Node, attr: s
     label_text(std.text.join(parts," "))
 }
 
+priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
+    old.legend.is_some() && old.legend != now.legend
+}
+
+priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
+    if changed_group(old, now) { "fieldset group changed or cannot be confirmed" }
+    else { "column header or accessible name changed" }
+}
+
 priv fn changed_relationship(old: Fingerprint, now: Fingerprint) -> bool {
-    (!old.column.is_empty() && old.column != now.column) ||
+    changed_group(old, now) ||
+        (!old.column.is_empty() && old.column != now.column) ||
         (!old.reference.is_empty() && old.reference != now.reference)
 }
 
@@ -379,7 +398,7 @@ priv fn column_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, 
 priv fn renewed_reference(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node,
     field: Field, col: CompiledField, old: Fingerprint) -> Option<Finding> fails { ExtractError } {
     let fp = identify(page, labels, scope, node, col.attr)
-    if old.reference.len() < 2 || old.reference != fp.reference || old.tag != fp.tag ||
+    if old.reference.len() < 2 || changed_relationship(old, fp) || old.tag != fp.tag ||
         old.anchor != fp.anchor || changed_label(old, fp) || !retains_classes(old.classes, fp.classes) ||
         repeated_label(page, labels, scope, node, fp) { return .None }
     let updated = old.clone()

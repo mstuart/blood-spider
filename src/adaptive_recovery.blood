@@ -17,7 +17,7 @@ priv fn label_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, f
     if old.repeated || old.repeated_label == .Some(true) || old.tag.is_empty() ||
         old.context == "inactive" || old.context == "deep" { return .None }
 
-    let hits = targets(page, scope, col)
+    let hits = targets(page, scope, col)?
     if !old.column.is_empty() {
         return column_replacement(page, labels, scope, field, col, old, hits.view_of())?
     }

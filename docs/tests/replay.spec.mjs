@@ -8,10 +8,31 @@ for (const route of ["report", "benchmarks"]) {
     page,
   }) => {
     await page.goto(`/${route}.html#body-replay`);
+    const known = page.locator("#known-pages");
+    const latest = JSON.parse(
+      await readFile("../benchmarks/webmain/followup.json", "utf8")
+    );
+    const knownRows = known.getByRole("table").locator("tbody tr");
+    await expect(knownRows.locator("td:nth-of-type(2)")).toHaveText(
+      ["initial_md", "later_md", "initial_text", "later_text"].map((key) =>
+        latest.scores[key].current.toFixed(4)
+      )
+    );
     const unfamiliar = page.locator("#unfamiliar");
     await expect(unfamiliar).toContainText("0.8260");
     await expect(unfamiliar).toContainText("0.8699");
     await expect(unfamiliar).toContainText("-0.0116");
+    const memory = page.locator("#https-memory");
+    const { groups } = JSON.parse(
+      await readFile("../benchmarks/refill_memory/incremental.json", "utf8")
+    );
+    await expect(memory.locator("tbody td")).toHaveText(
+      ["small", "medium"].flatMap((key) =>
+        ["window64", "incremental", "peer"].map((mode) =>
+          (groups[`${key}/https`].summary[mode].tree_pss_kib / 1024).toFixed(1)
+        )
+      )
+    );
     const refill = page.locator("#refills");
     const wider = JSON.parse(
       await readFile("../benchmarks/window_tail/wider.json", "utf8")
@@ -75,7 +96,9 @@ for (const route of ["report", "benchmarks"]) {
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
       [
+        known,
         unfamiliar,
+        memory,
         refill,
         deep,
         sparse,
@@ -91,6 +114,6 @@ for (const route of ["report", "benchmarks"]) {
         node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       )
     );
-    expect(fit).toEqual(new Array(12).fill(true));
+    expect(fit).not.toContain(false);
   });
 }

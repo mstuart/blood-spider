@@ -32,6 +32,8 @@ import watch
 
 WORKS = {"small": (961, 0), "medium": (257, 504000)}
 MODES = {"http": ["window16", "rolling", "peer"], "https": ["window16", "window64", "peer"]}
+INCREMENTAL = {"https": ["window64", "incremental", "peer"]}
+PREVIOUS = "07cbd998c77cb85f8776ba9702b9bd4eb8f5d03a95a52a84e8e65ef88c80915d"
 FILES = {
     "runner": Path(__file__),
     "monitor": HERE / "watch.py",
@@ -110,13 +112,13 @@ def command(site, case, paths):
         "--jobs",
         str(JOBS),
         "--window",
-        "64" if case == "window64" else "16",
+        "64" if case in ("window64", "incremental") else "16",
         "--delay-ms",
         "0",
         "--retries",
         "0",
     ]
-    if case == "rolling":
+    if case in ("rolling", "incremental"):
         cmd.append("--rolling")
     if site.url.startswith("https:"):
         cmd.extend(["--https-pool", paths["pool"]])
@@ -164,9 +166,9 @@ def memory(row, scheme):
     return peak, together
 
 
-def summary(rows, scheme):
+def summary(rows, scheme, modes=MODES):
     result = {}
-    for case in MODES[scheme]:
+    for case in modes[scheme]:
         trials = [r for r in rows if r["case"] == case]
         hits = [r["quota_hits"] for r in trials]
         result[case] = {
@@ -180,20 +182,20 @@ def summary(rows, scheme):
     return result
 
 
-def config():
+def config(modes=MODES):
     return {
         "jobs": JOBS,
         "sleep_ms": watch.INTERVAL_MS,
         "rescan_ms": watch.RESCAN_MS,
         "memfd": False,
-        "modes": MODES,
+        "modes": modes,
         "sources": hashes(FILES),
     }
 
 
-def live(paths, rounds, smoke):
+def live(paths, rounds, smoke, modes=MODES):
     result = {
-        "config": config(),
+        "config": config(modes),
         "rounds": rounds,
         "binaries": hashes(paths),
         "spider": subprocess.check_output([paths["spider"], "--version"], text=True).strip(),
@@ -210,7 +212,7 @@ def live(paths, rounds, smoke):
         env = network.environment(CURL_CA_BUNDLE=ca, SSL_CERT_FILE=ca, SPIDER_POOL_MEMFD="0")
         for name, dims in ({"smoke": (18, 262144)} if smoke else WORKS).items():
             pages = documents(*dims)
-            for scheme, cases in MODES.items():
+            for scheme, cases in modes.items():
                 with origin(scheme, tls, pages) as site:
                     if smoke:
                         data = trial(site, "window16", paths, env)
@@ -225,9 +227,9 @@ def live(paths, rounds, smoke):
                         "origin": site.url,
                         "fixture": list(fingerprint(*dims)),
                         "rows": rows,
-                        "summary": summary(rows, scheme),
+                        "summary": summary(rows, scheme, modes),
                     }
-    require(result["binaries"] == hashes(paths) and result["config"] == config(), "inputs changed")
+    require(result["binaries"] == hashes(paths) and result["config"] == config(modes), "inputs changed")
     return result
 
 
@@ -236,7 +238,13 @@ def valid_rounds(n):
 
 
 def verify(result):
-    require(result["config"] == config(), "runner, inputs or settings changed")
+    modes = INCREMENTAL if result["config"]["modes"] == INCREMENTAL else MODES
+    expected_config = config(modes)
+    if modes == MODES and result["config"]["sources"]["runner"] == PREVIOUS:
+        # The 0.27 report predates the incremental HTTPS option.
+        expected_config["sources"]["runner"] = PREVIOUS
+        expected_config["sources"]["server"] = "990bb1aea62072b5f5d9eb43859eed763526e48311f485de974fa8476e9cfbf9"
+    require(result["config"] == expected_config, "runner, inputs or settings changed")
     valid_rounds(result["rounds"])
     builds = result["binaries"]
     require(
@@ -249,11 +257,11 @@ def verify(result):
     for key in ("python", "linux", "machine", "aiohttp", "lxml"):
         require(isinstance(result[key], str) and result[key], "missing runtime identity")
     groups = result["groups"]
-    require(set(groups) == {name + "/" + scheme for name in WORKS for scheme in MODES}, "missing group")
+    require(set(groups) == {name + "/" + scheme for name in WORKS for scheme in modes}, "missing group")
     for name, dims in WORKS.items():
         expected = list(fingerprint(*dims))
         count = dims[0]
-        for scheme, cases in MODES.items():
+        for scheme, cases in modes.items():
             group = groups[name + "/" + scheme]
             require(group["fixture"] == expected, "wrong fixture")
             url = group["origin"]
@@ -294,7 +302,7 @@ def verify(result):
                 len({r["output_sha256"] for r in rows if r["case"] != "peer"}) == 1,
                 "ordered Spider bytes changed",
             )
-            require(summary(rows, scheme) == group["summary"], "incorrect summary")
+            require(summary(rows, scheme, modes) == group["summary"], "incorrect summary")
     return sum(len(g["rows"]) for g in groups.values())
 
 
@@ -307,7 +315,10 @@ def main():
     parser.add_argument("--spider", type=Path)
     parser.add_argument("--pool", type=Path)
     parser.add_argument("--rounds", type=int)
+    parser.add_argument("--incremental", action="store_true", help="compare streaming and buffered HTTPS window 64")
     args = parser.parse_args()
+    if args.incremental and not args.run:
+        parser.error("--incremental requires --run")
     if not args.run and args.rounds is not None:
         parser.error("--rounds requires --run")
     if args.verify:
@@ -325,6 +336,7 @@ def main():
             {"spider": args.spider.resolve(strict=True), "pool": args.pool.resolve(strict=True)},
             rounds,
             args.smoke,
+            INCREMENTAL if args.incremental else MODES,
         )
         if args.smoke:
             print("Checked window 16 over HTTP and HTTPS")

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.28, [check both groups of known pages](webmain/FOLLOWUP.md), [compare XPath string predicates with Chromium and lxml](xpath_strings/), and [test form groups against older saved layouts](form_groups/).
+
 For 0.27, [compare crawl time and memory across 144 runs](refill_memory/RESULTS.md) and [check the first results on 212 mixed pages](webmain/PROSPECTIVE_RESULTS.md).
 
 For 0.26, [inspect the five changed Markdown results](webmain/REFINEMENT.md), [compare CSS with Chromium](css_selectors/) and [separate startup time from request scheduling](window_tail/).

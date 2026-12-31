@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.27.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.28.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -199,7 +199,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.27.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.28.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                                                                         |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -210,7 +210,7 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--cookies FILE`    | Off     | Persistent curl cookie jar. One worker, 1 MiB maximum                                                                                                                                                                            |
 | `--renderer FILE`   | Off     | Run a trusted Node.js adapter after fetching or reading HTML                                                                                                                                                                     |
 | `--depth N`         | 2       | Crawl only. 0–32, with the seed at depth zero                                                                                                                                                                                    |
-| `--rolling`         | off     | [Refill HTTP requests](../rolling.md) as individual pages finish. Requires `--stream`, a window, zero delay and zero retries.                                                                                                    |
+| `--rolling`         | off     | [Refill HTTP requests or stream HTTPS results](../rolling.md) in discovery order. Requires `--stream`, a window, zero delay and zero retries.                                                                                    |
 | `--window N`        | off     | Crawl only. Queue up to 16 HTTP URLs or 64 HTTPS URLs with the matching helper from the same level. Set `N` at least as high as `--jobs`. [Requirements and examples](../https.md#keep-requests-moving-when-some-pages-are-slow) |
 | `--jobs N`          | 2       | Crawl only. 1–16 simultaneous requests on the same origin                                                                                                                                                                        |
 | `--limit N`         | 50      | Crawl only. 1–1000 page attempts, including prior attempts on resume                                                                                                                                                             |

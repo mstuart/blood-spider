@@ -2,6 +2,8 @@
 
 For a schedule or link directory, [use the collection reader](collections.md). Use `spider article` when you need the text of a story and sites use different layouts. It reads the HTML and selects a region of prose. You can also [extract embedded JSON-LD](jsonld.md) when a publisher supplies structured data, or use a [schema](pages/guide.md) when each value needs a specific selector and validation.
 
+If the normal pass finds no story or heading, Spider can check for a single article inside a page wrapper labeled as a menu, breadcrumb or promotion. It looks for a matching title or a distinct main column. A collection of independent stories can still return no article.
+
 The reader can keep the opening post of a discussion and join a story split across several article elements. It can also omit short pages or include teasers. Compare [measurements on fresh fixtures](../benchmarks/readability/README.md) with [the pages used during development](../benchmarks/quality/README.md) before choosing it for your sources.
 
 ## Read a saved page

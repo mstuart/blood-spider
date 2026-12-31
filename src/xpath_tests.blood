@@ -69,3 +69,56 @@ test "XPath positions separate earlier and later tests within each step" {
         assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath context strings preserve markup boundaries and XML spaces" {
+    let html = r#"<section><a id='indent'>
+         Buy <b>now</b>
+        </a><a id='hard'>Buy&nbsp;now</a>
+        <a id='join'>Bu<b>y</b> now</a><a id='right'><span>Buy</span> now</a>
+        <a id='comment'>Buy<!-- note --> now</a><a id='off'>Wait</a></section>"#
+    let doc = Document.parse(html)?
+    let raw = doc.xpath("//a[.='Buy now']/@id")?
+    assert raw.len() == 3 && raw[0] == "join" && raw[1] == "right" && raw[2] == "comment"
+    let cleaned = doc.xpath("//a[normalize-space(.)='Buy now']/@id")?
+    assert cleaned.len() == 4 && cleaned[0] == "indent" && cleaned[3] == "comment"
+    assert doc.xpath("//a[normalize-space()='Buy now'][last()]/@id")?[0] == "comment"
+    assert doc.xpath("//a[last()][normalize-space()='Buy now']/@id")?.is_empty()
+    assert doc.xpath("//a[starts-with(.,'Buy')]/@id")?[0] == "hard"
+    assert doc.xpath("//a[contains(.,'Buy now')]/@id")?.len() == 4
+    let ids = select_values(html, Field { name: "x", xpath: "//a[contains(normalize-space(.),'Buy now')]/@id" })?
+    assert ids.len() == 4 && ids[1] == "join"
+    assert doc.xpath("//a[normalize-space(.)='Buy\u{a0}now']/@id")?[0] == "hard"
+}
+
+test "XPath normalize-space takes a single string and preserves absent node semantics" {
+    let doc = Document.parse("<p id=a title=' A&#9; B '>  A <b>x</b>B</p><p id=b><i> A </i></p><p id=c></p>")?
+    assert doc.xpath("//p[normalize-space(text())='A']/@id")?[0] == "a"
+    assert doc.xpath("//p[normalize-space(text())='B']")?.is_empty()
+    assert doc.xpath("//p[text()='B']/@id")?[0] == "a"
+    assert doc.xpath("//p[normalize-space( @title )='A B']/@id")?[0] == "a"
+    assert doc.xpath("//p[normalize-space(@title)='']/@id")?.len() == 2
+    assert doc.xpath("//p[not(normalize-space())]/@id")?[0] == "c"
+    assert doc.xpath("//p[.]/@id")?.len() == 3
+    assert doc.xpath("//p[.!='']/@id")?.len() == 2
+    assert doc.xpath("//p[not(contains(normalize-space( . ),'A'))]/@id")?[0] == "c"
+    assert doc.xpath("//p[normalize-space(.)='A']/@id | //p[.='']/@id")?.len() == 2
+}
+
+test "XPath string predicates reject incomplete and nested functions" {
+    let doc = Document.parse("<p>abc</p>")?
+    for path in ["//p[normalize-space(]", "//p[normalize-space(.)='abc'", "//p[normalize-space(.))]",
+        "//p[normalize-space(..)]", "//p[..]", "//p[normalize-space(.,'x')]",
+        "//p[normalize-space(normalize-space(.))]", "//p[contains(normalize-space(.))]",
+        "//p[contains(normalize-space(.),'a']", "//p[normalize-space('x')]", "//p[normalize-space(x)]"] {
+        assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
+    }
+}
+
+test "XPath context predicates share traversal and text limits across branches" {
+    let page = parse_page("<p>abc</p>")?
+    let query = parse_xpath("//p[.='abc'] | //p[normalize-space(.)='abc']")?
+    let texts = XPathWork { bytes: 16777213 }
+    assert (try evaluate_xpath(query, page, page.root(), mut texts)) is .Err(ExtractError.Limit)
+    let visits = XPathWork { visits: 999999 }
+    assert (try evaluate_xpath(query, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
+}

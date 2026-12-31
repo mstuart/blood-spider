@@ -80,7 +80,7 @@ CSS paths generated for a fragment now start with a selector for a top-level ele
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
 
-XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes or `text()`, and one positive sibling position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
+XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes, `text()` or `.`, and one positive sibling position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
 
 For example, `//li[1][not(@hidden)]` first finds the first item under each parent and then drops it if it has `hidden`. To find the first item without that attribute, use `//li[not(@hidden)][1]`. If the first item is hidden and the second is visible, only the second expression returns a value. [Compare both forms with lxml](../benchmarks/positions/README.md).
 
@@ -93,7 +93,28 @@ let ids = doc.xpath("//aside/@id | //article/@id")?
 
 A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixed attribute endpoints such as `//img/@src | //a/@href`, arbitrary XPath functions or parent steps.
 
-Wrap a single attribute or direct text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
+Wrap a single attribute or text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
+
+### Match labels split across elements
+
+Use `//a[normalize-space(.)='Buy now']/@href` to find a link even if its label contains nested elements and extra spacing. In a predicate, `.` concatenates descendant text in document order. It adds no spaces between fragments, so `Bu<b>y</b> now` matches `Buy now` and `Buy<b>now</b>` matches `Buynow`. This test leaves the final projection unchanged.
+
+```html
+<a href="/checkout"> Buy <strong>now</strong> </a>
+```
+
+| Predicate                              | Result for this link                                   |
+| -------------------------------------- | ------------------------------------------------------ |
+| `[text()='Buy now']`                   | No direct text node contains the whole label.          |
+| `[.='Buy now']`                        | The leading and trailing spaces prevent a match.       |
+| `[normalize-space(.)='Buy now']`       | Matches. The attribute projection returns `/checkout`. |
+| `[contains(normalize-space(), 'now')]` | Matches the text inside `strong`.                      |
+
+`normalize-space()` and `normalize-space(.)` have the same meaning. They trim and collapse runs of spaces, tabs, carriage returns and line feeds. A nonbreaking space stays intact. `normalize-space(text())` uses only the first direct text node. `normalize-space(@title)` uses the attribute value. A missing node or attribute converts to an empty string. Use `[not(normalize-space(.))]` to select elements with no nonblank descendant text.
+
+[Compare these predicates with Chromium and lxml](../benchmarks/xpath_strings/).
+
+These string predicates can revisit nested content. Each query or field evaluation allows up to 1,000,000 additional node visits and 16 MiB of input text across string predicates, including union branches. Exceeding either bound returns `Limit` and discards partial matches.
 
 ## Reuse a parsed document in Blood
 
@@ -143,7 +164,9 @@ Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for
 
 The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
-With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
+With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
+
+The main filter can retain a long directory when a numbered series or several titled groups account for most of the page. It still ignores navigation menus. Use the full conversion to keep unrelated lists, tiny scrolling strips or fixed boxes placed far outside the viewport.
 
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
 

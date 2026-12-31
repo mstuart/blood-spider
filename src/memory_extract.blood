@@ -32,7 +32,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
         let old = rev.rows[pos].fields[index]
         let source = i + 1
-        let hits = targets(page, scope, rev.plan.compiled.columns[index])
+        let hits = targets(page, scope, rev.plan.compiled.columns[index])?
         if hits.len() > 1 {
             return problem_field(field, "ambiguous", "snapshot $source selector has multiple hits, review the row")
         }
@@ -54,6 +54,9 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             found = true
             if competing(mut evidence, node, source) {
                 return problem_field(field, "conflict", "snapshot $source identity disagrees with snapshot ${evidence.source} evidence")
+            }
+            if changed_group(fp, now) {
+                return problem_field(field, "drift", "snapshot $source fieldset group changed or cannot be confirmed")
             }
             if changed_label(fp, now) || changed_relationship(fp, now) {
                 return problem_field(field, "drift", "snapshot $source identity has a changed label, reference or column")

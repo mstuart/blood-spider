@@ -7,6 +7,8 @@ priv struct AttributeTest {
     op: str = ""
     value: str = ""
     negate: bool = false
+    context: bool = false
+    normalize: bool = false
 }
 
 priv struct Step {
@@ -40,8 +42,12 @@ priv fn name_end(s: str, start: u64) -> u64 {
     i
 }
 
+priv fn xpath_space(c: u8) -> bool {
+    c == ' ' || c == '\t' || c == '\n' || c == '\r'
+}
+
 priv fn skip_spaces(s: str, mut i: u64) {
-    while i < s.len() && (s.byte(i) == ' ' || s.byte(i) == '\t' || s.byte(i) == '\n' || s.byte(i) == '\r') { i += 1 }
+    while i < s.len() && xpath_space(s.byte(i)) { i += 1 }
 }
 
 priv fn path_name(s: str, mut i: u64) -> str fails { ExtractError } {
@@ -94,13 +100,28 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
             i += 12
         }
         skip_spaces(s, mut i)
-        if i < s.len() && s.byte(i) == '@' {
+        if s[i..s.len()].starts_with("normalize-space(") {
+            criterion.normalize = true
+            i += 16
+            skip_spaces(s, mut i)
+        }
+        if i < s.len() && s.byte(i) == '.' {
+            criterion.context = true
+            i += 1
+        } else if criterion.normalize && i < s.len() && s.byte(i) == ')' {
+            criterion.context = true
+        } else if i < s.len() && s.byte(i) == '@' {
             i += 1
             criterion.name = path_name(s, mut i)?
         } else if s[i..s.len()].starts_with("text()") {
             i += 6
         } else { fail .XPath }
         skip_spaces(s, mut i)
+        if criterion.normalize {
+            if i >= s.len() || s.byte(i) != ')' { fail .XPath }
+            i += 1
+            skip_spaces(s, mut i)
+        }
         if !criterion.op.is_empty() {
             if i >= s.len() || s.byte(i) != ',' { fail .XPath }
             i += 1
@@ -219,10 +240,63 @@ priv fn is_text(page: bsoup.Soup, node: bsoup.Node) -> bool {
     page.kind(node) is .Text | .CData | .Script | .Stylesheet | .Template | .RubyText | .RubyParenthesis
 }
 
+// Bound new string predicates even for deeply nested elements, overlapping
+// scopes and unions. The same budget follows the entire query or field.
+@derive(Copy)
+priv struct XPathWork {
+    visits: u64 = 0
+    bytes: u64 = 0
+}
+
+priv fn xpath_normalize(raw: str) -> str {
+    // XPath uses XML whitespace only. NBSP and form feed are significant.
+    let value = ""
+    let i = 0u64
+    while i < raw.len() {
+        skip_spaces(raw, mut i)
+        if i == raw.len() { break }
+        let start = i
+        while i < raw.len() && !xpath_space(raw.byte(i)) { i += 1 }
+        if !value.is_empty() { value.push(" ") }
+        value.push(raw[start..i])
+    }
+    move value
+}
+
+priv fn xpath_string(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest, mut work: XPathWork)
+    -> str fails { ExtractError } {
+    let raw = ""
+    if !attr.name.is_empty() {
+        if page.attr(node, attr.name) is .Some(value) { raw = value.to_owned() }
+    } else {
+        // The context string concatenates descendant text with no separator.
+        // normalize-space(text()) converts just the first direct text node.
+        let nodes = if attr.context { page.descendants(node) } else { page.children(node) }
+        work.visits += nodes.len()
+        if work.visits > 1000000 { fail .Limit }
+        for child in nodes {
+            if !is_text(page, child) { continue }
+            raw.push(page.data(child))
+            if !attr.context { break }
+        }
+    }
+    work.bytes += raw.len()
+    if work.bytes > 16777216 { fail .Limit }
+    if attr.normalize { return xpath_normalize(raw) }
+    move raw
+}
+
 // XPath 1.0 converts a node set to its first string for functions.
 // Both = and != are existential comparisons. Negation applies to the
 // result for the entire node set, including the empty set.
-priv fn xpath_test(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest) -> bool {
+priv fn xpath_test(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest, mut work: XPathWork)
+    -> bool fails { ExtractError } {
+    if attr.context || attr.normalize {
+        if !attr.normalize && attr.op.is_empty() { return true } // [.] tests node existence
+        let value = xpath_string(page, node, attr, mut work)?
+        if attr.op.is_empty() { return !value.is_empty() }
+        return passes_test(value, attr)
+    }
     let first = attr.op == "contains" || attr.op == "starts-with"
     if !attr.name.is_empty() {
         if page.attr(node, attr.name) is .Some(value) { return passes_test(value, attr) }
@@ -236,9 +310,10 @@ priv fn xpath_test(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest) -> b
     first && passes_test("", attr)
 }
 
-priv fn fits_tests(page: bsoup.Soup, node: bsoup.Node, tests: [AttributeTest]) -> bool {
+priv fn fits_tests(page: bsoup.Soup, node: bsoup.Node, tests: [AttributeTest], mut work: XPathWork)
+    -> bool fails { ExtractError } {
     for attr in tests {
-        if xpath_test(page, node, attr) == attr.negate { return false }
+        if xpath_test(page, node, attr, mut work)? == attr.negate { return false }
     }
     true
 }
@@ -246,7 +321,8 @@ priv fn fits_tests(page: bsoup.Soup, node: bsoup.Node, tests: [AttributeTest]) -
 // Each pass visits each element once. An active parent extends a // step
 // to its descendants, even through nested matches. [N] counts the siblings
 // passing all preceding predicates, never the Nth element on the page.
-priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, nodes: [bsoup.Node]) -> Vec<bsoup.Node> {
+priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, nodes: [bsoup.Node],
+    mut work: XPathWork) -> Vec<bsoup.Node> fails { ExtractError } {
     let current: Vec<bsoup.Node> = [root]
     if query.steps.is_empty() { return move current }
     for part in query.steps {
@@ -261,7 +337,7 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
             if !active.contains(parent) { continue }
             if part.deep { let _ = active.insert(node) }
             if part.tag != "*" && page.name(node) != part.tag { continue }
-            if !fits_tests(page, node, part.attrs.view_of()) { continue }
+            if !fits_tests(page, node, part.attrs.view_of(), mut work)? { continue }
             if part.position != 0 {
                 let n = (counts.get_cloned(parent) ?? 0) + 1
                 counts.insert(parent, n)
@@ -270,7 +346,7 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
             // Record the position before checking trailing predicates.
             // li[last()][@href] must not fall back to an earlier link.
             if part.last { final_child.insert(parent, node) }
-            if !part.after.is_empty() && !fits_tests(page, node, part.after.view_of()) { continue }
+            if !part.after.is_empty() && !fits_tests(page, node, part.after.view_of(), mut work)? { continue }
             current.push(node)
         }
         if part.last {
@@ -287,14 +363,15 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
 
 // Union removes repeated nodes and preserves equal values on different nodes. Walk the shared
 // descendant list once more to emit matches in document order.
-priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> Vec<bsoup.Node> {
+priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node, mut work: XPathWork)
+    -> Vec<bsoup.Node> fails { ExtractError } {
     // CSS :scope uses an empty compiled path to identify the current row.
     if query.paths.is_empty() || (query.paths.len() == 1 && query.paths[0].steps.is_empty()) { return [root] }
     let nodes = page.descendants(root)
-    if query.paths.len() == 1 { return evaluate_branch(query.paths[0],page,root,nodes.view_of()) }
+    if query.paths.len() == 1 { return evaluate_branch(query.paths[0], page, root, nodes.view_of(), mut work)? }
     let selected = Set.new<bsoup.Node>()
     for branch in query.paths {
-        for node in evaluate_branch(branch,page,root,nodes.view_of()) { let _ = selected.insert(node) }
+        for node in evaluate_branch(branch, page, root, nodes.view_of(), mut work)? { let _ = selected.insert(node) }
     }
     let result: Vec<bsoup.Node> = []
     if selected.contains(root) { result.push(root) }

@@ -44,6 +44,26 @@ priv fn compatible_layout(first: Revision, next: Revision) -> bool {
     true
 }
 
+// A pre-legend recording can omit only the new evidence. Require every
+// other byte of the approved finding, including its saved value and any
+// explicit legend, to agree with the fresh extraction used in memory.
+priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
+    if expected.len() != observed.len() { return false }
+    for i in 0..expected.len() {
+        let old = expected[i]
+        let now = observed[i]
+        if old.key != now.key || old.fields.len() != now.fields.len() { return false }
+        for j in 0..old.fields.len() {
+            if old.fields[j] == now.fields[j] { continue }
+            if old.fields[j].fingerprint.legend.is_some() || now.fields[j].fingerprint.legend is .None { return false }
+            let upgraded = old.fields[j].clone()
+            upgraded.fingerprint.legend = now.fields[j].fingerprint.legend.clone()
+            if upgraded != now.fields[j] { return false }
+        }
+    }
+    true
+}
+
 priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
     if approved.len() < 2 || approved.len() > 8 { fail .Count }
     let revisions: Vec<Revision> = []
@@ -63,7 +83,7 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         // A status string alone is not evidence. Reproduce every check,
         // including fingerprints, against the embedded HTML from scratch.
         let rows = plan.extract(snap.html, []) ?? fail MemoryError.Unverified
-        if rows != snap.expected { fail .Unverified }
+        if !approved_rows(snap.expected.view_of(), rows.view_of()) { fail .Unverified }
         let revision = Revision {
             plan: move plan, positions: row_positions(rows.view_of()), rows: move rows,
         }

@@ -1,0 +1,167 @@
+"""Confirm HTTPS prefix output, ordered redirects and limits with a loopback helper."""
+
+import gzip
+import json
+import shlex
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from pool.test import PAGE, Fixture, environment, tls_server
+from window import origin, trial
+from compact_frames import FRAME, ORIGIN, ROBOTS, frame, request
+
+
+class Pages(Fixture):
+    def respond(self, site, path):
+        headers = {}
+        status = 200
+        if path == "/robots.txt":
+            data = b"User-agent: *\nDisallow: /blocked\n"
+        elif path == "/":
+            data = b"".join(f'<a href="/{i}">next</a>'.encode() for i in range(1, 18))
+        elif site.mode == "limit":
+            data = site.packed
+            headers["Content-Encoding"] = "gzip"
+        elif path == "/17" and site.mode == "hold":
+            # A buffered client cannot produce child 1 until after this wait.
+            site.early = site.release.wait(8)
+            data = path.encode()
+        elif site.mode == "backoff" and path == "/3":
+            headers["Retry-After"] = "10"
+            status, data = 429, b"busy"
+        elif site.mode == "redirect" and path in ("/3", "/5", "/9"):
+            headers["Location"] = {"/3": "/other", "/5": "/blocked", "/9": "/15"}[path]
+            status, data = 302, b""
+        else:
+            data = path.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html")
+        for key, value in headers.items():
+            self.send_header(key, value)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def check(binary, pool, folder, site, mode):
+    site.mode = mode
+    site.clients.clear()
+    site.release.clear()
+    site.early = False
+    stats = folder / mode
+    stats.write_text("prior")
+    cmd = [binary, "crawl", site.url + "/", "--stream", "--depth", "1", "--limit", "18",
+           "--window", "17", "--https-pool", pool, "--jobs", "1", "--delay-ms", "0",
+           "--rolling", "--retries", "0", "--stats", stats]
+    with subprocess.Popen(cmd, env=environment(CURL_CA_BUNDLE=site.ca),
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        first = []
+        if mode == "hold":
+            def read_prefix():
+                first.extend([proc.stdout.readline(), proc.stdout.readline()])
+                site.release.set()
+
+            reader = threading.Thread(target=read_prefix)
+            reader.start()
+            reader.join(15)
+            if reader.is_alive():
+                proc.kill()
+                reader.join()
+                raise AssertionError("no early output")
+        try:
+            rest, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            raise
+    urls = [json.loads(line)["url"] for line in first + rest.splitlines()]
+    visits = [path for path, *_ in site.clients]
+    assert visits[:2] == ["/robots.txt", "/"]
+    assert "/blocked" not in visits
+    if mode in ("backoff", "limit"):
+        assert proc.returncode == 2 and stats.read_text() == "prior", (mode, err)
+        if mode == "backoff":
+            assert visits[2:] == ["/1", "/2", "/3"], visits
+            assert 1 <= len(urls) <= 3
+        else:
+            assert len(urls) == 17 and b"Limit" in err, (err, len(urls))
+        assert urls == [site.url + p for p in visits[1:1 + len(urls)]]
+    else:
+        assert proc.returncode == 0, (err, visits)
+        expected = ["/"] + [f"/{i}" for i in range(1, 18)]
+        if mode == "redirect":
+            assert visits[1:] == expected + ["/other"], visits
+            expected[3] = "/other"
+            expected.remove("/5")
+            expected.remove("/9")
+        else:
+            assert site.early, "first child appeared only after the last response"
+        assert urls == [site.url + p for p in expected], (urls, expected)
+        assert json.loads(stats.read_text())["succeeded"] == len(expected)
+
+
+def broken_helper(mode):
+    """Stand in for a worker that writes a broken seventeenth frame."""
+    output = sys.stdout.buffer
+    children = [f"/{i}" for i in range(1, 18)]
+    request("BSP1", ["/robots.txt"], ROBOTS)
+    output.write(frame("User-agent: *\nAllow: /\n", b"text/plain"))
+    output.flush()
+    request("BSP1", ["/"], PAGE)
+    output.write(frame("".join(f'<a href="{p}">link</a>' for p in children)))
+    output.flush()
+    request("BSR1", children, PAGE, jobs=1)
+    data = b"".join(frame("<h1>item</h1>") for _ in children[:-1])
+    if mode == "truncated":
+        data += frame("short")[:-1]
+    elif mode == "partial":
+        data += FRAME.pack(0, 206, 0, 0, 0, 0, 0)
+    elif mode == "oversize":
+        data += FRAME.pack(0, 200, 0, 0, 0, 0, PAGE + 1)
+    else:
+        raise AssertionError(mode)
+    output.write(data)
+    output.flush()
+
+
+def bad_suffix(binary, folder):
+    helper = folder / "temporary helper"
+    for mode in ("truncated", "partial", "oversize"):
+        launch = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--broken", mode]
+        helper.write_text("#!/bin/sh\nexec " + shlex.join(launch) + "\n")
+        helper.chmod(0o700)
+        for flags in ([], ["--rolling"]):
+            stats = folder / "uncommitted"
+            result = subprocess.run(
+                [binary, "crawl", ORIGIN + "/", "--stream", "--depth", "1", "--jobs", "1",
+                 "--window", "17", "--https-pool", helper, "--limit", "18", "--retries", "0",
+                 "--delay-ms", "0", "--stats", stats, *flags],
+                capture_output=True, timeout=30,
+            )
+            assert result.returncode == 2 and not stats.exists(), (mode, flags, result.stderr)
+            urls = [json.loads(row)["url"] for row in result.stdout.splitlines()]
+            expected = [ORIGIN + "/"]
+            if flags:
+                expected.extend(ORIGIN + f"/{i}" for i in range(1, 17))
+            assert urls == expected, (mode, flags, urls, result.stderr)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--broken":
+        broken_helper(sys.argv[2])
+        sys.exit(0)
+    binary, pool = [Path(arg).resolve(strict=True) for arg in sys.argv[1:]]
+    with origin(True) as site:
+        trial(site, binary, pool, [0.002] * 69, window=64, jobs=4, gate=64, extra=("--rolling",))
+        for flags in (("--rolling", "--keep-going"), ("--rolling", "--state", "unused")):
+            trial(site, binary, pool, [0.002] * 17, window=64, jobs=4, extra=flags, invalid=True)
+    with tempfile.TemporaryDirectory() as tmp, tls_server(Pages) as site:
+        bad_suffix(binary, Path(tmp))
+        site.packed = gzip.compress(b"x" * PAGE, compresslevel=1)
+        for mode in ("hold", "redirect", "backoff", "limit"):
+            check(binary, pool, Path(tmp), site, mode)
+    print("Incremental HTTPS output, refill, redirects, backoff and decoded budget passed")

@@ -59,14 +59,21 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
     let rows = plan.extract(snap.html, []) ?? fail InputError.Snapshot
     let positions = row_positions(rows.view_of())
     for i in 0..snap.expected.len() {
-        let .Some(at) = positions.get_cloned(snap.expected[i].key) else { continue }
+        let .Some(at) = positions.get_cloned(snap.expected[i].key) else {
+            if snap.expected[i].fields.any({ f => f.fingerprint.legend.is_some() }) { fail .Snapshot }
+            continue
+        }
         for j in 0..contract.fields.len() {
             let observed = rows[at].fields[j]
+            let legend = snap.expected[i].fields[j].fingerprint.legend
+            if legend.is_some() && (legend != observed.fingerprint.legend ||
+                observed.status != "ok" || snap.expected[i].fields[j].status != "ok") { fail .Snapshot }
             if observed.status != "ok" || snap.expected[i].fields[j].status != "ok" { continue }
             let fp = snap.expected[i].fields[j].fingerprint.clone()
             // An inactive duplicate may have been counted in an earlier
             // revision. Recompute both uniqueness checks consistently.
             fp.context = observed.fingerprint.context.clone()
+            fp.legend = observed.fingerprint.legend.clone()
             if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
                 // A neighboring row header was previously stored as a field label.
                 fp.column = observed.fingerprint.column.clone()

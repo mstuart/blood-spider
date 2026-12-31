@@ -168,6 +168,30 @@ priv fn frontier_width(cfg: FrontierConfig, available: u64) -> u64 needs { std.s
     jobs
 }
 
+// The lease is committed before writing. Never hold the queue lock while a
+// receiver is slow, or return a lease that might have reached a worker.
+priv fn send_claim(path: str, lease: WorkLease) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { Problem } {
+    let line = "${std.json.encode(lease)}\n"
+    // A Linux anonymous pipe accepts a write up to PIPE_BUF atomically.
+    // Elsewhere withhold the closing brace so a failed prefix cannot parse.
+    let atomic_pipe = std.os.linux() && line.len() <= 4096 &&
+        (std.sys.Fs.read_link("/proc/self/fd/1") ?? "").starts_with("pipe:[")
+    let count = if atomic_pipe { line.len() } else { line.len()-2 }
+    let write = try std.sys.Stdio.write_out_no_sigpipe(line[0..count])
+    if write is .Err(error) {
+        if atomic_pipe && !(error.kind is .BrokenPipe) { fail problem("cannot write claim to stdout") }
+        release_work(path,lease,0) ?? fail problem("cannot write claim to stdout or release it")
+        fail problem("cannot write claim to stdout, unissued claim released")
+    }
+    if !atomic_pipe {
+        if frontier_now() >= lease.expires { fail problem("claim expired while writing to stdout") }
+        // The receiver might see the closing brace even if the newline fails.
+        std.sys.Stdio.write_out_no_sigpipe(line[count..line.len()]) ?? fail problem("cannot finish writing claim to stdout")
+    }
+    0
+}
+
 priv fn frontier_command(args: [str]) -> u8
     needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Process, http.Client } fails { Problem } {
     let cfg = frontier_config(args)?
@@ -221,9 +245,7 @@ priv fn frontier_command(args: [str]) -> u8
             if !ready { break }
             continue
         }
-        if cfg.action == "claim" {
-            return write_result("", "${std.json.encode(lease)}\n",0)?
-        }
+        if cfg.action == "claim" { return send_claim(path,lease)? }
         // A retry must fetch the current robots policy even in a long-lived worker.
         if refresh { cache.clear() }
         let result = execute_work(cfg,lease,mut cache,path)?

@@ -1,0 +1,69 @@
+namespace spider
+
+priv fn md_subject(i: u64) -> str {
+    let places = ["Polar","Tropical","Alpine","Coastal","Inland","Desert","Urban","Arctic"]
+    let topics = ["water","plants","habitats","rain","climate","wind","pollution","wildlife"]
+    "${places[i/8]} ${topics[i%8]} field notes"
+}
+
+priv fn md_series() -> str {
+    let html = "<ul>"
+    for i in 0..64 {
+        html.push("<li><a href='/reports/${i+1}'>Issue ${i+1}. ${md_subject(i)}</a> </li>\n")
+    }
+    html.push("<li></li></ul>")
+    move html
+}
+
+test "main markdown preserves a dominant numbered directory outside a landmark" {
+    let series = md_series()
+    let html = "<h1>Reports</h1><div>$series</div>"
+    let md = main_markdown(html)?
+    assert md.contains("[Issue 1. Polar water field notes](/reports/1)")
+    assert md.contains("[Issue 64. Arctic wildlife field notes](/reports/64)")
+    assert md == markdown(html)?
+    assert main_markdown(series)?.is_empty()
+    assert main_markdown("<h1>News</h1>$series$series")? == "# News\n"
+    let text = "<p>Field notes from this week include observations of insects, wildlife and plants near the river.</p>"
+    assert !main_markdown("$html${text.repeat(3)}")?.contains("Issue 1.")
+    for role in ["sidebar", "menu", "related", "sponsored"] {
+        assert main_markdown("<h1>Reports</h1><div class='$role'>$series</div>")? == "# Reports\n"
+    }
+}
+
+test "main markdown rejects numbered controls and repeated or unrelated link targets" {
+    let pager = ""
+    let redirect = ""
+    let mixed = ""
+    let archive = ""
+    for i in 0..64 {
+        pager.push("<li><a href='/reports/$i'>Results ${i+1} through ${i+2} of 200</a></li>")
+        let label = "Issue ${i+1}. ${md_subject(i)}"
+        redirect.push("<li><a href='/visit/index?ref=$i'>$label</a></li>")
+        mixed.push("<li><a href='https://site$i.test/reports/$i'>$label</a></li>")
+        archive.push("<li><a href='/reports/$i'>${md_subject(i)}</a></li>")
+    }
+    for rows in [pager, redirect, mixed, archive] {
+        let list = "<ol>$rows</ol>"
+        assert main_markdown("<h1>News</h1>$list")? == "# News\n"
+        assert main_markdown("<main>$list</main>")? == markdown(list)?
+    }
+}
+
+test "main markdown preserves descriptive directories grouped by subheadings" {
+    let groups = ""
+    for zone in ["Western", "Northern", "Eastern", "Southern"] {
+        groups.push("<h3>$zone stations</h3><span>")
+        for i in 0..16 {
+            groups.push("<a href='https://data.test/archive/$zone/$i'>$zone ${md_subject(i)}</a><br>")
+        }
+        groups.push("</span>")
+    }
+    let list = "<ul>$groups</ul>"
+    let md = main_markdown(list)?
+    assert md.contains("### Western stations") && md.contains("Southern Tropical wildlife field notes")
+    assert md == markdown(list)?
+    assert main_markdown("<nav>$list</nav>")?.is_empty()
+    assert main_markdown(list.replace("h3", "div"))?.is_empty()
+    assert main_markdown(list.replace("archive", "archive?"))?.is_empty()
+}

@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.28
+
+- [Stream HTTPS results](docs/rolling.md#read-https-pages-as-they-arrive) as each page becomes available in a large request window. Check the exit status before publishing partial rows.
+- [Check a form field and its group](docs/adaptive.md#check-a-form-field-against-its-label) to catch a switch from shipping to billing when both inputs use the same postal code label.
+- [Select a link by its full text](docs/query.md) with `//a[normalize-space(.)='Buy now']/@href`. The label can span multiple elements.
+- [Retry an interrupted queue handoff](docs/frontier.md) without waiting for lease expiry when Spider can prove the receiver never got a complete claim.
+- Recover deeply formatted stories and long chapter directories with [`markdown --main`](docs/query.md#keep-the-main-content).
+
 ## What changed in 0.27
 
 - Keep four connections busy when one page is slow. Try [rolling requests for HTTP](docs/rolling.md) or [a larger request window for HTTPS](docs/https.md#refill-a-larger-https-window). The worker still checks for backoff instructions before starting more requests.

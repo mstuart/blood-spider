@@ -140,8 +140,10 @@ pub fn validate_contract(contract: Contract) fails { ExtractError } {
     let _ = compile_contract(contract)?
 }
 
-priv fn targets(page: bsoup.Soup, scope: bsoup.Node, col: CompiledField) -> Vec<bsoup.Node> {
-    let matches = if col.css is .Some(css) { css.select(page, scope) } else { evaluate_xpath(col.path, page, scope) }
+priv fn targets(page: bsoup.Soup, scope: bsoup.Node, col: CompiledField) -> Vec<bsoup.Node> fails { ExtractError } {
+    let work = XPathWork {}
+    let matches = if col.css is .Some(css) { css.select(page, scope) }
+        else { evaluate_xpath(col.path, page, scope, mut work)? }
     // Attribute projections omit nodes that lack the requested attribute.
     if col.path.attr.is_empty() && !col.project_attr { return move matches }
     [n for n in matches if page.has_attr(n, col.attr)]
@@ -214,7 +216,7 @@ pub fn select_values(html: str, field: Field) -> Vec<str> fails { ExtractError }
 }
 
 priv fn selected_values(page: bsoup.Soup, col: CompiledField, kind: str) -> Vec<str> fails { ExtractError } {
-    let matches = targets(page, page.root(), col)
+    let matches = targets(page, page.root(), col)?
     if matches.len() > 1000 { fail .Limit }
     let result = Vec.with_capacity<str>(matches.len())
     for n in matches {
@@ -228,7 +230,7 @@ priv fn selected_values(page: bsoup.Soup, col: CompiledField, kind: str) -> Vec<
 
 priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
     prior: Option<Fingerprint>, minimum: u64, baseline_row: bool = false) -> Finding fails { ExtractError } {
-    let matches = targets(page, scope, col)
+    let matches = targets(page, scope, col)?
     if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
     let found = !matches.is_empty() && (col.attr.is_empty() || page.has_attr(matches[0], col.attr))
     let value = if found { read_data(page, matches[0], col.attr)? } else { "" }
@@ -282,7 +284,7 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
         return problem_field(field, "drift", "selected text includes inactive content")
     }
     if prior is .Some(old) {
-        if changed_relationship(old, fp) { return problem_field(field, "drift", "column header or accessible name changed") }
+        if changed_relationship(old, fp) { return problem_field(field, "drift", relationship_detail(old, fp)) }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
         let rank = similarity(old, fp)
         if rank.changed { return relocate(page, labels, scope, field, col, old, .Some(node), 0)? }

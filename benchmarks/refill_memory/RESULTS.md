@@ -2,6 +2,8 @@
 
 Start at 16 with four jobs. Try [rolling HTTP](../../docs/rolling.md) or [a larger HTTPS window](../../docs/https.md#refill-a-larger-https-window) if a few slow responses delay the rest of the crawl. In this loopback experiment both options cut elapsed time in every paired trial with uneven delays. On small pages without added delay, rolling nearly doubled elapsed time. Keep a smaller HTTPS window when memory is tight.
 
+For HTTPS clients on Spider 0.28 or later, see [how rolling output affects memory use at window 64](INCREMENTAL.md).
+
 We ran 144 fresh processes on Linux with four CPUs, an optimized Spider 0.27.0 build, Python 3.12, aiohttp 3.14.5 and lxml 6.2.1. We disabled the optional memory store on HTTPS. Each row reports medians across six runs. Every ordering of the three clients ran once. Quota events count CPU throttling across all six runs. Results include the cost of a local server and depend on the host. Python emits shorter records in completion order. Spider validates each field and preserves discovery order.
 
 ## Four slow pages out of 64

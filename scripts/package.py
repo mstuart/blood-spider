@@ -1,5 +1,6 @@
 """Build and smoke-test a native Spider package on its target host."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -36,6 +37,33 @@ def install(target, folder, suffix):
     os.environ["PATH"] = str(compiler.parent) + os.pathsep + os.environ["PATH"]
 
 
+def check_batch(exe, folder):
+    # Exercise the wire protocol and paths with spaces on every distribution target,
+    # including Windows and ARM. Treat an uncertain price as a partial result.
+    memory = folder / "approved layouts.json"
+    fixtures = Path("examples/memory")
+    snapshots = []
+    for name in ("first", "second"):
+        path = folder / f"layout {name}.json"
+        run(exe, "record", fixtures / f"{name}.html", "--schema", fixtures / f"{name}.json", "--output", path)
+        snapshots.append(path)
+    run(exe, "learn", *snapshots, "--approve", "--output", memory)
+    html = (fixtures / "changed.html").read_text(encoding="utf-8")
+    frame = json.dumps(html, ensure_ascii=False).encode() + b"\r\n"
+    for flags, code, price, status in (([], 1, None, "candidate"), (["--recover-at", "88"], 0, 14, "recovered")):
+        proc = subprocess.run([exe, "batch", "extract", "--memory", memory, *flags], input=frame * 2,
+                              capture_output=True, timeout=30)
+        lines = proc.stdout.splitlines()
+        if proc.returncode != code or len(lines) != 2 or lines[0] != lines[1] or not proc.stdout.endswith(b"\n"):
+            raise ValueError("Invalid batch framing or exit status")
+        reply = json.loads(lines[0])
+        rows = {r["key"]: r for r in reply["rows"]}
+        if (len(reply["rows"]) != 2 or set(rows) != {"A", "B"} or reply["ok"] is not (code == 0)
+                or rows["A"]["data"]["price"] != price or rows["A"]["status"]["price"] != status
+                or rows["B"]["data"]["price"] != 19 or not rows["B"]["ok"]):
+            raise ValueError("Changed batch projection")
+
+
 def main(target):
     windows = target == "windows-x86_64"
     suffix = ".zip" if windows else ".tar.gz"
@@ -51,6 +79,7 @@ def main(target):
         if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
             raise ValueError("Version mismatch")
         run(exe, "test", "examples/regression.json")
+        check_batch(exe, Path(tmp))
         run(exe, "discover", "examples/discover.html")
         run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
         files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]

@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.16 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.17 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -51,5 +51,25 @@ Use `Rule::Baseline("saved.json")` for strict checks against a recorded baseline
 `row.data` contains JSON strings, numbers, booleans and nulls. `FieldStatus::Ok` and `FieldStatus::Recovered` identify published values. An optional field can be `FieldStatus::Absent` with a null value. `FieldStatus::Review(reason)` also has a null value and sends the page to review. You can still inspect the other rows and fields.
 
 `extract(html, rule)` returns a single `Extraction`. A page error such as `ExtractError::NoRows` affects that page alone. Invalid options, process failures, timeouts and malformed replies fail the whole call with an I/O error.
+
+## Check several approved layouts
+
+Follow the [layout guide](https://github.com/mstuart/blood-spider/blob/main/docs/memory.md) to record and approve the two example layouts. Replace `layouts.json` with the path to that trusted memory file. Choose exactly one schema, baseline or memory file per call.
+
+```rust
+use blood_spider::{Extraction, Rule, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = std::fs::read_to_string("examples/memory/changed.html")?;
+    let pages = Spider::default().extract_many(&[&html], Rule::RecoverMemory("layouts.json", 88))?;
+    if let Extraction::Ok(rows) = &pages[0] {
+        assert_eq!(rows[0].data["price"], 14);
+        assert_eq!(rows[1].data["price"], 19);
+    }
+    Ok(())
+}
+```
+
+Use `Rule::Memory("layouts.json")` for strict review. The first price stays null with `FieldStatus::Review("candidate".into())`. Use `Rule::RecoverMemory` with a threshold from 75 to 100 to accept verified replacements. Both modes leave the file unchanged.
 
 Run `cargo test --locked` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.

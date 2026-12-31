@@ -2,46 +2,68 @@ namespace spider
 
 // The process owns the schema and the trusted baseline. Input frames
 // cannot request file reads, change the match threshold or train new rules.
+priv enum BatchSource { Plan(PreparedContract), Layouts(Memory) }
+
 priv struct BatchExtraction {
-    plan: PreparedContract
+    source: BatchSource
     prior: Vec<Row> = []
     minimum: u64 = 0
 }
 
 priv fn batch_extract_command(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
     if (args.len() != 4 && args.len() != 6) || args[3].is_empty() {
-        fail problem("expected --schema FILE or --baseline FILE [--recover-at 75..100]")
+        fail problem("expected --schema FILE, --baseline FILE or --memory FILE")
     }
     if args[2] == "--schema" && args.len() == 4 {
         let json = read_file(args[3],131072)?
         let plan = try { parse_prepared(json)? } catch { e => fail problem("invalid schema ($e)") }
-        return serve_batch("extract","",.Some(BatchExtraction { plan: move plan }))
+        return serve_batch("extract","",.Some(BatchExtraction { source: .Plan(move plan) }))
     }
-    if args[2] != "--baseline" { fail problem("expected a baseline for recovery") }
+    if args[2] != "--baseline" && args[2] != "--memory" {
+        fail problem("expected a baseline or approved layouts for recovery")
+    }
     let minimum = 0u64
     if args.len() == 6 {
         if args[4] != "--recover-at" { fail problem("expected --recover-at") }
         minimum = std.num.parse_u64(args[5]) ?? fail problem("invalid recovery threshold")
         if minimum < 75 || minimum > 100 { fail problem("expected --recover-at 75..100") }
     }
+    if args[2] == "--memory" {
+        let text = read_file(args[3], MEMORY_BYTES)?
+        let layouts = try { read_memory(text)? } catch { e => fail memory_problem(e) }
+        let rule = BatchExtraction { source: .Layouts(move layouts), minimum }
+        return serve_batch("extract","",.Some(move rule))
+    }
     let snap = load_reference(args[3])?
     let plan = parse_prepared(snap.schema.encode()) ?? fail problem("invalid snapshot schema")
-    let rule = BatchExtraction { plan: move plan, prior: move snap.expected, minimum }
+    let rule = BatchExtraction { source: .Plan(move plan), prior: move snap.expected, minimum }
     serve_batch("extract","",.Some(move rule))
 }
 
 priv fn batch_fields(html: str, rule: BatchExtraction) -> BatchReply {
     let rows = try {
-        if rule.minimum == 0 { rule.plan.extract(html,rule.prior.view_of())? }
-        else { rule.plan.recover(html, rule.prior.view_of(), rule.minimum)? }
+        match rule.source {
+            .Plan(plan) => {
+                if rule.minimum == 0 { plan.extract(html,rule.prior.view_of())? }
+                else { plan.recover(html, rule.prior.view_of(), rule.minimum)? }
+            },
+            .Layouts(memory) => extract_memory(html, memory, rule.minimum)?,
+        }
     } catch {
         ExtractError.Rows => return batch_error("no_rows"),
         ExtractError.Key => return batch_error("invalid_key"),
         e => return batch_failure(e),
     }
+    match rule.source {
+        .Plan(plan) => batch_rows(rows.view_of(),plan.spec),
+        .Layouts(memory) => batch_rows(rows.view_of(),memory.revisions[memory.revisions.len()-1].plan.spec),
+    }
+}
+
+priv fn batch_rows(rows: [Row], spec: Contract) -> BatchReply {
     let writer = Writer { format: .Json, compact: true }
     for row in rows {
-        append_row(mut writer,"",row,rule.plan.spec) ?? return batch_error("limit")
+        append_row(mut writer,"",row,spec) ?? return batch_error("limit")
         if writer.text.len() > 4194272 { return batch_error("limit") }
     }
     if writer.count == 0 { return batch_error("no_rows") }

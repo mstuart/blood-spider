@@ -69,6 +69,47 @@ class ClientTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.spider.extract("x", **options)
 
+    def test_memory(self):
+        examples = Path(__file__).resolve().parents[3] / "examples" / "memory"
+        changed = (examples / "changed.html").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            memory = Path(tmp) / "approved layouts.json"
+            snapshots = [Path(tmp) / name for name in ("first.json", "second.json")]
+            for snapshot in snapshots:
+                subprocess.run([
+                    self.spider.binary, "record", examples / (snapshot.stem + ".html"),
+                    "--schema", examples / snapshot.name, "--output", snapshot,
+                ], check=True, timeout=15)
+            subprocess.run([
+                self.spider.binary, "learn", *snapshots, "--approve", "--output", memory,
+            ], check=True, timeout=15)
+            saved = memory.read_bytes()
+            strict = self.spider.extract(changed, memory=memory)
+            self.assertEqual([row.data["price"] for row in strict], [None, 19])
+            self.assertEqual(strict[0].status["price"], "candidate")
+            self.assertEqual(self.spider.extract(changed, memory=memory, recover_at=89), strict)
+            missing, recovered, unknown = self.spider.extract_many(
+                ["", changed, changed.replace('"A"', '"C"')], memory=memory, recover_at=88
+            )
+            self.assertEqual(missing.error, "no_rows")
+            self.assertEqual(unknown.error, "invalid_key")
+            self.assertTrue(recovered.ok)
+            self.assertEqual([row.data["price"] for row in recovered.unwrap()], [14, 19])
+            self.assertEqual([row.status["price"] for row in recovered.unwrap()], ["recovered", "ok"])
+            self.assertEqual(memory.read_bytes(), saved)
+
+    def test_invalid_memory_options(self):
+        with self.assertRaisesRegex(ValueError, "1000 pages"):
+            self.spider.extract_many([""] * 1001, memory="m")
+        for options in [
+            dict(memory=""), dict(memory="m\0"), dict(memory="m", schema="s"),
+            dict(memory="m", baseline="b"), dict(memory="m", schema="s", baseline="b"),
+            dict(memory="m", recover_at=74), dict(memory="m", recover_at=101),
+            dict(memory="m", recover_at=88.0),
+        ]:
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.spider.extract("x", **options)
+
     def test_unverified_data_never_published(self):
         frame = b'{"ok":false,"rows":[{"key":"0","ok":false,"data":{"a":42},"status":{"a":"drift"}}]}\\n'
         with patch("blood_spider._execute", return_value=subprocess.CompletedProcess([], 1, frame)):

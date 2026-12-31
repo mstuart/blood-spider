@@ -82,10 +82,10 @@ PY
 
 The first reply has `data.price` of 29 and `status.price` of `recovered`. In the second reply, the price and its witness disagree. Spider returns `null` for the price and `conflict` for its status. The SKU and title stay available. The command exits with code 1 after writing both replies.
 
-- Each JSON string on stdin represents a page. Only the command line can name a local schema or snapshot. Each page uses the same original evidence. Frames can’t change the baseline.
+- Each JSON string on stdin represents a page. Only the command line can name a local schema, snapshot or [set of approved layouts](../memory.md#check-an-archive-against-the-same-layouts). Each page uses the same original evidence. Frames can’t change the baseline.
 - Each reply has `ok` and either a nonempty `rows` array or an `error` string. A row gives the `key`, `ok`, typed `data` and a [status](#field-status) for every field. Only `ok` and `recovered` populate values. An optional `absent` field returns `null` and leaves the row valid.
 - A page with no matching rows returns `no_rows`. Invalid or duplicate keys return `invalid_key`. An oversized reply returns `limit`. The compact reply must fit 4 MiB. Invalid frames keep their place in the stream. A framing error, invalid command or unreadable plan stops the process with code 2.
-- Recovery requires a baseline and a threshold of 75 to 100. Omit `--recover-at` for strict matching. Use single-page `extract` if you also need fingerprints, witness values or suggestions.
+- Recovery requires a baseline or approved layouts and a threshold of 75 to 100. Omit `--recover-at` for strict matching. Use single-page `extract` if you also need fingerprints, witness values or suggestions.
 
 ### Reuse one selector across a batch
 

@@ -19,8 +19,9 @@ export interface Row {
 }
 
 export type ExtractOptions =
-  | { schema: string; baseline?: never; recoverAt?: never }
-  | { baseline: string; schema?: never; recoverAt?: number };
+  | { schema: string; baseline?: never; memory?: never; recoverAt?: never }
+  | { baseline: string; schema?: never; memory?: never; recoverAt?: number }
+  | { memory: string; schema?: never; baseline?: never; recoverAt?: number };
 
 export class SpiderError extends Error {}
 

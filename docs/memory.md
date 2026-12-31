@@ -55,6 +55,25 @@ Read `checks[1].detail` for the supporting snapshot numbers, counted from 1 in a
 
 Expect exit code `0`. A now exports the number `14` with status `recovered`. Raising the threshold to `89` leaves the proposal under review. Use JSON or JSONL to keep the evidence in the export.
 
+## Check an archive against the same layouts
+
+Use `batch extract --memory` when the same site switches between approved templates. The command validates the layouts once. Each frame uses the same approvals. A successful match never becomes a new approval.
+
+From the example above, keep the shell variable `dir` and run the following command.
+
+```sh
+python3 - <<'PY' | ./spider batch extract --memory "$dir/layouts.json" --recover-at 88
+from pathlib import Path
+import json
+
+for name in ("second", "changed"):
+    page = Path(f"examples/memory/{name}.html").read_text(encoding="utf-8")
+    print(json.dumps(page))
+PY
+```
+
+Look for product A in the second reply. The price is 14 and the field status is `recovered`. Omit `--recover-at 88` to review candidates first. The compact response withholds their values. For details about a particular page, run `extract` on it with the same memory file.
+
 ## How Spider resolves disagreements
 
 Spider aligns rows by key and checks each field independently. A direct match against the latest snapshot can pass without recovery. Older selectors and saved identities can still block it. If two layouts point to different elements, Spider reports `conflict` even when both elements contain the same value. A selector with multiple hits or a repeated matching identity requires review.

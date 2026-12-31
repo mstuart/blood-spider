@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.16 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.17 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -24,3 +24,18 @@ rows = Spider().extract(html, schema="examples/product.json")
 ```
 
 Read the price from `rows[0].data["price"]`. Check the row’s `status` for fields that need review. Use `extract_many` for multiple pages. See [how to detect changes with a baseline](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md#check-typed-rows-against-a-saved-page).
+
+## Check several approved layouts
+
+Follow the [layout guide](https://github.com/mstuart/blood-spider/blob/main/docs/memory.md) to record and approve the two example layouts. Replace `layouts.json` with the path to that trusted memory file. Choose exactly one schema, baseline or memory file per call.
+
+```python
+from pathlib import Path
+from blood_spider import Spider
+
+html = Path("examples/memory/changed.html").read_text(encoding="utf-8")
+page, = Spider().extract_many([html], memory="layouts.json", recover_at=88)
+assert [row.data["price"] for row in page.unwrap()] == [14, 19]
+```
+
+Use `extract(html, memory="layouts.json")` to review a single page. Without `recover_at`, the first price stays `None` with status `candidate`. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.

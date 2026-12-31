@@ -68,6 +68,30 @@ def compare(folder, kind, before):
 with TemporaryDirectory() as tmp:
     compare(Path(tmp), "aria", aria()[0])
     compare(Path(tmp), "table", table()[0])
+    source = ROOT / "examples/memory"
+    snapshots = []
+    for name in ("first", "second"):
+        path = Path(tmp) / f"{name}.json"
+        call("record", source / f"{name}.html", "--schema", source / f"{name}.json", "--output", path, code=0)
+        snapshots.append(path)
+    approved = Path(tmp) / "approved.json"
+    call("learn", *snapshots, "--approve", "--output", approved, code=0)
+    original = approved.read_bytes()
+    pages = [source / f"{name}.html" for name in ("changed", "first", "second", "changed")]
+    for options in ([], ["--recover-at", "88"]):
+        args = ["--memory", approved, *options]
+        wire = b"".join(frame(page.read_text(encoding="utf-8")) for page in pages)
+        expected = []
+        for path in pages:
+            single = call("extract", path, *args)
+            expected.append(dict(ok=single.returncode == 0, rows=compact(json.loads(single.stdout))))
+        batch = call("batch", "extract", *args, data=wire + frame("") + wire, code=1)
+        assert [json.loads(line) for line in batch.stdout.splitlines()] == (
+            expected + [dict(ok=False, error="no_rows")] + expected)
+    assert approved.read_bytes() == original
+    for args in (["--memory", snapshots[0]], ["--memory", approved, "--recover-at", "74"],
+                 ["--baseline", snapshots[1], "--memory", approved]):
+        assert not call("batch", "extract", *args, data=frame(""), code=2).stdout
     # Raw values fit their limits, but JSON escaping pushes this reply above 4 MiB.
     schema = Path(tmp) / "wide.json"
     schema.write_text(json.dumps(dict(rows="section", fields=[

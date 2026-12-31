@@ -24,7 +24,7 @@ test "batch distinguishes absent text from invalid records" {
 
 test "batch fields keep types, optional absence and rejected values separate" {
     let json = r#"{"rows":"section","fields":[{"name":"fare","css":"b","type":"integer"},{"name":"note","css":"i","required":false}]}"#
-    let rule = BatchExtraction { plan: parse_prepared(json)? }
+    let rule = BatchExtraction { source: .Plan(parse_prepared(json)?) }
     let first = batch_fields("<section><b>42</b></section>",rule)
     assert first.ok
     assert first.line == "{\"ok\":true,\"rows\":[{\"key\":\"0\",\"ok\":true,\"data\":{\"fare\":42,\"note\":null},\"status\":{\"fare\":\"ok\",\"note\":\"absent\"}}]}\n"
@@ -39,11 +39,26 @@ test "batch recovery compares every page to the trusted baseline" {
     let plan = parse_prepared(r#"{"fields":[{"name":"fare","css":"b.price","type":"integer","witness":"[aria-labelledby]"}]}"#)?
     let html = "<b class=price aria-labelledby='x y'>28</b><span id=x>Day</span><span id=y>Fare</span>"
     let prior = plan.extract(html,[])?
-    let rule = BatchExtraction { plan: move plan, prior: move prior, minimum: 75 }
+    let rule = BatchExtraction { source: .Plan(move plan), prior: move prior, minimum: 75 }
     let revised = html.replace("28","38").replace("id=x","id=h").replace("x y","h y")
     let wrong = batch_fields(revised.replace("Fare","Tax"),rule)
     assert !wrong.ok && wrong.line.contains("\"fare\":null") && !wrong.line.contains("38")
     let accepted = batch_fields(revised,rule)
     assert accepted.ok && accepted.line.contains("\"fare\":38") && accepted.line.contains("recovered")
     assert batch_fields(html,rule).ok
+}
+
+test "batch memory withholds review data and uses only approved layouts" {
+    let html = "<b data-field=due>15</b>"
+    let strict = BatchExtraction { source: .Layouts(read_memory(two_layouts()?)?) }
+    let proposal = batch_fields(html,strict)
+    assert !proposal.ok && proposal.line.contains("\"amount\":null")
+    assert proposal.line.contains("candidate") && !proposal.line.contains("15")
+    let rule = BatchExtraction { source: .Layouts(read_memory(two_layouts()?)?), minimum: 75 }
+    let accepted = batch_fields(html,rule)
+    assert accepted.ok && accepted.line.contains("\"amount\":15") && accepted.line.contains("recovered")
+    let ambiguous = batch_fields("<b data-field=due>9</b><em itemprop=price>9</em>",rule)
+    assert !ambiguous.ok && ambiguous.line.contains("\"amount\":null")
+    assert batch_fields(html,rule).line == accepted.line
+    assert batch_fields(html,strict).line == proposal.line
 }

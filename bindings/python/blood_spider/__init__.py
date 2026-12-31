@@ -256,20 +256,25 @@ class Spider:
         *,
         schema: str | os.PathLike[str] | None = None,
         baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
         recover_at: int | None = None,
     ) -> list[Page[list[Row]]]:
-        """Check pages against one local schema or snapshot in a single process."""
-        if (schema is None) == (baseline is None):
-            raise ValueError("provide exactly one schema or baseline path")
-        source = schema if schema is not None else baseline
-        assert source is not None
+        """Check pages against a local schema, baseline or approved memory file."""
+        sources = [
+            (flag, path)
+            for flag, path in (("--schema", schema), ("--baseline", baseline), ("--memory", memory))
+            if path is not None
+        ]
+        if len(sources) != 1:
+            raise ValueError("provide exactly one schema, baseline or memory path")
+        flag, source = sources[0]
         path = _string(os.fspath(source))
         if not path or "\0" in path:
             raise ValueError("invalid path")
-        options: tuple[str, ...] = ("--schema" if schema is not None else "--baseline", path)
+        options: tuple[str, ...] = (flag, path)
         if recover_at is not None:
-            if baseline is None or type(recover_at) is not int or not 75 <= recover_at <= 100:
-                raise ValueError("recovery requires a baseline and an integer from 75 to 100")
+            if flag == "--schema" or type(recover_at) is not int or not 75 <= recover_at <= 100:
+                raise ValueError("recovery requires a baseline or memory and an integer from 75 to 100")
             options += ("--recover-at", str(recover_at))
         return self._batch("extract", None, pages, "rows", _rows, options)
 
@@ -279,10 +284,13 @@ class Spider:
         *,
         schema: str | os.PathLike[str] | None = None,
         baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
         recover_at: int | None = None,
     ) -> list[Row]:
         """Return checked rows, including rows with fields that need review."""
-        return self.extract_many([html], schema=schema, baseline=baseline, recover_at=recover_at)[0].unwrap()
+        return self.extract_many(
+            [html], schema=schema, baseline=baseline, memory=memory, recover_at=recover_at
+        )[0].unwrap()
 
     def css_many(self, pages: Iterable[str], selector: str) -> list[Page[list[str]]]:
         return self._batch("css", selector, pages, "values", _strings)

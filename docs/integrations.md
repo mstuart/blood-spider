@@ -81,6 +81,10 @@ fn main() -> std::io::Result<()> {
 
 All three examples recover the moved price of 29 and withhold the conflicting price on the second page. For strict checks, omit the recovery threshold or use `Rule::Baseline`. If you have only a schema, use `schema="examples/product.json"` in Python, `{ schema: "examples/product.json" }` in JavaScript or `Rule::Schema("examples/product.json")` in Rust.
 
+### Use several approved layouts
+
+When the site serves several versions of the same page, [review and combine the recordings](memory.md). Replace the baseline argument with `memory="layouts.json"` in Python, `{ memory: "layouts.json" }` in JavaScript or `Rule::Memory("layouts.json")` in Rust. For automatic recovery, add `recover_at=88` or `recoverAt: 88`, or use `Rule::RecoverMemory("layouts.json", 88)`. Choose a single source for the entire batch.
+
 ## Install a release asset
 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.

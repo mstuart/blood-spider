@@ -157,15 +157,86 @@ fn checked_records() -> Result<()> {
 fn invalid_rules() {
     use blood_spider::Rule;
     let spider = Spider::new("/missing/spider");
+    assert_eq!(
+        spider
+            .extract_many(&[""; 1001], Rule::Memory("m"))
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidInput
+    );
     for rule in [
         Rule::Schema(""),
         Rule::Baseline("x\0"),
         Rule::Recover("x", 74),
         Rule::Recover("x", 101),
+        Rule::Memory(""),
+        Rule::Memory("x\0"),
+        Rule::RecoverMemory("x", 74),
+        Rule::RecoverMemory("x", 101),
     ] {
         assert_eq!(
             spider.extract("", rule).unwrap_err().kind(),
             ErrorKind::InvalidInput
         );
     }
+}
+
+#[test]
+fn approved_layouts() -> Result<()> {
+    use blood_spider::{ExtractError, Extraction, FieldStatus, Rule};
+    use std::{fs, path::Path, process::Command};
+    let spider = Spider::default();
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/memory");
+    let changed = fs::read_to_string(examples.join("changed.html"))?;
+    let dir = env::temp_dir().join(format!("spider memory {}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let memory = dir.join("approved layouts.json");
+    for name in ["first", "second"] {
+        assert!(Command::new(&spider.binary)
+            .arg("record")
+            .arg(examples.join(format!("{name}.html")))
+            .arg("--schema")
+            .arg(examples.join(format!("{name}.json")))
+            .arg("--output")
+            .arg(dir.join(format!("{name}.json")))
+            .status()?
+            .success());
+    }
+    assert!(Command::new(&spider.binary)
+        .arg("learn")
+        .arg(dir.join("first.json"))
+        .arg(dir.join("second.json"))
+        .args(["--approve", "--output"])
+        .arg(&memory)
+        .status()?
+        .success());
+    let before = fs::read(&memory)?;
+    let strict = spider.extract(&changed, Rule::Memory(&memory))?;
+    assert_eq!(
+        spider.extract(&changed, Rule::RecoverMemory(&memory, 89))?,
+        strict
+    );
+    let Extraction::Review(rows) = strict else {
+        panic!("{strict:?}")
+    };
+    assert!(rows[0].data["price"].is_null());
+    assert_eq!(
+        rows[0].status["price"],
+        FieldStatus::Review("candidate".into())
+    );
+    assert_eq!(rows[1].data["price"], 19);
+    let unknown = changed.replace("\"A\"", "\"C\"");
+    let pages = spider.extract_many(&["", &changed, &unknown], Rule::RecoverMemory(&memory, 88))?;
+    assert_eq!(pages[0], Extraction::Error(ExtractError::NoRows));
+    assert_eq!(pages[2], Extraction::Error(ExtractError::InvalidKey));
+    let Extraction::Ok(rows) = &pages[1] else {
+        panic!("{pages:?}")
+    };
+    assert_eq!(rows[0].data["price"], 14);
+    assert_eq!(rows[0].status["price"], FieldStatus::Recovered);
+    assert_eq!(rows[1].data["price"], 19);
+    assert_eq!(rows[1].status["price"], FieldStatus::Ok);
+    assert_eq!(before, fs::read(&memory)?);
+    fs::remove_dir_all(dir)?;
+    Ok(())
 }

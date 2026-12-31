@@ -55,7 +55,12 @@ impl<T> Page<T> {
 pub enum Rule<P> {
     Schema(P),
     Baseline(P),
+    /// Recover against a single recorded baseline.
     Recover(P, u8),
+    /// Check all approved layouts in a memory file.
+    Memory(P),
+    /// Recover using approved layouts and the given confidence threshold.
+    RecoverMemory(P, u8),
 }
 
 /// Whether Spider could publish a field. Review retains the original reason.
@@ -395,7 +400,9 @@ impl Spider {
             Rule::Schema(path) => ("--schema", path, None),
             Rule::Baseline(path) => ("--baseline", path, None),
             Rule::Recover(path, n @ 75..=100) => ("--baseline", path, Some(n)),
-            Rule::Recover(..) => {
+            Rule::Memory(path) => ("--memory", path, None),
+            Rule::RecoverMemory(path, n @ 75..=100) => ("--memory", path, Some(n)),
+            Rule::Recover(..) | Rule::RecoverMemory(..) => {
                 return Err(Error::new(
                     ErrorKind::InvalidInput,
                     "expected recovery threshold 75..100",

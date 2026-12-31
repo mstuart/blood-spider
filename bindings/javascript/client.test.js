@@ -1,5 +1,7 @@
 import { strict as assert } from "node:assert";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -105,5 +107,50 @@ test("typed rows distinguish missing rows from review", async (t) => {
   for (const options of [{}, { schema, baseline: "b" }, { schema, recoverAt: 75 },
     { baseline: "b", recoverAt: 110 }, { schema, recover: true }]) {
     await assert.rejects(spider.extract("x", options), /Expected|Provide|Recovery/);
+  }
+});
+
+test("approved layouts keep verified values and withhold candidates", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "spider memory "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const examples = fileURLToPath(new URL("../../examples/memory/", import.meta.url));
+  const changed = await readFile(join(examples, "changed.html"), "utf8");
+  const memory = join(dir, "approved layouts.json");
+  const snapshots = ["first", "second"].map((name) => {
+    const path = join(dir, name + ".json");
+    execFileSync(spider.binary, [
+      "record", join(examples, name + ".html"), "--schema", join(examples, name + ".json"),
+      "--output", path,
+    ], { timeout: 15000 });
+    return path;
+  });
+  execFileSync(spider.binary, ["learn", ...snapshots, "--approve", "--output", memory], { timeout: 15000 });
+  const saved = await readFile(memory);
+  const strict = await spider.extract(changed, { memory });
+  assert.deepEqual(strict.map((row) => row.data.price), [null, 19]);
+  assert.equal(strict[0].status.price, "candidate");
+  assert.deepEqual(await spider.extract(changed, { memory, recoverAt: 89 }), strict);
+  const [missing, recovered, unknown] = await spider.extractMany(
+    ["", changed, changed.replace('"A"', '"C"')], { memory, recoverAt: 88 },
+  );
+  assert.deepEqual(missing, { ok: false, error: "no_rows" });
+  assert.deepEqual(unknown, { ok: false, error: "invalid_key" });
+  assert.equal(recovered.ok, true);
+  assert.deepEqual(recovered.value.map((row) => row.data.price), [14, 19]);
+  assert.deepEqual(recovered.value.map((row) => row.status.price), ["recovered", "ok"]);
+  assert.deepEqual(await readFile(memory), saved);
+});
+
+test("memory must be the only source and recovery requires a valid threshold", async () => {
+  const memory = "m";
+  await assert.rejects(spider.extractMany(Array(1001).fill(""), { memory }), RangeError);
+  for (const options of [
+    { memory: "" }, { memory: "m\0" }, { memory: null }, { memory, schema: "s" },
+    { memory, baseline: "b" }, { memory, schema: "s", baseline: "b" },
+  ]) {
+    await assert.rejects(spider.extract("x", options), TypeError);
+  }
+  for (const recoverAt of [74, 101, 88.5, "88"]) {
+    await assert.rejects(spider.extract("x", { memory, recoverAt }), RangeError);
   }
 });

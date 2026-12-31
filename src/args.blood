@@ -21,7 +21,7 @@ priv const HELP: str = r#"spider 0.16.0 — extract web data and detect selector
   spider frontier requeue DIR [--limit N] [--delay-ms N] [--after-id N]
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
-  spider batch extract (--schema FILE | --baseline SNAPSHOT [--recover-at 75..100])
+  spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
   spider batch article|markdown
   spider batch links [BASE_URL]
   spider batch css SELECTOR

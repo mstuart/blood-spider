@@ -31,19 +31,21 @@ function encode(pages) {
 
 function extractArgs(options) {
   if (!options || typeof options !== "object" || Array.isArray(options) ||
-      Object.keys(options).some((k) => !["schema", "baseline", "recoverAt"].includes(k))) {
+      Object.keys(options).some((k) => !["schema", "baseline", "memory", "recoverAt"].includes(k))) {
     throw new TypeError("Expected extraction options");
   }
-  const { schema, baseline, recoverAt } = options;
-  const path = schema ?? baseline;
-  if ((schema === undefined) === (baseline === undefined) ||
-      typeof path !== "string" || !path || path.includes("\0")) {
-    throw new TypeError("Provide one schema or baseline path");
+  const sources = ["schema", "baseline", "memory"].filter(
+    (key) => Object.hasOwn(options, key) && options[key] !== undefined,
+  );
+  const path = options[sources[0]];
+  if (sources.length !== 1 || typeof path !== "string" || !path || path.includes("\0")) {
+    throw new TypeError("Provide exactly one schema, baseline or memory path");
   }
-  const args = [schema === undefined ? "--baseline" : "--schema", path];
+  const args = [`--${sources[0]}`, path];
+  const recoverAt = Object.hasOwn(options, "recoverAt") ? options.recoverAt : undefined;
   if (recoverAt !== undefined) {
-    if (baseline === undefined || !Number.isInteger(recoverAt) || recoverAt < 75 || recoverAt > 100) {
-      throw new RangeError("Recovery needs a baseline and an integer from 75 to 100");
+    if (sources[0] === "schema" || !Number.isInteger(recoverAt) || recoverAt < 75 || recoverAt > 100) {
+      throw new RangeError("Recovery needs a baseline or memory and an integer from 75 to 100");
     }
     args.push("--recover-at", String(recoverAt));
   }

@@ -19,6 +19,13 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod session;
+pub use session::ExtractSession;
+
+const LINE_LIMIT: usize = 4 * 1024 * 1024;
+const OUTPUT_LIMIT: u64 = 64 * 1024 * 1024;
+const STDERR_LIMIT: u64 = 16 * 1024;
+
 /// Article metadata and plain text returned by the native reader.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct Article {
@@ -299,8 +306,8 @@ fn execute(
     let stderr = child.stderr.take().unwrap();
     thread::scope(|scope| {
         let writer = scope.spawn(move || stdin.write_all(input));
-        let output = scope.spawn(move || read_pipe(stdout, 64 * 1024 * 1024));
-        let errors = scope.spawn(move || read_pipe(stderr, 16 * 1024));
+        let output = scope.spawn(move || read_pipe(stdout, OUTPUT_LIMIT));
+        let errors = scope.spawn(move || read_pipe(stderr, STDERR_LIMIT));
         let start = Instant::now();
         let code = loop {
             let error = match child.try_wait() {
@@ -317,21 +324,85 @@ fn execute(
             return Err(error);
         };
         let detail = errors.join().unwrap()?;
-        if !matches!(code, Some(0 | 1)) {
-            let status = code.map_or_else(|| "signal".into(), |n| n.to_string());
-            return Err(Error::other(format!(
-                "Spider batch {mode} failed ({status}) {}",
-                String::from_utf8_lossy(&detail).trim()
-            )));
-        }
+        let failed = exit_failed(mode, code, &detail)?;
         writer.join().unwrap()?;
         let body = String::from_utf8(output.join().unwrap()?)
             .map_err(|_| invalid("Spider returned invalid UTF-8"))?;
-        Ok((body, code == Some(1)))
+        Ok((body, failed))
     })
 }
 
-/// A command configuration. Each method starts one local Spider process.
+fn exit_failed(mode: &str, code: Option<i32>, detail: &[u8]) -> io::Result<bool> {
+    if !matches!(code, Some(0 | 1)) {
+        let status = code.map_or_else(|| "signal".into(), |n| n.to_string());
+        return Err(Error::other(format!(
+            "Spider batch {mode} failed ({status}) {}",
+            String::from_utf8_lossy(detail).trim()
+        )));
+    }
+    Ok(code == Some(1))
+}
+
+fn encode_input(pages: &[&str], timeout: Duration) -> io::Result<Vec<u8>> {
+    if timeout.is_zero() || pages.len() > 1000 {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "expected a positive timeout and at most 1000 pages",
+        ));
+    }
+    let too_large = || Error::new(ErrorKind::InvalidInput, "encoded page exceeds 4 MiB");
+    let mut input = Vec::new();
+    for page in pages {
+        // Reject oversized strings before allocating their JSON encoding.
+        if page.len() > LINE_LIMIT {
+            return Err(too_large());
+        }
+        let offset = input.len();
+        serde_json::to_writer(&mut input, page)?;
+        if input.len() - offset > LINE_LIMIT {
+            return Err(too_large());
+        }
+        input.push(b'\n');
+        if input.len() > 16 * 1024 * 1024 {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "split batches larger than 16 MiB",
+            ));
+        }
+    }
+    Ok(input)
+}
+
+fn decode_batch<T>(
+    body: &str,
+    count: usize,
+    mode: &str,
+    decode_line: impl Fn(&str) -> Option<(T, bool)>,
+) -> io::Result<(Vec<T>, bool)> {
+    if (!body.is_empty() && !body.ends_with('\n')) || body.lines().count() != count {
+        return Err(invalid(format!(
+            "expected {count} newline-terminated replies"
+        )));
+    }
+    let mut rows = Vec::with_capacity(count);
+    let mut all_ok = true;
+    for (index, line) in body.lines().enumerate() {
+        let (page, ok) = decode_line(line)
+            .ok_or_else(|| invalid(format!("invalid {mode} reply for page {}", index + 1)))?;
+        all_ok &= ok;
+        rows.push(page);
+    }
+    Ok((rows, all_ok))
+}
+
+fn verify_status(failed: bool, all_ok: bool) -> io::Result<()> {
+    if failed == all_ok {
+        return Err(invalid("Spider exit status disagrees with its replies"));
+    }
+    Ok(())
+}
+
+/// A command configuration. One-shot calls start their own Spider process.
 #[derive(Debug, Clone)]
 pub struct Spider {
     pub binary: PathBuf,
@@ -384,57 +455,14 @@ impl Spider {
         mut command: Command,
         decode_line: impl Fn(&str) -> Option<(T, bool)>,
     ) -> io::Result<Vec<T>> {
-        if self.timeout.is_zero() || pages.len() > 1000 {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                "expected a positive timeout and at most 1000 pages",
-            ));
-        }
-        let mut input = Vec::new();
-        for page in pages {
-            let offset = input.len();
-            serde_json::to_writer(&mut input, page)?;
-            if input.len() - offset > 4 * 1024 * 1024 {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    "encoded page exceeds 4 MiB",
-                ));
-            }
-            input.push(b'\n');
-            if input.len() > 16 * 1024 * 1024 {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    "split batches larger than 16 MiB",
-                ));
-            }
-        }
+        let input = encode_input(pages, self.timeout)?;
         let (body, failed) = execute(&mut command, &input, self.timeout, mode)?;
-        if (!body.is_empty() && !body.ends_with('\n')) || body.lines().count() != pages.len() {
-            return Err(invalid(format!(
-                "expected {} newline-terminated replies",
-                pages.len()
-            )));
-        }
-        let mut rows = Vec::with_capacity(pages.len());
-        let mut all_ok = true;
-        for (index, line) in body.lines().enumerate() {
-            let (page, ok) = decode_line(line)
-                .ok_or_else(|| invalid(format!("invalid {mode} reply for page {}", index + 1)))?;
-            all_ok &= ok;
-            rows.push(page);
-        }
-        if failed == all_ok {
-            return Err(invalid("Spider exit status disagrees with its replies"));
-        }
+        let (rows, all_ok) = decode_batch(&body, pages.len(), mode, decode_line)?;
+        verify_status(failed, all_ok)?;
         Ok(rows)
     }
 
-    /// Extract checked records in page order, using one subprocess for the batch.
-    pub fn extract_many<P: AsRef<Path>>(
-        &self,
-        pages: &[&str],
-        rule: Rule<P>,
-    ) -> io::Result<Vec<Extraction>> {
+    fn extract_command<P: AsRef<Path>>(&self, rule: Rule<P>) -> io::Result<(Command, bool)> {
         let (flag, path, minimum) = match rule {
             Rule::Schema(path) => ("--schema", path, None),
             Rule::Baseline(path) => ("--baseline", path, None),
@@ -460,8 +488,18 @@ impl Spider {
         if let Some(n) = minimum {
             command.arg("--recover-at").arg(n.to_string());
         }
+        Ok((command, minimum.is_some()))
+    }
+
+    /// Extract checked records in page order, using one subprocess for the batch.
+    pub fn extract_many<P: AsRef<Path>>(
+        &self,
+        pages: &[&str],
+        rule: Rule<P>,
+    ) -> io::Result<Vec<Extraction>> {
+        let (command, recovery) = self.extract_command(rule)?;
         self.run(pages, "extract", command, |line| {
-            decode_extraction(line, minimum.is_some())
+            decode_extraction(line, recovery)
         })
     }
 

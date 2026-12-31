@@ -6,12 +6,16 @@ import json
 import math
 import os
 import subprocess
-from collections.abc import Callable, Iterable
+import threading
+import time
+import weakref
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Generic, Literal, TypeVar
 
-__all__ = ["Article", "Collection", "Row", "Page", "Spider", "SpiderError"]
+__all__ = ["Article", "Collection", "Row", "Page", "Spider", "SpiderError", "ExtractionSession"]
 T = TypeVar("T")
 
 
@@ -151,7 +155,7 @@ def _unique(pairs):
     return fields
 
 
-def _decode(raw: bytes, key: str, parse: Callable[[object], T]) -> Page[T]:
+def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> Page[T]:
     row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     if not isinstance(row, dict) or type(row.get("ok")) is not bool:
         raise ValueError("invalid status")
@@ -210,8 +214,72 @@ def _execute(args: list[str], data: bytearray, timeout: float) -> subprocess.Com
             return subprocess.CompletedProcess(args, proc.returncode, stdout.result(), stderr.result())
 
 
+def _frames(pages: Iterable[str]) -> tuple[bytearray, int]:
+    if isinstance(pages, str):
+        raise TypeError("pass an iterable of HTML strings to a batch method")
+    data = bytearray()
+    count = 0
+    for count, html in enumerate(pages, 1):
+        frame = json.dumps(_string(html), ensure_ascii=False).encode("utf-8")
+        if len(frame) > 4 * 1024**2:
+            raise ValueError(f"encoded page {count} exceeds 4 MiB")
+        data.extend(frame)
+        data.append(10)
+        if count > 1000 or len(data) > 16 * 1024**2:
+            raise ValueError("split batches larger than 1000 pages or 16 MiB")
+    return data, count
+
+
+def _extract_options(
+    schema: str | os.PathLike[str] | None,
+    baseline: str | os.PathLike[str] | None,
+    memory: str | os.PathLike[str] | None,
+    recover_at: int | None,
+) -> tuple[str, ...]:
+    sources = [
+        (flag, path)
+        for flag, path in (("--schema", schema), ("--baseline", baseline), ("--memory", memory))
+        if path is not None
+    ]
+    if len(sources) != 1:
+        raise ValueError("provide exactly one schema, baseline or memory path")
+    flag, source = sources[0]
+    path = _string(os.fspath(source))
+    if not path or "\0" in path:
+        raise ValueError("invalid path")
+    options: tuple[str, ...] = (flag, path)
+    if recover_at is not None:
+        if flag == "--schema" or type(recover_at) is not int or not 75 <= recover_at <= 100:
+            raise ValueError("recovery requires a baseline or memory and an integer from 75 to 100")
+        options += ("--recover-at", str(recover_at))
+    return options
+
+
+def _check_exit(code: int, stderr: bytes | bytearray, mode: str) -> None:
+    if code not in (0, 1):
+        detail = stderr[:512].decode("utf-8", "replace").strip()
+        raise SpiderError(
+            f"Spider batch {mode} exited with {code} {detail}".rstrip()
+        )
+
+
+def _replies(
+    output: bytes | bytearray, count: int, mode: str, key: str, parse: Callable[[object], T]
+) -> list[Page[T]]:
+    lines = output.split(b"\n")
+    if len(lines) != count + 1 or lines[-1]:
+        raise SpiderError(f"expected {count} newline-terminated replies")
+    results: list[Page[T]] = []
+    for index, raw in enumerate(lines[:-1], 1):
+        try:
+            results.append(_decode(raw, key, parse))
+        except (KeyError, ValueError, TypeError, RecursionError) as error:
+            raise SpiderError(f"invalid {mode} reply for page {index}") from error
+    return results
+
+
 class Spider:
-    """One subprocess per call. The timeout is in seconds."""
+    """One subprocess per call or explicit session. The timeout is in seconds."""
 
     def __init__(
         self, binary: str | os.PathLike[str] | None = None, *, timeout: float = 30
@@ -242,18 +310,7 @@ class Spider:
             if not arg.strip() or "\0" in arg:
                 raise ValueError("expected a nonempty selector or URL without NUL")
             args.append(arg)
-        if isinstance(pages, str):
-            raise TypeError("pass an iterable of HTML strings to a batch method")
-        data = bytearray()
-        count = 0
-        for count, html in enumerate(pages, 1):
-            frame = json.dumps(_string(html), ensure_ascii=False).encode("utf-8")
-            if len(frame) > 4 * 1024**2:
-                raise ValueError(f"encoded page {count} exceeds 4 MiB")
-            data.extend(frame)
-            data.append(10)
-            if count > 1000 or len(data) > 16 * 1024**2:
-                raise ValueError("split batches larger than 1000 pages or 16 MiB")
+        data, count = _frames(pages)
         try:
             proc = _execute(args, data, self.timeout)
         except subprocess.TimeoutExpired as error:
@@ -262,23 +319,24 @@ class Spider:
             ) from error
         except OSError as error:
             raise SpiderError(f"cannot run Spider ({error})") from error
-        if proc.returncode not in (0, 1):
-            detail = proc.stderr[:512].decode("utf-8", "replace").strip()
-            raise SpiderError(
-                f"Spider batch {mode} exited with {proc.returncode} {detail}".rstrip()
-            )
-        lines = proc.stdout.split(b"\n")
-        if len(lines) != count + 1 or lines[-1]:
-            raise SpiderError(f"expected {count} newline-terminated replies")
-        results: list[Page[T]] = []
-        for index, raw in enumerate(lines[:-1], 1):
-            try:
-                results.append(_decode(raw, key, parse))
-            except (KeyError, ValueError, TypeError, RecursionError) as error:
-                raise SpiderError(f"invalid {mode} reply for page {index}") from error
+        _check_exit(proc.returncode, proc.stderr, mode)
+        results = _replies(proc.stdout, count, mode, key, parse)
         if bool(proc.returncode) != any(not row.ok for row in results):
             raise SpiderError("Spider exit status disagrees with its replies")
         return results
+
+    def extract_session(
+        self,
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ) -> ExtractionSession:
+        """Open a worker with one fixed rule. Use as a context manager or call close()."""
+        return ExtractionSession(
+            self, schema=schema, baseline=baseline, memory=memory, recover_at=recover_at
+        )
 
     def extract_many(
         self,
@@ -290,22 +348,7 @@ class Spider:
         recover_at: int | None = None,
     ) -> list[Page[list[Row]]]:
         """Check pages against a local schema, baseline or approved memory file."""
-        sources = [
-            (flag, path)
-            for flag, path in (("--schema", schema), ("--baseline", baseline), ("--memory", memory))
-            if path is not None
-        ]
-        if len(sources) != 1:
-            raise ValueError("provide exactly one schema, baseline or memory path")
-        flag, source = sources[0]
-        path = _string(os.fspath(source))
-        if not path or "\0" in path:
-            raise ValueError("invalid path")
-        options: tuple[str, ...] = (flag, path)
-        if recover_at is not None:
-            if flag == "--schema" or type(recover_at) is not int or not 75 <= recover_at <= 100:
-                raise ValueError("recovery requires a baseline or memory and an integer from 75 to 100")
-            options += ("--recover-at", str(recover_at))
+        options = _extract_options(schema, baseline, memory, recover_at)
         return self._batch("extract", None, pages, "rows", _rows, options)
 
     def extract(
@@ -364,3 +407,234 @@ class Spider:
 
     def markdown(self, html: str) -> str:
         return self.markdown_many([html])[0].unwrap()
+
+
+class _Pipes:
+    """Each thread owns one unbuffered pipe. No pipe I/O holds the condition."""
+
+    def __init__(self, args: list[str], timeout: float):
+        self.timeout = timeout
+        self.changed = threading.Condition()
+        self.closing = self.eof = False
+        self.fault: str | None = None
+        self.request: bytearray | None = None
+        self.remaining = 0
+        self.output = bytearray()
+        self.stderr = bytearray()
+        self.threads: list[threading.Thread] = []
+        self.proc = subprocess.Popen(
+            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
+        )
+        try:
+            for task in (self._send, self._receive, self._errors):
+                thread = threading.Thread(target=self._run, args=(task,), daemon=True)
+                thread.start()
+                self.threads.append(thread)
+        except BaseException:
+            self.abort()
+            raise
+
+    def _run(self, task: Callable[[], None]) -> None:
+        try:
+            task()
+        except BrokenPipeError:
+            # A rejected rule may close stdin before reading any input.
+            with self.changed:
+                self.eof = True
+                self.changed.notify_all()
+        except BaseException as exc:
+            with self.changed:
+                if self.fault is None:
+                    self.fault = f"Spider extract pipe failure ({exc})"
+                self.changed.notify_all()
+            self._stop()
+            self.proc.kill()
+            self.proc.wait()
+
+    def _send(self) -> None:
+        assert self.proc.stdin is not None
+        with self.proc.stdin as stream:
+            while True:
+                with self.changed:
+                    self.changed.wait_for(lambda: self.closing or self.request is not None)
+                    if self.closing:
+                        return
+                    assert self.request is not None
+                    pending = memoryview(self.request)
+                while pending:
+                    written = stream.write(pending)
+                    if not written:
+                        raise BrokenPipeError("stdin closed")
+                    pending = pending[written:]
+                pending.release()
+                with self.changed:
+                    self.request = None
+                    self.changed.notify_all()
+
+    def _receive(self) -> None:
+        assert self.proc.stdout is not None
+        with self.proc.stdout as stream:
+            while chunk := stream.read(65536):
+                with self.changed:
+                    if len(self.output) + len(chunk) > _MAX_OUTPUT:
+                        raise SpiderError("Spider exceeded the client output limit")
+                    self.remaining -= chunk.count(b"\n")
+                    if self.remaining < 0 or (not self.remaining and not chunk.endswith(b"\n")):
+                        raise SpiderError("unexpected Spider output")
+                    self.output.extend(chunk)
+                    if not self.remaining:
+                        self.changed.notify_all()
+        with self.changed:
+            self.eof = True
+            self.changed.notify_all()
+
+    def _errors(self) -> None:
+        assert self.proc.stderr is not None
+        with self.proc.stderr as stream:
+            while chunk := stream.read(65536):
+                if len(self.stderr) + len(chunk) > 1024**2:
+                    raise SpiderError("Spider exceeded the client output limit on stderr")
+                self.stderr.extend(chunk)
+
+    def _stop(self) -> None:
+        with self.changed:
+            self.closing = True
+            self.changed.notify_all()
+
+    def abort(self) -> None:
+        self._stop()
+        self.proc.kill()
+        self.proc.wait()
+        deadline = time.monotonic() + min(1, self.timeout)
+        for thread in self.threads:
+            thread.join(timeout=max(0, deadline - time.monotonic()))
+        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
+            if stream is not None:
+                stream.close()
+        self.request = None
+        self.output.clear()
+
+    def _timeout(self) -> SpiderError:
+        return SpiderError(f"Spider extract timed out after {self.timeout}s")
+
+    def finish(self, deadline: float) -> int:
+        with self.changed:
+            premature = self.eof or self.proc.poll() is not None
+            self._stop()
+        try:
+            code = self.proc.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired as exc:
+            raise self._timeout() from exc
+        for thread in self.threads:
+            thread.join(timeout=max(0, deadline - time.monotonic()))
+            if thread.is_alive():
+                raise self._timeout()
+        if self.fault:
+            raise SpiderError(self.fault)
+        _check_exit(code, self.stderr, "extract")
+        if premature:
+            raise SpiderError("Spider extract exited before the session ended")
+        return code
+
+    def exchange(self, data: bytearray, count: int) -> bytearray:
+        deadline = time.monotonic() + self.timeout
+        with self.changed:
+            if not self.fault and not self.eof and count:
+                self.request = data
+                self.remaining = count
+                self.changed.notify_all()
+                ready = self.changed.wait_for(
+                    lambda: (
+                        self.fault is not None or self.eof
+                        or (self.request is None and not self.remaining)
+                    ),
+                    timeout=max(0, deadline - time.monotonic()),
+                )
+                if not ready:
+                    raise self._timeout()
+            if self.fault:
+                raise SpiderError(self.fault)
+            if not self.eof:
+                output, self.output = self.output, bytearray()
+                return output
+        # A rejected schema can terminate the process before its first reply.
+        self.finish(deadline)
+        raise SpiderError("Spider extract closed stdout before the session ended")
+
+
+class ExtractionSession:
+    """A single fixed-rule worker opened by Spider.extract_session()."""
+
+    def __init__(
+        self,
+        client: Spider,
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ):
+        options = _extract_options(schema, baseline, memory, recover_at)
+        self._lock = threading.Lock()
+        self._entered = self._issues = False
+        try:
+            self._pipes = _Pipes([client.binary, "batch", "extract", *options], client.timeout)
+        except OSError as error:
+            raise SpiderError(f"cannot run Spider ({error})") from error
+        self._abort = weakref.finalize(self, self._pipes.abort)
+
+    @contextmanager
+    def _operation(self, *, closing: bool = False) -> Iterator[None]:
+        if not self._lock.acquire(blocking=False):
+            raise SpiderError("Spider extract session is busy")
+        try:
+            if not closing and not self._abort.alive:
+                raise SpiderError("Spider extract session is closed")
+            yield
+        finally:
+            self._lock.release()
+
+    def __enter__(self) -> ExtractionSession:
+        with self._operation():
+            if self._entered:
+                raise SpiderError("Spider extract session already entered")
+            self._entered = True
+            return self
+
+    def __exit__(self, exc_type, exc, traceback) -> None:
+        if exc_type is None:
+            self.close()
+        else:
+            with self._operation(closing=True):
+                self._abort()
+
+    def extract_many(self, pages: Iterable[str]) -> list[Page[list[Row]]]:
+        """Send one bounded batch, retaining individual errors in page order."""
+        with self._operation():
+            data, count = _frames(pages)
+            try:
+                raw = self._pipes.exchange(data, count)
+                results = _replies(raw, count, "extract", "rows", _rows)
+                self._issues |= any(not result.ok for result in results)
+                return results
+            except BaseException:
+                self._abort()
+                raise
+
+    def extract(self, html: str) -> list[Row]:
+        """Return a single page's rows or raise SpiderError for a rejected page."""
+        return self.extract_many([html])[0].unwrap()
+
+    def close(self) -> None:
+        """Finish the stream and verify the exit status over every call."""
+        with self._operation(closing=True):
+            if not self._abort.alive:
+                return
+            try:
+                code = self._pipes.finish(time.monotonic() + self._pipes.timeout)
+                if bool(code) != self._issues:
+                    raise SpiderError("Spider exit status disagrees with its replies")
+                self._abort.detach()
+            except BaseException:
+                self._abort()
+                raise

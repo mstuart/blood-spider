@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 
 export class SpiderError extends Error {
   name = "SpiderError";
@@ -143,11 +143,38 @@ function decode(mode, raw) {
   return { ok: row.ok, value };
 }
 
+function replies(mode, output, count) {
+  let lines;
+  try {
+    lines = new TextDecoder("utf-8", { fatal: true })
+      .decode(output)
+      .split("\n");
+  } catch (cause) {
+    throw new SpiderError("Invalid UTF-8 from Spider", { cause });
+  }
+  if (lines.length !== count + 1 || lines.pop() !== "") {
+    throw new SpiderError(
+      `Expected ${count} newline-terminated replies`,
+    );
+  }
+  return lines.map((line, i) => {
+    try {
+      return decode(mode, line);
+    } catch (cause) {
+      throw new SpiderError(`Invalid ${mode} reply for page ${i + 1}`, {
+        cause,
+      });
+    }
+  });
+}
+
 function unwrap([page]) {
   if (page.error)
     throw new SpiderError(`Spider rejected the page (${page.error})`);
   return page.value;
 }
+
+const maxBuffer = 64 * 1024 ** 2;
 
 export class Spider {
   constructor({
@@ -196,7 +223,7 @@ export class Spider {
         killSignal: "SIGKILL",
         windowsHide: true,
         encoding: "buffer",
-        maxBuffer: 64 * 1024 ** 2,
+        maxBuffer,
       };
       let writeError;
       const child = execFile(
@@ -231,32 +258,15 @@ export class Spider {
       });
       child.stdin?.end(frames.join(""));
     });
-    let lines;
-    try {
-      lines = new TextDecoder("utf-8", { fatal: true })
-        .decode(output)
-        .split("\n");
-    } catch (cause) {
-      throw new SpiderError("Invalid UTF-8 from Spider", { cause });
-    }
-    if (lines.length !== frames.length + 1 || lines.pop() !== "") {
-      throw new SpiderError(
-        `Expected ${frames.length} newline-terminated replies`,
-      );
-    }
-    const results = lines.map((line, i) => {
-      try {
-        return decode(mode, line);
-      } catch (cause) {
-        throw new SpiderError(`Invalid ${mode} reply for page ${i + 1}`, {
-          cause,
-        });
-      }
-    });
+    const results = replies(mode, output, frames.length);
     if (failed !== results.some((row) => !row.ok)) {
       throw new SpiderError("Spider exit status disagrees with its replies");
     }
     return results;
+  }
+
+  extractSession(options) {
+    return new ExtractSession(this.binary, this.timeoutMs, extractArgs(options));
   }
 
   extractMany(pages, options) {
@@ -301,5 +311,139 @@ export class Spider {
   }
   markdown(html) {
     return this.markdownMany([html]).then(unwrap);
+  }
+}
+
+// The CLI flushes replies per read, but the cumulative exit status arrives
+// only at EOF. Keep one set of listeners, even for long-lived sessions.
+class ExtractSession {
+  #child;
+  #timeout;
+  #done;
+  #pending;
+  #busy = false;
+  #closing;
+  #failedPage = false;
+  #failure;
+  #reported = false;
+
+  constructor(binary, timeout, args) {
+    this.#timeout = timeout;
+    const child = this.#child = spawn(binary, ["batch", "extract", ...args], {
+      windowsHide: true,
+    });
+    let stderr = Buffer.alloc(0);
+    let bytes = 0;
+    child.stderr.on("data", (chunk) => {
+      bytes += chunk.length;
+      if (bytes > maxBuffer) this.#fail("Spider stderr exceeded 64 MiB");
+      if (stderr.length < 512) {
+        stderr = Buffer.concat([stderr, chunk.subarray(0, 512 - stderr.length)]);
+      }
+    });
+    child.stdout.on("data", (chunk) => this.#receive(chunk));
+    child.on("error", (cause) => this.#fail(`Spider batch extract failed (${cause.code})`, cause));
+    child.stdin.on("error", (cause) => this.#fail("Failed to send pages to Spider", cause));
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on("error", (cause) => this.#fail("Failed to read from Spider", cause));
+    }
+    this.#done = new Promise((resolve) => {
+      child.once("close", (code, signal) => {
+        if (!this.#closing || (code !== 0 && code !== 1)) {
+          this.#fail(`Spider batch extract exited unexpectedly (${code ?? signal}) ${stderr.toString().trim()}`.trim());
+        } else if (Boolean(code) !== this.#failedPage) {
+          this.#fail("Spider exit status disagrees with its replies");
+        }
+        resolve();
+      });
+    });
+  }
+
+  #fail(message, cause) {
+    if (this.#failure) return;
+    this.#failure = new SpiderError(message, { cause });
+    this.#child.kill("SIGKILL");
+    for (const stream of this.#child.stdio) stream.destroy();
+    this.#pending?.reject(this.#failure);
+  }
+
+  #deadline() {
+    return setTimeout(() => this.#fail("Spider batch extract timed out"), this.#timeout);
+  }
+
+  #receive(chunk) {
+    const request = this.#pending;
+    if (!request || !request.remaining) return this.#fail("Unexpected Spider reply outside a batch");
+    request.bytes += chunk.length;
+    if (request.bytes > maxBuffer) return this.#fail("Spider stdout exceeded 64 MiB");
+    request.chunks.push(chunk);
+    // Count LF bytes without decoding a split UTF-8 character or repeatedly
+    // copying a large incomplete response.
+    for (let i = chunk.indexOf(10); i >= 0; i = chunk.indexOf(10, i + 1)) {
+      if (--request.remaining === 0) {
+        if (i !== chunk.length - 1) return this.#fail("Unexpected extra Spider output");
+        if (request.sent) request.resolve();
+      }
+    }
+  }
+
+  async extractMany(pages) {
+    if (this.#busy) throw new SpiderError("Spider session is busy");
+    if (this.#closing || this.#reported) throw new SpiderError("Spider session is closed");
+    if (this.#failure) {
+      this.#reported = true;
+      throw this.#failure;
+    }
+    this.#busy = true;
+    let timer;
+    try {
+      const frames = encode(pages);
+      if (!frames.length) return [];
+      timer = this.#deadline();
+      await new Promise((resolve, reject) => {
+        const request = this.#pending = {
+          resolve, reject, sent: false, remaining: frames.length, bytes: 0, chunks: [],
+        };
+        this.#child.stdin.write(frames.join(""), (error) => {
+          if (error) return this.#fail("Failed to send pages to Spider", error);
+          request.sent = true;
+          if (!request.remaining) resolve();
+        });
+      });
+      if (this.#failure) throw this.#failure;
+      const { chunks, bytes } = this.#pending;
+      const results = replies("extract", Buffer.concat(chunks, bytes), frames.length);
+      this.#failedPage ||= results.some((page) => !page.ok);
+      return results;
+    } catch (cause) {
+      if (!this.#pending) throw cause; // Invalid input never reached Spider.
+      this.#fail(cause.message, cause);
+      this.#reported = true;
+      throw this.#failure;
+    } finally {
+      clearTimeout(timer);
+      this.#pending = undefined;
+      this.#busy = false;
+    }
+  }
+
+  extract(html) {
+    return this.extractMany([html]).then(unwrap);
+  }
+
+  close() {
+    if (this.#busy) return Promise.reject(new SpiderError("Spider session is busy"));
+    return this.#closing ??= this.#finish();
+  }
+
+  async #finish() {
+    const timer = this.#deadline();
+    try {
+      if (!this.#failure) this.#child.stdin.end();
+      await this.#done;
+      if (this.#failure && !this.#reported) throw this.#failure;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

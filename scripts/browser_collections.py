@@ -71,6 +71,32 @@ def fixture(path, remote):
               }, 250);
             };
           </script>"""
+    if path == "/ticker":
+        return """<main></main><script>
+          const list = document.querySelector("main");
+          const cells = Array.from({length: 100}, () => list.appendChild(document.createElement("i")));
+          let generation = 0;
+          function refresh() {
+            generation++;
+            for (const cell of cells) cell.textContent = cell.dataset.tick = generation;
+          }
+          refresh();
+          setInterval(refresh, 5);
+        </script>"""
+    if path == "/control-refresh":
+        return """<p>First</p><button disabled>More</button><script>
+          const button = document.querySelector("button");
+          const label = document.querySelector("p");
+          setTimeout(() => {
+            label.textContent = "Second";
+            button.disabled = false;
+          }, 650);
+          button.onclick = () => label.textContent = "Third";
+        </script>"""
+    if path == "/byte-limit":
+        return """<i></i><i></i><i>x</i><script>
+          document.querySelector("i").textContent = "x".repeat(262140);
+        </script>"""
     if path == "/quiet":
         return """<p>Pending</p><p>Pending</p><aside></aside><button hidden>Hidden</button>
           <script>
@@ -113,6 +139,28 @@ def check_collections(run, site, origin, folder, binary):
 
     def page(path, *actions, **options):
         return dict(url=origin + path, actions=actions, **options)
+
+    def check_tick(extraction, count, truncated):
+        # The fixture updates the entire list together. No one extraction
+        # may contain cells from two generations, even at the limit.
+        values = extraction["values"]
+        assert len(values) == count and values[0].isdigit() and len(set(values)) == 1, extraction
+        assert extraction["truncated"] is truncated
+
+    ticker, many, boundary, refreshed = run(
+        page("/ticker", dict(extract="i"), dict(extract="i", attr="data-tick", limit=70)),
+        page("/many", dict(extract="i", limit=2)),
+        page("/byte-limit", dict(extract="i", limit=2), includeHtml=False),
+        page("/control-refresh", dict(collect="p", loadMore="button", stableMs=100,
+                                     timeoutMs=2000, maxRounds=1)))
+    text, ticks = ticker["extractions"]
+    check_tick(text, 100, False)
+    check_tick(ticks, 70, True)
+    assert many["extractions"] == [dict(url=origin + "/many", values=["a", "a"], truncated=True)]
+    prefix, = boundary["extractions"]
+    assert prefix["truncated"] and prefix["values"] == ["x" * 262140, ""]
+    assert refreshed["collections"] == [dict(url=origin + "/control-refresh", rounds=1,
+                                             stopReason="max-rounds", values=["First", "Second", "Third"])]
 
     typed = [{"type": selector, "text": "temporary-value"} for selector in ["input", "textarea"]]
     flat, = run(page("/slots", *typed, includeShadow="flatten"))
@@ -210,6 +258,7 @@ def check_collections(run, site, origin, folder, binary):
         run(page("/big-shadow", includeShadow=mode), success=False)
     for path, action in [("/ambiguous", dict(collect="i", loadMore="button")),
                          ("/many", dict(collect="i", scroll=True)), ("/large", scroll),
+                         ("/byte-limit", dict(extract="i")),
                          ("/replace-large", dict(collect="p", loadMore="button")),
                          ("/quiet", details), ("/blank-key", details), ("/conflicts", details),
                          ("/replace-large", dict(collect="p", keyAttr="data-id",
@@ -228,12 +277,15 @@ def check_collections(run, site, origin, folder, binary):
                 dict(op="navigate", url=example["url"]),
                 dict(op="collect", selector="li", keyAttr="data-id", fields=keyed["fields"],
                      scroll=True, timeoutMs=1200),
+                dict(op="navigate", url=origin + "/ticker"),
+                dict(op="extract", selector="i", attr="data-tick"),
                 dict(op="close")]
     proc = subprocess.run(["node", "renderer/session.mjs", "--browser-origin", origin],
                           input="".join(json.dumps(cmd) + "\n" for cmd in commands), cwd=ROOT,
                           capture_output=True, encoding="utf-8", check=True, timeout=20,
                           env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
-    opened, waited, found, saved, flat, _, observed, closed = [json.loads(line) for line in proc.stdout.splitlines()]
+    opened, waited, found, saved, flat, _, observed, _, ticks, closed = map(json.loads, proc.stdout.splitlines())
+    check_tick(ticks, 100, False)
     assert observed["rows"] == rows and observed["conflicts"] == conflicts, observed
     assert observed["stopReason"] == "no-new-keys" and observed["rounds"] == 3
     assert found["session"] == opened["session"] == waited["session"] == saved["session"]

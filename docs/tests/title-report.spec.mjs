@@ -24,6 +24,15 @@ for (const route of ["report", "benchmarks"]) {
     await expect(section).toContainText("222 correct prices");
     await expect(section).toContainText("withheld 72");
     await expect(section).toContainText("exclude the network");
+    const reuse = page.locator("#worker-reuse");
+    await expect(reuse).toContainText("35 of 36 rounds");
+    await expect(reuse).toContainText("14.33 ms");
+    await expect(reuse).toContainText("4.21 ms");
+    await expect(reuse).toContainText("3.65 ms");
+    await expect(reuse).toContainText("withheld 72");
+    expect(
+      await reuse.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+    ).toBe(true);
     expect(
       await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
     ).toBe(true);

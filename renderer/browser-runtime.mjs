@@ -1,6 +1,6 @@
 // Shared by one-shot browser plans and interactive sessions.
 import { existsSync } from "node:fs";
-import { collect, defaultStableMs, defaultRoundMs, maxMatches, waitForList } from "./browser-collections.mjs";
+import { collect, defaultStableMs, defaultRoundMs, extract, maxMatches, waitForList } from "./browser-collections.mjs";
 import { target } from "./browser-network.mjs";
 
 export function check(condition) {
@@ -113,22 +113,6 @@ async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, d
     } else if (await locator.isChecked(options) === (state === "checked")) return;
     await page.waitForTimeout(Math.max(0, Math.min(50, end - performance.now())));
   }
-}
-
-async function extract(page, locator, { attr, limit = 100 }, origin) {
-  const url = target(page.url(), origin).href;
-  const count = await locator.count();
-  const values = [];
-  let bytes = 0;
-  for (let i = 0; i < Math.min(limit, count); i++) {
-    const match = locator.nth(i);
-    const value = attr ? await match.getAttribute(attr) : await match.textContent();
-    bytes += Buffer.byteLength(JSON.stringify(value));
-    check(bytes <= 256 * 1024);
-    values.push(value);
-  }
-  check(page.url() === url);
-  return { url, values, truncated: count > limit };
 }
 
 export async function perform(page, action, origin, defaultMs) {

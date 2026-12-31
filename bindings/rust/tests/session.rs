@@ -1,0 +1,157 @@
+use blood_spider::{Extraction, Rule, Spider};
+use std::{
+    io::{ErrorKind, Result},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+fn example(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples")
+        .join(name)
+}
+
+#[test]
+fn invalid_input_does_not_send_partial_requests() -> Result<()> {
+    let schema = example("product.json");
+    let rule = Rule::Schema(&schema);
+    let mut spider = Spider::default();
+    let mut session = spider.extract_session(rule)?;
+    for pages in [
+        vec![""; 1001],
+        vec!["first", &"\n".repeat(2 * 1024 * 1024)],
+        vec![&"x".repeat(2 * 1024 * 1024); 8],
+    ] {
+        assert_eq!(
+            session.extract_many(&pages).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+    }
+    let page = std::fs::read_to_string(example("original.html"))?;
+    assert!(matches!(session.extract(&page)?, Extraction::Ok(_)));
+    session.close()?;
+    spider.extract_session(rule)?.close()?;
+    spider.timeout = Duration::ZERO;
+    assert!(matches!(spider.extract_session(rule), Err(e) if e.kind() == ErrorKind::InvalidInput));
+    Ok(())
+}
+
+#[test]
+fn exchanges_larger_than_pipe_buffers_progress_in_both_directions() -> Result<()> {
+    let schema = example("product.json");
+    let text = std::fs::read_to_string(example("original.html"))?
+        .replace("Field Notes", &"X".repeat(9000));
+    let spider = Spider::default();
+    let expected = spider.extract(&text, Rule::Schema(&schema))?;
+    assert!(
+        matches!(&expected, Extraction::Ok(rows) if rows[0].data["title"].as_str().unwrap().len() >= 9000)
+    );
+    let mut session = spider.extract_session(Rule::Schema(schema))?;
+    for _ in 0..2 {
+        let batch = vec![text.as_str(); 48];
+        assert_eq!(session.extract_many(&batch)?, vec![expected.clone(); 48]);
+    }
+    session.close()
+}
+
+#[cfg(unix)]
+mod stubs {
+    use super::*;
+
+    fn stub() -> Spider {
+        let mut spider =
+            Spider::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/session_worker.sh"));
+        spider.timeout = Duration::from_secs(10);
+        spider
+    }
+
+    #[test]
+    fn one_process_checks_cumulative_status_on_close() -> Result<()> {
+        for status in [0, 1, 2] {
+            let mut session =
+                stub().extract_session(Rule::Schema(format!("cumulative {status}")))?;
+            assert!(matches!(session.extract("one")?, Extraction::Ok(_)));
+            assert!(matches!(session.extract("two")?, Extraction::Error(_)));
+            assert!(matches!(session.extract("three")?, Extraction::Ok(_)));
+            match status {
+                0 => assert_eq!(session.close().unwrap_err().kind(), ErrorKind::InvalidData),
+                1 => session.close()?,
+                _ => assert_eq!(session.close().unwrap_err().kind(), ErrorKind::Other),
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn broken_frames_and_limits_poison_the_session() -> Result<()> {
+        for mode in [
+            "no-newline",
+            "extra",
+            "bad-json",
+            "encoding",
+            "recovered",
+            "stderr",
+            "stdout",
+        ] {
+            let mut session = stub().extract_session(Rule::Schema(mode))?;
+            assert_eq!(
+                session.extract("test").unwrap_err().kind(),
+                ErrorKind::InvalidData,
+                "{mode}"
+            );
+            assert_eq!(
+                session.extract("again").unwrap_err().kind(),
+                ErrorKind::BrokenPipe
+            );
+            assert!(session.close().is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn checks_trailing_output_and_exit_even_without_requests() -> Result<()> {
+        for mode in ["extra-on-close", "wrong-on-close"] {
+            let session = stub().extract_session(Rule::Schema(mode))?;
+            assert_eq!(session.close().unwrap_err().kind(), ErrorKind::InvalidData);
+        }
+        let mut session = stub().extract_session(Rule::Schema("startup"))?;
+        assert!(session
+            .extract("")
+            .unwrap_err()
+            .to_string()
+            .contains("invalid schema"));
+        Ok(())
+    }
+
+    #[test]
+    fn timeouts_cover_blocked_writes_and_shutdown() -> Result<()> {
+        let mut spider = stub();
+        spider.timeout = Duration::from_millis(100);
+        let mut session = spider.extract_session(Rule::Schema("slow"))?;
+        assert_eq!(
+            session.extract(&"x".repeat(256 * 1024)).unwrap_err().kind(),
+            ErrorKind::TimedOut
+        );
+        assert_eq!(
+            session.extract("").unwrap_err().kind(),
+            ErrorKind::BrokenPipe
+        );
+        let session = spider.extract_session(Rule::Schema("slow"))?;
+        assert_eq!(session.close().unwrap_err().kind(), ErrorKind::TimedOut);
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn dropping_a_session_reaps_its_child() -> Result<()> {
+        let mut session = stub().extract_session(Rule::Schema("pid"))?;
+        let Extraction::Ok(rows) = session.extract("test")? else {
+            panic!()
+        };
+        let path = Path::new("/proc").join(&rows[0].key);
+        assert!(path.exists());
+        drop(session);
+        assert!(!path.exists());
+        Ok(())
+    }
+}

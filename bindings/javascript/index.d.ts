@@ -35,10 +35,17 @@ export type ExtractOptions =
 
 export class SpiderError extends Error {}
 
+export interface ExtractSession {
+  extract(html: string): Promise<Row[]>;
+  extractMany(pages: Iterable<string>): Promise<Page<Row[]>[]>;
+  close(): Promise<void>;
+}
+
 export class Spider {
   constructor(options?: { binary?: string; timeoutMs?: number });
   binary: string;
   timeoutMs: number;
+  extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
   extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;
   css(html: string, selector: string): Promise<string[]>;

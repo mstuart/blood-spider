@@ -203,6 +203,20 @@ fn checked_records() -> Result<()> {
     assert_eq!(rows[1].data["title"], "Field Notes");
     assert!(rows[1].data["price"].is_null());
     assert!(matches!(rows[1].status["price"], FieldStatus::Review(_)));
+    let mut session = spider.extract_session(Rule::Schema(&schema))?;
+    assert!(session.extract_many(&[])?.is_empty());
+    assert_eq!(session.extract(original)?, results[0]);
+    // The running process has already prepared the original schema.
+    let saved = fs::read(&schema)?;
+    fs::write(&schema, r#"{"fields":[{"name":"other","css":"h1"}]}"#)?;
+    assert_ne!(spider.extract(original, Rule::Schema(&schema))?, results[0]);
+    assert_eq!(
+        session.extract_many(&["", &duplicate, &mixed])?,
+        results[1..]
+    );
+    assert_eq!(session.extract(original)?, results[0]);
+    session.close()?;
+    fs::write(&schema, saved)?;
     fs::write(&source, original)?;
     assert!(Command::new(&spider.binary)
         .arg("record")
@@ -215,11 +229,17 @@ fn checked_records() -> Result<()> {
         .success());
     let before = fs::read(&baseline)?;
     let strict = spider.extract(moved, Rule::Baseline(&baseline))?;
+    let mut session = spider.extract_session(Rule::Baseline(&baseline))?;
+    assert_eq!(session.extract(moved)?, strict);
+    session.close()?;
     let Extraction::Review(rows) = strict else {
         panic!("{strict:?}")
     };
     assert!(rows[0].data["price"].is_null());
     let recovered = spider.extract(moved, Rule::Recover(&baseline, 75))?;
+    let mut session = spider.extract_session(Rule::Recover(&baseline, 75))?;
+    assert_eq!(session.extract(moved)?, recovered);
+    session.close()?;
     let Extraction::Ok(rows) = recovered else {
         panic!("{recovered:?}")
     };
@@ -251,6 +271,9 @@ fn invalid_rules() {
         Rule::RecoverMemory("x", 74),
         Rule::RecoverMemory("x", 101),
     ] {
+        assert!(
+            matches!(spider.extract_session(rule), Err(e) if e.kind() == ErrorKind::InvalidInput)
+        );
         assert_eq!(
             spider.extract("", rule).unwrap_err().kind(),
             ErrorKind::InvalidInput
@@ -289,6 +312,9 @@ fn approved_layouts() -> Result<()> {
         .success());
     let before = fs::read(&memory)?;
     let strict = spider.extract(&changed, Rule::Memory(&memory))?;
+    let mut session = spider.extract_session(Rule::Memory(&memory))?;
+    assert_eq!(session.extract(&changed)?, strict);
+    session.close()?;
     assert_eq!(
         spider.extract(&changed, Rule::RecoverMemory(&memory, 89))?,
         strict
@@ -304,6 +330,9 @@ fn approved_layouts() -> Result<()> {
     assert_eq!(rows[1].data["price"], 19);
     let unknown = changed.replace("\"A\"", "\"C\"");
     let pages = spider.extract_many(&["", &changed, &unknown], Rule::RecoverMemory(&memory, 88))?;
+    let mut session = spider.extract_session(Rule::RecoverMemory(&memory, 88))?;
+    assert_eq!(session.extract_many(&["", &changed, &unknown])?, pages);
+    session.close()?;
     assert_eq!(pages[0], Extraction::Error(ExtractError::NoRows));
     assert_eq!(pages[2], Extraction::Error(ExtractError::InvalidKey));
     let Extraction::Ok(rows) = &pages[1] else {

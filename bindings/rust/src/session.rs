@@ -1,0 +1,281 @@
+//! Persistent, sequential access to one batch extract process.
+use super::{
+    decode_batch, decode_extraction, encode_input, exit_failed, invalid, read_pipe, verify_status,
+    Extraction, Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
+};
+use std::{
+    io::{self, Error, ErrorKind, Read, Write},
+    path::Path,
+    process::{Child, Command, Stdio},
+    sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// A single batch worker with a fixed rule. Call [`close`](Self::close) to
+/// verify the final status. Dropping an open session aborts its worker.
+#[must_use = "call close() to verify Spider's cumulative exit status"]
+pub struct ExtractSession {
+    worker: Option<Worker>,
+    recovery: bool,
+    all_ok: bool,
+}
+
+impl std::fmt::Debug for ExtractSession {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExtractSession")
+            .field("open", &self.worker.is_some())
+            .field("recovery", &self.recovery)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Spider {
+    /// Start an offline worker for multiple calls with one schema, baseline or memory.
+    /// The CLI reports file errors on the first exchange or on close.
+    pub fn extract_session<P: AsRef<Path>>(&self, rule: Rule<P>) -> io::Result<ExtractSession> {
+        let (command, recovery) = self.extract_command(rule)?;
+        if self.timeout.is_zero() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "expected a positive timeout",
+            ));
+        }
+        Ok(ExtractSession {
+            worker: Some(Worker::start(command, self.timeout)?),
+            recovery,
+            all_ok: true,
+        })
+    }
+}
+
+fn closed() -> Error {
+    Error::new(ErrorKind::BrokenPipe, "Spider extraction session is closed")
+}
+
+impl ExtractSession {
+    /// Extract one page. A page error or a review leaves the worker usable.
+    pub fn extract(&mut self, html: &str) -> io::Result<Extraction> {
+        Ok(self.extract_many(&[html])?.remove(0))
+    }
+
+    /// Process a batch in order. Invalid local input is rejected before writing.
+    /// A transport or protocol error permanently shuts down this session.
+    pub fn extract_many(&mut self, pages: &[&str]) -> io::Result<Vec<Extraction>> {
+        let worker = self.worker.as_mut().ok_or_else(closed)?;
+        let input = encode_input(pages, worker.timeout)?;
+        let result = worker.exchange(input, pages.len()).and_then(|body| {
+            let text =
+                std::str::from_utf8(&body).map_err(|_| invalid("Spider returned invalid UTF-8"))?;
+            decode_batch(text, pages.len(), "extract", |line| {
+                decode_extraction(line, self.recovery)
+            })
+        });
+        match result {
+            Ok((rows, ok)) => {
+                self.all_ok &= ok;
+                Ok(rows)
+            }
+            Err(error) => {
+                self.worker = None;
+                Err(error)
+            }
+        }
+    }
+
+    /// Close stdin and check the entire stream, including replies to earlier calls.
+    pub fn close(mut self) -> io::Result<()> {
+        let worker = self.worker.as_mut().ok_or_else(closed)?;
+        verify_status(worker.finish(Instant::now())?, self.all_ok)
+    }
+}
+
+// Each pipe needs its own pump. A large response may fill stdout before
+// Spider has read the rest of the request. Bounded channels apply backpressure
+// even if the caller pauses between batches.
+enum Event {
+    Written(io::Result<()>),
+    Output(Vec<u8>),
+    Diagnostics(Vec<u8>),
+    Failed(Error),
+}
+
+struct Worker {
+    child: Child,
+    requests: Option<SyncSender<Vec<u8>>>,
+    events: Receiver<Event>,
+    timeout: Duration,
+    eof: bool,
+    diagnostics: Option<Vec<u8>>,
+}
+
+impl Worker {
+    fn start(mut command: Command, timeout: Duration) -> io::Result<Self> {
+        let child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let (requests, batches) = mpsc::sync_channel::<Vec<u8>>(1);
+        let (events, received) = mpsc::sync_channel(4);
+        // Arm Drop before starting any threads, including partial startup.
+        let mut worker = Self {
+            child,
+            requests: Some(requests),
+            events: received,
+            timeout,
+            eof: false,
+            diagnostics: None,
+        };
+        let stderr = worker.child.stderr.take().unwrap();
+        let errors = events.clone();
+        thread::Builder::new().spawn(move || {
+            let event = match read_pipe(stderr, STDERR_LIMIT) {
+                Ok(bytes) => Event::Diagnostics(bytes),
+                Err(error) => Event::Failed(error),
+            };
+            let _ = errors.send(event);
+        })?;
+        let mut stdout = worker.child.stdout.take().unwrap();
+        let output = events.clone();
+        thread::Builder::new().spawn(move || {
+            let mut buf = [0; 16384];
+            loop {
+                let n = match stdout.read(&mut buf) {
+                    Ok(n) => n,
+                    Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                    Err(e) => {
+                        let _ = output.send(Event::Failed(e));
+                        break;
+                    }
+                };
+                if output.send(Event::Output(buf[..n].to_vec())).is_err() || n == 0 {
+                    break;
+                }
+            }
+        })?;
+        let mut stdin = worker.child.stdin.take().unwrap();
+        thread::Builder::new().spawn(move || {
+            for batch in batches {
+                let result = stdin.write_all(&batch);
+                let failed = result.is_err();
+                if events.send(Event::Written(result)).is_err() || failed {
+                    break;
+                }
+            }
+        })?;
+        Ok(worker)
+    }
+
+    fn remaining(&self, start: Instant) -> io::Result<Duration> {
+        self.timeout
+            .checked_sub(start.elapsed())
+            .filter(|left| !left.is_zero())
+            .ok_or_else(|| Error::new(ErrorKind::TimedOut, "Spider timed out"))
+    }
+
+    fn receive(&self, start: Instant) -> io::Result<Event> {
+        self.events
+            .recv_timeout(self.remaining(start)?)
+            .map_err(|e| match e {
+                RecvTimeoutError::Timeout => Error::new(ErrorKind::TimedOut, "Spider timed out"),
+                RecvTimeoutError::Disconnected => closed(),
+            })
+    }
+
+    fn exchange(&mut self, input: Vec<u8>, count: usize) -> io::Result<Vec<u8>> {
+        let start = Instant::now();
+        // Never treat unexpected output from the previous call as a new reply.
+        while let Ok(event) = self.events.try_recv() {
+            match event {
+                Event::Diagnostics(bytes) => self.diagnostics = Some(bytes),
+                Event::Failed(error) => return Err(error),
+                Event::Output(chunk) if chunk.is_empty() => {
+                    self.eof = true;
+                }
+                _ => return Err(invalid("unexpected Spider output between batches")),
+            }
+        }
+        if self.eof {
+            self.finish(start)?;
+            return Err(closed());
+        }
+        if count == 0 {
+            return Ok(Vec::new());
+        }
+        // Exactly one outstanding write. Wait for its confirmation as well
+        // as the last reply, so no pipe operation crosses a call boundary.
+        self.requests
+            .as_ref()
+            .ok_or_else(closed)?
+            .try_send(input)
+            .map_err(|_| closed())?;
+        let mut body = Vec::new();
+        let mut lines = 0;
+        let mut written = false;
+        while !written || lines < count {
+            match self.receive(start)? {
+                Event::Written(Ok(())) => written = true,
+                Event::Written(Err(error)) => {
+                    self.finish(start)?;
+                    return Err(error);
+                }
+                Event::Diagnostics(bytes) => self.diagnostics = Some(bytes),
+                Event::Failed(error) => return Err(error),
+                Event::Output(chunk) if chunk.is_empty() => {
+                    self.eof = true;
+                    // The last frame can arrive before the writer's acknowledgment.
+                    if lines == count {
+                        continue;
+                    }
+                    self.finish(start)?;
+                    return Err(invalid(format!(
+                        "expected {count} newline-terminated replies"
+                    )));
+                }
+                Event::Output(chunk) => {
+                    if body.len() + chunk.len() > OUTPUT_LIMIT as usize {
+                        return Err(invalid("Spider exceeded the output limit"));
+                    }
+                    lines += chunk.iter().filter(|&&b| b == b'\n').count();
+                    if lines > count || (lines == count && !chunk.ends_with(b"\n")) {
+                        return Err(invalid("unexpected extra Spider output"));
+                    }
+                    body.extend_from_slice(&chunk);
+                }
+            }
+        }
+        Ok(body)
+    }
+
+    fn finish(&mut self, start: Instant) -> io::Result<bool> {
+        self.requests.take();
+        while !self.eof || self.diagnostics.is_none() {
+            match self.receive(start)? {
+                Event::Output(bytes) if bytes.is_empty() => self.eof = true,
+                Event::Output(_) => return Err(invalid("unexpected extra Spider output")),
+                Event::Diagnostics(bytes) => self.diagnostics = Some(bytes),
+                Event::Failed(error) => return Err(error),
+                Event::Written(_) => {}
+            }
+        }
+        loop {
+            if let Some(status) = self.child.try_wait()? {
+                return exit_failed(
+                    "extract",
+                    status.code(),
+                    self.diagnostics.as_deref().unwrap(),
+                );
+            }
+            thread::sleep(self.remaining(start)?.min(Duration::from_millis(1)));
+        }
+    }
+}
+
+impl Drop for Worker {
+    fn drop(&mut self) {
+        self.requests.take();
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}

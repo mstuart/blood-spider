@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.20 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.21 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -53,6 +53,33 @@ Use `Rule::Baseline("saved.json")` for strict checks against a recorded baseline
 `row.data` contains JSON strings, numbers, booleans and nulls. `FieldStatus::Ok` and `FieldStatus::Recovered` identify published values. An optional field can be `FieldStatus::Absent` with a null value. `FieldStatus::Review(reason)` also has a null value and sends the page to review. You can still inspect the other rows and fields.
 
 `extract(html, rule)` returns a single `Extraction`. A page error such as `ExtractError::NoRows` affects that page alone. Invalid options, process failures, timeouts and malformed replies fail the whole call with an I/O error.
+
+## Reuse a worker across batches
+
+Use an `ExtractSession` when pages arrive over time. Choose the same `Rule` you would pass to `extract_many`. Each session runs one local `spider batch extract` process and loads that file once. To pick up a replacement file or change recovery settings, close the session and open another.
+
+```rust
+use blood_spider::{ExtractError, Extraction, Rule, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = std::fs::read_to_string("examples/original.html")?;
+    let mut session = Spider::default().extract_session(Rule::Schema("examples/product.json"))?;
+    let first = session.extract(&html)?;
+    let more = session.extract_many(&["", &html])?;
+    session.close()?;
+
+    assert!(matches!(first, Extraction::Ok(_)));
+    assert_eq!(more[0], Extraction::Error(ExtractError::NoRows));
+    assert_eq!(more[1], first);
+    Ok(())
+}
+```
+
+Calls take `&mut self` and return results in input order. Reviews and page errors leave the worker available for later calls. Call `close()` to finish the stream and verify the cumulative exit status, including earlier reviews and errors. Dropping an open session stops the worker without reporting its exit status.
+
+- Each call accepts up to 1,000 pages, 4 MiB per encoded JSON string and 16 MiB total including line endings. Spider still applies the 2 MiB HTML limit per page. A local input validation failure sends nothing and leaves the session usable.
+- The client buffers up to 64 MiB of stdout per call and accepts up to 16 KiB of diagnostics over the worker's lifetime. The configured timeout (30 seconds by default) applies separately to each exchange and to shutdown. Idle time between calls does not count.
+- The CLI has no startup acknowledgment. A missing or invalid rule file can surface on the first call or on close. A timeout, malformed reply or process failure ends the session. The client never restarts the process or resends a page automatically.
 
 ## Check several approved layouts
 

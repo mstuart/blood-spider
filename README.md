@@ -262,6 +262,10 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.21
+
+Reuse one extraction worker across batches in Python, Node.js or Rust. [Open a session](docs/integrations.md#reuse-a-worker-across-batches) when pages arrive over time and use the same schema or saved layout. [Compare the timings](benchmarks/sessions/) with starting a fresh worker for each batch.
+
 ## What changed in 0.20
 
 [Compare the latest saved-page measurements](benchmarks/titles/). Ten readers extracted 10,000 titles each. A separate test checks prices after a layout change.

@@ -1,0 +1,220 @@
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+from blood_spider import Page, Spider, SpiderError
+
+
+HTML = "<div><b>43</b></div>"
+SCHEMA = '{"rows":"div","fields":[{"name":"fare","css":"b","type":"integer"}]}'
+
+
+class SessionTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.schema = Path(directory.name) / "typed fare.json"
+        self.schema.write_text(SCHEMA, encoding="utf-8")
+        self.spider = Spider(timeout=5)
+
+    def test_keeps_loaded_schema_and_accumulates_failures(self):
+        pages = [HTML, "", "<div><b>no</b></div>", "<div><b>56</b></div>"]
+        expected = self.spider.extract_many(pages, schema=self.schema)
+        with self.spider.extract_session(schema=self.schema) as session:
+            self.assertEqual(session.extract(pages[0]), expected[0].unwrap())
+            self.schema.write_text(SCHEMA.replace("fare", "other"), encoding="utf-8")
+            self.assertEqual(session.extract_many([pages[1]]), [Page(False, error="no_rows")])
+            with self.assertRaisesRegex(SpiderError, "no_rows"):
+                session.extract("")
+            self.assertEqual(session.extract_many(iter(pages)), expected)
+            self.assertEqual(session.extract_many([]), [])
+            self.assertEqual(session.extract(pages[-1]), expected[-1].unwrap())
+        session.close()
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.extract_many([])
+        self.assertEqual(self.spider.extract(HTML, schema=self.schema)[0].data, {"other": 43})
+
+    def test_invalid_options_and_startup(self):
+        for options in (
+            {}, dict(schema="s", baseline="b"), dict(memory=""), dict(baseline="b\0"),
+            dict(schema="s", recover_at=75), dict(baseline="b", recover_at=True),
+            dict(memory="m", recover_at=101),
+        ):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.spider.extract_session(**options)
+        with self.assertRaisesRegex(SpiderError, "cannot run Spider"):
+            Spider(self.schema.parent / "absent").extract_session(schema=self.schema)
+        for send in (True, False):
+            with self.subTest(send=send), self.assertRaises(SpiderError):
+                with self.spider.extract_session(schema=self.schema.parent / "missing") as session:
+                    if send:
+                        session.extract(HTML)
+
+    def test_invalid_batch_sends_nothing(self):
+        with self.spider.extract_session(schema=self.schema) as session:
+            with self.assertRaises(TypeError):
+                session.extract_many(HTML)
+            with self.assertRaises(TypeError):
+                session.extract_many([HTML, None])
+            with self.assertRaisesRegex(ValueError, "1000 pages"):
+                session.extract_many([""] * 1001)
+            with self.assertRaisesRegex(ValueError, "4 MiB"):
+                session.extract("\n" * 2097152)
+            with self.assertRaisesRegex(ValueError, "16 MiB"):
+                session.extract_many(["a" * (1024**2)] * 16)
+            self.assertEqual(session.extract(HTML)[0].data, {"fare": 43})
+
+    def test_concurrent_calls_rejected(self):
+        entered, release = threading.Event(), threading.Event()
+
+        def blocked():
+            entered.set()
+            self.assertTrue(release.wait(5))
+            yield HTML
+
+        with self.spider.extract_session(schema=self.schema) as session, ThreadPoolExecutor(1) as pool:
+            result = pool.submit(session.extract_many, blocked())
+            try:
+                self.assertTrue(entered.wait(5))
+                with self.assertRaisesRegex(SpiderError, "busy"):
+                    session.extract(HTML)
+                with self.assertRaisesRegex(SpiderError, "busy"):
+                    session.close()
+            finally:
+                release.set()
+            self.assertTrue(result.result(timeout=5)[0].ok)
+            with self.assertRaisesRegex(SpiderError, "already entered"):
+                with session:
+                    pass
+
+
+# Run real pipes with a portable test child, including on systems without shebang support.
+PRELUDE = """
+import sys, time
+sys.stdout.reconfigure(encoding='utf-8', newline='\\n')
+good = '{"ok":true,"rows":[{"key":"0","ok":true,"data":{"x":42},"status":{"x":"ok"}}]}'
+failed = '{"ok":false,"error":"no_rows"}'
+"""
+
+
+class ProtocolTest(unittest.TestCase):
+    def worker(self, body, timeout=4):
+        popen = subprocess.Popen
+        processes = []
+
+        def spawn(args, **kwargs):
+            self.assertEqual(args, ["stub", "batch", "extract", "--baseline", "file", "--recover-at", "75"])
+            child = popen([sys.executable, "-u", "-c", PRELUDE + body], **kwargs)
+            processes.append(child)
+            return child
+
+        with patch("blood_spider.subprocess.Popen", side_effect=spawn):
+            session = Spider("stub", timeout=timeout).extract_session(baseline="file", recover_at=75)
+        self.addCleanup(session.close)
+        self.assertEqual(len(processes), 1)
+        return session, processes[0]
+
+    def check_closed(self, session, proc):
+        self.assertIsNotNone(proc.returncode)
+        self.assertTrue(all(stream.closed for stream in (proc.stdin, proc.stdout, proc.stderr)))
+        session.close()
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.extract("new")
+
+    def test_reject_bad_frames(self):
+        for response, expected in (
+            (b'{broken}\n', "invalid extract reply"),
+            (b'{"ok":true,"ok":false,"error":"x"}\n', "invalid extract reply"),
+            (b'{"ok":true,"rows":[]}\n', "invalid extract reply"),
+            (b'{"ok":false,"error":"x"}\ntrailing', "unexpected"),
+            (b'{"ok":false,"error":"x"}\n{"ok":false,"error":"y"}\n', "unexpected"),
+            (b'{"ok":false,"rows":[{"key":"0","ok":false,"data":{"a":42},"status":{"a":"drift"}}]}\n',
+             "invalid extract reply"),
+        ):
+            with self.subTest(response=response):
+                session, proc = self.worker(f"input(); sys.stdout.buffer.write({response!r}); sys.stdin.read()")
+                with self.assertRaisesRegex(SpiderError, expected):
+                    session.extract_many(["x"])
+                self.check_closed(session, proc)
+
+    def test_early_exit_and_incomplete_reply(self):
+        for body in ("input()", "input(); sys.stdout.write('unfinished')"):
+            with self.subTest(body=body):
+                session, proc = self.worker(body)
+                with self.assertRaisesRegex(SpiderError, "before the session ended"):
+                    session.extract_many(["x"])
+                self.check_closed(session, proc)
+
+    def test_output_limit_applies_to_each_batch(self):
+        with patch("blood_spider._MAX_OUTPUT", 100):
+            session, proc = self.worker("for line in sys.stdin: print(good)")
+            for _ in range(3):
+                self.assertEqual(session.extract("x")[0].data, {"x": 42})
+            with self.assertRaisesRegex(SpiderError, "output limit"):
+                session.extract_many(["x", "y"])
+            self.check_closed(session, proc)
+
+    def test_exit_status_and_trailing_bytes(self):
+        for body, message in (
+            ("sys.exit(1)", "exit status"),
+            ("print('test detail', file=sys.stderr); sys.exit(2)", "test detail"),
+            ("print(good)", "unexpected"),
+            ("sys.stdout.write('partial')", "unexpected"),
+        ):
+            with self.subTest(body=body):
+                session, proc = self.worker("input(); print(good); sys.stdin.read(); " + body)
+                self.assertEqual(session.extract("x")[0].data, {"x": 42})
+                with self.assertRaisesRegex(SpiderError, message):
+                    session.close()
+                self.check_closed(session, proc)
+
+    def test_first_failure_still_counts_at_exit(self):
+        session, proc = self.worker("input(); print(failed); input(); print(good); sys.stdin.read()")
+        self.assertEqual(session.extract_many([""]), [Page(False, error="no_rows")])
+        self.assertEqual(session.extract("x")[0].data, {"x": 42})
+        with self.assertRaisesRegex(SpiderError, "exit status"):
+            session.close()
+        self.check_closed(session, proc)
+
+    def test_stalled_reader_writer_and_close(self):
+        for body in ("time.sleep(30)", "input(); time.sleep(30)"):
+            with self.subTest(body=body):
+                session, proc = self.worker(body, timeout=0.25)
+                with self.assertRaisesRegex(SpiderError, "timed out"):
+                    session.extract("x" * 1000000)
+                self.check_closed(session, proc)
+        session, proc = self.worker("sys.stdin.read(); time.sleep(30)", timeout=0.25)
+        with self.assertRaisesRegex(SpiderError, "timed out"):
+            session.close()
+        self.check_closed(session, proc)
+
+    def test_large_interleaved_io(self):
+        session, proc = self.worker("""
+sys.stderr.write("e" * 200000)
+for line in sys.stdin:
+    print(good.replace('"x":42', '"x":"' + 'α' * 100000 + '"'))
+""")
+        with session:
+            for _ in range(2):
+                results = session.extract_many(["y" * 200000] * 3)
+                self.assertEqual([r.unwrap()[0].data["x"] for r in results], ["α" * 100000] * 3)
+        self.check_closed(session, proc)
+
+    def test_excess_output_stops_before_newline(self):
+        for pipe in ("stdout", "stderr"):
+            with self.subTest(pipe=pipe), patch("blood_spider._MAX_OUTPUT", 4096):
+                session, proc = self.worker(f"input(); sys.{pipe}.write('x' * 2000000); time.sleep(30)")
+                with self.assertRaisesRegex(SpiderError, "output limit"):
+                    session.extract("x")
+                self.check_closed(session, proc)
+
+    def test_context_exception_keeps_original_error(self):
+        session, proc = self.worker("time.sleep(30)")
+        with self.assertRaisesRegex(ValueError, "original"), session:
+            raise ValueError("original")
+        self.check_closed(session, proc)

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.21, [compare repeated Python client calls with persistent extraction sessions and lxml](sessions/). The test verifies every price and field status before accepting a timing.
+
 For 0.20, [compare ten readers on 10,000 titles and check the cost of price recovery](titles/). Spider had the lowest median on the title task. The custom in-process lxml reader was faster on the price task.
 
 For 0.20, [check sibling positions against lxml](positions/). The comparison counts unsupported expressions separately from wrong matches. To reproduce the stale-value regression, run `python3 -I -B scripts/projected_text.py ./spider` on a locally built CLI.

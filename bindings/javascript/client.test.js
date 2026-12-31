@@ -176,6 +176,12 @@ test("approved layouts keep verified values and withhold candidates", async (t) 
   assert.equal(recovered.ok, true);
   assert.deepEqual(recovered.value.map((row) => row.data.price), [14, 19]);
   assert.deepEqual(recovered.value.map((row) => row.status.price), ["recovered", "ok"]);
+  const session = spider.extractSession({ memory, recoverAt: 88 });
+  try {
+    assert.deepEqual(await session.extractMany([changed, ""]), [recovered, missing]);
+  } finally {
+    await session.close();
+  }
   assert.deepEqual(await readFile(memory), saved);
 });
 
@@ -191,4 +197,131 @@ test("memory must be the only source and recovery requires a valid threshold", a
   for (const recoverAt of [74, 101, 88.5, "88"]) {
     await assert.rejects(spider.extract("x", { memory, recoverAt }), RangeError);
   }
+});
+
+test("sessions pin the loaded schema, survive page failures and serialize calls", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "spider session "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const schema = join(dir, "fares.json");
+  const rules = (css) => JSON.stringify({
+    rows: "div", fields: [{ name: "fare", css, type: "integer" }],
+  });
+  await writeFile(schema, rules("b"));
+  const page = "<div><b>42</b><i>99</i></div>";
+  const invalid = "<div><b>invalid</b></div>";
+  const expected = await spider.extractMany([page, "", invalid], { schema });
+  assert.throws(() => spider.extractSession({ schema, recoverAt: 75 }), RangeError);
+  assert.throws(() => spider.extractSession({ schema, memory: "m" }), TypeError);
+  const session = spider.extractSession({ schema });
+  try {
+    await assert.rejects(session.extractMany(page), TypeError);
+    await assert.rejects(session.extractMany(Array(1001).fill("")), RangeError);
+    await assert.rejects(session.extract("\n".repeat(2097152)), RangeError);
+    assert.deepEqual(await session.extractMany([]), []);
+    const first = session.extract(page);
+    await assert.rejects(session.extractMany([]), /busy/);
+    await assert.rejects(session.close(), /busy/);
+    assert.deepEqual(await first, expected[0].value);
+    await writeFile(schema, rules("i"));
+    await assert.rejects(session.extract(""), /no_rows/);
+    assert.deepEqual(await session.extract(page), expected[0].value);
+    assert.deepEqual(await session.extractMany(new Set([page, "", invalid])), expected);
+  } finally {
+    await session.close();
+  }
+  await session.close();
+  await assert.rejects(session.extract(page), /closed/);
+  const fresh = spider.extractSession({ schema });
+  try {
+    assert.equal((await fresh.extract(page))[0].data.fare, 99);
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("sessions drain large replies while writing and reject unsafe values", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "spider session "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const schema = join(dir, "payload.json");
+  await writeFile(schema, JSON.stringify({
+    rows: "div", fields: [{ name: "text", css: "b" }, { name: "id", css: "i", type: "integer" }],
+  }));
+  const session = spider.extractSession({ schema });
+  try {
+    const text = "東京🎵".repeat(300);
+    const pages = Array(160).fill(`<div><b>${text}</b><i>12</i></div>`);
+    const results = await session.extractMany(pages);
+    assert.equal(results.length, pages.length);
+    for (const result of results) assert.equal(result.value[0].data.text, text);
+    await assert.rejects(session.extract("<div><b>x</b><i>9007199254740993</i></div>"), /Invalid extract reply/);
+    await assert.rejects(session.extract(""), /closed/);
+  } finally {
+    await session.close();
+  }
+});
+
+async function stubSession(t, body, timeoutMs = 3000) {
+  const dir = await mkdtemp(join(tmpdir(), "stub spider "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const binary = join(dir, "spider.cjs");
+  await writeFile(binary, `#!/usr/bin/env node
+const lines = require("node:readline").createInterface({input: process.stdin});
+const ok = '{"ok":true,"rows":[{"ok":true,"key":"1","data":{"name":"北"},"status":{"name":"ok"}}]}';
+const bad = '{"ok":false,"error":"no_rows"}';
+${body}\n`, { mode: 0o700 });
+  return new Spider({ binary, timeoutMs }).extractSession({ schema: "stub" });
+}
+
+test("close validates cumulative status, including an earlier rejection", async (t) => {
+  const session = await stubSession(t, `
+    lines.on("line", line => console.log(JSON.parse(line) ? ok : bad));
+  `);
+  assert.equal((await session.extract("one"))[0].data.name, "北");
+  await assert.rejects(session.extract(""), /no_rows/);
+  assert.equal((await session.extract("two"))[0].data.name, "北");
+  const closing = session.close();
+  assert.equal(session.close(), closing);
+  await assert.rejects(closing, /exit status/);
+  await assert.rejects(session.close(), /exit status/);
+  const failed = await stubSession(t, `
+    lines.on("line", () => console.log(ok));
+    process.exitCode = 1;
+  `);
+  await failed.extract("one");
+  await assert.rejects(failed.close(), /exit status/);
+});
+
+test("framing, protocol and process failures terminate the session", async (t) => {
+  for (const [body, reason] of [
+    ['console.log("{}")', /Invalid extract reply/],
+    ['process.stdout.write(Buffer.from([255, 10]))', /Invalid UTF-8/],
+    ['process.stdout.write(ok + "\\nextra")', /extra/],
+    ['process.exit(0)', /unexpectedly/],
+  ]) {
+    const session = await stubSession(t, `lines.on("line", () => { ${body} });`);
+    await assert.rejects(session.extract("one"), reason);
+    await assert.rejects(session.extract("two"), /closed/);
+    await session.close();
+    await session.close();
+  }
+  const extra = await stubSession(t, `
+    lines.on("line", () => console.log(ok));
+    lines.on("close", () => console.log(ok));
+  `);
+  await extra.extract("one");
+  await assert.rejects(extra.close(), /Unexpected Spider reply/);
+  const missing = new Spider({ binary: "/missing/spider" }).extractSession({ schema: "stub" });
+  await assert.rejects(missing.extract("one"), /ENOENT/);
+  await missing.close();
+});
+
+test("session deadlines cover stalled requests and stalled shutdown", async (t) => {
+  const stalled = await stubSession(t, 'setInterval(() => {}, 1000);', 100);
+  await assert.rejects(stalled.extract("x"), /timed out/);
+  await assert.rejects(stalled.extract("x"), /closed/);
+  await stalled.close();
+  await stalled.close();
+  const stuck = await stubSession(t, 'setInterval(() => {}, 1000);', 100);
+  await assert.rejects(stuck.close(), /timed out/);
+  await assert.rejects(stuck.close(), /timed out/);
 });

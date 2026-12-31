@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.20 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.21 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -46,3 +46,31 @@ if (page.value) console.log(page.value.map((row) => row.data.price)); // [14, 19
 ```
 
 Use `extract(html, { memory: "layouts.json" })` to review a single page. Without `recoverAt`, the first price stays `null` with status `candidate`. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.
+
+## Reuse the extractor across batches
+
+Use a session when pages arrive in several batches with the same extraction rules. This example uses the product example from the repository root.
+
+```js
+import { readFile } from "node:fs/promises";
+import { Spider } from "blood-spider";
+
+const spider = new Spider({ timeoutMs: 30000 });
+const html = await readFile("examples/original.html", "utf8");
+const session = spider.extractSession({ schema: "examples/product.json" });
+try {
+  const rows = await session.extract(html);
+  console.log(rows[0].data.price);
+  for (const page of await session.extractMany(["", html])) {
+    if (!page.ok) console.warn(page.error ?? page.value);
+  }
+} finally {
+  await session.close();
+}
+```
+
+Opening a session starts one process with the same options as `extractMany`. Spider reads the schema, baseline or memory once at startup. Open a new session to pick up file or threshold changes. Wait for each call before starting another or closing. Overlapping operations reject with `SpiderError`.
+
+Each call accepts up to 1,000 pages, 4 MiB per JSON-encoded page and 16 MiB of framed input in total. Replies are capped at 64 MiB per call and stderr at 64 MiB over the session. `timeoutMs` applies separately to each exchange and to shutdown. An idle session stays open and can keep Node running.
+
+Invalid input, page rejections and rows needing review leave the session usable. A timeout, process failure or invalid reply ends it permanently. No requests are retried. Always await `close()` to release the child and verify its exit status against **all** replies, including earlier rejected or review pages. Shutdown can report errors even after the last request succeeded. Repeated calls return the same shutdown promise.

@@ -7,9 +7,14 @@ export const defaultRoundMs = 3000;
 
 // Read all matches in one browser task. A framework can reuse a row or
 // replace the entire list between two sequential locator reads.
-async function sample(locator, { attr, keyAttr, fields }) {
+async function sample(locator, { attr, keyAttr, fields }, take) {
   const columns = fields && Object.values(fields);
-  const values = await locator.evaluateAll((nodes, { attr, keyAttr, columns, maxMatches, maxBytes }) => {
+  const { values, truncated } = await locator.evaluateAll((nodes, options) => {
+    const { attr, keyAttr, columns, maxMatches, maxBytes, take } = options;
+    // Only extract may read a prefix. Stability and deduplication require
+    // the entire list, including observations after a collect limit.
+    const truncated = take !== undefined && nodes.length > take;
+    if (truncated) nodes = nodes.slice(0, take);
     if (nodes.length > maxMatches) throw new Error();
     let chars = 0;
     function read(node, name) {
@@ -19,7 +24,7 @@ async function sample(locator, { attr, keyAttr, fields }) {
       if (chars > maxBytes) throw new Error();
       return value;
     }
-    return nodes.map((node) => {
+    const values = nodes.map((node) => {
       if (!columns) return read(node, attr);
       const row = [read(node, keyAttr)];
       for (const field of columns) {
@@ -27,15 +32,27 @@ async function sample(locator, { attr, keyAttr, fields }) {
       }
       return row;
     });
-  }, { attr, keyAttr, columns, maxMatches, maxBytes });
+    return { values, truncated };
+  }, { attr, keyAttr, columns, maxMatches, maxBytes, take });
   const cell = (value) => value === null || typeof value === "string";
   const valid = columns
     ? (row) => Array.isArray(row) && row.length === columns.length + 1 && row.every(cell)
     : cell;
-  if (!Array.isArray(values) || values.length > maxMatches || !values.every(valid)) throw new Error();
+  if (!Array.isArray(values) || values.length > (take ?? maxMatches) || !values.every(valid) ||
+      typeof truncated !== "boolean" || (truncated && values.length !== take)) throw new Error();
   const key = JSON.stringify(values);
-  if (Buffer.byteLength(key) > maxBytes) throw new Error();
-  return { values, key };
+  // Extract historically budgets each JSON value separately. List waits
+  // and collections budget the entire array, including its delimiters.
+  const delimiters = take === undefined ? 0 : 2 + Math.max(0, values.length - 1);
+  if (Buffer.byteLength(key) - delimiters > maxBytes) throw new Error();
+  return { values, key, truncated };
+}
+
+export async function extract(page, locator, action, origin) {
+  const url = target(page.url(), origin).href;
+  const { values, truncated } = await sample(locator, action, action.limit ?? 100);
+  if (page.url() !== url) throw new Error();
+  return { url, values, truncated };
 }
 
 // Wait for unchanged ordered values, not just a constant node count.
@@ -53,7 +70,7 @@ async function settle(page, locator, options, accept) {
       since = now;
     }
     if (now - since >= stableMs) {
-      const result = await accept(values, deadline);
+      const result = await accept(values, deadline, key);
       if (result !== undefined) return result;
     }
     if (now >= deadline) throw new Error();
@@ -76,17 +93,19 @@ async function controlState(button, deadline) {
   if (!await button.isEnabled({ timeout })) return "control-disabled";
 }
 
-function distinctValues(previous, values, limit) {
-  const next = new Set(previous);
-  for (const value of values) {
-    if (value !== null) next.add(value);
-    if (next.size === limit) break;
-  }
-  return { values: [...next] };
-}
-
 // Keep every distinct stable observation, including changes while waiting
 // for a new key or for a load-more control to become available again.
+function distinctValues(limit) {
+  const seen = new Set();
+  return (values) => {
+    for (const value of values) {
+      if (value !== null) seen.add(value);
+      if (seen.size === limit) break;
+    }
+    return { values: [...seen] };
+  };
+}
+
 function keyedRows(fields, limit) {
   const names = Object.keys(fields);
   const rows = new Map();
@@ -119,7 +138,7 @@ export async function collect(page, locator, action, origin) {
     stableMs = defaultStableMs, timeoutMs = defaultRoundMs } = action;
   const button = loadMore && page.locator("css=" + loadMore);
   const url = target(page.url(), origin).href;
-  const observe = fields && keyedRows(fields, limit);
+  const observe = fields ? keyedRows(fields, limit) : distinctValues(limit);
   let previous = { values: [] };
   let rounds = 0;
   let navigated = false;
@@ -131,19 +150,23 @@ export async function collect(page, locator, action, origin) {
 
   // An unchanged list or disabled control can be temporary while a
   // request is in flight. Give both the full window before stopping.
-  async function decide(values, deadline) {
-    const next = observe ? observe(values) : distinctValues(previous.values, values, limit);
+  async function decide(values, deadline, key) {
+    const next = observe(values);
     const count = (next.rows ?? next.values).length;
     if (Buffer.byteLength(JSON.stringify(next.values ?? next)) > maxBytes) throw new Error();
     if (count === (previous.rows ?? previous.values).length) {
       if (performance.now() < deadline) return;
-      const reason = observe ? "no-new-keys" : "no-new-values";
+      const reason = fields ? "no-new-keys" : "no-new-values";
       return { next, stopReason: rounds ? reason : "empty" };
     }
     if (count === limit) return { next, stopReason: "limit" };
     if (rounds === maxRounds) return { next, stopReason: "max-rounds" };
     const stopReason = button ? await controlState(button, deadline) : undefined;
     if (stopReason && performance.now() < deadline) return;
+    // A refresh can replace the rows and enable the control together,
+    // between the list sample and Playwright's actionability checks.
+    // Let the new rows settle before a click can replace them again.
+    if (button && !stopReason && (await sample(locator, action)).key !== key) return;
     return { next, stopReason };
   }
 

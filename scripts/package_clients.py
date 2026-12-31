@@ -107,7 +107,13 @@ def build(work, output):
         shutil.copytree(RUST / directory, crate / directory)
     run("cargo", "package", "--locked", "--target-dir", work / "target", cwd=crate)
     rust = work / "target/package" / f"{BASE}.crate"
-    check_files(rust, f"{BASE}/", RUST, ["src/lib.rs", "tests/client.rs", "LICENSE"])
+    check_files(
+        rust, f"{BASE}/", RUST,
+        [
+            "src/lib.rs", "src/session.rs", "tests/client.rs", "tests/session.rs",
+            "tests/session_worker.sh", "LICENSE",
+        ],
+    )
 
     vsix = work / f"{BASE}.vsix"
     run(sys.executable, VSCODE / "package.py", vsix, cwd=work)

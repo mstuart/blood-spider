@@ -75,6 +75,8 @@ jobs:
           python3 -I -B benchmarks/scale/verify.py
           python3 -I -B benchmarks/field/verify.py
           python3 -I -B benchmarks/titles/verify.py
+          python3 -I -B benchmarks/sessions/run.py --verify
+          python3 -I -B benchmarks/sessions/run.py --verify benchmarks/sessions/loaded.json
           python3 -I -B benchmarks/field/multilingual.py --verify benchmarks/field/results/languages.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

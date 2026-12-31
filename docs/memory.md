@@ -4,7 +4,7 @@ Use `spider learn` when a site alternates between layouts or mixes them on the s
 
 ## Try a page with two layouts
 
-Run the commands from the repository root with Spider 0.20. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+Run the commands from the repository root with Spider 0.21. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
 
 ### 1. Record and review the layouts
 

@@ -144,9 +144,11 @@ Use `minCount` (1 to 1,000), `stableMs` (1 to 5,000 ms), or both. A count alone 
 
 ### Read selected values
 
-Each `extract` action appends an object to `extractions` in action order. Each object includes the URL at extraction time, an array of `values`, and a `truncated` flag. Use `{"extract":"li"}` for DOM text content, including hidden descendants, or `{"extract":"a","attr":"href"}` for literal attribute values. Missing attributes return `null`. An empty selection returns `[]`. Wait for the list to settle first because Spider reads matches in order and the page can change between reads.
+Each `extract` action appends an object to `extractions` in action order. Each object includes the URL at extraction time, an array of `values`, and a `truncated` flag. Use `{"extract":"li"}` for DOM text content, including hidden descendants, or `{"extract":"a","attr":"href"}` for literal attribute values. Missing attributes return `null`. An empty selection returns `[]`.
 
-Set `limit` from 1 to 100 (default 100). If more elements match, `truncated` is true. Each extraction allows up to 256 KiB of JSON-encoded values. Set `"includeHtml":false` on the page to skip the full DOM. Omit `htmlPath` in that case. Screenshot and network settings still apply.
+Spider reads all selected values in one browser task, so a page that refreshes every few milliseconds can still yield one consistent list. Two separate actions can see different updates. Use a [list wait](#wait-for-an-update) first when you need settled results, or [collect rows by key](#collect-rows-by-key) to read several fields together.
+
+Set `limit` from 1 to 100 (default 100). If more elements match, `truncated` is true. Each extraction allows up to 256 KiB of JSON-encoded values. Spider reads only the requested prefix even if more than 1,000 elements match. Set `"includeHtml":false` on the page to skip the full DOM. Omit `htmlPath` in that case. Screenshot and network settings still apply.
 
 ## Collect a changing list
 
@@ -254,7 +256,7 @@ Spider samples all matches together before the first click or scroll and after e
 | `stableMs`  | 200     | Require the selected values to stay unchanged for 1 to 5,000 ms.                                     |
 | `timeoutMs` | 3,000   | Allow up to 30,000 ms per sampling window. Set it longer than `stableMs`. It also bounds each click. |
 
-Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. The plan or session deadline still applies across all rounds.
+Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. Spider keeps stable observations made during this wait, even if the page replaces them before the next click. Exclude placeholder text from the selector when possible. The plan or session deadline still applies across all rounds.
 
 Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if the page navigates during collection, multiple controls match, the selected values never settle, or a sample exceeds either limit.
 

@@ -48,6 +48,23 @@ class Pages(Fixture):
         self.wfile.write(data)
 
 
+def streamed(cmd, **kwargs):
+    # communicate() can read directly from the file descriptor. Do not
+    # let readline() prefetch later rows into a separate Python buffer.
+    return subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0, **kwargs
+    )
+
+
+def check_combined_write():
+    payload = b"".join(f"{i}\n".encode() for i in range(18))
+    cmd = [sys.executable, "-IB", "-c", f"import os; os.write(1, {payload!r})"]
+    with streamed(cmd) as proc:
+        prefix = proc.stdout.readline() + proc.stdout.readline()
+        rest, err = proc.communicate(timeout=10)
+        assert proc.returncode == 0 and prefix + rest == payload, (prefix, rest, err)
+
+
 def check(binary, pool, folder, site, mode):
     site.mode = mode
     site.clients.clear()
@@ -58,8 +75,7 @@ def check(binary, pool, folder, site, mode):
     cmd = [binary, "crawl", site.url + "/", "--stream", "--depth", "1", "--limit", "18",
            "--window", "17", "--https-pool", pool, "--jobs", "1", "--delay-ms", "0",
            "--rolling", "--retries", "0", "--stats", stats]
-    with subprocess.Popen(cmd, env=environment(CURL_CA_BUNDLE=site.ca),
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+    with streamed(cmd, env=environment(CURL_CA_BUNDLE=site.ca)) as proc:
         first = []
         if mode == "hold":
             def read_prefix():
@@ -155,6 +171,7 @@ if __name__ == "__main__":
         broken_helper(sys.argv[2])
         sys.exit(0)
     binary, pool = [Path(arg).resolve(strict=True) for arg in sys.argv[1:]]
+    check_combined_write()
     with origin(True) as site:
         trial(site, binary, pool, [0.002] * 69, window=64, jobs=4, gate=64, extra=("--rolling",))
         for flags in (("--rolling", "--keep-going"), ("--rolling", "--state", "unused")):

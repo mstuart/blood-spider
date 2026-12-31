@@ -1,0 +1,85 @@
+{
+  "baseline_sha256": "244e219513d705ba0d42db21ac3124d0e6ecd907e617c33791f1a0a56619b13e",
+  "version": "spider 0.32.0",
+  "changes": {
+    "1c6e5c8b06c3c67ad24d80743bdb13c189d7561192553fcd8e38d15ad96b5371": [
+      329,
+      306,
+      303,
+      "ok",
+      "dddad4eeccbce13becb80bf813a63c3e5b0a7f888f4a3542b1e0adebc5ae1464"
+    ],
+    "379cca52fb4db6a61770c7b35bcac6fbb63fc546f58e015618e0f87808fe10c8": [
+      244,
+      244,
+      241,
+      "ok",
+      "666a175e7939d46d5596dc8b622e03fd23e3cffbacfc96b48732ae09ba1efa4e"
+    ],
+    "3d929e8ab995ff3af769ae14e78a80f5ddd149685b2e87fedbdadef83140240c": [
+      131,
+      131,
+      128,
+      "ok",
+      "9ea61676735b2be0e2c27b590bdf76f5cbfd268bf8a39273be5510f8f08970a6"
+    ],
+    "463d86ce78c552aa70f4d208df9d713bdfe5e25212b3bbfa62ebbd68f330a33f": [
+      366,
+      366,
+      363,
+      "ok",
+      "a1060a68058e13471503bb60afeebcb3851fc24b991024c105a26ac771290730"
+    ],
+    "92a0594eab966cfbe1573748ea4113af094678b0031d93abc2b2cfc5f77c241a": [
+      159,
+      159,
+      156,
+      "ok",
+      "05b0a44fac59aee1a3facf98207e7a3bc2f6d04b00471e22074387a9e942eefd"
+    ],
+    "a868fe357e6a4eb64e4228807179dc554f8cddab4f9dec0bc18719f6cbb11e19": [
+      524,
+      524,
+      521,
+      "ok",
+      "c847786a4b8ac0a4f61fe91a36fc2376edce21dc32466f9a447339e969f54375"
+    ]
+  },
+  "current": {
+    "word": {
+      "by_site": 0.8864490333188255,
+      "by_page": 0.8966922941794493
+    },
+    "four": {
+      "by_site": 0.8776609229534529,
+      "by_page": 0.8888235074323357
+    },
+    "statuses": {
+      "ok": 1171,
+      "empty": 0,
+      "error": 0,
+      "timeout": 0
+    }
+  },
+  "baseline": {
+    "word": {
+      "by_site": 0.8785411039520831,
+      "by_page": 0.8917330786118639
+    },
+    "four": {
+      "by_site": 0.869756237843344,
+      "by_page": 0.883866497325917
+    },
+    "statuses": {
+      "ok": 1165,
+      "empty": 6,
+      "error": 0,
+      "timeout": 0
+    }
+  },
+  "words_vs_baseline": {
+    "higher": 6,
+    "lower": 0,
+    "tied": 1165
+  }
+}

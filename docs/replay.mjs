@@ -111,6 +111,36 @@ async function markdownStructure(repo) {
 <p>A server can treat literal parentheses and their encoded forms as different paths. We counted an exact link only when the destination, title and label survived. <a href="${repo}/tree/main/benchmarks/markdown">Inspect the examples and outputs</a>.</p></section>`;
 }
 
+async function newsReplay(repo) {
+  const {
+    current,
+    baseline,
+    words_vs_baseline: changes,
+    version,
+  } = await load("daniel/development");
+  const lists = await load("webmain/listings32");
+  const older = await load("webmain/listings31");
+  if (
+    version !== "spider 0.32.0" ||
+    changes.higher + changes.lower + changes.tied !== 1171 ||
+    lists.scores.later_filtered.pages !== 212
+  ) {
+    throw new Error("Review the development replay");
+  }
+  const row = (label, group) =>
+    `<tr><th scope="row">${label}</th><td>${group.word.by_site.toFixed(4)}</td><td>${group.four.by_site.toFixed(4)}</td><td>${group.statuses.empty}</td></tr>`;
+  return `<section id="news-replay" aria-label="Changes on known news sites">
+<h2>Did Spider recover the missing articles?</h2>
+<p>We used these pages during development. Of the 1,171 articles, ${changes.higher} scored higher on word F1 and ${changes.lower} scored lower. The table gives each site equal weight. Four-token F1 measures overlap in sequences of four consecutive tokens.</p>
+<table class="spider-runs" aria-label="News extraction during development"><thead><tr><th scope="col">Reader</th><th scope="col">Word F1</th><th scope="col">Four-token F1</th><th scope="col">Empty</th></tr></thead><tbody>
+${row("Spider 0.28", baseline)}
+${row("Spider 0.32", current)}
+</tbody></table>
+<p><a href="${repo}/blob/main/benchmarks/daniel/DEVELOPMENT.md">Check each changed article</a></p>
+<p>For archives with several posts, we tested the collection reader separately. With form controls filtered out, mean word F1 on 212 known mixed pages rose from ${older.scores.later_filtered.word.toFixed(4)} to ${lists.scores.later_filtered.word.toFixed(4)}. Each page has equal weight here.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/LISTINGS.md">Compare both collection modes on all 388 pages</a></p></section>`;
+}
+
 async function historicalNews(repo) {
   const { summary, rows } = await load("daniel/results");
   const { readers, paired } = summary;
@@ -354,7 +384,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await historicalNews(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

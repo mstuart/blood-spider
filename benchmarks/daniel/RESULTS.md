@@ -57,7 +57,7 @@ The left status belongs to the named comparator. The right status belongs to Spi
 
 We [published the protocol and reader hashes](https://github.com/mstuart/blood-spider/commit/32ce957) before scoring. We used the released Linux x86-64 binaries, CPython 3.12.14 and Trafilatura 2.4.0. We published the [first completed measurement](https://github.com/mstuart/blood-spider/commit/f839fe0) before investigating individual errors. No run was interrupted. These pages are now development data.
 
-The protocol called for disabling network access. The first run used local files and passed no URLs to readers. We did not enforce a separate network block for that run. A second run checks the same inputs and output hashes with network sockets blocked at the operating system level.
+The protocol called for disabling network access. The first run used local files and passed no URLs to readers. We did not enforce a separate network block for that run. We repeated all 3,513 calls with new sockets and connections blocked by a Linux system call filter. Every status, count and output hash matched the first measurement.
 
 From the root of this checkout, verify the sample, counts, summary statistics and intervals with the standard library.
 

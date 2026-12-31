@@ -147,9 +147,26 @@ Spider checks the nearest non-fieldset ancestor with the single role `group` or 
 
 The optional `fingerprint.aria_group` stores the role and normalized name, such as `group: shipping address`. The name limit is six words and 89 bytes. Spider checks this evidence separately from the control label and fieldset legend. Losing or changing the saved group blocks a match. The group check never adds confidence or authorizes a replacement. Existing container markers must still agree.
 
+### Check which form owns a control
+
+Two address forms can label a field "Postal code". If you record the input below, changing `form="ship"` to `form="bill"` triggers review. The selector `#postal` still matches, but the value now belongs to the billing address.
+
+```html
+<form id="ship" aria-label="Shipping address"></form>
+<form id="bill" aria-label="Billing address"></form>
+<label for="postal">Postal code</label>
+<input id="postal" form="ship" value="02110">
+```
+
+Spider stores the form name in `fingerprint.form_name`. On an `input`, `button`, `select`, `textarea` or `output`, an explicit `form` attribute must point to a single native `form` by ID. Spider checks the whole document. A missing or duplicate ID prevents confirmation even when the control sits inside a form with the expected name. A `div` with `role="form"` cannot own a control by ID. Spider skips the form name when the field reads the `form` attribute itself.
+
+Without an explicit owner, Spider checks the nearest `form` or `role="form"` ancestor. It independently checks the nearest `role="region"` or named `section` without a role and stores that name in `fingerprint.region_name`. Each search stops after eight ancestors. An unnamed section without a role can wrap a field without changing its region.
+
+Both checks use the [ARIA group naming rules](#check-a-named-aria-group). A change to either saved name can block a match even when the fieldset legend and witness agree. Names alone cannot distinguish two forms with the same name. Keep a stable row key and review any `drift` status before approving the new layout.
+
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend or ARIA group. Spider derives missing group evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend, ARIA group, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

@@ -2,6 +2,8 @@
 
 Compare the [first results on 385 historical news sites](daniel/RESULTS.md) with the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
 
+For 0.32, [replay the 1,171 news articles](daniel/DEVELOPMENT.md), [check both collection modes on mixed pages](webmain/LISTINGS.md) and [test changes in form ownership](form_groups/#check-form-owners-and-named-regions).
+
 For 0.31, [check list attributes against Chromium](css_selectors/#other-list-attributes) and [compare RSS and Atom links with feedparser](feed_bases/).
 
 For 0.30, [compare rolling and fixed HTTP windows](rolling_buffer/RESULTS.md), [check which sidebar filters changed the output](webmain/COLUMNS.md) and [test named groups on older recordings](form_groups/).

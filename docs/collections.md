@@ -2,6 +2,8 @@
 
 Use `spider collection` for a directory, schedule or search result page where short links carry most of the information. The [article reader](articles.md) can discard those links when it looks for a story. If you need the destination of each link or a separate value for each price, [select fields](pages/guide.md) instead.
 
+A layout can call a `div`, `section` or `table` `not-footer` to distinguish it from the footer. Spider checks the other class and ID tokens on these containers before keeping them. The name does not override hidden content, a `footer` element or a navigation role. [Review the archive example](../benchmarks/webmain/LISTINGS.md) before using this rule on a new site.
+
 The collection reader favors recall. It may keep filters, promotions or other unrelated text inside the main section. Check a sample before indexing a whole site. The [directory benchmark](../benchmarks/collections/README.md) shows how much extra text each reader kept.
 
 ## Read a saved schedule

@@ -38,6 +38,7 @@ priv struct Reading {
     shell: Option<bsoup.Node> = .None
     shell_count: u64 = 0
     retry_shell: bool = false
+    probe: LegacyProbe = LegacyProbe {}
     skipped_layout: bool = false
     retry_layout: bool = false
     shared_body: bool = false
@@ -147,6 +148,7 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
             return
         }
         if value.is_empty() { return }
+        if state.probe.active && in_head && key == "og:type" && value == "article" { state.probe.article = true }
         if key == "og:title" { state.story.title = move value }
         else if key == "twitter:title" && state.story.title.is_empty() { state.story.title = move value }
         else if (key == "author" || key == "byl") && state.story.author.is_empty() { state.story.author = move value }
@@ -392,9 +394,10 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     if mark.contains("article--summary") || mark.contains("article-summary") { bonus = 0 }
     let penalty = std.num.min<u64>(mass * 60, (state.noise - cost) * 70)
     let rank = mass * (100 + bonus) - penalty
-    if state.retry_layout && !frame.slot && bonus >= 65 {
+    if (state.retry_layout || state.retry_shell) && !frame.slot && bonus >= 65 {
         let compact = mark.replace("-", "")
         if prop == "articleBody" || compact.contains("articlebody") || compact.contains("storybody") {
+            if state.retry_shell { state.probe.body = .Some(child) }
             state.body_regions += 1
             state.body_region = Region { start, end: state.lines.len(), rank }
         }
@@ -532,6 +535,9 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
         if frame.sharing && tag != "h1" {
             if (tag != "div" && tag != "section") || signal(page, child, "itemprop", "") != "articleBody" { continue }
             state.shared_body = true
+        }
+        if state.probe.active && !frame.linked && (tag == "h1" || tag == "td" || tag == "a") {
+            probe_legacy(page, child, tag, mut state.probe)
         }
         if tag == "meta" || tag == "link" || tag == "title" || tag == "h1" {
             if tag == "h1" && (state.story_depth == 1 || state.retry_layout) && !page.text(child).trim().is_empty() {
@@ -888,6 +894,9 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         if !state.story.text.is_empty() { state.story.text.push("\n\n") }
         state.story.text.push(line.text)
         state.story.blocks += 1
+    }
+    if state.story.blocks == 0 && state.article_count == 0 && state.title.len() >= 12 {
+        recover_legacy(page, state.title, state.heading, mut state.story)?
     }
     move state.story
 }

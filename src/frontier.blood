@@ -55,9 +55,12 @@ priv struct WorkResult {
     elapsed_ms: u64
     delay_ms: u64
     pages: Vec<WorkPage>
-    // Only a server cooldown that outlasts this lease can defer a suffix.
+    // A retry cooldown or the next scheduled delay can defer a suffix.
     @std.Json(omit_empty)
     deferred: Option<u64> = .None
+    // Present only for a serial batch split by its normal request spacing.
+    @std.Json(omit_empty)
+    crawl_delay_ms: Option<u64> = .None
 }
 
 priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {

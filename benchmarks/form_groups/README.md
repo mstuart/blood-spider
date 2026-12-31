@@ -43,3 +43,18 @@ The counts below are per mode on these synthetic development fixtures. The compa
 | ARIA checks with 0.28.0 memory | 20 | 56 | 0 |
 
 Strict extraction and `--recover-at 75` gave the same counts. The fieldset fixtures above still accepted 20 updates and withheld all 32 review cases in each mode.
+
+## Check form owners and named regions
+
+[The form and region fixtures](landmarks.py) pair a shipping address and a billing address in five layouts. The first four use `form`, `role="form"`, `role="region"` and named `section` elements. The fifth uses an input's `form` attribute to select a different form from the one that contains it. Every input has a stable ID, a "Postal code" label, an inner group called "Location" and a separate output that agrees with its value. The ten rows change order after recording.
+
+```sh
+python3 -I -B benchmarks/form_groups/landmarks.py ./spider --previous /path/to/spider-0.30.0
+blood test --dev --engine native --frozen -k 'form scope drift'
+```
+
+The script checks 170 fields per mode under strict extraction and `--recover-at 75`. Five pages change values, spacing, generated IDs or unrelated markup. Eight pages change, remove or obscure the saved names. Four more change the explicit owner or make the reference invalid. On each of those four pages, only the two controls with explicit owners need review. The expected totals are 82 accepted updates and 88 withheld values.
+
+Spider 0.30.0 accepted all 82 updates and also published all 88 values that needed review in each mode. The script reports binary digests and individual failures. It also checks the new reader against the previous binary's original snapshot and memory made from two approved snapshots. These are synthetic development cases. Some represent ambiguous evidence, so a published value can violate the review rule even when the number itself is correct.
+
+Spider 0.31 reproduced the same failures. Spider 0.32 accepted all 82 valid updates and withheld all 88 review cases per mode. The results held for new recordings, upgraded snapshots and approved memories from both earlier versions. Two forms with the same name still need independent evidence such as a stable row key.

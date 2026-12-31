@@ -1,0 +1,84 @@
+namespace spider
+
+// Collect boundaries once. An ordinary unnamed section is just layout,
+// while an explicit group, form or region can hide an outer name.
+priv struct ControlScopes {
+    groups: Vec<bsoup.Node> = []
+    forms: Vec<bsoup.Node> = []
+    regions: Vec<bsoup.Node> = []
+    owners: Set<str> = Set.new()
+    named: bool = false
+}
+
+priv fn has_form_owner(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    form_control(tag) && tag != "meter" && tag != "progress" && page.has_attr(node, "form")
+}
+
+priv fn collect_control_scopes(page: bsoup.Soup, node: bsoup.Node, mut scopes: ControlScopes) {
+    if has_form_owner(page,node) {
+        let id = signal(page,node,"form","")
+        if !id.is_empty() { let _ = scopes.owners.insert(move id) }
+    }
+    let tag = page.name(node)
+    let role = std.text.ascii_lower_str(signal(page,node,"role","").trim())
+    let named = page.has_attr(node,"aria-label") || page.has_attr(node,"aria-labelledby")
+    let group = tag != "fieldset" && (role == "group" || role == "radiogroup")
+    let form = tag == "form" || role == "form"
+    let is_region = role == "region" || (tag == "section" && named && !page.has_attr(node,"role"))
+    if group { scopes.groups.push(node) }
+    if form { scopes.forms.push(node) }
+    if is_region { scopes.regions.push(node) }
+    if named && (group || form || is_region) { scopes.named = true }
+}
+
+// A form attribute names a native form by document-wide ID, not by
+// proximity. Duplicate IDs, even on non-form elements, cannot confirm it.
+priv fn explicit_owners(page: bsoup.Soup, nodes: [bsoup.Node], ids: Set<str>,
+    forms: Map<bsoup.Node, str>) -> Map<str, str> {
+    let owners = Map.new<str,str>()
+    if ids.is_empty() || forms.is_empty() { return move owners }
+    for node in nodes {
+        if !(page.kind(node) is .Tag) || !page.has_attr(node,"id") { continue }
+        let id = signal(page,node,"id","")
+        if !ids.contains(id) { continue }
+        let title = if page.name(node) == "form" && !owners.contains(id) {
+            forms.get_cloned(node) ?? ""
+        } else { "" }
+        owners.insert(move id,move title)
+    }
+    move owners
+}
+
+priv fn nearest_scope_title(page: bsoup.Soup, node: bsoup.Node, names: Map<bsoup.Node, str>) -> str {
+    if names.is_empty() { return "" }
+    let cursor = node
+    for _ in 0..8 {
+        let .Some(parent) = page.parent(cursor) else { break }
+        if names.get_cloned(parent) is .Some(title) { return move title }
+        cursor = parent
+    }
+    ""
+}
+
+priv fn index_control_scopes(page: bsoup.Soup, nodes: [bsoup.Node], scopes: ControlScopes, mut labels: Labels) {
+    if !scopes.named { return }
+    let groups = Map.new<bsoup.Node, str>()
+    let forms = Map.new<bsoup.Node, str>()
+    let regions = Map.new<bsoup.Node, str>()
+    for node in scopes.groups { groups.insert(node, scope_title(page, labels, node, true)) }
+    for node in scopes.forms { forms.insert(node, scope_title(page, labels, node, false)) }
+    for node in scopes.regions { regions.insert(node, scope_title(page, labels, node, false)) }
+    let owners = explicit_owners(page, nodes, scopes.owners, forms)
+    for node in nodes {
+        if !(page.kind(node) is .Tag) || !form_control(page.name(node)) || inactive_markup(page,node) { continue }
+        let group = nearest_scope_title(page, node, groups)
+        if !group.is_empty() { labels.groups.insert(node,move group) }
+        let region_title = nearest_scope_title(page, node, regions)
+        if !region_title.is_empty() { labels.region_names.insert(node,move region_title) }
+        let form = if has_form_owner(page,node) {
+            owners.get_cloned(signal(page,node,"form","")) ?? ""
+        } else { nearest_scope_title(page, node, forms) }
+        if !form.is_empty() { labels.form_names.insert(node,move form) }
+    }
+}

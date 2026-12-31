@@ -1,0 +1,190 @@
+namespace spider
+
+// A layout wrapper may have swallowed the entire story. Consider only
+// scopes reached through the ordinary visibility and navigation filters.
+// Two candidates are ambiguous. Never join them or fall back to BODY.
+@derive(Copy)
+priv struct LegacyProbe {
+    active: bool = false
+    article: bool = false
+    candidate: Option<bsoup.Node> = .None
+    body: Option<bsoup.Node> = .None
+    heading: Option<bsoup.Node> = .None
+    ambiguous: bool = false
+}
+
+priv fn legacy_candidate(node: bsoup.Node, mut probe: LegacyProbe) {
+    if probe.candidate is .Some(_) { probe.ambiguous = true }
+    probe.candidate = .Some(node)
+}
+
+// A single target can wrap the full text. Require several substantial
+// lines of plain text separated by breaks, with no nested widgets.
+priv fn linked_prose(page: bsoup.Soup, link: bsoup.Node) -> bool {
+    let lines = 0u64
+    let breaks = 0u64
+    for child in page.children(link) {
+        if page.kind(child) is .Text {
+            if page.data(child).trim().len() >= 120 { lines += 1 }
+        } else if page.kind(child) is .Tag && page.name(child) == "br" && !inactive_markup(page, child) {
+            breaks += 1
+        } else { return false }
+    }
+    lines >= 4 && breaks >= 3
+}
+
+priv fn probe_legacy(page: bsoup.Soup, node: bsoup.Node, tag: str, mut probe: LegacyProbe) {
+    if probe.ambiguous || page.has_attr(node, "role") || page.has_attr(node, "onclick") { return }
+    let mark = article_marker(page, node)
+    if tag == "td" {
+        if mark.trim() == "menu" { legacy_candidate(node, mut probe) }
+        return
+    }
+    if reading_skip(tag, mark, "", false) { return }
+    if tag == "h1" {
+        // The normal walk does not descend into headings, so these
+        // subtrees are disjoint even on a page full of nested tags.
+        let paragraphs = 0u64
+        for child in page.descendants(node) {
+            if page.kind(child) is .Tag && page.name(child) == "p" { paragraphs += 1 }
+        }
+        if paragraphs >= 3 { legacy_candidate(node, mut probe) }
+        return
+    }
+    if !page.has_attr(node, "href") {
+        // A legacy fragment target with a missing end tag can capture
+        // a table cell. Re-enter only that cell, never the entire anchor.
+        if !page.has_attr(node, "name") { return }
+        for cell in page.children(node) {
+            if !(page.kind(cell) is .Tag) || page.name(cell) != "td" || inactive_markup(page, cell) ||
+                page.has_attr(cell, "role") || reading_skip("td", article_marker(page, cell), "", false) { continue }
+            let breaks = 0u64
+            for child in page.children(cell) {
+                if page.kind(child) is .Tag && page.name(child) == "br" { breaks += 1 }
+            }
+            if breaks >= 3 { legacy_candidate(cell, mut probe) }
+        }
+    } else if probe.article {
+        for child in page.children(node) {
+            if !(page.kind(child) is .Tag) || page.name(child) != "h2" || inactive_markup(page, child) ||
+                reading_skip("h2", article_marker(page, child), signal(page, child, "role", ""), false) { continue }
+            if probe.heading is .Some(_) { probe.ambiguous = true }
+            probe.heading = .Some(child)
+        }
+        if linked_prose(page, node) { legacy_candidate(node, mut probe) }
+    }
+}
+
+// A misplaced heading can also swallow the publisher's footer. Trim a
+// linked profile invitation only next to an explicit trailing rights notice.
+// A platform name, a link or an ordinary reference on its own is not enough.
+priv fn legacy_prose_end(lines: [Passage], span: Region) -> u64 {
+    let end = span.end
+    if end <= span.start { return end }
+    let last = lines[end-1]
+    if last.tag != "p" || last.text.len() > 240 { return end }
+    let notice = std.text.ascii_lower_str(last.text)
+    let enclosed = (notice.starts_with("(") && notice.ends_with(")")) ||
+        (notice.starts_with("（") && notice.ends_with("）"))
+    let rights = notice.starts_with("©") || notice.contains("all rights reserved") ||
+        (enclosed && (notice.contains("未經") || notice.contains("未经")) &&
+        (notice.contains("轉載") || notice.contains("转载")))
+    if !rights { return end }
+    end -= 1
+    // A second, link-heavy call to action may already have failed the
+    // paragraph cutoff. Look across at most two such discarded paragraphs.
+    for _ in 0..2 {
+        if end <= span.start { return end }
+        let gap = lines[end-1]
+        if gap.tag != "p" || gap.links * 4 <= gap.text.len() { break }
+        end -= 1
+    }
+    if end <= span.start { return end }
+    let previous = lines[end-1]
+    if previous.tag != "p" || previous.links == 0 || previous.text.len() > 480 { return end }
+    let s = std.text.ascii_lower_str(previous.text)
+    if !s.contains("http://") && !s.contains("https://") { return end }
+    let invitation = s.contains("專頁") || s.contains("专页") || s.contains("粉絲") ||
+        s.contains("粉丝") || s.contains("follow our") || s.contains("fan page")
+    if invitation && (s.contains("facebook") || s.contains("instagram") ||
+        s.contains("twitter") || s.contains("微博")) { return end-1 }
+    end
+}
+
+priv fn recover_legacy(page: bsoup.Soup, page_title: str, page_heading: str, mut story: Article) fails { ArticleLimit } {
+    let scan = Reading { retry_shell: true, probe: LegacyProbe { active: true } }
+    read_blocks(page, mut scan)?
+    let .Some(root) = scan.probe.candidate else { return }
+    if scan.probe.ambiguous { return }
+    let tag = page.name(root)
+    if tag == "a" {
+        // An ordinary teaser or directory entry remains a link. Only
+        // trust a matching linked headline on a publisher-declared story.
+        let heading = scan.probe.heading ?? return
+        let title = clean_spaces(page.text(heading))
+        let link = page.parent(heading) ?? return
+        let href = reading_attr(page, root, "href")
+        if title.len() < 12 || inactive_text(page, heading) || !page_title.contains(title) || !scan.story.title.contains(title) ||
+            !discovery_url(href) || href != reading_attr(page, link, "href") { return }
+    }
+    let retry = Reading { retry_shell: true }
+    read_blocks(page, mut retry, .Some(root))?
+    finish_passage(mut retry, "body")?
+    if retry.article_count != 0 { return }
+    if tag == "a" {
+        if retry.lines.len() == 1 && retry.lines[0].text.len() >= 1200 && !reading_notice(retry.lines[0]) {
+            story.text = retry.lines[0].text.clone()
+            story.blocks = 1
+        }
+        return
+    }
+    let menu = tag == "td" && article_marker(page, root).trim() == "menu"
+    let span = retry.best
+    let heading = ""
+    if menu {
+        if retry.page_headings != 1 || retry.body_regions != 1 || retry.heading.len() < 12 ||
+            !page_title.starts_with(retry.heading) { return }
+        let body = retry.probe.body ?? return
+        let headed = false
+        for node in page.children(body) {
+            if page.kind(node) is .Tag && page.name(node) == "h1" && !inactive_markup(page, node) { headed = true }
+        }
+        if !headed { return }
+        span = retry.body_region
+        heading = retry.heading.clone()
+    } else {
+        if retry.page_headings != 0 { return }
+        for line in retry.lines {
+            if line.links != 0 || line.text.len() < 12 { continue }
+            if line.tag == "p" { break }
+            if page_title.starts_with(line.text) || (tag == "td" && line.text.starts_with(page_title)) {
+                heading = if tag == "td" { page_title.clone() } else { line.text.clone() }
+                break
+            }
+        }
+        if heading.is_empty() { return }
+        if tag == "td" { span = Region { end: retry.lines.len() } }
+    }
+    let text = ""
+    let blocks = 0u64
+    let long = 0u64
+    let end = legacy_prose_end(retry.lines.view_of(), span)
+    for i in span.start..end {
+        let line = retry.lines[i]
+        if line.tag == "h2" || line.tag == "h3" { return }
+        if !useful_passage(line) || reading_notice(line) || line.links * 4 > line.text.len() { continue }
+        if tag == "td" && !menu {
+            if line.tag != "body" || line.text.len() < 1200 { continue }
+        } else if line.tag != "p" || line.text.len() < 40 || (menu && line.text.len() < 100) { continue }
+        if line.text.len() >= 100 { long += 1 }
+        if blocks > 0 { text.push("\n\n") }
+        text.push(line.text)
+        blocks += 1
+    }
+    if tag == "h1" {
+        if long < 3 || text.len() < 600 { return }
+    } else if text.len() < 800 || (!menu && blocks != 1) { return }
+    if story.title == page_heading || story.title == page_title { story.title = move heading }
+    story.text = move text
+    story.blocks = blocks
+}

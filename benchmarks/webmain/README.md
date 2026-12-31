@@ -1,5 +1,7 @@
 # Measure main content on mixed web pages
 
+Read the [collection comparison on all 388 known pages](LISTINGS.md) to check how archive extraction changed between 0.31 and 0.32.
+
 A reader that finds paragraphs in a news story can miss code, equations or table cells in a reference page. This comparison uses the 545-page Markdown subset of [OpenDataLab's WebMainBench](https://huggingface.co/datasets/opendatalab/WebMainBench/tree/5da0972e9b58d0c7891ae75053ced97c268f52e3), released under [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). See [the paper](https://arxiv.org/abs/2511.23119) for the original annotation and evaluation methods. We publish digests and aggregate counts. The source HTML and reference documents stay outside this repository.
 
 The source has a manually calibrated Markdown reference for each page. All 545 style labels are empty. Treat all pages as mixed content. The labels cannot establish which pages are articles. The dataset includes English, Chinese and pages with no language label. The source metadata can assign a page to several content categories.

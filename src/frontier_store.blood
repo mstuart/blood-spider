@@ -129,9 +129,12 @@ priv fn commit_work(path: str, result: WorkResult)
         result.delay_ms > 60000 || result.elapsed_ms > 86400000 { fail .Usage }
     if completed < lease.items.len() {
         let last = result.pages[completed-1]
-        if result.deferred != .Some(lease.items.len()-completed) || now_ms+result.delay_ms < lease.expires ||
-            last.status == 0 || !retry_failure(last) { fail .Usage }
-    } else if result.deferred.is_some() { fail .Usage }
+        if result.deferred != .Some(lease.items.len()-completed) || now_ms+result.delay_ms < lease.expires { fail .Usage }
+        if result.crawl_delay_ms is .Some(interval) {
+            // The first permitted request also waited for the serial delay.
+            if interval == 0 || interval > result.delay_ms || result.elapsed_ms < result.delay_ms { fail .Usage }
+        } else if last.status == 0 || !retry_failure(last) { fail .Usage }
+    } else if result.deferred.is_some() || result.crawl_delay_ms.is_some() { fail .Usage }
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
     let db = bsqlite.Database.open_rw_trusted(path)?

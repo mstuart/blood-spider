@@ -81,6 +81,12 @@ Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buf
 
 The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. If a group of recommendation cards competes with a longer section of prose outside those cards, the reader can select that separate section. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
 
+### Read an older news layout
+
+An older page can put an entire story inside a heading, a table cell marked as a menu or a single link. If the normal reader returns no body and finds no article element, Spider can check a single candidate against the document title and the amount of prose. Two candidates are ambiguous. A link also needs a matching linked headline and article metadata.
+
+Check the first and last paragraphs against the source before importing recovered text. The [news replay](../benchmarks/daniel/DEVELOPMENT.md) compares every changed article with its reference. On a page with several dated entries, try the [collection reader](collections.md). It can keep several posts in one result.
+
 ### Recover an article inside a sharing panel
 
 Some sites put an entire story inside a panel marked `sharing-controls`. When the first pass misses the story, Spider can use an explicit `itemprop="articleBody"` region and a single headline inside the article. The body must contain at least two substantial paragraphs. Spider still skips sharing prompts and unrelated text around that body.

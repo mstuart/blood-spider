@@ -1,0 +1,96 @@
+namespace spider
+
+test "article reads a misused heading around a matching title and substantial body" {
+    let title = "Repairs on the western pier"
+    let head = "<head><title>$title | Coast</title></head>"
+    let words = "A team of divers inspected the older piles under the deck before the new beams were fitted. ".repeat(3).trim()
+    let p = "<p>$words</p>"
+    let intro = "<div>$title</div>"
+    let body = "<div class='content'>$p<aside>$p</aside>$p$p</div>"
+    let wrap = "<h1>$intro$body</h1>"
+    let result = article("$head$wrap")?
+    assert result.blocks == 3 && result.text == "$words\n\n$words\n\n$words" && result.title == title
+    assert article("$head$wrap$wrap")?.text.is_empty()
+    assert article("$head<h1>$body</h1>")?.text.is_empty()
+    assert article("$head<h1>$intro<div>$p$p</div></h1>")?.text.is_empty()
+    assert article("$head<h1>$intro<div><a href='/'>Here</a></div></h1>")?.text.is_empty()
+    assert article("$head<h1>$intro<div class='content'><h2>Other listings</h2>$p$p$p</div></h1>")?.text.is_empty()
+    for attrs in ["hidden", "aria-hidden='true'", "class='newsletter'", "role='navigation'"] {
+        assert article("$head<h1 $attrs>$intro$body</h1>")?.text.is_empty()
+    }
+    let lead = "The original report remains the primary story."
+    assert article("$head$wrap<div><p>$lead</p></div>")?.text == lead
+}
+
+test "article requires a distinct headed story in a table cell labelled as menu" {
+    let title = "Where the river reaches the sea"
+    let head = "<head><title>$title</title></head>"
+    let text = "The path takes visitors along the estuary where the reeds shelter nesting birds. ".repeat(13).trim()
+    let heading = "<h1>$title</h1>"
+    let p = "<p>$text</p>"
+    let body = "<div class='article-body'>$heading$p</div>"
+    let start = "$head<table><tr><td class='menu'><a href='/index'>Other stories</a>"
+    let end = "</td></tr></table>"
+    assert article("$start$body$end")?.text == text
+    for inner in ["$heading$p", "$body$body", "<nav>$body</nav>", "<form>$body</form>",
+        "$heading<div class='article-body'>$p</div>", "<div class='article-body'><h1>Unrelated story</h1>$p</div>"] {
+        assert article("$start$inner$end")?.text.is_empty()
+    }
+    assert article("$head<table><tr><td id='menu' role='menu'>$body$end")?.text.is_empty()
+}
+
+test "article distinguishes a named fragment enclosing an orphaned cell from a link" {
+    let title = "New service on the mountain line"
+    let head = "<head><title>$title</title></head>"
+    let text = "Workers fitted the final rails along the cutting and tested the signals before reopening the line. ".repeat(4).trim()
+    let cell = "<td><div>$title</div>$text<br>$text<br>$text<br>$text</td>"
+    let result = article("$head<a name='top'>$cell</a>")?
+    assert result.blocks == 1 && result.text == "$text $text $text $text"
+    for attrs in ["name='top' href='/ad'", "name='top' hidden", "name='top' role='button'", "href='/news'"] {
+        assert article("$head<a $attrs>$cell</a>")?.text.is_empty()
+    }
+    assert article("$head<a name='top'>$cell$cell</a>")?.text.is_empty()
+    assert article("<title>Different destination</title><a name='top'>$cell</a>")?.text.is_empty()
+}
+
+test "article requires the same linked headline and publisher evidence before reading a full linked report" {
+    let title = "The orchard at harvest time"
+    let start = "<head><title>$title | Journal</title><meta property='og:title' content='$title'>"
+    let head = "$start<meta property='og:type' content='article'></head>"
+    let heading = "<a href='/harvest'><h2>$title</h2></a>"
+    let part = "Volunteers carried baskets between the rows while orchard workers sorted the fruit by hand. ".repeat(4).trim()
+    let body = "$part<br>$part<br>$part<br>$part"
+    let link = "<a href='/harvest'>$body</a>"
+    let story = article("$head$heading<div>$link</div>")?
+    assert story.blocks == 1 && story.text == "$part $part $part $part"
+    for other in ["$link$link", "<a href='/other'>$body</a>", "<nav>$link</nav>", "<a href='/harvest'>$part</a>",
+        "<a href='/harvest'>$body<button>Subscribe</button></a>"] {
+        assert article("$head$heading$other")?.text.is_empty()
+    }
+    assert article("$start</head>$heading$link")?.text.is_empty()
+    assert article("$head$link")?.text.is_empty()
+    assert article("$head<a href='/harvest'><h2>Different destination</h2></a>$link")?.text.is_empty()
+}
+
+test "legacy story trims a trailing profile invitation paired with a publication notice" {
+    let title = "A trip through the salt marsh"
+    let start = "<head><title>$title</title></head><h1><div>$title</div><div class='content'>"
+    let words = "The boardwalk reopened last weekend after the conservation project finished. ".repeat(4).trim()
+    let body = "<p>$words</p>".repeat(3)
+    let expected = "$words\n\n$words\n\n$words"
+    let profile = "<a href='/social'>https://x.test/a</a>"
+    let ending = "</div></h1>"
+    let promo = "<p>Follow our Instagram fan page to see new photographs from the editors at $profile</p>"
+    let rights = "<p>© 2026 Example Publishing. All rights reserved.</p>"
+    assert article("$start$body$promo$rights$ending")?.text == expected
+    let invite = "<p>歡迎查看最新消息，請瀏覽我們的 Facebook 專頁：$profile</p>"
+    let note = "<p>（未經許可不得轉載本刊的圖文資料。）</p>"
+    assert article("$start$body$invite$note$ending")?.text == expected
+    let banner = "<p>Open this link: $profile</p>"
+    assert article("$start$body$invite$banner$note$ending")?.text == expected
+    let citation = "<p>Researchers compared Instagram with other services in the survey at $profile</p>"
+    assert article("$start$body$citation$rights$ending")?.text.contains("survey")
+    assert article("$start$body$promo$ending")?.text.contains("fan page")
+    assert article("$start$body$invite$ending")?.text.contains("Facebook")
+    assert article("$start$body$promo$rights$body$ending")?.text.contains("fan page")
+}

@@ -702,6 +702,56 @@ def retry_hints(root):
             site.shutdown()
 
 
+def serial_lease(folder):
+    # One request fits a lease. Two scheduled waits alone exceed it. Without a
+    # partial commit every restart fetches the first URL and loses that result.
+    with ThreadingHTTPServer(("127.0.0.1", 0), Site) as site:
+        site.delayed = True
+        site.robots_at = []
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{site.server_port}"
+        paths = ("/paced-a", "/paced-b", "/paced-c")
+        flags = ("--jobs", "3", "--lease-ms", "2700")
+        try:
+            invoke("enqueue", folder=folder, data="".join(origin + path + "\n" for path in paths))
+            assert not invoke("changes", folder=folder)
+            lease = call("claim", *flags, folder=folder)
+            reply = run_claim(lease)
+            assert reply["deferred"] == 2 and reply["crawl_delay_ms"] == reply["delay_ms"] == 1500
+            first, = reply["pages"]
+            assert first["values"] == ["Page /paced-a"] and not first["error"]
+            assert [seen[p] for p in paths] == [1, 0, 0]
+            wrong = [*lease["items"][:-1], dict(lease["items"][-1], remaining=1)]
+            for bad in (
+                {k: v for k, v in reply.items() if k != "crawl_delay_ms"},
+                dict(reply, crawl_delay_ms=0), dict(reply, crawl_delay_ms=1501),
+                dict(reply, elapsed_ms=1499), dict(reply, deferred=1),
+                dict(reply, lease=dict(lease, items=wrong)),
+            ):
+                invoke("complete", folder=folder, data=json.dumps(bad), code=2)
+            before = time.time_ns() // 1_000_000
+            invoke("complete", folder=folder, data=json.dumps(reply))
+            invoke("complete", folder=folder, data=json.dumps(reply), code=2)
+            assert checked_status(folder) == dict(pending=2, leased=0, succeeded=1, failed=0)
+            assert call("changes", folder=folder)["result"] == first
+            with closing(sqlite3.connect(folder / "frontier.db")) as db:
+                due, = db.execute("SELECT due FROM origins").fetchone()
+                assert due >= before + 1500
+                assert db.execute("SELECT id,ticket FROM queue WHERE state=0 ORDER BY id").fetchall() == [
+                    (2, 0), (3, 0)]
+            # The local worker has a budget of two visits. It must commit one,
+            # wait, and take a new lease for the last visit without a requeue.
+            assert call("work", *flags, "--delay-ms", "0", "--limit", "2", folder=folder) == {
+                "processed": 2, "failed": 0}
+            assert checked_status(folder) == dict(pending=0, leased=0, succeeded=3, failed=0)
+            assert len(site.robots_at) == 3 and site.robots_at[1] >= due
+            assert [seen[p] for p in paths] == [1, 1, 1]
+            rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+            assert [row["values"] for row in rows] == [["Page " + p] for p in paths]
+        finally:
+            site.shutdown()
+
+
 def retry_lease(root):
     # A valid Retry-After can outlast a short lease. Keep the last replies
     # from the whole wave without retrying another slot during that pause.
@@ -747,6 +797,7 @@ def retry_lease(root):
                     lease = call("claim", *flags, folder=folder)
                     reply = call("execute", "--retries", "0" if name == "no-retries" else "2",
                                  "--delay-ms", "0", folder="-", data=json.dumps(lease))
+                    assert "crawl_delay_ms" not in reply
                     assert reply["deferred"] == 2 and reply["delay_ms"] == 30000
                     ok, limited = reply["pages"]
                     assert not hits["/later"] and not hits["/busy"]
@@ -966,7 +1017,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     reply = run_claim(claim)
     invoke("complete",data=json.dumps({**reply,"lease":old}),code=2)
     assert call("status")["leased"] == 2
-    for change in ({"pages":reply["pages"][:1]},
+    assert "crawl_delay_ms" not in reply and "deferred" not in reply
+    for change in ({"crawl_delay_ms": 1}, {"pages":reply["pages"][:1]},
                    {"pages":[reply["pages"][0],{**reply["pages"][1],"links":["https://else.invalid/"]}]}):
         invoke("complete",data=json.dumps({**reply,**change}),code=2)
         assert checked_status(queue)["succeeded"] == 0
@@ -1022,6 +1074,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
         upgrade(Path(tmp) / ("legacy-" + action), action)
     reply_limits(Path(tmp) / "reply-limits")
     robots_timeout(Path(tmp) / "robots-timeout")
+    serial_lease(Path(tmp) / "serial-lease")
     retry_lease(Path(tmp))
     retry_hints(Path(tmp))
     retry_http(Path(tmp) / "retry-http")

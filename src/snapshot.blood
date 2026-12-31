@@ -60,14 +60,14 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
     let positions = row_positions(rows.view_of())
     for i in 0..snap.expected.len() {
         let .Some(at) = positions.get_cloned(snap.expected[i].key) else {
-            if snap.expected[i].fields.any({ f => f.fingerprint.legend.is_some() || f.fingerprint.aria_group.is_some() }) { fail .Snapshot }
+            if snap.expected[i].fields.any({ f => has_saved_group(f.fingerprint) }) { fail .Snapshot }
             continue
         }
         for j in 0..contract.fields.len() {
             let observed = rows[at].fields[j]
             let prior = snap.expected[i].fields[j].fingerprint
             if changed_group(prior, observed.fingerprint) { fail .Snapshot }
-            if (prior.legend.is_some() || prior.aria_group.is_some()) &&
+            if has_saved_group(prior) &&
                 (observed.status != "ok" || snap.expected[i].fields[j].status != "ok") { fail .Snapshot }
             if observed.status != "ok" || snap.expected[i].fields[j].status != "ok" { continue }
             let fp = snap.expected[i].fields[j].fingerprint.clone()
@@ -76,6 +76,8 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
             fp.context = observed.fingerprint.context.clone()
             fp.legend = observed.fingerprint.legend.clone()
             fp.aria_group = observed.fingerprint.aria_group.clone()
+            fp.form_name = observed.fingerprint.form_name.clone()
+            fp.region_name = observed.fingerprint.region_name.clone()
             if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
                 // A neighboring row header was previously stored as a field label.
                 fp.column = observed.fingerprint.column.clone()

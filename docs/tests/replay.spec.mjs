@@ -26,6 +26,23 @@ for (const route of ["report", "benchmarks"]) {
     await expect(news).toContainText(
       `from ${lower.toFixed(4)} to ${upper.toFixed(4)}`
     );
+    const changedNews = page.locator("#news-replay");
+    const newsData = JSON.parse(
+      await readFile("../benchmarks/daniel/development.json", "utf8")
+    );
+    await expect(changedNews.locator("tbody td")).toHaveText(
+      [newsData.baseline, newsData.current].flatMap((group) => [
+        group.word.by_site.toFixed(4),
+        group.four.by_site.toFixed(4),
+        String(group.statuses.empty),
+      ])
+    );
+    const listings = JSON.parse(
+      await readFile("../benchmarks/webmain/listings32.json", "utf8")
+    );
+    await expect(changedNews).toContainText(
+      listings.scores.later_filtered.word.toFixed(4)
+    );
     const known = page.locator("#known-pages");
     const latest = JSON.parse(
       await readFile("../benchmarks/webmain/columns.json", "utf8")

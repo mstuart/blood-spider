@@ -38,6 +38,25 @@ priv fn collection_form(page: bsoup.Soup, form: bsoup.Node) -> bool {
     false
 }
 
+// A theme can mark the content column and its nested table as outside
+// the footer. Only remove an explicit negation on a layout container.
+// Preserve prefixes and neighboring tokens for both collection filters.
+priv fn collection_marker(page: bsoup.Soup, node: bsoup.Node, tag: str, role: str) -> str {
+    let mark = article_marker(page, node)
+    if (tag != "div" && tag != "section" && tag != "table") || !mark.contains("not-footer") ||
+        !(article_shell(mark) is .Some(.NonFooter)) { return move mark }
+    if !role.is_empty() && role != "region" && role != "main" && role != "list" && role != "table" &&
+        role != "grid" && role != "presentation" && role != "none" { return move mark }
+    let kept = ""
+    for token in mark.split_whitespace() {
+        if token == "not-footer" { continue }
+        if token.ends_with("-not-footer") { kept.push(token[0..token.len()-11]) }
+        else { kept.push(token) }
+        kept.push(" ")
+    }
+    move kept
+}
+
 priv fn collection_skip(page: bsoup.Soup, node: bsoup.Node, tag: str, role: str, document: bool) -> bool {
     if tag == "dialog" && !page.has_attr(node, "open") { return true }
     if tag == "head" || tag == "title" || tag == "nav" || tag == "svg" || tag == "iframe" ||
@@ -53,7 +72,7 @@ priv fn collection_skip(page: bsoup.Soup, node: bsoup.Node, tag: str, role: str,
     if tag == "address" || tag == "menu" || role == "banner" { return true }
     // Link lists and teaser cards are often the collection itself. Preserve
     // other markers so a related or sponsored list can still be filtered.
-    let mark = article_marker(page, node).replace("link-list", "links").replace("teaser", "card")
+    let mark = collection_marker(page, node, tag, role).replace("link-list", "links").replace("teaser", "card")
     for token in mark.split_whitespace() {
         if token == "nav" || token == "dropdown" || token.starts_with("dropdown-") { return true }
     }
@@ -155,7 +174,7 @@ priv fn collection_control(page: bsoup.Soup, node: bsoup.Node, tag: str, role: s
         role == "menuitem" || role == "menuitemradio" || role == "menuitemcheckbox" || role == "toolbar" ||
         role == "dialog" || role == "alertdialog" || role == "banner" || role == "complementary" ||
         role == "contentinfo" { return true }
-    let mark = article_marker(page, node)
+    let mark = collection_marker(page, node, tag, role)
     let display_none = false
     let responsive = false
     for token in mark.split_whitespace() {

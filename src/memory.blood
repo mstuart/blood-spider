@@ -44,7 +44,7 @@ priv fn compatible_layout(first: Revision, next: Revision) -> bool {
     true
 }
 
-// Earlier recordings may omit one or both group checks. Supplied names
+// Earlier recordings may omit some group checks. Supplied names
 // and every other part of the finding must match the fresh extraction.
 priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
     if expected.len() != observed.len() { return false }
@@ -60,6 +60,12 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
             }
             if upgraded.fingerprint.aria_group is .None {
                 upgraded.fingerprint.aria_group = now.fields[j].fingerprint.aria_group.clone()
+            }
+            if upgraded.fingerprint.form_name is .None {
+                upgraded.fingerprint.form_name = now.fields[j].fingerprint.form_name.clone()
+            }
+            if upgraded.fingerprint.region_name is .None {
+                upgraded.fingerprint.region_name = now.fields[j].fingerprint.region_name.clone()
             }
             if upgraded != now.fields[j] { return false }
         }

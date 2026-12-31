@@ -1,0 +1,129 @@
+namespace spider
+
+priv const ADDRESS_CONTROL: str = "<div id=slot role=group aria-label=Location><input id=postal name=zip value=02110><label for=postal>Postal code</label></div><output id=proof value=02110></output>"
+priv const ADDRESS_SCHEMA: str = r#"{"fields":[{"name":"zip","css":"input#postal","attr":"value","witness":"output#proof"}]}"#
+
+test "form scope drift independently checks the region, form and inner group" {
+    let c = parse_contract(ADDRESS_SCHEMA)?
+    let page = "<section aria-label=Personal><form aria-label='Shipping address'>$ADDRESS_CONTROL</form></section>"
+    let saved = extract(page,c,[])?
+    let fp = saved[0].fields[0].fingerprint
+    assert fp.form_name == .Some("shipping address") && fp.region_name == .Some("personal")
+    assert fp.aria_group == .Some("group: location") && fp.reference == "postal code"
+    let fresh = page.replace("02110","90210")
+    for source in [
+        fresh.clone(),
+        fresh.replace("Shipping address", "  SHIPPING&nbsp;address "),
+        fresh.replace("<section ", "<section role=region "),
+        fresh.replace("<form ", "<div role=form ").replace("</form>", "</div>"),
+        fresh.replace("<form ", "<section><form ").replace("</form>", "</form></section>"),
+        "<section aria-label=Outer>$fresh</section>",
+        "$fresh<form aria-label='Billing address'></form>",
+    ] {
+        let result = extract(source,c,saved.view_of())?[0].fields[0]
+        assert result.status == "ok" && result.value == "90210"
+    }
+    let open = "<div>".repeat(7)
+    let close = "</div>".repeat(7)
+    for source in [
+        page.replace("Shipping","Billing"),
+        fresh.replace("Personal","Business"),
+        fresh.replace("Location","Other"),
+        fresh.replace("aria-label=Personal","role=group aria-label=Personal"),
+        fresh.replace("Shipping address","a b c d e f g"),
+        fresh.replace("Shipping address","X".repeat(90)),
+        fresh.replace("<form ", "<form hidden "),
+        fresh.replace("<div id=slot", "<div role=form><div id=slot").replace("</form>", "</div></form>"),
+        fresh.replace("<div id=slot", "$open<div id=slot").replace("</form>", "$close</form>"),
+    ] {
+        assert extract(source,c,saved.view_of())?[0].fields[0].status == "drift"
+        assert recover(source,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "form scope drift resolves visible region names in order without stale fallbacks" {
+    let c = parse_contract(ADDRESS_SCHEMA)?
+    let page = "<div role=region aria-labelledby='a b' aria-label='Shipping address'>$ADDRESS_CONTROL</div><h2 id=a>Shipping</h2><b id=b>address</b>"
+    let saved = extract(page,c,[])?
+    assert saved[0].fields[0].fingerprint.region_name == .Some("shipping address")
+    let fresh = page.replace("02110","90210").replace("'a b'","'new b'").replace("id=a","id=new")
+    assert extract(fresh,c,saved.view_of())?[0].fields[0].status == "ok"
+    for source in [
+        page.replace(">Shipping",">Billing"),
+        page.replace("id=a","id=missing"),
+        page.replace("id=b","id=b hidden"),
+        page.replace("'a b'","'b a'"),
+        page.replace("'a b'","'a a'"),
+        "$page<b id=b>address</b>",
+    ] {
+        let result = recover(source,c,saved.view_of(),75)?[0].fields[0]
+        assert result.status == "drift" && result.detail.contains("region name")
+    }
+}
+
+test "form scope drift follows explicit owners and rejects ambiguous IDs" {
+    let c = parse_contract(ADDRESS_SCHEMA)?
+    let field = ADDRESS_CONTROL.replace("<input ","<input form=ship ")
+    let page = "<form aria-label=Shipping>$field</form><form id=ship aria-label=Shipping></form><form id=bill aria-label=Billing></form>"
+    let saved = extract(page,c,[])?
+    assert saved[0].fields[0].fingerprint.form_name == .Some("shipping")
+    for source in [
+        page.replace("ship","new"),
+        page.replace("<form aria-label=Shipping>","<form aria-label=Other>"),
+        page.replace("Billing","Other"),
+    ] {
+        assert extract(source,c,saved.view_of())?[0].fields[0].status == "ok"
+    }
+    for source in [
+        page.replace("form=ship", "form=bill"),
+        page.replace("form=ship", "form=missing"),
+        page.replace("form=ship", "form=''"),
+        page.replace("id=ship", "id=ship hidden"),
+        page.replace("<form id=ship aria-label=Shipping></form>", "<div role=form id=ship aria-label=Shipping></div>"),
+        "<span id=ship></span>$page",
+        "$page<span id=ship></span>",
+    ] {
+        let result = recover(source,c,saved.view_of(),75)?[0].fields[0]
+        assert result.status == "drift" && result.detail.contains("form name")
+    }
+    let projection = Contract { fields: [Field { name: "owner", css: "input", attr: "form" }] }
+    assert extract(page,projection,[])?[0].fields[0].fingerprint.form_name is .None
+}
+
+test "form scope drift vetoes relocation and leaves unnamed forms alone" {
+    let c = Contract { fields: [Field { name: "zip", css: "input.value", attr: "value" }] }
+    let page = "<form aria-label=Shipping><div id=slot><input id=postal class=value value=10></div></form>"
+    let saved = extract(page,c,[])?
+    let moved = page.replace("class=value","class=other")
+    assert recover(moved,c,saved.view_of(),75)?[0].fields[0].status == "recovered"
+    assert recover(moved.replace("Shipping","Billing"),c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    let anonymous = extract(page.replace("aria-label=Shipping","name=Shipping"),c,[])?
+    assert anonymous[0].fields[0].fingerprint.form_name is .None
+    assert extract(page,c,anonymous.view_of())?[0].fields[0].status == "ok"
+}
+
+test "form scope drift upgrades older recordings without trusting supplied names" {
+    let page = "<section aria-label=Personal><form aria-label=Shipping>$ADDRESS_CONTROL</form></section>"
+    let saved = record(page,ADDRESS_SCHEMA)?
+    let second = record(page.replace("02110","90210"),ADDRESS_SCHEMA)?
+    let text = std.json.encode(saved)
+    let memory = learn_memory([saved.clone(),second.clone()])?
+    let form = ",\"form_name\":\"shipping\""
+    let region_field = ",\"region_name\":\"personal\""
+    assert text.contains(form) && text.contains(region_field)
+    let legacy = text.replace(form,"").replace(region_field,"")
+    assert read_snapshot(legacy)?.expected == saved.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == saved.expected
+    let old = read_memory(memory.replace(form,"").replace(region_field,""))?
+    assert extract_memory(page,old,75)?[0].fields[0].status == "ok"
+    assert extract_memory(page.replace("Personal","Business"),old,75)?[0].fields[0].status == "drift"
+    assert extract_memory(page.replace("Shipping","Billing"),old,75)?[0].fields[0].status == "drift"
+    for extra in [form.clone(),region_field.clone()] {
+        let name = if extra == form { "form_name" } else { "region_name" }
+        for value in ["other", "", "x".repeat(90)] {
+            let forged = ",\"$name\":\"$value\""
+            assert (try read_snapshot(text.replace(extra,forged))) is .Err(InputError.Snapshot)
+            assert (try read_memory(memory.replace(extra,forged))) is .Err(MemoryError.Unverified)
+        }
+    }
+}

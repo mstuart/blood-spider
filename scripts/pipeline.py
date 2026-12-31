@@ -508,20 +508,23 @@ async def process(data, source, key):
         # pending priority but never reset completed work.
         db = Path(directory, "append.db")
         init(left.url + "/initial")
-        with subprocess.Popen([*base, *worker, db, "--idle-timeout", "2"], cwd=ROOT, env=env) as live:
+        # Leave time for both enqueue processes to import their modules on
+        # a busy runner. Check the intervening state without spawning a CLI.
+        with subprocess.Popen([*base, *worker, db, "--idle-timeout", "5"], cwd=ROOT, env=env) as live:
             deadline = time.monotonic() + 10
             while Queue(db).status()["done"] != 1:
                 assert time.monotonic() < deadline and live.poll() is None
                 time.sleep(0.05)
             path.write_text(json.dumps([dict(url=left.url + "/late"), dict(url="file:///etc/hosts")]))
             run("enqueue", db, path, code=2)
-            assert status()["queued"] == 0
+            assert Queue(db).status()["queued"] == 0
             path.write_text(json.dumps([dict(url=left.url + "/initial", priority=20),
                                         dict(url=left.url + "/late"),
                                         dict(url=left.url + "/late#anchor", priority=5)]))
             run("enqueue", db, path)
-            assert live.wait(timeout=10) == 0
-        assert status()["done"] == status()["attempts"] == 2 and left.counts["/initial"] == 1
+            assert live.wait(timeout=20) == 0
+        final = status()
+        assert final["done"] == final["attempts"] == 2 and left.counts["/initial"] == 1, (final, left.counts)
         assert left.counts["/late"] == 1
         with sqlite3.connect(db) as conn:
             assert conn.execute("SELECT priority FROM seeds ORDER BY id").fetchall() == [(0,), (5,)]

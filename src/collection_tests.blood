@@ -156,3 +156,35 @@ test "filtered collection measures nonspace characters and respects traversal li
     for _ in 0..1025 { deep.push("<div>") }
     assert (try collection_filtered(deep)) is .Err(ExtractError.Limit)
 }
+
+test "collection keeps nested layouts marked as outside the footer" {
+    let rows = "<tr><td>North Pier</td><td>08:30</td></tr><tr><td>South Pier</td><td>09:15</td></tr>"
+    let table = "<table class='theme-not-footer' role='table'>$rows</table>"
+    let layout = "<div class='layout not-footer'>$table<footer>Contact us</footer></div>"
+    let page = "<nav>Menu</nav>$layout<div class='footer'>Related links</div>"
+    let expected = "North Pier\n\n08:30\n\nSouth Pier\n\n09:15"
+    let result = collection(page)?
+    assert result.r#region == "document" && result.blocks == 4 && result.text == expected
+    assert collection_filtered(page)?.text == expected
+    let main = "<main><section id='Theme_Not_Footer'>$table</section><div class='toolbar'>Edit</div></main>"
+    assert collection_filtered(main)?.text == expected
+}
+
+test "collection keeps conflicting footer, widget, role and visibility exclusions" {
+    for mark in ["footer", "footer not-footer", "theme-not-footer menu", "sidebar not-footer",
+        "newsletter-not-footer", "ad-not-footer", "nav-not-footer", "not-footer-links", "cannot-footer"] {
+        let page = "<div class='$mark'><p>Outside</p></div>"
+        assert collection(page)?.text.is_empty()
+        assert collection_filtered(page)?.text.is_empty()
+    }
+    for attrs in ["role='contentinfo'", "role='navigation'", "role='menuitem'", "role='complementary'",
+        "id='footer'", "hidden", "inert", "aria-hidden='true'", "style='display:none'"] {
+        let page = "<section class='not-footer' $attrs>Outside</section>"
+        assert collection(page)?.text.is_empty()
+    }
+    let shell = "<div class='not-footer'>Outside</div>"
+    assert collection("<footer class='not-footer'>$shell</footer>")?.text.is_empty()
+    assert collection("<div role='contentinfo'>$shell</div>")?.text.is_empty()
+    let controls = "<div class='toolbar-not-footer'>Edit</div><section class='not-footer filter'>Sort</section>"
+    assert collection_filtered("<main><p>Departure times for the harbour</p>$controls</main>")?.text == "Departure times for the harbour"
+}

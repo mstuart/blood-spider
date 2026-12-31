@@ -1,6 +1,6 @@
 # Read the multilingual article comparison
 
-Start with the [first results](RESULTS.md) on 1,171 articles. We recorded the [eligibility rules](SELECTION.md) before filtering. We then [fixed the reader versions and scoring code](EXPERIMENT.md) before running the comparison. Use the steps below to check the selection separately.
+Start with the [first results](RESULTS.md) on 1,171 articles. We recorded the [eligibility rules](SELECTION.md) before filtering. We then [fixed the reader versions and scoring code](EXPERIMENT.md) before running the comparison. Use the steps below to check the selection separately. The [development replay](DEVELOPMENT.md) shows how later changes affected the same pages.
 
 ## Where the labels come from
 

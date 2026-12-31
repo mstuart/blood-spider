@@ -39,7 +39,7 @@ priv fn frontier_cooldown(reply: Reply, mut wait: u64) needs { std.sys.Clock } f
 }
 
 priv fn frontier_wave(lease: WorkLease, policy: Policy, opts: CrawlOptions, plan: PreparedField,
-    mut pool: Option<std.sys.PipeChild>, mut wait: u64) -> Vec<WorkPage>
+    mut pool: Option<std.sys.PipeChild>, mut wait: u64, mut pacing: Option<u64>) -> Vec<WorkPage>
     needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { CrawlError } {
     let output: Vec<WorkPage> = []
     let urls: Vec<str> = []
@@ -75,9 +75,18 @@ priv fn frontier_wave(lease: WorkLease, policy: Policy, opts: CrawlOptions, plan
             output[slot] = move record
             // A positive crawl delay serializes this origin. The suffix
             // has never been sent and must not consume a visit.
-            if end < urls.len() && cooldown > 0 && frontier_now()+cooldown >= lease.expires {
-                while output.len() > slot+1 { let _ = output.pop() ?? fail CrawlError.Transport }
-                return move output
+            if end < urls.len() {
+                let now = frontier_now()
+                if now+delay >= lease.expires {
+                    // A new Retry-After keeps its original reply shape. Otherwise
+                    // the worker has already observed at least one full interval.
+                    if now+cooldown < lease.expires {
+                        pacing = .Some(policy.delay_ms)
+                        wait = delay
+                    }
+                    while output.len() > slot+1 { let _ = output.pop() ?? fail CrawlError.Transport }
+                    return move output
+                }
             }
         }
         start = end
@@ -139,12 +148,13 @@ priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<Worke
     let start = std.sys.Clock.now()
     let wait = 0u64
     let pages: Vec<WorkPage> = []
+    let pacing: Option<u64> = .None
     let policy = work_policy(lease.origin,opts,mut pool,lease.expires,cfg.robots_ttl_ms,mut cache,mut wait)
         ?? fail problem("robots request interrupted or lease too short")
     match policy {
         .Ok(rules) => {
             wait = rules.delay_ms
-            pages = frontier_wave(lease,rules,opts,plan,mut pool,mut wait) ?? fail problem("batch interrupted or lease too short")
+            pages = frontier_wave(lease,rules,opts,plan,mut pool,mut wait,mut pacing) ?? fail problem("batch interrupted or lease too short")
         },
         .Err(e) => {
             for item in lease.items { pages.push(frontier_error(item,e)) }
@@ -153,7 +163,7 @@ priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<Worke
     if frontier_now() >= lease.expires { fail problem("lease expired during fetch") }
     let deferred: Option<u64> = if pages.len() < lease.items.len() { .Some(lease.items.len()-pages.len()) } else { .None }
     WorkResult { lease: lease.clone(), elapsed_ms: (std.sys.Clock.now()-start)/1000000,
-        delay_ms: wait, pages: move pages, deferred }
+        delay_ms: wait, pages: move pages, deferred, crawl_delay_ms: pacing }
 }
 
 priv fn frontier_input() -> str needs { std.sys.Stdio } fails { Problem } {

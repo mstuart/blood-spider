@@ -38,17 +38,22 @@ for (const route of ["report", "benchmarks"]) {
     );
     const stories = page.locator("#story-bodies");
     const crawl = page.locator("#mixed-crawls");
-    const { groups, config } = JSON.parse(
+    const { groups: mixedGroups, config } = JSON.parse(
       await readFile("../benchmarks/mixed_rolling/results.json", "utf8")
     );
     const rates = [];
     for (const scheme of ["http", "https"]) {
       for (const jobs of [4, 16]) {
-        const { summary } = groups[`mixed/${scheme}/${jobs}`];
+        const { summary } = mixedGroups[`mixed/${scheme}/${jobs}`];
         for (const name of config.cases[scheme]) {
           const run = summary[name];
           const wins = summary.ratios[`${name}_over_peer`]?.active_pps.faster;
-          rates.push(name === "peer" ? "Python" : name, run.pps.toFixed(0), run.active_pps.toFixed(0), wins === undefined ? "—" : `${wins}/8`);
+          rates.push(
+            name === "peer" ? "Python" : name,
+            run.pps.toFixed(0),
+            run.active_pps.toFixed(0),
+            wins === undefined ? "—" : `${wins}/8`
+          );
         }
       }
     }
@@ -61,7 +66,9 @@ for (const route of ["report", "benchmarks"]) {
       await readFile("../benchmarks/daniel/layouts40.json", "utf8")
     ).summary.readers;
     await expect(stories).toContainText(older.article.site_f1.toFixed(4));
-    await expect(stories).toContainText(`no body on ${older.text.statuses.empty} pages`);
+    await expect(stories).toContainText(
+      `no body on ${older.text.statuses.empty} pages`
+    );
     const publisher = page.locator("#publisher-articles");
     const publisherSummary = JSON.parse(
       await readFile("../benchmarks/publishers/results.json", "utf8")

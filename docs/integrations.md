@@ -17,11 +17,11 @@ For a one-shot batch, the timeout covers the child process and its input, output
 
 A batch can contain a bad input between two valid pages. Read the error on that page and continue processing the other results. For a single-page call, use the structured reason to distinguish an input problem from a failed worker.
 
-| Client | Check the rejection reason | No page reason |
-| --- | --- | --- |
-| Python | `error.page_error` on `SpiderError` | `None` |
-| Node.js | `error.pageError` on `SpiderError` | `undefined` |
-| Rust | `blood_spider::page_error(&error)` on an I/O error | `None` |
+| Client  | Check the rejection reason                         | No page reason |
+| ------- | -------------------------------------------------- | -------------- |
+| Python  | `error.page_error` on `SpiderError`                | `None`         |
+| Node.js | `error.pageError` on `SpiderError`                 | `undefined`    |
+| Rust    | `blood_spider::page_error(&error)` on an I/O error | `None`         |
 
 Link resolution requires an absolute base URL. This Python example unpacks an archived page, handles `invalid_url` and lets other failures reach the caller.
 

@@ -202,11 +202,11 @@ A price can stay at 29 while its currency changes from USD to GBP. If you select
 
 Use `article` as the row and `data-sku` as its key. Check the price field's `fingerprint` in the recording.
 
-| Saved field | Example | Comparison |
-| --- | --- | --- |
-| `price_currency` | `USD` | Spider trims the code and uppercases three ASCII letters. |
-| `price_unit` | `L` | Spider trims the unit and preserves case. Labels can contain up to six words and 64 bytes. A number such as `3` alone supplies no evidence. |
-| `price_variant` | `001` | The variant ID must match exactly, including leading zeros. |
+| Saved field      | Example | Comparison                                                                                                                                  |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `price_currency` | `USD`   | Spider trims the code and uppercases three ASCII letters.                                                                                   |
+| `price_unit`     | `L`     | Spider trims the unit and preserves case. Labels can contain up to six words and 64 bytes. A number such as `3` alone supplies no evidence. |
+| `price_variant`  | `001`   | The variant ID must match exactly, including leading zeros.                                                                                 |
 
 A change to 31.25 can pass. If a saved currency, unit, or variant changes or disappears, Spider reports `drift` for the price and exports `null`, even with `--recover-at 75`. The SKU stays available for review. When you use approved memory, the price must satisfy the saved checks from every layout. Spider rebuilds missing checks from the HTML inside older recordings.
 

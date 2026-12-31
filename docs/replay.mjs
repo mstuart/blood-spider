@@ -221,7 +221,9 @@ async function mixedCrawls(repo) {
         const sample = results[schedule];
         const pair = results.ratios[`${schedule}_over_peer`]?.active_pps;
         const wins = pair ? `${pair.faster}/${config.rounds}` : "—";
-        rows.push(`<tr><th scope="row">${scheme.toUpperCase()} × ${jobs}</th><td>${schedule === "peer" ? "Python" : schedule}</td><td>${sample.pps.toFixed(0)}</td><td>${sample.active_pps.toFixed(0)}</td><td>${wins}</td></tr>`);
+        rows.push(
+          `<tr><th scope="row">${scheme.toUpperCase()} × ${jobs}</th><td>${schedule === "peer" ? "Python" : schedule}</td><td>${sample.pps.toFixed(0)}</td><td>${sample.active_pps.toFixed(0)}</td><td>${wins}</td></tr>`
+        );
       }
     }
   }

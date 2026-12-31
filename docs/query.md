@@ -125,16 +125,22 @@ Wrap a single attribute or text test in `not(...)` to exclude matching elements.
 Use `(//li)[1]` for the first item in document order across all lists in the current scope. Use `//li[1]` for the first item under each parent. In a contract, Spider evaluates the group separately for each row.
 
 ```html
-<ul><li hidden>Ad</li><li>Metro</li></ul>
-<ul><li>Bus</li><li>Ferry</li></ul>
+<ul>
+  <li hidden>Ad</li>
+  <li>Metro</li>
+</ul>
+<ul>
+  <li>Bus</li>
+  <li>Ferry</li>
+</ul>
 ```
 
-| XPath | Values |
-| --- | --- |
-| `//li[1]` | `["Ad", "Bus"]` |
-| `(//li[1])[last()]` | `["Bus"]` |
-| `(//li)[1][not(@hidden)]` | `[]` |
-| `(//li)[not(@hidden)][1]` | `["Metro"]` |
+| XPath                     | Values          |
+| ------------------------- | --------------- |
+| `//li[1]`                 | `["Ad", "Bus"]` |
+| `(//li[1])[last()]`       | `["Bus"]`       |
+| `(//li)[1][not(@hidden)]` | `[]`            |
+| `(//li)[not(@hidden)][1]` | `["Metro"]`     |
 
 To get the first link destination, use `(//a/@href)[1]`. Spider skips links without an `href` before counting. With `(//a)[1]/@href`, Spider selects the first link and returns no value if that link lacks an `href`.
 

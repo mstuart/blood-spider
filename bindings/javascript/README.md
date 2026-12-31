@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.39 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.40 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -16,7 +16,9 @@ Use `await spider.markdown(html, { main: true })` to omit likely navigation and 
 
 To omit likely menus, filters and action links, call `await spider.collection(html, { filterControls: true })` or `await spider.collectionMany(pages, { filterControls: true })`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
-Use `css`, `xpath`, `links`, `article`, `collection`, `prose`, or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process rejects the promise with `SpiderError`. Extraction is offline. TypeScript declarations are included.
+Use `css`, `xpath`, `links`, `article`, `collection`, `prose`, or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. Extraction is offline. TypeScript declarations are included.
+
+When a single-page call rejects with `SpiderError`, check `error.pageError` for the same reason you would see in a batch, such as `"limit"`. Process failures and invalid replies leave it `undefined`.
 
 For saved pages with different base URLs, call `await spider.archiveLinks(pages)` with objects with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 

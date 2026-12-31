@@ -247,3 +247,72 @@ test "XPath parent abbreviations require an element step and a complete path seg
         assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath grouped positions count across parents after the inner path" {
+    let html = r#"<main><ul id="a"><li id="1" hidden>Ad</li><li id="2">Metro</li></ul>
+        <ul id="b"><li id="3">Bus</li><li id="4">Ferry</li></ul></main>"#
+    let doc = Document.parse(html)?
+    let siblings = doc.xpath("//li[1]/@id")?
+    assert siblings.len() == 2 && siblings[0] == "1" && siblings[1] == "3"
+    let first = doc.xpath("(//li)[1]/@id")?
+    assert first.len() == 1 && first[0] == "1"
+    assert doc.xpath("(//li)[1][not(@hidden)]/@id")?.is_empty()
+    assert doc.xpath("( //li ) [not(@hidden)] [ 1 ] / @id")?[0] == "2"
+    assert doc.xpath("(//li[not(@hidden)])[2]/@id")?[0] == "3"
+    assert doc.xpath("(//li[1])[last()]/../@id")?[0] == "b"
+    assert doc.xpath("(//li/..)[2]/li[last()]/text()")?[0] == "Ferry"
+    assert doc.xpath("(//li)[5]")?.is_empty()
+    assert doc.xpath("(//aside)[last()]")?.is_empty()
+    let both = doc.xpath("(//li)[last()]/@id | (//ul)[1]//li[1]/@id | //li[@id='4']/@id")?
+    assert both.len() == 2 && both[0] == "1" && both[1] == "4"
+}
+
+test "XPath grouped attributes count existing values before projection" {
+    let html = r#"<nav><a>Skip</a><a href="/first" title="x)|y">Same</a></nav>
+        <main><a href="/first">Same</a><a href="/last">Other</a></main>"#
+    let doc = Document.parse(html)?
+    assert doc.xpath("(//a)[1]/@href")?.is_empty()
+    assert doc.xpath("(//a/@href)[1]")?[0] == "/first"
+    assert doc.xpath("(//a/@href)[2]")?[0] == "/first"
+    let last = select_values(html, Field { name: "link", xpath: "(//a/@href)[last()]" })?
+    assert last.len() == 1 && last[0] == "/last"
+    assert doc.xpath("(//a[contains(@title,')|')])[1]/@href")?[0] == "/first"
+}
+
+test "XPath grouped predicates respect removal and each query or contract scope" {
+    let html = "<main><article><i class='ad'>0</i><i>1</i></article><article><i>2</i><i>3</i></article></main>"
+    let doc = Document.without(html, ".ad")?
+    let values = doc.query([.Css("article"), .XPath("(.//i)[1]")], Projection {})?
+    assert values.len() == 2 && values[0] == "1" && values[1] == "2"
+    let spec = Contract { rows: "article", fields: [
+        Field { name: "end", xpath: "(.//i)[last()]" },
+        Field { name: "outside", xpath: "(.//i)[1]/../..", required: false },
+    ] }
+    let rows = extract(html, spec, [])?
+    assert rows.len() == 2 && rows[0].fields[0].value == "1" && rows[1].fields[0].value == "3"
+    assert rows[0].fields[1].status == "absent" && rows[1].fields[1].status == "absent"
+}
+
+test "XPath group filters share traversal budgets and the step limit" {
+    let page = parse_page("<ul><li>no</li></ul><ul><li>ok</li></ul>")?
+    let work = XPathWork { visits: 999999, bytes: 16777214 }
+    let last = parse_xpath("(//li)[last()][normalize-space(.)='ok']")?
+    assert evaluate_xpath(last, page, page.root(), mut work)?.len() == 1
+    assert work.visits == 1000000 && work.bytes == 16777216
+    let before = parse_xpath("(//li)[normalize-space(.)='ok'][last()]")?
+    let limited = XPathWork { bytes: 16777214 }
+    assert (try evaluate_xpath(before, page, page.root(), mut limited)) is .Err(ExtractError.Limit)
+    let path = "//ul"
+    for _ in 0..15u64 { path.push("/li/..") }
+    let _ = parse_xpath("($path)[1]")?
+    assert (try parse_xpath("($path)[1]/li")) is .Err(ExtractError.Limit)
+    assert (try parse_xpath("($path)[1] | //ul")) is .Err(ExtractError.Limit)
+}
+
+test "XPath grouped paths reject unsupported nesting and malformed continuations" {
+    for path in ["(", "(//li", "()[1]", "(//li)[", "((//li)[1])[2]", "(//a | //b)[1]",
+        "(//li)[0]", "(//li)[1][last()]", "(//li)[1]span", "(//li)[1]/", "//li/(span)[1]",
+        "(//a/@id)[@hidden]", "(//a/@id)[1]/@title", "(//a/@id)[last()]/text()", "(//a/text())[1]"] {
+        assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
+    }
+}

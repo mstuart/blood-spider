@@ -331,6 +331,9 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
     if col.is_key {
         fp.product_sku = .None
         fp.product_id = .None
+        fp.price_currency = .None
+        fp.price_unit = .None
+        fp.price_variant = .None
     }
     let confidence = 100u64
     if check_text && (inactive_text(page, node) || (prior is .None && fp.context == "inactive")) {

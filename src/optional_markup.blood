@@ -70,7 +70,10 @@ priv fn optional_siblings(mut page: bsoup.Soup) fails { ExtractError } {
 }
 
 priv fn selection_document(html: str, repair_html: bool) -> Document fails { ExtractError } {
-    if repair_html { Document.parse_compatible(html)? } else { Document.parse(html)? }
+    if repair_html { return Document.parse_compatible(html)? }
+    // Selectors and query plans only use the parsed tree. Skip the source
+    // scan and possible second copy used by the article reader.
+    Document { page: parse_page(html)? }
 }
 
 priv fn select_html(plan: PreparedField, html: str, repair_html: bool) -> Vec<str> fails { ExtractError } {

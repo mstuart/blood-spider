@@ -76,7 +76,7 @@ class Remote:
             # Older coordinators ignore request_id. Use a distinct retry path
             # so they reject the retry instead of granting another lease.
             retry = "retry-claim"
-        elif action == "finish":
+        elif action in ("finish", "fail"):
             body = encode(dict(message, idempotent=True))
             retry = action
         else:

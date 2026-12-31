@@ -246,10 +246,12 @@ class ClientTest(unittest.TestCase):
             self.spider.css("html", "p\0")
         with self.assertRaises(ValueError):
             self.spider.markdown("\n" * 2097152)
-        with self.assertRaises(SpiderError):
+        with self.assertRaises(SpiderError) as failed:
             self.spider.css("x" * 1000000, "[")
-        with self.assertRaisesRegex(SpiderError, "limit"):
+        self.assertIsNone(failed.exception.page_error)
+        with self.assertRaisesRegex(SpiderError, "limit") as rejected:
             self.spider.css(LARGE, "a")
+        self.assertEqual(rejected.exception.page_error, "limit")
         with self.assertRaises(SpiderError):
             Spider("/missing/spider").markdown("x")
 
@@ -270,9 +272,10 @@ class ClientTest(unittest.TestCase):
                     "blood_spider._execute",
                     return_value=subprocess.CompletedProcess([], 0, body),
                 ),
-                self.assertRaises(SpiderError),
+                self.assertRaises(SpiderError) as failed,
             ):
                 self.spider.css("x", "a")
+            self.assertIsNone(failed.exception.page_error)
 
     @unittest.skipUnless(os.getenv("SPIDER_SLOW_BIN"), "requires slow test executable")
     def test_timeout(self):

@@ -81,6 +81,15 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
             if upgraded.fingerprint.product_id is .None {
                 upgraded.fingerprint.product_id = now.fields[j].fingerprint.product_id.clone()
             }
+            if upgraded.fingerprint.price_currency is .None {
+                upgraded.fingerprint.price_currency = now.fields[j].fingerprint.price_currency.clone()
+            }
+            if upgraded.fingerprint.price_unit is .None {
+                upgraded.fingerprint.price_unit = now.fields[j].fingerprint.price_unit.clone()
+            }
+            if upgraded.fingerprint.price_variant is .None {
+                upgraded.fingerprint.price_variant = now.fields[j].fingerprint.price_variant.clone()
+            }
             if upgraded != now.fields[j] { return false }
         }
     }

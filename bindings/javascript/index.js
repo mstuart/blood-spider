@@ -307,8 +307,11 @@ function replies(mode, key, output, count, recovery, preserveLines = false) {
 }
 
 function unwrap([page]) {
-  if (page.error)
-    throw new SpiderError(`Spider rejected the page (${page.error})`);
+  if (page.error) {
+    const error = new SpiderError(`Spider rejected the page (${page.error})`);
+    error.pageError = page.error;
+    throw error;
+  }
   return page.value;
 }
 

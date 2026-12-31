@@ -78,11 +78,36 @@ pub enum Page<T> {
     Error(String),
 }
 
+#[derive(Debug)]
+struct PageRejection(String);
+
+impl std::fmt::Display for PageRejection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Spider rejected the page ({})", self.0)
+    }
+}
+
+impl std::error::Error for PageRejection {}
+
+fn rejected(reason: String) -> Error {
+    Error::new(ErrorKind::InvalidData, PageRejection(reason))
+}
+
+/// Return the CLI's reason for a rejected page, such as `"limit"`.
+///
+/// Single-page readers and [`Page::into_value`] preserve this reason.
+/// Process and protocol failures return `None`. Typed row extraction
+/// reports rejected pages directly as [`Extraction::Error`].
+pub fn page_error(error: &io::Error) -> Option<&str> {
+    let rejection = error.get_ref()?.downcast_ref::<PageRejection>()?;
+    Some(&rejection.0)
+}
+
 impl<T> Page<T> {
     pub fn into_value(self) -> io::Result<T> {
         match self {
             Self::Ok(value) | Self::Empty(value) => Ok(value),
-            Self::Error(reason) => Err(invalid(format!("Spider rejected the page ({reason})"))),
+            Self::Error(reason) => Err(rejected(reason)),
         }
     }
 }

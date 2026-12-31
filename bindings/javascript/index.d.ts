@@ -94,7 +94,10 @@ export type ExtractOptions =
   | { baseline: string; schema?: never; memory?: never; recoverAt?: number }
   | { memory: string; schema?: never; baseline?: never; recoverAt?: number };
 
-export class SpiderError extends Error {}
+export class SpiderError extends Error {
+  /** The CLI reason for a rejected page. Absent for process and protocol failures. */
+  readonly pageError?: string;
+}
 
 export interface ArchiveSession {
   links(html: string, baseUrl: string): Promise<string[]>;

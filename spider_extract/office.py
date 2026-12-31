@@ -305,11 +305,11 @@ def table_positions(root, prefix):
 
 
 def removed_word_content(root):
-    # A deleted row is marked in its current properties, not wrapped in
-    # w:del. Keep the physical grid intact for source locations and merges.
-    removed = set(root.iter(tag("w:del"), tag("w:moveFrom")))
+    # Row and cell deletions live in current properties. Ignore earlier
+    # properties in change history and preserve the grid for source locations.
+    removed = set(root.iter(tag("w:del"), tag("w:moveFrom"), tag("w:cellDel")))
     if removed:
-        removed.update(root.xpath(".//w:tr[w:trPr/w:del]", namespaces=NS))
+        removed.update(root.xpath(".//w:tr[w:trPr/w:del] | .//w:tc[w:tcPr/w:cellDel]", namespaces=NS))
     return removed
 
 
@@ -652,8 +652,8 @@ def slide_text(doc, package, part, slide, note_parts):
 
 def ordered_parts(doc, package, main, slides, *, speaker_notes=False):
     root = package.xml(main, "p:presentation" if slides else "x:workbook")
-    kind = "slide" if slides else "worksheet"
-    rels = package.relationships(main, {kind, "sharedStrings"})
+    kinds = {"slide"} if slides else {"worksheet", "chartsheet"}
+    rels = package.relationships(main, kinds | {"sharedStrings"})
     strings = []
     if not slides:
         shared = [path for rel, path in rels.values() if rel == "sharedStrings"]
@@ -666,13 +666,17 @@ def ordered_parts(doc, package, main, slides, *, speaker_notes=False):
     note_parts = set() if speaker_notes else None
     for i, item in enumerate(items, 1):
         source, part = rels.get(item.get(tag("r:id")), (None, None))
-        require(source == kind and part not in seen, "missing or duplicate slide or sheet")
+        require(source in kinds and part not in seen, "missing or duplicate slide or sheet")
         seen.add(part)
         if slides:
             slide_text(doc, package, part, i, note_parts)
         else:
             require(item.get("name"), "missing sheet name")
-            worksheet(doc, package.xml(part, "x:worksheet"), part, strings, item.get("name"))
+            if source == "chartsheet":
+                # Validate the part. Standalone chart sheets have no cell grid.
+                package.xml(part, "x:chartsheet")
+            else:
+                worksheet(doc, package.xml(part, "x:worksheet"), part, strings, item.get("name"))
 
 
 def read(kind, data, *, speaker_notes=False, ocr=False):

@@ -91,7 +91,12 @@ def _rows(value: object, *, recovery: bool) -> list[Row]:
 
 
 class SpiderError(RuntimeError):
-    """Spider could not run, returned a bad reply or rejected a single page."""
+    """Spider could not run, returned a bad reply or rejected a single page.
+
+    page_error holds the CLI reason for a rejected page and is None otherwise.
+    """
+
+    page_error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -123,7 +128,9 @@ class Page(Generic[T]):
 
     def unwrap(self) -> T:
         if self.value is None:
-            raise SpiderError(f"Spider rejected the page ({self.error})")
+            error = SpiderError(f"Spider rejected the page ({self.error})")
+            error.page_error = self.error
+            raise error
         return self.value
 
 

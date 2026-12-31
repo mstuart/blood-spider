@@ -116,6 +116,11 @@ class Queue:
             db.execute("""CREATE TABLE IF NOT EXISTS claim_receipts(
                           request BLOB PRIMARY KEY, seed INTEGER NOT NULL,
                           attempt INTEGER NOT NULL) WITHOUT ROWID""")
+            # A retryable failure may be acknowledged after another worker
+            # claims the same seed. Retain at most max_attempts digests per seed.
+            db.execute("""CREATE TABLE IF NOT EXISTS failure_receipts(
+                          seed INTEGER NOT NULL, attempt INTEGER NOT NULL, digest BLOB NOT NULL,
+                          PRIMARY KEY(seed, attempt)) WITHOUT ROWID""")
 
     @contextmanager
     def connection(self):
@@ -173,10 +178,10 @@ class Queue:
     def call(self, action, message):
         if not isinstance(message, dict):
             raise ValueError("invalid coordinator request")
-        # Bind the lease token, seed, records and filtered count together
-        # without retaining the token or copying the batch into the database.
+        # Bind the exact result or failure to the seed and lease without
+        # retaining the token or copying the payload into the database.
         receipt = None
-        if action == "finish" and message.get("idempotent") is True:
+        if action in ("finish", "fail") and message.get("idempotent") is True:
             receipt = sha256(encode(message)).digest()
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -191,6 +196,12 @@ class Queue:
             seed = db.execute("""SELECT * FROM seeds WHERE state='leased' AND id=? AND token=?
                                  AND deadline>?""", (message["id"], message["token"], now)).fetchone()
             if not seed:
+                if receipt is not None and action == "fail":
+                    # Confirm only the prior report. Never change a backoff,
+                    # a replacement lease or its eventual result.
+                    found = db.execute("SELECT 1 FROM failure_receipts WHERE seed=? AND digest=?",
+                                       (message["id"], receipt)).fetchone()
+                    return {"accepted": found is not None}
                 if receipt is not None:
                     # A committed reply may arrive again after expiry. Only
                     # acknowledge it while the same seed is still complete.
@@ -208,6 +219,9 @@ class Queue:
                 db.execute("""UPDATE seeds SET state=?, token=NULL, error=?, deadline=? WHERE id=?""",
                            ("queued" if retry else "failed", message["error"][:256],
                             now + delay, seed["id"]))
+                if receipt is not None:
+                    db.execute("INSERT INTO failure_receipts VALUES (?,?,?)",
+                               (seed["id"], seed["attempts"], receipt))
             elif action == "finish":
                 self.finish(db, seed, message)
                 if receipt is not None:

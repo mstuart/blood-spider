@@ -1,5 +1,5 @@
 //! Offline JSON-LD reports from the native batch reader.
-use super::{invalid, unique_fields, Spider};
+use super::{rejected, unique_fields, Spider};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
@@ -216,9 +216,7 @@ impl JsonLdPage {
     pub(super) fn into_report(self) -> io::Result<JsonLdReport> {
         match self {
             JsonLdPage::Ok(report) | JsonLdPage::Review(report) => Ok(report),
-            JsonLdPage::Error(reason) => {
-                Err(invalid(format!("Spider rejected the page ({reason})")))
-            }
+            JsonLdPage::Error(reason) => Err(rejected(reason)),
         }
     }
 }

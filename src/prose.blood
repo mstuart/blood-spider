@@ -7,6 +7,8 @@ priv struct ProseFrame {
     node: bsoup.Node
     start: u64 = 0
     words: u64 = 0
+    direct: u64 = 0
+    breaks: u64 = 0
     linked: u64 = 0
     anchor: bool = false
     owner: bool = false
@@ -18,6 +20,9 @@ priv struct ProseFrame {
 priv struct ProseBlock {
     node: bsoup.Node
     mass: u64
+    paragraph: bool
+    keep: bool
+    linked_edge: bool
     omit_until: u64 = 0
 }
 
@@ -27,9 +32,19 @@ priv struct ProseRange {
     end: u64
     weight: u64
     secondary: bool
+    linked: u64
+}
+
+@derive(Copy)
+priv struct ProseMixed {
+    node: bsoup.Node
+    start: u64
+    end: u64
 }
 
 priv struct ProseScan {
+    mixed: Option<ProseMixed> = .None
+    ambiguous: bool = false
     blocks: Vec<ProseBlock> = []
     ranges: Vec<ProseRange> = []
     sums: Vec<u64> = [0u64]
@@ -85,19 +100,16 @@ priv fn prose_module(raw: str) -> bool {
     false
 }
 
-// Defer layout decisions until we know how much of the page a module
-// contains. Record offsets, not descendants, even for nested landmarks.
-priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: ProseScan) {
-    if frame.start == scan.blocks.len() { return }
-    let role = std.text.ascii_lower_str(signal(page, frame.node, "role", ""))
+priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool, check_inline: bool = false) -> (u64, bool) {
+    let role = std.text.ascii_lower_str(signal(page, node, "role", ""))
     let secondary = md_omit("", role) || role == "banner"
     let weight = 0u64
     if tag == "main" || role == "main" { weight = 1 }
     if tag == "article" || role == "article" { weight = 3 }
-    if prose_container(tag) || tag == "ul" || tag == "ol" || tag == "span" || frame.owner {
+    if prose_container(tag) || tag == "ul" || tag == "ol" || tag == "span" || owner || check_inline {
         let mark = ""
         for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
-            let raw = signal(page, frame.node, key, "")
+            let raw = signal(page, node, key, "")
             if raw.is_empty() { continue }
             if prose_module(raw) { secondary = true }
             if key != "itemtype" {
@@ -105,7 +117,7 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
                 mark.push(raw)
             }
         }
-        if !frame.owner && !mark.is_empty() {
+        if !owner && !mark.is_empty() {
             let name = std.text.ascii_lower_str(mark).replace("_", "-")
             let compact = name.replace("-", "")
             if article_bonus(tag, name, "") >= 65 ||
@@ -114,8 +126,21 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
             }
         }
     }
-    if secondary || weight > 0 {
-        scan.ranges.push(ProseRange { start: frame.start, end: scan.blocks.len(), weight, secondary })
+    (weight, secondary)
+}
+
+// Defer layout decisions until we know how much of the page a module
+// contains. Record offsets, not descendants, even for nested landmarks.
+priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: ProseScan) {
+    if frame.start == scan.blocks.len() { return }
+    let (weight, secondary) = prose_signals(page, frame.node, tag, frame.owner)
+    // Keep unmarked paragraph containers as a fallback. The walk closes
+    // children first, so narrower ranges precede their enclosing layouts.
+    let end = scan.blocks.len()
+    let candidate = (tag == "div" || tag == "section") && end - frame.start >= 3 &&
+        scan.sums[end] - scan.sums[frame.start] >= 50
+    if secondary || weight > 0 || candidate {
+        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, linked: frame.linked })
     }
 }
 
@@ -136,6 +161,25 @@ priv fn prose_size(raw: str) -> u64 {
     count
 }
 
+// A single legacy DIV may contain several long lines separated by BR
+// and a small block such as a dateline. Adopting it also renders its
+// descendants, so reject marked modules even if they produced no blocks.
+priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node) -> bool {
+    let node = root
+    while node != page.root() {
+        let (weight, secondary) = prose_signals(page, node, tag_name(page, node), false, true)
+        if weight > 0 || secondary { return false }
+        node = page.parent(node) ?? return false
+    }
+    for child in page.descendants(root) {
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = tag_name(page, child)
+        let (weight, secondary) = prose_signals(page, child, tag, false, true)
+        if weight > 0 || secondary { return false }
+    }
+    true
+}
+
 priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fails { ExtractError } {
     let tag = tag_name(page, frame.node)
     if frame.owner || (prose_container(tag) && !frame.children) {
@@ -146,8 +190,17 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         if mass == 0 && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
         if scan.blocks.len() >= 20000 { fail .Limit }
         let total = scan.sums[scan.blocks.len()] + mass
-        scan.blocks.push(ProseBlock { node: frame.node, mass })
+        let paragraph = tag == "p" && mass >= 10 && frame.linked * 4 <= plain
+        let keep = tag == "p" || tag == "pre" || tag == "blockquote" || plain >= 16 ||
+            ((heading || tag == "li" || tag == "td") && frame.linked * 4 < plain)
+        let linked_edge = !keep && frame.linked * 4 >= plain
+        scan.blocks.push(ProseBlock { node: frame.node, mass, paragraph, keep, linked_edge })
         scan.sums.push(total)
+    }
+    if tag == "div" && frame.children && frame.breaks >= 2 && frame.direct >= 40 &&
+        frame.direct * 4 >= frame.words * 3 && frame.linked * 8 <= frame.words {
+        if scan.mixed is .Some(_) { scan.ambiguous = true }
+        scan.mixed = .Some(ProseMixed { node: frame.node, start: frame.start, end: scan.blocks.len() })
     }
     prose_region(page, frame, tag, mut scan)
 }
@@ -162,12 +215,14 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             if page.kind(node) is .Text | .CData {
                 let count = prose_size(page.data(node))
                 frame.words += count
+                frame.direct += count
                 if frame.anchor { frame.linked += count }
                 continue
             }
             if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
             if stack.len() >= 1024 { fail .Limit }
             let tag = page.name(node)
+            if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
             let entry = ProseFrame { node, nested, start: scan.blocks.len(),
                 owner: !nested && prose_owner(tag), anchor: frame.anchor || tag == "a" }
@@ -178,11 +233,45 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         if stack.is_empty() { break }
         let parent = stack.pop() ?? fail ExtractError.Limit
         if !frame.nested { prose_close(page, frame, mut scan)? }
-        parent.children = parent.children || frame.owner || frame.children || prose_container(page.name(frame.node))
+        let block = frame.owner || frame.children || prose_container(page.name(frame.node))
+        if !block { parent.direct += frame.words }
+        parent.children = parent.children || block
         parent.words += frame.words
         parent.linked += frame.linked
         cursor = page.next_sibling(frame.node)
         frame = parent
+    }
+    // Keep the original selection on modern pages or competing columns.
+    if scan.mixed is .Some(candidate) {
+        for span in scan.ranges {
+            if span.weight > 0 { scan.mixed = .None; return }
+        }
+        if scan.ambiguous || scan.blocks.len() >= 20000 || !prose_mixed_safe(page, candidate.node) {
+            scan.mixed = .None
+        }
+    }
+}
+
+// Track the extent of protected blocks and of short, link-heavy blocks
+// after masking. Every candidate can then be checked in constant time.
+@derive(Copy)
+priv struct ProseBounds {
+    first: u64
+    end: u64 = 0
+    first_link: u64
+    link_end: u64 = 0
+    paragraphs: u64 = 0
+}
+
+priv fn prose_note(mut bounds: ProseBounds, part: ProseBlock, i: u64) {
+    if part.paragraph { bounds.paragraphs += 1 }
+    if part.keep {
+        if i < bounds.first { bounds.first = i }
+        bounds.end = i + 1
+    }
+    if part.linked_edge {
+        if i < bounds.first_link { bounds.first_link = i }
+        bounds.link_end = i + 1
     }
 }
 
@@ -190,7 +279,9 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
 // A "with-sidebar" wrapper around the entire story must not erase it.
 priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
     let total = scan.sums[scan.blocks.len()]
+    let fallback = !scan.mixed.is_some() && !scan.ambiguous
     for span in scan.ranges {
+        if span.weight > 0 { fallback = false }
         if !span.secondary { continue }
         let mass = scan.sums[span.end] - scan.sums[span.start]
         let smaller = if total == 0 { span.end - span.start < scan.blocks.len() } else { mass * 10 < total * 7 }
@@ -198,12 +289,16 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
             scan.blocks[span.start].omit_until = span.end
         }
     }
+    let bounds = ProseBounds { first: scan.blocks.len(), first_link: scan.blocks.len() }
     let suppressed = 0u64
     let remaining = 0u64
     for i in 0..scan.blocks.len() {
         let part = scan.blocks[i]
         if part.omit_until > suppressed { suppressed = part.omit_until }
-        if i >= suppressed { remaining += part.mass }
+        if i >= suppressed {
+            remaining += part.mass
+            if fallback { prose_note(mut bounds, part, i) }
+        }
         scan.sums[i+1] = remaining
     }
     let rank = 0u64
@@ -211,6 +306,17 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
     let end = scan.blocks.len()
     for span in scan.ranges {
         let mass = scan.sums[span.end] - scan.sums[span.start]
+        // Without landmarks, narrow only around all protected text and
+        // only when doing so removes evidence of peripheral navigation.
+        if fallback && !span.secondary && bounds.paragraphs >= 3 &&
+            span.start <= bounds.first && span.end >= bounds.end &&
+            (span.start > bounds.first_link || span.end < bounds.link_end) &&
+            mass >= 50 && mass * 4 >= remaining * 3 && span.linked * 4 <= mass {
+            // A menu on one side says nothing about the opposite edge.
+            if span.start > bounds.first_link { start = span.start }
+            if span.end < bounds.link_end { end = span.end }
+            break
+        }
         if mass * 4 >= remaining && mass * span.weight > rank {
             rank = mass * span.weight
             start = span.start
@@ -219,7 +325,15 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
     }
     let nodes: Vec<bsoup.Node> = []
     suppressed = 0
-    for i in 0..end {
+    // Replace the candidate's child blocks once, in document order.
+    // Its children can also have produced no blocks, even at the end.
+    let slots = end + 1
+    for i in 0..slots {
+        if scan.mixed is .Some(candidate) {
+            if i == candidate.start { nodes.push(candidate.node) }
+            if i >= candidate.start && i < candidate.end { continue }
+        }
+        if i == end { break }
         let part = scan.blocks[i]
         if part.omit_until > suppressed { suppressed = part.omit_until }
         if i >= start && i >= suppressed { nodes.push(part.node) }

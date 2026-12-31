@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.39 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.40 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -20,6 +20,8 @@ Use `spider.markdown_main(html)?` to omit likely navigation and other surroundin
 To omit likely menus, filters and action links, call `spider.collection_filtered(html)?` or `spider.collection_filtered_many(&pages)?`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
 Use `css`, `xpath`, `links`, `article`, `collection`, `prose`, or `markdown` on an HTML string. Append `_many` and pass a slice of strings to share one subprocess across a batch. Match `Page::Ok`, `Page::Empty` and `Page::Error` to distinguish results. Methods return `std::io::Result`. Extraction is offline.
+
+If a single-page reader or `page.into_value()` returns `Err(error)`, call `blood_spider::page_error(&error)`. It returns a reason such as `Some("limit")` for a rejected page and `None` for a failed process or invalid reply. For typed rows, match `Extraction::Error` directly.
 
 For saved pages with different base URLs, call `spider.archive_links(&pages)?` with a slice of `blood_spider::ArchivePage { url, html }` values. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 

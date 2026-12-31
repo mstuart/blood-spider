@@ -65,7 +65,7 @@ priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: 
     position: Option<u64> = .None)
     needs { std.sys.Stdio } fails { Problem } {
     let writer = Writer { format: .Jsonl }
-    if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
+    if selection is .Direct(direct) { emit_values(mut writer, page, spec, direct)? }
     else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
     else if selection is .Rows(plan) {
         let rows = try { plan.extract(page.html, [])? } catch {

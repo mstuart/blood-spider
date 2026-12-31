@@ -51,8 +51,7 @@ pub fn prepare_field(field: Field) -> PreparedField fails { ExtractError } {
 }
 
 pub fn PreparedField.select_values(field: PreparedField, html: str) -> Vec<str> fails { ExtractError } {
-    let doc = Document.parse(html)?
-    doc.select(field)?
+    select_html(field, html, false)?
 }
 
 pub fn Document.select(doc: Document, field: PreparedField) -> Vec<str> fails { ExtractError } {

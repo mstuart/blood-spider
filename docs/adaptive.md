@@ -188,6 +188,34 @@ A saved identifier can block a match if it changes or disappears. It never adds 
 
 Run `python3 benchmarks/product_slots.py ./spider` from the repository root to [check all six product orders](../benchmarks/product_slots.py) with and without a renamed price class. Add `--recorder ./older-spider` to create the snapshots and memory with an older executable.
 
+### Check a price when the SKU stays the same
+
+A price can stay at 29 while its currency changes from USD to GBP. If you select `.price` and use `[itemprop=price]` as the witness, both selectors still find the same number.
+
+```html
+<article data-sku="A" data-variant-id="001">
+  <div data-unit="L">
+    <b class="price" itemprop="price" data-currency="USD">29.00</b>
+  </div>
+</article>
+```
+
+Use `article` as the row and `data-sku` as its key. Check the price field's `fingerprint` in the recording.
+
+| Saved field | Example | Comparison |
+| --- | --- | --- |
+| `price_currency` | `USD` | Spider trims the code and uppercases three ASCII letters. |
+| `price_unit` | `L` | Spider trims the unit and preserves case. Labels can contain up to six words and 64 bytes. A number such as `3` alone supplies no evidence. |
+| `price_variant` | `001` | The variant ID must match exactly, including leading zeros. |
+
+A change to 31.25 can pass. If a saved currency, unit, or variant changes or disappears, Spider reports `drift` for the price and exports `null`, even with `--recover-at 75`. The SKU stays available for review. When you use approved memory, the price must satisfy the saved checks from every layout. Spider rebuilds missing checks from the HTML inside older recordings.
+
+Spider applies these checks to non-key fields that read `data-price`. On an element with the `price` token in `itemprop`, it also checks text and the `content` and `value` attributes.
+
+Spider checks the closest `data-currency`, `data-unit`, and `data-variant-id` independently, starting at the element and searching up to eight ancestors within the row. Empty or oversized attributes hide outer values. Each raw attribute can contain up to 256 bytes. A class name such as `price` alone supplies no evidence. Currency symbols and metadata on sibling elements fall outside these checks.
+
+Run `python3 -I -B scripts/price_context.py ./spider` to [check price changes and recovery](../scripts/price_context.py) on synthetic pages. Add `--writer ./older-spider` to create the recordings with an older executable.
+
 ### Check a form field against its label
 
 An input ID can stay the same when the price changes from an adult fare to a child fare. If you read `#fare` with `"attr": "value"`, record the page with a visible label.

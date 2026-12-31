@@ -221,7 +221,7 @@ static bool configure(Pool *p, Slot *s) {
     SET(CURLOPT_NOSIGNAL, 1L);
     // Wait for ALPN before opening competing connections to a cold origin.
     if (p->version == CURL_HTTP_VERSION_2TLS) SET(CURLOPT_PIPEWAIT, 1L);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.39.0");
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.40.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);

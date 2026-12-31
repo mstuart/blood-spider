@@ -112,6 +112,7 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
             criterion.context = true
         } else if i < s.len() && s.byte(i) == '@' {
             i += 1
+            skip_spaces(s, mut i)
             criterion.name = path_name(s, mut i)?
         } else if s[i..s.len()].starts_with("text()") {
             i += 6
@@ -151,15 +152,50 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
     i += 1
 }
 
+priv fn step_predicates(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
+    skip_spaces(s, mut i)
+    while i < s.len() && s.byte(i) == '[' {
+        predicate(s, mut i, mut part)?
+        skip_spaces(s, mut i)
+    }
+}
+
+// Group one leading path per union branch. The predicate parser consumes
+// parentheses inside functions and quoted values before we reach this step.
+priv fn group_predicates(s: str, mut i: u64, mut query: XPathBranch) fails { ExtractError } {
+    i += 1
+    skip_spaces(s, mut i)
+    if i == s.len() || s.byte(i) != '[' { fail .XPath }
+    let part = Step { tag: "()", deep: false }
+    step_predicates(s, mut i, mut part)?
+    if !query.attr.is_empty() {
+        // (//a/@href)[1] counts only owners with href, unlike (//a)[1]/@href.
+        // Attribute nodes support only a position and no further steps.
+        if i != s.len() || !part.attrs.is_empty() || !part.after.is_empty() { fail .XPath }
+        part.attrs.push(AttributeTest { name: query.attr.clone() })
+    }
+    query.steps.push(move part)
+}
+
 priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
     let query = XPathBranch {}
     if s.is_empty() || s.contains("\0") { fail .XPath }
     let i = 0u64
-    if s.starts_with(".") {
+    let grouped = s.starts_with("(")
+    if grouped { i += 1; skip_spaces(s, mut i) }
+    let start = i
+    if i < s.len() && s.byte(i) == '.' {
         i += 1
-        if i < s.len() && s.byte(i) != '/' { fail .XPath }
+        skip_spaces(s, mut i)
     }
     while i < s.len() {
+        if grouped && s.byte(i) == ')' {
+            if i == start { fail .XPath }
+            group_predicates(s, mut i, mut query)?
+            if query.steps.len() > 32 { fail .Limit }
+            grouped = false
+            continue
+        }
         let deep = false
         if s.byte(i) == '/' {
             i += 1
@@ -167,12 +203,16 @@ priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
                 i += 1
                 deep = true
             }
-        } else if i != 0 { fail .XPath }
+        } else if i != start { fail .XPath }
+        skip_spaces(s, mut i)
         if i >= s.len() { fail .XPath }
         if s.byte(i) == '@' {
             if deep { fail .XPath }
             i += 1
+            skip_spaces(s, mut i)
             query.attr = path_name(s, mut i)?
+            skip_spaces(s, mut i)
+            if grouped && i < s.len() && s.byte(i) == ')' { continue }
             if i != s.len() { fail .XPath }
             break
         }
@@ -181,15 +221,17 @@ priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
             // the abbreviation cannot take its own predicates.
             if deep || query.steps.is_empty() { fail .XPath }
             i += 2
+            skip_spaces(s, mut i)
             query.steps.push(Step { tag: "..", deep: false })
         } else {
             let tag = if s.byte(i) == '*' { i += 1; "*" } else { path_name(s, mut i)? }
             let part = Step { tag: move tag, deep }
-            while i < s.len() && s.byte(i) == '[' { predicate(s, mut i, mut part)? }
+            step_predicates(s, mut i, mut part)?
             query.steps.push(move part)
         }
         if query.steps.len() > 32 { fail .Limit }
     }
+    if grouped { fail .XPath }
     move query
 }
 
@@ -365,6 +407,25 @@ priv fn ordered_xpath_nodes(root: bsoup.Node, nodes: [bsoup.Node], selected: Set
     }
 }
 
+// The previous step has already produced distinct nodes in document order.
+// A bare position uses that list directly, without rescanning the page.
+priv fn filter_group(part: Step, page: bsoup.Soup, mut current: Vec<bsoup.Node>, mut work: XPathWork)
+    fails { ExtractError } {
+    if !part.attrs.is_empty() {
+        let filtered: Vec<bsoup.Node> = []
+        for node in current {
+            if fits_tests(page, node, part.attrs.view_of(), mut work)? { filtered.push(node) }
+        }
+        current = move filtered
+    }
+    let position = if part.last { current.len() } else { part.position }
+    if position == 0 { return }
+    if position > current.len() { current.clear(); return }
+    let node = current[position-1]
+    current.clear()
+    if fits_tests(page, node, part.after.view_of(), mut work)? { current.push(node) }
+}
+
 // Each pass visits each element once. An active parent extends a // step
 // to its descendants, even through nested matches. [N] counts the siblings
 // passing all preceding predicates, never the Nth element on the page.
@@ -373,6 +434,11 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
     let current: Vec<bsoup.Node> = [root]
     if query.steps.is_empty() { return move current }
     for part in query.steps {
+        if part.tag == "()" {
+            filter_group(part, page, mut current, mut work)?
+            if current.is_empty() { break }
+            continue
+        }
         let active = Set.new<bsoup.Node>()
         if part.tag == ".." {
             for prior in current {

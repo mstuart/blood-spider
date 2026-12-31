@@ -1,14 +1,17 @@
 namespace spider
 
-// Direct CLI matches have no schema, witness or baseline. Encode the shared
-// diagnostics once per page. The schema exporter still handles typed rows.
-priv fn append_direct_json(mut w: Writer, source: str, values: [str], compact: bool) fails { InputError } {
+// Share the checked-row diagnostics across the entire CLI selection.
+// An empty suffix selects compact values when writing JSON.
+priv fn direct_json_suffix(format: Format, compact: bool) -> str {
+    if compact || (format != .Json && format != .Jsonl) { return "" }
+    ",\"witness_value\":\"\",\"status\":\"ok\",\"confidence\":100,\"detail\":\"\",\"fingerprint\":${std.json.encode(Fingerprint {})}}]}"
+}
+
+priv fn append_direct_json(mut w: Writer, source: str, values: [str], suffix: str) fails { InputError } {
     if values.is_empty() { return }
     if values.len() > 100000 - w.count { fail .Limit }
+    let compact = suffix.is_empty()
     let prefix = if compact { "" } else { "{\"source\":${std.json.encode(source)},\"key\":\"" }
-    let suffix = if compact { "" } else {
-        ",\"witness_value\":\"\",\"status\":\"ok\",\"confidence\":100,\"detail\":\"\",\"fingerprint\":${std.json.encode(Fingerprint {})}}]}"
-    }
     for i in 0..values.len() {
         if w.format == .Json { w.text.push(if w.count == 0 { "[" } else { "," }) }
         let encoded = std.json.encode(values[i])

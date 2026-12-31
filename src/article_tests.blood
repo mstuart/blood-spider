@@ -655,6 +655,11 @@ test "article retries a legacy conditional declaration swallowing the body" {
     let html = "$lead$hidden$story</body></html>"
     let doc = Document.parse(html)?
     assert !doc.article_retry.is_empty()
+    let selection = selection_document(html, false)?
+    assert selection.article_retry.is_empty()
+    let heading = prepare_field(Field { name: "title", css: "h1" })?
+    assert heading.select_values(html)? == doc.select(heading)?
+    assert selection.xpath("//p")? == doc.xpath("//p")?
     assert doc.article()?.text == line && article(html)?.title == "Depot tour"
     let filtered = Document.without(html, "article")?
     assert filtered.article_retry.is_empty() && !filtered.article()?.text.contains(line)

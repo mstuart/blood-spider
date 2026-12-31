@@ -4,11 +4,18 @@ test "direct JSON stays identical to checked rows for escapes, blanks and multip
     let values: Vec<str> = ["", "café", "a\nb\\c\"d", "\t<>", "café"]
     let spec = Contract { fields: [Field { name: "value" }] }
     for format in [Format.Json, Format.Jsonl] {
+        let suffix = direct_json_suffix(format, false)
         let current = Writer { format }
+        let streamed = ""
         let reference = Writer { format }
         for source in ["file", "https://example.org/?name=\"x\""] {
-            append_direct_json(mut current, source, [], false)?
-            append_direct_json(mut current, source, values.view_of(), false)?
+            append_direct_json(mut current, source, [], suffix)?
+            append_direct_json(mut current, source, values.view_of(), suffix)?
+            if format == .Jsonl {
+                let page = Writer { format }
+                append_direct_json(mut page, source, values.view_of(), suffix)?
+                streamed.push(page.text)
+            }
             for i in 0..values.len() {
                 let f = Finding { name: "value", value: values[i].clone() }
                 append_row(mut reference, source, Row { key: "$i", fields: [move f] }, spec)?
@@ -17,13 +24,14 @@ test "direct JSON stays identical to checked rows for escapes, blanks and multip
         finish_table(mut current)
         finish_table(mut reference)
         assert current.text == reference.text && current.count == reference.count
+        if format == .Jsonl { assert streamed == reference.text }
     }
     let compact = Writer { format: .Json }
-    append_direct_json(mut compact, "file", values.view_of(), true)?
+    append_direct_json(mut compact, "file", values.view_of(), direct_json_suffix(.Json, true))?
     finish_table(mut compact)
     assert compact.text == "${std.json.encode(values)}\n"
     let full = Writer { format: .Json, count: 99999 }
-    assert (try append_direct_json(mut full, "file", values.view_of(), false)) is .Err(InputError.Limit)
+    assert (try append_direct_json(mut full, "file", values.view_of(), direct_json_suffix(.Json, false))) is .Err(InputError.Limit)
 }
 
 test "values applies only to a direct extract with default output" {

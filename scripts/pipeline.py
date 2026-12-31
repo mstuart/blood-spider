@@ -4,6 +4,7 @@
 import asyncio
 from collections import Counter
 from contextlib import contextmanager
+from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 import json
@@ -344,6 +345,70 @@ def lost_claims(db, run, worker, env):
     with sqlite3.connect(db) as conn:
         # An empty poll should leave no receipt.
         assert conn.execute("SELECT count(*) FROM claim_receipts").fetchone() == (2,)
+
+
+async def failure_receipts(db):
+    # Reopen SQLite for every delivery, including the repeated request.
+    # The worker must keep draining after a lost failure acknowledgement.
+    reports = {}
+    visited = []
+    signature = middleware([])[0]
+
+    class Disconnect(Remote):
+        def __init__(self):
+            pass  # This transport never opens a socket.
+
+        def request(self, action, body):
+            message = json.loads(body)
+            if action != "fail":
+                return Queue(db).call(action, message)
+            seed = message["id"]
+            if seed in reports:
+                assert body == reports[seed]
+                reply = Queue(db).call(action, message)
+                assert reply == {"accepted": True}
+                return reply
+            reports[seed] = body
+            if seed == 3:
+                raise ConnectionResetError("lost before delivery")
+            assert Queue(db).call(action, message)["accepted"]
+            if seed == 1:
+                clock.return_value = 10.25  # A replay must not postpone the retry to 11.25.
+                raise ConnectionResetError("lost after commit")
+            raise IncompleteRead(b"{", 16)
+
+    class SyntheticSlot(Slot):
+        async def run(self, job):
+            visited.append(job["id"])
+            if job["id"] == 3:
+                clock.return_value = 11  # First retry becomes eligible.
+            if len(visited) == 4:
+                assert visited == [1, 2, 3, 1]
+                # A delayed copy can't end a replacement lease.
+                assert Queue(db).call("fail", json.loads(reports[1]))["accepted"]
+                return dict(records=[], filtered=1)
+            return dict(error="no match" if job["id"] != 1 else "timeout", retry=job["id"] == 1)
+
+    with patch("pipeline.store.time.time", return_value=10) as clock:
+        args = SimpleNamespace(timeout=5, idle_timeout=0)
+        async with asyncio.timeout(5):
+            assert await run_worker(Disconnect(), SyntheticSlot(None, False, []), signature, args) == (2, 0)
+    assert visited == [1, 2, 3, 1]
+    queue = Queue(db)
+    before = queue.status()
+    assert before["attempts"] == 4 and before["done"] == before["filtered"] == 1
+    assert before["failed"] == 2 and not before["leased"] and not before["queued"]
+    for raw in reports.values():
+        report = json.loads(raw)
+        assert queue.call("fail", report)["accepted"]
+        for changed in (dict(report, retry=not report["retry"]), dict(report, error="changed"),
+                        dict(report, token="other"), dict(report, idempotent=False)):
+            assert not queue.call("fail", changed)["accepted"]
+        assert not queue.call("finish", report)["accepted"]
+    assert queue.status() == before
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT count(*), max(length(digest)) FROM failure_receipts").fetchone() == (3, 32)
+        assert conn.execute("SELECT count(*) FROM claim_receipts").fetchone() == (4,)
 
 
 def completion_receipts(db):
@@ -693,6 +758,9 @@ async def process(data, source, key):
         db = Path(directory, "receipts.db")
         init(left.url + "/a", left.url + "/drop")
         completion_receipts(db)
+        db = Path(directory, "failure-receipts.db")
+        init(left.url + "/transient", left.url + "/terminal", left.url + "/disconnect")
+        asyncio.run(failure_receipts(db))
         decimal_prices(directory, plan, path, left.url, exe, run)
         finish_order(directory, plan, path, left.url, run)
         legacy_queue(Path(directory, "old.db"), plan, left.url, run)
@@ -791,7 +859,10 @@ async def process(data, source, key):
             assert queue.status()["failed"] == 1
             assert queue.call("retry-claim", request) == {"wait": True}
             last = queue.call("claim", params)
-            assert queue.call("fail", last | dict(error="timeout", retry=True))["accepted"]
+            # A legacy worker does not request receipts. Never invent one on a later replay.
+            failure = last | dict(error="timeout", retry=True)
+            assert queue.call("fail", failure)["accepted"]
+            assert not queue.call("fail", dict(failure, idempotent=True))["accepted"]
             assert queue.call("claim", params) == {"wait": True}
         run("work", db, "--spider", exe, code=1)
         assert status()["attempts"] == 4 and status()["records"] == 1

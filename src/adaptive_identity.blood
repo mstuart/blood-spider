@@ -30,6 +30,10 @@ priv fn bounded_fingerprint(fp: Fingerprint) -> bool {
     if fp.grouped_column is .Some(pair) && (pair.is_empty() || pair.len() > 96) { return false }
     if fp.product_sku is .Some(sku) && (sku.len() > 256 || sku.trim().is_empty()) { return false }
     if fp.product_id is .Some(product) && (product.len() > 256 || product.trim().is_empty()) { return false }
+    if fp.price_currency is .Some(code) &&
+        (!discovery_valid("currency",code) || code != std.text.ascii_upper_str(code)) { return false }
+    if fp.price_unit is .Some(unit) && (unit.len() > 64 || label_text(unit).is_empty()) { return false }
+    if fp.price_variant is .Some(variant) && (variant.len() > 256 || variant.trim().is_empty()) { return false }
     if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
         fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 || fp.prefix.len() > 96 { return false }
     if !fp.context.is_empty() && fp.context != "inactive" && fp.context != "deep" &&
@@ -96,9 +100,36 @@ priv fn product_identifier(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node
     .None
 }
 
+// Only explicit amount projections inherit this context. Other fields in
+// the same row can keep tracking stock, titles or the attributes themselves.
+priv fn price_context(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, attr: str, mut fp: Fingerprint) {
+    if attr != "data-price" {
+        if !attr.is_empty() && attr != "content" && attr != "value" { return }
+        if fp.itemprop.is_empty() || !fp.itemprop.split_whitespace().any({ token => token == "price" }) { return }
+    }
+    if product_identifier(page,scope,node,"data-currency",attr) is .Some(raw) {
+        let code = raw.trim()
+        if discovery_valid("currency",code) { fp.price_currency = .Some(std.text.ascii_upper_str(code)) }
+    }
+    if product_identifier(page,scope,node,"data-unit",attr) is .Some(raw) {
+        let unit = raw.trim()
+        // A bare number could be a changing quantity. Preserve case for units.
+        if unit.len() <= 64 && !label_text(unit).is_empty() { fp.price_unit = .Some(move unit) }
+    }
+    fp.price_variant = product_identifier(page,scope,node,"data-variant-id",attr)
+}
+
+priv fn saved_product(fp: Fingerprint) -> bool {
+    fp.product_sku.is_some() || fp.product_id.is_some() ||
+        fp.price_currency.is_some() || fp.price_unit.is_some() || fp.price_variant.is_some()
+}
+
 priv fn changed_product(old: Fingerprint, now: Fingerprint) -> bool {
     (old.product_sku.is_some() && old.product_sku != now.product_sku) ||
-        (old.product_id.is_some() && old.product_id != now.product_id)
+        (old.product_id.is_some() && old.product_id != now.product_id) ||
+        (old.price_currency.is_some() && old.price_currency != now.price_currency) ||
+        (old.price_unit.is_some() && old.price_unit != now.price_unit) ||
+        (old.price_variant.is_some() && old.price_variant != now.price_variant)
 }
 
 priv fn changed_label(old: Fingerprint, now: Fingerprint) -> bool {
@@ -112,7 +143,7 @@ priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsou
         let value = signal(page, node, name, attr)
         if !value.is_empty() { markers.push(Marker { name: name.clone(), value: move value }) }
     }
-    Fingerprint {
+    let fp = Fingerprint {
         tag: tag_name(page, node), parent: move parent,
         id: signal(page, node, "id", attr), classes: signal(page, node, "class", attr),
         itemprop: signal(page, node, "itemprop", attr), label: signal(page, node, "aria-label", attr),
@@ -127,6 +158,8 @@ priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsou
         column: column_label(page, labels, scope, node), reference: linked_label(page, labels, node, attr),
         prefix: leading_label(page, labels, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
     }
+    price_context(page, scope, node, attr, mut fp)
+    move fp
 }
 
 priv fn marked(fp: Fingerprint) -> bool {

@@ -101,6 +101,7 @@ jobs:
           python3 -B scripts/row_headers.py ./spider
           python3 -I -B scripts/grouped_columns.py ./spider
           python3 -I -B benchmarks/product_slots.py ./spider
+          python3 -I -B scripts/price_context.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -262,6 +263,7 @@ jobs:
           "$py" -I -B scripts/xpath_removed.py ./spider
           "$py" -I -B scripts/xpath_last.py ./spider
           "$py" -I -B scripts/xpath_parent.py ./spider
+          "$py" -I -B scripts/xpath_groups.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
@@ -366,7 +368,7 @@ jobs:
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider
-          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs
+          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs renderer/browser-count.test.mjs
           python3 scripts/browser.py ./spider
           node bridge/installed-test.mjs
           node bridge/test.mjs

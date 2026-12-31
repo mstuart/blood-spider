@@ -610,6 +610,7 @@ def office(tmp):
     assert result["blocks"][0]["confidence"] > result["blocks"][2]["confidence"]
     empty_inline_strings(book, main, parts)
     merged_labels(book, main)
+    chart_sheets(book, main)
     sheet = parts["xl/sheet.xml"]
     parts["xl/sheet.xml"] = sheet.replace("<t>Pen</t>", '<t xml:space="preserve"> Pen </t>')
     archive(book, main, parts)
@@ -694,6 +695,25 @@ def word_tables(doc, main):
     assert read(rows.replace(before, deleted, 1))["blocks"] == result["blocks"][3:]
     empty = read(f"<w:tr>{deleted}<w:tc>{nested}</w:tc></w:tr>", status=1)
     assert not empty["blocks"] and not empty["text"] and not empty["issues"]
+    # Deleting a column marks individual cells without deleting the row.
+    # Discard their notes and nested tables, but keep stored grid coordinates.
+    cell_del = '<w:cellDel w:id="3" w:author="Ada"/>'
+    cell = f"""<w:tc><w:tcPr>{span}{cell_del}</w:tcPr>
+        <w:p><w:r><w:t>Obsolete</w:t><w:footnoteReference w:id="7"/></w:r></w:p>{nested}</w:tc>"""
+    cells = read(f"""<w:tr><w:sdt><w:sdtContent>{cell}</w:sdtContent></w:sdt>
+        <w:tc><w:tcPr><w:cellIns w:id="4" w:author="Ada"/></w:tcPr>
+          <w:p><w:r><w:t>Current</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:tcPrChange w:id="5" w:author="Ada">
+          <w:tcPr><w:cellDel w:id="6" w:author="Ada"/></w:tcPr>
+          </w:tcPrChange></w:tcPr><w:p><w:r><w:t>Retained</w:t></w:r></w:p></w:tc></w:tr>""")
+    assert cells["text"] == "Current\n\nRetained" and not cells["issues"]
+    assert [(b["table"], b["row"], b["column"], b["location"]) for b in cells["blocks"]] == [
+        (1, 1, 3, main + "#w:p[4]"), (1, 1, 4, main + "#w:p[5]"),
+    ]
+    assert not read(f"<w:tr>{cell}</w:tr>", status=1)["blocks"]
+    continuation = rows.replace("<w:vMerge/>", "<w:vMerge/>" + cell_del)
+    continuation = continuation.replace("<w:p/>", "<w:p><w:r><w:t>Old</w:t></w:r></w:p>", 1)
+    assert read(continuation) == result
     # Spans are metadata. Only physical cells should cost memory.
     wide = read(rows.replace(span, '<w:gridSpan w:val="9999999"/>'))
     assert wide["blocks"][0]["column_span"] == 9999999 and wide["blocks"][2]["column"] == 10000001
@@ -748,6 +768,57 @@ def slide_tables(slides, main, parts):
         rows.replace('<a:tc rowSpan="2"', '<a:tc hMerge="1" rowSpan="2"'),
     ):
         read(bad, status=2)
+
+
+def chart_sheets(book, main):
+    """A standalone chart between two worksheets must leave both grids readable."""
+    # Reduced from an XlsxWriter workbook, with the relationship order reversed.
+    west = "worksheets/sheet1.xml"
+    chart = "chartsheets/sheet1.xml"
+    east = "worksheets/sheet2.xml"
+    rels = "xl/_rels/workbook.xml.rels"
+    tabs = """<sheet name="West" sheetId="1" r:id="r3"/>
+        <sheet name="Overview" sheetId="2" r:id="r2"/>
+        <sheet name="East" sheetId="3" r:id="r1"/>"""
+
+    def workbook(sheets):
+        return f'<workbook xmlns="{X}" xmlns:r="{REL}"><sheets>{sheets}</sheets></workbook>'
+
+    parts = {
+        main: workbook(tabs),
+        rels: relations(
+            ("worksheet", east), ("chartsheet", chart), ("worksheet", west),
+            ("sharedStrings", "sharedStrings.xml"),
+        ),
+        "xl/sharedStrings.xml": f'<sst xmlns="{X}"><si><t>Shipments</t></si></sst>',
+        "xl/" + chart: f'<chartsheet xmlns="{X}" xmlns:r="{REL}"><drawing r:id="rId1"/></chartsheet>',
+        "xl/" + west: f"""<worksheet xmlns="{X}"><sheetData>
+            <row r="3"><c r="B3" t="s"><v>0</v></c></row>
+            <row r="4"><c r="B4"><v>9</v></c></row>
+            <row r="5"><c r="B5"><v>12</v></c></row></sheetData></worksheet>""",
+        "xl/" + east: f"""<worksheet xmlns="{X}"><sheetData>
+            <row r="5"><c r="C5" t="s"><v>0</v></c><c r="D5"><v>16</v></c></row>
+            </sheetData></worksheet>""",
+    }
+    archive(book, main, parts)
+    result = run("read", book)
+    assert not result["issues"]
+    assert [(b["sheet"], b["cell"], b["text"]) for b in result["blocks"]] == [
+        ("West", "B3", "Shipments"), ("West", "B4", "9"), ("West", "B5", "12"),
+        ("East", "C5", "Shipments"), ("East", "D5", "16"),
+    ]
+    assert result["blocks"][-1]["location"] == "xl/" + east + "#D5"
+    archive(book, main, {**parts, main: workbook('<sheet name="Overview" sheetId="2" r:id="r2"/>')})
+    assert not run("read", book, status=1)["blocks"]
+    for bad in (
+        {main: workbook(tabs.replace('r:id="r1"', 'r:id="r2"'))},
+        {main: workbook(tabs.replace('r:id="r2"', 'r:id="r4"'))},
+        {rels: parts[rels].replace(chart, "chartsheets/missing.xml")},
+        {rels: parts[rels].replace(f'Target="{chart}"', f'TargetMode="External" Target="{chart}"')},
+        {"xl/" + chart: parts["xl/" + west]},
+    ):
+        archive(book, main, {**parts, **bad})
+        run("read", book, status=2)
 
 
 def empty_inline_strings(book, main, parts):

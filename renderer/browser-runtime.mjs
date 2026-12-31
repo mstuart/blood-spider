@@ -33,7 +33,7 @@ const selectBy = {
 export const selectors = new Map([
   ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
   ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "scrollBy", "scrollContainer",
-    "pageMarker", "pageAttr", "rowPageAttr", "maxRounds", "stableMs", "timeoutMs"]],
+    "pageMarker", "pageAttr", "rowPageAttr", "rowCountAttr", "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
   ["select", Object.keys(selectBy)], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
@@ -114,7 +114,7 @@ export function validate(action, origin, frames = false) {
       if (action.scrollBy !== undefined) number(action.scrollBy, 4096);
       if (action.scrollContainer !== undefined) checkSelector(action.scrollContainer);
     }
-    for (const name of [action.pageAttr, action.rowPageAttr]) {
+    for (const name of [action.pageAttr, action.rowPageAttr, action.rowCountAttr]) {
       if (name === undefined) continue;
       check(action.pageMarker);
       checkAttribute(name);

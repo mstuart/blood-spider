@@ -58,7 +58,7 @@ For PDFs, check glyphs and column order against the original page. Some viewers 
 
 For DOCX files with tracked edits, the reader keeps inserted and moved-to runs. It skips text, breaks, tabs, text boxes, and note references inside `w:del` and `w:moveFrom`. Paragraph locations still count skipped paragraphs in the XML.
 
-In Word tables, the reader keeps inserted rows. It skips rows marked with `w:trPr/w:del` and any tables nested inside them. Table numbers, row positions, and merge spans follow the stored grid. If Word marks the second row for deletion, the next row still has `row: 3`.
+In Word tables, the reader keeps inserted rows and cells. It skips rows marked with `w:trPr/w:del` and cells marked with `w:tcPr/w:cellDel`, including their nested tables and note references. Table numbers, row and column positions, and merge spans follow the stored grid. If Word marks the second cell of a three-column row for deletion, the last cell still has `column: 3`.
 
 The DOCX reader appends footnotes and then endnotes in each part's XML order. A note block includes its kind in `note`, the stored `note_id` and the first referring body paragraph's location in `reference`. The ID can differ from the displayed number. Repeated references add one copy of the note. The reader skips separators and unreferenced notes. A missing or empty note in an otherwise valid part raises a review issue. Missing, ambiguous or external note relationships fail the read.
 
@@ -68,7 +68,9 @@ Use `row_span` and `column_span` to see which values a merged label covers. For 
 
 Word spans use `w:gridSpan` and `w:vMerge`. The reader skips legacy `w:hMerge` formatting. A vertical continuation must match the columns above it. In PowerPoint, the merge flags must agree with the spans in the table grid. Inconsistent merges fail the read.
 
-For XLSX, missing row and cell references advance from the previous position, starting at A1. Blank rows and cells still count. An empty inline string, including one saved by openpyxl without an `<is>` element, reserves its column and produces no text block. The reader decodes Office string escapes in inline strings, shared strings and cached text results. For example, `_x000D_` represents a carriage return and `_x005F_x000D_` represents the literal text `_x000D_`.
+The XLSX reader returns cells in worksheet tab order. Standalone chart sheets count toward the 256-sheet limit and contribute no text.
+
+Missing row and cell references advance from the previous position, starting at A1. Blank rows and cells still count. An empty inline string, including one saved by openpyxl without an `<is>` element, reserves its column and produces no text block. The reader decodes Office string escapes in inline strings, shared strings and cached text results. For example, `_x000D_` represents a carriage return and `_x005F_x000D_` represents the literal text `_x000D_`.
 
 Use `merged_range` to see which rows or columns a spreadsheet label covers. For example, if **Orders** spans B1 and C1, its block has `cell: "B1"` and `merged_range: "B1:C1"`. An ordinary blank C1 leaves B1 without a `merged_range`. Blank cells add no blocks in either case.
 

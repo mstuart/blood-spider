@@ -61,8 +61,9 @@ class SessionTest(unittest.TestCase):
                 self.assertEqual(session.links(html, pages[0]["url"]), expected[0].unwrap())
                 with self.assertRaises(TypeError):
                     session.archive_links([pages[0], {"html": html}])
-                with self.assertRaisesRegex(SpiderError, "invalid_url"):
+                with self.assertRaisesRegex(SpiderError, "invalid_url") as rejected:
                     session.links(html, "offline")
+                self.assertEqual(rejected.exception.page_error, expected[1].error)
                 self.assertEqual(session.archive_links(iter(pages)), expected)
                 self.assertEqual(session.links(html, "https://b.test/"), ["https://b.test/next"])
             spawn.assert_called_once()

@@ -120,6 +120,28 @@ A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixe
 
 Wrap a single attribute or text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
 
+### Select one match across several parents
+
+Use `(//li)[1]` for the first item in document order across all lists in the current scope. Use `//li[1]` for the first item under each parent. In a contract, Spider evaluates the group separately for each row.
+
+```html
+<ul><li hidden>Ad</li><li>Metro</li></ul>
+<ul><li>Bus</li><li>Ferry</li></ul>
+```
+
+| XPath | Values |
+| --- | --- |
+| `//li[1]` | `["Ad", "Bus"]` |
+| `(//li[1])[last()]` | `["Bus"]` |
+| `(//li)[1][not(@hidden)]` | `[]` |
+| `(//li)[not(@hidden)][1]` | `["Metro"]` |
+
+To get the first link destination, use `(//a/@href)[1]`. Spider skips links without an `href` before counting. With `(//a)[1]/@href`, Spider selects the first link and returns no value if that link lacks an `href`.
+
+Each union branch can start with one parenthesized path followed by predicates. The group counts as one additional step. An element group accepts the same predicates as an element step and can lead to another step, as in `(//ul)[2]/li[1]`. A grouped attribute accepts only a positive position or `last()` and ends the path. For nested groups or a union inside parentheses, use the [XPath 1.0 command](xpath.md).
+
+To [compare grouped selections with lxml](../scripts/xpath_groups.py), run `python3 -I -B scripts/xpath_groups.py ./spider` from the repository root with lxml installed.
+
 ### Read a value from a parent or sibling
 
 After matching an element, use `/..` to select its parent. In the sample page, the heading identifies a product. The first command reads the SKU from the enclosing article. The second finds the first price under that article.

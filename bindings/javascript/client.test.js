@@ -274,8 +274,11 @@ test("invalid arguments and process errors reject the promise", async () => {
   await assert.rejects(spider.markdownMany("page"), TypeError);
   await assert.rejects(spider.css("html", "p\0"), TypeError);
   await assert.rejects(spider.markdown("\n".repeat(2097152)), RangeError);
-  await assert.rejects(spider.css("x".repeat(1000000), "["), SpiderError);
-  await assert.rejects(spider.css(large, "a"), /limit/);
+  await assert.rejects(spider.css("x".repeat(1000000), "["), error =>
+    error instanceof SpiderError && error.pageError === undefined);
+  await assert.rejects(spider.css(large, "a"), {
+    name: "SpiderError", message: /limit/, pageError: "limit",
+  });
   await assert.rejects(
     new Spider({ binary: "/missing/spider" }).markdown("x"),
     /ENOENT/,
@@ -488,7 +491,9 @@ test("archive sessions resolve each page against its own URL across calls", asyn
     await assert.rejects(session.archiveLinks([]), /busy/);
     assert.deepEqual(await one, expected[0].value);
     await assert.rejects(session.archiveLinks([pages[0], { html }]), TypeError);
-    await assert.rejects(session.links(html, "offline"), /invalid_url/);
+    await assert.rejects(session.links(html, "offline"), {
+      message: /invalid_url/, pageError: expected[1].error,
+    });
     assert.deepEqual(await session.archiveLinks(new Set(pages)), expected);
     assert.deepEqual(await session.links(html, "https://b.test/"), ["https://b.test/next"]);
   } finally {
@@ -510,7 +515,11 @@ test("archive sessions reuse one worker and reject malformed link replies", asyn
   try {
     assert.deepEqual(await session.links("", "https://a.test/"), ["https://a.test/1"]);
     assert.deepEqual(await session.links("", "https://b.test/"), ["https://b.test/2"]);
-    await assert.rejects(session.links("", "https://c.test/"), /Invalid links reply/);
+    await assert.rejects(session.links("", "https://c.test/"), error => {
+      assert.match(error.message, /Invalid links reply/);
+      assert.equal(error.pageError, undefined);
+      return true;
+    });
     await assert.rejects(session.archiveLinks([]), /closed/);
   } finally {
     await session.close();

@@ -7,17 +7,24 @@ export const defaultRoundMs = 3000;
 
 // Read all matches in one browser task. A framework can reuse a row or
 // replace the entire list between two sequential locator reads.
-async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, rowPageAttr, initialDocument }, take) {
+async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, rowPageAttr, rowCountAttr, initialDocument }, take) {
   const columns = fields && Object.values(fields);
   const { values, truncated, marker, rowsReady } = await locator.evaluateAll((nodes, options) => {
     const { attr, keyAttr, columns, maxMatches, maxBytes, take } = options;
     // Read the application's page ID and the rows in the same DOM task.
     // A history update preserves the document handle. A reload invalidates it.
     let marker;
+    let rowsReady = !options.rowPageAttr || nodes.length > 0;
     if (options.pageMarker) {
       if (options.initialDocument !== document) throw new Error();
       const matches = document.querySelectorAll(options.pageMarker);
       if (matches.length === 1) {
+        // A correct page ID on every visible row cannot detect rows that
+        // have yet to arrive. Only an explicit "0" can authorize an empty
+        // sample when rowPageAttr is also set.
+        if (options.rowCountAttr) {
+          rowsReady = matches[0].getAttribute(options.rowCountAttr) === String(nodes.length);
+        }
         marker = options.pageAttr ? matches[0].getAttribute(options.pageAttr) : matches[0].textContent;
         if (marker != null && (typeof marker !== "string" || marker.length > 1024)) throw new Error();
       }
@@ -57,7 +64,6 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, ro
     }
     // A pager can advance while some rows still belong to the previous
     // page. Check every row in this sample, including rows past the limit.
-    let rowsReady = nodes.length > 0;
     const values = nodes.map((node) => {
       if (options.rowPageAttr && read(node, options.rowPageAttr) !== marker) rowsReady = false;
       if (!columns) return read(node, attr);
@@ -97,7 +103,7 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, ro
       return row;
     });
     return { values, truncated, marker, rowsReady };
-  }, { attr, keyAttr, columns, maxMatches, maxBytes, take, pageMarker, pageAttr, rowPageAttr, initialDocument });
+  }, { attr, keyAttr, columns, maxMatches, maxBytes, take, pageMarker, pageAttr, rowPageAttr, rowCountAttr, initialDocument });
   const cell = (value) => value === null || typeof value === "string";
   const valid = columns
     ? (row) => Array.isArray(row) && row.length === columns.length + 1 && row.every(cell)
@@ -109,7 +115,7 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, ro
   // and collections budget the entire array, including its delimiters.
   const delimiters = take === undefined ? 0 : 2 + Math.max(0, values.length - 1);
   if (Buffer.byteLength(key) - delimiters > maxBytes) throw new Error();
-  if (pageMarker && (!marker?.trim() || (rowPageAttr && !rowsReady))) {
+  if (pageMarker && (!marker?.trim() || !rowsReady)) {
     return { values, key: undefined, truncated };
   }
   // Keep loading placeholders and ambiguous samples out of the history.
@@ -125,6 +131,8 @@ export async function extract(page, locator, action, origin) {
   if (page.url() !== url) throw new Error();
   return { url, values, truncated };
 }
+
+const resetStability = Symbol();
 
 // Wait for unchanged ordered values, not just a constant node count.
 // Returning undefined from accept asks for another sample in this window.
@@ -142,7 +150,8 @@ async function settle(page, locator, options, accept) {
     }
     if (key !== undefined && now - since >= stableMs) {
       const result = await accept(values, deadline, key, marker);
-      if (result !== undefined) return result;
+      if (result === resetStability) previous = undefined;
+      else if (result !== undefined) return result;
     }
     if (now >= deadline) throw new DOMException("", "TimeoutError");
     await page.waitForTimeout(Math.max(0, Math.min(50, deadline - performance.now())));
@@ -204,24 +213,39 @@ function keyedRows(fields, limit) {
   };
 }
 
-// A virtual list may recycle the same rows after a short step. Only move
-// past a duplicate window if the viewport moved and more content remains.
-async function advance(page, container, step) {
-  if (container) {
-    return container.evaluateAll((nodes, step) => {
-      if (nodes.length !== 1 || !nodes[0].clientHeight) throw new Error();
-      const pane = nodes[0];
-      const before = pane.scrollTop;
-      pane.scrollTo({ top: step ? before + step : pane.scrollHeight, behavior: "instant" });
-      return !!step && pane.scrollTop > before && pane.scrollTop + pane.clientHeight < pane.scrollHeight;
-    }, step);
+// Both evaluateAll (pane matches, options) and evaluate (options) run this
+// in one DOM task. Check the current geometry immediately before moving.
+function advance(nodes, options) {
+  if (!options) {
+    options = nodes;
+    nodes = null;
   }
-  return page.evaluate((step) => {
-    const before = window.scrollY;
-    const root = document.scrollingElement;
-    window.scrollTo({ top: step ? before + step : root.scrollHeight, behavior: "instant" });
-    return !!step && window.scrollY > before && window.scrollY + window.innerHeight < root.scrollHeight;
-  }, step);
+  const { step, cursor, duplicate, capped } = options;
+  const root = nodes ? nodes[0] : document.scrollingElement;
+  if (!root?.isConnected || (nodes && (nodes.length !== 1 || !root.clientHeight))) throw new Error();
+  const top = () => nodes ? root.scrollTop : window.scrollY;
+  const before = top();
+  if (cursor) {
+    // Never transfer a step from a detached pane to its replacement.
+    if (cursor.doc !== document || cursor.url !== location.href || (cursor.root && cursor.root !== root)) {
+      throw new Error();
+    }
+    if (duplicate) {
+      // A lazy loader can extend the list after the previous step hit
+      // bottom. A shorter list can also clamp the offset back to the top.
+      const height = nodes ? root.clientHeight : window.innerHeight;
+      if (!cursor.moved || before <= cursor.before || before + height >= root.scrollHeight) return false;
+      if (capped) return true;
+    }
+  }
+  const view = nodes ? root : window;
+  view.scrollTo({ top: step ? before + step : root.scrollHeight, behavior: "instant" });
+  if (cursor) {
+    cursor.root = root;
+    cursor.before = before;
+    cursor.moved = top() > before;
+  }
+  return true;
 }
 
 export async function collect(page, locator, action, origin) {
@@ -233,7 +257,8 @@ export async function collect(page, locator, action, origin) {
   const observe = fields ? keyedRows(fields, limit) : distinctValues(limit);
   let previous = { values: [] };
   let rounds = 0;
-  let more = false;
+  let cursor;
+  const noProgress = fields ? "no-new-keys" : "no-new-values";
   let navigated = false;
   const owner = page.page?.() ?? page;
   const observedFrame = owner === page ? page.mainFrame() : page;
@@ -262,9 +287,8 @@ export async function collect(page, locator, action, origin) {
     const advanced = pageMarker && rounds > 0 && values.some(value => value !== null);
     if (!advanced && count === (previous.rows ?? previous.values).length) {
       if (performance.now() < deadline) return;
-      if (more) return { next, stopReason: rounds === maxRounds ? "max-rounds" : undefined };
-      const reason = fields ? "no-new-keys" : "no-new-values";
-      return { next, stopReason: rounds ? reason : "empty" };
+      if (rounds && cursor) return { next, duplicate: true };
+      return { next, stopReason: rounds ? noProgress : "empty" };
     }
     if (count === limit) return { next, stopReason: "limit" };
     if (rounds === maxRounds) return { next, stopReason: "max-rounds" };
@@ -273,15 +297,16 @@ export async function collect(page, locator, action, origin) {
     // A refresh can replace the rows and enable the control together,
     // between the list sample and Playwright's actionability checks.
     // Let the new rows settle before a click can replace them again.
-    if (button && !stopReason && (await sample(locator, options)).key !== key) return;
+    if (button && !stopReason && (await sample(locator, options)).key !== key) return resetStability;
     return { next, stopReason };
   }
 
   owner.on("framenavigated", onNavigation);
   try {
     if (pageMarker) options.initialDocument = await page.evaluateHandle(() => document);
+    if (action.scrollBy) cursor = await page.evaluateHandle(url => ({ doc: document, url }), url);
     for (;;) {
-      const { next, stopReason } = await settle(page, locator, options, decide);
+      const { next, stopReason, duplicate } = await settle(page, locator, options, decide);
       // A control check can outlive the last list sample.
       if (stopReason && pageMarker && !await options.initialDocument.evaluate(doc => doc === document)) throw new Error();
       if (navigated || (!pageMarker && page.url() !== url)) throw new Error();
@@ -301,11 +326,20 @@ export async function collect(page, locator, action, origin) {
           await handle.dispose();
         }
       } else if (button) await button.click({ timeout: timeoutMs });
-      else more = await advance(page, container, action.scrollBy);
+      else {
+        const scroll = { step: action.scrollBy, cursor, duplicate, capped: rounds === maxRounds };
+        const more = container
+          ? await container.evaluateAll(advance, scroll)
+          : await page.evaluate(advance, scroll);
+        if (!more || scroll.capped) {
+          return { url: current, ...next, rounds, stopReason: more ? "max-rounds" : noProgress };
+        }
+      }
       rounds++;
     }
   } finally {
     owner.off("framenavigated", onNavigation);
     await options.initialDocument?.dispose();
+    await cursor?.dispose();
   }
 }

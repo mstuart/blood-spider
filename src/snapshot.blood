@@ -86,6 +86,9 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
             fp.grouped_column = observed.fingerprint.grouped_column.clone()
             fp.product_sku = observed.fingerprint.product_sku.clone()
             fp.product_id = observed.fingerprint.product_id.clone()
+            fp.price_currency = observed.fingerprint.price_currency.clone()
+            fp.price_unit = observed.fingerprint.price_unit.clone()
+            fp.price_variant = observed.fingerprint.price_variant.clone()
             if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
                 // A neighboring row header was previously stored as a field label.
                 fp.column = observed.fingerprint.column.clone()

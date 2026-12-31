@@ -209,6 +209,101 @@ test("step size and scroll container are only accepted for scroll collection", (
   assert.equal(sessionTool.inputSchema.properties.scrollBy.maximum, 4096);
 });
 
+test("recheck the original pane after a duplicate window before taking another step", async t => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const origin = "http://127.0.0.1";
+  const url = origin + "/";
+  globalThis.document = {};
+  globalThis.location = { href: url };
+  t.after(() => { delete globalThis.document; delete globalThis.location; });
+
+  async function walk(height, refresh, expected, maxRounds = 3) {
+    let disposed = false;
+    const steps = [];
+    let pane = {
+      isConnected: true, clientHeight: 200, scrollHeight: height, scrollTop: 0,
+      scrollTo({ top }) {
+        steps.push(top);
+        this.scrollTop = Math.min(top, this.scrollHeight - this.clientHeight);
+      },
+    };
+    const page = {
+      url: () => url, mainFrame() {}, on() {}, off() {},
+      evaluateHandle: (fn, arg) => ({ ...fn(arg), dispose() { disposed = true; } }),
+      locator: css => css === "css=#pane"
+        ? { evaluateAll: (fn, arg) => fn([pane], arg) }
+        : { evaluateAll: () => ({ values: [pane.scrollTop > 200 ? "B" : "A"], truncated: false }) },
+      waitForTimeout(ms) {
+        now += ms;
+        if (steps.length === 1 && refresh) {
+          pane = refresh(pane);
+          refresh = null;
+        }
+      },
+    };
+    const run = perform(page, {
+      collect: "p", scroll: true, scrollBy: 200, scrollContainer: "#pane",
+      stableMs: 50, timeoutMs: 250, limit: 2, maxRounds,
+    }, origin, 3000);
+    if (expected === "reject") await assert.rejects(run);
+    else {
+      const result = await run;
+      assert.equal(result.stopReason, expected);
+      assert.deepEqual(result.values, expected === "limit" ? ["A", "B"] : ["A"]);
+      assert.equal(result.rounds, steps.length);
+    }
+    assert.deepEqual(steps, expected === "limit" ? [200, 400] : [200]);
+    assert.equal(disposed, true);
+  }
+  const grow = pane => Object.assign(pane, { scrollHeight: 600 });
+  await walk(400, grow, "limit");
+  await walk(400, grow, "max-rounds", 1);
+  await walk(200, grow, "no-new-values"); // The step never moved.
+  await walk(600, pane => Object.assign(pane, { scrollHeight: 400 }), "no-new-values");
+  await walk(600, pane => Object.assign(pane, { scrollTop: 0 }), "no-new-values");
+  await walk(600, pane => Object.assign(pane, { isConnected: false }), "reject");
+  await walk(600, pane => ({ ...pane }), "reject"); // Same selector, different element.
+});
+
+test("a late extension at the old bottom reveals another row in the document and a pane", async () => {
+  const origin = "http://127.0.0.1";
+  const slot = new BrowserSlot();
+  try {
+    const context = await newContext(await slot.acquire(15000));
+    const page = await context.newPage();
+    for (const pane of [false, true]) {
+      const url = origin + (pane ? "/pane" : "/document");
+      const body = `<!doctype html>
+        <style>
+          body { margin:0 }
+          #pane { ${pane ? "height:180px;overflow:auto" : ""} }
+          main { height:calc(${pane ? "180px" : "100vh"} + 200px) }
+          p { margin:0;position:sticky;top:0 }
+        </style>
+        <section id="pane"><main><p>A</p></main></section>
+        <script>
+          const view = ${pane ? 'document.querySelector("#pane")' : "window"};
+          view.onscroll = () => {
+            const list = document.querySelector("main");
+            if (!list.style.height) list.style.height = list.offsetHeight + 200 + "px";
+            else list.querySelector("p").textContent = "B";
+          };
+        </script>`;
+      await page.route(url, route => route.fulfill({ contentType: "text/html", body }));
+      await page.goto(url);
+      const result = await perform(page, {
+        collect: "p", scroll: true, scrollBy: 200, ...(pane ? { scrollContainer: "#pane" } : {}),
+        limit: 2, stableMs: 80, timeoutMs: 1500,
+      }, origin, 3000);
+      assert.deepEqual(result, { url, values: ["A", "B"], rounds: 2, stopReason: "limit" });
+    }
+    await context.close();
+  } finally {
+    await slot.close();
+  }
+});
+
 test("step through delayed virtual rows in a document, a pane and a same-origin frame", async () => {
   const server = createServer((req, res) => {
     if (req.url === "/robots.txt") return res.writeHead(404).end();
@@ -289,6 +384,39 @@ test("step through delayed virtual rows in a document, a pane and a same-origin 
     await slot.close();
     server.close();
   }
+});
+
+test("a pre-click change restarts stability even if the old price returns", async ({ mock }) => {
+  let now = 0, checking = false, clicked;
+  mock.method(performance, "now", () => now);
+  const origin = "http://127.0.0.1";
+  const button = {
+    count: () => 1, isVisible: () => true,
+    isEnabled() { checking = true; return true; },
+    click() { clicked = now; },
+  };
+  const rows = {
+    evaluateAll() {
+      // At 150 the control check catches an incomplete row. The old price
+      // reappears at 200, followed by a correction at 250.
+      const price = checking && now === 150 ? null : now < 250 ? "10" : "12";
+      const row = clicked === undefined ? ["A", price] : ["B", "30"];
+      return { values: [row], truncated: false };
+    },
+  };
+  const page = {
+    url: () => origin + "/", mainFrame() {}, on() {}, off() {},
+    locator: css => css === "css=button" ? button : rows,
+    waitForTimeout(ms) { now += ms; },
+  };
+  const result = await perform(page, {
+    collect: "p", loadMore: "button", keyAttr: "data-id", fields: { price: { required: true } },
+    stableMs: 150, timeoutMs: 600, maxRounds: 1,
+  }, origin, 3000);
+  assert.equal(clicked, 400);
+  assert.deepEqual(result.conflicts, [{ key: "A", fields: { price: "12" } }]);
+  assert.equal(result.rows[0].conflicted, true);
+  assert.equal(result.rows[1].key, "B");
 });
 
 test("required fields wait for one nonblank value in every row before a click", async () => {

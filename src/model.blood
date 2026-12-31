@@ -63,6 +63,12 @@ pub struct Fingerprint {
     @std.Json(omit_empty)
     pub product_id: Option<str> = .None
     @std.Json(omit_empty)
+    pub price_currency: Option<str> = .None
+    @std.Json(omit_empty)
+    pub price_unit: Option<str> = .None
+    @std.Json(omit_empty)
+    pub price_variant: Option<str> = .None
+    @std.Json(omit_empty)
     pub repeated_label: Option<bool> = .None
 }
 

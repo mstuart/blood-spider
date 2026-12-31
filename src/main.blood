@@ -98,7 +98,9 @@ priv fn emit_rows(mut writer: Writer, source: str, html: str, spec: Contract, pr
     }
 }
 
-priv enum CliSelection { Pages, Direct(PreparedField), Rows(PreparedContract) }
+priv struct DirectSelection { field: PreparedField, json_suffix: str }
+
+priv enum CliSelection { Pages, Direct(DirectSelection), Rows(PreparedContract) }
 
 priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fails { Problem } {
     if !cfg.schema.is_empty() {
@@ -108,14 +110,14 @@ priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fai
     }
     if cfg.direct.css.is_empty() && cfg.direct.xpath.is_empty() { return .Pages }
     let field = prepare_field(cfg.direct) ?? fail problem("invalid CSS, XPath or attribute")
-    .Direct(move field)
+    .Direct(DirectSelection { field: move field, json_suffix: direct_json_suffix(cfg.format, cfg.values) })
 }
 
-priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField, compact: bool = false,
+priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, direct: DirectSelection,
     repair_html: bool = false) fails { Problem } {
-    let values = try { select_html(prepared, page.html, repair_html)? } catch { e => fail problem("selection failed ($e)") }
+    let values = try { select_html(direct.field, page.html, repair_html)? } catch { e => fail problem("selection failed ($e)") }
     if writer.format == .Json || writer.format == .Jsonl {
-        append_direct_json(mut writer, page.url, values.view_of(), compact) ?? fail problem("result too large")
+        append_direct_json(mut writer, page.url, values.view_of(), direct.json_suffix) ?? fail problem("result too large")
         return
     }
     for i in 0..values.len() {
@@ -241,7 +243,7 @@ priv fn run_cli(cfg: Options) -> u8
             if partial { writer.issues += 1 }
         } else { pages.push(one_page(cfg)?) }
         for page in pages {
-            if selection is .Direct(field) { emit_values(mut writer, page, spec, field, cfg.values, cfg.repair_html)? }
+            if selection is .Direct(direct) { emit_values(mut writer, page, spec, direct, cfg.repair_html)? }
             else if selection is .Rows(plan) {
                 // Index pages often have no product rows. Skip those pages only.
                 // A matching row with a failed contract must still fail the run.
@@ -313,7 +315,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.39.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.40.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

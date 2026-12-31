@@ -57,10 +57,9 @@ fn archive_session_resolves_each_page_against_its_own_url() -> Result<()> {
         session.archive_links(&[pages[0]; 1001]).unwrap_err().kind(),
         ErrorKind::InvalidInput
     );
-    assert_eq!(
-        session.links(html, "offline").unwrap_err().kind(),
-        ErrorKind::InvalidData
-    );
+    let rejected = session.links(html, "offline").unwrap_err();
+    assert_eq!(rejected.kind(), ErrorKind::InvalidData);
+    assert_eq!(blood_spider::page_error(&rejected), Some("invalid_url"));
     assert_eq!(session.archive_links(&pages)?, expected);
     assert_eq!(
         session.links(html, "https://b.test/")?,

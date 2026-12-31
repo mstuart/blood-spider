@@ -1,0 +1,84 @@
+namespace spider
+
+priv const QUOTE_SCHEMA: str = r#"{"rows":"article","key":"sku","fields":[
+    {"name":"sku","css":":scope","attr":"data-sku"},
+    {"name":"amount","css":".price","type":"number","witness":"[itemprop=price]"},
+    {"name":"stock","css":".stock","type":"integer"}]}"#
+priv const QUOTE_HTML: str = r#"<article data-sku="A" data-variant-id="001" data-currency="CAD">
+    <div data-unit="L"><b class="price" data-currency="usd" itemprop="price">29.00</b></div>
+    <span class="stock">8</span></article>"#
+
+test "a stable SKU and price witness cannot confirm a different currency, unit or variant" {
+    let c = parse_contract(QUOTE_SCHEMA)?
+    let saved = extract(QUOTE_HTML,c,[])?
+    let fp = saved[0].fields[1].fingerprint
+    assert fp.price_currency == .Some("USD") && fp.price_unit == .Some("L") && fp.price_variant == .Some("001")
+    assert saved[0].fields[0].fingerprint.price_variant is .None
+    assert saved[0].fields[2].fingerprint.price_currency is .None
+    let fresh = QUOTE_HTML.replace("29.00","31.25").replace("usd"," USD ").replace("CAD","EUR")
+    assert extract(fresh,c,saved.view_of())?[0].fields[1].value == "31.25"
+    for html in [fresh.clone(), fresh.replace("class=\"price\"","class=\"new\"")] {
+        for changed in [html.replace(" USD ","GBP"),html.replace(" USD ",""),html.replace(" USD ","US"),
+            html.replace("001","1"),html.replace("001","x".repeat(257)),html.replace("L","kg"),
+            html.replace("L","3"),html.replace("L","a".repeat(65))] {
+            let rows = recover(changed,c,saved.view_of(),75)?
+            assert rows[0].key == "A" && rows[0].fields[0].status == "ok"
+            let price = rows[0].fields[1]
+            assert price.status == "drift" && price.detail.contains("price ")
+            assert price.value.is_empty() && price.witness_value.is_empty()
+            assert rows[0].fields[2].status == "ok" && rows[0].fields[2].value == "8"
+            assert export_rows("shop",rows.view_of(),c,.Json)?.contains("\"amount\":null")
+        }
+    }
+}
+
+test "price evidence follows explicit amount projections and stops at the row" {
+    let c = Contract { rows: "article", fields: [
+        Field { name: "amount", xpath: "./b/@data-price", kind: "number" },
+        Field { name: "currency", css: "b::attr(data-currency)" },
+        Field { name: "price", css: "b", kind: "integer" },
+        Field { name: "quoted", css: "meta", attr: "content" },
+    ] }
+    let html = "<section data-variant-id=outside><article data-unit=12><b data-price=5 data-currency=CAD>8</b><meta itemprop='cost price' content=5 data-currency=CAD></article></section>"
+    let rows = extract(html,c,[])?
+    let fp = rows[0].fields[0].fingerprint
+    assert fp.price_currency == .Some("CAD") && fp.price_unit is .None && fp.price_variant is .None
+    let fresh = html.replace("outside","different").replace("unit=12","unit=15").replace("=5","=6")
+    assert verified(extract(fresh,c,rows.view_of())?.view_of())
+    let changed = extract(fresh.replace("CAD","GBP"),c,rows.view_of())?
+    assert changed[0].fields[0].status == "drift"
+    assert changed[0].fields[1].status == "ok" && changed[0].fields[1].value == "GBP"
+    assert changed[0].fields[2].status == "ok" && changed[0].fields[2].value == "8"
+    assert changed[0].fields[3].status == "drift"
+}
+
+test "legacy price records restore context and reject mismatched evidence" {
+    let first = record(QUOTE_HTML,QUOTE_SCHEMA)?
+    let second = record(QUOTE_HTML.replace("29.00","30.00"),QUOTE_SCHEMA)?
+    let text = std.json.encode(first)
+    let history = learn_memory([first.clone(),second.clone()])?
+    let extra = ",\"price_currency\":\"USD\",\"price_unit\":\"L\",\"price_variant\":\"001\""
+    assert text.contains(extra)
+    let legacy = text.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == first.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == first.expected
+    let memory = read_memory(history.replace(extra,""))?
+    assert extract_memory(QUOTE_HTML.replace("usd","GBP"),memory,75)?[0].fields[1].status == "drift"
+    for forged in [extra.replace("USD","GBP"),extra.replace("L","kg"),extra.replace("001","002")] {
+        assert (try read_snapshot(text.replace(extra,forged))) is .Err(InputError.Snapshot)
+        assert (try read_memory(history.replace(extra,forged))) is .Err(MemoryError.Unverified)
+    }
+}
+
+test "a retired unmarked selector still constrains the price currency in memory" {
+    let first = record("<b class=old data-price=9 data-currency=USD></b>",
+        r#"{"fields":[{"name":"amount","css":".old","attr":"data-price"}]}"#)?
+    let second = record("<b class=new data-price=7 data-testid=due></b>",
+        r#"{"fields":[{"name":"amount","css":".new","attr":"data-price"}]}"#)?
+    let memory = read_memory(learn_memory([move first,move second])?)?
+    for html in ["<b class=new data-price=12 data-testid=due data-currency=USD></b>",
+        "<b data-price=12 data-testid=due data-currency=USD></b>"] {
+        assert extract_memory(html,memory,75)?[0].fields[0].value == "12"
+        assert extract_memory(html.replace("USD","JPY"),memory,75)?[0].fields[0].status == "drift"
+    }
+}

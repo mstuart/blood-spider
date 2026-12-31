@@ -342,9 +342,9 @@ By default, `scroll: true` jumps to the bottom of the document. If the applicati
 }
 ```
 
-Choose a step smaller than the height of the visible list so consecutive samples overlap. With `scrollBy`, Spider can cross a window containing only known rows. It waits the full `timeoutMs` for updates, then advances again if the last step moved down and there is more room to scroll. Each step counts toward `maxRounds`. Allow time for duplicate windows in the plan or session deadline.
+Choose a step smaller than the height of the visible list so consecutive samples overlap. With `scrollBy`, Spider can cross a window containing only known rows. It waits the full `timeoutMs` for updates, then checks the scroll position and remaining space again. If the last step moved down and the viewport is still below its starting point, Spider can continue into space added during the wait. It stops if the list has shrunk to fit the viewport. Each step counts toward `maxRounds`. Allow time for duplicate windows in the plan or session deadline.
 
-Use both options only with `scroll: true`. You can omit either option. A container selector must match one element with a positive client height when Spider scrolls it. Without a step, Spider scrolls directly to the bottom of the panel. The row selector still applies to the whole document or the selected frame. Include the panel in the row selector to exclude unrelated rows.
+Use both options only with `scroll: true`. You can omit either option. A container selector must match one element with a positive client height when Spider scrolls it. During stepped collection, Spider refuses to scroll a replacement panel even if it matches the same selector. Without a step, Spider scrolls directly to the bottom of the panel. The row selector still applies to the whole document or the selected frame. Include the panel in the row selector to exclude unrelated rows.
 
 If a list assigns new keys before their labels or prices arrive, [match a label to its row](#match-a-label-to-its-row) on every scroll. When the application marks the panel busy on every refresh, use a selector such as `#products[aria-busy="false"] [data-id]` to sample only completed updates. A separate wait before collection covers only the first window. Without a completion marker, choose `stableMs` longer than the expected delay between field updates and inspect the results for stale pairs.
 
@@ -357,7 +357,7 @@ Spider samples all matches together before the first click or scroll and after e
 | `stableMs`  | 200     | Require the selected values to stay unchanged for 1 to 5,000 ms.                                     |
 | `timeoutMs` | 3,000   | Allow up to 30,000 ms per sampling window. Set it longer than `stableMs`. It also bounds each click. |
 
-Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. Spider keeps stable observations made during this wait, even if the page replaces them before the next click. Exclude placeholder text from the selector when possible. The plan or session deadline still applies across all rounds.
+Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. Spider keeps stable observations made during this wait, even if the page replaces them before the next click. If the pre-click check detects a change, the list must stay stable again for `stableMs` within the same window. Exclude placeholder text from the selector when possible. The plan or session deadline still applies across all rounds.
 
 Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if multiple controls match, the selected values never settle or a sample exceeds either limit. By default, navigation during collection also fails the action.
 
@@ -382,11 +382,33 @@ Omit `pageAttr` to use the element's text. The selector must match exactly one e
 
 If the pager updates before the rows, Spider can click past a page while its products are still loading. When each link carries its own page ID, add `"rowPageAttr": "data-from"` to the example. On page 2, Spider waits for at least one link and checks that every selected link has `data-from="2"`, including links beyond `limit`.
 
-Use `rowPageAttr` with `pageMarker` in a plan or [live session](#keep-a-page-open), with or without `keyAttr`. Spider compares each row's attribute with the page ID exactly, including case and whitespace. An empty list or a missing or different ID restarts the stability check for the whole sample. Spider records no values, rows, or conflicts from that sample. If the rows never match, the action fails at the round deadline without clicking again.
+Use `rowPageAttr` with `pageMarker` in a plan or [live session](#keep-a-page-open), with or without `keyAttr`. Spider compares each row's attribute with the page ID exactly, including case and whitespace. A missing or different ID restarts the stability check for the whole sample. An empty list does too, unless the pager [explicitly reports zero rows](#wait-for-all-rows-on-each-page). Spider records no values, rows, or conflicts from that sample. If the rows never match, the action fails at the round deadline without clicking again.
 
-Choose an attribute that changes with the row content. If the site updates all IDs before the content or adds more rows later, use a page marker that signals the completed update.
+Choose an attribute that changes with the row content. If the site updates all IDs before the content, use a page marker that signals the completed update.
 
 With a marker, same-document history changes are allowed. The result includes the final URL. A reload or replacement document still fails. For a link that loads a new document, [follow the destination in a crawl](filters.md#follow-a-custom-attribute).
+
+### Wait for all rows on each page
+
+Some lists render a few rows at a time. The first row can have the right page ID and stay unchanged for `stableMs` while other rows are still loading. If the pager reports how many rows to expect on the current page, read that attribute with `rowCountAttr`.
+
+```json
+{
+  "collect": "#products a",
+  "attr": "href",
+  "loadMore": "#next",
+  "pageMarker": "[aria-current=page]",
+  "pageAttr": "data-page",
+  "rowPageAttr": "data-from",
+  "rowCountAttr": "data-count"
+}
+```
+
+For a marker with `data-page="2" data-count="12"`, Spider waits for exactly 12 matching links, each with `data-from="2"`, before starting the stability check. It counts all matches, including hidden rows and duplicates, before applying `limit`. Use the expected count for this page. A running count of rendered items or a total across all pages can give incorrect results.
+
+Use `rowCountAttr` with `pageMarker` in a plan or live session. You can omit `rowPageAttr` if rows lack page IDs. The count must match the decimal number of rows from 0 to 1,000 exactly, without spaces, leading zeros, or separators. If the count stays missing, invalid, or different through `timeoutMs`, collection fails without saving the partial sample or clicking again.
+
+An explicit `0` with no matching rows permits an empty page even with `rowPageAttr`. If it stays empty for the full window, Spider stops without another click.
 
 ### Check why collection stopped
 

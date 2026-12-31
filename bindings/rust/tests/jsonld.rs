@@ -154,6 +154,7 @@ fn jsonld_session_protocol() -> Result<()> {
     let mut rejected = spider.jsonld_session(None)?;
     let err = rejected.jsonld("limit").unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
+    assert_eq!(blood_spider::page_error(&err), Some("limit"));
     assert_eq!(rejected.jsonld("after-failure")?.scripts, 1);
     rejected.close()?;
 
@@ -166,6 +167,7 @@ fn jsonld_session_protocol() -> Result<()> {
             broken.jsonld_many(&pages).unwrap_err()
         };
         assert_eq!(err.kind(), ErrorKind::InvalidData);
+        assert_eq!(blood_spider::page_error(&err), None);
         assert!(err.to_string().contains("page 2"));
         let err = broken.jsonld("root").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::BrokenPipe);

@@ -1,6 +1,14 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
 import type { ReaderOptions, Article, ProseOptions, ProseSession, CrawlPage, CrawlOptions, CrawlStream } from "./index.js";
-import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type JsonLdSession, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, SpiderError, type ArchivePage, type ArchiveSession, type JsonLdReport, type JsonLdSession, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+
+export function checkError(error: unknown) {
+  if (error instanceof SpiderError) {
+    const reason: string | undefined = error.pageError;
+    // @ts-expect-error Process failures have no page rejection reason.
+    const required: string = error.pageError;
+  }
+}
 
 export async function checkCrawl(spider: Spider, url: string) {
   const options: CrawlOptions = { depth: 1, limit: 25, follow: "a.product" };

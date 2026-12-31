@@ -27,10 +27,10 @@ fn selectors() -> Result<()> {
         spider.links(LINKS, "https://example.org/news/")?,
         ["https://example.org/news/a"]
     );
-    assert_eq!(
-        spider.css(&large, "a").unwrap_err().kind(),
-        ErrorKind::InvalidData
-    );
+    let rejected = spider.css(&large, "a").unwrap_err();
+    assert_eq!(rejected.kind(), ErrorKind::InvalidData);
+    assert_eq!(rejected.to_string(), "Spider rejected the page (limit)");
+    assert_eq!(blood_spider::page_error(&rejected), Some("limit"));
     Ok(())
 }
 
@@ -226,7 +226,8 @@ fn readers() -> Result<()> {
 fn invalid_inputs() {
     let spider = Spider::default();
     assert!(spider.css("html", "p\0").is_err());
-    assert!(spider.css(&"x".repeat(1000000), "[").is_err());
+    let failed = spider.css(&"x".repeat(1000000), "[").unwrap_err();
+    assert_eq!(blood_spider::page_error(&failed), None);
     assert!(spider.markdown(&"\n".repeat(2097152)).is_err());
     assert!(Spider::new("/missing/spider").markdown("x").is_err());
 }

@@ -49,3 +49,78 @@ test "prose accepts a leaf container and rejects excessive depth and block count
     assert (try prose_text("<div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><div><p>Deep.</p>")) is .Err(ExtractError.Limit)
     assert (try prose_text("<p>Short.</p>".repeat(20001))) is .Err(ExtractError.Limit)
 }
+
+test "prose recovers one mixed block in order, including inline text and a small paragraph once" {
+    let first = "The morning ferry returned to service after workers finished the repairs on the west pier."
+    let next = "The captain asked all riders to wait behind the gate until the boat came to a stop."
+    let last = "Three more boats will arrive before the end of the afternoon."
+    let story = "<div><p>Harbor report.</p>$first<br><em>$next</em><br><i hidden>draft</i>$last</div>"
+    let html = "<p>Before.</p>$story<p>After.</p>"
+    assert prose_text(html)? == "Before.\nHarbor report. $first $next $last\nAfter."
+    assert prose_markdown(html)? == "Before.\n\nHarbor report.\n\n$first  \n*$next*  \n$last\n\nAfter.\n"
+    // An empty child produced no ordinary blocks, even at the end of the scan.
+    let tail = "<div><div></div>$first<br>$next<br>$last</div>"
+    assert prose_text("<p>Before.</p>$tail")? == "Before.\n$first $next $last"
+}
+
+test "prose leaves explicit regions and marked modules alone on mixed layouts" {
+    let line = "The main crossing stays open every day for passengers traveling between the two islands."
+    let lines = "$line<br>$line<br>$line"
+    let mixed = "<div>$lines<p>Notice.</p></div>"
+    assert prose_text("<article>$mixed</article>")? == "Notice."
+    assert prose_text("<main><p>$line</p></main>$mixed")? == line
+    assert prose_text("<div itemprop='articleBody'>$mixed</div>")? == "Notice."
+    assert prose_text("<div class='comments'>$mixed</div>")? == "Notice."
+    assert prose_text("<div>$lines<p>Notice.</p><span class='promo'>Offer</span></div>")? == "Notice."
+    assert prose_text("<div>$lines<p>Notice.</p><div role='navigation'>Other</div></div>")? == "Notice."
+    assert prose_text("$mixed$mixed")? == "Notice.\nNotice."
+}
+
+test "prose requires substantial unlinked mixed text separated by visible direct breaks" {
+    let line = "The main crossing stays open every day for passengers traveling between the two islands."
+    let note = "<p>Notice.</p>"
+    assert prose_text("<div>Short<br>plain<br>text$note</div>")? == "Notice."
+    assert prose_text("<div>$line<br>$line<br hidden>$line$note</div>")? == "Notice."
+    assert prose_text("<div>$line<br>$line<br><a href='/'>$line</a>$note</div>")? == "Notice."
+    assert prose_text("<div>$line<br>$line<br>$line<p>$line $line</p></div>")? == "$line $line"
+}
+
+test "prose narrows unmarked layouts only at edges with short linked blocks" {
+    let line = "During the summer the ferry will carry passengers across the river every day between dawn and dusk."
+    let story = "<section><p>$line</p><p>$line</p><p>$line</p></section>"
+    let links = "<ul><li>More <a href='/'>news</a></li><li>Other <a href='/'>stories</a></li></ul>"
+    let close = "The local office will answer questions on Friday."
+    let text = "$line\n$line\n$line"
+    assert prose_text("$links$story$links")? == text
+    assert prose_markdown("$links$story$links")? == "$line\n\n$line\n\n$line\n"
+    assert prose_text("$links$story<div>$close</div>")? == "$text\n$close"
+    assert prose_text("<div>$close</div>$story$links")? == "$close\n$text"
+    assert prose_text("<div>$close</div>$story")? == "$close\n$text"
+    // The section excludes a real closing paragraph. Its enclosing DIV keeps it.
+    assert prose_text("$links<div>$story<p>Done.</p></div>$links")? == "$text\nDone."
+}
+
+test "prose narrowing preserves exterior paragraphs, quotations and explicit regions" {
+    let line = "During the summer the ferry will carry passengers across the river every day between dawn and dusk."
+    let story = "<div><p>$line</p><p>$line</p><p>$line</p></div>"
+    let link = "<h3>More <a href='/'>news</a></h3>"
+    let text = "$line\n$line\n$line"
+    assert prose_text("$story<p>Done.</p>$link")? == "$text\nDone.\nMore news"
+    assert prose_text("$link<blockquote>Keep this.</blockquote>$story")? == "More news\nKeep this.\n$text"
+    assert prose_text("$story<div>$line</div>$link")? == "$text\n$line\nMore news"
+    assert prose_text("<main>$link$story</main>")? == "More news\n$text"
+    assert prose_text("<article>$story$link</article>")? == "$text\nMore news"
+    assert prose_text("<div itemprop='articleBody'>$story$link</div>")? == "$text\nMore news"
+    assert prose_text("$story$story$link")? == "$text\n$text\nMore news"
+}
+
+test "prose narrowing uses surviving paragraphs and bypasses mixed layouts" {
+    let line = "During the summer the ferry will carry passengers across the river every day between dawn and dusk."
+    let link = "<h3>More <a href='/'>news</a></h3>"
+    let pair = "<p>$line $line</p><p>$line</p>"
+    let masked = "<div class='related'><p>$line</p></div>"
+    assert prose_text("<div>$pair$masked</div>$link")? == "$line $line\n$line\nMore news"
+    let story = "<div>$pair<p>$line</p></div>"
+    let mixed = "<div>$line<br>$line<br>$line<div></div></div>"
+    assert prose_text("$story$link$mixed")? == "$line $line\n$line\n$line\nMore news\n$line $line $line"
+}

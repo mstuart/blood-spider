@@ -68,8 +68,8 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
     loop {
         let item = reader.next_page() ?? fail problem("cannot read committed page")
         let .Some(page) = item else { break }
-        if cfg.discovery || cfg.articles {
-            let row = reader_record(page, cfg.discovery, mut any, mut issues)?
+        if cfg.discovery || cfg.articles || cfg.collections {
+            let row = reader_record(page, cfg, mut any, mut issues)?
             if !row.is_empty() {
                 std.sys.Stdio.write_out_no_sigpipe("$row\n") ?? fail problem("cannot write to stdout")
             }

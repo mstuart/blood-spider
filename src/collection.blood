@@ -1,0 +1,136 @@
+namespace spider
+
+/// Visible list or collection text in source order. Blocks are separated by
+/// blank lines. The region is "main" for a single nonempty landmark and
+/// "document" when reading the surrounding page instead.
+@derive(std.Json)
+pub struct Collection {
+    pub text: str = ""
+    pub blocks: u64 = 0
+    pub r#region: str = "document"
+}
+
+priv fn collection_flush(mut result: Collection, mut buffer: str) fails { ExtractError } {
+    if buffer.is_empty() { return }
+    let line = clean_spaces(buffer)
+    buffer = ""
+    if line.is_empty() { return }
+    if result.blocks >= 20000 { fail .Limit }
+    if result.blocks > 0 { result.text.push("\n\n") }
+    result.text.push(line)
+    result.blocks += 1
+}
+
+// Product grids and event calendars can live inside one page-wide form.
+// Inspect only outer forms so that nested markup cannot multiply the work.
+priv fn collection_form(page: bsoup.Soup, form: bsoup.Node) -> bool {
+    let items = 0u64
+    for child in page.descendants(form) {
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        let role = std.text.ascii_lower_str(signal(page, child, "role", "").trim())
+        if tag == "main" || role == "main" { return true }
+        if tag == "article" || tag == "li" || tag == "tr" || role == "row" || role == "listitem" {
+            items += 1
+            if items >= 2 { return true }
+        }
+    }
+    false
+}
+
+priv fn collection_skip(page: bsoup.Soup, node: bsoup.Node, tag: str, role: str, document: bool) -> bool {
+    if tag == "dialog" && !page.has_attr(node, "open") { return true }
+    if tag == "head" || tag == "title" || tag == "nav" || tag == "svg" || tag == "iframe" ||
+        tag == "input" || tag == "button" || tag == "textarea" || tag == "output" || tag == "label" ||
+        tag == "select" || tag == "option" || tag == "datalist" || tag == "legend" || role == "navigation" ||
+        role == "search" || role == "button" || role == "textbox" || role == "combobox" ||
+        role == "searchbox" || inactive_markup(page, node) { return true }
+    // The shared visibility check bounds attribute parsing. Omit subtrees
+    // whose inline hiding hints exceed those bounds.
+    if page.attr(node, "style") is .Some(css) && css.len() > 2048 { return true }
+    if page.attr(node, "aria-hidden") is .Some(aria) && aria.len() > 256 { return true }
+    if !document { return false }
+    if tag == "address" || tag == "menu" || role == "banner" { return true }
+    // Link lists and teaser cards are often the collection itself. Preserve
+    // other markers so a related or sponsored list can still be filtered.
+    let mark = article_marker(page, node).replace("link-list", "links").replace("teaser", "card")
+    for token in mark.split_whitespace() {
+        if token == "nav" || token == "dropdown" || token.starts_with("dropdown-") { return true }
+    }
+    reading_skip(tag, mark, role, false) && !reading_layout(tag, mark, role, false)
+}
+
+priv fn collection_block(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    if md_block(tag) || tag == "li" || tag == "td" || tag == "th" || tag == "br" { return true }
+    let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
+    role == "listitem" || role == "cell" || role == "main" || role == "row" ||
+        role == "gridcell" || role == "rowheader" || role == "columnheader"
+}
+
+// Search and read the first outer landmark in the same walk. A second
+// independent landmark invalidates the choice, even if it contains no text.
+// With no clear choice, repeat once over the page with furniture filtering.
+priv fn collection_pass(page: bsoup.Soup, document: bool) -> Collection fails { ExtractError } {
+    let result = Collection {}
+    let buffer = ""
+    let main: Option<bsoup.Node> = .None
+    let form: Option<bsoup.Node> = .None
+    let parent = page.root()
+    let cursor = page.first_child(parent)
+    let depth = 0u64
+    loop {
+        let reading = document || main is .Some(_)
+        let .Some(node) = cursor else {
+            if depth == 0 { break }
+            if reading && (collection_block(page, parent) || main == .Some(parent)) {
+                collection_flush(mut result, mut buffer)?
+            }
+            if main == .Some(parent) { main = .None }
+            if form == .Some(parent) { form = .None }
+            cursor = page.next_sibling(parent)
+            parent = page.parent(parent) ?? fail ExtractError.Html
+            depth -= 1
+            continue
+        }
+        cursor = page.next_sibling(node)
+        if page.kind(node) is .Text | .CData {
+            if reading { buffer.push(page.data(node)) }
+            continue
+        }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
+        if collection_skip(page, node, tag, role, document) { continue }
+        if tag == "form" {
+            if form is .Some(_) || (role != "main" && !collection_form(page, node)) { continue }
+            form = .Some(node)
+        }
+        if !reading && (tag == "main" || role == "main") {
+            if result.r#region == "main" { return Collection {} }
+            result.r#region = "main"
+            main = .Some(node)
+        }
+        if reading && collection_block(page, node) {
+            collection_flush(mut result, mut buffer)?
+        }
+        if depth >= 1024 { fail .Limit }
+        parent = node
+        cursor = page.first_child(node)
+        depth += 1
+    }
+    collection_flush(mut result, mut buffer)?
+    move result
+}
+
+/// Read short entries, headings and links without requiring article prose.
+pub fn collection(html: str) -> Collection fails { ExtractError } {
+    let doc = Document.parse(html)?
+    doc.collection()?
+}
+
+pub fn Document.collection(doc: Document) -> Collection fails { ExtractError } {
+    let primary = collection_pass(doc.page, false)?
+    if primary.blocks > 0 { return move primary }
+    collection_pass(doc.page, true)?
+}

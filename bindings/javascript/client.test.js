@@ -13,6 +13,19 @@ const links = "<a href='a'>α</a>\n<a href='a'>b</a><a>skip</a>";
 const large = "<a href='x'>a</a>".repeat(1001);
 const spider = new Spider();
 
+test("collections include short links and keep empty page positions", async () => {
+  const html = "<nav>Home</nav><main><ul><li><a>北</a></li><li>West</li></ul></main>";
+  const listing = { text: "北\n\nWest", blocks: 2, region: "main" };
+  assert.deepEqual(await spider.collection(html), listing);
+  const pages = ["<nav>Home</nav>", "<div>".repeat(1025), "<p>East</p>", html];
+  assert.deepEqual(await spider.collectionMany(pages), [
+    { ok: false, value: { text: "", blocks: 0, region: "document" } },
+    { ok: false, error: "limit" },
+    { ok: true, value: { text: "East", blocks: 1, region: "document" } },
+    { ok: true, value: listing },
+  ]);
+});
+
 test("selectors preserve duplicates and continue after errors", async () => {
   const expected = [
     { ok: true, value: ["a", "a"] },
@@ -75,6 +88,12 @@ test("malformed child output is rejected", {
 }, async () => {
   const bad = new Spider({ binary: process.env.SPIDER_BAD_BIN });
   await assert.rejects(bad.css("x", "a"), /Invalid css reply/);
+  for (const page of [
+    "overcount", "undercount", "region", "empty-ok",
+    "nonempty-failed", "empty-main", "empty-block", "single-lf",
+  ]) {
+    await assert.rejects(bad.collection(page), /Invalid collection reply/, page);
+  }
 });
 
 test("the deadline kills a stalled command", {

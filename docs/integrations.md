@@ -90,8 +90,8 @@ When the site serves several versions of the same page, [review and combine the 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
-asset=blood_spider-0.17.1-py3-none-any.whl
-gh release download v0.17.1 --repo mstuart/blood-spider \
+asset=blood_spider-0.18.0-py3-none-any.whl
+gh release download v0.18.0 --repo mstuart/blood-spider \
   --pattern "$asset" --pattern SHA256SUMS.txt
 grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -100,10 +100,10 @@ Check that the file reports `OK` before installing it. The checksum verifies the
 
 | Client  | Asset                                  | Install from the download directory                                                                            |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Python  | `blood_spider-0.17.1-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
-| Node.js | `blood-spider-0.17.1.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
-| Rust    | `blood-spider-0.17.1.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.17.1` directory. |
-| VS Code | `blood-spider-0.17.1.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+| Python  | `blood_spider-0.18.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.18.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.18.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.18.0` directory. |
+| VS Code | `blood-spider-0.18.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
 
 The following sections also show how to install each client directly from a source checkout.
 
@@ -181,19 +181,20 @@ Configure a path with `Spider::new(path)`. Set `spider.timeout` to a positive `s
 
 ## Choose an operation
 
-| Single page               | Python and Rust batch | Node.js batch  | Value                                                                |
-| ------------------------- | --------------------- | -------------- | -------------------------------------------------------------------- |
-| `extract(html, rule)`     | `extract_many`        | `extractMany`  | Keyed rows, typed fields and review status                           |
-| `css(html, selector)`     | `css_many`            | `cssMany`      | Matching strings in document order                                   |
-| `xpath(html, expression)` | `xpath_many`          | `xpathMany`    | Strings from Spider's batch XPath subset                             |
-| `links(html, base_url)`   | `links_many`          | `linksMany`    | Distinct same-origin URLs resolved against one base                  |
-| `article(html)`           | `article_many`        | `articleMany`  | Title, author, publication date, canonical URL, text and block count |
-| `markdown(html)`          | `markdown_many`       | `markdownMany` | Markdown string                                                      |
+| Single page               | Python and Rust batch | Node.js batch    | Value                                                                |
+| ------------------------- | --------------------- | ---------------- | -------------------------------------------------------------------- |
+| `extract(html, rule)`     | `extract_many`        | `extractMany`    | Keyed rows, typed fields and review status                           |
+| `css(html, selector)`     | `css_many`            | `cssMany`        | Matching strings in document order                                   |
+| `xpath(html, expression)` | `xpath_many`          | `xpathMany`      | Strings from Spider's batch XPath subset                             |
+| `links(html, base_url)`   | `links_many`          | `linksMany`      | Distinct same-origin URLs resolved against one base                  |
+| `collection(html)`        | `collection_many`     | `collectionMany` | [Directory text, block count and region](collections.md)             |
+| `article(html)`           | `article_many`        | `articleMany`    | Title, author, publication date, canonical URL, text and block count |
+| `markdown(html)`          | `markdown_many`       | `markdownMany`   | Markdown string                                                      |
 
 For a batch, replace the first argument with a collection of HTML strings. Each call runs one process. A batch reuses a selector across all pages and returns one result per page in input order.
 
 - A selector with no matches succeeds with an empty list. Duplicate matches are preserved.
-- A page without article text or Markdown returns the empty payload. In a batch, check for `ok == false` without a page error or `Page::Empty` in Rust.
+- A page without article text, collection text or Markdown returns the empty payload. In a batch, check for `ok == false` without a page error or `Page::Empty` in Rust.
 - A record that exceeds a native limit can return `limit`. Other records keep their positions. An invalid selector, failed command, timeout or malformed reply fails the whole call.
 
 The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. All three clients cap stdout at 64 MiB. To stream a larger archive or provide a different base URL for each page, use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
@@ -204,7 +205,7 @@ With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.17.1.vsix
+code --install-extension editors/vscode/blood-spider-0.18.0.vsix
 ```
 
 In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.

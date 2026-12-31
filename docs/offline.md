@@ -21,6 +21,7 @@ Choose one output per run. Spider writes JSON Lines to standard output.
 | `--css CSS` or `--xpath PATH` | Matching values using [native selectors](query.md)                        |
 | `--schema FILE`               | Records with typed data and field checks                                  |
 | `--discover`                  | A [discovery report](discover.md) per page, including pages with no items |
+| `--collections`               | [Directories and schedules](collections.md) with nonempty text            |
 | `--articles`                  | [Articles](articles.md) with nonempty text                                |
 
 Add `--stats FILE` to inspect [request counts](journal.md#inspect-missing-pages) from the original crawl. A positive `pending` count means Spider still has work queued. Only [resuming the crawl](journal.md#save-and-replay-pages) can fetch those pages.

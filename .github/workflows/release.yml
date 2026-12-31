@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "benchmarks/collections/**", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -52,7 +52,7 @@ jobs:
           pattern: binary-*
           merge-multiple: true
           path: dist
-      - name: Replay the Linux archive on 2,305 saved pages
+      - name: Replay 2,305 article inputs and 162 directory inputs on Linux
         run: bash scripts/check_release.sh dist/blood-spider-*-linux-x86_64.tar.gz dist/reader.json
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

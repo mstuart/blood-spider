@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.17.1 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.18.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -18,6 +18,7 @@ Blood Spider 0.17.1 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `discover INPUT`                                                     | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
 | `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
 | `extract INPUT --memory FILE`                                        | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
+| `collection INPUT [--text]`                                          | [Read a list or directory](../collections.md) with headings and linked text.                                                                                       |
 | `article INPUT [--text]`                                             | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
 | `jsonld INPUT [--type NAME]`                                         | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                                                      |
 | `inspect FILE --output REPORT.html`                                  | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                                                          |
@@ -49,7 +50,7 @@ A direct selector returns one row per match by default. The field is `value`. Ad
 
 ### Process saved pages in a batch
 
-Run `spider batch article` or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
+Run `spider batch article`, `spider batch collection` or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
 ```sh
 python3 -c 'import json, pathlib, sys
@@ -58,7 +59,7 @@ for name in sys.argv[1:]:
   examples/article.html examples/original.html | ./spider batch markdown
 ```
 
-Each complete line produces one JSON object in order. Read `article` for the same object as `spider article` or `markdown` for a string. Check `ok` before importing. An empty body keeps the payload and sets `ok` to `false`. If Spider cannot decode or process a record, it returns `ok: false` with an `error` and continues with the next line.
+Each complete line produces one JSON object in order. The `article` and `collection` keys hold the same objects as the corresponding single-page commands. The `markdown` key holds a string. Check `ok` before importing. An empty body keeps the payload and sets `ok` to `false`. If Spider cannot decode or process a record, it returns `ok: false` with an `error` and continues with the next line.
 
 Limit each HTML page to 2 MiB and each encoded line to 4 MiB, excluding the required LF or CRLF. The process exits with code 1 if any record failed or returned no text. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
 
@@ -193,7 +194,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.17.1`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.18.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -218,6 +219,7 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--discover`        | Off     | Crawl only. Emit a discovery report for each page in JSON or JSONL. Omit selectors and `--articles`.                                                                          |
 | `--follow CSS`      | Links   | Select the elements that supply links. Use the same selector on resume                                                                                                        |
 | `--auto-throttle`   | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums                                                                                     |
+| `--collections`     | Off     | Read short links and headings during a [crawl or journal export](../collections.md#crawl-and-replay-a-directory).                                                             |
 | `--articles`        | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.                                                                                                  |
 | `--stream`          | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`                                                                                         |
 | `--resume`          | Off     | Crawl only. Replay and continue the specified state file or journal                                                                                                           |
@@ -256,6 +258,7 @@ test "read a heading" {
 | `discover(html)`                                                   | [Inspect records and evidence](../discover.md) without a schema.                                                        |
 | `learn_memory(approved)`, `read_memory(text)`                      | Build and validate [layout memory](../memory.md#use-the-blood-api).                                                     |
 | `memory_contract(memory)`, `extract_memory(html, memory, minimum)` | Get the current contract and extract rows. Use `0` for strict checks.                                                   |
+| `collection(html)`, `doc.collection()`                             | [Read a list](../collections.md) and check which region supplied the text.                                              |
 | `article(html)`                                                    | [Read an article](../articles.md). Check for an empty `text` field.                                                     |
 | `jsonld(html, type_name)`                                          | [Find inline data](../jsonld.md) and check each issue. Use an empty type name for all objects.                          |
 | `open_journal(dir)`, `reader.next_page()`, `reader.stats()`        | [Read committed pages](../offline.md) with only filesystem access. Always defer `JournalReader.close(move reader)`.     |

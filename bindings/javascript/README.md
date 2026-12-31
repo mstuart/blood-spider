@@ -12,7 +12,7 @@ for (const page of await spider.markdownMany(["<p>Hello</p>", ""])) {
 }
 ```
 
-Use `css`, `xpath`, `links`, `article` or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process rejects the promise with `SpiderError`. Extraction is offline. TypeScript declarations are included.
+Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process rejects the promise with `SpiderError`. Extraction is offline. TypeScript declarations are included.
 
 Run `npm test` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
 

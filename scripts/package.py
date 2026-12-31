@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.17.1"
+VERSION = "0.18.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -40,6 +40,12 @@ def install(target, folder, suffix):
 def check_batch(exe, folder):
     # Exercise the wire protocol and paths with spaces on every distribution target,
     # including Windows and ARM. Treat an uncertain price as a partial result.
+    directory = Path("examples/collection.html").read_text(encoding="utf-8")
+    wire = json.dumps(directory).encode() + b"\r\n"
+    listing = json.loads(subprocess.check_output([exe, "batch", "collection"], input=wire, timeout=30))
+    expected = {"text": "Ferries\n\nWest Pier 08:30\n\nNorth Pier 09:15", "blocks": 3, "region": "main"}
+    if listing != {"ok": True, "collection": expected}:
+        raise ValueError("Changed collection result")
     memory = folder / "approved layouts.json"
     fixtures = Path("examples/memory")
     snapshots = []

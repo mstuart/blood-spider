@@ -1,0 +1,122 @@
+namespace spider
+
+test "collection retains linked headings, short repeated items and inline punctuation" {
+    let html = r#"<p>Outside</p><main><h1>Ferries</h1><ul>
+    <li><a href="/a">R&amp;<b>D</b></a> team&nbsp; A!</li>
+    <li><a href="/b">巴士</a></li><li><a href="/c">巴士</a></li>
+    </ul></main><p>Outside</p>"#
+    let result = collection(html)?
+    assert result.r#region == "main" && result.blocks == 4
+    assert result.text == "Ferries\n\nR&D team A!\n\n巴士\n\n巴士"
+    assert article(html)?.text.is_empty()
+}
+
+test "collection ignores hidden landmarks and treats nested main regions as one" {
+    let html = r#"<main hidden>Past</main><p>Outside</p>
+    <div style="DISPLAY: none !important"><main>Hidden</main></div>
+    <div aria-hidden="True"><div role="main">Hidden too</div></div>
+    <section role=" MAIN "><p>A</p><main>B</main><p>C</p></section>"#
+    let result = collection(html)?
+    assert result.r#region == "main" && result.blocks == 3
+    assert result.text == "A\n\nB\n\nC"
+}
+
+test "collection falls back to filtered document for absent, empty or competing landmarks" {
+    let links = "<ul><li><a>Fleet</a></li><li><a>Crews</a></li></ul>"
+    let page = "<nav>Menu</nav>$links<aside>Ads</aside><footer>Home</footer>"
+    for html in [page, "<main> <script>x</script><p hidden>old</p></main>$page",
+        "<main><a>Fleet</a></main><div role='main'>Crews</div>",
+        "<div class='newsletter'>Subscribe</div>$links<div role='navigation'>Next</div>"] {
+        let result = collection(html)?
+        assert result.r#region == "document" && result.blocks == 2
+        assert result.text == "Fleet\n\nCrews"
+    }
+}
+
+test "collection flushes text around cells, line breaks and non-block landmarks" {
+    let html = "<p>Skip</p><span role='main'>A<br>B<table><tr><th>C</th><td>1</td></tr></table>D</span>Skip"
+    let result = collection(html)?
+    assert result.r#region == "main" && result.blocks == 5
+    assert result.text == "A\n\nB\n\nC\n\n1\n\nD"
+}
+
+test "collection omits inactive and control subtrees and returns empty document" {
+    let html = r#"<head><title>Site</title></head><main><script>code</script>
+    <nav>Menu</nav><button>Go</button><template>Template</template>
+    <style>css</style><iframe>Frame</iframe><form>Search</form><svg>Icon</svg>
+    <span style="visibility: hidden">Hidden</span></main>"#
+    let result = collection(html)?
+    assert result.r#region == "document" && result.blocks == 0 && result.text.is_empty()
+    assert collection("")?.text.is_empty()
+}
+
+test "collection respects exclusions and leaves parsed document reusable" {
+    let doc = Document.without("<main><p>One</p><div class='ad'>Two</div></main><p>Other</p>", ".ad")?
+    assert doc.collection()?.text == "One"
+    assert doc.markdown()?.contains("Other")
+    assert doc.collection()?.text == "One"
+}
+
+test "collection bounds nested markup and nonempty blocks" {
+    let deep = ""
+    for _ in 0..1025 { deep.push("<div>") }
+    assert (try collection(deep)) is .Err(ExtractError.Limit)
+    let many = ""
+    for _ in 0..20000 { many.push("x<br>") }
+    assert collection(many)?.blocks == 20000
+    many.push("x")
+    assert (try collection(many)) is .Err(ExtractError.Limit)
+}
+
+test "collection reads records inside layout forms without their controls" {
+    let page = r#"<form><label>Filter</label><select><option>All</option></select>
+    <article><a>A</a></article><article><a>B</a></article><button>Submit</button></form>
+    <form role="search"><ul><li>X</li><li>Y</li></ul></form>"#
+    let result = collection(page)?
+    assert result.r#region == "document" && result.text == "A\n\nB"
+    let nested = collection("<form>Outside<main>One</main></form>")?
+    assert nested.r#region == "main" && nested.text == "One"
+}
+
+test "collection keeps populated slots but filters document navigation" {
+    let html = r#"<div class="nav"><a>Other</a></div><div class="dropdown-menu">Menu</div>
+    <section class="product-placeholder"><a>Hat</a></section>
+    <div class="ad-placeholder">Sale</div><div role="banner">Banner</div>"#
+    assert collection(html)?.text == "Hat"
+}
+
+test "collection preserves link lists and separates ARIA entries in the fallback" {
+    let html = r#"<div class="link-list" role="list"><a role="listitem">One</a><a role="listitem">Two</a></div>
+    <div class="teaser"><a>Three</a></div><div class="related link-list">Other</div>"#
+    let result = collection(html)?
+    assert result.r#region == "document" && result.text == "One\n\nTwo\n\nThree"
+}
+
+test "collection respects ARIA landmarks and table rows inside a form" {
+    let spans = collection("<span role=main>Fleet</span><span role=MAIN>Crews</span>")?
+    assert spans.r#region == "document" && spans.text == "Fleet\n\nCrews"
+    let list = "<form><div role=list><a role=listitem>A</a><a role=listitem>B</a></div></form>"
+    assert collection(list)?.text == "A\n\nB"
+    let grid = r#"<form><span role="row"><b role="columnheader">Dock</b><b role="columnheader">Time</b></span>
+    <span role="row"><i role="rowheader">West</i><i role="gridcell">8:00</i></span></form>"#
+    assert collection(grid)?.text == "Dock\n\nTime\n\nWest\n\n8:00"
+}
+
+test "collection ignores main landmarks inside closed dialogs" {
+    let dlg = "<dialog><main>Old</main></dialog><ul><li>Fleet</li></ul>"
+    let page = collection(dlg)?
+    assert page.text == "Fleet" && page.r#region == "document"
+    assert collection("<dialog open><main>West</main></dialog>")?.text == "West"
+}
+
+test "collection excludes private form control values and hidden descendants" {
+    let html = r#"<main><form><ul><li>A</li><li>B</li></ul>
+    <input type="password" value="secret"><input type="hidden" value="token">
+    <textarea>private</textarea><output>private</output><span role="textbox">private</span>
+    <div role="button">Submit</div><section inert><p>Old</p></section>
+    <div hidden><p>Old</p></div><div aria-hidden="true">Old</div></form></main>"#
+    assert collection(html)?.text == "A\n\nB"
+    let padding = ""
+    for _ in 0..2050 { padding.push(" ") }
+    assert collection("<div style='${padding}display:none'>Old</div>")?.text.is_empty()
+}

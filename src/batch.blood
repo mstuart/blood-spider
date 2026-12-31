@@ -48,6 +48,11 @@ priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<Prepare
         return BatchReply { ok: true, line: "{\"ok\":true,\"values\":${std.json.encode(values)}}\n" }
     }
     if mode == "links" { return batch_links(html, base) }
+    if mode == "collection" {
+        let list = try { collection(html)? } catch { e => return batch_failure(e) }
+        let ok = !list.text.is_empty()
+        return BatchReply { ok, line: "{\"ok\":$ok,\"collection\":${std.json.encode(list)}}\n" }
+    }
     if mode == "article" {
         let story = try { article(html)? } catch { e => return batch_failure(e) }
         let ok = !story.text.is_empty()
@@ -69,7 +74,7 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
         field = .Some(prepare_field(spec) ?? return 2)
     } else if mode == "extract" {
         if extraction is .None { return 2 }
-    } else if mode != "links" && ((mode != "article" && mode != "markdown") || !arg.is_empty()) { return 2 }
+    } else if mode != "links" && ((mode != "article" && mode != "collection" && mode != "markdown") || !arg.is_empty()) { return 2 }
     let line = std.bytes.Bytes.new()
     let status = 0u8
     loop {

@@ -30,12 +30,28 @@ pub struct Article {
     pub blocks: u64,
 }
 
+/// Text of a list or directory, including linked entries.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+pub struct Collection {
+    pub text: String,
+    pub blocks: u64,
+    pub region: CollectionRegion,
+}
+
+/// The selected main landmark or the document fallback.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CollectionRegion {
+    Main,
+    Document,
+}
+
 /// Each page in a batch retains its original position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Page<T> {
     /// Includes an empty list for a selector without matches.
     Ok(T),
-    /// An article or Markdown body was empty. Metadata is still available.
+    /// An article, collection or Markdown body was empty. Metadata is still available.
     Empty(T),
     /// The CLI rejected one record, e.g. because it exceeded a size limit.
     Error(String),
@@ -218,6 +234,29 @@ fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
     }
     let payload = row.get_mut(key)?.take();
     let expected = match key {
+        "collection" => {
+            let text = payload.get("text")?.as_str()?;
+            let blocks = payload.get("blocks")?.as_u64()?;
+            if blocks > 20_000 || (text.is_empty() && payload.get("region")? != "document") {
+                return None;
+            }
+            let mut count = 0;
+            if !text.is_empty() {
+                for part in text.split("\n\n") {
+                    count += 1;
+                    if count > blocks
+                        || part.trim_matches([' ', '\t']).is_empty()
+                        || part.contains(['\r', '\n'])
+                    {
+                        return None;
+                    }
+                }
+            }
+            if count != blocks {
+                return None;
+            }
+            !text.is_empty()
+        }
         "markdown" => !payload.as_str()?.is_empty(),
         "article" => !payload.get("text")?.as_str()?.is_empty(),
         _ => true,
@@ -451,6 +490,10 @@ impl Spider {
         self.batch(pages, "article", None, "article")
     }
 
+    pub fn collection_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
+        self.batch(pages, "collection", None, "collection")
+    }
+
     pub fn markdown_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
         self.batch(pages, "markdown", None, "markdown")
     }
@@ -469,6 +512,10 @@ impl Spider {
 
     pub fn article(&self, html: &str) -> io::Result<Article> {
         self.article_many(&[html])?.remove(0).into_value()
+    }
+
+    pub fn collection(&self, html: &str) -> io::Result<Collection> {
+        self.collection_many(&[html])?.remove(0).into_value()
     }
 
     pub fn markdown(&self, html: &str) -> io::Result<String> {

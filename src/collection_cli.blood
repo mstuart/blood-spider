@@ -1,0 +1,36 @@
+namespace spider
+
+priv fn page_collection(page: Page) -> Collection fails { Problem } {
+    try { collection(page.html)? } catch { e => fail problem("cannot read collection ($e)") }
+}
+
+priv fn read_collection(cfg: Options) -> u8
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let list = page_collection(one_page(cfg)?)?
+    let empty = list.text.is_empty()
+    let output = if !cfg.text { "${std.json.encode(list)}\n" } else if empty { "" } else { "${list.text}\n" }
+    write_result(cfg.output, output, if empty { 1 } else { 0 })?
+}
+
+test "collection is an explicit reader on single pages, crawls and journals" {
+    assert read_args(["collection", "input", "--text"])?.text
+    assert read_args(["crawl", "https://example.test", "--collections", "--stream"])?.collections
+    assert read_args(["export", "log", "--collections"])?.collections
+    for mode in ["--discover", "--articles", "--collections"] {
+        assert (try read_args(["crawl", "https://example.test", "--collections", mode.clone()])) is .Err(_)
+        assert (try read_args(["export", "log", mode.clone(), "--collections"])) is .Err(_)
+    }
+    assert (try read_args(["export", "log", "--collections", "--css", "a"])) is .Err(_)
+    assert (try read_args(["collection", "index", "--text", "--text"])) is .Err(_)
+    assert (try read_args(["crawl", "https://example.test", "--collections", "--format", "csv"])) is .Err(_)
+}
+
+test "batch collection returns the selected region with text, or an empty result" {
+    let listing = "<main><ul><li>North</li><li>South</li></ul></main>"
+    let expected = collection(listing)?
+    let row = batch_record("collection", std.json.encode(listing))
+    assert row.ok && row.line == "{\"ok\":true,\"collection\":${std.json.encode(expected)}}\n"
+    let empty = batch_record("collection", "\"<nav>Skip</nav>\"")
+    assert !empty.ok && empty.line.contains("\"blocks\":0")
+    assert batch_record("collection", "[]").line.contains("expected_string")
+}

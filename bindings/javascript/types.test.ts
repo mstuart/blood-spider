@@ -1,7 +1,9 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type Page, type Row } from "./index.js";
+import { Spider, type Collection, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
+  const collections: Promise<Page<Collection>[]> = spider.collectionMany([html]);
+  const list: Promise<Collection> = spider.collection(html);
   const records: Promise<Row[]> = spider.extract(html, { schema: "offers.json" });
   const review: Promise<Page<Row[]>[]> = spider.extractMany([html], {
     baseline: "recording.json",
@@ -20,5 +22,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { records, review, layouts };
+  return { records, review, layouts, collections, list };
 }

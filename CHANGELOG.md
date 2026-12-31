@@ -1,19 +1,15 @@
-# Blood Spider 0.17.1
+# Blood Spider 0.18.0
 
-This patch fixes three cases where an extraction could look successful and still return stale or incomplete data.
+## Keep short links in lists and directories
 
-## Wait for a fresh API response
+Run `spider collection examples/collection.html` to read a saved ferry schedule. Use `--text` for plain text, or keep the JSON output to see the block count and whether Spider found a main region. The [guide](https://github.com/mstuart/blood-spider/blob/v0.18.0/docs/collections.md) covers saved files, batches, crawls and offline exports.
 
-A request that starts before a click can finish redirecting after the click. Previously, the final response could satisfy `waitApi`. Spider now tracks the original request through the redirect chain. A fresh request can still follow redirects and satisfy the wait. Use a [field condition](https://github.com/mstuart/blood-spider/blob/v0.17.1/docs/browser.md) to distinguish responses that start after the same interaction.
+Choose `crawl --collections` to follow links even through pages with no readable text. If you already saved a crawl, use `export DIR --collections` to read it again offline. Use field selectors when you need the URL of each link.
 
-## Keep tables in articles
+Blood callers can reuse a parsed document with `Document.collection()`. Python, JavaScript, TypeScript and Rust clients support single pages and batches. They check the region, block count and response status before returning a result.
 
-The article reader now includes regular data tables directly inside a figure in an article. It skips mixed photo and table figures and tables marked for presentation.
+## Compare the readers
 
-On [480 previously scored articles](https://github.com/mstuart/blood-spider/tree/v0.17.1/benchmarks/figures), the change improved word F1 on nine pages and left the other 471 unchanged. The reader recovered 3,677 reference words and added 78 extra words. These pages informed development. The release workflow now checks the Linux archive on 2,305 saved pages.
+On [90 WCXB listings and collections from 88 domains](https://github.com/mstuart/blood-spider/tree/v0.18.0/benchmarks/collections), Spider collection scored 0.7438 mean word F1, Trafilatura 2.4.0 scored 0.6410 and Spider article scored 0.5333. Spider collection kept more reference text. Trafilatura had higher precision and returned text on every page. Both Spider readers rejected one page over 2 MiB. That page counts as zero.
 
-## Keep Word identifiers and quantities separate
-
-The optional [document reader](https://github.com/mstuart/blood-spider/blob/v0.17.1/docs/documents.md) now converts Word’s nonbreaking hyphens and positioned tabs to plain hyphens and tabs. A lot identifier like `AC-12` and the adjacent quantity `19 cartons` stay separate.
-
-Use the renderer and document reader from this tag with the matching CLI. The previous release introduced [batch checks against several approved layouts](https://github.com/mstuart/blood-spider/releases/tag/v0.17.0).
+We froze the readers and scoring rules before measuring this group and kept the 72 development pages separate. The release workflow now replays both commands on all 162 directory pages in addition to its article checks.

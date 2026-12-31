@@ -101,6 +101,11 @@ const topics = [
     description: "Check a field against several reviewed page layouts.",
   },
   {
+    id: "collections",
+    title: "Lists and directories",
+    description: "Read schedules, directories and short linked entries.",
+  },
+  {
     id: "articles",
     title: "Article text",
     description: "Read a single story or stream a collection of articles.",
@@ -312,7 +317,7 @@ const pageLinks = (page) =>
 const search = [];
 const outerHyphens = /^-|-$/gu;
 const pagePath =
-  /^(?:(?:\.\.?|pages)\/)*(?<name>start|guide|api|inspect|query|request|browser|webmcp|jobs|xpath|frontier|documents|operations|integrations|pipeline|homebrew|docker|adaptive|refresh|filters|requests-api|offline|audit|journal|prepared|discover|memory|articles|jsonld|https|benchmarks)\.md(?<fragment>#.*)?$/u;
+  /^(?:(?:\.\.?|pages)\/)*(?<name>start|guide|api|inspect|query|request|browser|webmcp|jobs|xpath|frontier|documents|operations|integrations|pipeline|homebrew|docker|adaptive|refresh|filters|requests-api|offline|audit|journal|prepared|discover|memory|articles|collections|jsonld|https|benchmarks)\.md(?<fragment>#.*)?$/u;
 const dataPath = /^(?:\.\.\/){1,2}benchmarks\/results\.json$/u;
 const relativePath = /^(?:\.\.\/){1,2}(?<path>.+)$/u;
 function docPage(source, page) {
@@ -382,7 +387,7 @@ function docPage(source, page) {
   const html = marked.parse(source + related, { renderer });
   const trail = topics.includes(page)
     ? `<a href="guide.html#more-guides">Guide</a> <i>/</i> ${page.title}`
-    : "Blood Spider <i>/</i> v0.17.1";
+    : "Blood Spider <i>/</i> v0.18.0";
   const toc = headings
     .map(({ id, title }) => `<a href="#${id}">${title}</a>`)
     .join("");
@@ -456,7 +461,7 @@ await Promise.all(
 ${page.id === "benchmarks" ? '<link rel="stylesheet" href="benchmarks.css"><script defer src="benchmarks.js"></script>' : ""}
 <script src="theme.js"></script><script defer src="index-data.js"></script><script defer src="app.js"></script>${page.id === "index" ? '<script defer src="demo.js"></script>' : ""}</head>
 <body><a class="skip" href="#main">Skip to content</a>
-<header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.17.1</span></a>
+<header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.18.0</span></a>
 <nav id="site-nav">${pageLinks(page)}<a class="github-mobile" href="${repo}">GitHub ${icon("up")}</a></nav>
 <div class="utils"><button aria-label="Search docs" id="find" type="button">${icon("search")} <span>Search docs</span> <kbd>/</kbd></button><button class="tool" aria-label="Switch theme" id="theme" type="button">${icon("moon")}${icon("sun")}</button><a href="${repo}" class="tool github-link" aria-label="GitHub repository">${icon("github")}</a><button class="tool" id="menu" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">${icon("menu")}</button></div></div></header>
 <main class="wrap" id="main">${content}</main>

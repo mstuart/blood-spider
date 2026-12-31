@@ -9,9 +9,9 @@ import subprocess
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 
-__all__ = ["Article", "Row", "Page", "Spider", "SpiderError"]
+__all__ = ["Article", "Collection", "Row", "Page", "Spider", "SpiderError"]
 T = TypeVar("T")
 
 
@@ -72,8 +72,17 @@ class Article:
 
 
 @dataclass(frozen=True)
+class Collection:
+    """The selected region and its text blocks in document order."""
+
+    text: str
+    blocks: int
+    region: Literal["main", "document"]
+
+
+@dataclass(frozen=True)
 class Page(Generic[T]):
-    """An empty article or Markdown body has ok=False and retains its value."""
+    """An empty article, collection or Markdown body has ok=False and retains its value."""
 
     ok: bool
     value: T | None = None
@@ -114,6 +123,27 @@ def _article(value: object) -> Article:
     )
 
 
+def _collection(value: object) -> Collection:
+    if (
+        not isinstance(value, dict)
+        or value.get("region") not in ("main", "document")
+        or type(value.get("blocks")) is not int
+        or not 0 <= value["blocks"] <= 20_000
+    ):
+        raise TypeError("invalid collection")
+    text = _string(value.get("text"))
+    count = value["blocks"]
+    # Bound the split even if a malformed reply contains millions of separators.
+    parts = text.split("\n\n", count) if text else []
+    if (
+        len(parts) != count
+        or (not text and value["region"] != "document")
+        or any(not part.strip(" \t") or "\n" in part or "\r" in part for part in parts)
+    ):
+        raise TypeError("invalid collection blocks")
+    return Collection(text=text, blocks=count, region=value["region"])
+
+
 def _unique(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
@@ -136,7 +166,7 @@ def _decode(raw: bytes, key: str, parse: Callable[[object], T]) -> Page[T]:
     elif key in ("values", "links"):
         expected = True
     else:
-        expected = bool(value.text if isinstance(value, Article) else value)
+        expected = bool(value.text if isinstance(value, (Article, Collection)) else value)
     if ok != expected:
         raise ValueError("inconsistent status")
     return Page(ok, value)
@@ -306,6 +336,9 @@ class Spider:
     def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
         return self._batch("article", None, pages, "article", _article)
 
+    def collection_many(self, pages: Iterable[str]) -> list[Page[Collection]]:
+        return self._batch("collection", None, pages, "collection", _collection)
+
     def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
         return self._batch("markdown", None, pages, "markdown", _string)
 
@@ -320,6 +353,9 @@ class Spider:
 
     def article(self, html: str) -> Article:
         return self.article_many([html])[0].unwrap()
+
+    def collection(self, html: str) -> Collection:
+        return self.collection_many([html])[0].unwrap()
 
     def markdown(self, html: str) -> str:
         return self.markdown_many([html])[0].unwrap()

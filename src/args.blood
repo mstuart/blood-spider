@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.17.1 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.18.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -22,13 +22,14 @@ priv const HELP: str = r#"spider 0.17.1 — extract web data and detect selector
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
-  spider batch article|markdown
+  spider batch article|collection|markdown
   spider batch links [BASE_URL]
   spider batch css SELECTOR
   spider batch xpath PATH
   spider jsonld INPUT [--type NAME] [--output FILE]
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]
+  spider collection INPUT [--text] [--output FILE]
   spider article INPUT [--text] [--output FILE]
   spider markdown INPUT [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
@@ -40,9 +41,9 @@ priv const HELP: str = r#"spider 0.17.1 — extract web data and detect selector
                    [--keep-going] [--stats FILE]
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
-                   [--follow CSS [--follow-attr NAME] | --paginate] [--auto-throttle] [--stream] [--articles | --discover]
+                   [--follow CSS [--follow-attr NAME] | --paginate] [--auto-throttle] [--stream] [--articles | --collections | --discover]
   spider audit DIR --schema FILE [--min-coverage 0..100]
-  spider export DIR [--css CSS | --xpath PATH | --schema FILE | --articles | --discover] [--stats FILE]
+  spider export DIR [--css CSS | --xpath PATH | --schema FILE | --articles | --collections | --discover] [--stats FILE]
   spider record INPUT --schema FILE [--output SNAPSHOT]
   spider replay SNAPSHOT [--schema FILE]
   spider test SNAPSHOT [--against FILE]
@@ -73,6 +74,7 @@ priv struct Options {
     text: bool = false
     values: bool = false
     articles: bool = false
+    collections: bool = false
     discovery: bool = false
     memory: str = ""
     approved: Vec<str> = []
@@ -111,7 +113,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         return Options { command: cmd.clone(), input: args[1].clone() }
     }
     let inspect = cmd == "inspect"
-    let live = cmd == "refresh" || cmd == "discover" || cmd == "jsonld" || cmd == "article" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
+    let live = cmd == "refresh" || cmd == "discover" || cmd == "jsonld" || cmd == "article" || cmd == "collection" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
     let offline = cmd == "export" || cmd == "audit"
     let query = cmd == "extract" || cmd == "crawl" || offline
     if !live && !inspect && !offline && cmd != "learn" && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
@@ -146,7 +148,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if cmd == "learn" && key == "--approve" { continue }
         if (cmd == "crawl" || offline) && key == "--discover" { cfg.discovery = true; continue }
         if cmd == "extract" && key == "--values" { cfg.values = true; continue }
-        if cmd == "article" && key == "--text" { cfg.text = true; continue }
+        if (cmd == "article" || cmd == "collection") && key == "--text" { cfg.text = true; continue }
+        if (cmd == "crawl" || offline) && key == "--collections" { cfg.collections = true; continue }
         if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
@@ -242,7 +245,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if seen.contains(selector) { choices += 1 }
     }
     if cfg.articles && cfg.discovery { fail .Select }
-    if (cfg.articles || cfg.discovery) && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
+    if cfg.collections && (cfg.articles || cfg.discovery) { fail .Select }
+    if (cfg.articles || cfg.collections || cfg.discovery) && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
     if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
     if cfg.values && (seen.contains("--format") || (!seen.contains("--css") && !seen.contains("--xpath"))) { fail .Select }
     if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }

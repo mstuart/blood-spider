@@ -21,3 +21,4 @@ git -C "$work/wcxb" fetch -q --depth 1 \
   https://github.com/Murrough-Foley/web-content-extraction-benchmark.git \
   c039d5ee9f5a3a984a0e167e63aacd04e76e78a9
 python3.12 -I -B benchmarks/figures/run.py --replay "$1" --wcxb "$work/wcxb"
+python3.12 -I -B benchmarks/collections/run.py --replay "$1" --wcxb "$work/wcxb"

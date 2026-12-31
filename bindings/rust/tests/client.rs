@@ -35,6 +35,36 @@ fn selectors() -> Result<()> {
 }
 
 #[test]
+fn collections() -> Result<()> {
+    use blood_spider::{Collection, CollectionRegion};
+    let spider = Spider::default();
+    let html = "<nav>Home</nav><main><ul><li><a>北</a></li><li>West</li></ul></main>";
+    let listing = spider.collection(html)?;
+    assert_eq!(listing.region, CollectionRegion::Main);
+    assert_eq!(listing.text, "北\n\nWest");
+    assert_eq!(listing.blocks, 2);
+    let deep = "<div>".repeat(1025);
+    assert_eq!(
+        spider.collection_many(&["<nav>Home</nav>", &deep, "<p>East</p>", html])?,
+        vec![
+            Page::Empty(Collection {
+                text: String::new(),
+                blocks: 0,
+                region: CollectionRegion::Document,
+            }),
+            Page::Error("limit".into()),
+            Page::Ok(Collection {
+                text: "East".into(),
+                blocks: 1,
+                region: CollectionRegion::Document,
+            }),
+            Page::Ok(listing),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
 fn readers() -> Result<()> {
     let spider = Spider::default();
     let story = spider.article(STORY)?;
@@ -70,10 +100,28 @@ fn invalid_inputs() {
 #[test]
 fn malformed_output_and_timeout() {
     if let Some(path) = env::var_os("SPIDER_BAD_BIN") {
+        let bad = Spider::new(path);
         assert_eq!(
-            Spider::new(path).css("x", "a").unwrap_err().kind(),
+            bad.css("x", "a").unwrap_err().kind(),
             ErrorKind::InvalidData
         );
+        for page in [
+            "overcount",
+            "undercount",
+            "region",
+            "empty-ok",
+            "nonempty-failed",
+            "empty-main",
+            "empty-block",
+            "single-lf",
+        ] {
+            let err = bad.collection(page).unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidData, "{page}");
+            assert!(
+                err.to_string().contains("invalid collection reply"),
+                "{page}"
+            );
+        }
     }
     if let Some(path) = env::var_os("SPIDER_SLOW_BIN") {
         let mut spider = Spider::new(path);

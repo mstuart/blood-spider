@@ -114,6 +114,22 @@ function decode(mode, raw) {
       row.ok !== Boolean(value.text)
     )
       throw new Error("Invalid article");
+  } else if (mode === "collection") {
+    if (
+      !Number.isSafeInteger(value?.blocks) ||
+      value.blocks < 0 || value.blocks > 20_000 ||
+      !["main", "document"].includes(value.region) ||
+      typeof value.text !== "string" ||
+      row.ok !== Boolean(value.text) ||
+      (!row.ok && value.region !== "document")
+    )
+      throw new Error("Invalid collection");
+    const parts = value.text ? value.text.split("\n\n", value.blocks + 1) : [];
+    if (
+      parts.length !== value.blocks ||
+      parts.some((part) => !/[^ \t]/.test(part) || /[\r\n]/.test(part))
+    )
+      throw new Error("Invalid collection blocks");
   } else if (mode === "markdown") {
     if (typeof value !== "string" || row.ok !== Boolean(value))
       throw new Error("Invalid Markdown");
@@ -251,6 +267,9 @@ export class Spider {
   articleMany(pages) {
     return this.#batch("article", pages);
   }
+  collectionMany(pages) {
+    return this.#batch("collection", pages);
+  }
   markdownMany(pages) {
     return this.#batch("markdown", pages);
   }
@@ -266,6 +285,9 @@ export class Spider {
   }
   article(html) {
     return this.articleMany([html]).then(unwrap);
+  }
+  collection(html) {
+    return this.collectionMany([html]).then(unwrap);
   }
   markdown(html) {
     return this.markdownMany([html]).then(unwrap);

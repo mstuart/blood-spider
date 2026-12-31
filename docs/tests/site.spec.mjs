@@ -14,6 +14,7 @@ const topics = [
   "discover",
   "memory",
   "articles",
+  "collections",
   "jsonld",
   "adaptive",
   "https",

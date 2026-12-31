@@ -12,6 +12,30 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Use the claimed status as the process exit code. The clients have to notice
+# the inconsistent payload itself, even when the framing and exit code agree.
+BAD_REPLIES = r"""
+import json
+import sys
+
+if sys.argv[1:] == ["batch", "collection"]:
+    cases = {
+        "overcount": (True, "North", 2, "main"),
+        "undercount": (True, "North\n\nWest", 1, "document"),
+        "region": (True, "North", 1, "sidebar"),
+        "empty-ok": (True, "", 0, "document"),
+        "nonempty-failed": (False, "North", 1, "main"),
+        "empty-main": (False, "", 0, "main"),
+        "empty-block": (True, "North\n\n", 2, "document"),
+        "single-lf": (True, "North\nWest", 1, "main"),
+    }
+    ok, text, blocks, region = cases[json.load(sys.stdin)]
+    print(json.dumps(dict(ok=ok, collection=dict(text=text, blocks=blocks, region=region))))
+    sys.exit(0 if ok else 1)
+sys.stdin.read()
+print('{"ok":true,"values":[42]}')
+"""
+
 
 def fixture(folder, name, body):
     script = folder / name
@@ -24,11 +48,7 @@ def test(binary, folder):
     env = {
         **os.environ,
         "SPIDER_BIN": str(binary),
-        "SPIDER_BAD_BIN": fixture(
-            folder,
-            "bad spider",
-            'import sys\nsys.stdin.read()\nprint(\'{"ok":true,"values":[42]}\')',
-        ),
+        "SPIDER_BAD_BIN": fixture(folder, "bad spider", BAD_REPLIES),
         "SPIDER_SLOW_BIN": fixture(
             folder, "slow spider", "import time\ntime.sleep(10)"
         ),

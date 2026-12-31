@@ -1,0 +1,29 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 790 } });
+for (const route of ["benchmarks", "report"]) {
+  test(`compare directory readers in ${route}`, async ({ page }) => {
+    await page.goto(`/${route}.html#directories`);
+    const section = page.locator("#directories");
+    const rows = section.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator("td")).toHaveText([
+      "0.7438",
+      "0.6838",
+      "0.8924",
+      "1",
+    ]);
+    await expect(rows.nth(2).locator("td")).toHaveText([
+      "0.6410",
+      "0.7592",
+      "0.6447",
+      "0",
+    ]);
+    await expect(section).toContainText("90 pages on 88 domains");
+    await expect(section).toContainText("0.0395 to 0.1703");
+    await expect(section).toContainText("over 2 MiB");
+    expect(
+      await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+    ).toBe(true);
+  });
+}

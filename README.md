@@ -10,6 +10,7 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 | You need to | Start here |
 | --- | --- |
+| Keep short links on a directory or schedule | [Read the collection](docs/collections.md) or replay a journal with `--collections`. |
 | Read an article or collect products | [Try the readers](#choose-a-reader) on saved HTML. |
 | Crawl a site and review its pages offline | [Record a journal](#run-a-crawl-you-can-resume). |
 | Share URLs across workers | [Use the native queue](#share-a-queue) and [monitor progress](docs/operations.md). |
@@ -24,12 +25,15 @@ Run these examples from a source checkout after [building the CLI](#build-and-ru
 ```sh
 ./spider discover examples/discover.html
 ./spider article examples/article.html --text
+./spider collection examples/collection.html --text
 ./spider jsonld examples/jsonld.html --type Offer
 ```
 
 [Discovery](docs/discover.md) finds Field Notes at 29.00 USD and Pocket Map at $12.50. The second item has no currency code. Inspect the price evidence to see which element supplied each value. To collect one report per page on a site you can crawl, run `spider crawl URL --discover --paginate --stream`.
 
 The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
+
+The [collection reader](docs/collections.md) keeps both ferry departures, including the linked names. It skips the hidden departure and the site menu. On [90 listings and collections](benchmarks/collections/), it recovered 89% of reference words on average. Trafilatura recovered 64% and had higher precision.
 
 The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offers` in script 1. Keep the pointer and inspect `issues` before trusting a price. If a site omits structured data or you need to detect a redesign, use a field schema.
 
@@ -43,7 +47,7 @@ To get just the matching strings, add `--values`. This example returns `["Field 
 ./spider extract examples/original.html --css h1 --values
 ```
 
-Process many saved pages with [`batch article` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
+Process many saved pages with [`batch article`, `batch collection` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
 
 For multilingual sites, [import language alternatives](examples/import/) from a sitemap. To follow product cards whose destination lives in `data-url`, choose a [link attribute](docs/filters.md#follow-a-custom-attribute).
 

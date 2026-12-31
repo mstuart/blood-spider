@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from blood_spider import Article, Page, Spider, SpiderError
+from blood_spider import Article, Collection, Page, Spider, SpiderError
 
 STORY = "<h1>News</h1><article><p>The ferry will leave West Pier at 21:30 on Fridays from July.</p></article>"
 LINKS = "<a href='a'>α</a>\n<a href='a'>b</a><a>skip</a>"
@@ -31,6 +31,30 @@ class ClientTest(unittest.TestCase):
             self.spider.links(LINKS, "https://example.org/news/"),
             ["https://example.org/news/a"],
         )
+
+    def test_collections(self):
+        html = "<nav>Home</nav><main><ul><li><a>北</a></li><li>West</li></ul></main>"
+        listing = Collection("北\n\nWest", 2, "main")
+        self.assertEqual(self.spider.collection(html), listing)
+        self.assertEqual(
+            self.spider.collection_many(iter(["<nav>Home</nav>", "<div>" * 1025, "<p>East</p>", html])),
+            [
+                Page(False, Collection("", 0, "document")),
+                Page(False, error="limit"),
+                Page(True, Collection("East", 1, "document")),
+                Page(True, listing),
+            ],
+        )
+
+    @unittest.skipUnless(os.getenv("SPIDER_BAD_BIN"), "requires malformed reply fixture")
+    def test_malformed_collections(self):
+        bad = Spider(os.environ["SPIDER_BAD_BIN"])
+        for case in (
+            "overcount", "undercount", "region", "empty-ok",
+            "nonempty-failed", "empty-main", "empty-block", "single-lf",
+        ):
+            with self.subTest(case=case), self.assertRaisesRegex(SpiderError, "invalid collection reply"):
+                bad.collection(case)
 
     def test_readers(self):
         story = self.spider.article(STORY)

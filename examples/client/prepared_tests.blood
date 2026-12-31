@@ -15,6 +15,18 @@ test "check a price and read a title from the same document" {
     assert !spider.verified(rows.view_of())
 }
 
+test "reuse a parsed directory for linked text and destinations" {
+    let html = "<main><ul><li><a href='/north'>North</a></li><li>West</li></ul></main>"
+    let doc = spider.Document.parse(html)?
+    let list = doc.collection()?
+    assert list.r#region == "main"
+    assert list.text == "North\n\nWest" && list.blocks == 2
+    assert spider.collection(html)?.text == list.text
+    let links = spider.prepare_field(spider.Field { name: "link", css: "a::attr(href)" })?
+    let targets = doc.select(links)?
+    assert targets[0] == "/north"
+}
+
 test "collect every link from two pages" {
     let links = spider.prepare_field(spider.Field { name: "link", css: "a::attr(href)", kind: "url" })?
     assert links.select_values("<a href='/1'>One</a>")?[0] == "/1"

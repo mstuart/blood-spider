@@ -2,7 +2,7 @@
 
 Start with a saved page. Once you trust the fields, use the same contract on a live URL or a crawl. Save a baseline whenever you want to test a future page against a reviewed example.
 
-If the layout varies across sites, try [reading the main story](../articles.md) first. For product data, check for [embedded JSON-LD](../jsonld.md) before you write a selector. Use a contract when you need to validate a specific field as the page changes.
+For a directory or schedule, [keep short links and headings](../collections.md). If the layout varies across sites, try [reading the main story](../articles.md) first. For product data, check for [embedded JSON-LD](../jsonld.md) before you write a selector. Use a contract when you need to validate a specific field as the page changes.
 
 For an unfamiliar catalog, [find records and follow pagination](../discover.md). Check the evidence for a few prices and names before choosing a row selector. If the same items have different layouts, [save two or more approved snapshots](../memory.md).
 

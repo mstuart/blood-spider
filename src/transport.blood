@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.13.0"
+priv const USER_AGENT: str = "BloodSpider/0.14.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -233,8 +233,8 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
         max = request.max_bytes
         if !safe_method(request.method) { retries = 0 }
     }
-    let answers: Vec<Result<Reply, CrawlError>> = []
-    let pending: Vec<u64> = []
+    let answers = Vec.with_capacity<Result<Reply, CrawlError>>(urls.len())
+    let pending = Vec.with_capacity<u64>(urls.len())
     for i in 0..urls.len() {
         answers.push(.Ok(Reply {}))
         pending.push(i)

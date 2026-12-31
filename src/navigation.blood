@@ -24,12 +24,16 @@ priv fn canonical(parsed: std.url.Url) -> str fails { CrawlError } {
     url
 }
 
-priv fn start_url(raw: str) -> str fails { CrawlError } {
+priv fn parse_start_url(raw: str) -> std.url.Url fails { CrawlError } {
     if !acceptable_url(raw) { fail .Url }
     let scheme = std.text.split_once(raw, "://") ?? fail CrawlError.Url
     if !scheme.before.eq_ignore_ascii_case("https") && !scheme.before.eq_ignore_ascii_case("http") { fail .Url }
     if scheme.after.starts_with("/") || raw.contains(" ") { fail .Url }
-    canonical(std.url.parse(raw) ?? fail CrawlError.Url)?
+    std.url.parse(raw) ?? fail CrawlError.Url
+}
+
+priv fn start_url(raw: str) -> str fails { CrawlError } {
+    canonical(parse_start_url(raw)?)?
 }
 
 priv fn link_to(base: std.url.Url, href: str, origin: str) -> str fails { CrawlError } {

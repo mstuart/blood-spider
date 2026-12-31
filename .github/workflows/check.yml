@@ -88,6 +88,8 @@ jobs:
       - run: python3 -I -B benchmarks/time_reader.py --verify
       - run: python3 -I -B benchmarks/unseen/run.py --verify
       - run: python3 -I -B benchmarks/unseen/run.py --verify --split holdout
+      - run: python3 -I -B benchmarks/unseen/layouts.py
+      - run: python3 -I -B benchmarks/wcxb/run.py --verify
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify
@@ -105,6 +107,7 @@ jobs:
       - name: Test documents, inspection, tracing and client bindings
         run: |
           py="$RUNNER_TEMP/xpath/bin/python"
+          "$py" -I -B scripts/union_xpath.py ./spider
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
           "$py" scripts/documents.py ./spider
           "$py" scripts/ops.py ./spider
@@ -121,6 +124,9 @@ jobs:
           python3 pool/http2.py ./spider-pool
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
+          python3 -B scripts/compact_frames.py ./spider
+          python3 -I -B benchmarks/bodies/run.py --verify
+          python3 -I -B benchmarks/ingest/run.py --verify
           python3 -I -B benchmarks/windows/run.py --verify
           python3 -I -B pool/throughput.py ./spider-pool --rounds 2 > "$RUNNER_TEMP/pool.json"
       - run: python3 benchmarks/spiders.py --verify

@@ -17,9 +17,15 @@ priv struct Step {
     last: bool = false
 }
 
-priv struct PathQuery {
+priv struct XPathBranch {
     steps: Vec<Step> = []
     attr: str = ""
+}
+
+priv struct PathQuery {
+    paths: Vec<XPathBranch> = []
+    attr: str = ""
+    projection: str = ""
 }
 
 priv fn name_end(s: str, start: u64) -> u64 {
@@ -120,8 +126,8 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
     i += 1
 }
 
-priv fn parse_xpath(s: str) -> PathQuery fails { ExtractError } {
-    let query = PathQuery {}
+priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
+    let query = XPathBranch {}
     if s.is_empty() || s.contains("\0") { fail .XPath }
     let i = 0u64
     if s.starts_with(".") {
@@ -150,6 +156,47 @@ priv fn parse_xpath(s: str) -> PathQuery fails { ExtractError } {
         while i < s.len() && s.byte(i) == '[' { predicate(s, mut i, mut part)? }
         query.steps.push(move part)
         if query.steps.len() > 32 { fail .Limit }
+    }
+    move query
+}
+
+// A union always has one result shape. Handle separators outside
+// literals only. Every branch shares the same step and traversal budget.
+priv fn parse_xpath(s: str, projections: bool = false) -> PathQuery fails { ExtractError } {
+    if s.len() > 512 { fail .Limit }
+    let query = PathQuery {}
+    let quote = 0u8
+    let start = 0u64
+    let total = 0u64
+    for i in 0..s.len()+1 {
+        if i < s.len() {
+            let c = s.byte(i)
+            if quote != 0 {
+                if c == quote { quote = 0 }
+                continue
+            }
+            if c == 34 || c == 39 { quote = c; continue }
+            if c != '|' { continue }
+        }
+        if quote != 0 { fail .XPath }
+        let part = s[start..i].trim()
+        start = i+1
+        let mode = ""
+        if projections && part.ends_with("/text()") {
+            let deep = part.ends_with("//text()")
+            let suffix = if deep { 8u64 } else { 7u64 }
+            mode = if deep { "text" } else { "direct" }
+            part = if suffix == part.len() { "." } else { part[0..part.len()-suffix].clone() }
+        }
+        let branch = parse_branch(part)?
+        if !mode.is_empty() && !branch.attr.is_empty() { fail .XPath }
+        if query.paths.is_empty() {
+            query.attr = branch.attr.clone()
+            query.projection = mode.clone()
+        } else if query.attr != branch.attr || mode != query.projection { fail .XPath }
+        total += std.num.max<u64>(1,branch.steps.len())
+        if total > 32 { fail .Limit }
+        query.paths.push(move branch)
     }
     move query
 }
@@ -196,10 +243,9 @@ priv fn fits_step(page: bsoup.Soup, node: bsoup.Node, part: Step) -> bool {
 // Each pass visits each element once. An active parent extends a // step
 // to its descendants, even through nested matches. [N] counts the siblings
 // passing all preceding predicates, never the Nth element on the page.
-priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> Vec<bsoup.Node> {
+priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, nodes: [bsoup.Node]) -> Vec<bsoup.Node> {
     let current: Vec<bsoup.Node> = [root]
     if query.steps.is_empty() { return move current }
-    let nodes = page.descendants(root)
     for part in query.steps {
         let active = Set.new<bsoup.Node>()
         for prior in current { let _ = active.insert(prior) }
@@ -230,4 +276,23 @@ priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> 
         if current.is_empty() { break }
     }
     move current
+}
+
+// Union removes repeated nodes and preserves equal values on different nodes. Walk the shared
+// descendant list once more to emit matches in document order.
+priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node) -> Vec<bsoup.Node> {
+    // CSS :scope uses an empty compiled path to identify the current row.
+    if query.paths.is_empty() || (query.paths.len() == 1 && query.paths[0].steps.is_empty()) { return [root] }
+    let nodes = page.descendants(root)
+    if query.paths.len() == 1 { return evaluate_branch(query.paths[0],page,root,nodes.view_of()) }
+    let selected = Set.new<bsoup.Node>()
+    for branch in query.paths {
+        for node in evaluate_branch(branch,page,root,nodes.view_of()) { let _ = selected.insert(node) }
+    }
+    let result: Vec<bsoup.Node> = []
+    if selected.contains(root) { result.push(root) }
+    for node in nodes {
+        if selected.contains(node) { result.push(node) }
+    }
+    move result
 }

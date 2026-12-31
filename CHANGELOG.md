@@ -1,32 +1,24 @@
-# Blood Spider 0.13.0
+# Blood Spider 0.14.0
 
-Spider can keep fetching pages when one request takes longer than the others. The persistent queue now handles concurrent exports more reliably and can move on to another origin while the first waits.
+Combine native XPath selectors, read more articles inside layout wrappers and reduce memory use during large downloads.
 
-## Try a request window
-
-On sites that allow concurrent requests without a delay, keep four requests in flight and queue up to 16 pages at one depth.
+## Combine XPath selectors
 
 ```sh
-spider crawl https://example.org/ --https-pool ./spider-pool \
-  --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
+spider extract examples/original.html --xpath '//h1 | //h2' --values
 ```
 
-Use the matching helper from this release for HTTPS. Omit `--https-pool` for HTTP. [Request windows](https://github.com/mstuart/blood-spider/blob/v0.13.0/docs/https.md#keep-requests-moving-when-some-pages-are-slow) preserve discovery order. A larger window can delay the first streamed result and retain more HTML. Keep the default fixed batches for retries, cookies, checkpoints and automatic throttling.
+Spider returns each element once in document order. Distinct elements with identical text still produce separate values. A pipe inside a quoted string stays literal. The native engine accepts branches with the same projection and at most 32 steps across the expression. For different attributes, such as `//a/@href | //img/@src`, use the [XPath 1.0 command](https://github.com/mstuart/blood-spider/blob/v0.14.0/docs/xpath.md).
 
-On the [65-page local comparison](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/windows), a window cut median time for mixed response times from 250 to 155 ms over HTTP and from 287 to 178 ms over HTTPS. With uniform HTTP responses, fixed batches were 4 ms faster.
+## Review article results
 
-## Upgrade persistent queues
+When the first pass finds no scored text, Spider checks for a single headed article inside a skipped layout. The new pass recovered 10 of 33 missed articles on the [Dragnet regression set](https://github.com/mstuart/blood-spider/blob/v0.14.0/benchmarks/unseen/diagnostics.md). The other 482 previously scored outputs across both splits stayed unchanged.
 
-Stop the workers, back up the closed queue directory and upgrade every worker and the coordinator together. The first write builds counts from existing tasks. Use the backup if you need to roll back.
+On [150 fresh WCXB articles](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/wcxb), both Spider readers scored 0.9505 mean word F1. Trafilatura 2.4 scored 0.9681. Spider matched 34 articles exactly, skipped one and hit a reader limit on another. All 150 pages count toward the score.
 
-- `frontier status` reads saved counts. Resubmitting completed URLs leaves their origins idle.
-- `frontier export` keeps a consistent snapshot while other workers commit. Spider coordinates database cleanup with concurrent opens.
-- `frontier work` can fetch from another origin while one waits. Use `--robots-ttl-ms 30000` to reuse a successful policy for up to 30 seconds in that worker. The default still checks each batch.
+## Plan large crawls
 
-[Read the queue guide](https://github.com/mstuart/blood-spider/blob/v0.13.0/docs/frontier.md) and [inspect the million-URL comparison](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/scale).
+- Spider avoids copying response bodies and releases consumed HTTPS frames sooner. In [28 paired development runs](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/bodies), median peak memory fell 28% to 41% across the four workloads. The largest responses took longer to finish.
+- The queue reuses prepared SQL statements and parses each incoming URL once. The [import comparison](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/ingest) showed consistent gains when each URL came from a different origin. The result for 50,000 URLs across 100 origins reversed on repeat.
 
-## Check article results
-
-The reader handles more photo gallery layouts. Across 1,333 previously scored pages, three outputs changed and Spider recovered two additional wanted snippets. The packaged Linux check now scores every page and verifies all output digests and failure statuses against the reviewed report. Download `reader.json` with the archive and verify both against `SHA256SUMS.txt`.
-
-On a separate [292-page test from 47 held-out domains](https://github.com/mstuart/blood-spider/tree/v0.13.0/benchmarks/unseen), Spider 0.12 and 0.13 had identical results. Spider scored 0.8829 F1 and missed 33 articles. Trafilatura 2.4 scored 0.9239. Check for empty results on unfamiliar sites.
+Keep the CLI and HTTPS helper together. Verify the release archives and Linux reader report with `SHA256SUMS.txt`. Stop workers before upgrading a shared queue and use a single version across the coordinator and workers.

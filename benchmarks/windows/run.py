@@ -140,11 +140,14 @@ def check_header(data, pages, keys):
             raise ValueError("expected positive durations in nanoseconds")
 
 
-def verify_cli(data, documents):
+def verify_cli(data, documents, historical=False):
     check_header(data, CHILDREN + 1, ["baseline", "baseline_pool", "spider", "pool", *SOURCES])
-    for name, path in SOURCES.items():
-        if sha256(path.read_bytes()).hexdigest() != data["sha256"][name]:
-            raise ValueError(f"{name} source changed")
+    # The 0.13 archive fingerprints the original driver and helper tests.
+    # New trials must fingerprint the exact local files that produced them.
+    if not historical:
+        for name, path in SOURCES.items():
+            if sha256(path.read_bytes()).hexdigest() != data["sha256"][name]:
+                raise ValueError(f"{name} source changed")
     if data["versions"] != VERSIONS or data["child_bytes"] != sum(map(len, documents.values())):
         raise ValueError("unexpected versions or fixture size")
     rounds = data["rounds"]
@@ -199,7 +202,11 @@ def main():
     args = parser.parse_args()
     documents = {f"/{n}": station(n) for n in range(1, CHILDREN + 1)}
     if args.verify:
-        verify_cli(json.loads(args.verify.read_text()), documents)
+        raw = args.verify.read_bytes()
+        historical = sha256(raw).hexdigest() == "f770538bb837a45198637a36d5b3b4e8e51842a32653f51add16bb5fecbfe965"
+        if args.verify.resolve() == Path(__file__).with_name("results.json").resolve() and not historical:
+            raise ValueError("published 0.13 samples changed")
+        verify_cli(json.loads(raw), documents, historical)
         verify_pool(json.loads(Path(__file__).with_name("pool.json").read_text()))
         print("Verified 72 CLI samples and 54 HTTPS helper samples")
         return

@@ -62,8 +62,8 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     }
     let deadline = std.sys.Clock.now() + (budget + 1000) * 1000000
     child.write_all(input) ?? fail CrawlError.Transport
-    let bytes = std.bytes.Bytes.new()
-    let replies: Vec<Result<Reply, CrawlError>> = []
+    let bytes = std.bytes.Bytes.with_capacity(16384)
+    let replies = Vec.with_capacity<Result<Reply, CrawlError>>(pending.len())
     let at = 0u64
     for _ in pending {
         read_until(mut child, mut bytes, at + 28, deadline)?
@@ -107,6 +107,11 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
         if !isolated && parsed is .Err(e) { fail e }
         replies.push(move parsed)
         at = end
+        // Discard complete frames without losing a prefix of the next frame.
+        if at >= 16384 {
+            bytes.consume(at)
+            at = 0
+        }
     }
     if at != bytes.len() { fail .Transport }
     move replies

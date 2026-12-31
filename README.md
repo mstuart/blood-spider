@@ -258,6 +258,12 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.14
+
+- Use [native XPath unions](docs/query.md) to combine selectors. For example, `./spider extract examples/original.html --xpath '//h1 | //h2' --values` returns each matching element once in document order. To combine different projections such as `//a/@href | //img/@src`, use the [XPath 1.0 command](docs/xpath.md).
+- The reader checks a skipped layout again when it finds no article text. The new pass recovered 10 of 33 previously missed articles in the [Dragnet regression check](benchmarks/unseen/diagnostics.md#replay-the-014-changes). On [150 new WCXB articles](benchmarks/wcxb/), Spider matched 0.13 at 0.9505 mean word F1. Trafilatura scored 0.9681.
+- The crawler uses less memory for [large response bodies](benchmarks/bodies/). The [bulk import benchmark](benchmarks/ingest/) measures time to add URLs to the disk queue, including workloads with many origins.
+
 ## When to use a request window
 
 If a slow response regularly stalls a batch, try [a request window](docs/https.md#keep-requests-moving-when-some-pages-are-slow) on a site that permits concurrent requests with no delay. Keep four requests in flight and queue up to 16 URLs at the same depth.

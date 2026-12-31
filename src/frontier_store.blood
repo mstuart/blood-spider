@@ -36,8 +36,12 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
             let hops = r.vals[3].as_i64() ?? fail bsqlite.Error.Corrupt
             if hops < 0 || hops > 5 || depth < 0 || depth > 32 || id <= 0 { fail .Corrupt }
             lease.items.push(WorkItem { id: id.to_u64(), url: url.clone(), remaining: depth.to_u64(), hops: hops.to_u64() })
-            let _ = db.exec_params("UPDATE queue SET ticket=? WHERE id=?", [.Int(prior+1), .Int(id)])?
         }
+        // The lease covers exactly this prefix of the origin's pending tasks.
+        let last = lease.items[lease.items.len()-1].id
+        let changed = db.exec_params("UPDATE queue SET ticket=? WHERE origin=? AND state=0 AND id<=?",
+            [.Int(prior+1), bsqlite.OwnedVal.text(origin), .Int(last.to_i64())])?
+        if changed != lease.items.len().to_i64() { fail .Corrupt }
         let _ = db.exec_params("UPDATE origins SET ticket=?,due=?,active=? WHERE origin=?",
             [.Int(prior+1), .Int(lease.expires.to_i64()), .Int(lease.items.len().to_i64()), bsqlite.OwnedVal.text(origin)])?
         let _ = db.exec("COMMIT")?
@@ -87,10 +91,6 @@ priv fn next_width(result: WorkResult) -> u64 {
     if slow { std.num.max<u64>(1,width/2) } else { std.num.min<u64>(16,width+1) }
 }
 
-priv fn same_destination(url: str, origin: str) -> bool {
-    (start_url(url) ?? return false) == url && (std.url.parse(url) ?? return false).origin() == origin
-}
-
 // Recheck the ticket, deadline, count, task identities and discovery budget
 // against durable state before publishing any result or child URL.
 priv fn commit_work(path: str, result: WorkResult)
@@ -112,6 +112,7 @@ priv fn commit_work(path: str, result: WorkResult)
         .Int(lease.ticket.to_i64()), .Int(lease.expires.to_i64()), .Int(lease.items.len().to_i64())])?
     if changed != 1 { fail .Usage }
     let errors = 0i64
+    let added = 0i64
     for i in 0..lease.items.len() {
         let item = lease.items[i]
         let page = result.pages[i]
@@ -122,14 +123,11 @@ priv fn commit_work(path: str, result: WorkResult)
         let state = if page.error.is_empty() { 1i64 } else { 2i64 }
         if !page.redirect.is_empty() {
             if state != 1 || !redirect_status(page.status) || item.hops >= 5 || page.redirect == item.url ||
-                !same_destination(page.redirect,lease.origin) || !page.links.is_empty() || !page.values.is_empty() { fail .Usage }
-            frontier_insert(mut db, [page.redirect.clone()], item.remaining, item.hops+1)?
+                !page.links.is_empty() || !page.values.is_empty() { fail .Usage }
+            added += frontier_insert(mut db, [page.redirect.clone()], item.remaining, item.hops+1, lease.origin)?
         } else if state == 1 && (page.status < 200 || page.status >= 300 || page.status == 206) { fail .Usage }
         if state == 2 { errors += 1 }
         if state == 2 && (!page.links.is_empty() || !page.values.is_empty()) { fail .Usage }
-        for link in page.links {
-            if !same_destination(link,lease.origin) { fail .Usage }
-        }
         let saved = WorkPage { id: page.id, url: page.url.clone(), status: page.status,
             error: page.error.clone(), redirect: page.redirect.clone(), values: page.values.clone() }
         let encoded = std.json.encode(saved)
@@ -138,11 +136,11 @@ priv fn commit_work(path: str, result: WorkResult)
             [.Int(state), bsqlite.OwnedVal.text(encoded), .Int(item.id.to_i64()), .Int(lease.ticket.to_i64()),
             bsqlite.OwnedVal.text(item.url), .Int(item.remaining.to_i64()), .Int(item.hops.to_i64())])?
         if n != 1 { fail .Usage }
-        if !page.links.is_empty() { frontier_insert(mut db, page.links.view_of(), item.remaining-1)? }
+        if !page.links.is_empty() { added += frontier_insert(mut db, page.links.view_of(), item.remaining-1, 0, lease.origin)? }
     }
     let count = lease.items.len().to_i64()
-    let updated = db.exec_params("UPDATE frontier_counts SET pending=pending-?,succeeded=succeeded+?,failed=failed+? WHERE id=1 AND pending>=?",
-        [.Int(count),.Int(count-errors),.Int(errors),.Int(count)])?
+    let updated = db.exec_params("UPDATE frontier_counts SET pending=pending-?+?,succeeded=succeeded+?,failed=failed+? WHERE id=1 AND pending>=?",
+        [.Int(count),.Int(added),.Int(count-errors),.Int(errors),.Int(count)])?
     if updated != 1 { fail .Corrupt }
     let pending = db.query_params("SELECT id FROM queue WHERE origin=? AND state=0 LIMIT 1", [bsqlite.OwnedVal.text(lease.origin)])?
     if pending.rows.is_empty() {

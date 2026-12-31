@@ -1,6 +1,6 @@
 # Evaluate XPath 1.0
 
-Use `spider xpath` for unions, axes, predicates, text nodes and scalar expressions. The command runs Python 3 and lxml in a separate process. For repeated queries inside Blood or a schema, [the native selector engine](query.md) handles a smaller XPath subset without starting Python.
+Use `spider xpath` for mixed projections, axes, predicates, text nodes and scalar expressions. The command runs Python 3 and lxml in a separate process. For repeated queries inside Blood or a schema, [the native selector engine](query.md) handles a smaller XPath subset without starting Python.
 
 ## Read values from HTML
 

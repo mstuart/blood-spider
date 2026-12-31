@@ -1,0 +1,33 @@
+namespace spider
+
+test "XPath unions preserve tree order and distinct elements with the same text" {
+    let html = "<main><strong id='1'>red</strong><p id='2'>red</p><p id='3'>blue</p></main>"
+    let doc = Document.parse(html)?
+    let all = doc.xpath("//p[last()] | //strong | //p | //strong")?
+    assert all.len() == 3 && all[0] == "red" && all[1] == "red" && all[2] == "blue"
+    let ids = select_values(html, Field { name: "x", xpath: "//p/@id | //strong/@id | //p[last()]/@id" })?
+    assert ids.len() == 3 && ids[0] == "1" && ids[1] == "2" && ids[2] == "3"
+}
+
+test "XPath unions preserve quoted separators and apply projections independently" {
+    let html = "<main><a title='日|月'>one<b>x</b></a><strong>two</strong><a>skip</a></main>"
+    let doc = Document.parse(html)?
+    let result = doc.xpath("//strong/text() | //a[@title='日|月']/text()")?
+    assert result.len() == 2 && result[0] == "one" && result[1] == "two"
+    let values = doc.xpath("//a[contains(@title,\"|\")]//text()|//strong//text()")?
+    assert values.len() == 2 && values[0].contains("x") && values[1] == "two"
+    let local = doc.query([.Css("a"), .XPath(".|.//b")],Projection { get: "tag" })?
+    assert local.len() == 3 && local[0] == "a" && local[1] == "b" && local[2] == "a"
+}
+
+test "XPath unions reject empty branches, incompatible endpoints and excessive total steps" {
+    let doc = Document.parse("<div><p>hi</p></div>")?
+    for path in ["|//a", "//a|", "/p | | //b", "//p|//a/text()", "//p/@href|//b/@src",
+            "//a/@href/text()", "//a//text()|//b/text()", "//a|//b/@id", "//a[@href='a|b]|//b"] {
+        assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
+    }
+    let expression = "//p"
+    for _ in 1..32u64 { expression = "$expression|//p" }
+    assert doc.xpath(expression)?.len() == 1
+    assert (try doc.xpath("$expression|//p")) is .Err(ExtractError.Limit)
+}

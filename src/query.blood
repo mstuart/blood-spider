@@ -245,17 +245,11 @@ priv fn apply_step(page: bsoup.Soup, scopes: [bsoup.Node], step: QueryStep, fina
         },
         .XPath(raw) => {
             if raw.len() > 512 { fail .Limit }
-            let path = raw.clone()
-            if raw.ends_with("//text()") || raw.ends_with("/text()") {
-                let deep = raw.ends_with("//text()")
-                let suffix = if deep { 8u64 } else { 7u64 }
-                path = if suffix == raw.len() { "." } else { raw[0..raw.len()-suffix].clone() }
-                set_projection(mut out, final_step, if deep { "text" } else { "direct" }, "")?
-            }
-            let query = parse_xpath(path)?
+            let query = parse_xpath(raw,true)?
+            if !query.projection.is_empty() { set_projection(mut out, final_step, query.projection, "")? }
             if !query.attr.is_empty() { set_projection(mut out, final_step, "attr", query.attr)? }
             for n in scopes {
-                visit(mut result, page.descendants(n).len())?
+                visit(mut result, page.descendants(n).len()*query.paths.len())?
                 for item in evaluate_xpath(query, page, n) { include_node(mut result, item)? }
             }
         },

@@ -21,3 +21,15 @@ python3 -I -B benchmarks/unseen/diagnostics.py --spider ./spider
 The frozen build kept plain and short stories, rejected five negative examples, and removed toolbar content from a mixed page. It missed the same two-paragraph article under either `layout-with-footer` or `story sharing-enabled`. These examples isolate one failure mechanism. They do not establish the cause of every recorded abstention.
 
 For the next reader experiment, distinguish layout modifiers from explicit controls. Test whether a single headed article with multiple prose paragraphs can survive a weak ancestor marker. Keep excluding actual footers, navigation, comment threads, and sharing widgets. Track both missed articles and unwanted output on the constructed pages before measuring on a fresh domain split.
+
+## Replay the 0.14 changes
+
+Spider 0.14 checks for an article inside a skipped layout when the first pass finds no scored text. It requires a single heading, a distinct article or article body and at least two substantial paragraphs. Actual footers, comment threads and share controls remain excluded.
+
+The [regression report](layouts.json) records ten changed outputs. All ten were abstentions before the change. The remaining 282 test pages and 200 development pages retained the same output hashes and statuses. F1 on the 292 pages rose from 0.8829 to 0.8972. The team used these pages to understand failures, so treat this as a regression check. See [WCXB](../wcxb/) for an independent sample.
+
+Run `python3 -I -B benchmarks/unseen/layouts.py` to recompute the scores from the archived rows. To test another 0.14 build, use the [Dragnet inputs](README.md) with the same pinned dependencies.
+
+```sh
+python -I -B benchmarks/unseen/layouts.py --spider ./spider --dragnet /path/to/dragnet
+```

@@ -149,44 +149,60 @@ priv fn frontier_init(path: str) needs { std.sys.Fs, std.sys.Clock } fails { bsq
     let _ = db.exec("COMMIT")?
 }
 
-// Only URLs that pass the same canonicalization as the network client enter
-// the table. Use a parameterized statement for every page, including seeds.
-priv fn frontier_insert(mut db: bsqlite.Database, urls: [str], remaining: u64, hops: u64 = 0)
+priv fn finish_insert(mut db: bsqlite.Database, move st: bsqlite.Statement)
     needs { std.sys.Fs } fails { bsqlite.Error } {
-    let origins = Set.new<str>()
-    let inserted = 0i64
-    let st = db.prepare("INSERT OR IGNORE INTO queue(url,origin,remaining,hops) VALUES(?,?,?,?)")?
-    let fill: Result<(), bsqlite.Error> = try {
-        for raw in urls {
-            let url = start_url(raw) ?? fail bsqlite.Error.Usage
-            let parsed = std.url.parse(url) ?? fail bsqlite.Error.Usage
-            let origin = parsed.origin()
-            st.bind(1u32, bsqlite.OwnedVal.text(url))?
-            st.bind(2u32, bsqlite.OwnedVal.text(origin))?
-            st.bind(3u32, .Int(remaining.to_i64()))?
-            st.bind(4u32, .Int(hops.to_i64()))?
-            if st.step(mut db)? != .Done { fail bsqlite.Error.Corrupt }
-            if db.changes() == 1 {
-                inserted += 1
-                let _ = origins.insert(origin.clone())
-            }
-            st.reset(mut db)?
-        }
-    }
     match bsqlite.Statement.finish(move st, mut db) {
         .Closed => (),
         .Failed(e) => fail e,
         .WrongOwner(orphan) => { bsqlite.internal.release_statement(move orphan); fail bsqlite.Error.Usage },
     }
+}
+
+priv fn schedule_origins(mut db: bsqlite.Database, origins: [str])
+    needs { std.sys.Fs } fails { bsqlite.Error } {
+    let st = db.prepare("INSERT INTO origins(origin) VALUES(?) ON CONFLICT(origin) DO UPDATE SET ready=1 WHERE ready=0")?
+    let fill: Result<(), bsqlite.Error> = try {
+        for origin in origins {
+            st.bind(1u32, bsqlite.OwnedVal.text(origin))?
+            if st.step(mut db)? != .Done { fail bsqlite.Error.Corrupt }
+            st.reset(mut db)?
+        }
+    }
+    finish_insert(mut db, move st)?
     if fill is .Err(e) { fail e }
-    if inserted == 0 { return }
-    if db.exec_params("UPDATE frontier_counts SET pending=pending+? WHERE id=1", [.Int(inserted)])? != 1 {
-        fail .Corrupt
+}
+
+// Only URLs that pass the same canonicalization as the network client enter
+// the table. Use a parameterized statement for every page, including seeds.
+priv fn frontier_insert(mut db: bsqlite.Database, urls: [str], remaining: u64, hops: u64 = 0, active: str = "")
+    -> i64 needs { std.sys.Fs } fails { bsqlite.Error } {
+    let origins = Set.new<str>()
+    let inserted = 0i64
+    let st = db.prepare("INSERT OR IGNORE INTO queue(url,origin,remaining,hops) VALUES(?,?,?,?)")?
+    let fill: Result<(), bsqlite.Error> = try {
+        // Statement.reset retains the depth and hop bindings for this batch.
+        st.bind(3u32, .Int(remaining.to_i64()))?
+        st.bind(4u32, .Int(hops.to_i64()))?
+        for raw in urls {
+            let parsed = parse_start_url(raw) ?? fail bsqlite.Error.Usage
+            let url = canonical(parsed) ?? fail bsqlite.Error.Usage
+            let origin = parsed.origin()
+            if !active.is_empty() && (origin != active || raw != url) { fail bsqlite.Error.Usage }
+            st.bind(1u32, bsqlite.OwnedVal.text(url))?
+            st.bind(2u32, bsqlite.OwnedVal.text(origin))?
+            if st.step(mut db)? != .Done { fail bsqlite.Error.Corrupt }
+            if db.changes() == 1 {
+                inserted += 1
+                if active.is_empty() { let _ = origins.insert(move origin) }
+            }
+            st.reset(mut db)?
+        }
     }
-    for origin in origins.items_view() {
-        let _ = db.exec_params("INSERT OR IGNORE INTO origins(origin) VALUES(?)", [bsqlite.OwnedVal.text(origin)])?
-        let _ = db.exec_params("UPDATE origins SET ready=1 WHERE origin=? AND ready=0", [bsqlite.OwnedVal.text(origin)])?
-    }
+    finish_insert(mut db, move st)?
+    if fill is .Err(e) { fail e }
+    // A discovery or redirect can only extend the already scheduled lease origin.
+    if inserted > 0 && active.is_empty() { schedule_origins(mut db, origins.items_view())? }
+    inserted
 }
 
 priv fn frontier_load(path: str, urls: [str], depth: u64)
@@ -197,7 +213,10 @@ priv fn frontier_load(path: str, urls: [str], depth: u64)
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
     let _ = db.exec("BEGIN IMMEDIATE")?
-    frontier_insert(mut db, urls, depth)?
+    let inserted = frontier_insert(mut db, urls, depth)?
+    if inserted > 0 && db.exec_params("UPDATE frontier_counts SET pending=pending+? WHERE id=1", [.Int(inserted)])? != 1 {
+        fail .Corrupt
+    }
     let _ = db.exec("COMMIT")?
 }
 
@@ -217,7 +236,7 @@ priv fn enqueue_lines(path: str, depth: u64) needs { std.sys.Stdio, std.sys.Fs, 
             line.push_bytes(bytes[start..end])
             if end == n && n != 0 { break }
             let raw = line.to_str() ?? fail problem("expected UTF-8 URL")
-            let url = if raw.ends_with("\r") { raw[0..raw.len()-1].clone() } else { raw.clone() }
+            let url = if raw.ends_with("\r") { raw[0..raw.len()-1].clone() } else { move raw }
             line.clear()
             start = end+1
             if url.is_empty() { continue }

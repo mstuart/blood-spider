@@ -169,6 +169,13 @@ def reply_limits(folder):
         assert checked_status(folder) == dict(pending=2, leased=2, succeeded=0, failed=0)
         assert not invoke("export", folder=folder)
 
+    # Validate the original spelling of worker URLs, even when normalization
+    # would turn the URL into a child already inserted earlier in the batch.
+    target = origin + "/untrusted/../child"
+    for change in (dict(links=[target]), dict(status=302, links=[], redirect=target)):
+        reply["pages"][1] = dict(page, **change)
+        reject()
+    reply["pages"][1] = page
     reject()
     # Match the worker's compact ASCII representation including all default fields.
     links = page["links"]

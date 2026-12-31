@@ -307,3 +307,67 @@ test "article distinguishes interactive FAQ widgets from ordinary FAQ prose" {
     let html = "<article><p>$a</p><div class='inline-prompt'>$extra</div><section class='interactive-content' id='inline-faq-trains'><p>$extra</p></section><section id='inline-faq-travel'><p>$b</p></section></article>"
     assert article(html)?.text == "$a\n\n$b"
 }
+
+test "article recovers only a headed story in an ambiguous layout" {
+    let first = "A new footpath connects the school to the public library across the canal."
+    let second = "Crews will finish the final stretch before children return for the autumn term."
+    let story = "<article><h1>Canal path</h1><p>$first</p><p>$second</p></article>"
+    let outside = "Other events at the library will be announced later this month."
+    let extra = "<p>$outside</p><p>$outside</p>"
+    for label in ["layout-with-footer", "story sharing-enabled", "article with-sharing", "pageAndFooter"] {
+        let page = "<section class='$label'>$extra$story<footer>$extra</footer></section>"
+        let result = article(page)?
+        assert result.title == "Canal path"
+        assert result.blocks == 2 && result.text == "$first\n\n$second"
+    }
+    let inside = "<div class='post has-sharing'><p>$first</p><div class='sharing-controls'>$extra</div><p>$second</p></div>"
+    assert article("<article><h1>Canal path</h1>$inside</article>")?.text == "$first\n\n$second"
+    let schema = "<div class='layout-with-footer'><h1>Canal path</h1><section itemprop='articleBody'><p>$first</p><p>$second</p></section>$extra</div>"
+    assert article(schema)?.text == "$first\n\n$second"
+}
+
+test "article layout retry requires two substantial prose paragraphs and one story" {
+    let p = "<p>A second entrance will open at the end of the covered walkway next spring.</p>"
+    let link = "<p><a href='/next'>Passengers should check the route details and service timetable before leaving home.</a></p>"
+    let title = "<h1>Station reopens</h1>"
+    let story = "<article>$title$p$p</article>"
+    for candidate in ["$story$story", "$title$p$p", "<article>$p$p</article>",
+        "<article>$title$p</article>", "<article>$title$p$link</article>",
+        "<article>$title$p<p>Short notice.</p></article>", "<article>$title$title$p$p</article>"] {
+        let html = "<div class='layout-with-footer'>$candidate</div>"
+        assert article(html)?.text.is_empty()
+    }
+    let kept = "A different line remains closed through the weekend."
+    assert article("<article><p>$kept</p></article><div class='layout-with-footer'>$story</div>")?.text == kept
+}
+
+test "article layout retry still excludes widgets and hidden content" {
+    let p = "<p>Call the information line for hours and details about the library program.</p>"
+    let body = "<h1>Library events</h1>$p$p"
+    let story = "<article>$body</article>"
+    for label in ["site-footer", "sharing-controls", "layout-with-footer-menu", "story sharing-widget",
+        "comments layout-with-footer", "newsletter-with-footer", "sharing-enabled story toolbar comments"] {
+        assert article("<div class='$label'>$story</div>")?.text.is_empty()
+    }
+    for attrs in ["hidden", "aria-hidden='true'", "role='navigation'", "role='toolbar'", "role='contentinfo'"] {
+        assert article("<div class='layout-with-footer' $attrs>$story</div>")?.text.is_empty()
+    }
+    for widget in ["<footer>$story</footer>", "<nav>$story</nav>", "<article class='comments'>$body</article>",
+        "<div class='sharing-controls'>$story</div>", "<section role='toolbar'>$story</section>"] {
+        assert article("<div class='layout-with-footer'>$widget</div>")?.text.is_empty()
+    }
+}
+
+test "article layout retry rejects generic rich text and competing headings" {
+    let p = "<p>For more details, visit the customer service center and speak with a member of the team.</p>"
+    let body = "<div class='articleBody'>$p$p</div>"
+    let title = "<h1>Help</h1>"
+    let comments = "<main class='comments'><article>$title$p$p</article></main>"
+    for candidate in ["$title<div class='richtext'>$p$p</div>", "$title<h1>Billing</h1>$body",
+        "$title$body$body", "$title<article><h1>Details</h1>$p$p</article>", comments] {
+        assert article("<section class='layout-with-footer'>$candidate</section>")?.text.is_empty()
+    }
+    let metadata = "<meta name='author' content='Unrelated'><meta property='og:title' content='Wrong'>"
+    let result = article("<div class='layout-with-footer'>$metadata$title$body</div>")?
+    assert result.blocks == 2 && result.author.is_empty() && result.title == "Help"
+}

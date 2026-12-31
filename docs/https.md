@@ -48,7 +48,7 @@ Set `--window` to at least `--jobs` and at most 16. Set both `--delay-ms` and `-
 
 Each request gets its own timeout when the helper starts it. A retryable response with a nonempty `Retry-After` header stops the crawl. If URLs are still queued in the helper, it stops before starting them and Spider reports a transport error.
 
-For HTTP URLs, omit `--https-pool`. The native client can finish a window it has already accepted before Spider sees a retry response. It stops before scheduling the next window. See [measured HTTP and HTTPS timings](../benchmarks/windows/) for pages with uniform and mixed response times.
+For HTTP URLs, omit `--https-pool`. The native client counts timeout from window submission, including time waiting for a slot. The HTTPS helper starts a separate timer for each active request. The native client can finish a window it has already accepted before Spider sees a retry response. It stops before scheduling the next window. See [measured HTTP and HTTPS timings](../benchmarks/windows/) for pages with uniform and mixed response times.
 
 ## Stream from Blood
 

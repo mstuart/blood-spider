@@ -258,6 +258,12 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.17
+
+If your site serves several versions of the same page, [approve the layouts](docs/memory.md) and check an archive in one process with `batch extract --memory`. Each frame starts with the same approvals. Reading a page never adds a new layout. The [Python, JavaScript and Rust clients](docs/integrations.md#use-several-approved-layouts) expose the same rule.
+
+The [comparison on 330 previously unscored articles](benchmarks/reserved/) found that Spider 0.16 missed ten. Its mean word F1 was 0.9225. Trafilatura returned text for every page and scored 0.9413. We now use those 330 pages for regression tests. A [second check for populated layout placeholders](benchmarks/slots/) recovered two articles and brought Spider’s mean word F1 to 0.9284.
+
 ## What changed in 0.16
 
 **Check an archive with one process.** Use [`batch extract`](docs/pages/api.md#check-multiple-fields-on-each-page) to read typed rows, compare every page to a saved baseline and keep field statuses. The [Python, Node.js and Rust clients](docs/integrations.md#check-typed-rows-against-a-saved-page) support the same checks.

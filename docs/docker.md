@@ -46,6 +46,6 @@ docker run --rm --entrypoint python3 blood-spider:local -m pipeline --help
 
 ## Use a release image
 
-The [container workflow](../.github/workflows/docker.yml) builds and tests the image when you push a version tag. A release tag of `v0.16.0` maps to `ghcr.io/mstuart/blood-spider:0.16.0`. Once the package is public, replace `blood-spider:local` in the commands with the published image name.
+The [container workflow](../.github/workflows/docker.yml) builds and tests the image when you push a version tag. A release tag of `v0.17.0` maps to `ghcr.io/mstuart/blood-spider:0.17.0`. Once the package is public, replace `blood-spider:local` in the commands with the published image name.
 
 Maintainers can run **Container image** manually for a build and offline checks. Publishing is off by default. To publish manually, select a `vX.Y.Z` tag matching the package version and enable **publish**. After the first push, verify the package's visibility in GitHub Packages before sharing the pull command.

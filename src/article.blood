@@ -37,6 +37,10 @@ priv struct Reading {
     story: Article = Article {}
     skipped_layout: bool = false
     retry_layout: bool = false
+    skipped_slot: bool = false
+    retry_slots: bool = false
+    content_regions: u64 = 0
+    content_region: Region = Region {}
     layout_headings: u64 = 0
     body_regions: u64 = 0
     body_region: Region = Region {}
@@ -269,10 +273,26 @@ priv fn reading_skip(tag: str, mark: str, role: str, gallery: bool) -> bool {
 // A shell may describe all of the regions it contains. Only relax
 // compound layout markers, and recheck all other widget and role rules.
 priv fn reading_layout(tag: str, mark: str, role: str, gallery: bool) -> bool {
-    if (tag != "div" && tag != "section") || (!mark.contains("footer") && !mark.contains("sharing")) { return false }
+    if tag != "div" && tag != "section" { return false }
+    if !mark.contains("footer") && !mark.contains("sharing") &&
+        !mark.contains("-placeholder") && !mark.contains("-cta") { return false }
     let relaxed = false
     let stripped = ""
     for token in mark.split_whitespace() {
+        // A populated slot can retain its old loading marker. Preserve
+        // the prefix so ad-placeholder and comments-placeholder stay out.
+        if token.ends_with("-placeholder") {
+            let prefix = token[0..token.len()-12]
+            if prefix.is_empty() || prefix == "form" || prefix == "input" || prefix == "widget" { return false }
+            stripped.push(prefix)
+            stripped.push(" ")
+            relaxed = true
+            continue
+        }
+        if token == "above-cta" || token == "before-cta" {
+            relaxed = true
+            continue
+        }
         let signal = token.clone()
         for suffix in ["with-footer", "and-footer", "has-footer", "withfooter", "andfooter", "hasfooter"] {
             if token.ends_with(suffix) {
@@ -320,6 +340,8 @@ priv struct ReadingFrame {
     gallery: bool = false
     block: bool = false
     cell: bool = false
+    slot: bool = false
+    provisional: bool = false
     start: u64 = 0
     articles: u64 = 0
     prose: u64 = 0
@@ -350,11 +372,23 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     if mark.contains("article--summary") || mark.contains("article-summary") { bonus = 0 }
     let penalty = std.num.min<u64>(mass * 60, (state.noise - cost) * 70)
     let rank = mass * (100 + bonus) - penalty
-    if state.retry_layout && bonus >= 65 {
+    if state.retry_layout && !frame.slot && bonus >= 65 {
         let compact = mark.replace("-", "")
         if prop == "articleBody" || compact.contains("articlebody") || compact.contains("storybody") {
             state.body_regions += 1
             state.body_region = Region { start, end: state.lines.len(), rank }
+        }
+    }
+    // Require a distinct body inside the slot. Never select all of
+    // the placeholder's children merely because they contain prose.
+    if frame.provisional && !frame.slot && bonus >= 18 && !mark.contains("sidebar") {
+        for token in mark.split_whitespace() {
+            if token == "main-content" || token.ends_with("-main-content") ||
+                token == "body-content" || token.ends_with("-body-content") {
+                state.content_regions += 1
+                state.content_region = Region { start, end: state.lines.len(), rank }
+                break
+            }
         }
     }
     // Two substantial, independent article elements are usually an
@@ -436,10 +470,18 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
             let photos = frame.gallery || photo_story(tag, mark)
             let role = signal(page, child, "role", "")
             if state.retry_layout && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
+            entry.provisional = frame.provisional || frame.slot
+            if state.retry_slots && (tag == "form" || tag == "input" || tag == "textarea" || role == "form") { continue }
             if reading_skip(tag, mark, role, photos) {
                 if !reading_layout(tag, mark, role, photos) { continue }
-                state.skipped_layout = true
-                if !state.retry_layout { continue }
+                entry.slot = mark.contains("-placeholder") || mark.contains("-cta")
+                if entry.slot {
+                    state.skipped_slot = true
+                    if !state.retry_slots { continue }
+                } else {
+                    state.skipped_layout = true
+                    if !state.retry_layout { continue }
+                }
             }
             entry.gallery = photos
             entry.linked = frame.linked || tag == "a"
@@ -594,14 +636,17 @@ priv fn reading_notice(line: Passage) -> bool {
 
 // Retry only a page without any scored text. Keep a single headed story,
 // never all text under the wrapper. Retain metadata from the first walk.
-priv fn recover_layout(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
-    let retry = Reading { retry_layout: true }
+priv fn recover_layout(page: bsoup.Soup, mut state: Reading, slots: bool) fails { ArticleLimit } {
+    let retry = Reading { retry_layout: true, retry_slots: slots }
     read_blocks(page, mut retry)?
+    if retry.skipped_slot { state.skipped_slot = true }
     finish_passage(mut retry, "body")?
     if retry.layout_headings != 1 { return }
     let span = retry.headed
     if retry.article_count == 0 && retry.body_regions == 1 {
         span = retry.body_region
+    } else if slots && retry.article_count == 0 && retry.body_regions == 0 && retry.content_regions == 1 {
+        span = retry.content_region
     } else if retry.article_count != 1 || retry.headlines != 1 || retry.headed_count != 1 { return }
     let paragraphs = 0u64
     for i in span.start..span.end {
@@ -609,7 +654,7 @@ priv fn recover_layout(page: bsoup.Soup, mut state: Reading) fails { ArticleLimi
         if line.tag == "p" && line.text.len() >= 50 && line.links * 4 <= line.text.len() &&
             useful_passage(line) && !reading_notice(line) { paragraphs += 1 }
     }
-    if paragraphs < 2 { return }
+    if paragraphs < 2 || (slots && paragraphs < 3) { return }
     state.lines = move retry.lines
     state.best = span
     if state.heading.is_empty() { state.heading = move retry.heading }
@@ -629,7 +674,10 @@ priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { 
     let state = Reading {}
     read_blocks(page, mut state)?
     finish_passage(mut state, "body")?
-    if state.skipped_layout && state.mass == 0 { recover_layout(page, mut state)? }
+    if state.skipped_layout && state.mass == 0 { recover_layout(page, mut state, false)? }
+    // Keep a successful layout recovery even when an unrelated slot has
+    // its own heading. Only an unresolved page gets the final bounded walk.
+    if state.skipped_slot && state.mass == 0 && state.best.rank == 0 { recover_layout(page, mut state, true)? }
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }
     // Suppress repeated headings using only the original HTML signals.
     // A headline supplied in a script must never drop a paragraph.

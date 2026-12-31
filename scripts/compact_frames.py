@@ -1,6 +1,8 @@
 """Exercise HTTPS frame compaction offline. Run python3 -B scripts/compact_frames.py ./spider."""
 
+import gzip
 import json
+import random
 from pathlib import Path
 import shlex
 import subprocess
@@ -15,14 +17,20 @@ CHILDREN = [f"/{n}" for n in range(1, 17)]
 INDEX = "".join(f'<a href="{path}">Next</a>' for path in CHILDREN)
 CONTENT_TYPE = b"text/html"
 THRESHOLD = 16 * 1024
+LARGE = 256 * 1024
 
 
 def page(path):
-    # Size the entire wire frame, including the header and Content-Type.
-    # Place boundaries below, at and above the buffer compaction threshold.
-    sizes = (THRESHOLD, THRESHOLD - 1, THRESHOLD + 1, 127, 4 * THRESHOLD + 9)
-    size = sizes[(int(path[1:]) - 1) % len(sizes)]
-    length = size - FRAME.size - len(CONTENT_TYPE)
+    # Mix scratch compaction boundaries with body lengths just below,
+    # at and above 256 KiB, including a full-size frame.
+    if path == "/10":
+        # Hex keeps the decoded bytes valid UTF-8 and compression leaves
+        # more than 256 KiB of data after compression.
+        return random.Random(10).randbytes(LARGE).hex()
+    overhead = FRAME.size + len(CONTENT_TYPE)
+    sizes = (THRESHOLD - overhead, LARGE, THRESHOLD - overhead - 1,
+             LARGE + 1, THRESHOLD - overhead + 1, LARGE - 1, 127, PAGE)
+    length = sizes[(int(path[1:]) - 1) % len(sizes)]
     return f"<h1>{path}</h1>".ljust(length - 1, "x") + "!"
 
 
@@ -51,7 +59,22 @@ def worker(mode):
     output.flush()
     request("BSW1", CHILDREN, PAGE, jobs=4)
     frames = [frame(page(path)) for path in CHILDREN]
-    if mode == "short-header":
+    compressed = gzip.compress(page("/10").encode(), mtime=0)
+    assert LARGE < len(compressed) < PAGE
+    headers = CONTENT_TYPE.ljust(8192) + b"/" * 8192 + b"0" * 8192 + b"gzip"
+    frames[9] = FRAME.pack(0, 200, 8192, 8192, 8192, 4, len(compressed)) + headers + compressed
+    if mode == "mixed":
+        frames[1] = FRAME.pack(1, 0, 0, 0, 0, 0, 0)
+        frames[12] = FRAME.pack(2, 0, 0, 0, 0, 0, 0)
+    elif mode == "long-body":
+        frames[-1] = FRAME.pack(0, 200, 0, 0, 0, 0, PAGE + 1)
+    elif mode == "long-field":
+        frames[-1] = FRAME.pack(0, 200, 8193, 0, 0, 0, 0)
+    elif mode == "bad-error":
+        frames[-1] = FRAME.pack(1, 0, 0, 0, 0, 0, 1) + b"x"
+    elif mode == "bad-field":
+        frames[-1] = frame(page(CHILDREN[-1]), b"text/html\n")
+    elif mode == "short-header":
         frames[-1] = frames[-1][:FRAME.size - 1]
     elif mode == "short-body":
         frames[-1] = frames[-1][:-1]
@@ -68,19 +91,21 @@ def check(binary, helper, mode):
     command = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker", mode]
     helper.write_text(f"#!/bin/sh\nexec {shlex.join(command)}\n")
     helper.chmod(0o700)
+    extra = ["--keep-going"] if mode == "mixed" else []
     run = subprocess.run(
         [binary, "crawl", ORIGIN + "/", "--https-pool", helper, "--jobs", "4",
          "--window", "16", "--depth", "1", "--limit", "17", "--stream",
-         "--retries", "0", "--delay-ms", "0"],
+         "--retries", "0", "--delay-ms", "0", *extra],
         cwd=helper.parent, capture_output=True, timeout=15,
     )
     expected = [("/", INDEX)]
-    if mode == "complete":
-        assert run.returncode == 0, run.stderr
-        expected.extend((path, page(path)) for path in CHILDREN)
+    if mode in ("complete", "mixed"):
+        assert run.returncode == int(mode == "mixed"), run.stderr
+        expected.extend((path, page(path)) for path in CHILDREN if mode != "mixed" or path not in ("/2", "/13"))
     else:
         # A bad final frame must not publish any part of its window.
-        assert run.returncode == 2 and b"CrawlError.Transport" in run.stderr, run.stderr
+        error = b"CrawlError.Limit" if mode == "long-body" else b"CrawlError.Transport"
+        assert run.returncode == 2 and error in run.stderr, run.stderr
     rows = [json.loads(line) for line in run.stdout.splitlines()]
     assert len(rows) == len(expected), (mode, len(rows))
     for row, (path, body) in zip(rows, expected):
@@ -95,6 +120,7 @@ if __name__ == "__main__":
     else:
         executable = Path(sys.argv[1]).resolve(strict=True)
         with tempfile.TemporaryDirectory() as directory:
-            for scenario in ("complete", "short-header", "short-body"):
+            for scenario in ("complete", "mixed", "bad-field", "bad-error",
+                             "long-field", "long-body", "short-header", "short-body"):
                 check(executable, Path(directory) / "worker", scenario)
-        print("Verified HTTPS frame boundaries and rejection of truncated windows")
+        print("Verified HTTPS frame sizes, mixed failures, compression and truncated windows")

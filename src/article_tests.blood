@@ -491,3 +491,71 @@ test "article keeps repeated closing headings and quoted lines" {
         assert story.blocks == 14 && story.text.contains("South")
     }
 }
+
+test "article retries populated slots only for a distinct headed body" {
+    let first = "The canal path will reopen when the new oak bridge has passed inspection."
+    let second = "Workers tested its railings yesterday and finished planting the river bank."
+    let third = "Until the path reopens, walkers should cross at the lock further upstream."
+    let heading = "<h1>Canal path</h1>"
+    let text = "<p>$first</p><p>$second</p><p>$third</p>"
+    let extra = "<p>Unrelated advice from the page layout belongs outside the story.</p>"
+    let expected = "$first\n\n$second\n\n$third"
+    for shell in ["content-placeholder", "page_placeholder", "above-cta", "before-cta"] {
+        let outer = "<div class='$shell'>"
+        let opening = "$outer$extra<div class='entry-main-content'>$text</div>$extra</div>"
+        let result = article("<main>$heading$opening</main>")?
+        assert result.title == "Canal path" && result.text == expected
+        let articleBody = "<section itemprop='articleBody'>$text</section>"
+        assert article("$outer$heading$articleBody$extra</div>")?.text == expected
+        let other = "<section class='page-body-content'>$text</section>"
+        assert article("$outer$heading$other$extra</div>")?.text == expected
+        let title = "<article>$heading$text</article>"
+        assert article("$outer$title$extra</div>")?.text == expected
+    }
+}
+
+test "article leaves empty skeletons controls and ambiguous slots out" {
+    let p = "<p>Several activities are scheduled for the second weekend in September.</p>"
+    let body = "<div class='main-content'>$p$p$p</div>"
+    let heading = "<h1>Town events</h1>"
+    for name in ["placeholder", "comments-placeholder", "ad-placeholder", "sidebar-placeholder", "newsletter-placeholder",
+        "form-placeholder", "loading", "cta", "content-placeholder popup", "above-cta subscribe", "placeholder-card"] {
+        assert article("<div class='$name'>$heading$body</div>")?.text.is_empty()
+    }
+    let open = "<div class='page-placeholder'>"
+    for candidate in ["$heading$p$p$p", "$heading$body$body", "$heading$heading$body", "$body",
+        "$heading<div class='main-content'>$p$p</div>", "$heading<form>$body</form>",
+        "$heading<section role='form'>$body</section>", "$heading<section role='navigation'>$body</section>", "$heading<div hidden>$body</div>",
+        "$heading<section class='sidebar-main-content'>$p$p$p</section>"] {
+        assert article("$open$candidate</div>")?.text.is_empty()
+    }
+    let visible = "An existing story remains the preferred reading region."
+    assert article("<article><p>$visible</p></article>$open$heading$body</div>")?.text == visible
+}
+
+test "article distinguishes a placeholder from its contents and ignores empty slots" {
+    let title = "<h1>Transport</h1>"
+    let p = "<p>Several paths reopened on Wednesday after the inspection of the new bridge.</p>"
+    let slot = "<div class='entry-placeholder'></div>"
+    let story = "<article>$title$p$p</article>"
+    let page = "<div class='layout-with-footer'>$story$slot</div>"
+    assert article(page)?.blocks == 2
+    for mark in ["main-content", "article-body", "story-body"] {
+        assert article("<div class='page-placeholder $mark'>$title$p$p$p</div>")?.text.is_empty()
+    }
+}
+
+test "article keeps an earlier layout recovery ahead of unrelated placeholder text" {
+    let title = "<h1>Transport</h1>"
+    let p = "<p>Several paths reopened on Wednesday after the inspection of the new bridge.</p>"
+    let story = "<div class='layout-with-footer'><article>$title$p$p</article></div>"
+    for extra in ["$title", p.clone(), "$title$p$p$p"] {
+        let slot = "<div class='entry-placeholder'>$extra</div>"
+        assert article("$slot$story")?.blocks == 2
+        assert article("$story$slot")?.blocks == 2
+    }
+    let slot = "<div class='entry-placeholder'>$title<section class='main-content'>$p$p$p</section></div>"
+    assert article("<form>$slot</form>")?.text.is_empty()
+    assert article("<div class='entry-placeholder' role='form'>$title<div class='main-content'>$p$p$p</div></div>")?.text.is_empty()
+    assert article("<div class='layout-with-footer'>$slot</div>")?.blocks == 3
+}

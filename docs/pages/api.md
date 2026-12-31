@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.16.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.17.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -13,7 +13,7 @@ Blood Spider 0.16.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `frontier claim DIR`, `frontier execute -`, `frontier complete DIR`  | [Distribute a batch](../frontier.md#distribute-work) to a trusted worker.                                                                                          |
 | `frontier requeue DIR [--limit N]`                                   | [Retry transient failures](../frontier.md#retry-failed-visits) without losing earlier work                                                                         |
 | `frontier changes DIR [--after SEQ]`                                 | [Sync updated results](../frontier.md#sync-results-while-workers-continue) in commit order                                                                         |
-| `batch extract --schema FILE` or `batch extract --baseline FILE`     | [Check typed rows](#check-multiple-fields-on-each-page) across HTML strings on standard input                                                                      |
+| `batch extract --schema FILE`, `--baseline FILE` or `--memory FILE`  | [Check typed rows](#check-multiple-fields-on-each-page) across HTML strings on standard input                                                                      |
 | `frontier status DIR`, `frontier export DIR`                         | Print queue counts as JSON or stream one JSON record per completed URL.                                                                                            |
 | `discover INPUT`                                                     | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
 | `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
@@ -193,7 +193,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.16.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.17.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

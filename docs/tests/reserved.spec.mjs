@@ -11,13 +11,14 @@ for (const route of ["benchmarks", "report"]) {
       "330 articles",
       "320 domains",
       "0.9225",
+      "0.9284",
       "0.9413",
       "10 articles",
       "295 articles",
     ]) {
       expect(content).toContain(value);
     }
-    await expect(section.getByRole("link")).toHaveCount(1);
+    await expect(section.getByRole("link")).toHaveCount(2);
     expect(
       await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
     ).toBe(true);

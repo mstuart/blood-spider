@@ -1,0 +1,31 @@
+{
+  "previous": "a1b3c0d16b9eb48796ea5a5256320543519ccf429edecc8b3344aea6666da734",
+  "reader": {
+    "version": "spider 0.16.0",
+    "sha256": "47715fcbeb05f583d00ff707feddc93a248f07cf666755ba266646b1b586cfff"
+  },
+  "changes": {
+    "0036": [490, 0, 32, 487, 0, 32, 0, 4, 0, "ok", "7a322a893758dcbd2fe9cf67356e38011b51985456c2049d2a8ba4b029ab0e05"],
+    "0496": [3025, 91, 14, 2974, 139, 62, 0, 4, 0, "ok", "4b14b889ab4623053bc92f2ee74a652e627fbf13e4a5b37a2f20d65b46cb2476"]
+  },
+  "scores": {
+    "word": {
+      "precision": 0.9219097082191001,
+      "recall": 0.9499931772013391,
+      "f1": 0.9284232086521346
+    },
+    "four": {
+      "f1": 0.9357775346630396,
+      "precision": 0.9331514648953624,
+      "recall": 0.9384184266858875,
+      "accuracy": 0.2,
+      "empty": 8
+    },
+    "with_rate": 0.8464141414141414,
+    "without_rate": 0.030025252525252524,
+    "exact": 66,
+    "empty": 8,
+    "abstentions": 8,
+    "errors": 0
+  }
+}

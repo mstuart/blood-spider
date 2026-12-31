@@ -2,7 +2,7 @@
 
 The Python, Node.js and Rust clients run the local Spider CLI. All three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
 
-Install the native Spider 0.33 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+Install the native Spider 0.34 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
@@ -151,8 +151,8 @@ When the site serves several versions of the same page, [review and combine the 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
-asset=blood_spider-0.33.0-py3-none-any.whl
-gh release download v0.33.0 --repo mstuart/blood-spider \
+asset=blood_spider-0.34.0-py3-none-any.whl
+gh release download v0.34.0 --repo mstuart/blood-spider \
   --pattern "$asset" --pattern SHA256SUMS.txt
 grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -161,10 +161,10 @@ Check that the file reports `OK` before installing it. The checksum verifies the
 
 | Client  | Asset                                  | Install from the download directory                                                                            |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Python  | `blood_spider-0.33.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
-| Node.js | `blood-spider-0.33.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
-| Rust    | `blood-spider-0.33.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.33.0` directory. |
-| VS Code | `blood-spider-0.33.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+| Python  | `blood_spider-0.34.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.34.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.34.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.34.0` directory. |
+| VS Code | `blood-spider-0.34.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
 
 The following sections also show how to install each client directly from a source checkout.
 
@@ -260,7 +260,27 @@ For a batch, replace the first argument with a collection of HTML strings. The o
 - A page without article text, collection text or Markdown returns the empty payload. In a batch, check for `ok == false` without a page error or `Page::Empty` in Rust.
 - A record that exceeds a native limit can return `limit`. Other records keep their positions. An invalid selector, failed command, timeout or malformed reply fails the whole call.
 
-The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. All three clients cap stdout at 64 MiB. To stream a larger archive or provide a different base URL for each page, use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
+The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. All three clients cap stdout at 64 MiB. To stream a larger archive, use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
+
+### Resolve links from different page URLs
+
+Use `archive_links` in Python or Rust and `archiveLinks` in Node.js when each page has its own URL. Pass the original URL together with the saved HTML. Spider resolves relative links and checks the origin separately for each page in one offline process.
+
+```python
+from blood_spider import Spider
+
+html = '<a href="next">Next</a>'
+pages = [
+    {"url": "https://example.org/docs/", "html": html},
+    {"url": "https://example.net/news/", "html": html},
+]
+for result in Spider().archive_links(pages):
+    print(result.error or result.value)
+```
+
+The first result contains `https://example.org/docs/next`. The second contains `https://example.net/news/next`. In Node.js, pass the same objects to `await spider.archiveLinks(pages)`. In Rust, import `blood_spider::ArchivePage` and call `spider.archive_links(&[ArchivePage { url, html }])?`.
+
+Each input must have exactly two strings, `url` and `html`. Both count toward the encoded line limit. An unusable URL produces `invalid_url` at that page's position. Later pages still use their own URLs. A page with no eligible links returns an empty list.
 
 ### Keep just the main content or repair saved HTML
 
@@ -282,7 +302,7 @@ With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.33.0.vsix
+code --install-extension editors/vscode/blood-spider-0.34.0.vsix
 ```
 
 In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.

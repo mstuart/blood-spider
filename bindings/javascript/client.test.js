@@ -66,6 +66,25 @@ test("selectors preserve duplicates and continue after errors", async () => {
   ]);
 });
 
+test("archive links use a separate origin and base for each page", async () => {
+  const html = '<a href="next#top">東京</a>\n<a href="next">again</a><a href="https://a.test/special">A</a>';
+  const pages = ["https://a.test/docs/", "offline", "https://b.test/news/"].map(url => ({ url, html }));
+  pages.push({ url: "https://b.test/", html: "" });
+  assert.deepEqual(await spider.archiveLinks(pages.values()), [
+    { ok: true, value: ["https://a.test/docs/next", "https://a.test/special"] },
+    { ok: false, error: "invalid_url" },
+    { ok: true, value: ["https://b.test/news/next"] },
+    { ok: true, value: [] },
+  ]);
+  assert.deepEqual(await spider.archiveLinks([]), []);
+  for (const invalid of [html, { html }, { ...pages[0], id: 1 }, { ...pages[0], html: null }]) {
+    await assert.rejects(spider.archiveLinks([invalid]), TypeError);
+  }
+  await assert.rejects(spider.linksMany(pages, "https://a.test/"), TypeError);
+  const large = { url: "https://a.test/", html: "x".repeat(4 * 1024 ** 2 - 2) };
+  await assert.rejects(spider.archiveLinks([large]), /4 MiB/);
+});
+
 test("selector repair is opt-in and retains empty and rejected pages", async () => {
   const html = "<li data-id=A data-id=B>Oak";
   const many = "<li data-id=x>Hi</li>".repeat(1001);

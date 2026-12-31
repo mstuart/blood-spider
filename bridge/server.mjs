@@ -19,8 +19,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 
 import { sessionOptions } from "../renderer/session-options.mjs";
+import { nativeBinary } from "../renderer/native.mjs";
 
-const identity = { name: "blood-spider-bridge", version: "0.33.0" };
+const identity = { name: "blood-spider-bridge", version: "0.34.0" };
 const options = {
   ...sessionOptions,
   http: { type: "string" },
@@ -234,7 +235,7 @@ try {
   const args =
     values.origin === undefined ? ["mcp"] : ["mcp", "--origin", values.origin];
   const native = new StdioClientTransport({
-    command: join(directory, "spider"),
+    command: nativeBinary(),
     args,
     stderr: "ignore",
   });
@@ -278,7 +279,7 @@ try {
   }
 } catch {
   console.error(
-    "Check the spider binary, origin, browser options, port and SPIDER_MCP_TOKEN settings.",
+    "Check the spider binary, SPIDER_BIN, origin, browser options, port and SPIDER_MCP_TOKEN settings.",
   );
   process.exitCode = 1;
   await stop();

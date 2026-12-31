@@ -1,0 +1,44 @@
+namespace spider
+
+// The first completed task bounds storage to one digest per task, including
+// after repeated requeues. Commit the receipt with the pages and discovery.
+priv fn save_receipt(mut db: bsqlite.Database, first: u64, digest: str)
+    needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("CREATE TABLE IF NOT EXISTS frontier_receipts(task INTEGER PRIMARY KEY,digest TEXT NOT NULL)")?
+    let changed = db.exec_params("INSERT OR REPLACE INTO frontier_receipts(task,digest) VALUES(?,?)",
+        [.Int(first.to_i64()),bsqlite.OwnedVal.text(digest)])?
+    if changed != 1 { fail .Corrupt }
+}
+
+// A lost acknowledgment can arrive after expiry or a new claim. Only the
+// completed prefix must still have its original ticket. A deferred suffix
+// belongs to later work and may already have its own results.
+priv fn known_completion(path: str, result: WorkResult, digest: str) -> bool
+    needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    if result.pages.is_empty() || result.pages.len() > 16 || result.pages[0].id > 9007199254740991 { return false }
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec("BEGIN")?
+    let found = db.query_params("SELECT 1 FROM frontier_receipts WHERE task=? AND digest=?",
+        [.Int(result.pages[0].id.to_i64()),bsqlite.OwnedVal.text(digest)])?
+    if found.rows.is_empty() { return false }
+    for page in result.pages {
+        let current = db.query_params("SELECT 1 FROM queue WHERE id=? AND ticket=? AND state IN (1,2)",
+            [.Int(page.id.to_i64()),.Int(result.lease.ticket.to_i64())])?
+        if current.rows.is_empty() { return false }
+    }
+    let _ = db.exec("COMMIT")?
+    true
+}
+
+test "frontier accepts idempotent retries only for remote completion" {
+    assert !frontier_config(["frontier","complete","q"])?.idempotent
+    assert frontier_config(["frontier","complete","q","--idempotent"])?.idempotent
+    assert (try frontier_config(["frontier","complete","q","--idempotent","--idempotent"])) is .Err(_)
+    for action in ["claim","release","enqueue","work","execute","requeue","export","changes","status"] {
+        assert (try frontier_config(["frontier",action.clone(),"q","--idempotent"])) is .Err(_)
+    }
+}

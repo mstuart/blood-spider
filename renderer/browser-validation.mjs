@@ -1,10 +1,5 @@
 import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { check, fields, number } from "./browser-runtime.mjs";
-
-// Run exactly the same native extraction on the HTTP response and captured
-// browser markup. HTML is a JSON string on stdin, never an input path or URL.
-const binary = fileURLToPath(new URL("../spider", import.meta.url));
 
 export function checkValidation(spec) {
   fields(spec, ["css", "minCount", "minLength", "contains"]);
@@ -16,7 +11,9 @@ export function checkValidation(spec) {
   }
 }
 
-export async function validateHtml(html, { css, minCount = 1, minLength = 1, contains = "" }, signal) {
+// Run the same native extraction on the HTTP response and captured browser
+// markup. HTML is a JSON string on stdin, never an input path or URL.
+export async function validateHtml(html, { css, minCount = 1, minLength = 1, contains = "" }, signal, binary) {
   const input = JSON.stringify(html) + "\n";
   check(Buffer.byteLength(input) <= 4 * 1024 * 1024);
   signal.throwIfAborted();

@@ -51,6 +51,8 @@ Use `changed` for extraction jobs that depend on attributes or page structure. F
 
 `bytes` counts the saved UTF-8 HTML bytes, including on a 304. `conditional` indicates whether the final request sent `If-None-Match`, `If-Modified-Since`, or both. Spider sends the saved ETag and Last-Modified values only to the same final URL. Without validators it fetches the page each time. A 200 replaces the previous validators, including clearing any that disappeared.
 
+Spider requests the full page without validators when a 304 introduces an ETag for a date-only cache or upgrades a weak ETag like `W/"v1"` to `"v1"`. Two edits can share a timestamp, and a weak tag can match different HTML. Spider needs the body to associate the new tag with the right HTML. A successful follow-up sets `status` to `200` and `conditional` to `false`. If the request fails or returns another 304, Spider keeps the previous cache and HTML.
+
 ## Refresh from Blood
 
 Call `spider.refresh(url, options)` from a Blood application with the `spider` and `http` dependencies. This function returns a `spider.RefreshResult` and can fail with `spider.CrawlError`. Use `spider.Network` and `http.Client.Reactor(spider.pool_config())` as in the [network example](../examples/hooks/src/main.blood).

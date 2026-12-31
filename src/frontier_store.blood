@@ -120,7 +120,7 @@ priv fn next_width(result: WorkResult) -> u64 {
 
 // Recheck the ticket, deadline, count, task identities and discovery budget
 // against durable state before publishing any result or child URL.
-priv fn commit_work(path: str, result: WorkResult)
+priv fn commit_work(path: str, result: WorkResult, receipt: str = "")
     needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let lease = result.lease
     let now_ms = frontier_now()
@@ -187,6 +187,7 @@ priv fn commit_work(path: str, result: WorkResult)
     if pending.rows.is_empty() {
         let _ = db.exec_params("UPDATE origins SET ready=0 WHERE origin=?", [bsqlite.OwnedVal.text(lease.origin)])?
     }
+    if !receipt.is_empty() { save_receipt(mut db,result.pages[0].id,receipt)? }
     if frontier_now() >= lease.expires { fail .Usage }
     let _ = db.exec("COMMIT")?
 }

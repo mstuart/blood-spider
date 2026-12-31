@@ -6,6 +6,7 @@ import { captureHtml, shadowModes } from "./browser-html.mjs";
 import { network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
 import { checkValidation, validateHtml } from "./browser-validation.mjs";
+import { nativeBinary } from "./native.mjs";
 
 const MiB = 1024 * 1024;
 const modes = ["auto", "http", "browser"];
@@ -25,8 +26,16 @@ function checkApi(api, origin) {
   check(Array.isArray(api));
   number(api.length, 16);
   for (const item of api) {
-    fields(item, ["path", "fields"]);
+    fields(item, ["path", "fields", "query"]);
     pathOnly(item.path, origin);
+    if (item.query !== undefined) {
+      check(item.query && typeof item.query === "object" && !Array.isArray(item.query));
+      number(Object.keys(item.query).length, 16);
+      for (const [name, value] of Object.entries(item.query)) {
+        check(/^[A-Za-z0-9_.~-]{1,64}$/.test(name));
+        check(typeof value === "string" && value.length <= 1024);
+      }
+    }
     check(Array.isArray(item.fields));
     number(item.fields.length, 16);
     check(item.fields.every((key) => typeof key === "string" && new RegExp(fieldNamePattern).test(key)));
@@ -210,6 +219,8 @@ export async function runPlan(plan, slot) {
     stage = "check the private session file and origin";
     const { loadPath, savePath } = plan.session;
     const storageState = loadPath === undefined ? undefined : loadState(loadPath, plan.origin);
+    stage = "check the spider binary or set SPIDER_BIN to its absolute path";
+    const binary = plan.pages.some((spec) => spec.validate) ? nativeBinary() : undefined;
     stage = "check robots.txt and the origin";
     const transport = await network(plan, signal);
     const metrics = { httpPages: 0, browserPages: 0, fallbacks: 0, launches: 0, reused: false };
@@ -223,7 +234,7 @@ export async function runPlan(plan, slot) {
         pageStage("HTTP probe failed or exceeded its size limit");
         html = await transport.probe(spec.url, result);
         pageStage("native CSS validation failed");
-        result.validation = await validateHtml(html, spec.validate, signal);
+        result.validation = await validateHtml(html, spec.validate, signal, binary);
         timing.httpMs = elapsed(pageStart);
         timing.httpMatched = result.validation.matched;
         if (result.validation.valid) {
@@ -252,7 +263,7 @@ export async function runPlan(plan, slot) {
         html = await render(context, spec, plan, result, transport, stop, files, pageStage);
         if (spec.validate) {
           pageStage("rendered CSS validation failed");
-          result.validation = await validateHtml(html, spec.validate, signal);
+          result.validation = await validateHtml(html, spec.validate, signal, binary);
           check(result.validation.valid);
         }
         metrics.browserPages++;

@@ -11,7 +11,7 @@ Use `--rolling` with `crawl --stream` when one slow HTTP response leaves connect
   --jobs 4 --window 16 --delay-ms 0 --retries 0 --rolling
 ```
 
-On a [local test with four slow pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/refill_memory/RESULTS.md), rolling reduced median command time from 342 to 215 ms. On 960 small pages without added delays, it increased the time from 52 to 101 ms. Start with a fixed window if most responses finish together. [Compare three more sets of 72 local crawls](https://github.com/mstuart/blood-spider/blob/main/benchmarks/sustained/COMPARE.md#rolling-http).
+Start with a fixed window if most responses finish together. In [128 local HTTP crawls](https://github.com/mstuart/blood-spider/blob/main/benchmarks/scheduling/RESULTS.md), rolling cut median elapsed time from 347 to 229 ms when four of 64 pages were slow. With equal delays, rolling delivered the first child sooner and took about the same time to finish. On 960 small pages with no added delay, it took 95 ms instead of 55 ms and used more CPU. [Compare earlier runs](https://github.com/mstuart/blood-spider/blob/main/benchmarks/sustained/COMPARE.md#rolling-http) before choosing settings for your own traffic.
 
 Spider reads `robots.txt` and the seed page first. At each subsequent depth, it admits more pages in discovery order as requests finish. Output stays in discovery order. A slow first page can delay output. The coordinator stops admitting work when writing to a slow output stream or when it exhausts its buffer allowance. Up to four times the window size can be in progress or waiting for output, with a maximum of 64 pages. At most `--jobs` requests can run concurrently.
 

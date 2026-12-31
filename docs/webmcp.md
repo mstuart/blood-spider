@@ -70,13 +70,17 @@ For a local test, run `python3 scripts/webmcp.py ./spider`. Run `python3 scripts
 
 ## Add a local HTTP transport
 
-The optional Node.js bridge forwards requests to the native MCP server. Build `./spider` in the repository root, install Node.js 24 and run the following commands there.
+The optional Node.js bridge forwards requests to the native MCP server. It uses the executable in the repository root by default. To use a separately installed CLI, set `SPIDER_BIN` to its trusted absolute path in the environment that launches the bridge. A [browser plan](browser.md#choose-http-or-chromium) uses that same executable for validation.
+
+Install Node.js 24 and run these commands in the matching source tree.
 
 ```sh
 npm ci --prefix bridge --ignore-scripts
 export SPIDER_MCP_TOKEN="$(openssl rand -hex 32)"
 node bridge/server.mjs --http 8765
 ```
+
+Run `node bridge/installed-test.mjs` to check the bridge and native validation from a temporary directory. The test uses a loopback page and requires no browser.
 
 Connect a trusted MCP client to `http://127.0.0.1:8765/mcp` using Streamable HTTP and the header `Authorization: Bearer <token>`. Configure the client from the same protected environment without putting the token in a command line, log or checked-in file. Stop the server when you finish, then run `unset SPIDER_MCP_TOKEN`. The bridge binds only to IPv4 loopback, checks the Host header, rejects browser Origin headers, requires a bearer token and handles one active tool call at a time. Do not expose the listener through a public proxy. The client must accept JSON responses to POST requests. There is no persistent SSE stream.
 
@@ -99,7 +103,7 @@ The bridge accepts up to ten fixed browser plan calls per process and screenshot
 
 Give a trusted client `spider_session` when it needs to inspect results between actions. The client can interact with any robots-permitted page on the chosen origin. Even GET requests can change application state. Use a dedicated bridge process per client and grant access only to sites you control or have permission to access.
 
-Build `./spider` and install the [bridge](#add-a-local-http-transport) and [renderer](browser.md#try-it-locally) dependencies. With the example server on port 8765, configure your MCP client to launch this command over stdio from the repository root.
+Install the [bridge](#add-a-local-http-transport) and [renderer](browser.md#try-it-locally) dependencies. With the example server on port 8765, configure your MCP client to launch this command over stdio from the repository root.
 
 ```sh
 node bridge/server.mjs --browser-origin http://127.0.0.1:8765

@@ -72,6 +72,7 @@ jobs:
         run: |
           python3 scripts/frontier.py ./spider
           python3 -I -B scripts/frontier_release.py ./spider
+          python3 -I -B scripts/frontier_receipts.py ./spider
           python3 -I -B scripts/projected_text.py ./spider
           python3 -I -B scripts/form_labels.py ./spider
           python3 -I -B scripts/form_labels.py ./spider --enclosed
@@ -133,6 +134,9 @@ jobs:
           python3 -I -B benchmarks/window_tail/run.py --verify benchmarks/window_tail/wider.json
           python3 -I -B benchmarks/refill_memory/test.py
           python3 -I -B benchmarks/rolling_buffer/test.py
+          python3 -I -B benchmarks/scheduling/test.py
+          python3 -I -B benchmarks/scheduling/schedule.py --verify benchmarks/scheduling/results.json
+          python3 -I -B benchmarks/scheduling/schedule.py --smoke --spider ./spider
           python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/results.json
           python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/refill.json
           python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/repeat.json
@@ -279,8 +283,9 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           python3 scripts/render.py ./spider
-          node --test renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs
+          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs
           python3 scripts/browser.py ./spider
+          node bridge/installed-test.mjs
           node bridge/test.mjs
           python3 scripts/session.py
   docs:

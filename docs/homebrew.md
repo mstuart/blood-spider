@@ -9,7 +9,7 @@ Use [GitHub CLI](https://cli.github.com/) to download the formula and checksums 
 ```sh
 mkdir spider-release
 cd spider-release
-gh release download v0.33.0 --repo mstuart/blood-spider \
+gh release download v0.34.0 --repo mstuart/blood-spider \
   --pattern blood-spider.rb --pattern SHA256SUMS.txt
 grep '  blood-spider\.rb$' SHA256SUMS.txt | shasum -a 256 -c -
 cat blood-spider.rb
@@ -27,11 +27,17 @@ brew test local/spider-tools/blood-spider
 spider --version
 ```
 
-Expect `spider 0.33.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
+Expect `spider 0.34.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
 
 ## Add browser support
 
-Offline extraction and native MCP work with the installed CLI. [Browser plans and interactive sessions](browser.md#try-it-locally) also require the matching source tree, Node.js 22 or later, the locked renderer dependencies, and sandboxed Chromium. Run `spider browser` from that tree's root. The [optional MCP bridge](webmcp.md#add-a-local-http-transport) needs Node.js 24, the bridge dependencies, and a `spider` executable at the repository root.
+Offline extraction and native MCP work with the installed CLI. [Browser plans and interactive sessions](browser.md#try-it-locally) also require the matching source tree, Node.js 22 or later, the locked renderer dependencies, and sandboxed Chromium. Run `spider browser` from that tree's root. The [optional MCP bridge](webmcp.md#add-a-local-http-transport) needs Node.js 24 and the bridge dependencies.
+
+To use the Homebrew executable for browser validation and the MCP bridge, set this variable in the shell that starts the adapter.
+
+```sh
+export SPIDER_BIN="$(brew --prefix blood-spider)/bin/spider"
+```
 
 ## Generate the formula for a release
 

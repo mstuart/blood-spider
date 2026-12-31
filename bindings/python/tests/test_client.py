@@ -32,6 +32,25 @@ class ClientTest(unittest.TestCase):
             ["https://example.org/news/a"],
         )
 
+    def test_archive_links(self):
+        html = '<a href="next#top">東京</a>\n<a href="next">again</a><a href="https://a.test/special">A</a>'
+        pages = [{"url": url, "html": html} for url in ("https://a.test/docs/", "offline", "https://b.test/news/")]
+        pages.append({"url": "https://b.test/", "html": ""})
+        self.assertEqual(self.spider.archive_links(iter(pages)), [
+            Page(True, ["https://a.test/docs/next", "https://a.test/special"]),
+            Page(False, error="invalid_url"),
+            Page(True, ["https://b.test/news/next"]),
+            Page(True, []),
+        ])
+        self.assertEqual(self.spider.archive_links([]), [])
+        for invalid in (html, {"html": html}, dict(pages[0], id=1), dict(pages[0], html=None)):
+            with self.assertRaises(TypeError):
+                self.spider.archive_links([invalid])
+        with self.assertRaises(TypeError):
+            self.spider.links_many(pages, "https://a.test/")
+        with self.assertRaisesRegex(ValueError, "4 MiB"):
+            self.spider.archive_links([{"url": "https://a.test/", "html": "x" * (4 * 1024**2 - 2)}])
+
     def test_repaired_selectors(self):
         html = "<li data-id=A data-id=B>Oak"
         large = "<li data-id=x>Hi</li>" * 1001

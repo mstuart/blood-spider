@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.33 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.34 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -16,6 +16,8 @@ Use `spider.markdown(html, main=True)` to omit likely navigation and other surro
 To omit likely menus, filters and action links, call `spider.collection(html, filter_controls=True)` or `spider.collection_many(pages, filter_controls=True)`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
 Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Add `_many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process raises `SpiderError`. No network access is needed for extraction.
+
+For saved pages with different base URLs, call `spider.archive_links(pages)` with dictionaries with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `python3 -m unittest discover -s tests` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
 

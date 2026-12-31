@@ -4,19 +4,31 @@ export class SpiderError extends Error {
   name = "SpiderError";
 }
 
-function encode(pages) {
+function archivePage(page) {
+  if (!object(page) || Object.keys(page).length !== 2 ||
+      !Object.hasOwn(page, "url") || !Object.hasOwn(page, "html")) {
+    throw new TypeError("Expected an archive page with url and html");
+  }
+  const { url, html } = page;
+  if (typeof url !== "string" || typeof html !== "string") {
+    throw new TypeError("Expected url and html strings");
+  }
+  return { url, html };
+}
+
+function encode(pages, archive = false) {
   if (
     typeof pages === "string" ||
     typeof pages?.[Symbol.iterator] !== "function"
   ) {
-    throw new TypeError("Pass an iterable of HTML strings to a batch method");
+    throw new TypeError("Pass an iterable of pages to a batch method");
   }
   const frames = [];
   let bytes = 0;
   for (const page of pages) {
-    if (typeof page !== "string")
+    if (!archive && typeof page !== "string")
       throw new TypeError("Expected an HTML string");
-    const line = JSON.stringify(page);
+    const line = JSON.stringify(archive ? archivePage(page) : page);
     const size = Buffer.byteLength(line);
     if (size > 4 * 1024 ** 2)
       throw new RangeError(`Encoded page ${frames.length + 1} exceeds 4 MiB`);
@@ -249,7 +261,8 @@ export class Spider {
     if (mode === "markdown" && booleanOption(options, "main")) {
       args.push("--main");
     }
-    if (["css", "xpath", "links"].includes(mode)) {
+    const archive = mode === "links" && options?.archive === true;
+    if (["css", "xpath", "links"].includes(mode) && !archive) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
         throw new TypeError("Expected a nonempty selector or URL without NUL");
       }
@@ -259,7 +272,7 @@ export class Spider {
         args.push("--repair-html");
       }
     }
-    const frames = encode(pages);
+    const frames = encode(pages, archive);
     const { output, failed } = await new Promise((resolve, reject) => {
       const options = {
         killSignal: "SIGKILL",
@@ -330,6 +343,9 @@ export class Spider {
   }
   linksMany(pages, baseUrl) {
     return this.#batch("links", pages, baseUrl);
+  }
+  archiveLinks(pages) {
+    return this.#batch("links", pages, undefined, { archive: true });
   }
   articleMany(pages) {
     return this.#batch("article", pages);

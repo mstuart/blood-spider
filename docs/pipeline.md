@@ -93,6 +93,20 @@ python3 -m pipeline export tagged.db
 
 Repeat `--middleware FILE` to chain modules after the built-in stages. Calls run in order per row and can overlap across seeds. Use nonblocking I/O so other tasks can renew leases. Keep external writes idempotent because a retry can run the same middleware again.
 
+### Preserve exact prices
+
+Use a text field if you need every digit or the original number of decimal places. For the [example plan](../examples/pipeline.json), replace the price field with this definition.
+
+```json
+{ "name": "price", "css": "[itemprop=price]", "type": "text" }
+```
+
+With this field, `149109234501231.01` and `149109234501231.00` stay distinct. If both prices appear for the same key, `conflicts` shows both strings. Update any numeric filters or middleware to handle strings.
+
+With `type: "number"`, the pipeline accepts a decimal only if writing the parsed Python float back to JSON preserves its decimal value. For example, `29.00` can become `29.0`. Integer tokens such as `9007199254740993` stay integers. If rounding would change a value, the worker fails the seed without retrying or committing any of its rows. Check `status` for the precision error.
+
+The same check applies when reading plans and stored JSON for export. Discard partial output if an export exits 2. Older queues may already contain rounded values or count different prices as duplicates. The database cannot recover lost digits. Recrawl into a new queue with a text field to verify those records.
+
 ## Review conflicting records
 
 If two pages give different prices for the same key, both seeds can finish successfully. The queue retains both observations and excludes that key from `export`. Check the counts and write the disputed rows to a separate file on the database host.

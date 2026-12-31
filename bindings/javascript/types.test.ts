@@ -1,7 +1,13 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, type ArchivePage, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
+  const archive: ArchivePage[] = [{ url: "https://example.org/", html }];
+  const links: Promise<Page<string[]>[]> = spider.archiveLinks(archive);
+  // @ts-expect-error Each saved page needs its original URL.
+  spider.archiveLinks([{ html }]);
+  // @ts-expect-error HTML strings still require a shared base URL.
+  spider.linksMany([html]);
   const repair: SelectorOptions = { repairHtml: true };
   const main: MarkdownOptions = { main: true };
   const css: Promise<string[]> = spider.css(html, "li", repair);
@@ -58,5 +64,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
+  return { links, css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
 }

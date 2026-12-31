@@ -95,10 +95,11 @@ priv fn refresh_get(seed: str, opts: CrawlOptions, old: RefreshPage) -> RefreshR
     let policy = site_policy(origin, opts)?
     let delay = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
     let hops = 0u64
+    let unconditional = false
     loop {
         if !allowed(policy, origin, url) { fail .Robots }
         let target = refresh_key(url)
-        let request = refresh_transfer(old, target)
+        let request = if unconditional { Transfer {} } else { refresh_transfer(old, target) }
         let conditional = !request.headers.is_empty()
         let replies = perform_wave([url.clone()], opts, delay, false, .Some(move request))?
         let reply = replies[0]
@@ -113,7 +114,13 @@ priv fn refresh_get(seed: str, opts: CrawlOptions, old: RefreshPage) -> RefreshR
         let html = ""
         if status == 304 {
             if !conditional || !reply.body.is_empty() { fail .Status(status) }
-            tags = merge_validators(old.tags, tags)?
+            let .Some(merged) = merge_validators(old.tags, tags)? else {
+                // Keep the delay and redirect budget. A second 304 fails
+                // the conditional check above, even after a redirect.
+                unconditional = true
+                continue
+            }
+            tags = merged
             html = old.html.clone()
         } else {
             html = decode_page(reply, url, 0, opts)?.html

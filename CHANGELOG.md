@@ -1,23 +1,31 @@
-# Blood Spider 0.33.0
+# Blood Spider 0.34.0
 
-## Wait for the label that belongs to a browser row
+## Retry a worker reply after a lost acknowledgment
 
-A scrolling table can reuse a row for item 102 while it still displays the price for item 101. Add `"matchKeyAttr": "data-id"` to a required field when its child element also identifies the item. Spider waits for exactly one matching element with the row's key and a nonblank value. If the keys never agree, the collection fails at the deadline.
+Save the worker's reply in a private file and run `spider frontier complete DIR --idempotent < reply.json`. If the connection drops, send the same bytes again with the same option. The coordinator can acknowledge an earlier commit without repeating link discovery or adding duplicate changes. Requeuing a completed visit invalidates its batch receipt.
 
-See the [browser plan and live session example](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/browser.md#match-a-label-to-its-row). Existing plans keep their current behavior.
+Use the option on the first submission. [Read how to handle lost replies](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/frontier.md#retry-a-completion-after-a-lost-acknowledgment) before enabling retries.
 
-## Select the last matching sibling
+## Keep distinct prices separate
 
-`//section[last()][normalize-space(.)='Total']` now reads text only from the last section under each parent. Earlier siblings no longer exhaust the string budget for this query. Move `[last()]` to the end to check every section first. The [predicate limits](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/query.md) still apply to text that Spider reads.
+A queue can round two large decimal prices to the same number. Both [pipeline worker modes](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/pipeline.md#preserve-exact-prices) now reject a seed if storing a decimal would change its value. Use a text field for prices that need every digit. Earlier queues cannot reconstruct lost digits. Recrawl affected records into a new queue. Discard a partial export if the command exits with code 2.
 
-## Find a spreadsheet label's range
+## Resolve each saved page's links against its own URL
 
-The [XLSX reader](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/documents.md) includes `merged_range` on values in merged cells. A heading at B1 spanning two columns can now report `B1:C1`. Check `issues` for stored values outside the top-left cell. Spider leaves blank cells empty.
+Use `archive_links` in Python or Rust and `archiveLinks` in Node.js to pass a URL with each HTML document. All three clients run one offline process per batch. The [archive example](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/integrations.md#resolve-links-from-different-page-urls) shows how the same relative link can lead to different sites.
 
-## Read lessons without the related topics menu
+## Wait for the right API response
 
-The [main Markdown reader](https://github.com/mstuart/blood-spider/blob/v0.33.0/docs/query.md#keep-the-main-content) recognizes groups of buttons after a lesson and more side-column names. If the links themselves are your material, compare the full conversion before using `--main`.
+A preview and a selected product can use the same path. Add a [query filter](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/browser.md#distinguish-requests-to-the-same-path) to the capture rule to wait for the selected product. Each specified parameter must occur exactly once. Plans without the filter keep matching by path.
 
-## Choose a request schedule
+## Refresh cached pages with new validators
 
-[Review 504 local crawls](https://github.com/mstuart/blood-spider/blob/v0.33.0/benchmarks/sustained/COMPARE.md) before switching schedules. We tested an earlier refill for rolling HTTP and left it out of the release. It finished first against the earlier rolling schedule in 35 of 72 pairs. Fixed windows finished faster than the prototype in 64 of 72 pairs.
+When a server returns 304 with a new ETag for a date-only cache entry, Spider fetches the full page before saving that tag. It also checks the full response before replacing a weak ETag with a strong one. This can add one request. A failed follow-up leaves the previous [cache and HTML](https://github.com/mstuart/blood-spider/blob/v0.34.0/docs/refresh.md) in place.
+
+## Use an installed CLI with the Node adapters
+
+Set `SPIDER_BIN` to the absolute path of a trusted executable before starting the browser renderer or MCP bridge outside the checkout. Paths can include spaces. The adapters still require the matching Node source and dependencies. Without the variable, they use the CLI in the checkout.
+
+## Choose an HTTP schedule
+
+[Compare 128 local crawls](https://github.com/mstuart/blood-spider/blob/v0.34.0/benchmarks/scheduling/RESULTS.md) with four jobs and a window of 16. Rolling delivered the first child earlier in both delayed tests. It finished sooner in all eight pairs with four slow pages and used more CPU on all four workloads.

@@ -22,11 +22,20 @@ The page changes its heading to `In stock`. The plan waits for the loading marke
 
 ## Choose HTTP or Chromium
 
-For a mix of static pages and applications, build the native `./spider` binary in the repository root. With the [local server](#try-it-locally) running, try the [automatic plan](../examples/browser-auto.json).
+For a mix of static pages and applications, use the native CLI to check the HTML. With the [local server](#try-it-locally) running and a build in the repository root, try the [automatic plan](../examples/browser-auto.json).
 
 ```sh
 ./spider browser examples/browser-auto.json
 ```
+
+If you installed the CLI separately, set `SPIDER_BIN` to its trusted absolute path. For example, with `spider` on your PATH, run these commands from the matching source tree.
+
+```sh
+export SPIDER_BIN="$(command -v spider)"
+spider browser examples/browser-auto.json
+```
+
+To work from another directory, launch Node directly with absolute paths to `renderer/browser.mjs` and the plan file. The adapter and [browser pool](#reuse-chromium-across-plans) use `SPIDER_BIN` for validation. Without it they use the executable in the source tree. If a plan needs validation and the configured executable is unavailable, Spider stops before requesting the site.
 
 The first page returns `["Field Notes"]` without launching Chromium. The second page initially says `Checking stock`. It fails the text check, so Spider opens that page in Chromium, waits for the update, and validates the result again. Look for `["In stock"]` under `pages[1].validation.values` and a single fallback under `metrics.fallbacks`.
 
@@ -53,7 +62,7 @@ Each plan uses one of three strategies. Up to 32 explicit `rules` override the p
 
 For HTTP and auto pages, omit `actions`, screenshots and shadow capture. Keep any browser session files in a separate browser-only plan. Probes send no cookies and discard Set-Cookie headers. Browser tabs still share one fresh context within a plan. Probes require UTF-8 `text/html` up to 2 MiB. The plan's request, response and time budgets cover both attempts together.
 
-The validation step runs `./spider batch css` with captured HTML on stdin. Supply a native `css` selector and optional `minCount` (1–1,000, default 1), `minLength` (1–65,536 trimmed UTF-16 units, default 1), and case-sensitive `contains` (up to 1,024 characters). Each qualifying value must meet both text conditions. `validation.values` contains all selected strings, including those below the threshold. `matched` counts qualifying values. A failing final validation produces no report or new output files. Each check accepts up to 1,000 values, 4 MiB of JSON input and 256 KiB of native output.
+The validation step runs `spider batch css` with captured HTML on stdin. Supply a native `css` selector and optional `minCount` (1–1,000, default 1), `minLength` (1–65,536 trimmed UTF-16 units, default 1), and case-sensitive `contains` (up to 1,024 characters). Each qualifying value must meet both text conditions. `validation.values` contains all selected strings, including those below the threshold. `matched` counts qualifying values. A failing final validation produces no report or new output files. Each check accepts up to 1,000 values, 4 MiB of JSON input and 256 KiB of native output.
 
 ### Measure cost
 
@@ -402,6 +411,27 @@ Use 1–16 distinct paths and 1–16 distinct field names per path, following th
 
 Integer fields and numeric `waitApi.equals` conditions must stay between −9,007,199,254,740,991 and 9,007,199,254,740,991 inclusive. JavaScript can round two larger IDs to the same number. Spider rejects an out-of-range integer condition before navigation and marks the whole response `"omitted":"invalid"` if any selected integer falls outside that range. Unselected fields do not affect this check. If the API supplies large IDs as strings, match them as strings. Decimal prices still use JavaScript number precision.
 
+### Distinguish requests to the same path
+
+A product preview and a selected product can both call `/stock` and return `{"ready":true}`. If only the request identifies the product, add `query` to the path's capture rule. This example lets `/stock?region=EU&sku=blue+pen` satisfy a wait for `/stock` and skips `/stock?region=EU&sku=preview`.
+
+```json
+{
+  "capture": "api",
+  "api": [
+    {
+      "path": "/stock",
+      "query": { "sku": "blue pen", "region": "EU" },
+      "fields": ["ready", "price"]
+    }
+  ]
+}
+```
+
+Each listed parameter must occur exactly once. Spider compares decoded names and values case-sensitively, treats `+` as a space and ignores extra parameters. Use 1–16 names of up to 64 ASCII letters, digits or `_.~-`. Supply string values of up to 1,024 characters. Keep secrets out of the plan.
+
+The filter applies to `network` and `waitApi`. It leaves page requests and network limits unchanged. API records still omit the query. Omit `query` to capture every request that matches the path.
+
 ### Wait for an API response
 
 Use `waitApi` when a page fetches data without updating a visible element. Start the [local example server](#try-it-locally) and run the [stock plan](../examples/browser-api.json).
@@ -434,7 +464,7 @@ Expect `pages[0].network[0].json` to contain both products. The condition select
 - Omit both `field` and `equals` to accept any successful projection. Otherwise choose a declared field and match an exact boolean, finite number or string of up to 1,024 characters. Missing fields and `null` never match. For arrays, any matching object suffices.
 - Spider starts watching before navigation and restarts before each interaction, including clicks, typing, scrolling, collection and reloads. When an API wait follows a `click`, `type`, `check` or `select`, Spider first waits for the control to become visible and enabled. A request intercepted before those checks finish cannot satisfy the new wait, even if its response arrives later. Redirects inherit the time of the original request. For example, a background request that starts before a click and redirects to `/price` after it cannot satisfy the click’s `waitApi` action. DOM waits and extractions leave the watch in place.
 - Repeated waits for one path advance through completed responses in order. Each path advances independently. If a request fails with HTTP 503 and the application retries it, the wait can match the later success. Spider keeps the failed response in `network` with `"omitted":"status"`. Spider never repeats the control action or retries the request itself.
-- Responses from the same path can include background requests or requests from permitted frames. Use a distinguishing field when possible. If you also need the rendered DOM, follow with a [DOM wait](#wait-for-an-update). The application can update the page after capture.
+- Responses from the same path can include background requests or requests from permitted frames. Use a [query filter](#distinguish-requests-to-the-same-path) or a distinguishing response field. If you also need the rendered DOM, follow with a [DOM wait](#wait-for-an-update). The application can update the page after capture.
 - Set `timeoutMs` from 1 to 30,000 (default 30,000). The plan deadline still applies. A timeout stops the plan and discards pending files. Use this action in `actions` or `fallbackActions` on browser plans. Interactive sessions lack API projections.
 
 ## Authorize assets and frames

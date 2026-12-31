@@ -7,14 +7,15 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const token = randomBytes(32).toString("hex");
-const identity = { name: "spider-test", version: "0.33.0" };
+const identity = { name: "spider-test", version: "0.34.0" };
 const scratch = await mkdtemp(join(tmpdir(), "spider-bridge-test-"));
-const script = new URL("./server.mjs", import.meta.url).pathname;
+const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const plan = join(scratch, "plan.json");
 const site = createServer((req, res) => {
   if (req.url === "/robots.txt") {
@@ -31,7 +32,11 @@ const stdio = new Client(identity);
 const client = new Client(identity);
 try {
   await stdio.connect(
-    new StdioClientTransport({ command: process.execPath, args: [script] }),
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [script],
+      env: process.env.SPIDER_BIN === undefined ? {} : { SPIDER_BIN: process.env.SPIDER_BIN },
+    }),
   );
   assert.deepEqual((await stdio.listTools()).tools.map((t) => t.name).sort(), [
     "spider_compare",
@@ -59,7 +64,7 @@ try {
   await writeFile(
     plan,
     JSON.stringify({
-      pages: [{ url: origin, actions: [
+      pages: [{ url: origin, validate: { css: "button", contains: "Changed" }, actions: [
         { click: "button" }, { wait: "button", text: "Changed" }, { extract: "button" },
       ] }],
     }),
@@ -121,6 +126,7 @@ try {
     arguments: { screenshot: true },
   });
   assert.match(capture.content[0].text, />Changed<\/button>/);
+  assert.deepEqual(JSON.parse(capture.content[0].text).pages[0].validation.values, ["Changed"]);
   assert.deepEqual(JSON.parse(capture.content[0].text).pages[0].extractions, [
     { url: origin + "/", values: ["Changed"], truncated: false },
   ]);

@@ -12,7 +12,7 @@ import signal
 import sys
 import tempfile
 
-from .plan import decode, encode, integer, normalize, validate_settings, MAX_BODY, MAX_ROWS
+from .plan import decode, encode, integer, normalize, validate_settings, MAX_BODY, MAX_ROWS, PrecisionError
 
 
 def middleware(paths, *, load=False):
@@ -127,6 +127,8 @@ async def read_frame(stream, request_id, total, job):
                        for c, f in zip(row["checks"], fields))):
             raise ProtocolError("invalid worker row")
         return row, None
+    except PrecisionError:
+        raise  # A retry cannot restore decimal precision.
     except (TypeError, ValueError, KeyError, RecursionError, OverflowError) as exc:
         raise ProtocolError("malformed worker output") from exc
 
@@ -264,6 +266,8 @@ async def run_timed(slot, job, timeout):
         return result
     except TimeoutError:
         return dict(error="seed timeout", retry=True)
+    except PrecisionError as exc:
+        return dict(error=str(exc), retry=False)
     except (ProtocolError, BrokenPipeError, ConnectionResetError):
         return dict(error="worker exited or sent an invalid response", retry=True)
     except Exception as exc:

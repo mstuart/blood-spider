@@ -33,6 +33,8 @@ class Service(BaseHTTPRequestHandler):
             code, body, headers = 200, "User-agent: *\nDisallow: /private", []
         elif self.path == PATH and host.redirect:
             code, body, headers = 302, "", [("Location", host.redirect)]
+        elif host.date_reply and self.headers.get("If-Modified-Since") == DATE:
+            code, body, headers = host.date_reply
         else:
             code, body, headers = host.reply
         data = body.encode()
@@ -52,6 +54,7 @@ def exercise(server, work):
     server.requests = []
     server.paused = False
     server.redirect = ""
+    server.date_reply = None
     origin = f"http://127.0.0.1:{server.server_port}"
     cache = work / "private-state"
     output = work / "private-output"
@@ -87,16 +90,65 @@ def exercise(server, work):
     run(error=True)
     assert not cache.exists() and not output.exists()
     both = [("Etag", TAG), ("Last-Modified", DATE)]
-    page(200, FIRST, both, (None, None), "initial", True, True, FIRST)
+    older = '<h1 data-id="old">Private story</h1>'
+    page(200, older, both, (None, None), "initial", True, True, older)
     assert b"private-query" not in cache.read_bytes() and b"private-cookie" not in cache.read_bytes()
     if os.name == "posix":
         for file in (output, cache):
             assert file.stat().st_mode & 0o777 == 0o600
     output.unlink()
-    page(304, "", [], (TAG, DATE), "not_modified", False, False, FIRST)
+    page(304, "", [], (TAG, DATE), "not_modified", False, False, older)
+
+    # If-None-Match uses weak comparison. An upgrade to a strong tag can
+    # hide a markup change even with identical text and modification time.
+    baseline = cache.read_bytes()
+    strong = [("ETag", TAG[2:]), ("Last-Modified", DATE)]
+    server.date_reply = 304, "", strong
+    checks = [("/robots.txt", None, None), (PATH, TAG, DATE), (PATH, None, None)]
+    for server.reply in [(304, "", strong), (503, "", [])]:
+        start = len(server.requests)
+        run(error=True)
+        assert server.requests[start:] == checks
+        assert cache.read_bytes() == baseline and output.read_text() == older
+    server.reply = 200, FIRST, strong
+    start = len(server.requests)
+    assert run() == dict(status=200, conditional=False, reason="content", changed=True,
+                         markdown_changed=False, bytes=len(FIRST.encode()))
+    assert server.requests[start:] == checks and output.read_text() == FIRST
+    server.date_reply = None
+    page(304, "", strong, (TAG[2:], DATE), "not_modified", False, False, FIRST)
+    page(304, "", both, (TAG[2:], DATE), "not_modified", False, False, FIRST)
+
     page(200, FIRST, [("Last-Modified", DATE)], (TAG, DATE), "identical", False, False, FIRST)
     page(304, "", [], (None, DATE), "not_modified", False, False, FIRST)
-    page(200, NEXT, [], (None, DATE), "content", True, True, NEXT)
+    # Two versions share a modification second. Only a full GET can bind
+    # the new ETag to the right body. Keep the date-only cache on failure.
+    baseline = cache.read_bytes()
+    tagged = [("ETag", '"private-new"'), ("Last-Modified", DATE)]
+    checks = [("/robots.txt", None, None), (PATH, None, DATE)]
+    for blocked in [("Cache-Control", "no-store"), ("Vary", "*")]:
+        server.date_reply = 304, "", tagged + [blocked]
+        server.reply = 200, NEXT, tagged
+        start = len(server.requests)
+        run(error=True)
+        assert server.requests[start:] == checks
+        assert cache.read_bytes() == baseline and output.read_text() == FIRST
+    server.date_reply = 304, "", tagged
+    for server.reply in [(304, "", tagged), (503, "", []), (302, "", [("Location", "/private")]),
+                         (200, NEXT, [("Cache-Control", "no-store")])]:
+        start = len(server.requests)
+        run(error=True)
+        assert server.requests[start:] == checks + [(PATH, None, None)]
+        assert cache.read_bytes() == baseline and output.read_text() == FIRST
+    server.reply = 200, NEXT, tagged
+    start = len(server.requests)
+    assert run() == dict(status=200, conditional=False, reason="content", changed=True,
+                         markdown_changed=True, bytes=len(NEXT.encode()))
+    assert server.requests[start:] == checks + [(PATH, None, None)]
+    assert output.read_text() == NEXT
+    server.date_reply = None
+    page(304, "", tagged, ('"private-new"', DATE), "not_modified", False, False, NEXT)
+    page(200, NEXT, [], ('"private-new"', DATE), "identical", False, False, NEXT)
     page(200, NEXT, [], (None, None), "identical", False, False, NEXT)
     page(200, SCRIPT, [("ETag", TAG)], (None, None), "content", True, False, SCRIPT)
     page(304, "", [("ETag", TAG)], (TAG, None), "not_modified", False, False, SCRIPT)

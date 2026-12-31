@@ -11,6 +11,14 @@ export function apiRecord(url, type, response, mime, body, plans, remaining) {
   if (type !== "xhr" && type !== "fetch") return;
   const match = plans.find((entry) => entry.path === url.pathname);
   if (!match) return;
+  // Reject ambiguous requests before projecting fields or charging the
+  // capture budget. Never copy query data into a record or wait cursor.
+  if (match.query) {
+    for (const [key, expected] of Object.entries(match.query)) {
+      const values = url.searchParams.getAll(key);
+      if (values.length !== 1 || values[0] !== expected) return;
+    }
+  }
   const item = { url: url.origin + url.pathname, type, method: "GET", status: response.status };
   if (!response.ok || response.status === 206) return { ...item, omitted: "status" };
   if (!/^application\/(?:[\w.+-]+\+)?json$/.test(mime)) return { ...item, omitted: "type" };

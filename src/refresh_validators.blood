@@ -70,12 +70,17 @@ priv fn weak_tag(tag: str) -> str {
     tag.clone()
 }
 
-priv fn merge_validators(old: Validators, fresh: Validators) -> Validators fails { CrawlError } {
+// None requests a full GET. Dates have one-second resolution and weak
+// comparison can match different bytes. Neither proves a new strong tag
+// belongs to the saved body.
+priv fn merge_validators(old: Validators, fresh: Validators) -> Option<Validators> fails { CrawlError } {
     if old.etag.is_empty() && old.modified.is_empty() { fail .Status(304) }
     if !old.etag.is_empty() && !fresh.etag.is_empty() && weak_tag(old.etag) != weak_tag(fresh.etag) { fail .Transport }
     if old.etag.is_empty() && !fresh.modified.is_empty() && old.modified != fresh.modified { fail .Transport }
+    if old.etag.is_empty() && !fresh.etag.is_empty() { return .None }
+    if old.etag.starts_with("W/") && !fresh.etag.is_empty() && !fresh.etag.starts_with("W/") { return .None }
     let next = old.clone()
     if !fresh.etag.is_empty() { next.etag = fresh.etag.clone() }
     if !fresh.modified.is_empty() { next.modified = fresh.modified.clone() }
-    move next
+    .Some(move next)
 }

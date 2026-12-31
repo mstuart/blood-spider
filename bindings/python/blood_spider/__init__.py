@@ -13,10 +13,17 @@ from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
-from typing import Generic, Literal, TypeVar
+from typing import Generic, Literal, TypedDict, TypeVar
 
-__all__ = ["Article", "Collection", "Row", "Page", "Spider", "SpiderError", "ExtractionSession"]
+__all__ = ["ArchivePage", "Article", "Collection", "Row", "Page", "Spider", "SpiderError", "ExtractionSession"]
 T = TypeVar("T")
+
+
+class ArchivePage(TypedDict):
+    """Saved markup and the URL it came from. Neither field is fetched."""
+
+    url: str
+    html: str
 
 
 @dataclass(frozen=True)
@@ -192,13 +199,20 @@ def _execute(args: list[str], data: bytearray, timeout: float) -> subprocess.Com
         raise
 
 
-def _frames(pages: Iterable[str]) -> tuple[bytearray, int]:
+def _frames(pages: Iterable[str | ArchivePage], *, archive: bool = False) -> tuple[bytearray, int]:
     if isinstance(pages, str):
-        raise TypeError("pass an iterable of HTML strings to a batch method")
+        raise TypeError("pass an iterable of pages to a batch method")
     data = bytearray()
     count = 0
-    for count, html in enumerate(pages, 1):
-        frame = json.dumps(_string(html), ensure_ascii=False).encode("utf-8")
+    item: str | dict[str, str]
+    for count, page in enumerate(pages, 1):
+        if archive:
+            if not isinstance(page, dict) or page.keys() != {"url", "html"}:
+                raise TypeError("expected an archive page with url and html")
+            item = {"url": _string(page["url"]), "html": _string(page["html"])}
+        else:
+            item = _string(page)
+        frame = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         if len(frame) > 4 * 1024**2:
             raise ValueError(f"encoded page {count} exceeds 4 MiB")
         data.extend(frame)
@@ -284,13 +298,15 @@ class Spider:
         self,
         mode: str,
         arg: str | None,
-        pages: Iterable[str],
+        pages: Iterable[str | ArchivePage],
         key: str,
         parse: Callable[[object], T],
         options: tuple[str, ...] = (),
+        *,
+        archive: bool = False,
     ) -> list[Page[T]]:
         args = [self.binary, "batch", mode]
-        if mode in ("css", "xpath", "links"):
+        if mode in ("css", "xpath", "links") and not archive:
             arg = _string(arg)
             if not arg.strip() or "\0" in arg:
                 raise ValueError("expected a nonempty selector or URL without NUL")
@@ -298,7 +314,7 @@ class Spider:
                 raise ValueError("a repair selector cannot start with --")
             args.append(arg)
         args.extend(options)
-        data, count = _frames(pages)
+        data, count = _frames(pages, archive=archive)
         try:
             proc = _execute(args, data, self.timeout)
         except subprocess.TimeoutExpired as error:
@@ -368,6 +384,10 @@ class Spider:
 
     def links_many(self, pages: Iterable[str], base_url: str) -> list[Page[list[str]]]:
         return self._batch("links", base_url, pages, "links", _strings)
+
+    def archive_links(self, pages: Iterable[ArchivePage]) -> list[Page[list[str]]]:
+        """Resolve same-origin links against each saved page's own URL in one batch."""
+        return self._batch("links", None, pages, "links", _strings, archive=True)
 
     def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
         return self._batch("article", None, pages, "article", _article)

@@ -4,7 +4,7 @@
 
 Read articles, extract product offers and catch selectors that silently pick the wrong value. Use Spider as a native Blood library, an interactive CLI or an MCP server. Start with saved pages, then run resumable crawls or capture a JavaScript application with Chromium.
 
-[Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
+[Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Recent changes](#recent-changes) · [Agent skill](agent-skill/SKILL.md)
 
 ## Choose a workflow
 
@@ -33,7 +33,7 @@ Run these examples from a source checkout after [building the CLI](#build-and-ru
 
 The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
 
-On [1,171 news pages from 2011–2012](benchmarks/daniel/RESULTS.md), Spider 0.28 scored 0.8785 on word F1 with equal weight per site. Trafilatura scored 0.8535 and returned text on six pages where Spider returned none. Trafilatura led on a [separate sample of 212 mixed pages](benchmarks/webmain/PROSPECTIVE_RESULTS.md). Check both readers on a sample from your site.
+For documentation, code and tables, try `./spider markdown examples/article.html --main`. The [first comparisons](#first-comparisons-on-unfamiliar-sites) show why it helps to test each reader on pages like yours.
 
 The [collection reader](docs/collections.md) keeps both ferry departures, including the linked names. It skips the hidden departure and the site menu. On [90 listings and collections](benchmarks/collections/), it recovered 89% of reference words on average. Trafilatura recovered 64% and had higher precision.
 
@@ -92,6 +92,8 @@ printf '%s\n' https://example.org/ https://example.org/#top | ./spider frontier 
 
 On a site you can crawl, run `./spider frontier work pages --css h1 --adaptive`. Use `./spider frontier export pages` to stream the results as JSON Lines. Each worker leases one origin at a time. A worker can reclaim unfinished tasks after a crash. Delivery is at least once.
 
+If you submit results from a remote worker, [save the reply before sending it](docs/frontier.md#retry-a-completion-after-a-lost-acknowledgment). Use `frontier complete pages --idempotent` on the first attempt and any retry. The coordinator recognizes the same reply bytes after a lost acknowledgment. Repeating the fetch can still make another network request.
+
 Keep the [queue](docs/frontier.md) on one coordinator. Workers can run on other machines through a trusted channel. The [monitor](docs/operations.md) can adjust concurrency for CPU and memory use, expose Prometheus metrics and export OpenTelemetry data. This queue stores selected values. Choose a journal when you need to keep the HTML.
 
 ## Test a scraper without another request
@@ -134,7 +136,7 @@ The selector `.price` still returns exactly one number. The [product schema](exa
 
 ## Install Spider
 
-Use the [native releases](https://github.com/mstuart/blood-spider/releases) for Linux x86-64 or ARM64, Apple silicon and Windows x86-64. Check the selected archive against `SHA256SUMS.txt` before extracting it. See the [Homebrew](docs/homebrew.md) and [Docker](docs/docker.md) guides for alternative installations. Browser adapters and examples live in the source tree.
+Use the [native releases](https://github.com/mstuart/blood-spider/releases) for Linux x86-64 or ARM64, Apple silicon and Windows x86-64. Check the selected archive against `SHA256SUMS.txt` before extracting it. See the [Homebrew](docs/homebrew.md) and [Docker](docs/docker.md) guides for alternative installations. Browser adapters and examples live in the source tree. To use an installed CLI with the Node adapters, set `SPIDER_BIN` to its absolute path and install the dependencies from the matching source version.
 
 ## Build and run
 
@@ -263,6 +265,18 @@ cd examples/client
 blood pkg lock
 blood test --engine native --frozen
 ```
+
+## Recent changes
+
+| Version | What you can do |
+| --- | --- |
+| [0.34](CHANGELOG.md) | [Resolve links across different sites in one batch](docs/integrations.md#resolve-links-from-different-page-urls), [wait for a specific API request](docs/browser.md#distinguish-requests-to-the-same-path) and [preserve exact prices](docs/pipeline.md#preserve-exact-prices). |
+| [0.33](https://github.com/mstuart/blood-spider/releases/tag/v0.33.0) | [Check a label against its browser row](docs/browser.md#match-a-label-to-its-row) and [identify merged spreadsheet headings](docs/documents.md). |
+| [0.32](https://github.com/mstuart/blood-spider/releases/tag/v0.32.0) | [Catch a control that moved to another form](docs/adaptive.md#check-which-form-owns-a-control) and [read older news layouts](docs/articles.md). |
+| [0.31](https://github.com/mstuart/blood-spider/releases/tag/v0.31.0) | [Resolve feed links](benchmarks/feed_bases/) and [include presentation notes](docs/documents.md). |
+
+<details>
+<summary>Earlier changes from 0.14 through 0.30</summary>
 
 ## What changed in 0.30
 
@@ -395,7 +409,11 @@ The first reply includes a price of 29. In the second, the selector and the witn
 - The reader checks a skipped layout again when it finds no article text. The new pass recovered 10 of 33 previously missed articles in the [Dragnet regression check](benchmarks/unseen/diagnostics.md#replay-the-014-changes). On [150 new WCXB articles](benchmarks/wcxb/), Spider matched 0.13 at 0.9505 mean word F1. Trafilatura scored 0.9681.
 - The crawler uses less memory for [large response bodies](benchmarks/bodies/). The [bulk import benchmark](benchmarks/ingest/) measures time to add URLs to the disk queue, including workloads with many origins.
 
+</details>
+
 ## When to use a request window
+
+Try `--window 16` when fetching many pages from one level. For a site with occasional slow responses, [compare fixed windows and rolling HTTP](docs/rolling.md) at the same concurrency. In [504 local crawls](benchmarks/sustained/COMPARE.md) we tested an earlier refill and rejected it. It won only 35 of 72 pairs against the existing schedule.
 
 If a slow response regularly stalls a batch, try [a request window](docs/https.md#keep-requests-moving-when-some-pages-are-slow) on a site that permits concurrent requests with no delay. Keep four requests in flight and queue up to 16 URLs at the same depth.
 
@@ -436,6 +454,15 @@ On [40 saved album reviews](benchmarks/catalog/), five libraries returned the sa
 These are warm runs on one saved page on a shared Linux host. The benchmark excludes startup and network time. See [all samples and p95](benchmarks/catalog/spider-0.9.0.json).
 
 ## Extraction accuracy
+
+### First comparisons on unfamiliar sites
+
+| Sample | Reader and metric | Spider | Trafilatura 2.4 |
+| --- | --- | ---: | ---: |
+| [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |
+| [212 mixed pages on 147 sites](benchmarks/webmain/PROSPECTIVE_RESULTS.md) | 0.26 main Markdown, word F1 averaged by page | 0.8260 | 0.8699 |
+
+The samples represent different tasks. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). Those replays use familiar pages. Check the output on a new sample from your own sites.
 
 ### Article text
 

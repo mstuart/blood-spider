@@ -1,4 +1,4 @@
-use blood_spider::{Page, Spider};
+use blood_spider::{ArchivePage, Page, Spider};
 use std::{
     env,
     io::{ErrorKind, Result},
@@ -30,6 +30,53 @@ fn selectors() -> Result<()> {
     assert_eq!(
         spider.css(&large, "a").unwrap_err().kind(),
         ErrorKind::InvalidData
+    );
+    Ok(())
+}
+
+#[test]
+fn archive_links() -> Result<()> {
+    let spider = Spider::default();
+    let html = "<a href=\"next#top\">東京</a>\n<a href=\"next\">again</a><a href=\"https://a.test/special\">A</a>";
+    let pages = [
+        ArchivePage {
+            url: "https://a.test/docs/",
+            html,
+        },
+        ArchivePage {
+            url: "offline",
+            html,
+        },
+        ArchivePage {
+            url: "https://b.test/news/",
+            html,
+        },
+        ArchivePage {
+            url: "https://b.test/",
+            html: "",
+        },
+    ];
+    assert_eq!(
+        spider.archive_links(&pages)?,
+        vec![
+            Page::Ok(vec![
+                "https://a.test/docs/next".into(),
+                "https://a.test/special".into()
+            ]),
+            Page::Error("invalid_url".into()),
+            Page::Ok(vec!["https://b.test/news/next".into()]),
+            Page::Ok(vec![]),
+        ]
+    );
+    assert!(spider.archive_links(&[])?.is_empty());
+    let large = "x".repeat(4 * 1024 * 1024 - 2);
+    let oversized = ArchivePage {
+        html: &large,
+        ..pages[0]
+    };
+    assert_eq!(
+        spider.archive_links(&[oversized]).unwrap_err().kind(),
+        ErrorKind::InvalidInput
     );
     Ok(())
 }

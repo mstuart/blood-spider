@@ -162,3 +162,17 @@ When a delay interrupts a sequence of requests, `execute` includes a `deferred` 
 Spider checks task identities, URL scope, remaining depth and ticket before committing an entire reply and newly discovered links in one transaction. No write transaction stays open during HTTP requests. When a worker dies, the next worker can take its tasks after expiration. A completed task with a recorded error stays in the export for review. A `work` exit code of 1 indicates completed failures, and 2 means an input, storage or worker protocol problem.
 
 Use a private, trusted directory with mode `0700` on POSIX. The queue contains URLs and extracted data, which can be sensitive. Never open a queue supplied by another party or share the database over a network filesystem. Back up the entire directory after all workers stop. Each queue must use a single coordinator host and one Spider version.
+
+## Retry a completion after a lost acknowledgment
+
+If a connection drops while the coordinator runs `complete`, you may lose its exit status after it saves the results. To retry safely, save each worker reply in a separate private file. Use `--idempotent` on the first submission and every retry.
+
+```sh
+./spider frontier complete sample-queue --idempotent < reply.json
+```
+
+Run the same command with the **exact same bytes**, including any final newline. Exit code 0 means the coordinator accepted the reply on this attempt or an earlier one. A repeat leaves results, discovered links, origin deadlines and the change feed untouched. You can retry after a restart or lease expiry. This only applies to delivery of a saved reply. Running `execute` again can repeat network requests.
+
+If the reply deferred some visits, workers can claim and finish those visits independently. Requeueing any **completed** visit in the reply invalidates the receipt for that batch. A changed reply, an expired claim with no receipt, or a repeat after a regular `complete` exits 2. Check `status` and `export` before resuming.
+
+Spider creates the receipt table on the first successful opt-in completion, including in an existing queue. It stores a digest in the same transaction as the results and keeps at most one receipt per task. Without `--idempotent`, `complete` still rejects repeated replies.

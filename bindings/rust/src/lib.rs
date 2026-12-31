@@ -7,7 +7,7 @@
 //! assert_eq!(names, ["Field Notes"]);
 //! # Ok::<(), std::io::Error>(())
 //! ```
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -24,6 +24,13 @@ pub use session::ExtractSession;
 const LINE_LIMIT: usize = 4 * 1024 * 1024;
 const OUTPUT_LIMIT: u64 = 64 * 1024 * 1024;
 const STDERR_LIMIT: u64 = 16 * 1024;
+
+/// Saved markup and the URL it came from. Neither field is fetched.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct ArchivePage<'a> {
+    pub url: &'a str,
+    pub html: &'a str,
+}
 
 /// Article metadata and plain text returned by the native reader.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -298,7 +305,23 @@ fn exit_failed(mode: &str, code: Option<i32>, detail: &[u8]) -> io::Result<bool>
     Ok(code == Some(1))
 }
 
-fn encode_input(pages: &[&str], timeout: Duration) -> io::Result<Vec<u8>> {
+trait InputPage: Serialize {
+    fn raw_len(&self) -> usize;
+}
+
+impl InputPage for &str {
+    fn raw_len(&self) -> usize {
+        self.len()
+    }
+}
+
+impl InputPage for ArchivePage<'_> {
+    fn raw_len(&self) -> usize {
+        self.url.len().saturating_add(self.html.len())
+    }
+}
+
+fn encode_input(pages: &[impl InputPage], timeout: Duration) -> io::Result<Vec<u8>> {
     if timeout.is_zero() || pages.len() > 1000 {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -309,7 +332,7 @@ fn encode_input(pages: &[&str], timeout: Duration) -> io::Result<Vec<u8>> {
     let mut input = Vec::new();
     for page in pages {
         // Reject oversized strings before allocating their JSON encoding.
-        if page.len() > LINE_LIMIT {
+        if page.raw_len() > LINE_LIMIT {
             return Err(too_large());
         }
         let offset = input.len();
@@ -380,7 +403,7 @@ impl Spider {
 
     fn batch<T: DeserializeOwned>(
         &self,
-        pages: &[&str],
+        pages: &[impl InputPage],
         mode: &str,
         arg: Option<&str>,
         flag: Option<&str>,
@@ -413,7 +436,7 @@ impl Spider {
 
     fn run<T>(
         &self,
-        pages: &[&str],
+        pages: &[impl InputPage],
         mode: &str,
         command: Command,
         decode_line: impl Fn(&str) -> Option<(T, bool)>,
@@ -515,6 +538,11 @@ impl Spider {
 
     pub fn links_many(&self, pages: &[&str], base_url: &str) -> io::Result<Vec<Page<Vec<String>>>> {
         self.batch(pages, "links", Some(base_url), None, "links")
+    }
+
+    /// Resolve same-origin links against each saved page's own URL in one batch.
+    pub fn archive_links(&self, pages: &[ArchivePage<'_>]) -> io::Result<Vec<Page<Vec<String>>>> {
+        self.batch(pages, "links", None, None, "links")
     }
 
     pub fn article_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Article>>> {

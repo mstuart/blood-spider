@@ -76,7 +76,7 @@ def upgrade(db):
     for key, raw in db.execute("SELECT key, record FROM records"):
         if not isinstance(raw, str):
             raise ValueError("invalid legacy record")
-        record = decode(raw.encode())
+        record = decode(raw)
         if not isinstance(record, dict) or record.get("key") != key:
             raise ValueError("invalid legacy record")
         # Older versions didn't retain the originating seed's priority.
@@ -105,7 +105,7 @@ class Queue:
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             config, self.hooks = db.execute("SELECT plan, hooks FROM settings").fetchone()
-            self.plan = json.loads(config)
+            self.plan = decode(config)
             upgrade(db)
 
     @contextmanager
@@ -217,7 +217,10 @@ class Queue:
                 rows = (max(group, key=lambda row: row["priority"])
                         for _, group in groupby(rows, key=lambda row: row["key"]))
             for row in rows:
-                result = dict(key=row["key"], source=row["source"], data=json.loads(row["data"]))
+                data = decode(row["data"])
+                if not isinstance(data, dict):
+                    raise ValueError("invalid stored record")
+                result = dict(key=row["key"], source=row["source"], data=data)
                 if conflicts:
                     result["occurrences"] = row["occurrences"]
                 print(encode(result).decode())

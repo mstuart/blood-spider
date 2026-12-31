@@ -13,6 +13,7 @@ priv struct FrontierConfig {
     lease_ms: u64 = 600000
     robots_ttl_ms: u64 = 0
     adaptive: bool = false
+    idempotent: bool = false
     pressure: str = ""
     selector: str = "title"
     net: CrawlOptions = CrawlOptions {}
@@ -82,6 +83,7 @@ priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {
         if !seen.insert(k.clone()) { fail problem("duplicate frontier option") }
         i += 1
         if k == "--adaptive" && issue { cfg.adaptive = true; continue }
+        if k == "--idempotent" && cfg.action == "complete" { cfg.idempotent = true; continue }
         if i >= args.len() { fail problem("missing frontier option value") }
         let v = args[i]
         i += 1

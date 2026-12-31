@@ -1,3 +1,8 @@
+export interface ArchivePage {
+  url: string;
+  html: string;
+}
+
 export interface Article {
   title: string;
   author: string;
@@ -72,6 +77,7 @@ export class Spider {
     pages: Iterable<string>,
     baseUrl: string,
   ): Promise<Page<string[]>[]>;
+  archiveLinks(pages: Iterable<ArchivePage>): Promise<Page<string[]>[]>;
   articleMany(pages: Iterable<string>): Promise<Page<Article>[]>;
   collectionMany(pages: Iterable<string>, options?: CollectionOptions): Promise<Page<Collection>[]>;
   markdownMany(pages: Iterable<string>, options?: MarkdownOptions): Promise<Page<string>[]>;

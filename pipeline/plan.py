@@ -1,6 +1,8 @@
 """Validate queue settings separately from the native crawler's selector checks."""
 
+from decimal import Decimal, InvalidOperation
 import json
+import math
 import re
 from urllib.parse import urlsplit
 
@@ -23,8 +25,25 @@ def invalid_number(value):
     raise ValueError("invalid JSON number")
 
 
+class PrecisionError(ValueError):
+    """A decimal would change value when the pipeline writes JSON."""
+
+
+def decimal_number(token):
+    value = float(token)
+    # Compare decimal values, not spellings. 29.00 can become 29.0, but
+    # rounding away even one cent can turn conflicting records into repeats.
+    try:
+        if math.isfinite(value) and Decimal(str(value)) == Decimal(token):
+            return value
+    except InvalidOperation:
+        pass  # An exponent can be outside Decimal's representable range.
+    raise PrecisionError("JSON number would lose precision. Use a text field for exact values.")
+
+
 def decode(raw):
-    return json.loads(raw.decode(), object_pairs_hook=unique, parse_constant=invalid_number)
+    text = raw if isinstance(raw, str) else raw.decode()
+    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid_number, parse_float=decimal_number)
 
 
 def members(obj, names):

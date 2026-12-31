@@ -249,7 +249,12 @@ priv fn frontier_command(args: [str]) -> u8
     if cfg.action == "complete" {
         let raw = frontier_input()?
         let result = std.json.decode_bytes<WorkResult>(raw) ?? fail problem("invalid worker reply")
-        commit_work(path,result) ?? fail problem("stale or invalid reply, or queue unavailable")
+        let receipt = if cfg.idempotent { std.enc.hex_32(std.crypto.sha256(raw)) } else { "" }
+        if (try commit_work(path,result,receipt)) is .Err(_) {
+            if !cfg.idempotent || !(known_completion(path,result,receipt) ?? false) {
+                fail problem("stale or invalid reply, or queue unavailable")
+            }
+        }
         return 0
     }
     let processed = 0u64

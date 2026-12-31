@@ -37,11 +37,14 @@ class Fixture(BaseHTTPRequestHandler):
         else:
             if path in ("/one", "/two"):
                 self.server.barrier.wait(timeout=8)
-            prices = {"/ten": "10", "/also-ten": "10", "/twenty": "20"}
+            prices = {"/ten": "10", "/also-ten": "10", "/twenty": "20",
+                      "/cent": "149109234501231.01", "/whole": "149109234501231.00"}
             sku = "A" if path == "/duplicate" or path in prices else path[1:].upper()
-            price = prices.get(path, "29")
+            price = "9007199254740993" if path == "/integer" else prices.get(path, "29")
             title = "Out" if path == "/drop" else "Field Notes"
             text = f'<article data-sku="{sku}"><h1>{title}</h1><div itemprop="price">{price}</div></article>'
+            if path == "/cent":
+                text = '<article data-sku="First"><h1>Field Notes</h1><div itemprop="price">0.1</div></article>' + text
             if path == "/a":
                 text += '<a href="/blocked">No</a><a href="/drop">Skip</a>'
             if path == "/custom":
@@ -300,6 +303,55 @@ def transactions(db, url, run):
     assert dict(other, occurrences=2) in review
 
 
+def decimal_prices(directory, plan, path, origin, exe, run):
+    # Both prices round to the same float. No part of the affected seed
+    # should commit, including the valid first row of the /cent page.
+    seeds = [dict(url=origin + suffix) for suffix in ("/cent", "/whole", "/integer")]
+    path.write_text(json.dumps(dict(plan, seeds=seeds)))
+    for mode in ([], ["--persistent"]):
+        db = Path(directory, f"prices-{len(mode)}.db")
+        run("init", db, path)
+        work = ("work", db, "--spider", exe, "--workers", "1", *mode)
+        run(*work, code=1)
+        status = json.loads(run("status", db))
+        assert status["failed"] == 1 and status["attempts"] == 3 and status["done"] == 2
+        assert status["records"] == 2 and not status["duplicates"] and not status["conflicts"]
+        assert "lose precision" in status["errors"][0]["error"] and "text field" in status["errors"][0]["error"]
+        run(*work, code=1)
+        assert json.loads(run("status", db)) == status
+        rows = [json.loads(line) for line in run("export", db).splitlines()]
+        assert [r["key"] for r in rows] == ["A", "INTEGER"]
+        assert rows[0]["source"] == origin + "/whole"
+        assert type(rows[0]["data"]["price"]) is float and rows[0]["data"]["price"] == 149109234501231.0
+        assert type(rows[1]["data"]["price"]) is int and rows[1]["data"]["price"] == 9007199254740993
+
+    # Reject ambiguous values on disk too. A reopened queue must never
+    # silently re-encode a damaged observation or a lossy keep condition.
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE observations SET data=? WHERE key='A'", ('{"price":149109234501231.01}',))
+    assert not run("export", db, code=2)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE observations SET data=? WHERE key='A'", ('{"price":29,"price":30}',))
+        settings = conn.execute("SELECT plan FROM settings").fetchone()[0]
+    assert not run("export", db, code=2)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE settings SET plan=?", (settings.replace('"Field Notes"', '149109234501231.01'),))
+    run("status", db, code=2)
+
+    # A text field preserves both spellings and reports a real conflict.
+    fields = [dict(f, type="text") if f["name"] == "price" else f for f in plan["schema"]["fields"]]
+    schema = dict(plan["schema"], fields=fields)
+    db = Path(directory, "text-prices.db")
+    path.write_text(json.dumps(dict(plan, seeds=seeds[:2], schema=schema)))
+    run("init", db, path)
+    run("work", db, "--persistent", "--spider", exe, "--workers", "1", code=1)
+    status = json.loads(run("status", db))
+    assert status["conflicts"] == 1 and status["done"] == 2 and not status["failed"] and not status["duplicates"]
+    assert json.loads(run("export", db, code=1))["key"] == "First"
+    review = [json.loads(line) for line in run("conflicts", db, code=1).splitlines()]
+    assert [r["data"]["price"] for r in review] == ["149109234501231.00", "149109234501231.01"]
+
+
 def finish_order(directory, plan, path, origin, run):
     # Claim all four leases before committing any, then reverse the order.
     # A low-priority source sorts first and the two preferred URLs tie.
@@ -487,6 +539,7 @@ async def process(data, source, key):
         db = Path(directory, "transactions.db")
         init(left.url + "/a", left.url + "/b")
         transactions(db, left.url, run)
+        decimal_prices(directory, plan, path, left.url, exe, run)
         finish_order(directory, plan, path, left.url, run)
         legacy_queue(Path(directory, "old.db"), plan, left.url, run)
 

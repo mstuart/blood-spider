@@ -30,9 +30,29 @@ test "refresh merges a 304 only with compatible validators" {
     let other = Validators { etag: "\"def\"", modified: "" }
     assert (try merge_validators(empty, weak)) is .Err(_)
     assert (try merge_validators(weak, other)) is .Err(_)
-    assert merge_validators(weak, empty)? == weak
-    let merged = merge_validators(weak, strong)?
-    assert merged.etag == strong.etag && merged.modified == weak.modified
+    assert merge_validators(weak, empty)? == .Some(weak.clone())
+    assert merge_validators(weak, weak)? == .Some(weak.clone())
+    assert merge_validators(strong, strong)? == .Some(strong.clone())
+    assert merge_validators(strong, weak)? == .Some(weak.clone())
+    assert merge_validators(weak, strong)? is .None
+    strong.modified = weak.modified.clone()
+    assert merge_validators(weak, strong)? is .None
+    weak.modified = ""
+    assert merge_validators(weak, strong)? is .None
+    assert (try merge_validators(strong, other)) is .Err(.Transport)
+}
+
+test "refresh requires a body for an ETag introduced by a date-only 304" {
+    let dated = Validators { etag: "", modified: "Thu, 29 Feb 2024 12:31:00 GMT" }
+    assert merge_validators(dated, dated)? == .Some(dated.clone())
+    for tag in [r#""new""#, r#"W/"new""#] {
+        let fresh = Validators { etag: tag.clone(), modified: dated.modified.clone() }
+        assert merge_validators(dated, fresh)? is .None
+        fresh.modified = ""
+        assert merge_validators(dated, fresh)? is .None
+        fresh.modified = "Thu, 29 Feb 2024 12:31:01 GMT"
+        assert (try merge_validators(dated, fresh)) is .Err(.Transport)
+    }
 }
 
 test "refresh binds validators to one redirect target and a checked cache" {

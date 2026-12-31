@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frontier · Blood Spider</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/dashboard.js"></script>
+</head>
+<body>
+  <main>
+    <header><strong>Blood Spider</strong><span id="state" role="status">Connecting</span></header>
+    <section aria-labelledby="title">
+      <h1 id="title">Crawl progress</h1>
+      <p id="count">Waiting for the first sample</p>
+      <progress id="progress" value="0" max="1" aria-label="Completed pages"></progress>
+      <dl class="counts">
+        <div><dt>Waiting</dt><dd id="waiting">–</dd></div>
+        <div><dt>Leased</dt><dd id="leased">–</dd></div>
+        <div><dt>Succeeded</dt><dd id="succeeded">–</dd></div>
+        <div><dt>Failed</dt><dd id="failed">–</dd></div>
+      </dl>
+    </section>
+    <section aria-labelledby="resources">
+      <h2 id="resources">Host resources</h2>
+      <dl class="pressure">
+        <div><dt>Busy CPU</dt><dd id="cpu_percent">–</dd></div>
+        <div><dt>Memory in use</dt><dd id="memory_percent">–</dd></div>
+        <div><dt>Pressure</dt><dd id="pressure_percent">–</dd></div>
+      </dl>
+      <canvas width="1500" height="190" aria-label="Pressure trend for the last 60 samples, from zero to 100 percent"></canvas>
+      <p>Pressure follows the higher of CPU and memory use. The chart shows up to 60 samples.</p>
+    </section>
+    <footer><a href="/metrics">Prometheus metrics</a><a href="/status">JSON sample</a></footer>
+  </main>
+</body>
+</html>

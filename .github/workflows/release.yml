@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/formula.py", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -42,7 +42,7 @@ jobs:
   bundle:
     needs: binaries
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -54,11 +54,19 @@ jobs:
           path: dist
       - name: Replay the Linux archive on 1,333 saved pages
         run: bash scripts/check_release.sh dist/blood-spider-*-linux-x86_64.tar.gz dist/reader.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Test the clients against the Linux release and package them
+        run: |
+          tar -xzf dist/blood-spider-*-linux-x86_64.tar.gz -C "$RUNNER_TEMP" spider
+          python3.12 scripts/bindings.py "$RUNNER_TEMP/spider"
+          python3.12 scripts/package_clients.py dist
       - run: |
           python3 scripts/formula.py dist > dist/blood-spider.rb
           ruby -c dist/blood-spider.rb
           cd dist
-          sha256sum blood-spider* reader.json > SHA256SUMS.txt
+          sha256sum blood-spider* blood_spider-*.whl reader.json > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

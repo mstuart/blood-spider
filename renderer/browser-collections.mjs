@@ -123,8 +123,10 @@ export async function collect(page, locator, action, origin) {
   let previous = { values: [] };
   let rounds = 0;
   let navigated = false;
+  const owner = page.page?.() ?? page;
+  const observedFrame = owner === page ? page.mainFrame() : page;
   const onNavigation = (frame) => {
-    if (frame === page.mainFrame()) navigated = true;
+    if (frame === observedFrame || frame === owner.mainFrame()) navigated = true;
   };
 
   // An unchanged list or disabled control can be temporary while a
@@ -145,7 +147,7 @@ export async function collect(page, locator, action, origin) {
     return { next, stopReason };
   }
 
-  page.on("framenavigated", onNavigation);
+  owner.on("framenavigated", onNavigation);
   try {
     for (;;) {
       const { next, stopReason } = await settle(page, locator, { ...action, stableMs, timeoutMs }, decide);
@@ -157,6 +159,6 @@ export async function collect(page, locator, action, origin) {
       rounds++;
     }
   } finally {
-    page.off("framenavigated", onNavigation);
+    owner.off("framenavigated", onNavigation);
   }
 }

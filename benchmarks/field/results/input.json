@@ -1,0 +1,33 @@
+{
+  "archive": "73c132efead54b62ecbda1f706a7d29c8abea8cfcbac68394eaa30d0ccca6d62",
+  "available": 29457,
+  "selected": 10000,
+  "sections": {
+    "core": 8170,
+    "std": 720,
+    "error_codes": 167,
+    "cargo": 34,
+    "reference": 31,
+    "src": 135,
+    "rust-by-example": 172,
+    "unstable-book": 235,
+    "book": 89,
+    "alloc": 89,
+    "proc_macro": 14,
+    "edition-guide": 14,
+    "nomicon": 23,
+    "clippy": 11,
+    "rustc": 44,
+    "rustdoc": 9,
+    "test": 21,
+    "embedded-book": 16,
+    "style-guide": 2,
+    "complement-lang-faq.html": 1,
+    "rustdoc.html": 1,
+    "intro.html": 1,
+    "guide-crates.html": 1
+  },
+  "input_bytes": 106999873,
+  "inputs": "1c9eaf0c973023f69edb851f5a800e35ae4c79451bca32289f1282b4dcd66ca6",
+  "labels": "ca47a1b5edaa30bc4d486c8f06757da3489d3fe263810e53cd708d402f6132d9"
+}

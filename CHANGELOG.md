@@ -1,21 +1,26 @@
-# Blood Spider 0.11.0
+# Blood Spider 0.12.0
 
-You can now extract values and resolve links from saved pages without launching a process for every page.
+You can now share a crawl across workers, render a page only when a field is missing and monitor a queue as it runs.
+
+## Try the native queue
 
 ```sh
-printf '%s\n' '"<h2>Field Notes</h2>"' '"<p>Other</p>"' | spider batch css h2
-printf '%s\n' '{"url":"https://example.org/shop/","html":"<a href=sale>Sale</a>"}' | spider batch links
+printf '%s\n' 'https://example.org/' 'https://example.org/#again' | spider frontier enqueue pages
+spider frontier status pages
 ```
 
-Use [batch CSS, XPath and links](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/pages/api.md#reuse-one-selector-across-a-batch) for JSON Lines input. You can pass one URL for the whole link stream or a URL with each page. Neither mode contacts the site.
+The queue contains one pending URL. The commands above make no network requests. On a site you can crawl, use `spider frontier work pages --css h1 --adaptive` and `spider frontier export pages`.
 
-- [Article metadata](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/articles.md) now includes more Schema.org types, split author names, scholarly citations, Dublin Core and Parse.ly posts.
-- [Markdown and XPath](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/query.md) preserve link titles, literal numbered paragraphs, inline spaces and code examples. Native XPath supports `!=` and negating a single test with `not()`.
-- [Feed imports](https://github.com/mstuart/blood-spider/tree/v0.11.0/examples/import) now resolve inherited Atom bases and use RSS permalink GUIDs for items missing links.
-- Crawls handle HTML whitespace around destinations, literal robots exclusions and bounded raw deflate. A corrupt zlib checksum still fails.
+- [Persistent queues](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/frontier.md) store URLs and results in SQLite. Workers lease one origin at a time. An expired lease can be reclaimed. Use an authenticated channel between hosts and a single local coordinator for the database.
+- [Browser plans](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/browser.md) can check a selector over HTTP before launching Chromium. Reuse an isolated browser pool, allow specific asset origins or same-origin frames and capture selected API fields.
+- [Document readers](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/documents.md) add optional Python support for static CSS, XPath 1.0, XML, PDF and Office text, multilingual articles, structured data and schema suggestions.
+- [Operations](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/operations.md) includes a local dashboard, CPU and memory sampling, Prometheus metrics, OpenTelemetry export and Python plugins.
+- [Clients and editor integration](https://github.com/mstuart/blood-spider/blob/v0.12.0/docs/integrations.md) let you run the CLI from Python, Node.js, Rust and VS Code.
 
 ## Upgrading
 
-Review saved Markdown and metadata before replacing snapshots. The same HTML can now yield a more complete byline or different formatting. Feed imports and page discovery can find additional destinations. Keep your URL filters and crawl limits in place.
+Keep existing journals and pipeline databases in their original workflows. Start the new frontier in a fresh private directory. Workers must use the same version. Choose a lease longer than the expected request, retry and delay budget. A repeated request is possible after a worker crashes.
 
-[Inspect the five rounds of fixes, fixtures and measurements](https://github.com/mstuart/blood-spider/tree/v0.11.0/benchmarks/iterations). The 102 new checks cover selected regressions. Download `reader.json` for a separate check of the Linux archive's text and exit statuses on 1,333 saved pages.
+Install the native archive for your platform and verify it against `SHA256SUMS.txt`. The client archives require the native CLI. The optional Python readers, dashboard and browser adapters live in the source checkout.
+
+[Inspect the benchmark protocols and raw samples](https://github.com/mstuart/blood-spider/tree/v0.12.0/benchmarks/field). The million-URL test measures scheduling. The 10,000-page test selects titles from Rust documentation. Neither measures extraction quality on arbitrary sites. Download `reader.json` for the separate check of the packaged Linux executable on 1,333 saved pages.

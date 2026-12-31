@@ -1,0 +1,113 @@
+# Read saved documents and infer a schema
+
+The optional `spider_extract` CLI reads local files. Use it to extract text from a PDF or Office file, read multilingual prose, query HTML or XML, or turn discovered records into a Spider schema. Every command prints JSON.
+
+## Install the readers
+
+From a source checkout on Linux with Python 3.11 or newer, create a virtual environment and install the pinned wheels.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install --only-binary=:all: -r spider_extract/requirements.txt
+python3 -m spider_extract read examples/documents/catalog.html
+```
+
+Only `structured` on HTML and `suggest` need the [native CLI](pages/start.md). They use the checkout's `spider` executable. Pass `--spider PATH` to select another trusted build. From the checkout, `python3 scripts/documents.py ./spider` checks all readers, including temporary PDF, DOCX, XLSX and PPTX fixtures.
+
+## Select values from HTML and XML
+
+```sh
+python3 -m spider_extract query examples/documents/catalog.html \
+  --css 'article:has(> span[content]) a[href^="/"]' --attr href
+python3 -m spider_extract query examples/documents/feed.xml \
+  --xml --xpath 'sum(//default:item/@boxes)'
+```
+
+The first command returns `["/paper","/pen"]`. The second totals the boxes and returns `7.0`. Use `--xml` for strict XML parsing. Root namespace declarations supply the prefixes, with `default` for a default namespace.
+
+- XPath uses lxml's XPath 1.0 engine. Unions, axes, predicates, text nodes and scalar functions work with the same result types as [spider xpath](xpath.md). A node set returns an array of XPath string values, with prefix and URI pairs for namespace nodes. Scalar results retain their JSON types, with strings for nonfinite numbers.
+- CSS uses cssselect2 on the static tree. Try `:has()`, `:where()`, `:is()`, `:nth-child(2 of .card)`, sibling combinators and case-insensitive attribute selectors. Use `--attr NAME` to read attributes and skip elements missing that attribute. Otherwise, each element contributes its XPath string value. Pseudo-elements are rejected. State such as hover is unavailable. Browser layout and JavaScript have no effect.
+
+Supply trusted expressions. These backends are separate from [native queries](query.md) and schema selectors. A valid expression here may exceed the native subset.
+
+## Read text and metadata
+
+Replace the filenames below with local documents.
+
+```sh
+python3 -m spider_extract read manual.pdf
+python3 -m spider_extract read minutes.docx
+python3 -m spider_extract read orders.xlsx
+python3 -m spider_extract read slides.pptx
+```
+
+Read `text` for the joined body, `blocks` for individual passages, `metadata` for declared fields and `evidence` for the source of each metadata value. Inspect `issues` even when part of the document was readable.
+
+| File        | Text and location                                                                | Limits of interpretation                                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTML or HTM | Static text blocks with an element XPath                                         | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                                                              |
+| PDF         | Text operators grouped by one-based page, plus PDF Info fields                   | Encrypted PDFs are rejected. No OCR. Empty pages raise a review issue. Verify glyphs and column order.                                                         |
+| DOCX        | Body paragraphs including table cells, indexed in XML order                      | Omits separate headers, footers and comments.                                                                                                                  |
+| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address | Reads inline and shared strings. Numeric dates can appear as serial numbers. Cached formula results can be stale. Missing caches and cell errors raise issues. |
+| PPTX        | Drawing paragraphs in presentation order, with slide number and part path        | Shape order can differ from visual reading order. Speaker notes are omitted.                                                                                   |
+
+Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
+
+## Read a multilingual article
+
+```sh
+python3 -m spider_extract article examples/documents/harbor.html
+```
+
+The [Japanese announcement](../examples/documents/harbor.html) yields two paragraphs, the title 夜の便を増発 and the author 中村 花. The reader keeps 西埠頭 joined to the surrounding sentence and skips the advertising block.
+
+The reader counts Unicode letters, gives extra weight to scripts such as Han, kana and Thai, and checks punctuation including `。`, `؟` and `।`. It favors article and main regions and recognizable story containers. Once a region has enough prose, the reader can keep short paragraphs and subheadings within it. It skips pronunciation glosses in ruby markup and filters common navigation and promotion labels in several languages. It reports the applicable `lang` declaration when present. It does not guess a language or translate text. Two similarly scored regions can leave the body empty with a review issue. Short posts, split stories, captions and lists can be missed. The [multilingual comparison](../benchmarks/field/multilingual.md) measures retained and unwanted passages on previously reviewed pages. Compare the [native article reader](articles.md) for additional metadata sources and crawl support.
+
+## Read structured records
+
+```sh
+python3 -m spider_extract structured examples/documents/catalog.html
+python3 -m spider_extract structured examples/documents/shipments.csv
+```
+
+HTML combines [discovery](discover.md) for products, articles, listings and table rows with a separate [JSON-LD report](jsonld.md) at `jsonld`. The catalog contains two products and a publisher object. Inspect each discovered item's `evidence` for the field, location, method, confidence and reason. Different sources can describe the same entity. URLs are untrusted data.
+
+CSV, JSON and JSONL reports store records in `items[].value`, with evidence keyed by top-level field. CSV requires a unique, nonempty header and rectangular rows. Positions count logical records, including the header, and columns from one. JSON accepts one object or an array of objects. JSONL accepts one object per nonblank line and counts physical lines from one. Duplicate JSON keys and nonfinite numbers fail. For JSON and JSONL files, the reader also rejects decimals that would change value when written back through a Python float. Use strings for values whose precise spelling matters. JSON paths use JSON Pointer escaping. Prefixes such as `line[3]` identify the record.
+
+### Interpret confidence
+
+Scores from 0 to 100 rank extraction evidence. They are heuristic and do not establish factual accuracy. For example, the catalog's explicit price receives 90 while its heading-derived name receives 55. Conflicting discovery candidates marked ambiguous score 0. A CSV or JSON field scores 95 for a direct mapping. A stored spreadsheet cell scores 85 and a formula cache scores 55. Article blocks start at 45 and gain 20 for a semantic region, 15 for sentence punctuation and 10 for sufficient weighted length. These scores have no effect on Spider's [adaptive matching](adaptive.md) thresholds.
+
+## Infer a schema and check drift
+
+Use the included [catalog](../examples/documents/catalog.html) to generate a schema and extract the two products offline. Run both command blocks in the same shell.
+
+```sh
+dir=$(mktemp -d)
+python3 -m spider_extract suggest examples/documents/catalog.html > "$dir/catalog.json" &&
+  ./spider extract examples/documents/catalog.html --schema "$dir/catalog.json"
+```
+
+Expect keys `PT-01` and `PT-02` with prices `4.50` and `2.25`. The command considers at least two sibling records of the same kind from repeated cards, microdata or a table. It keeps common fields, requires a name and another field, and tries unique SKU, URL and name keys in that order. Values stay as text. Spider runs the proposed schema against the same saved bytes and checks every row and field against discovery. A failed comparison, incompatible grouping or insufficient evidence yields `null` and exit code 1.
+
+Inspect the generated schema before saving a baseline. A successful replay on one page cannot establish that a field is stable. Review omitted fields, add [types and independent witnesses](pages/api.md#extraction-contracts), and test other layouts. After review, record a baseline and verify it against the same catalog.
+
+```sh
+./spider record examples/documents/catalog.html --schema "$dir/catalog.json" --output "$dir/baseline.json" &&
+  ./spider test "$dir/baseline.json" --against examples/documents/catalog.html
+```
+
+Expect `{"ok":true,"changes":[]}`. To check for drift later, point `--against` at a new copy of the page. Inspect candidates and conflicts before enabling [automatic recovery](pages/guide.md#accept-a-replacement-automatically). Schema inference leaves existing baselines untouched.
+
+## Exit codes and resource limits
+
+- Exit 0 means a result, including a scalar `false` or `0`.
+- Exit 1 means no match, no eligible schema, or a report with issues. Inspect the JSON.
+- Exit 2 means invalid input, unsupported options, a resource limit or an operational failure.
+
+Use regular local files. A fatal HTML parser limit rejects the entire input, even if part of the page was readable. Text inputs must be UTF-8 and at most 2 MiB. PDF and Office inputs may reach 16 MiB. A parser worker has 512 MiB of address space, 10 CPU seconds and 15 seconds of elapsed time. Each native subprocess has a four-second timeout. These limits do not sandbox parser code. Keep parser dependencies updated and use an isolated account for untrusted files.
+
+Each HTML or XML tree is limited to 100,000 nodes. Selectors may reach 8 KiB. Results allow 10,000 matches, blocks or records, 40,000 top-level fields for structured files, 2 MiB of extracted document text and 8 MiB of serialized JSON. The native discovery and JSON-LD limits also apply. Page, sheet and slide counts may reach 256.
+
+Office archives allow up to 2,048 members, 8 MiB per member, 32 MiB expanded and a 200:1 compression ratio per member. The reader checks names, rejects duplicates, reads selected parts in memory and follows only internal package references. XML DTDs are rejected and entity resolution is disabled. The CLI never retrieves linked content, evaluates formulas or runs macros. HTML discovery and schema checks use temporary files in a private directory.

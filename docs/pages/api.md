@@ -1,40 +1,44 @@
 # Reference
 
-Blood Spider 0.11.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.12.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
 `INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
 
-| Command                                  | Result                                                                                                                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `discover INPUT`                         | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
-| `learn SNAPSHOT SNAPSHOT ... --approve`  | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
-| `extract INPUT --memory FILE`            | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
-| `article INPUT [--text]`                 | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
-| `jsonld INPUT [--type NAME]`             | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                                                      |
-| `inspect FILE --output REPORT.html`      | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                                                          |
-| `worker`                                 | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes.                                |
-| `catalog URL`                            | Collect variants from a [public storefront](../../examples/storefront/README.md)                                                                                   |
-| `refresh URL --cache FILE`               | [Check a saved representation](../refresh.md). Add `--output FILE` to save HTML even if the server returns a 304.                                                  |
-| `request PLAN.json`                      | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                                                               |
-| `browser PLAN.json`                      | [Interact with a JavaScript application](../browser.md) in Chromium                                                                                                |
-| `run PLAN.json`                          | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                                                                         |
-| `seeds FILE --from sitemap`              | Add `--alternates` to include sitemap language links. Import feeds and CSV with `--from feed` or `--from csv`. See [seed imports](../../examples/import/README.md) |
-| `query INPUT --query PLAN.json`          | [Chain selectors and projections](../query.md)                                                                                                                     |
-| `xpath INPUT --xpath EXPRESSION [--xml]` | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
-| `shell INPUT`                            | Try CSS, XPath or JSON queries interactively                                                                                                                       |
-| `markdown INPUT`                         | Convert the body of a document to Markdown                                                                                                                         |
-| `fetch URL`                              | Decoded page HTML, with optional rendering                                                                                                                         |
-| `extract INPUT`                          | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
-| `record INPUT --schema FILE`             | A verified snapshot containing HTML, schema, fingerprints and expected values                                                                                      |
-| `replay SNAPSHOT`                        | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints                                                             |
-| `test SNAPSHOT`                          | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file                                                |
-| `diff BEFORE AFTER`                      | Compare the schemas and expected rows of two snapshots without fetching or executing anything                                                                      |
-| `export DIR`                             | [Read a journal offline](../offline.md) and write JSON Lines. Select `--schema FILE`, `--css CSS`, `--xpath PATH`, `--articles` or `--discover`.                   |
-| `audit DIR --schema FILE`                | [Check page and field coverage](../audit.md) before exporting. Add `--min-coverage N` to set the minimum percentage of covered pages.                              |
-| `crawl URL`                              | Pages in breadth-first order, stories with `--articles` or extracted rows with `--css`, `--xpath` or `--schema`                                                    |
-| `mcp [--origin URL]`                     | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                                                         |
+| Command                                                             | Result                                                                                                                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frontier enqueue DIR [--depth N]`                                  | Add one URL per line from stdin to a [persistent queue](../frontier.md).                                                                                           |
+| `frontier work DIR [--limit N] [--css SELECTOR]`                    | Fetch and store values. Use `--adaptive` and `--pressure FILE` to [bound concurrency](../operations.md).                                                           |
+| `frontier claim DIR`, `frontier execute -`, `frontier complete DIR` | [Distribute a batch](../frontier.md#distribute-work) to a trusted worker.                                                                                          |
+| `frontier status DIR`, `frontier export DIR`                        | Print queue counts as JSON or stream one JSON record per completed URL.                                                                                            |
+| `discover INPUT`                                                    | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
+| `learn SNAPSHOT SNAPSHOT ... --approve`                             | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
+| `extract INPUT --memory FILE`                                       | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
+| `article INPUT [--text]`                                            | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
+| `jsonld INPUT [--type NAME]`                                        | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                                                      |
+| `inspect FILE --output REPORT.html`                                 | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                                                          |
+| `worker`                                                            | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes.                                |
+| `catalog URL`                                                       | Collect variants from a [public storefront](../../examples/storefront/README.md)                                                                                   |
+| `refresh URL --cache FILE`                                          | [Check a saved representation](../refresh.md). Add `--output FILE` to save HTML even if the server returns a 304.                                                  |
+| `request PLAN.json`                                                 | [Send an HTTP request](../request.md) and inspect its status, headers and UTF-8 body                                                                               |
+| `browser PLAN.json`                                                 | [Interact with a JavaScript application](../browser.md) in Chromium                                                                                                |
+| `run PLAN.json`                                                     | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                                                                         |
+| `seeds FILE --from sitemap`                                         | Add `--alternates` to include sitemap language links. Import feeds and CSV with `--from feed` or `--from csv`. See [seed imports](../../examples/import/README.md) |
+| `query INPUT --query PLAN.json`                                     | [Chain selectors and projections](../query.md)                                                                                                                     |
+| `xpath INPUT --xpath EXPRESSION [--xml]`                            | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
+| `shell INPUT`                                                       | Try CSS, XPath or JSON queries interactively                                                                                                                       |
+| `markdown INPUT`                                                    | Convert the body of a document to Markdown                                                                                                                         |
+| `fetch URL`                                                         | Decoded page HTML, with optional rendering                                                                                                                         |
+| `extract INPUT`                                                     | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
+| `record INPUT --schema FILE`                                        | A verified snapshot containing HTML, schema, fingerprints and expected values                                                                                      |
+| `replay SNAPSHOT`                                                   | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints                                                             |
+| `test SNAPSHOT`                                                     | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file                                                |
+| `diff BEFORE AFTER`                                                 | Compare the schemas and expected rows of two snapshots without fetching or executing anything                                                                      |
+| `export DIR`                                                        | [Read a journal offline](../offline.md) and write JSON Lines. Select `--schema FILE`, `--css CSS`, `--xpath PATH`, `--articles` or `--discover`.                   |
+| `audit DIR --schema FILE`                                           | [Check page and field coverage](../audit.md) before exporting. Add `--min-coverage N` to set the minimum percentage of covered pages.                              |
+| `crawl URL`                                                         | Pages in breadth-first order, stories with `--articles` or extracted rows with `--css`, `--xpath` or `--schema`                                                    |
+| `mcp [--origin URL]`                                                | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                                                         |
 
 Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of strings in document order, including duplicates. For example, `./spider extract examples/original.html --css h1 --values` prints `["Field Notes"]`. An empty result prints `[]` and exits with code 1. Omit `--format` when using `--values`.
 
@@ -161,7 +165,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.11.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.12.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                               |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -198,7 +202,7 @@ Use `--follow-attr NAME` with `--follow CSS` to read links from a [custom attrib
 - Each page is at most 2 MiB. Extraction permits 100,000 DOM descendants, 1,000 rows and 200,000 total descendant visits across row scopes.
 - Selectors are at most 512 bytes. XPath supports up to 32 steps. Each field value is at most 16 KiB and a key at most 512 bytes.
 - A schema is at most 128 KiB, a snapshot 16 MiB and a robots response 512 KiB.
-- The queue holds at most 1,000 distinct visits. The crawler retains up to 32 MiB of decoded HTML. Uncheckpointed streams release each batch before fetching the next. Checkpoints and exports have a 64 MiB size budget each. The result writer accepts at most 100,000 rows.
+- A `crawl` queue holds at most 1,000 distinct visits. The separate `frontier` queue stores visits on disk. The crawler retains up to 32 MiB of decoded HTML. Uncheckpointed streams release each batch before fetching the next. Checkpoints and exports have a 64 MiB size budget each. The result writer accepts at most 100,000 rows.
 - MCP tool arguments have a 6 MiB budget. The text returned by a tool is limited to 4 MiB.
 
 ## Blood library

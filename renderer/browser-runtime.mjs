@@ -1,6 +1,5 @@
 // Shared by one-shot browser plans and interactive sessions.
 import { existsSync } from "node:fs";
-import { chromium } from "playwright-core";
 import { collect, defaultStableMs, defaultRoundMs, maxMatches, waitForList } from "./browser-collections.mjs";
 import { target } from "./browser-network.mjs";
 
@@ -53,11 +52,12 @@ function checkRow({ attr, keyAttr, fields: columns }) {
   }
 }
 
-export function validate(action, origin) {
+export function validate(action, origin, frames = false) {
   const key = [...selectors.keys(), "scroll", "waitMs", "load", "navigate", "reload"]
     .find((name) => Object.hasOwn(action, name));
   check(key);
-  fields(action, [key, ...(selectors.get(key) ?? [])]);
+  fields(action, [key, ...(selectors.get(key) ?? []), ...(frames && selectors.has(key) ? ["frame"] : [])]);
+  if (action.frame !== undefined) checkSelector(action.frame);
   if (key === "navigate") return target(action.navigate, origin);
   if (key === "reload") return check(action.reload === true);
   if (key === "scroll") return number(action.scroll, 50);
@@ -132,6 +132,23 @@ async function extract(page, locator, { attr, limit = 100 }, origin) {
 }
 
 export async function perform(page, action, origin, defaultMs) {
+  if (action.frame !== undefined) {
+    const { frame: selector, ...inner } = action;
+    const handle = await page.locator("css=" + selector).elementHandle();
+    try {
+      const frame = await handle.contentFrame();
+      check(frame && frame.parentFrame() === page.mainFrame());
+      await frame.waitForURL((url) => url.origin === origin && /^https?:$/.test(url.protocol),
+        { waitUntil: "domcontentloaded", timeout: defaultMs });
+      target(frame.url(), origin);
+      const result = await perform(frame, inner, origin, defaultMs);
+      check(!frame.isDetached());
+      target(frame.url(), origin);
+      return result;
+    } finally {
+      await handle.dispose();
+    }
+  }
   if (action.navigate) {
     await page.goto(target(action.navigate, origin).href, { waitUntil: "domcontentloaded" });
     return;
@@ -171,6 +188,7 @@ export async function perform(page, action, origin, defaultMs) {
 }
 
 export async function launch(timeout) {
+  const { chromium } = await import("playwright-core");
   const executablePath = process.env.CHROMIUM_PATH ||
     (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
   return chromium.launch({

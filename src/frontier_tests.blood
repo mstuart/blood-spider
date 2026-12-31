@@ -1,0 +1,48 @@
+namespace spider
+
+test "frontier validates origin, canonical form, ticket, deadline and ordering" {
+    let item = WorkItem { id: 1, url: "https://example.org/a", remaining: 1 }
+    let lease = WorkLease { origin: "https://example.org", ticket: 2, expires: 200, items: [item.clone()] }
+    assert valid_lease(lease,100)
+    assert !valid_lease(lease,200)
+    lease.items[0].hops = 6
+    assert !valid_lease(lease,100)
+    lease.items[0].hops = 0
+    lease.ticket = 0
+    assert !valid_lease(lease,100)
+    lease.ticket = 2
+    lease.items[0].url = "https://example.org/a#fragment"
+    assert !valid_lease(lease,100)
+    lease.items[0].url = "https://example.com/a"
+    assert !valid_lease(lease,100)
+    lease.items[0] = item.clone()
+    lease.items.push(move item)
+    assert !valid_lease(lease,100)
+}
+
+test "frontier bounds batch growth and respects pressure and policy" {
+    let result = WorkResult { lease: WorkLease { origin: "https://example.org", ticket: 1, expires: 100 },
+        elapsed_ms: 50, delay_ms: 0, pages: [] }
+    for id in 1..17u64 {
+        result.lease.items.push(WorkItem { id, url: "https://example.org/$id", remaining: 0 })
+        result.pages.push(WorkPage { id, url: "https://example.org/$id", status: 200 })
+        assert next_width(result) == std.num.min<u64>(id+1,16)
+    }
+    result.delay_ms = 1000
+    assert next_width(result) == 8
+    result.delay_ms = 0
+    result.elapsed_ms = 2001
+    assert next_width(result) == 8
+    result.elapsed_ms = 50
+    result.pages[5].error = "Timeout"
+    assert next_width(result) == 8
+}
+
+test "frontier rejects misplaced and duplicate options" {
+    let cfg = frontier_config(["frontier","work","data","--limit","12","--adaptive","--jobs","8"])?
+    assert cfg.jobs == 8 && cfg.adaptive && cfg.limit == 12
+    assert (try frontier_config(["frontier","enqueue","data","--jobs","4"])) is .Err(_)
+    assert (try frontier_config(["frontier","claim","data","--lease-ms","99"])) is .Err(_)
+    assert (try frontier_config(["frontier","work","data","--pressure","input"])) is .Err(_)
+    assert (try frontier_config(["frontier","claim","data","--jobs","1","--jobs","2"])) is .Err(_)
+}

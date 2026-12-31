@@ -261,6 +261,13 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         if args.len() >= 144 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
         args.push(arg.clone())
     }
+    if !args.is_empty() && args[0] == "frontier" {
+        return provide { http.Client.Reactor(pool_config()) } {
+            try { frontier_command(args.view_of())? } catch {
+                Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
+            }
+        }
+    }
     if args.len() == 3 && args[0] == "mcp" && args[1] == "--origin" {
         return provide { http.Client.Reactor(pool_config()) } { serve_web_mcp(args[2]) }
     }
@@ -272,7 +279,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.11.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.12.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

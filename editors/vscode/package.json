@@ -1,0 +1,79 @@
+{
+  "name": "blood-spider",
+  "displayName": "Blood Spider",
+  "publisher": "mstuart",
+  "description": "Explore selectors and review extraction drift in local HTML with the Spider CLI.",
+  "version": "0.12.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mstuart/blood-spider.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "bloodSpider.inspect",
+        "category": "Blood Spider",
+        "title": "Inspect HTML"
+      },
+      {
+        "command": "bloodSpider.review",
+        "category": "Blood Spider",
+        "title": "Inspect with Schema or Baseline"
+      },
+      {
+        "command": "bloodSpider.check",
+        "category": "Blood Spider",
+        "title": "Check CSS or XPath with Spider"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "bloodSpider.inspect",
+          "when": "editorLangId == html && resourceScheme == file",
+          "group": "navigation"
+        },
+        {
+          "command": "bloodSpider.check",
+          "when": "editorLangId == html && resourceScheme == file",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Blood Spider",
+      "properties": {
+        "bloodSpider.executable": {
+          "type": "string",
+          "scope": "machine",
+          "default": "spider",
+          "description": "Absolute path to the trusted Spider executable, or spider to search PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test",
+    "package": "python3 package.py"
+  }
+}

@@ -1,0 +1,234 @@
+{
+  "rounds": 3,
+  "python": "3.12.14",
+  "chromium": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+  "dependencies": {
+    "crawl4ai": "0.9.7",
+    "playwright": "1.66.1",
+    "lxml": "6.2.1"
+  },
+  "trials": [
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "crawl4ai",
+      "elapsedMs": 6988,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        }
+      ]
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "crawl4ai",
+      "elapsedMs": 6611,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        }
+      ]
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "crawl4ai",
+      "elapsedMs": 7198,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        }
+      ]
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "crawl4ai",
+      "elapsedMs": 9136,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        }
+      ]
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "crawl4ai",
+      "elapsedMs": 6628,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        }
+      ]
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "crawl4ai",
+      "elapsedMs": 5232,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6,
+      "successfulPages": 0,
+      "failures": [
+        {
+          "path": "/static/0",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/1",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/2",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/3",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/static/4",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (118 bytes, 10 chars visible)"
+        },
+        {
+          "path": "/dynamic/5",
+          "error": "Blocked by anti-bot protection: Structural: minimal_text on small page (239 bytes, 10 chars visible)"
+        }
+      ]
+    }
+  ]
+}

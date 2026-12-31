@@ -25,6 +25,10 @@ const topics = [
   "docker",
   "xpath",
   "pipeline",
+  "frontier",
+  "documents",
+  "operations",
+  "integrations",
 ].map((id) => `/${id}.html`);
 const routes = [
   "/index.html",

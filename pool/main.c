@@ -167,7 +167,7 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit)
     SET(CURLOPT_NOSIGNAL, 1L);
     SET(CURLOPT_TIMEOUT_MS, timeout);
     SET(CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.11.0");
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.12.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);

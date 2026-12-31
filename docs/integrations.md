@@ -1,0 +1,147 @@
+# Use Spider from code or VS Code
+
+The Python, Node.js and Rust clients run the local Spider CLI. All three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
+
+Install the native Spider 0.12 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+
+```sh
+export SPIDER_BIN="$PWD/spider"
+"$SPIDER_BIN" --version
+```
+
+An explicit binary path takes precedence over `SPIDER_BIN`. The default is `spider` on PATH. Install only the client you need. None of the packages bundles the CLI.
+
+## Install a release asset
+
+The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
+
+```sh
+asset=blood_spider-0.12.0-py3-none-any.whl
+gh release download v0.12.0 --repo mstuart/blood-spider \
+  --pattern "$asset" --pattern SHA256SUMS.txt
+grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
+```
+
+Check that the file reports `OK` before installing it. The checksum verifies the file against the publisher's manifest. Only install releases you trust.
+
+| Client  | Asset                                  | Install from the download directory                                                                            |
+| ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Python  | `blood_spider-0.12.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.12.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.12.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.12.0` directory. |
+| VS Code | `blood-spider-0.12.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+
+The following sections also show how to install each client directly from a source checkout.
+
+## Python
+
+Use Python 3.10 or newer. Install the [Python package](../bindings/python/README.md) into a virtual environment.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install ./bindings/python
+```
+
+Run this in the environment. The first page returns `Field Notes` and the second has no heading.
+
+```python
+from pathlib import Path
+from blood_spider import Spider
+
+spider = Spider(timeout=30)
+html = Path("examples/original.html").read_text(encoding="utf-8")
+for page in spider.css_many([html, "<p>Other</p>"], "h1"):
+    print(page.unwrap())  # ['Field Notes'] then []
+print(spider.xpath(html, "//article/@data-sku"))  # ['FN-01']
+```
+
+A single-page call or `unwrap()` raises `SpiderError` for a rejected page. To handle failures individually, check `page.error` before reading `page.value`.
+
+## Node.js
+
+Use Node.js 20 or newer. The [JavaScript package](../bindings/javascript/README.md) uses ES modules and includes TypeScript declarations. Import from the checkout in a local `.mjs` file or install the package in your own project with `npm install /absolute/path/to/blood-spider/bindings/javascript` and import from `"blood-spider"`.
+
+```js
+import { readFile } from "node:fs/promises";
+import { Spider } from "./bindings/javascript/index.js";
+
+const spider = new Spider({ timeoutMs: 30000 });
+const html = await readFile("examples/article.html", "utf8");
+const story = await spider.article(html);
+console.log(story.author); // Ada Lane
+
+const pages = await spider.markdownMany(["", "<h1>News</h1>"]);
+for (const page of pages) {
+  if (page.ok) console.log(page.value);
+  else console.warn(page.error ?? "Empty body");
+}
+```
+
+Each call returns a promise. A rejected single page or failed command rejects the promise with `SpiderError`.
+
+## Rust
+
+Use Rust 1.85 or newer. In your project's `Cargo.toml`, add a path dependency on the [Rust crate](../bindings/rust/README.md). Supply the path to your checkout.
+
+```toml
+[dependencies]
+blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }
+```
+
+This example resolves a link without fetching it. The second page has no links.
+
+```rust
+use blood_spider::{Page, Spider};
+
+fn main() -> std::io::Result<()> {
+    let spider = Spider::default();
+    let pages = ["<a href='faq'>Help</a>", "<p>Other</p>"];
+    let rows = spider.links_many(&pages, "https://example.org/docs/")?;
+    assert_eq!(rows[0], Page::Ok(vec!["https://example.org/docs/faq".into()]));
+    assert_eq!(rows[1], Page::Ok(vec![]));
+    Ok(())
+}
+```
+
+Configure a path with `Spider::new(path)`. Set `spider.timeout` to a positive `std::time::Duration`. Methods return `std::io::Result`. Match `Page::Ok(value)`, `Page::Empty(value)` or `Page::Error(reason)` to handle each record separately.
+
+## Choose an operation
+
+| Single page               | Python and Rust batch | Node.js batch  | Value                                                                |
+| ------------------------- | --------------------- | -------------- | -------------------------------------------------------------------- |
+| `css(html, selector)`     | `css_many`            | `cssMany`      | Matching strings in document order                                   |
+| `xpath(html, expression)` | `xpath_many`          | `xpathMany`    | Strings from Spider's batch XPath subset                             |
+| `links(html, base_url)`   | `links_many`          | `linksMany`    | Distinct same-origin URLs resolved against one base                  |
+| `article(html)`           | `article_many`        | `articleMany`  | Title, author, publication date, canonical URL, text and block count |
+| `markdown(html)`          | `markdown_many`       | `markdownMany` | Markdown string                                                      |
+
+For a batch, replace the first argument with a collection of HTML strings. Each call runs one process. A batch reuses a selector across all pages and returns one result per page in input order.
+
+- A selector with no matches succeeds with an empty list. Duplicate matches are preserved.
+- A page without article text or Markdown returns the empty payload. In a batch, check for `ok == false` without a page error or `Page::Empty` in Rust.
+- A record that exceeds a native limit can return `limit`. Other records keep their positions. An invalid selector, failed command, timeout or malformed reply fails the whole call.
+
+The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. The Node.js and Rust clients cap stdout at 64 MiB. To stream a larger archive or provide a different base URL for each page, use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
+
+## VS Code
+
+With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS Code extension](../editors/vscode/README.md) from the checkout.
+
+```sh
+python3 editors/vscode/package.py
+code --install-extension editors/vscode/blood-spider-0.12.0.vsix
+```
+
+In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.
+
+1. Open `examples/changed.html` in HTML language mode. Run **Blood Spider: Inspect with Schema or Baseline** and select **Baseline**. Choose `examples/regression.json`.
+2. Select the price field and compare **Primary** with **Witness**. The old price is 49.00 and the current price is 29.00. Choose **Open matches** to open the preview as untitled JSON.
+3. Return to the HTML editor, run **Blood Spider: Check CSS or XPath with Spider**, choose **CSS** and enter `[itemprop=price]`. The native result is `["29.00"]`.
+
+To explore a page without a schema, use **Blood Spider: Inspect HTML**. The [inspector](inspect.md) works on a temporary copy of the current editor buffer, including unsaved edits. Run it again to refresh the snapshot. Interactive previews use browser selectors, which can differ from the CLI. Keep reports and extracted values private when the source contains sensitive data.
+
+## Run the integration tests
+
+On Linux with the three language toolchains available, run `python3 scripts/bindings.py ./spider`. Cargo fetches its locked dependencies on the first run. To exercise the interactive webview too, install the docs dependencies with `npm ci --prefix docs --ignore-scripts` and set `CHROMIUM_PATH` to the Chrome or Chromium executable before testing. The tests use local fixtures, a simulated VS Code host and the built Spider CLI.
+
+To build the four release assets locally, run `python3.12 scripts/package_clients.py dist` from the repository root. The script needs Python with `venv` and pip, npm and Cargo. It installs a pinned wheel builder in a temporary environment, builds the crate with its lockfile and checks the packaged source files before copying the four archives into `dist/`. The GitHub bundle job also tests the clients against the Linux release executable and adds all four archives to `SHA256SUMS.txt`.

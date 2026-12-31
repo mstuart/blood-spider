@@ -1,0 +1,301 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "tls": "OpenSSL 3.5.8 25 Aug 2026",
+  "versions": {
+    "old": "spider 0.11.0",
+    "current": "spider 0.12.0"
+  },
+  "binary_sha256": {
+    "old": "90bc011d196baa8e3844a35999504453ee05ab4aefbafbc409cdbee2e4fc527c",
+    "current": "37ac204e0e37e87efa81bd61f87313a0fac6b02ea177e79c63d496bf35d667d2",
+    "pool": "b67d858f5f174cd27b7d23ddea0bcd39fe56a3e18b8751062237964b5c7c9851"
+  },
+  "pages": 1000,
+  "document_bytes": 8041810,
+  "jobs": 4,
+  "rounds": 3,
+  "service_ms": 2,
+  "sample_ms": 5,
+  "trials": [
+    {
+      "round": 1,
+      "scheme": "http",
+      "build": "old",
+      "elapsed_ns": 1119686878,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 5432,
+      "combined_rss_kib": 5432,
+      "pages_per_second": 893.11
+    },
+    {
+      "round": 1,
+      "scheme": "http",
+      "build": "current",
+      "elapsed_ns": 1374923342,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 8336,
+      "combined_rss_kib": 8336,
+      "pages_per_second": 727.31
+    },
+    {
+      "round": 2,
+      "scheme": "http",
+      "build": "current",
+      "elapsed_ns": 997559652,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 8476,
+      "combined_rss_kib": 8476,
+      "pages_per_second": 1002.45
+    },
+    {
+      "round": 2,
+      "scheme": "http",
+      "build": "old",
+      "elapsed_ns": 1303899409,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 5544,
+      "combined_rss_kib": 5544,
+      "pages_per_second": 766.93
+    },
+    {
+      "round": 3,
+      "scheme": "http",
+      "build": "old",
+      "elapsed_ns": 781519486,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 5412,
+      "combined_rss_kib": 5412,
+      "pages_per_second": 1279.56
+    },
+    {
+      "round": 3,
+      "scheme": "http",
+      "build": "current",
+      "elapsed_ns": 968083545,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "d21740f7f216459a7671fa6c00898061535f72fad09aac51cbc22c015401e113",
+      "output_bytes": 357667,
+      "spider_hwm_kib": 8464,
+      "combined_rss_kib": 8464,
+      "pages_per_second": 1032.97
+    },
+    {
+      "round": 1,
+      "scheme": "https",
+      "build": "old",
+      "elapsed_ns": 1079511928,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 5524,
+      "combined_rss_kib": 14464,
+      "pages_per_second": 926.34
+    },
+    {
+      "round": 1,
+      "scheme": "https",
+      "build": "current",
+      "elapsed_ns": 985085054,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 7732,
+      "combined_rss_kib": 16672,
+      "pages_per_second": 1015.14
+    },
+    {
+      "round": 2,
+      "scheme": "https",
+      "build": "current",
+      "elapsed_ns": 1053823283,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 7864,
+      "combined_rss_kib": 16804,
+      "pages_per_second": 948.93
+    },
+    {
+      "round": 2,
+      "scheme": "https",
+      "build": "old",
+      "elapsed_ns": 886882553,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 5280,
+      "combined_rss_kib": 14220,
+      "pages_per_second": 1127.55
+    },
+    {
+      "round": 3,
+      "scheme": "https",
+      "build": "old",
+      "elapsed_ns": 969076287,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 5544,
+      "combined_rss_kib": 14476,
+      "pages_per_second": 1031.91
+    },
+    {
+      "round": 3,
+      "scheme": "https",
+      "build": "current",
+      "elapsed_ns": 1010666372,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "output_sha256": "79a94ecddc822cc520dd49412bb6a4a67bf29c606dfe0ca2744612466da694c3",
+      "output_bytes": 358667,
+      "spider_hwm_kib": 8056,
+      "combined_rss_kib": 16844,
+      "pages_per_second": 989.45
+    }
+  ],
+  "recovery": {
+    "http": {
+      "old": {
+        "committed": 16,
+        "resumed_rows": 33,
+        "interrupted_requests": 18,
+        "refetched_committed": 0,
+        "replay_requests": 0,
+        "resume": {
+          "elapsed_ns": 122181719,
+          "requests": 18,
+          "connections": 1,
+          "peak_origin_requests": 1,
+          "output_sha256": "66bff88e3461198cf54087528c6486838bd8506fb19d44d0c5768a4e43ff3647",
+          "output_bytes": 11682,
+          "spider_hwm_kib": 4876,
+          "combined_rss_kib": 4876
+        }
+      },
+      "current": {
+        "committed": 16,
+        "resumed_rows": 33,
+        "interrupted_requests": 18,
+        "refetched_committed": 0,
+        "replay_requests": 0,
+        "resume": {
+          "elapsed_ns": 110137289,
+          "requests": 18,
+          "connections": 1,
+          "peak_origin_requests": 1,
+          "output_sha256": "66bff88e3461198cf54087528c6486838bd8506fb19d44d0c5768a4e43ff3647",
+          "output_bytes": 11682,
+          "spider_hwm_kib": 7916,
+          "combined_rss_kib": 7916
+        }
+      }
+    },
+    "https": {
+      "old": {
+        "committed": 16,
+        "resumed_rows": 33,
+        "interrupted_requests": 18,
+        "refetched_committed": 0,
+        "replay_requests": 0,
+        "resume": {
+          "elapsed_ns": 112850372,
+          "requests": 18,
+          "connections": 1,
+          "peak_origin_requests": 1,
+          "output_sha256": "e98e8848473274a71b89917f5470f5b7ca28dc58dc8ac7c34979f7ab682b919e",
+          "output_bytes": 11715,
+          "spider_hwm_kib": 4604,
+          "combined_rss_kib": 13040
+        }
+      },
+      "current": {
+        "committed": 16,
+        "resumed_rows": 33,
+        "interrupted_requests": 18,
+        "refetched_committed": 0,
+        "replay_requests": 0,
+        "resume": {
+          "elapsed_ns": 116780774,
+          "requests": 18,
+          "connections": 1,
+          "peak_origin_requests": 1,
+          "output_sha256": "e98e8848473274a71b89917f5470f5b7ca28dc58dc8ac7c34979f7ab682b919e",
+          "output_bytes": 11715,
+          "spider_hwm_kib": 6516,
+          "combined_rss_kib": 14952
+        }
+      }
+    }
+  },
+  "summary": {
+    "http-old": {
+      "elapsed_ns": 1119686878,
+      "pages_per_second": 893.11,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "spider_hwm_kib": 5432,
+      "combined_rss_kib": 5432
+    },
+    "http-current": {
+      "elapsed_ns": 997559652,
+      "pages_per_second": 1002.45,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "spider_hwm_kib": 8464,
+      "combined_rss_kib": 8464
+    },
+    "https-old": {
+      "elapsed_ns": 969076287,
+      "pages_per_second": 1031.91,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "spider_hwm_kib": 5524,
+      "combined_rss_kib": 14464
+    },
+    "https-current": {
+      "elapsed_ns": 1010666372,
+      "pages_per_second": 989.45,
+      "requests": 1001,
+      "connections": 4,
+      "peak_origin_requests": 4,
+      "spider_hwm_kib": 7864,
+      "combined_rss_kib": 16804
+    }
+  }
+}

@@ -12,6 +12,7 @@ import threading
 import time
 
 from browser_collections import check_collections, fixture
+from browser_smart import check_smart
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = """User-agent: *
@@ -274,6 +275,7 @@ def main():
         finally:
             site.shutdown()
             trap.shutdown()
+    check_smart(native=bool(binary))
     print("Browser capture tests passed")
 
 

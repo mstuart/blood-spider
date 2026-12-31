@@ -1,0 +1,19 @@
+{
+  "unique": 1000000,
+  "binary": "37ac204e0e37e87efa81bd61f87313a0fac6b02ea177e79c63d496bf35d667d2",
+  "version": "spider 0.12.0",
+  "enqueue_ns": 19628454608,
+  "submitted": 1100000,
+  "peak_kib": 24232,
+  "bytes": 198647808,
+  "status": {
+    "pending": 1000000,
+    "succeeded": 0,
+    "failed": 0,
+    "leased": 0
+  },
+  "status_ns": 105047726,
+  "three_claims_ns": 24315028,
+  "leased": 48,
+  "unique_per_second": 50946.45
+}

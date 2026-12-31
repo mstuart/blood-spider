@@ -1,0 +1,165 @@
+namespace spider
+
+priv fn frontier_error(item: WorkItem, why: CrawlError) -> WorkPage {
+    let page = WorkPage { id: item.id, url: item.url.clone(), error: "$why" }
+    if why is .Status(status) { page.status = status }
+    move page
+}
+
+priv fn frontier_page(item: WorkItem, first: Reply, lease: WorkLease, policy: Policy, opts: CrawlOptions,
+    plan: PreparedField) -> WorkPage
+    needs { std.sys.Process } fails { CrawlError } {
+    if redirect_status(first.status) {
+        let target = redirect_to(item.url,first.location,lease.origin,item.hops)?
+        if target == item.url { fail .Redirect }
+        let redirect = filter_destination(target,lease.origin,policy,opts.filters)?
+        return WorkPage { id: item.id, url: item.url.clone(), status: first.status, redirect: move redirect }
+    }
+    let page = decode_page(first,item.url,0,opts)?
+    let values = plan.select_values(page.html) ?? fail CrawlError.Content
+    let record = WorkPage { id: item.id, url: page.url.clone(), status: page.status, values: move values }
+    if std.json.encode(record).len() > 1048576 { fail .Limit }
+    if item.remaining > 0 {
+        let links: Vec<Visit> = []
+        let index = Index {}
+        discover_links(page, lease.origin, policy, "", false, mut links, mut index)?
+        if links.len() >= QUEUE_LIMIT { fail .Limit }
+        for link in links { record.links.push(link.url.clone()) }
+    }
+    if std.json.encode(record).len() > 2097152 { fail .Limit }
+    move record
+}
+
+priv fn frontier_wave(lease: WorkLease, policy: Policy, opts: CrawlOptions, plan: PreparedField,
+    mut pool: Option<std.sys.PipeChild>) -> Vec<WorkPage>
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { CrawlError } {
+    let output: Vec<WorkPage> = []
+    let urls: Vec<str> = []
+    let slots: Vec<u64> = []
+    for i in 0..lease.items.len() {
+        let item = lease.items[i]
+        output.push(frontier_error(item, .Robots))
+        if allowed(policy, lease.origin, item.url) {
+            urls.push(item.url.clone())
+            slots.push(i)
+        }
+    }
+    let delay = std.num.max<u64>(opts.delay_ms, policy.delay_ms)
+    let start = 0u64
+    while start < urls.len() {
+        if frontier_now() >= lease.expires { fail .Timeout }
+        let end = if policy.delay_ms > 0 { start+1 } else { urls.len() }
+        let replies = transfer_results(urls.view_of()[start..end],opts,delay,false,.None,mut pool,lease.expires)?
+        for i in 0..replies.len() {
+            let slot = slots[start+i]
+            let item = lease.items[slot]
+            let record = match replies[i] {
+                .Err(e) => frontier_error(item, e),
+                .Ok(reply) => try { frontier_page(item, reply, lease, policy, opts, plan)? }
+                    catch { e => frontier_error(item, e) },
+            }
+            output[slot] = move record
+        }
+        start = end
+    }
+    move output
+}
+
+priv fn execute_work(cfg: FrontierConfig, lease: WorkLease) -> WorkResult
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
+    if !valid_lease(lease,frontier_now()) { fail problem("invalid or expired lease") }
+    let opts = cfg.net.clone()
+    if lease.origin.starts_with("http://") { opts.https_pool = "" }
+    let plan = prepare_field(Field { name: "value", css: cfg.selector.clone() }) ?? fail problem("invalid selector")
+    let pool = start_pool(lease.items[0].url,opts) ?? fail problem("cannot open HTTPS pool")
+    defer close_pool(move pool)
+    let start = std.sys.Clock.now()
+    let wait = 0u64
+    let pages: Vec<WorkPage> = []
+    let policy = try policy_with_pool(lease.origin,opts,mut pool,lease.expires)
+    match policy {
+        .Ok(rules) => {
+            wait = rules.delay_ms
+            pages = frontier_wave(lease,rules,opts,plan,mut pool) ?? fail problem("batch interrupted or lease too short")
+        },
+        .Err(e) => {
+            if e is .Timeout { fail problem("robots timeout or lease too short") }
+            for item in lease.items { pages.push(frontier_error(item,e)) }
+        },
+    }
+    if frontier_now() >= lease.expires { fail problem("lease expired during fetch") }
+    WorkResult { lease: lease.clone(), elapsed_ms: (std.sys.Clock.now()-start)/1000000,
+        delay_ms: wait, pages: move pages }
+}
+
+priv fn frontier_input() -> str needs { std.sys.Stdio } fails { Problem } {
+    let bytes = std.bytes.Bytes.new()
+    loop {
+        let n = std.sys.Stdio.read_in_max(mut bytes, 65536) ?? fail problem("cannot read work message")
+        if n == 0 { break }
+        if bytes.len() > 35651584 { fail problem("work message exceeds 34 MiB") }
+    }
+    bytes.to_str() ?? fail problem("expected UTF-8 work message")
+}
+
+priv fn frontier_width(cfg: FrontierConfig, available: u64) -> u64 needs { std.sys.Fs } fails { Problem } {
+    let jobs = std.num.min<u64>(cfg.jobs,available)
+    if !cfg.pressure.is_empty() {
+        let load = std.num.parse_u64(read_file(cfg.pressure,16)?.trim()) ?? fail problem("invalid pressure sample")
+        if load > 100 { fail problem("pressure must be a percentage") }
+        if load >= 90 { return 1 }
+        if load >= 75 { return std.num.max<u64>(1,jobs/2) }
+    }
+    jobs
+}
+
+priv fn frontier_command(args: [str]) -> u8
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Process, http.Client } fails { Problem } {
+    let cfg = frontier_config(args)?
+    if cfg.action == "execute" {
+        if cfg.dir != "-" { fail problem("use frontier execute - for a trusted lease on stdin") }
+        let msg = frontier_input()?
+        let lease = std.json.decode_bytes<WorkLease>(msg) ?? fail problem("invalid claim")
+        let result = execute_work(cfg,lease)?
+        return write_result("", "${std.json.encode(result)}\n",0)?
+    }
+    let path = frontier_file(cfg.dir,cfg.action == "enqueue")?
+    if cfg.action == "enqueue" {
+        frontier_init(path) ?? fail problem("queue initialization failed")
+        enqueue_lines(path,cfg.depth)?
+        return 0
+    }
+    if cfg.action == "status" {
+        let text = frontier_summary(path) ?? fail problem("queue read failed")
+        return write_result("",text,0)?
+    }
+    if cfg.action == "export" {
+        frontier_export(path) ?? fail problem("cannot export queue")
+        return 0
+    }
+    if cfg.action == "complete" {
+        let raw = frontier_input()?
+        let result = std.json.decode_bytes<WorkResult>(raw) ?? fail problem("invalid worker reply")
+        commit_work(path,result) ?? fail problem("stale or invalid reply, or queue unavailable")
+        return 0
+    }
+    let processed = 0u64
+    let failed = 0u64
+    while processed < cfg.limit {
+        let width = frontier_width(cfg,cfg.limit-processed)?
+        let next = take_work(path,width,cfg.lease_ms,cfg.adaptive) ?? fail problem("cannot lease queue")
+        let .Some(lease) = next else { break }
+        if cfg.action == "claim" {
+            return write_result("", "${std.json.encode(lease)}\n",0)?
+        }
+        let result = execute_work(cfg,lease)?
+        commit_work(path,result) ?? fail problem("work lease expired or queue unavailable")
+        processed += result.pages.len()
+        for page in result.pages {
+            if !page.error.is_empty() { failed += 1 }
+        }
+        if result.delay_ms > 0 && processed < cfg.limit { sleep_ms(result.delay_ms) }
+    }
+    if cfg.action == "claim" { return write_result("","null\n",0)? }
+    write_result("", "{\"processed\":$processed,\"failed\":$failed}\n", if failed == 0 { 0u8 } else { 1u8 })?
+}

@@ -116,7 +116,7 @@ class PageSession {
 
   async start() {
     const { signal } = this.controller;
-    const intercept = await network(this.plan, signal);
+    const { intercept } = await network(this.plan, signal);
     signal.throwIfAborted();
     this.browser = await launch(Math.min(this.plan.lifetime, callMs));
     signal.throwIfAborted();

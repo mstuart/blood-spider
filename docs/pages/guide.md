@@ -8,6 +8,8 @@ For an unfamiliar catalog, [find records and follow pagination](../discover.md).
 
 For larger sites, [store one page per journal entry](../journal.md) and keep a report of failed requests. In Blood, [prepare a contract once](../prepared.md) for the entire run.
 
+When several workers need to share URLs, [enqueue the seeds](../frontier.md) and [monitor progress](../operations.md). If your data mixes saved HTML with PDF or Office files, [inspect the text and infer a schema](../documents.md). The [client examples](../integrations.md) cover Python, Node.js, Rust and VS Code.
+
 ## Define a row and its identity
 
 In the [notebook example](../../examples/product.json), `rows` selects each product and `key` tells Spider how to recognize it if the store reorders the list.

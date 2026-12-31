@@ -1,0 +1,16 @@
+{
+  "strategy": "auto",
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/original.html",
+      "validate": { "css": "article h1", "minLength": 5 },
+      "includeHtml": false
+    },
+    {
+      "url": "http://127.0.0.1:8765/live.html",
+      "validate": { "css": "h1", "contains": "In stock" },
+      "fallbackActions": [{ "wait": "h1", "text": "In stock", "timeoutMs": 5000 }],
+      "includeHtml": false
+    }
+  ]
+}

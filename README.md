@@ -6,6 +6,17 @@ Read articles, extract product offers and catch selectors that silently pick the
 
 [Get started](docs/pages/start.md) · [Guide](docs/pages/guide.md) · [Reference](docs/pages/api.md) · [Examples](examples/) · [Benchmarks](benchmarks/) · [Agent skill](agent-skill/SKILL.md)
 
+## Choose a workflow
+
+| You need to | Start here |
+| --- | --- |
+| Read an article or collect products | [Try the readers](#choose-a-reader) on saved HTML. |
+| Crawl a site and review its pages offline | [Record a journal](#run-a-crawl-you-can-resume). |
+| Share URLs across workers | [Use the native queue](#share-a-queue) and [monitor progress](docs/operations.md). |
+| Render only when HTTP misses a field | [Set a minimum match count](docs/browser.md#choose-http-or-chromium) and give Chromium a fallback action. |
+| Query XML or read PDF and Office files | [Use the optional Python readers](docs/documents.md) for XPath 1.0, CSS, structured records and schema suggestions. |
+| Call Spider from another language | [Try Python, Node.js, Rust or the VS Code inspector](docs/integrations.md). |
+
 ## Choose a reader
 
 Run these examples from a source checkout after [building the CLI](#build-and-run). These commands read local files.
@@ -62,6 +73,20 @@ For a wider crawl, [filter links](docs/filters.md) with `--allow-path /shop/ --d
 If the run stops, repeat the command with `--resume` and write to a **new** output file. Spider replays saved pages before fetching pending ones. Inspect `visits.json` for exhausted requests. Exit `1` can mean partial results. A failed seed or invalid state still exits `2`. See [journals and failure reports](docs/journal.md).
 
 For a native Blood integration, [prepare a contract once](docs/prepared.md) or reuse a parsed document for queries, discovery, article text and Markdown.
+
+## Share a queue
+
+Send one URL per line. The commands below enqueue two spellings of the same page and inspect the queue without making a network request.
+
+```sh
+printf '%s\n' https://example.org/ https://example.org/#top | ./spider frontier enqueue pages
+./spider frontier status pages
+# {"pending":1,"succeeded":0,"failed":0,"leased":0}
+```
+
+On a site you can crawl, run `./spider frontier work pages --css h1 --adaptive`. Use `./spider frontier export pages` to stream the results as JSON Lines. Each worker leases one origin at a time. A worker can reclaim unfinished tasks after a crash. Delivery is at least once.
+
+Keep the [queue](docs/frontier.md) on one coordinator. Workers can run on other machines through a trusted channel. The [monitor](docs/operations.md) can adjust concurrency for CPU and memory use, expose Prometheus metrics and export OpenTelemetry data. This queue stores selected values. Choose a journal when you need to keep the HTML.
 
 ## Test a scraper without another request
 
@@ -158,7 +183,7 @@ When a site alternates between layouts, [combine approved snapshots](docs/memory
 
 Use [adaptive matching](docs/adaptive.md) to compare a new page with an approved snapshot. A stable marker like `data-testid` can help Spider recognize a value after a redesign. A label changing from “Price” to “Was” can stop a match even if the selector and witness agree. New recordings use version 2. Spider 0.5 reads version 1 and 2 recordings and rebuilds the evidence from the saved HTML. Older readers may reject the new metadata. Keep the original fixtures during rollout.
 
-## Choose a workflow
+## Command overview
 
 | Task | Command |
 | --- | --- |
@@ -232,6 +257,19 @@ cd examples/client
 blood pkg lock
 blood test --engine native --frozen
 ```
+
+## Performance on 0.12
+
+The [0.12 benchmarks](benchmarks/field/) measure one million queued URLs, title extraction on 10,000 Rust documentation pages, verified HTTP and HTTPS crawls, Chromium startup, crash recovery and multilingual article quality. Each task checks the output before reporting a time. The [raw results](benchmarks/field/results/) include unsuccessful extractions and memory samples.
+
+| Task | Spider 0.12 | Comparison |
+| --- | ---: | --- |
+| [Read 10,000 titles](benchmarks/field/#extract-10000-titles) | 0.568 s | Spider 0.11 took 0.566 s and Selectolax took 2.419 s. All readers matched every title. |
+| [Read 1,018 articles](benchmarks/field/multilingual.md) | 0.9331 F1 | Trafilatura scored 0.9230. Spider kept fewer unwanted passages and missed seven more wanted passages. |
+| [Crawl 1,000 local pages](benchmarks/field/peer.md) | 1,306 HTTP and 746 HTTPS pages/s | The asynchronous Python client reached 993 HTTP and 944 HTTPS pages/s. |
+| [Import 1.1 million seeds](benchmarks/field/#load-the-queue) | 19.63 s | The queue retained 1 million distinct URLs with a peak of 23.7 MiB. No pages were downloaded. |
+
+These are local measurements on a shared Linux host. The speed comparisons use medians of three runs. Most title pages have similar markup. Both article readers have used the passage labels during development. Check your own sites before choosing a reader or sizing workers.
 
 ## Catalog extraction speed
 

@@ -1,0 +1,13 @@
+[package]
+name = "field-rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+scraper = "0.23"
+serde_json = "1"
+
+[profile.release]
+debug = 0
+strip = true

@@ -1,0 +1,7 @@
+{
+  "name": "blood-spider-browser-benchmark",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": { "@crawlee/playwright": "4.0.2", "playwright": "1.66.1" }
+}

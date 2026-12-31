@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { apiRecord } from "./browser-api.mjs";
 import { robots } from "./browser-robots.mjs";
 
-const agent = "BloodSpider/0.11.0";
+const agent = "BloodSpider/0.12.0";
 const MiB = 1024 * 1024;
 const redirectCodes = [301, 302, 303, 307, 308];
 export const resources = ["script", "stylesheet", "font", "image", "media", "xhr", "fetch"];
@@ -50,12 +51,104 @@ async function policyFor(origin, signal) {
 // including each hop in a redirect. No browser request is ever continued.
 export async function network(plan, signal) {
   const { origin } = plan;
-  const policy = await policyFor(origin, signal);
+  const origins = new Map();
   const budget = { remaining: 32 * MiB };
   let captures = 2 * MiB;
   let requests = 0;
-  let next = performance.now() + policy.delay;
-  return async function intercept(page, result, stop) {
+  const metrics = { requests: 0, bytes: 0, robotsChecks: 0 };
+  // Share each origin's robots lookup and rate limiter across HTTP probes
+  // and all pages. Don't contact a permitted asset host until needed.
+  function permission(host) {
+    if (!origins.has(host)) {
+      metrics.robotsChecks++;
+      origins.set(host, policyFor(host, signal).then((policy) => {
+        let next = performance.now() + policy.delay;
+        return {
+          permits: policy.permits,
+          async wait(active) {
+            if (!policy.delay) return;
+            const now = performance.now();
+            const start = Math.max(now, next);
+            next = start + policy.delay;
+            await sleep(start - now, undefined, { signal: active });
+          },
+        };
+      }));
+    }
+    return origins.get(host);
+  }
+  const primary = await permission(origin);
+
+  async function sendRequest(url, type, headers, policy, active, result) {
+    await policy.wait(active);
+    active.throwIfAborted();
+    metrics.requests++;
+    const response = await fetch(url, { headers, redirect: "manual", signal: active });
+    const { status } = response;
+    const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() || "";
+    let location;
+    let body = Buffer.alloc(0);
+    if (redirectCodes.includes(status)) {
+      await response.body?.cancel();
+      try {
+        const raw = response.headers.get("location");
+        if (!raw) return;
+        location = target(new URL(raw, url).href, url.origin);
+        if (!policy.permits(location)) return;
+      } catch {
+        return;
+      }
+    } else {
+      if (type === "document" && (!response.ok || status === 206 ||
+          !["text/html", "application/xhtml+xml", "text/plain"].includes(mime))) {
+        await response.body?.cancel();
+        throw new Error();
+      }
+      body = await read(response, 4 * MiB, budget);
+      metrics.bytes += body.length;
+    }
+    if (plan.capture === "api") {
+      const item = apiRecord(url, type, response, mime, body, plan.api, captures);
+      if (item) {
+        if (item.json !== undefined) captures -= Buffer.byteLength(JSON.stringify(item.json));
+        result.network.push(item);
+      }
+    } else if (plan.capture !== "off") {
+      const item = { url: url.href, type, method: "GET", status, mime };
+      if (plan.capture === "text" && ["xhr", "fetch"].includes(type) &&
+          /^(text\/|application\/(?:[\w.+-]+\+)?(?:json|xml)$)/.test(mime)) {
+        if (body.length <= Math.min(MiB / 2, captures)) {
+          item.body = body.toString("utf8");
+          captures -= body.length;
+        } else item.omitted = "limit";
+      }
+      result.network.push(item);
+    }
+    return { response, body, location, mime };
+  }
+
+  // A probe is always anonymous, independent of the Chromium cookie jar.
+  async function probe(raw, result) {
+    let url = target(raw, origin);
+    for (let hop = 0; hop <= 5; hop++) {
+      if (++requests > 256 || !primary.permits(url)) throw new Error();
+      const reply = await sendRequest(url, "document", { "user-agent": agent }, primary, signal, result);
+      if (!reply) throw new Error();
+      if (reply.location) {
+        url = reply.location;
+        continue;
+      }
+      if (reply.mime !== "text/html" || reply.body.length > 2 * MiB) throw new Error();
+      const charset = /charset\s*=\s*["']?([^;"'\s]+)/i.exec(reply.response.headers.get("content-type"));
+      if (charset && !/^utf-?8$/i.test(charset[1])) throw new Error();
+      result.url = url.href;
+      result.status = reply.response.status;
+      return new TextDecoder("utf8", { fatal: true }).decode(reply.body);
+    }
+    throw new Error();
+  }
+
+  async function intercept(page, result, stop) {
     const devtools = await page.context().newCDPSession(page);
     const { frameTree } = await devtools.send("Page.getFrameTree");
     const pending = new AbortController();
@@ -90,70 +183,48 @@ export async function network(plan, signal) {
           plan.block.some((item) => ["xhr", "fetch"].includes(item))) return deny();
       let url;
       try {
-        url = target(request.url, origin);
+        url = target(request.url);
       } catch {
         return deny();
       }
-      if (request.method !== "GET" || !policy.permits(url) ||
-          (!main && (!resources.includes(type) || plan.block.includes(type)))) return deny();
-      if (main && ++documents > 12) return stop("navigation limit reached");
+      const external = url.origin !== origin;
+      const frame = !main && type === "document" && plan.frames;
+      if (request.method !== "GET" || (!main && !frame &&
+          (!resources.includes(type) || plan.block.includes(type)))) return deny();
+      if (external && (!plan.resourceOrigins?.includes(url.origin) ||
+          !["script", "stylesheet", "image", "font", "media"].includes(type))) return deny();
+      if (type === "document" && ++documents > 12) return stop("navigation limit reached");
+      const policy = await permission(url.origin);
+      if (!policy.permits(url)) return deny();
 
-      if (policy.delay) {
-        const now = performance.now();
-        const start = Math.max(now, next);
-        next = start + policy.delay;
-        await sleep(start - now, undefined, { signal: active });
-      }
       const headers = { "user-agent": agent };
       for (const [name, value] of Object.entries(request.headers)) {
-        if (["accept", "accept-language", "cookie"].includes(name.toLowerCase())) headers[name] = value;
+        const key = name.toLowerCase();
+        if (["accept", "accept-language"].includes(key) || (!external && key === "cookie")) headers[name] = value;
       }
-      const response = await fetch(url, { headers, redirect: "manual", signal: active });
+      const reply = await sendRequest(url, type, headers, policy, active, result);
+      if (!reply) return deny();
+      const { response, body } = reply;
       const { status } = response;
-      const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() || "";
-      if (redirectCodes.includes(status)) {
-        const location = response.headers.get("location");
-        await response.body?.cancel();
-        try {
-          if (!location || !policy.permits(target(new URL(location, url).href, origin))) return deny();
-        } catch {
-          return deny();
-        }
-      } else if (main) {
-        if (!response.ok || status === 206 || !["text/html", "application/xhtml+xml", "text/plain"].includes(mime)) {
-          await response.body?.cancel();
-          return stop("unexpected document type or HTTP status");
-        }
-        result.status = status;
-      }
-      const body = redirectCodes.includes(status) ? Buffer.alloc(0) : await read(response, 4 * MiB, budget);
-      if (plan.capture !== "off") {
-        const item = { url: url.href, type, method: request.method, status, mime };
-        if (plan.capture === "text" && ["xhr", "fetch"].includes(type) &&
-            /^(text\/|application\/(?:[\w.+-]+\+)?(?:json|xml)$)/.test(mime)) {
-          if (body.length <= Math.min(MiB / 2, captures)) {
-            item.body = body.toString("utf8");
-            captures -= body.length;
-          } else item.omitted = "limit";
-        }
-        result.network.push(item);
-      }
+      if (main && !reply.location) result.status = status;
 
       // Node decoded the entity. Preserve origin policy and cookie headers,
       // omitting wire encodings, speculative preloads and reporting endpoints.
       const responseHeaders = [];
       for (const [name, value] of response.headers) {
-        if (["content-type", "set-cookie", "location", "content-security-policy",
+        if (external && name === "set-cookie") continue;
+        if (["content-type", "x-frame-options", "access-control-allow-origin", "set-cookie", "location", "content-security-policy",
              "x-content-type-options", "referrer-policy", "content-disposition",
              "cross-origin-resource-policy", "cross-origin-embedder-policy",
              "cross-origin-opener-policy", "permissions-policy"].includes(name)) {
           responseHeaders.push({ name, value });
         }
       }
-      if (main) {
+      if (type === "document") {
         responseHeaders.push({ name: "X-DNS-Prefetch-Control", value: "off" });
         responseHeaders.push({ name: "Content-Security-Policy",
-          value: "sandbox allow-scripts allow-same-origin allow-forms; object-src 'none'; worker-src 'none'; frame-src 'none'; form-action 'self'" });
+          value: "sandbox allow-scripts allow-same-origin allow-forms; object-src 'none'; worker-src 'none'; " +
+            (plan.frames ? "frame-src 'self'; " : "frame-src 'none'; ") + "form-action 'self'" });
       }
       await devtools.send("Fetch.fulfillRequest", {
         requestId, responseCode: status, responseHeaders, body: body.toString("base64"),
@@ -167,5 +238,6 @@ export async function network(plan, signal) {
     });
     await devtools.send("Fetch.enable");
     return () => pending.abort();
-  };
+  }
+  return { intercept, probe, metrics };
 }

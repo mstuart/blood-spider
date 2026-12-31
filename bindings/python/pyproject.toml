@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blood-spider"
+version = "0.12.0"
+description = "Offline Python client for the Blood Spider CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+
+[tool.setuptools]
+packages = ["blood_spider"]
+
+[tool.setuptools.package-data]
+blood_spider = ["py.typed"]

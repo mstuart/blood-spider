@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -73,6 +73,13 @@ def main(target):
         run(Path(tmp) / binary, "article", "examples/article.html", "--text")
         run(Path(tmp) / binary, "jsonld", "examples/jsonld.html", "--type", "Offer")
         run(Path(tmp) / binary, "test", "examples/regression.json")
+        queue = Path(tmp) / "work"
+        subprocess.run([Path(tmp) / binary, "frontier", "enqueue", queue],
+                       input=b"https://example.invalid/\nhttps://example.invalid/#top\n",
+                       check=True, timeout=30)
+        snapshot = subprocess.check_output([Path(tmp) / binary, "frontier", "status", queue], timeout=30)
+        if b'"pending":1,' not in snapshot:
+            raise ValueError("packaged frontier did not collapse duplicate seeds")
         report = Path(tmp) / "inspection.html"
         run(Path(tmp) / binary, "inspect", "examples/original.html", "--schema",
             "examples/product.json", "--output", report)

@@ -1,0 +1,401 @@
+{
+  "node": "v24.22.3",
+  "chromium": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+  "dependencies": {
+    "@crawlee/playwright": "4.0.2",
+    "playwright": "1.66.1"
+  },
+  "rounds": 3,
+  "trials": [
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "http",
+      "elapsedMs": 655,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "crawlee",
+      "elapsedMs": 6435,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "playwright",
+      "elapsedMs": 2414,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "browser",
+      "elapsedMs": 3681,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "auto",
+      "elapsedMs": 373,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "pool-browser",
+      "elapsedMs": 3018,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 1,
+      "engine": "pool-auto",
+      "elapsedMs": 203,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "crawlee",
+      "elapsedMs": 6983,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "playwright",
+      "elapsedMs": 4093,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "browser",
+      "elapsedMs": 7111,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "auto",
+      "elapsedMs": 443,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "pool-browser",
+      "elapsedMs": 3311,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "pool-auto",
+      "elapsedMs": 245,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 2,
+      "engine": "http",
+      "elapsedMs": 796,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "playwright",
+      "elapsedMs": 4398,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "browser",
+      "elapsedMs": 5405,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "auto",
+      "elapsedMs": 402,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "pool-browser",
+      "elapsedMs": 3397,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "pool-auto",
+      "elapsedMs": 184,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "http",
+      "elapsedMs": 364,
+      "documents": 6,
+      "launches": 0,
+      "browserPages": 0,
+      "verified": 6
+    },
+    {
+      "workload": "static",
+      "round": 3,
+      "engine": "crawlee",
+      "elapsedMs": 7168,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "crawlee",
+      "elapsedMs": 6868,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "playwright",
+      "elapsedMs": 3824,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "browser",
+      "elapsedMs": 4490,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "auto",
+      "elapsedMs": 3101,
+      "documents": 8,
+      "launches": 2,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "pool-browser",
+      "elapsedMs": 3480,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 1,
+      "engine": "pool-auto",
+      "elapsedMs": 2198,
+      "documents": 8,
+      "launches": 1,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "playwright",
+      "elapsedMs": 3351,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "browser",
+      "elapsedMs": 6306,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "auto",
+      "elapsedMs": 2717,
+      "documents": 8,
+      "launches": 2,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "pool-browser",
+      "elapsedMs": 2858,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "pool-auto",
+      "elapsedMs": 2009,
+      "documents": 8,
+      "launches": 1,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 2,
+      "engine": "crawlee",
+      "elapsedMs": 7337,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "browser",
+      "elapsedMs": 3979,
+      "documents": 6,
+      "launches": 2,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "auto",
+      "elapsedMs": 3018,
+      "documents": 8,
+      "launches": 2,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "pool-browser",
+      "elapsedMs": 2727,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "pool-auto",
+      "elapsedMs": 1842,
+      "documents": 8,
+      "launches": 1,
+      "browserPages": 2,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "crawlee",
+      "elapsedMs": 6340,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    },
+    {
+      "workload": "mixed",
+      "round": 3,
+      "engine": "playwright",
+      "elapsedMs": 2706,
+      "documents": 6,
+      "launches": 1,
+      "browserPages": 6,
+      "verified": 6
+    }
+  ]
+}

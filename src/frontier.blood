@@ -1,0 +1,227 @@
+namespace spider
+
+// The queue owns a private directory. The SQLite file and its journal stay on
+// the coordinator. Worker machines exchange only a bounded claim and reply.
+priv struct FrontierConfig {
+    action: str
+    dir: str
+    jobs: u64 = 4
+    limit: u64 = 1000
+    depth: u64 = 0
+    lease_ms: u64 = 600000
+    adaptive: bool = false
+    pressure: str = ""
+    selector: str = "title"
+    net: CrawlOptions = CrawlOptions {}
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct WorkItem {
+    id: u64
+    url: str
+    remaining: u64
+    hops: u64 = 0
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct WorkLease {
+    origin: str
+    ticket: u64
+    expires: u64
+    items: Vec<WorkItem> = []
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct WorkPage {
+    id: u64
+    url: str
+    status: u64 = 0
+    error: str = ""
+    redirect: str = ""
+    values: Vec<str> = []
+    links: Vec<str> = []
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct WorkResult {
+    lease: WorkLease
+    elapsed_ms: u64
+    delay_ms: u64
+    pages: Vec<WorkPage>
+}
+
+priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {
+    if args.len() < 3 { fail problem("expected frontier ACTION DIRECTORY") }
+    let cfg = FrontierConfig { action: args[1].clone(), dir: args[2].clone() }
+    let run = cfg.action == "work"
+    let issue = cfg.action == "claim" || run
+    let fetch = cfg.action == "execute" || run
+    if !issue && !fetch && cfg.action != "complete" && cfg.action != "enqueue" &&
+        cfg.action != "export" && cfg.action != "status" { fail problem("unknown frontier action") }
+    let seen = Set.new<str>()
+    let i = 3u64
+    while i < args.len() {
+        let k = args[i]
+        if !seen.insert(k.clone()) { fail problem("duplicate frontier option") }
+        i += 1
+        if k == "--adaptive" && issue { cfg.adaptive = true; continue }
+        if i >= args.len() { fail problem("missing frontier option value") }
+        let v = args[i]
+        i += 1
+        if v.is_empty() { fail problem("empty frontier option") }
+        if fetch && k == "--css" { cfg.selector = v.clone(); continue }
+        if fetch && k == "--https-pool" { cfg.net.https_pool = v.clone(); continue }
+        if issue && k == "--pressure" { cfg.pressure = v.clone(); continue }
+        let n = std.num.parse_u64(v) ?? fail problem("expected an unsigned number")
+        if issue && k == "--jobs" && n > 0 && n <= 16 { cfg.jobs = n }
+        else if run && k == "--limit" && n > 0 && n <= 10000000 { cfg.limit = n }
+        else if issue && k == "--lease-ms" && n >= 100 && n <= 86400000 { cfg.lease_ms = n }
+        else if cfg.action == "enqueue" && k == "--depth" && n <= 32 { cfg.depth = n }
+        else if fetch && k == "--delay-ms" && n <= 60000 { cfg.net.delay_ms = n }
+        else if fetch && k == "--timeout-ms" && n > 0 && n <= 120000 { cfg.net.timeout_ms = n }
+        else if fetch && k == "--retries" && n <= 5 { cfg.net.retries = n }
+        else { fail problem("unsupported frontier option or out of range") }
+    }
+    if !cfg.pressure.is_empty() && !cfg.adaptive { fail problem("--pressure requires --adaptive") }
+    if fetch {
+        let _ = prepare_field(Field { name: "value", css: cfg.selector.clone() }) ?? fail problem("invalid CSS")
+    }
+    move cfg
+}
+
+priv fn frontier_now() -> u64 needs { std.sys.Clock } {
+    (std.sys.Clock.wall().ns / 1000000).to_u64()
+}
+
+priv fn frontier_file(dir: str, create: bool) -> str needs { std.sys.Fs } fails { Problem } {
+    if dir.is_empty() || dir == "-" || dir.contains("\u{0}") { fail problem("expected private queue directory") }
+    if create && !(std.sys.Fs.exists(dir) ?? fail problem("cannot check queue directory")) {
+        let creation = try std.sys.Fs.create_dir_mode(dir,448)
+        if creation is .Err(_) && !(std.sys.Fs.exists(dir) ?? fail problem("cannot inspect queue directory")) {
+            fail problem("cannot create queue directory")
+        }
+    }
+    let meta = std.sys.Fs.lstat(dir) ?? fail problem("queue directory not found")
+    if !(meta.kind is .Dir) || (!std.os.windows() && (meta.mode & 63) != 0) {
+        fail problem("use a private queue directory with mode 0700")
+    }
+    let path = std.path.join_in(std.path.host_flavor(), dir, "frontier.db")
+    if std.sys.Fs.exists(path) ?? fail problem("cannot inspect queue") {
+        let info = std.sys.Fs.lstat(path) ?? fail problem("cannot inspect queue file")
+        if !(info.kind is .File) { fail problem("expected a regular queue file") }
+    } else if !create { fail problem("initialize the queue with frontier enqueue") }
+    move path
+}
+
+// Bound lock wait independently of the HTTP lease. The lock file lives next
+// to the database and the OS releases its lock if a process dies.
+priv fn frontier_guard(path: str) -> Option<std.sys.Fs.Lock>
+    needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let start = std.sys.Clock.now()
+    loop {
+        let guard = std.sys.Fs.try_lock_path(path) ?? fail bsqlite.Error.Busy
+        if guard is .Some(_) { return move guard }
+        unlock_journal(move guard)
+        if std.sys.Clock.now()-start >= 15000000000 { fail .Busy }
+        sleep_ms(5 + std.sys.Clock.now()%13)
+    }
+}
+
+priv fn frontier_init(path: str) needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open_rw(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec(r#"PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS origins(origin TEXT PRIMARY KEY, ready INTEGER DEFAULT 1, due INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, active INTEGER DEFAULT 0, width INTEGER DEFAULT 1);
+        CREATE INDEX IF NOT EXISTS schedule ON origins(ready,due,origin);
+        CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, remaining INTEGER NOT NULL, hops INTEGER DEFAULT 0, state INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, result TEXT);
+        CREATE INDEX IF NOT EXISTS pending ON queue(origin,state,id);
+        COMMIT"#)?
+}
+
+// Only URLs that pass the same canonicalization as the network client enter
+// the table. Use a parameterized statement for every page, including seeds.
+priv fn frontier_insert(mut db: bsqlite.Database, urls: [str], remaining: u64, hops: u64 = 0)
+    needs { std.sys.Fs } fails { bsqlite.Error } {
+    let origins = Set.new<str>()
+    let st = db.prepare("INSERT OR IGNORE INTO queue(url,origin,remaining,hops) VALUES(?,?,?,?)")?
+    let fill: Result<(), bsqlite.Error> = try {
+        for raw in urls {
+            let url = start_url(raw) ?? fail bsqlite.Error.Usage
+            let parsed = std.url.parse(url) ?? fail bsqlite.Error.Usage
+            let origin = parsed.origin()
+            let _ = origins.insert(origin.clone())
+            st.bind(1u32, bsqlite.OwnedVal.text(url))?
+            st.bind(2u32, bsqlite.OwnedVal.text(origin))?
+            st.bind(3u32, .Int(remaining.to_i64()))?
+            st.bind(4u32, .Int(hops.to_i64()))?
+            if st.step(mut db)? != .Done { fail bsqlite.Error.Corrupt }
+            st.reset(mut db)?
+        }
+    }
+    match bsqlite.Statement.finish(move st, mut db) {
+        .Closed => (),
+        .Failed(e) => fail e,
+        .WrongOwner(orphan) => { bsqlite.internal.release_statement(move orphan); fail bsqlite.Error.Usage },
+    }
+    if fill is .Err(e) { fail e }
+    for origin in origins.items_view() {
+        let _ = db.exec_params("INSERT OR IGNORE INTO origins(origin) VALUES(?)", [bsqlite.OwnedVal.text(origin)])?
+        let _ = db.exec_params("UPDATE origins SET ready=1 WHERE origin=? AND ready=0", [bsqlite.OwnedVal.text(origin)])?
+    }
+}
+
+priv fn frontier_load(path: str, urls: [str], depth: u64)
+    needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open_rw_trusted(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec("BEGIN IMMEDIATE")?
+    frontier_insert(mut db, urls, depth)?
+    let _ = db.exec("COMMIT")?
+}
+
+priv fn enqueue_lines(path: str, depth: u64) needs { std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { Problem } {
+    let urls: Vec<str> = []
+    let line = std.bytes.Bytes.new()
+    let count = 0u64
+    let size = 0u64
+    loop {
+        let block = std.bytes.Bytes.new()
+        let n = std.sys.Stdio.read_in_max(mut block, 65536) ?? fail problem("cannot read seed URLs")
+        let bytes = block.view_of()
+        let start = 0u64
+        while start < n || (n == 0 && line.len() > 0) {
+            let end = std.bytes.find_byte(bytes, start, n, '\n')
+            if line.len() + (end-start) > 8193 { fail problem("URL exceeds 8192 bytes") }
+            line.push_bytes(bytes[start..end])
+            if end == n && n != 0 { break }
+            let raw = line.to_str() ?? fail problem("expected UTF-8 URL")
+            let url = if raw.ends_with("\r") { raw[0..raw.len()-1].clone() } else { raw.clone() }
+            line.clear()
+            start = end+1
+            if url.is_empty() { continue }
+            size += url.len()
+            urls.push(move url)
+            count += 1
+            if urls.len() >= 8192 || size >= 4194304 {
+                frontier_load(path, urls.view_of(), depth) ?? fail problem("invalid URL or queue write failed")
+                urls = []
+                size = 0
+            }
+        }
+        if n == 0 { break }
+    }
+    if !urls.is_empty() {
+        frontier_load(path, urls.view_of(), depth) ?? fail problem("invalid URL or queue write failed")
+    }
+    std.sys.Stdio.write_out_no_sigpipe("{\"submitted\":$count}\n") ?? fail problem("cannot write count")
+}

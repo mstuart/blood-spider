@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.11.0"
+priv const USER_AGENT: str = "BloodSpider/0.12.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -161,7 +161,7 @@ priv fn sleep_ms(delay: u64) needs { std.sys.Clock } {
 }
 
 priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar: str,
-    transfer: Option<Transfer>) -> Vec<Result<Reply, CrawlError>>
+    transfer: Option<Transfer>, isolated: bool = false) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Fs } fails { CrawlError } {
     let head = false
     let outputs: Vec<std.sys.BytesOutput> = []
@@ -180,9 +180,13 @@ priv fn curl_wave(urls: [str], pending: [u64], opts: CrawlOptions, max: u64, jar
     }
     let replies: Vec<Result<Reply, CrawlError>> = []
     for output in outputs {
-        if output.truncated { fail .Limit }
+        if output.truncated {
+            if isolated { replies.push(.Err(.Limit)); continue }
+            fail .Limit
+        }
         if output.timed_out || output.status is .Code { code: 28 } { replies.push(.Err(.Timeout)) }
         else if output.status is .Code { code: 6 | 7 | 18 | 52 | 55 | 56 | 92 } { replies.push(.Err(.Transport)) }
+        else if isolated { replies.push(try unpack(output, max, jar, head, transfer.is_some())) }
         else { replies.push(.Ok(unpack(output, max, jar, head, transfer.is_some())?)) }
     }
     move replies
@@ -203,9 +207,9 @@ priv fn perform_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool, 
 }
 
 priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
-    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>)
+    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>, expires: u64 = 0)
     -> Vec<Reply> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
-    let results = transfer_results(urls, opts, delay, robots, transfer, mut pool)?
+    let results = transfer_results(urls, opts, delay, robots, transfer, mut pool, expires)?
     let replies: Vec<Reply> = []
     for result in move results {
         match move result {
@@ -216,10 +220,10 @@ priv fn transfer_wave(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
     move replies
 }
 
-// Slot errors represent exhausted transient transfers. Protocol and policy
-// failures escape via fails, so callers cannot mistake them for missed pages.
+// Durable workers isolate protocol errors by slot. Abort a corrupt exchange
+// without committing partial results. Ordinary crawls retain fail-fast behavior.
 priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bool,
-    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>)
+    transfer: Option<Transfer>, mut pool: Option<std.sys.PipeChild>, expires: u64 = 0)
     -> Vec<Result<Reply, CrawlError>> needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let jar = if robots { "" } else { opts.cookies.clone() }
     let max = if robots { 524288u64 } else { PAGE_BYTES }
@@ -238,15 +242,23 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
     let attempt = 0u64
     let wait = if robots { 0u64 } else { delay }
     let backoff = 500u64
+    let isolated = expires != 0
+    let limit = opts.clone()
     while !pending.is_empty() {
+        if isolated && frontier_now()+wait >= expires { fail .Timeout }
         sleep_ms(wait)
+        if isolated {
+            let now = frontier_now()
+            if now >= expires { fail .Timeout }
+            limit.timeout_ms = std.num.min<u64>(opts.timeout_ms, expires-now)
+        }
         check_cookie_jar(jar)?
         let outputs = if pool.is_some() {
-            pool_wave(mut pool, urls, pending.view_of(), opts.timeout_ms, max)?
+            pool_wave(mut pool, urls, pending.view_of(), limit.timeout_ms, max, isolated)?
         } else if transfer is .None && jar.is_empty() && urls[0].starts_with("http://") {
-            native_wave(urls, pending.view_of(), opts.timeout_ms, max)?
+            native_wave(urls, pending.view_of(), limit.timeout_ms, max, isolated)?
         } else {
-            curl_wave(urls, pending.view_of(), opts, max, jar, transfer)?
+            curl_wave(urls, pending.view_of(), limit, max, jar, transfer, isolated)?
         }
         if outputs.len() != pending.len() { fail .Transport }
         let retry: Vec<u64> = []
@@ -256,12 +268,14 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
             let index = pending[i]
             i += 1
             if attempt < retries {
-                if output is .Err(_) {
+                if output is .Err(error) && (!isolated || error is .Transport || error is .Timeout) {
                     retry.push(index)
                     continue
                 }
                 if output is .Ok(reply) && retryable(reply.status) {
-                    let hint = server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)?
+                    let parsed = try server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)
+                    if isolated && parsed is .Err(err) { answers[index] = .Err(err); continue }
+                    let hint = parsed?
                     wait = std.num.max<u64>(wait, hint)
                     retry.push(index)
                     continue

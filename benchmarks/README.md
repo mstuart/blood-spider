@@ -1,6 +1,6 @@
 # Benchmark Blood Spider
 
-Start with the [five comparisons for 0.10](competition/). They cover compact lists, custom links, article metadata, multilingual sitemaps and rendered Markdown tables.
+Start with the [0.12 benchmarks](field/) for extraction, scheduling, browser costs, throughput, memory and recovery. See the [0.11 checks](iterations/) for selector and link batching.\n\nThe [five comparisons for 0.10](competition/) cover compact lists, custom links, article metadata, multilingual sitemaps and rendered Markdown tables.
 
 The [five-library catalog comparison](catalog/) measures parsing and tree reuse separately. Every timed pass must reproduce all 200 labels.
 

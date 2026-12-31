@@ -1,0 +1,80 @@
+"""Test all three clients and the VS Code extension against one built CLI."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def fixture(folder, name, body):
+    script = folder / name
+    script.write_text("#!/usr/bin/env python3\n" + body + "\n", encoding="utf-8")
+    script.chmod(0o700)
+    return str(script)
+
+
+def test(binary, folder):
+    env = {
+        **os.environ,
+        "SPIDER_BIN": str(binary),
+        "SPIDER_BAD_BIN": fixture(
+            folder,
+            "bad spider",
+            'import sys\nsys.stdin.read()\nprint(\'{"ok":true,"values":[42]}\')',
+        ),
+        "SPIDER_SLOW_BIN": fixture(
+            folder, "slow spider", "import time\ntime.sleep(10)"
+        ),
+    }
+
+    def run(*args, cwd=ROOT):
+        subprocess.run(args, env=env, cwd=cwd, check=True, timeout=300)
+
+    run(
+        sys.executable,
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        cwd=ROOT / "bindings/python",
+    )
+    run(
+        "node",
+        "--test",
+        "bindings/javascript/client.test.js",
+        "editors/vscode/test/inspector.test.js",
+    )
+    run("cargo", "test", "--locked", "--manifest-path", "bindings/rust/Cargo.toml")
+
+    package = folder / "test.vsix"
+    run(sys.executable, "editors/vscode/package.py", package)
+    with ZipFile(package) as vsix:
+        assert vsix.testzip() is None
+        data = json.loads(vsix.read("extension/package.json"))
+        manifest = ElementTree.fromstring(vsix.read("extension.vsixmanifest"))
+        ElementTree.fromstring(vsix.read("[Content_Types].xml"))
+        identity = manifest.find(".//{*}Identity")
+        assert identity.get("Version") == data["version"]
+        assert identity.get("Id") == data["name"]
+        for item in manifest.findall(".//{*}Asset"):
+            assert vsix.read(item.get("Path"))
+        assert vsix.read("extension/" + data["main"].removeprefix("./"))
+        assert vsix.read("extension/inspector.js")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    options = parser.parse_args()
+    with tempfile.TemporaryDirectory() as temp:
+        test(options.binary.resolve(strict=True), Path(temp))
+    print("Python, Node.js, Rust and VS Code integration checks passed")

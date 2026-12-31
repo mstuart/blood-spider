@@ -1,0 +1,19 @@
+{
+  "name": "blood-spider",
+  "version": "0.12.0",
+  "description": "Offline Node.js client for the Blood Spider CLI",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

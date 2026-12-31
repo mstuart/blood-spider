@@ -5,7 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       BLOOD_TOOLCHAIN: local
       BLOOD_TEST_CC: clang
@@ -60,6 +60,12 @@ jobs:
       - run: python3 scripts/memory.py ./spider
       - run: python3 scripts/pagination.py ./spider
       - run: python3 scripts/resilience.py ./spider
+      - name: Verify concurrent claims, lease recovery and the disk queue
+        run: |
+          python3 scripts/frontier.py ./spider
+          python3 benchmarks/field/frontier.py --spider ./spider --urls 10000
+          python3 -I -B benchmarks/field/verify.py
+          python3 -I -B benchmarks/field/multilingual.py --verify benchmarks/field/results/languages.json
       - run: python3 scripts/journal.py ./spider
       - run: python3 scripts/offline_journal.py ./spider
       - run: python3 scripts/audit.py ./spider
@@ -84,6 +90,13 @@ jobs:
       - run: python3 benchmarks/check_extraction.py ./spider
       - run: python3 -m venv "$RUNNER_TEMP/xpath" && "$RUNNER_TEMP/xpath/bin/pip" install lxml==6.2.1
       - run: PATH="$RUNNER_TEMP/xpath/bin:$PATH" python3 scripts/advanced.py ./spider
+      - name: Test documents, inspection, tracing and client bindings
+        run: |
+          py="$RUNNER_TEMP/xpath/bin/python"
+          "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
+          "$py" scripts/documents.py ./spider
+          "$py" scripts/ops.py ./spider
+          python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider
       - run: python3 scripts/interactive.py ./spider
       - run: python3 scripts/network.py ./spider

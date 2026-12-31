@@ -20,6 +20,58 @@ In a second terminal, run the [example plan](../examples/browser.json) from the 
 
 The page changes its heading to `In stock`. The plan waits for the loading marker to disappear, then creates `inventory.html` and a viewport screenshot in `inventory.png`. Choose fresh paths on the next run. You can also invoke the adapter directly with `node -- renderer/browser.mjs examples/browser.json`. All paths resolve from the working directory.
 
+## Choose HTTP or Chromium
+
+For a mix of static pages and applications, build the native `./spider` binary in the repository root. With the [local server](#try-it-locally) running, try the [automatic plan](../examples/browser-auto.json).
+
+```sh
+./spider browser examples/browser-auto.json
+```
+
+The first page returns `["Field Notes"]` without launching Chromium. The second page initially says `Checking stock`. It fails the text check, so Spider opens that page in Chromium, waits for the update, and validates the result again. Look for `["In stock"]` under `pages[1].validation.values` and a single fallback under `metrics.fallbacks`.
+
+```json
+{
+  "strategy": "auto",
+  "rules": [{ "pathPrefix": "/dashboard/", "strategy": "browser" }],
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/live.html",
+      "validate": { "css": "h1", "contains": "In stock" },
+      "fallbackActions": [{ "wait": "h1", "text": "In stock" }],
+      "includeHtml": false
+    }
+  ]
+}
+```
+
+Each plan uses one of three strategies. Up to 32 explicit `rules` override the plan default. The first prefix that matches the original URL's normalized, encoded pathname wins. Prefixes start with `/`, ignore the query string and match literally. Use a trailing slash to match a directory.
+
+- `browser` is the default. Run `actions` on the live page. An optional `validate` check applies to the final captured markup.
+- `http` requires `validate`. Make an anonymous GET, follow up to five same-origin redirects and return the original HTML if validation passes. A failed check stops the plan.
+- `auto` tries `http` first. Only a successful document that falls short of the required matches triggers a browser GET of the original URL. Spider runs any `fallbackActions` after DOMContentLoaded and validates the resulting markup. Use a wait for asynchronous content. The server may receive two GETs. Robots denial, HTTP errors, invalid input, extraction errors and budget failures stop the plan without a retry.
+
+For HTTP and auto pages, omit `actions`, screenshots and shadow capture. Keep any browser session files in a separate browser-only plan. Probes send no cookies and discard Set-Cookie headers. Browser tabs still share one fresh context within a plan. Probes require UTF-8 `text/html` up to 2 MiB. The plan's request, response and time budgets cover both attempts together.
+
+The validation step runs `./spider batch css` with captured HTML on stdin. Supply a native `css` selector and optional `minCount` (1–1,000, default 1), `minLength` (1–65,536 trimmed UTF-16 units, default 1), and case-sensitive `contains` (up to 1,024 characters). Each qualifying value must meet both text conditions. `validation.values` contains all selected strings, including those below the threshold. `matched` counts qualifying values. A failing final validation produces no report or new output files. Each check accepts up to 1,000 values, 4 MiB of JSON input and 256 KiB of native output.
+
+### Measure cost
+
+Explicit strategies, rules and pooled jobs include metrics. Set `"metrics":true` to request them for an ordinary plan. Each page reports its resolved `strategy`, final `engine`, `httpMs` and `browserMs`. A probe adds `httpMatched`. A retry adds `"fallback":"validation"`. The plan reports `elapsedMs`, `httpPages` and `browserPages` by final engine, `fallbacks`, Chromium `launches`, and whether a running process was `reused`. The `requests` and decoded `bytes` counters include probes, browser requests and assets. They exclude blocked requests and robots traffic. `robotsChecks` counts distinct origins checked. Times include native validation and any launch, up through closing the context. They exclude writing outputs and shutting down the process.
+
+## Reuse Chromium across plans
+
+Run a local pool with one or more explicitly approved origins. Feed **trusted** plans as newline-terminated JSON, one complete plan per line. The example sends the automatic plan twice.
+
+```sh
+node -e 'const plan = require("./examples/browser-auto.json"); for (let i = 0; i < 2; i++) console.log(JSON.stringify(plan))' |
+  node renderer/browser-pool.mjs --browser-origin http://127.0.0.1:8765
+```
+
+Each reply includes a one-based input line `id`, `ok`, and either the plan report or a short `error`. Check each reply. A bad plan leaves the worker ready for another line. Oversized or unterminated lines stop the worker. Close stdin to drain jobs and shut down. Each process is retired after 50 browser plans or on a job failure. Every job gets a new context, cookie jar, storage and network history. Pool jobs cannot read or write session files, screenshots or HTML files.
+
+Use `--workers 2` to run independent sites concurrently (1–4, default 1). Repeat `--browser-origin` for each authorized origin, including asset origins, up to 64. Plans sharing any origin wait for one another. Replies can arrive out of order. Run a separate pool per trust boundary. A browser context does not provide operating system isolation.
+
 ## Describe the interaction
 
 To read just the inventory heading, save this plan as `stock.json` and run `./spider browser stock.json` with the [local example server](#try-it-locally) running.
@@ -237,6 +289,36 @@ Success writes a JSON object with a `pages` array to stdout. Each entry includes
 - `capture` defaults to `"off"`. Use `"metadata"` for a record of completed responses with URL, resource type, method, status and MIME type. Use `"text"` to include UTF-8 `body` strings for text, JSON and XML responses to XHR and fetch calls. The adapter omits API bodies over 512 KiB or beyond 2 MiB in aggregate and records `"omitted":"limit"`. Pending requests at page close may be absent.
 - The plan deadline `timeoutMs` defaults to 30,000 ms with a maximum of 120,000 ms plus cleanup time. Limits include 256 KiB per plan, 256 intercepted requests in total, 12 document requests per page, 4 MiB per decoded response, 32 MiB of decoded responses, 2 MiB of DOM per page and 8 MiB of JSON output. These bounds do not cap Chromium's memory use.
 
+## Read selected API fields
+
+For JSON APIs, use `"capture":"api"` with an explicit list of same-origin paths and scalar field names. For example, this fragment captures IDs and prices from requests already made by the page.
+
+```json
+{
+  "capture": "api",
+  "api": [{ "path": "/items", "fields": ["id", "price"] }]
+}
+```
+
+Wait for the application's completion marker before capture. Only completed XHR and fetch GETs with the exact encoded pathname appear in `network`. The record omits the query, fragment, headers, request body and raw response. A successful JSON object or array of up to 1,000 objects returns `json` in the same shape, limited to the named fields. Missing fields become `null`. Select stable, non-sensitive fields. The selected values themselves can contain secrets. Page URLs and DOM captures are separate from these records.
+
+Use 1–16 distinct paths and 1–16 distinct field names per path, following the [row field naming rules](#collect-rows-by-key). The adapter records `omitted` for an unsuccessful or partial response (`status`), a non-JSON MIME type (`type`), invalid UTF-8, malformed JSON or non-scalar selected values (`invalid`), or size and count limits (`limit`). Allow 512 KiB per response and per projection, and 2 MiB of projected JSON per plan.
+
+## Authorize assets and frames
+
+Set `"resourceOrigins":["https://static.example.org"]` only for asset hosts you trust. Each of up to eight additional origins must include the scheme and any non-default port. The plan checks that origin's robots rules and crawl delay before loading its first resource. Only script, stylesheet, image, font and media GETs are eligible. The `block` list still applies. Asset requests omit credentials, Set-Cookie is discarded, and redirects must stay on that asset origin. A third-party script runs with the page's privileges and can read its data. Use a separate plan for sensitive sites.
+
+Set `"frames":true` on the plan to allow same-origin subdocuments. To operate inside a direct child, add a `frame` selector to a selector-based action. Spider resolves one frame per action. For example, these actions wait for and read the title in an embedded card.
+
+```json
+[
+  { "frame": "iframe#card", "wait": "h2" },
+  { "frame": "iframe#card", "extract": "h2" }
+]
+```
+
+The extraction reports the child URL. The page HTML still describes the outer document. The 12-document budget includes frame requests. Cross-origin frames remain blocked even on approved asset hosts. Frame actions require an HTTP(S) URL on the plan origin.
+
 ## Keep a page open
 
 Use the session CLI when your next action depends on what you see. Keep the [local example server](#try-it-locally) running and start the CLI in a second terminal.
@@ -294,12 +376,23 @@ Each process supports one active session and up to 10 open attempts, or one atte
 
 Each invocation starts fresh by default. To name a session, add `"session": {"savePath": "shop.json"}` to the top level of a plan. On a later run, set `"session": {"loadPath": "shop.json", "savePath": "shop-next.json"}`. Either path is optional. The snapshot holds exact-host, unpartitioned cookies and local storage for the plan's origin. Other browser data, including IndexedDB and session storage, is excluded.
 
+For authenticated plans, add a positive sign-in check to the session. Spider waits for this marker after opening each page and before running its actions. A missing marker stops the plan and discards pending outputs. Choose a marker that appears only on authenticated pages. Use additional waits after navigation actions as needed.
+
+```json
+{
+  "session": {
+    "loadPath": "/private/shop.json",
+    "require": { "wait": "#account", "text": "Signed in", "timeoutMs": 5000 }
+  }
+}
+```
+
 Treat snapshots as credentials. Use a private directory outside the repository. On Linux the loader requires an owner-only regular file owned by the current user, with one hard link and no final symlink. It rejects other origins and files over 1 MiB. Outputs are created exclusively with owner-only permissions. Existing files are never overwritten. Reports omit cookie headers, but page content, screenshots, query strings and API bodies can contain secrets.
 
 ## Network boundaries
 
-Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, including crawl delay, before requesting pages and assets. A 404 or 410 means there are no rules. Other unsuccessful robots checks stop the plan. The sandboxed Chromium context stays offline. Node issues only same-origin GET requests and checks each redirect destination. Service workers, WebSockets, downloads and subframes are disabled. Only run trusted plans and URLs. GET requests can still change application state. Local and private addresses are usable, and URL checks cannot prevent DNS changes. Use network isolation for sensitive environments.
+Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, including crawl delay, before requesting pages and assets. A 404 or 410 means there are no rules. Other unsuccessful robots checks stop the plan. The sandboxed Chromium context stays offline. Node issues GET requests only and checks every redirect destination. The default policy limits requests to the page origin and disables subframes. [Explicit grants](#authorize-assets-and-frames) can permit asset origins and same-origin frames in a plan. Service workers, WebSockets and downloads remain disabled. Only run trusted plans and URLs. GET requests can still change application state. Local and private addresses are usable, and URL checks cannot prevent DNS changes. Use network isolation for sensitive environments.
 
-Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, frames, POST, or third-party assets may render incompletely.
+Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, cross-origin frames or POST may render incompletely.
 
-Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. The binary test also runs `discover` and `article` on the saved field notes.
+Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. Run `python3 scripts/browser_smart.py` with the native binary built to focus on selective browsing, pooled isolation, authenticated state, frames, assets and API projections. The full binary test also runs `discover` and `article` on the saved field notes.

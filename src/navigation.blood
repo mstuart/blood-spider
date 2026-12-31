@@ -63,16 +63,17 @@ priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
     policy_with_pool(origin, opts, mut pool)?
 }
 
-priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>) -> Policy
+priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64 = 0) -> Policy
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = "$origin/robots.txt"
     let hops = 0u64
     loop {
-        let outputs = transfer_wave([url.clone()], opts, opts.delay_ms, true, .None, mut pool)?
+        let outputs = transfer_wave([url.clone()], opts, opts.delay_ms, true, .None, mut pool, expires)?
         let reply = outputs[0]
         if redirect_status(reply.status) {
             url = redirect_to(url, reply.location, origin, hops)?
             hops += 1
+            if expires > 0 && frontier_now()+opts.delay_ms >= expires { fail .Timeout }
             sleep_ms(opts.delay_ms)
             continue
         }

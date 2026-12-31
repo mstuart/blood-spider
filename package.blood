@@ -1,11 +1,12 @@
 Package {
     name: "spider"
-    version: "0.11.0"
+    version: "0.12.0"
     toolchain: "0.0.27"
     src: "src"
     entry: "spider.main"
     caps: [.Env, .Stdio, .Clock, .Fs, .Net, .Process, .Random, .Scheduler]
     deps: [
+        Dep { name: "bsqlite", source: .Blood, caps: [.Clock, .Fs, .Random, .Stdio] }
         Dep { name: "bsoup", source: .Git { url: "https://github.com/dallas-ng/bsoup.git", tag: "v0.3.3", path: "pkg/bsoup" }, caps: [] }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
         Dep { name: "tls", source: .Blood, caps: [.Fs] }

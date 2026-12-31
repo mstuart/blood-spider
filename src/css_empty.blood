@@ -1,0 +1,82 @@
+namespace spider
+
+// Consume one CSS escape. A hex escape includes up to six digits and
+// optionally one whitespace character (a CRLF counts as one character).
+priv fn css_escape_value(css: str, mut at: u64) -> u64 {
+    at += 1
+    if at == css.len() { return 0 }
+    let first = at
+    let value = 0u64
+    while at < css.len() && at-first < 6 && std.text.is_ascii_hexdigit(css.byte(at)) {
+        value = value * 16 + hex_value(css.byte(at)).to_u64()
+        at += 1
+    }
+    if at == first {
+        value = css.byte(at).to_u64()
+        at += 1
+        while at < css.len() && !css.is_char_boundary(at) { at += 1 }
+    } else if at < css.len() && link_space(css.byte(at)) {
+        if css.byte(at) == '\r' && at+1 < css.len() && css.byte(at+1) == '\n' { at += 1 }
+        at += 1
+    }
+    value
+}
+
+priv fn empty_pseudo_end(css: str, start: u64) -> u64 {
+    let at = start
+    let name = "empty"
+    for j in 0..name.len() {
+        let c = name.byte(j)
+        if at >= css.len() { return 0 }
+        let value = css.byte(at).to_u64()
+        if css.byte(at) == '\\' { value = css_escape_value(css, mut at) }
+        else { at += 1 }
+        if value != c.to_u64() && value != c.to_u64()-32 { return 0 }
+    }
+    if at < css.len() {
+        let next = css.byte(at)
+        if next >= 128 || std.text.is_ascii_alnum(next) || next == '-' ||
+            next == '_' || next == '\\' || next == '(' { return 0 }
+    }
+    at
+}
+
+// bsoup's :empty ignores blank text. Its own-text predicate with an
+// empty needle detects any direct text run, including a single space.
+// Add that check at the pseudo-class so it also applies inside :not(),
+// :has(), sibling combinators and positional filters. No DOM changes.
+priv fn css_empty_text(css: str) -> str {
+    if !css.contains(":") { return "" }
+    let expanded = ""
+    let from = 0u64
+    let i = 0u64
+    let quote = 0u8
+    let attribute = false
+    while i < css.len() {
+        let b = css.byte(i)
+        if b == '\\' { let _ = css_escape_value(css, mut i); continue }
+        i += 1
+        if quote != 0 {
+            if b == quote { quote = 0 }
+            continue
+        }
+        if b == 34 || b == 39 { quote = b; continue }
+        if b == '/' && i < css.len() && css.byte(i) == '*' {
+            let end = std.text.find_sub_in(css, i+1, css.len(), "*/") ?? break
+            i = end + 2
+            continue
+        }
+        if b == '[' { attribute = true; continue }
+        if b == ']' { attribute = false; continue }
+        if b != ':' || attribute { continue }
+        if i < css.len() && css.byte(i) == ':' { i += 1; continue }
+        let end = empty_pseudo_end(css, i)
+        if end == 0 { continue }
+        expanded.push(css[from..end])
+        expanded.push(r#":not(:-soup-contains-own(""))"#)
+        from = end
+        i = end
+    }
+    if from != 0 { expanded.push(css[from..css.len()]) }
+    move expanded
+}

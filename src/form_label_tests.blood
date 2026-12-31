@@ -37,3 +37,46 @@ test "HTML label evidence respects aria precedence and projected IDs" {
     let span = Contract { fields: [Field { name: "value", css: "span", attr: "value" }] }
     assert extract(unbound, span, [])?[0].fields[0].fingerprint.reference.is_empty()
 }
+
+test "a label around a form field can follow its value" {
+    let c = Contract { fields: [Field { name: "price", css: "#fare", attr: "value", kind: "integer" }] }
+    for html in [
+        "<label><input id=fare value=42>Adult fare</label>",
+        "<label for=fare><input id=fare value=42>Adult fare</label>",
+        "<label><span><input id=fare value=42></span>Adult <b>fare</b></label>",
+    ] {
+        let saved = extract(html,c,[])?
+        assert saved[0].fields[0].fingerprint.reference == "adult fare"
+        let fresh = extract(html.replace("42","54"),c,saved.view_of())?
+        assert fresh[0].fields[0].status == "ok" && fresh[0].fields[0].value == "54"
+        for changed in [
+            html.replace("Adult","Child"),
+            html.replace("Adult","<span hidden>Adult</span>"),
+            html.replace("Adult","<input>Adult"),
+            html.replace("</label>","</label><label for=fare>Adult fare</label>"),
+        ] {
+            let retry = recover(changed,c,saved.view_of(),75)?
+            assert retry[0].fields[0].status == "drift"
+        }
+    }
+}
+
+test "the nearest fieldset legend can identify a change of group" {
+    let c = Contract { fields: [Field { name: "price", css: "#fare", attr: "value", kind: "integer" }] }
+    let page = "<fieldset><legend>Adult fare</legend><div><input id=fare value=42></div></fieldset>"
+    let saved = extract(page,c,[])?
+    assert saved[0].fields[0].fingerprint.reference == "group: adult fare"
+    for html in [page.replace("Adult","Child"), page.replace("<legend>","<legend hidden>"),
+        page.replace("<legend>","<legend>Second</legend><legend>"),
+        page.replace("<div>","<fieldset><div>").replace("</div>","</div></fieldset>")] {
+        assert extract(html,c,saved.view_of())?[0].fields[0].status == "drift"
+    }
+    let named = page.replace("<input","<input aria-label=Amount")
+    assert extract(named,c,[])?[0].fields[0].fingerprint.reference.is_empty()
+}
+
+test "a form control never supplies its own label text" {
+    let c = Contract { fields: [Field { name: "cost", css: "#fare" }] }
+    let page = "<label><textarea id=fare>42</textarea>Adult fare</label>"
+    assert extract(page,c,[])?[0].fields[0].fingerprint.reference == "adult fare"
+}

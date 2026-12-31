@@ -24,11 +24,40 @@ async function sample(locator, { attr, keyAttr, fields }, take) {
       if (chars > maxBytes) throw new Error();
       return value;
     }
+    // Like a Playwright CSS locator, try light DOM first, then the host's
+    // open root and descendant hosts in tree order. Keep one bounded walk
+    // per row in this sample, never reusing roots across a list refresh.
+    let visited = 0;
+    function openRoots(row) {
+      const roots = [];
+      function visit(scope, depth) {
+        const walker = document.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
+        for (let host = scope === row ? row : walker.nextNode(); host; host = walker.nextNode()) {
+          if (++visited > 100000) throw new Error();
+          const root = host.shadowRoot;
+          if (!(root instanceof ShadowRoot) || root.mode !== "open" || root.host !== host) continue;
+          if (depth >= 128) throw new Error();
+          roots.push(root);
+          visit(root, depth + 1);
+        }
+      }
+      visit(row, 0);
+      return roots;
+    }
     const values = nodes.map((node) => {
       if (!columns) return read(node, attr);
       const row = [read(node, keyAttr)];
+      let roots;
       for (const field of columns) {
-        row.push(read(field.selector ? node.querySelector(field.selector) : node, field.attr));
+        let match = field.selector ? node.querySelector(field.selector) : node;
+        if (!match && field.shadow) {
+          roots ??= openRoots(node);
+          for (const root of roots) {
+            match = root.querySelector(field.selector);
+            if (match) break;
+          }
+        }
+        row.push(read(match, field.attr));
       }
       return row;
     });

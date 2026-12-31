@@ -219,7 +219,7 @@ When you adapt the action to another list, follow these rules.
 
 - Set `collect` to the row selector and `keyAttr` to an attribute on that row. Spider compares literal strings. A missing or blank key in a stable sample fails the action. Exclude loading placeholders from the selector.
 - Define 1 to 16 named fields. Start each name with an ASCII letter and use up to 64 letters, digits, or underscores in total. The names `constructor` and `prototype` are reserved.
-- Use `{}` for row text or `{"attr":"title"}` for a literal row attribute. Add `selector` to read the first matching descendant with the row's native CSS `querySelector`. This lookup stays within the row's DOM tree and can't cross a shadow boundary. A missing descendant or attribute returns `null`. Empty strings stay empty. Omit the action's top-level `attr`.
+- Use `{}` for row text or `{"attr":"title"}` for a literal row attribute. Add `selector` to read the first matching descendant with the row's native CSS `querySelector`. Set `"shadow":true` on a field with a selector to [search open shadow roots](#read-open-shadow-roots) within that row. A missing descendant or attribute returns `null`. Empty strings stay empty. Omit the action's top-level `attr`.
 - Spider reads each key and all its fields in one browser task per sample. Stability covers the ordered keys and all field values. The `limit` counts distinct keys. The action fails above 100 distinct alternatives across all keys or if the JSON for `rows` and `conflicts` together exceeds 256 KiB.
 
 ### Choose how to load more
@@ -296,7 +296,25 @@ A stop reason doesn't establish that the list is complete. A large scroll step c
 
 ### Read open shadow roots
 
-CSS selectors in plans and sessions can reach elements inside open shadow roots. For example, use `{"extract":"product-card .price"}` to read prices inside those components. By default, the HTML capture omits shadow roots. To include them, leave HTML capture enabled and set `includeShadow` on the page or session `capture` command.
+CSS selectors in plans and sessions can reach elements inside open shadow roots. For example, use `{"extract":"product-card .price"}` to read prices inside those components.
+
+To keep each price with its product ID as cards change, enable shadow lookup on individual fields.
+
+```json
+{
+  "collect": "product-card",
+  "keyAttr": "data-id",
+  "fields": {
+    "price": { "selector": ".price", "shadow": true },
+    "link": { "selector": "a", "attr": "href", "shadow": true }
+  },
+  "loadMore": "#more"
+}
+```
+
+Spider tries the row's ordinary descendants first. If the field has `"shadow":true` and nothing matches, it searches the row's own open shadow root, then those of descendant hosts in tree order. It searches nested roots depth first. Each root runs the whole CSS selector independently, so use `.price` when the card and its price are in separate trees. The first matching element wins even if it lacks the requested attribute. The search stops with an error above 100,000 element visits per sample or 128 nested shadow roots.
+
+Field lookup works with `"includeHtml":false`. By default, HTML capture omits shadow roots. To include them, leave HTML capture enabled and set `includeShadow` on the page or session `capture` command.
 
 - Use `"includeShadow":"flatten"` for native extraction. Spider keeps each host element and replaces its children with the open shadow tree. It fills slots with their assigned nodes or fallback content, including nested slots. Unassigned children drop out. Flattening stops with an error above 100,000 visited nodes or 128 levels of nesting.
 - Use `"includeShadow":true` to preserve component boundaries in declarative `<template shadowrootmode="open">` elements. This requires Chromium with `Element.getHTML()` support. Native readers can skip template contents.

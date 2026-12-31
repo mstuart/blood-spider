@@ -51,7 +51,8 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
     let attribute = if filters.follow_attr.is_empty() { "href" } else {
         attribute_key(filters.follow_attr) ?? fail CrawlError.Options
     }
-    let links = soup.query(css) ?? fail CrawlError.Content
+    let selector = compile_css(css) ?? fail CrawlError.Content
+    let links = selector.select(soup, soup.root())
     for node in links {
         if queue.len() >= QUEUE_LIMIT { break }
         if nofollow(soup.attr(node, "rel") ?? "") { continue }

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.26, [inspect the five changed Markdown results](webmain/REFINEMENT.md), [compare CSS with Chromium](css_selectors/) and [separate startup time from request scheduling](window_tail/).
+
 For 0.25, [compare the two Markdown modes and article text](webmain/DEVELOPMENT.md), [check the original measurements](webmain/RESULTS.md), and [compare optional HTML repair with Cheerio and lxml](optional_markup/).
 
 For 0.24, [check attribute decoding and generated paths](attributes/), [compare small HTTPS windows with aiohttp and lxml](poolstore/), and [review the mixed-page evaluation protocol](webmain/MEASUREMENT.md).

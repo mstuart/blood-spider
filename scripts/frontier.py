@@ -542,6 +542,42 @@ def fair_schedule(folder):
             b.shutdown()
 
 
+def recover_while_waiting(folder, origin):
+    invoke("enqueue", folder=folder, data="https://delayed.invalid/later\n")
+    delayed = call("claim", folder=folder)
+    # If every pending task is leased, work must exit.
+    assert call("work", folder=folder) == dict(processed=0, failed=0)
+    invoke("release", "--delay-ms", "60000", folder=folder, data=json.dumps(delayed))
+
+    # The short lease must become eligible before the other site's long cooldown.
+    invoke("enqueue", folder=folder, data=origin + "/expired-slot\n")
+    lost = call("claim", "--lease-ms", "1200", folder=folder)
+    assert lost["origin"] == origin
+    args = [binary, "frontier", "work", folder, "--limit", "1", "--delay-ms", "0"]
+    first = subprocess.run(args, env=local_env, capture_output=True, timeout=5, check=True)
+    assert json.loads(first.stdout) == dict(processed=1, failed=0)
+    assert time.time_ns() // 1_000_000 >= lost["expires"]
+    assert seen["/expired-slot"] == 1
+    invoke("release", folder=folder, data=json.dumps(lost), code=2)
+
+    # An explicit hand-back can also move a deadline up while work is waiting.
+    invoke("enqueue", folder=folder, data=origin + "/returned-slot\n")
+    held = call("claim", folder=folder)
+    assert held["origin"] == origin and call("claim", folder=folder) is None
+    with subprocess.Popen(args, env=local_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as worker:
+        try:
+            time.sleep(0.2)
+            assert worker.poll() is None and not seen["/returned-slot"]
+            invoke("release", "--delay-ms", "0", folder=folder, data=json.dumps(held))
+            output, error = worker.communicate(timeout=5)
+            assert worker.returncode == 0 and json.loads(output) == dict(processed=1, failed=0), error
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+    assert seen["/returned-slot"] == 1 and call("claim", folder=folder) is None
+    assert checked_status(folder) == dict(pending=1, leased=0, succeeded=2, failed=0)
+
+
 def robots_timeout(folder):
     recovered = threading.Event()
     requests = []
@@ -666,12 +702,24 @@ def retry_http(folder):
             before = time.time_ns() // 1_000_000
             first = call("requeue", "--limit", "1", folder=folder)
             assert first == dict(requeued=1, skipped_active=0, next_after_id=1)
+            with closing(sqlite3.connect(folder / "frontier.db")) as db:
+                first_due, = db.execute("SELECT due FROM origins").fetchone()
+                assert first_due >= before + 1000
             second = call("requeue", "--after-id", "1", "--delay-ms", "0", folder=folder)
             assert second == dict(requeued=1, skipped_active=0, next_after_id=0)
             assert call("requeue", folder=folder)["requeued"] == 0
             with closing(sqlite3.connect(folder / "frontier.db")) as db:
-                assert db.execute("SELECT due FROM origins").fetchone()[0] >= before + 1000
-            assert call("claim", folder=folder) is None
+                due, = db.execute("SELECT due FROM origins").fetchone()
+                assert due >= first_due
+                # The original second may have elapsed during the subprocess calls.
+                # Keep the claim check inside a cooldown, then restore the real deadline.
+                with db:
+                    db.execute("UPDATE origins SET due=?", (time.time_ns() // 1_000_000 + 60000,))
+                try:
+                    assert call("claim", folder=folder) is None
+                finally:
+                    with db:
+                        db.execute("UPDATE origins SET due=?", (due,))
             assert checked_status(folder) == dict(pending=2, leased=0, succeeded=0, failed=2)
             assert [json.loads(x)["id"] for x in invoke("export", folder=folder).splitlines()] == [3, 4]
             # The second retry sees a changed policy despite the local worker's cache.
@@ -822,6 +870,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     mixed_results(Path(tmp) / "mixed", origin)
     expired_delay(Path(tmp) / "late", origin)
     fair_schedule(Path(tmp) / "fair")
+    recover_while_waiting(Path(tmp) / "waiting", origin)
     redirects(Path(tmp) / "redirects", origin)
     contention(Path(tmp) / "concurrent")
     for action in ("enqueue", "claim", "complete"):

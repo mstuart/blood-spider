@@ -29,3 +29,46 @@ test "main markdown honors the existing nesting guard and limits modes to markdo
     assert cfg.main_only
     assert !read_args(["markdown", "a"])?.main_only
 }
+
+test "main markdown compacts nested layout wrappers without exposing hidden text" {
+    let inside = "<p>Keep <span hidden>secret</span><a href='/go'>this</a>.</p>"
+    let html = "<main><h1>Plan</h1>${"<div>".repeat(180)}$inside${"</div>".repeat(180)}</main>"
+    assert main_markdown(html)? == "# Plan\n\nKeep [this](/go).\n"
+    assert (try markdown(html)) is .Err(ExtractError.Limit)
+    let inline_html = "<p>First ${"<font><span>".repeat(94)}middle${"</span></font>".repeat(94)} last.</p>"
+    assert main_markdown(inline_html)? == "First middle last.\n"
+}
+
+test "main markdown keeps semantic nesting limits after layout compaction" {
+    assert (try main_markdown("${"<b>".repeat(112)}deep${"</b>".repeat(112)}")) is .Err(ExtractError.Limit)
+    let tree = "${"<div>".repeat(150)}<div>A</div><div>B</div>${"</div>".repeat(150)}"
+    assert main_markdown(tree)? == "A\n\nB\n"
+    let hidden = "<section class='share'>${"<span>".repeat(150)}ignored${"</span>".repeat(150)}</section>"
+    assert main_markdown("$hidden<p>OK</p>")? == "OK\n"
+}
+
+test "main markdown keeps references belonging to the article" {
+    let refs = "<footer><section role='doc-bibliography'>Aquatic life.</section></footer>"
+    let page = "<article><h1>Rivers</h1><main><p>A survey of the north bank and the surrounding forest.</p></main>$refs</article><footer>More from us</footer>"
+    let body = main_markdown(page)?
+    assert body.contains("Aquatic life.") && body.contains("Rivers") && body.contains("north bank")
+    assert !body.contains("More from us")
+    assert main_markdown("<p>Plain</p>$refs")? == "Plain\n"
+}
+
+test "main markdown keeps catalog grids outside product descriptions" {
+    let items = "<li><a href='/shoe'>A shoe</a></li>".repeat(6)
+    let grid = "<ul class='products'>$items</ul>"
+    let page = "<main><h1>Socks</h1><div class='product-description'><p>Cotton.</p>$grid</div></main>"
+    assert main_markdown(page)? == "# Socks\n\nCotton.\n"
+    assert main_markdown("<main><h1>Catalog</h1>$grid</main>")?.contains("[A shoe](/shoe)")
+    assert markdown(page)?.contains("[A shoe](/shoe)")
+}
+
+test "main markdown prefers a substantial single story to competing menus" {
+    let text = "<p>This is a substantial paragraph. A small story can have more nearby links than text on a page.</p>"
+    let story = "<article>${text.repeat(3)}</article>"
+    let noise = "<div>${"More X".repeat(70)}</div>"
+    assert !main_markdown("$story$noise")?.contains("More X")
+    assert main_markdown("$story$noise$story")?.contains("More X")
+}

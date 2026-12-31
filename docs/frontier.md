@@ -37,7 +37,7 @@ If `frontier work` reports `cannot open HTTPS pool`, it releases the unstarted b
 
 A remote `execute` cannot change the queue. The coordinator can [release its claim](#release-an-abandoned-claim) once the remote worker has stopped.
 
-A local worker can visit another ready origin while the first waits for its crawl delay. If every available origin has a future deadline, `work` waits until the earliest one without holding the database lock. It exits if all remaining tasks belong to active leases. A separate `claim` always returns immediately when no work is ready.
+A local worker can visit another ready origin while the first waits for its crawl delay. If only delayed work and live leases remain, `work` wakes at the next crawl deadline or lease expiry, whichever comes first. During longer waits it rechecks the schedule once a second for newly enqueued or released work. It holds no database lock while sleeping. If every remaining task belongs to an active lease, `work` exits. A separate `claim` returns immediately when no work is ready.
 
 A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.
 

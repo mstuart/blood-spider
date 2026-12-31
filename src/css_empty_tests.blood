@@ -1,0 +1,41 @@
+namespace spider
+
+test "CSS empty distinguishes text, comments and element children" {
+    let doc = Document.parse("<span id=s> </span><span id=l>\t\n</span><span id=e>&#32;</span><span id=c><!-- x --></span><span id=b></span><span id=n>&nbsp;</span><span id=f><b></b></span>")?
+    let ids = doc.css("span:empty::attr(id)")?
+    assert ids.len() == 2 && ids[0] == "c" && ids[1] == "b"
+    let others = doc.query([.Css("span"), .Filter(":not(:empty)")], Projection { get: "attr", attr: "id" })?
+    assert others.len() == 5 && others[0] == "s" && others[4] == "f"
+    let next = doc.css("span:EMPTY + span::attr(id)")?
+    assert next.len() == 2 && next[0] == "b" && next[1] == "n"
+    let prev = doc.css("span:has(+ :empty)::attr(id)")?
+    assert prev.len() == 2 && prev[0] == "e" && prev[1] == "c"
+}
+
+test "CSS empty respects escapes and skips literal text and longer names" {
+    let doc = Document.parse("<p class='state:empty' data-note=':empty'> </p><p data-note=':empty'></p>")?
+    assert doc.css(r#".state\:empty"#)?.len() == 1
+    assert doc.css(r#"[data-note=":empty"]"#)?.len() == 2
+    assert doc.css(r#"[data-note=':empty']:\65 mpty"#)?.len() == 1
+    for css in [r#".state\3A empty"#, "p/* :empty */", "p:emptyish", "q|empty", "::empty", "p:empty()", "p:empty-x", "p:emptyé", r#"p:empty\31"#, r#":-soup-contains("a\":empty")"#] {
+        assert css_empty_text(css).is_empty()
+    }
+    assert (try doc.css("p:emptyish")) is .Err(ExtractError.Selector)
+    assert (try doc.css("p:empty()")) is .Err(ExtractError.Selector)
+}
+
+test "CSS empty enforces the byte limit on the original selector" {
+    let name = "a".repeat(505)
+    let css = ".$name:empty"
+    let doc = Document.parse("<i class='$name'></i><i class='$name'> </i>")?
+    assert css.len() == 512 && doc.css(css)?.len() == 1
+    assert (try doc.css("$css ")) is .Err(ExtractError.Limit)
+}
+
+test "CSS empty restricts link discovery" {
+    let page = Page { url: "https://example.test/", html: "<a href=/skip> </a><a href=/next><!-- icon --></a>" }
+    let queue: Vec<Visit> = []
+    let index = Index {}
+    discover_links(page, "https://example.test", Policy {}, "a:empty", false, mut queue, mut index)?
+    assert queue.len() == 1 && queue[0].url == "https://example.test/next"
+}

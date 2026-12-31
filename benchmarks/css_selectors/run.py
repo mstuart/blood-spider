@@ -1,0 +1,133 @@
+"""Compare native CSS results against local Chromium on synthetic HTML."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTENT = [
+    "", "<!--ad-->", " ", "\t", "\f", "\n", "\r\n", "&#32;", "&#x9;",
+    "&nbsp;", " \n<!--ad-->\t", "<em></em>", "hello", "é", "&#8203;",
+]
+SELECTORS = [
+    "span:empty", "span:EMPTY", "span:EmPtY", r"span:\65 mpty", r"span:empt\79",
+    "span:not(:empty)", "span:empty + span", "span:has(+ :empty)",
+    "span:empty ~ span", "span:empty + span:not(:empty)",
+    "span:is(:empty, #key)", "span:where(:empty, #key)", "section:has(> span:empty)",
+    "span:nth-child(2 of :empty)", "span:nth-last-child(1 of :not(:empty))",
+    "span:empty, span#key", "*|span:empty", "span/* :empty */:empty",
+    "[data-note=':empty']", '[data-note=":empty"]:empty',
+    r".state\:empty", r".state\3A empty", r".state\:empty:empty",
+    "template:empty", "img:empty",
+]
+
+
+def page(content):
+    spans = "".join(
+        f"""<span id='s{i}' class='state:empty' data-note=':empty'>{value}</span>"""
+        for i, value in enumerate(content)
+    )
+    return (
+        "<!doctype html><html><head></head><body>"
+        f"<section id='mixed'>{spans}<span id='key'>Key</span></section>"
+        "<section id='padded'><span id='only'> </span></section>"
+        "<template id='slot'>text</template><img id='icon'></body></html>"
+    )
+
+
+PAGES = [page(CONTENT), page(CONTENT[::-1]), page(CONTENT[2:])]
+CLASS_SEPARATORS = [
+    " ", "  ", "\t", "\r\n", "\f", "&#9;", "&#13;", "&#x20;",
+    "\u00a0", "&nbsp;", "&#160;", "&#xA0;", "\u2003", "&emsp;", "\u202f", "\u200b",
+]
+CLASS_PAGES = [
+    "<!doctype html><html><body>" + "".join(
+        f"<a id='item{i}' class='nav{sep}item'></a>"
+        for i, sep in enumerate(CLASS_SEPARATORS)
+    ) + "</body></html>",
+    """<!doctype html><html><body>
+    <a id='one' class=' nav  item '></a><a id='two' class='nav&nbsp;item' class='nav item'></a>
+    <a id='three' CLASS='nav&nbsp;item  x&region=GB'></a>
+    <a id='four' class='nav item' class='nav&nbsp;item'></a><a id='five' class='nav'></a>
+    <a id='six' class='nav\r\nitem'></a><a id='seven' class='nav&#13;item'></a>
+    <a id='eight' class='nav&emsp;item'></a><a id='other'></a></body></html>""",
+]
+CLASS_SELECTORS = [
+    ".nav", ".item", "a.nav.item", "a:not(.nav)", "[class~='nav']",
+    "[class='nav item']", "[class='nav  item']", "[class=' nav  item ']",
+    r"[class='nav\9 item']", r"[class='nav\a item']", r"[class='nav\d item']",
+    ".nav\u00a0item", r".nav\a0 item", ".nav\u2003item", ".nav\u202fitem",
+    "[class='nav\u00a0item  x&region=GB']", "[class='nav\u00a0item']", "[class]",
+]
+
+ORACLE = """
+const {chromium} = require('playwright');
+(async () => {
+  const [pages, selectors, executablePath] = JSON.parse(require('fs').readFileSync(0,'utf8'));
+  const browser = await chromium.launch({executablePath: executablePath || undefined});
+  try {
+    const page = await browser.newPage({javaScriptEnabled: false, offline: true});
+    const values = [];
+    for (const html of pages) {
+      await page.setContent(html);
+      values.push(await page.evaluate(selectors => selectors.map(selector =>
+        Array.from(document.querySelectorAll(selector), node => node.id)), selectors));
+    }
+    console.log(JSON.stringify({version: browser.version(), values}));
+  } finally {
+    await browser.close();
+  }
+})();
+"""
+
+
+def compare(binary, selectors, pages, oracle, flags):
+    errors = []
+    data = "".join(json.dumps(x) + "\n" for x in pages)
+    for col, selector in enumerate(selectors):
+        job = subprocess.run(
+            [binary.resolve(), "batch", "css", selector + "::attr(id)", *flags],
+            input=data, capture_output=True, text=True, timeout=10,
+        )
+        lines = job.stdout.splitlines()
+        for row in range(len(pages)):
+            expected = oracle[row][col]
+            got = None
+            if job.returncode == 0 and len(lines) == len(pages):
+                got = json.loads(lines[row]).get("values")
+            if got != expected:
+                errors.append(dict(page=row, css=selector, expected=expected, actual=got))
+    total = len(selectors) * len(pages)
+    return dict(sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+                matches=total - len(errors), total=total, errors=errors)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("before", type=Path)
+    parser.add_argument("after", type=Path)
+    parser.add_argument("--chromium", help="local Chromium executable (default Playwright)")
+    args = parser.parse_args()
+    report = {}
+    failed = False
+    for suite, pages, selectors, flags in [
+        ("empty", PAGES, SELECTORS, []),
+        ("class", CLASS_PAGES, CLASS_SELECTORS, ["--repair-html"]),
+    ]:
+        payload = json.dumps([pages, selectors, args.chromium])
+        oracle = json.loads(subprocess.check_output(
+            ["node", "-e", ORACLE], input=payload, text=True, timeout=40, cwd=ROOT / "docs",
+        ))
+        result = dict(chromium=oracle["version"])
+        for name in ["before", "after"]:
+            result[name] = compare(getattr(args, name), selectors, pages, oracle["values"], flags)
+        failed |= bool(result["after"]["errors"])
+        report[suite] = result
+    print(json.dumps(report, indent=2))
+    raise SystemExit(failed)
+
+
+if __name__ == "__main__":
+    main()

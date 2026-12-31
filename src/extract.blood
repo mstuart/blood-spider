@@ -46,7 +46,9 @@ priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Sou
 priv fn compile_css(css: str) -> bsoup.Selector fails { ExtractError } {
     if css.len() > 512 { fail .Limit }
     if css.trim().is_empty() || css.contains("\0") { fail .Selector }
-    try { bsoup.Selector.compile(css)? } catch { _ => fail ExtractError.Selector }
+    let adjusted = css_empty_text(css)
+    let source = if adjusted.is_empty() { css } else { adjusted }
+    try { bsoup.Selector.compile(source)? } catch { _ => fail ExtractError.Selector }
 }
 
 // A projection belongs to the entire selector and can only occur at its end.

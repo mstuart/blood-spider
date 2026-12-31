@@ -17,9 +17,24 @@ priv struct Labels {
     sources: Map<str, bsoup.Node> = Map.new()
 }
 
+priv fn form_control(tag: str) -> bool {
+    tag == "input" || tag == "select" || tag == "textarea" || tag == "output" ||
+        tag == "button" || tag == "progress" || tag == "meter"
+}
+
+priv fn named_control(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    form_control(page.name(node)) && !page.has_attr(node,"aria-label") &&
+        !page.has_attr(node,"aria-labelledby") && !inactive_markup(page,node)
+}
+
+priv fn inline_label(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let control: Option<bsoup.Node> = .None
+    read_inline(page, node, false, mut control)
+}
+
 // A short inline label can contain formatting. Ignore complex markup,
 // hidden fragments, and text runs that would exceed the fingerprint bound.
-priv fn inline_label(page: bsoup.Soup, node: bsoup.Node) -> str {
+priv fn read_inline(page: bsoup.Soup, node: bsoup.Node, form: bool, mut control: Option<bsoup.Node>) -> str {
     let text = ""
     let cursor = node
     for _ in 0..16 {
@@ -28,12 +43,19 @@ priv fn inline_label(page: bsoup.Soup, node: bsoup.Node) -> str {
             text.push(page.data(cursor).to_owned())
         } else if page.kind(cursor) is .Tag {
             let tag = page.name(cursor)
-            if cursor != node && tag != "span" && tag != "b" && tag != "strong" &&
-                tag != "em" && tag != "i" && tag != "small" && tag != "abbr" { return "" }
             if inactive_markup(page, cursor) { return "" }
-            if page.first_child(cursor) is .Some(child) {
-                cursor = child
-                continue
+            if form && cursor != node && form_control(tag) {
+                // Skip the value, button text and option list. None of them
+                // should contribute to the name used to check the next page.
+                if control is .Some(_) || !named_control(page,cursor) { return "" }
+                control = .Some(cursor)
+            } else {
+                if cursor != node && tag != "span" && tag != "b" && tag != "strong" &&
+                    tag != "em" && tag != "i" && tag != "small" && tag != "abbr" { return "" }
+                if page.first_child(cursor) is .Some(child) {
+                    cursor = child
+                    continue
+                }
             }
         }
         while cursor != node {
@@ -109,18 +131,33 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
     let references = Set.new<str>()
     let explicit: Vec<bsoup.Node> = []
     let forms = Map.new<str, str>()
+    let legends = Map.new<bsoup.Node, str>()
     let nodes = page.descendants(page.root())
     for n in nodes {
         if !(page.kind(n) is .Tag) { continue }
         if page.name(n) == "table" { index_table(page, n, mut labels) }
-        if page.name(n) == "label" && page.has_attr(n, "for") {
+        if page.name(n) == "legend" && page.parent(n) is .Some(group) && page.name(group) == "fieldset" {
+            let context = field_context(page,page.root(),n)
+            let title = inline_label(page,n)
+            let name = if legends.contains(group) || title.is_empty() || title.len() > 89 ||
+                context == "inactive" || context == "deep" { "" } else { "group: $title" }
+            legends.insert(group, move name)
+        }
+        if page.name(n) == "label" {
             let key = signal(page, n, "for", "")
-            if !key.is_empty() {
-                let context = field_context(page, page.root(), n)
-                let name = if forms.contains(key) || context == "inactive" || context == "deep" {
-                    ""
-                } else { inline_label(page, n) }
-                forms.insert(move key, move name)
+            let context = field_context(page, page.root(), n)
+            let child: Option<bsoup.Node> = .None
+            let name = read_inline(page,n,true,mut child)
+            if context == "inactive" || context == "deep" { name = "" }
+            if page.has_attr(n,"for") {
+                if !key.is_empty() {
+                    if forms.contains(key) { name = "" }
+                    if child is .Some(field) && signal(page,field,"id","") != key { name = "" }
+                    forms.insert(move key, move name)
+                }
+            } else if child is .Some(field) {
+                if labels.controls.contains(field) { name = "" }
+                labels.controls.insert(field,move name)
             }
         }
         if page.name(n) == "tr" { explicit.push(n) }
@@ -132,6 +169,22 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         }
     }
     if !forms.is_empty() { index_form_labels(page, nodes.view_of(), forms, mut labels) }
+    // A legend names a group, not its individual fields. Only use it as
+    // a fallback for an otherwise unnamed control. Keep the nearest group.
+    if !legends.is_empty() {
+        for node in nodes {
+            if !(page.kind(node) is .Tag) || !named_control(page,node) || labels.controls.contains(node) { continue }
+            let cursor = node
+            for _ in 0..8 {
+                let .Some(parent) = page.parent(cursor) else { break }
+                if page.name(parent) == "fieldset" {
+                    if legends.get_cloned(parent) is .Some(title) { labels.controls.insert(node,move title) }
+                    break
+                }
+                cursor = parent
+            }
+        }
+    }
     if references.is_empty() { return move labels }
     let headers = Map.new<str, ColumnSource>()
     for n in nodes {
@@ -165,17 +218,13 @@ priv fn index_form_labels(page: bsoup.Soup, nodes: [bsoup.Node], forms: Map<str,
         if !(page.kind(n) is .Tag) || !page.has_attr(n, "id") { continue }
         let id = signal(page, n, "id", "")
         let name = forms.get_cloned(id) ?? continue
-        if name.is_empty() { continue }
+        if labels.controls.contains(n) { labels.controls.insert(n, "") }
         if targets.get_cloned(id) is .Some(previous) {
             labels.controls.insert(previous, "")
             continue
         }
         targets.insert(move id, n)
-        let tag = page.name(n)
-        if tag != "input" && tag != "select" && tag != "textarea" && tag != "output" &&
-            tag != "button" && tag != "progress" && tag != "meter" { continue }
-        if tag == "input" && std.text.ascii_lower_str(signal(page,n,"type","")) == "hidden" { continue }
-        if page.has_attr(n,"aria-label") || page.has_attr(n,"aria-labelledby") { continue }
+        if !named_control(page,n) || labels.controls.contains(n) { continue }
         labels.controls.insert(n, move name)
     }
 }

@@ -10,6 +10,9 @@ priv struct MdSpan {
     prose: u64 = 0
     heads: u64 = 0
     inside: bool = false
+    article: bool = false
+    bibliography: bool = false
+    product_detail: bool = false
     rank: u64 = 0
 }
 
@@ -48,10 +51,59 @@ priv fn md_omit(tag: str, role: str) -> bool {
         role == "search" || role == "dialog" || role == "menu" || role == "toolbar"
 }
 
+// Some journals keep acknowledgments and the bibliography in the
+// article footer. Do not treat an ordinary site footer as a reference list.
+priv fn md_bibliography(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    for part in page.children(node) {
+        if !(page.kind(part) is .Tag) || md_skip(page,part) { continue }
+        if signal(page,part,"role","") == "doc-bibliography" { return true }
+        for word in article_marker(page,part).split_whitespace() {
+            if word == "references" || word == "bibliography" || word == "ref-list" ||
+                word == "ref-list-container" { return true }
+        }
+    }
+    false
+}
+
+// Only prune a product grid inside a product description. A category
+// page can use the same grid for its primary content.
+priv fn md_product_detail(mark: str) -> bool {
+    for word in mark.split_whitespace() {
+        if word == "product-description" || word == "product-details" ||
+            word == "woocommerce-tabs-panel--description" { return true }
+    }
+    false
+}
+
+priv fn md_product_grid(page: bsoup.Soup, node: bsoup.Node, mark: str) -> bool {
+    if !mark.split_whitespace().any({ part => part == "products" || part == "product-grid" }) { return false }
+    let items = 0u64
+    for child in page.children(node) {
+        if page.kind(child) is .Tag && page.name(child) == "li" {
+            items += 1
+            if items >= 4 { return true }
+        }
+    }
+    false
+}
+
+// A redundant layout wrapper can contain blocks and indentation, but
+// flattening a div around inline text would join separate paragraphs.
+priv fn md_layout(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    for child in page.children(node) {
+        if page.kind(child) is .Text | .CData {
+            if !page.data(child).trim().is_empty() { return false }
+        } else if page.kind(child) is .Tag && !md_block(page.name(child)) { return false }
+    }
+    true
+}
+
 // Defer pruning until each subtree is measured. A form can wrap the whole
 // document and a layout class can enclose a complete article.
 priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
     let candidates: Vec<MdSpan> = []
+    let wrappers: Vec<bsoup.Node> = []
+    let deep = false
     let stack: Vec<MdSpan> = []
     let current = MdSpan { node: page.root() }
     let cursor = page.first_child(current.node)
@@ -65,14 +117,22 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             if !(page.kind(n) is .Tag) { continue }
             let tag = tag_name(page, n)
             let role = std.text.ascii_lower_str(signal(page,n,"role",""))
-            if md_skip(page,n) || md_omit(tag, role) || page.has_attr(n, "inert") ||
+            let reference = tag == "footer" && current.article && md_bibliography(page,n)
+            if md_skip(page,n) || (!reference && md_omit(tag, role)) || page.has_attr(n, "inert") ||
                 (tag != "s" && tag != "del" && tag != "strike" && inactive_markup(page,n)) {
                 page.decompose(n)
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
-            let rank = md_landmark(tag,role,article_marker(page,n))
-            let child = MdSpan { node: n, rank, inside: current.inside || rank > 0 }
+            if stack.len() >= 96 { deep = true }
+            if stack.len() >= 24 && (tag == "font" || tag == "span" || tag == "div") {
+                wrappers.push(n)
+            }
+            let mark = article_marker(page,n)
+            let rank = md_landmark(tag,role,mark)
+            let child = MdSpan { node: n, rank, inside: current.inside || rank > 0,
+                article: current.article || rank == 2, bibliography: reference,
+                product_detail: current.product_detail || md_product_detail(mark) }
             stack.push(std.mem.replace(mut current, child))
             cursor = page.first_child(n)
             continue
@@ -93,13 +153,16 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
                 (tag == "form" && current.prose == 0 && current.bytes < 300) ||
                 ((tag == "ul" || tag == "ol") && current.links > 0 && !parent.inside &&
                     current.links * 10 > current.bytes * 9 && current.bytes > 200))
-        if controls {
+        if controls || (parent.product_detail && tag == "ul" && current.links > 0 &&
+            md_product_grid(page,node,article_marker(page,node))) {
             page.decompose(node)
         } else {
             parent.bytes += current.bytes
             parent.links += current.links
             parent.prose += current.prose
             parent.heads += current.heads
+            parent.bibliography = parent.bibliography || current.bibliography
+            if current.rank == 2 && current.bibliography { current.rank = 4 }
             if current.rank > 0 && current.bytes > 0 { candidates.push(current) }
         }
         current = parent
@@ -107,13 +170,27 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
     let scope = page.root()
     let priority = 0u64
     let weight = current.bytes * 5 - current.links * 4
+    let articles = 0u64
+    for part in candidates {
+        if (part.rank == 2 || part.rank == 4) && !page.is_decomposed(part.node) { articles += 1 }
+    }
     for part in candidates {
         if page.is_decomposed(part.node) { continue }
         let mass = part.bytes * 5 - part.links * 4
-        if mass * 2 <= weight || (current.prose >= 4 && part.prose * 2 < current.prose) { continue }
+        let story = part.rank == 2 && articles == 1 && part.prose >= 3 && mass * 4 > weight
+        if (!story && mass * 2 <= weight) || (current.prose >= 4 && part.prose * 2 < current.prose) { continue }
         if part.rank > priority {
             scope = part.node
             priority = part.rank
+        }
+    }
+    // Only compact unusually deep documents. Process parents before
+    // children so no promoted descendant needs to be moved twice.
+    if deep {
+        for node in wrappers {
+            if node == scope || page.is_decomposed(node) { continue }
+            if page.name(node) == "div" && !md_layout(page,node) { continue }
+            try { page.unwrap(node)? } catch { _ => fail ExtractError.Html }
         }
     }
     scope

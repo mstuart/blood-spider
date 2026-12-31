@@ -217,9 +217,8 @@ priv fn frontier_command(args: [str]) -> u8
         let next = take_work(path,width,cfg.lease_ms,cfg.adaptive,mut refresh) ?? fail problem("cannot lease queue")
         let .Some(lease) = next else {
             if cfg.action == "claim" { break }
-            let wait = frontier_wait(path) ?? fail problem("cannot read queue schedule")
-            let .Some(delay) = wait else { break }
-            sleep_ms(delay)
+            let ready = wait_for_work(path) ?? fail problem("cannot read queue schedule")
+            if !ready { break }
             continue
         }
         if cfg.action == "claim" {

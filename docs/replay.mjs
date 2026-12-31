@@ -59,6 +59,40 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
+async function refinements(repo) {
+  const [reader, times] = await Promise.all([
+    load("webmain/refinement"),
+    load("window_tail/results"),
+  ]);
+  const { main, main_large: large } = reader.scores;
+  const { window: spider, peer } = times.runs["https/sparse"].summary;
+  if (
+    reader.version !== "spider 0.26.0" ||
+    main.changed !== 5 ||
+    main.worse ||
+    large.errors ||
+    times.runs["https/sparse"].samples.length !== 18
+  ) {
+    throw new Error("Check the revised filter and uneven response times");
+  }
+  const row = (name, value) =>
+    `<tr><th scope="row">${name}</th><td>${value.elapsed_ms.toFixed(2)}</td><td>${value.service_span_ms.toFixed(2)}</td></tr>`;
+  return `<section id="deep-pages" aria-label="Spider 0.26 development results">
+<h2>What happened to deeply nested pages?</h2>
+<p>On the same 176 development pages, Spider 0.26 recovered two documents with deeply nested formatting. Three other changes kept a bibliography, isolated a story and removed a product grid from a description. The other 171 filtered results stayed the same.</p>
+<p>Word F1 reached ${main.f1.toFixed(4)} with <code>--main</code>. One file exceeded 2 MiB. With <code>--large-file</code> too, Spider returned Markdown for every page and scored ${large.f1.toFixed(4)}. Trafilatura scored 0.8532 on these pages.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/REFINEMENT.md">Check the five changed outputs</a></p></section>
+<section id="slow-pages" aria-label="Six rounds with uneven delays">
+<h2>What does one slow response cost?</h2>
+<p>On a local HTTPS server, 4 of 64 pages took 99 ms each. The rest took 3 ms. Both clients used four connections. Median times below are in milliseconds.</p>
+<table class="spider-runs" aria-label="Elapsed and service times in milliseconds"><thead><tr><th scope="col">Client</th><th scope="col">Command</th><th scope="col">Service</th></tr></thead><tbody>
+${row("Spider 0.25 prototype", spider)}
+${row("aiohttp and lxml", peer)}
+</tbody></table>
+<p>The command time includes starting the process. The service time starts when the server receives the first child request and ends when the last response is ready. Spider finished the command sooner. The Python client kept connections working across the 16-page boundary and finished the service phase sooner.</p>
+<p><a href="${repo}/tree/main/benchmarks/window_tail">Review the 72 HTTP and HTTPS trials</a></p></section>`;
+}
+
 async function mixedPages(repo) {
   const [baseline, followup] = await Promise.all([
     load("webmain/results"),
@@ -151,7 +185,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

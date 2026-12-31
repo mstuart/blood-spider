@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.26
+
+- Check for a [change of fare or billing group](docs/adaptive.md#check-a-form-field-against-its-label) when an input sits inside its label or a fieldset. Existing snapshots work.
+- Use [`shadow: true`](docs/browser.md#collect-rows-by-key) on a collection field to read a price or identifier inside an open web component.
+- Check [CSS `:empty`](docs/query.md#match-empty-elements) selectors that used to match elements containing spaces. For exact class separators in a saved page, use [`--repair-html`](docs/query.md#preserve-class-separators-in-saved-html).
+- Read [deeply nested documents and article bibliographies](benchmarks/webmain/REFINEMENT.md) with `markdown --main`. One input over 2 MiB needs `--large-file` too.
+- Recover [expired work](docs/frontier.md) while another site is waiting for its crawl delay. Compare the [effects of uneven response times](benchmarks/window_tail/) on HTTP and HTTPS requests.
+
 ## What changed in 0.25
 
 - Run [`markdown --main`](docs/query.md#keep-the-main-content) to keep headings, links, tables and code while removing common navigation. Use `--large-file` for one saved file up to 4 MiB.

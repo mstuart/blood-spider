@@ -143,6 +143,8 @@ Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for
 
 The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
+With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
+
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
 
 Inline code preserves spaces at both ends and converts each line break to a space. Use `<pre>` for code blocks that need to keep their line breaks.
@@ -189,3 +191,23 @@ This mode keeps the first occurrence of a repeated attribute. It separates direc
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
 
 In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.
+
+## Match empty elements
+
+Native CSS `:empty` follows Chromium's treatment of whitespace. An element with only comments matches. Any text, including a space, tab or line break, prevents a match. A child element also prevents a match.
+
+```sh
+printf '%s\n' '"<i id=blank></i><i id=gap> </i><i id=note><!--ok--></i>"' | ./spider batch css 'i:empty::attr(id)'
+```
+
+The values are `["blank","note"]`. The same rule applies inside `:not()`, `:has()` and sibling selectors, including crawl link selection. This can change previous query results on whitespace-only elements. Attribute strings and escaped class names such as `.state\:empty` remain literal. The 512-byte limit applies to the selector you supply, including any projection.
+
+## Preserve class separators in saved HTML
+
+With `--repair-html`, native CSS treats only spaces, tabs, line breaks, carriage returns and form feeds as class separators. A nonbreaking space belongs to the class name. Exact class comparisons in CSS and XPath also preserve repeated spaces.
+
+```sh
+printf '%s\n' '"<a id=two class=\"nav  item\"></a><a id=one class=\"nav&nbsp;item\"></a>"' | ./spider batch css '.nav::attr(id)' --repair-html
+```
+
+The result contains only `two`. The selector `[class="nav  item"]` matches the same element. Without the flag, Spider normalizes both values to `nav item`. In Blood, preserving class separators is part of the first-attribute option in `Document.parse_compatible`. Attribute projections continue to trim outer whitespace.

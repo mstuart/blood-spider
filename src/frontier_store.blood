@@ -52,22 +52,37 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool, mut refr
     }
 }
 
-// A local worker that found nothing due may still have delayed work to do.
-// Never wait for another worker's lease. A fresh claim rechecks availability
-// after this reader closes, including any work that arrived in the meantime.
+// A lease that expires before the next cooldown is also a scheduling deadline.
+// Only wait if there is unleased work. A queue of exclusively live leases is idle.
 priv fn frontier_wait(path: str) -> Option<u64> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
     let db = bsqlite.Database.open(path)?
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
-    let next = db.query("SELECT due FROM origins WHERE ready=1 AND active=0 ORDER BY due,origin LIMIT 1")?
+    let next = db.query("SELECT due,active FROM origins WHERE ready=1 ORDER BY due,origin LIMIT 1")?
     if next.rows.is_empty() { return .None }
     let due = next.rows[0].vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+    let active = next.rows[0].vals[1].as_i64() ?? fail bsqlite.Error.Corrupt
+    if active > 0 {
+        let waiting = db.query("SELECT 1 FROM origins WHERE ready=1 AND active=0 LIMIT 1")?
+        if waiting.rows.is_empty() && due > frontier_now().to_i64() { return .None }
+    }
     let now = frontier_now()
     if due <= now.to_i64() { return .Some(0) }
     if due.to_u64()-now > 60000 { fail .Corrupt }
     .Some(due.to_u64()-now)
+}
+
+// Enqueues and early releases can move the deadline up while we sleep.
+// Recheck without opening a write transaction or holding a lock across sleep.
+priv fn wait_for_work(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    loop {
+        let next = frontier_wait(path)?
+        let .Some(delay) = next else { return false }
+        sleep_ms(std.num.min<u64>(delay,1000))
+        if delay <= 1000 { return true }
+    }
 }
 
 priv fn valid_lease(lease: WorkLease, now: u64) -> bool {

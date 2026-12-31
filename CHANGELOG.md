@@ -1,19 +1,23 @@
-# Blood Spider 0.25.0
+# Blood Spider 0.26.0
 
-## Convert the main content to Markdown
+## Catch a change of label even when the input stays put
 
-Use `spider markdown page.html --main` to skip navigation and sidebars while keeping headings, links, tables and code. The same filter works with `batch markdown --main`. Omit `--main` to keep the rest of the page. For one saved file up to 4 MiB, add `--large-file`.
+[Saved layouts](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/adaptive.md#check-a-form-field-against-its-label) can now detect a switch from an adult fare to a child fare when the label wraps the input. For a control without an individual label, Spider can also check the nearest fieldset legend. The CLI reuses the original HTML in existing snapshots.
 
-The article reader now recognizes paragraphs grouped under a subheading. It also gives more weight to a run of paragraphs directly under the page body when a smaller container competes with them.
+## Read prices from web components
 
-[Compare both readers with Trafilatura](https://github.com/mstuart/blood-spider/blob/v0.25.0/benchmarks/webmain/DEVELOPMENT.md) on the same 176 pages. The comparison separates the first measurements from the results after development.
+Set `"shadow": true` on a [collection field](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/browser.md#collect-rows-by-key) to look inside open shadow roots when the usual lookup finds nothing. Spider searches within the current row. Closed roots stay inaccessible.
 
-## Separate entries with missing end tags
+## Check selectors that depend on whitespace
 
-Try [`--repair-html`](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when adjacent list items merge or a repeated attribute gives you the wrong value. In [64 cases](https://github.com/mstuart/blood-spider/tree/v0.25.0/benchmarks/optional_markup), both CSS and XPath matched Cheerio on every repaired page. Existing commands keep their original behavior unless you add the flag.
+Native CSS `:empty` now excludes elements containing whitespace. This can change results when a page includes indented elements. Use `--repair-html` on saved documents to distinguish repeated spaces from nonbreaking spaces in class names. [Compare the 111 targeted checks with Chromium](https://github.com/mstuart/blood-spider/tree/v0.26.0/benchmarks/css_selectors).
 
-## Recover unstarted work and detect worker failures
+## Keep article references and read deeper pages
 
-If the local HTTPS helper fails to start, another [frontier worker](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/frontier.md) can claim the batch immediately. A worker that already dispatched a request keeps its lease.
+The [main content filter](https://github.com/mstuart/blood-spider/blob/v0.26.0/benchmarks/webmain/REFINEMENT.md) can retain a bibliography in an article footer and remove redundant formatting from deeply nested pages. It improved five results on 176 development pages. The other 171 stayed the same.
 
-[Client sessions](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/integrations.md#reuse-a-worker-across-batches) now reject unexpected recovery in strict mode. Python closes inherited pipes after a fork. Rust reports an early worker exit even if the process returned success.
+## Recover expired work sooner
+
+A [local frontier worker](https://github.com/mstuart/blood-spider/blob/v0.26.0/docs/frontier.md) waiting for a crawl delay now checks for earlier lease expirations and newly available work. The queue format stays the same.
+
+A [separate comparison of 72 crawls](https://github.com/mstuart/blood-spider/tree/v0.26.0/benchmarks/window_tail) shows how a few slow requests affect a four-connection client. It reports the full command time and the time the server spent handling the child requests.

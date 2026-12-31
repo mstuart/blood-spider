@@ -44,6 +44,100 @@ const action = {
   stableMs: 80, timeoutMs: 600, maxRounds: 8,
 };
 
+test("shadow lookup only applies to a named field with a CSS selector", () => {
+  const origin = "http://127.0.0.1";
+  const field = { selector: ".price", shadow: true };
+  validate({ ...action, fields: { price: field } }, origin);
+  assert.throws(() => validate({ ...action, shadow: true }, origin));
+  for (const price of [{ shadow: true }, { ...field, shadow: "open" },
+    { ...field, selector: "" }, { ...field, selector: "a >> button" }]) {
+    assert.throws(() => validate({ ...action, fields: { price } }, origin));
+  }
+  const schema = sessionTool.inputSchema.properties.fields.additionalProperties;
+  assert.equal(schema.properties.shadow.type, "boolean");
+});
+
+const cards = `<!doctype html><x-card data-id="A"><i>Local</i></x-card>
+  <x-card data-id="B"></x-card><button>More</button>
+  <script>
+    const [a, b] = document.querySelectorAll("x-card");
+    function paint(card, price) {
+      const root = card.shadowRoot ?? card.attachShadow({mode: "open"});
+      root.innerHTML = '<i>Remote</i><x-price></x-price><x-extra></x-extra>';
+      root.querySelector("x-price").attachShadow({mode: "open"}).innerHTML =
+        '<a href="/item/' + card.dataset.id + '">' + price + '</a>';
+      root.querySelector("x-extra").attachShadow({mode: "closed"}).innerHTML = "<b>Private</b>";
+    }
+    paint(a, "$42");
+    paint(b, "$75");
+    document.querySelector("button").onclick = () => {
+      a.dataset.id = "C";
+      setTimeout(() => { paint(a, "$95"); paint(b, "$80"); document.body.id = "ready" }, 40);
+    };
+  </script>`;
+
+test("keyed rows read nested open components together as hosts are reused", async () => {
+  const server = createServer((req, res) => {
+    if (req.url === "/robots.txt") return res.writeHead(404).end();
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end(req.url === "/frame" ? '<iframe src="/cards"></iframe>' : cards);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const slot = new BrowserSlot();
+  try {
+    const context = await newContext(await slot.acquire(15000));
+    const page = await context.newPage();
+    await page.route(origin + "/cards", route => route.fulfill({ contentType: "text/html", body: cards }));
+    await page.goto(origin + "/cards");
+    const rows = page.locator("x-card");
+    async function read(i) {
+      const row = rows.nth(i);
+      const link = row.locator("a");
+      return { key: await row.getAttribute("data-id"), fields: {
+        price: await link.textContent(), url: await link.getAttribute("href"),
+        source: await row.locator("i").first().textContent(), legacy: null, private: null,
+      } };
+    }
+    const first = await read(0), second = await read(1);
+    assert.equal(first.fields.price, "$42");
+    await page.locator("button").click();
+    await page.locator("#ready").waitFor();
+    const third = await read(0), conflict = await read(1);
+    // Unsupported depth must fail instead of silently truncating a field.
+    const collect = {
+      collect: "x-card", keyAttr: "data-id", loadMore: "button", maxRounds: 1,
+      stableMs: 150, timeoutMs: 2000,
+      fields: {
+        price: { selector: "a", shadow: true }, url: { selector: "a", shadow: true, attr: "href" },
+        source: { selector: "i", shadow: true }, legacy: { selector: "a" },
+        private: { selector: "b", shadow: true },
+      },
+    };
+    await rows.first().evaluate(row => {
+      let root = row.shadowRoot;
+      for (let i = 0; i < 128; i++) root = root.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+    });
+    await assert.rejects(perform(page, collect, origin, 3000));
+    await context.close();
+    const plan = parsePlan(Buffer.from(JSON.stringify({
+      frames: true, pages: [
+        { url: origin + "/cards", includeHtml: false, actions: [collect] },
+        { url: origin + "/frame", includeHtml: false, actions: [{ ...collect, frame: "iframe" }] },
+      ],
+    })));
+    const { pages } = JSON.parse(await runPlan(plan, slot));
+    for (const { collections: [result] } of pages) {
+      assert.deepEqual(result.rows, [first, second, third].map((row, i) => ({ ...row, conflicted: i === 1 })));
+      assert.deepEqual(result.conflicts, [conflict]);
+      assert.equal(result.url, origin + "/cards");
+    }
+  } finally {
+    await slot.close();
+    server.close();
+  }
+});
+
 test("step size and scroll container are only accepted for scroll collection", () => {
   const { scroll, ...base } = action;
   const origin = "http://127.0.0.1";

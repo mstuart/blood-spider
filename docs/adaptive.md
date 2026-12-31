@@ -94,7 +94,26 @@ An input ID can stay the same when the price changes from an adult fare to a chi
 
 The snapshot records `adult fare` in `fingerprint.reference`. A later value of `54` still passes. If the label changes to `Child fare`, Spider withholds the value, even with `--recover-at 75`. Inspect `checks` and confirm the new meaning before updating the snapshot.
 
-Spider uses one explicit `label for` and one matching control ID. The label can follow the input or sit outside the row. It must contain short, visible text. Missing or duplicate labels and duplicate IDs cannot confirm the saved association. An existing `aria-labelledby` or `aria-label` takes precedence. Spider skips this evidence for hidden inputs and when the field reads `id` itself.
+For an explicit `label for`, Spider looks for a single matching control ID. The label can follow the input or sit outside the row. It must contain short, visible text. Missing or duplicate labels and duplicate IDs cannot confirm the saved association. An existing `aria-labelledby` or `aria-label` takes precedence. Spider skips this evidence for hidden inputs and when the field reads `id` itself.
+
+The label can also wrap a single control. In this example, the text follows the input. Spider checks the text even when the ID and the selector still match.
+
+```html
+<label><input id="fare" value="42">Adult <em>fare</em></label>
+```
+
+The reader skips the contents of the control. A different selected option or textarea value can still pass. Keep the label short and visible. If you wrap more than one input or give one input two competing labels, Spider cannot confirm the saved name.
+
+When a control has no individual label, Spider looks up to eight ancestors for the nearest `fieldset`. One visible `legend` can supply the group name. For example, changing `Adult fare` to `Child fare` in this markup triggers review.
+
+```html
+<fieldset>
+  <legend>Adult fare</legend>
+  <div><input id="fare" value="42"></div>
+</fieldset>
+```
+
+A group name can identify a change of group. It cannot distinguish two fields within that group. Give each field its own stable selector.
 
 ### Upgrade a saved baseline
 

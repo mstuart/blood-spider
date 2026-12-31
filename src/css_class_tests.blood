@@ -1,0 +1,41 @@
+namespace spider
+
+test "CSS class repair uses ASCII separators and preserves exact matching" {
+    let html = "<a id=pair class='nav  item'></a><a id=hard class='nav&nbsp;item'></a><a id=tab class='nav&#9;item'></a><a id=wide class='nav\u{2003}item'></a>"
+    let doc = Document.parse_compatible(html)?
+    let nav = doc.css("a.nav.item::attr(id)")?
+    assert nav.len() == 2 && nav[0] == "pair" && nav[1] == "tab"
+    let words = doc.css("[class~='nav']::attr(id)")?
+    assert words.len() == 2 && words[0] == "pair" && words[1] == "tab"
+    assert doc.css("[class='nav  item']::attr(id)")?[0] == "pair"
+    assert doc.css("[class='nav item']")?.is_empty()
+    assert doc.css("a.nav\u{a0}item::attr(id)")?[0] == "hard"
+    assert doc.css("a.nav\u{2003}item::attr(id)")?[0] == "wide"
+    assert doc.xpath("//a[@class='nav  item']/@id")?[0] == "pair"
+    assert doc.css("#tab::attr(class)")?[0] == "nav\titem"
+    let old = Document.parse(html)?
+    assert old.css(".nav.item")?.len() == 4
+    assert old.css("[class='nav item']")?.len() == 4
+    assert old.css("#hard::attr(class)")?[0] == "nav item"
+}
+
+test "CSS class repair follows source attributes and character references" {
+    let html = "<script>'<i class=\"item  two\">'</script><i id=a CLASS='nav&nbsp;item  x&region=GB' class='bad'></i><i id=b class='x\r\ny'></i><i id=c class='x&#13;y'></i><i id=d class='  x '></i>"
+    let doc = Document.parse_compatible(html)?
+    assert doc.css("#a::attr(class)")?[0] == "nav\u{a0}item  x&region=GB"
+    assert doc.css(".bad")?.is_empty()
+    assert doc.css("#b::attr(class)")?[0] == "x\ny"
+    assert doc.css("#c::attr(class)")?[0] == "x\ry"
+    assert doc.css("[class='  x ']::attr(id)")?[0] == "d"
+    assert doc.css("script")?.len() == 1
+    assert Document.parse(html)?.css("#a::attr(class)")?[0] == "bad"
+}
+
+test "CSS class repair keeps the attribute work limit" {
+    let attrs = ""
+    for i in 0..128 { attrs.push(" data-field-$i='Q&reg=4'") }
+    let repeated = " class='a   b'".repeat(180)
+    let page = Document.parse_compatible("<a class='first'$attrs$repeated>Link</a>")?
+    assert page.css(".first")?.len() == 1
+    assert (try Document.parse_compatible("<a$attrs title='Q&copy=1'>Link</a>")) is .Err(ExtractError.Limit)
+}

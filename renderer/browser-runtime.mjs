@@ -47,9 +47,10 @@ function checkRow({ attr, keyAttr, fields: columns }) {
   number(Object.keys(columns).length, maxFields);
   for (const [name, column] of Object.entries(columns)) {
     check(new RegExp(fieldNamePattern).test(name));
-    fields(column, ["selector", "attr"]);
+    fields(column, ["selector", "attr", "shadow"]);
     if (column.selector !== undefined) checkSelector(column.selector);
     if (column.attr !== undefined) checkAttribute(column.attr);
+    if (column.shadow !== undefined) check(typeof column.shadow === "boolean" && column.selector !== undefined);
   }
 }
 

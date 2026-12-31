@@ -23,6 +23,14 @@ test "withhold an obsolete price" {
     assert report.contains("\"price\":null")
 }
 
+test "filter a positional XPath match on a parsed page" {
+    let doc = spider.Document.parse("<ul><li hidden>A</li><li>B</li></ul>")?
+    let visible_first = doc.xpath("//li[1][not(@hidden)]")?
+    let first_visible = doc.xpath("//li[not(@hidden)][1]")?
+    assert visible_first.is_empty()
+    assert first_visible.len() == 1 && first_visible[0] == "B"
+}
+
 test "reuse a document and select a link twice" {
     let doc = spider.Document.parse("<article><a href='/p'>Pen</a></article>")?
     let labels = doc.css("article a::text")?

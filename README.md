@@ -262,6 +262,13 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.20
+
+- [Check text for drift](docs/memory.md#check-the-text-inside-a-matched-element) when an unchanged wrapper contains deleted or hidden values.
+- [Use a predicate after a position](docs/query.md) to test the first or last sibling. Predicate order matters.
+- [Check API identifiers](docs/browser.md#wait-for-an-api-response) before relying on numeric browser waits. Spider rejects integers that JavaScript cannot represent safely.
+- [Release an abandoned claim](docs/frontier.md#release-an-abandoned-claim) once you know the worker stopped. A late reply cannot overwrite the replacement worker's result.
+
 ## What changed in 0.19
 
 **Reduce noise on directories.** Compare `spider collection examples/catalog-controls.html --text` with the same command plus `--filter-controls`. On [90 previously measured pages](benchmarks/controls/), filtering improved word F1 on 55 pages and reduced it on seven. Compare your results before turning it on for a full crawl.

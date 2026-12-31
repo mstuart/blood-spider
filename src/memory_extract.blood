@@ -25,7 +25,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     let col = latest.plan.compiled.columns[index]
     let at = latest.positions.get_cloned(key) ?? fail ExtractError.Key
     let prior = previous_signal(latest.rows.view_of(), .Some(at), field.name)
-    let direct = inspect_direct(page, labels, scope, field, col, prior, 0)?
+    let direct = inspect_direct(page, labels, scope, field, col, prior, 0, true)?
     let evidence = Evidence {}
     for i in 0..n {
         let rev = memory.revisions[i]

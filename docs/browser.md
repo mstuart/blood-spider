@@ -304,6 +304,8 @@ Use a [response wait](#wait-for-an-api-response) or the application's completion
 
 Use 1–16 distinct paths and 1–16 distinct field names per path, following the [row field naming rules](#collect-rows-by-key). The adapter records `omitted` for an unsuccessful or partial response (`status`), a non-JSON MIME type (`type`), invalid UTF-8, malformed JSON or non-scalar selected values (`invalid`), or size and count limits (`limit`). Allow 512 KiB per response and per projection, and 2 MiB of projected JSON per plan.
 
+Integer fields and numeric `waitApi.equals` conditions must stay between −9,007,199,254,740,991 and 9,007,199,254,740,991 inclusive. JavaScript can round two larger IDs to the same number. Spider rejects an out-of-range integer condition before navigation and marks the whole response `"omitted":"invalid"` if any selected integer falls outside that range. Unselected fields do not affect this check. If the API supplies large IDs as strings, match them as strings. Decimal prices still use JavaScript number precision.
+
 ### Wait for an API response
 
 Use `waitApi` when a page fetches data without updating a visible element. Start the [local example server](#try-it-locally) and run the [stock plan](../examples/browser-api.json).

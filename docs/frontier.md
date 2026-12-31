@@ -112,6 +112,19 @@ with sqlite3.connect("results.db") as db:
     db.execute("INSERT INTO checkpoint VALUES(?)", (after,))
 ```
 
+## Release an abandoned claim
+
+If a remote worker stops before it sends a reply, the origin normally stays leased until the deadline. If you know the worker has stopped, return the **original claim** to the coordinator. You can do this even after restarting the coordinator. A release cannot stop a worker that is still making requests.
+
+```sh
+./spider frontier release sample-queue --delay-ms 5000 < claim.json
+./spider frontier status sample-queue
+```
+
+Save the output of `frontier claim` as `claim.json` before sending work. Keep it private. A successful release prints the number of visits returned, for example `{"released":2}`. It clears the active lease in one transaction, keeps the same pending tasks and writes no results. The next claim has a higher ticket. The coordinator rejects late results, incomplete task lists, repeated releases and expired tickets. If completion races release, only one can commit.
+
+The delay applies to this origin only. It defaults to 1,000 ms and accepts 0 through 60,000. Use a delay that respects the site's crawl policy. If you cannot confirm that the worker stopped or you lost the claim, let it expire.
+
 ## Distribute work
 
 Keep the database on the coordinator. Use trusted workers, synchronized clocks and an authenticated channel such as SSH. The worker fetches the URLs specified by its input. Use network isolation appropriate to the sites you allow. Do not accept claims or replies from untrusted sources.

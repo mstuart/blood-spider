@@ -190,6 +190,12 @@ priv fn frontier_command(args: [str]) -> u8
         frontier_export(path,cfg) ?? fail problem("cannot export queue")
         return 0
     }
+    if cfg.action == "release" {
+        let raw = frontier_input()?
+        let claim = std.json.decode_bytes<WorkLease>(raw) ?? fail problem("expected the original claim")
+        release_work(path,claim,cfg.retry_delay_ms) ?? fail problem("stale or invalid claim, or queue unavailable")
+        return write_result("", "{\"released\":${claim.items.len()}}\n",0)?
+    }
     if cfg.action == "complete" {
         let raw = frontier_input()?
         let result = std.json.decode_bytes<WorkResult>(raw) ?? fail problem("invalid worker reply")

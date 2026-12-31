@@ -4,6 +4,16 @@ test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 790 } });
 for (const route of ["benchmarks", "report"]) {
   test(`compare directory readers in ${route}`, async ({ page }) => {
     await page.goto(`/${route}.html#directories`);
+    const comparison = page.locator("#predicate-order");
+    await expect(comparison).toContainText("47 expressions");
+    const versions = comparison.getByRole("table").locator("tbody tr");
+    await expect(versions.nth(0).locator("td")).toHaveText(["18", "0", "76"]);
+    await expect(versions.nth(1).locator("td")).toHaveText(["94", "0", "0"]);
+    expect(
+      await comparison.evaluate(
+        (node) => node.scrollWidth <= node.clientWidth + 1
+      )
+    ).toBe(true);
     const section = page.locator("#directories");
     const rows = section.getByRole("table").locator("tbody tr");
     await expect(rows).toHaveCount(3);

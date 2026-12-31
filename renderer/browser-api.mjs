@@ -1,3 +1,9 @@
+// JSON.parse can round neighboring 64-bit identifiers to the same Number.
+// Never publish or compare those rounded integers as if they were exact.
+export function apiNumber(value) {
+  return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
+}
+
 // Capture selected fields from completed, same-origin API calls. Keep the
 // response's shape (one object, or a list of objects) without its other keys.
 const limit = 512 * 1024;
@@ -18,7 +24,7 @@ export function apiRecord(url, type, response, mime, body, plans, remaining) {
       return Object.fromEntries(match.fields.map((key) => {
         const value = Object.hasOwn(row, key) ? row[key] : null;
         if (value !== null && (typeof value === "object" ||
-            (typeof value === "number" && !Number.isFinite(value)))) throw new Error();
+            (typeof value === "number" && !apiNumber(value)))) throw new Error();
         return [key, value];
       }));
     });

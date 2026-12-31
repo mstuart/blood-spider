@@ -43,6 +43,35 @@ priv fn field_context(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node) -> 
     "deep"
 }
 
+// A visible wrapper can still project a deleted price or a hidden copy.
+// Walk its text once, only when checking a selected text value. Scanning
+// descendants inside identify() would rescan nested candidates during ranking.
+priv fn inactive_text(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let cursor = page.first_child(node) ?? return false
+    let blocked: Option<bsoup.Node> = .None
+    loop {
+        if page.kind(cursor) is .Text | .CData {
+            // Match the projection's Unicode whitespace rules, including &nbsp;.
+            if blocked is .Some(_) && !page.clean_text(cursor).is_empty() { return true }
+        } else if page.kind(cursor) is .Tag {
+            if blocked is .None && inactive_markup(page, cursor) { blocked = .Some(cursor) }
+            if page.first_child(cursor) is .Some(child) {
+                cursor = child
+                continue
+            }
+        }
+        while cursor != node {
+            if blocked == .Some(cursor) { blocked = .None }
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            cursor = page.parent(cursor) ?? return true
+        }
+        if cursor == node { return false }
+    }
+}
+
 priv fn label_text(text: str) -> str {
     if text.len() > 96 { return "" }
     let words = text.split_whitespace()

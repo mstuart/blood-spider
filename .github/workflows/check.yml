@@ -65,6 +65,8 @@ jobs:
       - name: Verify concurrent claims, lease recovery and the disk queue
         run: |
           python3 scripts/frontier.py ./spider
+          python3 -I -B scripts/frontier_release.py ./spider
+          python3 -I -B scripts/projected_text.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -131,6 +133,8 @@ jobs:
         run: |
           py="$RUNNER_TEMP/xpath/bin/python"
           "$py" -I -B scripts/union_xpath.py ./spider
+          "$py" -I -B scripts/xpath_positions.py ./spider
+          "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
           "$py" scripts/documents.py ./spider
           "$py" scripts/ops.py ./spider

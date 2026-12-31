@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "benchmarks/positions/**", "scripts/projected_text.py", "scripts/frontier_release.py", "scripts/filter_controls.py", "scripts/reader_file.py", "scripts/xpath_positions.py", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read
@@ -52,7 +52,7 @@ jobs:
           pattern: binary-*
           merge-multiple: true
           path: dist
-      - name: Replay 2,305 article inputs and 162 directory inputs on Linux
+      - name: Check extraction, XPath and queue recovery in the Linux archive
         run: bash scripts/check_release.sh dist/blood-spider-*-linux-x86_64.tar.gz dist/reader.json
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:

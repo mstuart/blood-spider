@@ -70,7 +70,9 @@ The optional `base` on `links` or `attr` resolves references into HTTP(S) URLs a
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
 
-XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes or `text()`, and a final positive sibling position or `last()` per step. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
+XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes or `text()`, and one positive sibling position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
+
+For example, `//li[1][not(@hidden)]` first finds the first item under each parent and then drops it if it has `hidden`. To find the first item without that attribute, use `//li[not(@hidden)][1]`. If the first item is hidden and the second is visible, only the second expression returns a value. [Compare both forms with lxml](../benchmarks/positions/README.md).
 
 Use `|` to combine selectors that end in the same projection. The native engine returns each matched element once in document order. Different elements with the same text still produce separate values. The 32-step limit applies to the entire union.
 

@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.19.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.20.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -11,6 +11,7 @@ Blood Spider 0.19.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `frontier enqueue DIR [--depth N]`                                   | Add one URL per line from stdin to a [persistent queue](../frontier.md).                                                                                           |
 | `frontier work DIR [--limit N] [--css SELECTOR] [--robots-ttl-ms N]` | Fetch and store values. Use `--adaptive` and `--pressure FILE` to [bound concurrency](../operations.md).                                                           |
 | `frontier claim DIR`, `frontier execute -`, `frontier complete DIR`  | [Distribute a batch](../frontier.md#distribute-work) to a trusted worker.                                                                                          |
+| `frontier release DIR [--delay-ms N]`                                | [Return an abandoned claim](../frontier.md#release-an-abandoned-claim) from stdin to the queue.                                                                    |
 | `frontier requeue DIR [--limit N]`                                   | [Retry transient failures](../frontier.md#retry-failed-visits) without losing earlier work                                                                         |
 | `frontier changes DIR [--after SEQ]`                                 | [Sync updated results](../frontier.md#sync-results-while-workers-continue) in commit order                                                                         |
 | `batch extract --schema FILE`, `--baseline FILE` or `--memory FILE`  | [Check typed rows](#check-multiple-fields-on-each-page) across HTML strings on standard input                                                                      |
@@ -173,7 +174,7 @@ Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither perm
 
 Use `|` in native [queries](../query.md) to combine element selectors or selectors ending in the same attribute. For unions with different projections, arbitrary axes, scalar functions and XML, use the separate [XPath 1.0 command](../xpath.md).
 
-XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, a final sibling position or `last()` per step, and terminal attributes. Paths run within the current row. Terminal `/text()` and `//text()` projections work in query plans and the shell. Unions, parent steps and arbitrary functions are unsupported. See the [selector guide](../query.md) for exact semantics and CSS projections.
+XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, one sibling position or `last()` per step in predicate order, and terminal attributes. Paths run within the current row. Terminal `/text()` and `//text()` projections work in query plans and the shell. Unions, parent steps and arbitrary functions are unsupported. See the [selector guide](../query.md) for exact semantics and CSS projections.
 
 ```sh
 ./spider extract examples/original.html --xpath '//article[@data-sku]/h1'
@@ -196,7 +197,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.19.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.20.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

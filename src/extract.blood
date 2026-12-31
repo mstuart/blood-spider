@@ -222,11 +222,15 @@ priv fn selected_values(page: bsoup.Soup, col: CompiledField, kind: str) -> Vec<
 }
 
 priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
-    prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
+    prior: Option<Fingerprint>, minimum: u64, baseline_row: bool = false) -> Finding fails { ExtractError } {
     let matches = targets(page, scope, col)
     if matches.len() > 1 { return problem_field(field, "ambiguous", "selector matched multiple elements") }
     let found = !matches.is_empty() && (col.attr.is_empty() || page.has_attr(matches[0], col.attr))
     let value = if found { read_data(page, matches[0], col.attr)? } else { "" }
+    // A previously absent optional field has a baseline row but no fingerprint.
+    // Protect newly populated text too. Keep explicitly selected inactive values.
+    let check_text = baseline_row && col.attr.is_empty()
+    if prior is .Some(old) && old.context == "inactive" { check_text = false }
 
     // Always evaluate an independent witness, including when the original
     // selector still resolves to a single, correctly typed value.
@@ -242,6 +246,10 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
                     value: move value, witness_value: move check, detail: "selector and witness disagree",
                     fingerprint: identify(page, labels, scope, matches[0], col.attr) }
+            }
+            if check_text && proof[0] != matches[0] &&
+                (field_context(page, scope, proof[0]) == "inactive" || inactive_text(page, proof[0])) {
+                return problem_field(field, "drift", "witness text is inactive")
             }
         }
     }
@@ -259,6 +267,9 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
     let node = matches[0]
     let fp = identify(page, labels, scope, node, col.attr)
     let confidence = 100u64
+    if check_text && (inactive_text(page, node) || (prior is .None && fp.context == "inactive")) {
+        return problem_field(field, "drift", "selected text includes inactive content")
+    }
     if prior is .Some(old) {
         if changed_relationship(old, fp) { return problem_field(field, "drift", "column header or accessible name changed") }
         if changed_label(old, fp) { return problem_field(field, "drift", "preceding label changed") }
@@ -279,8 +290,8 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
 }
 
 priv fn inspect_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Field, col: CompiledField,
-    prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
-    let direct = inspect_direct(page, labels, scope, field, col, prior, minimum)?
+    prior: Option<Fingerprint>, minimum: u64, baseline_row: bool = false) -> Finding fails { ExtractError } {
+    let direct = inspect_direct(page, labels, scope, field, col, prior, minimum, baseline_row)?
     if minimum == 75 && direct.status != "ok" && direct.status != "recovered" && direct.status != "invalid" {
         if prior is .Some(old) {
             if label_replacement(page, labels, scope, field, col, old)? is .Some(replacement) { return move replacement }
@@ -362,7 +373,7 @@ priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledC
             let finding = if compiled.key == .Some(i) && old is .None {
                 key_finding.take() ?? fail ExtractError.Key
             } else {
-                inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], old, threshold)?
+                inspect_field(page, labels, scope, contract.fields[i], compiled.columns[i], old, threshold, index is .Some(_))?
             }
             if minimum > 0 && contract.fields[i].name == contract.key && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()

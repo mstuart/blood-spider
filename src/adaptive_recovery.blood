@@ -114,6 +114,7 @@ priv fn label_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, f
 
 priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: Field, col: CompiledField,
     fp: Fingerprint, reason: str) -> Option<Finding> fails { ExtractError } {
+    if col.attr.is_empty() && inactive_text(page, node) { return .None }
     let evidence = reason.clone()
     if col.witness is .Some(witness) {
         let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }

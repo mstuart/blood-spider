@@ -145,6 +145,20 @@ class Fixture(BaseHTTPRequestHandler):
                     return send(status=503)
                 return send('{"ready":true,"price":10}', "application/json")
             return send('{"ready":true,"price":12}', "application/json")
+        if path == "/identifiers":
+            return send("""<h1>Pending</h1><script>
+              (async () => {
+                for (const path of ['/large-id', '/negative-id', '/string-id']) await fetch(path);
+                document.querySelector('h1').textContent = 'Done';
+              })();
+              </script>""")
+        if path == "/large-id":
+            return send('{"id":9007199254740993,"price":12.5}', "application/json")
+        if path == "/negative-id":
+            return send('[{"id":7},{"id":-9007199254740993}]', "application/json")
+        if path == "/string-id":
+            return send('[{"id":"9007199254740993"},{"id":-9007199254740991},{"id":9007199254740991}]',
+                        "application/json")
         if path == "/apis":
             return send("""<h1>Pending</h1><script>
               Promise.all(['/items?token=secret','/nested','/bad','/huge','/ignore','/error','/plain']
@@ -255,6 +269,28 @@ def check_api_waits(run, site, saved, native):
     assert [path for path, *_ in site.log[before:] if path.startswith("/browser-stock")] == [
         "/browser-stock.json?source=refresh"
     ]
+
+    # Neighboring 64-bit numeric IDs must not collapse into a false match.
+    # Invalid waits are rejected before robots or page navigation.
+    ids = [{"path": path, "fields": ["id"]} for path in ("/large-id", "/negative-id", "/string-id")]
+    ready = {"wait": "h1", "text": "Done"}
+    page = {"url": site.origin + "/identifiers", "includeHtml": False}
+    before = len(site.log)
+    for value in (2**53, -(2**53), 2**53 + 1):
+        match = {"waitApi": "/large-id", "field": "id", "equals": value, "timeoutMs": 300}
+        run([dict(page, actions=[ready, match])], capture="api", api=ids, success=False)
+    assert len(site.log) == before
+    match = {"waitApi": "/string-id", "field": "id", "equals": "9007199254740993", "timeoutMs": 500}
+    result = run([dict(page, actions=[ready, match])], capture="api", api=ids, cli=native)
+    first, second, third = result["pages"][0]["network"]
+    assert first["omitted"] == second["omitted"] == "invalid"
+    assert "json" not in first and "json" not in second
+    assert third["json"] == [{"id": "9007199254740993"}, {"id": -(2**53 - 1)}, {"id": 2**53 - 1}]
+    # Ignore unselected numeric IDs and keep ordinary decimal values.
+    price = {"waitApi": "/large-id", "field": "price", "equals": 12.5, "timeoutMs": 500}
+    result = run([dict(page, actions=[ready, price])], capture="api",
+                 api=[{"path": "/large-id", "fields": ["price"]}])
+    assert result["pages"][0]["network"][0]["json"] == {"price": 12.5}
 
     # Omitted projections, repeated waits and values with the wrong type
     # cannot resolve a wait, even when the response arrived before the wait.

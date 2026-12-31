@@ -1,0 +1,109 @@
+namespace spider
+
+test "stale projected text cannot pass a direct selector or be recovered" {
+    let spec = Contract { fields: [Field { name: "fare", css: ".fare", kind: "integer" }] }
+    let before = "<p>Fare <b class=fare data-field=fare>42</b></p>"
+    let saved = extract(before, spec, [])?
+    for wrapper in ["del", "s", "strike", "span hidden", "i inert", "span aria-hidden=true",
+        "span style='display:none'", "i style='text-decoration:line-through'"] {
+        let tag = wrapper.split_whitespace()[0]
+        let stale = "<span><$wrapper><i>42</i></$tag></span>"
+        let page = "<p>Fare <b class=fare data-field=fare>$stale</b><em>54</em></p>"
+        let direct = extract(page, spec, saved.view_of())?
+        assert direct[0].fields[0].status == "drift"
+        assert export_rows("file", direct.view_of(), spec, .Json)?.contains("\"fare\":null")
+        for min in [75u64, 90u64] {
+            for html in [page.clone(), page.replace("class=fare", "class=moved")] {
+                let checked = recover(html, spec, saved.view_of(), min)?
+                assert export_rows("file", checked.view_of(), spec, .Json)?.contains("\"fare\":null")
+            }
+        }
+    }
+}
+
+test "stale projected text does not affect plain markup or attribute projections" {
+    let spec = Contract { fields: [Field { name: "fare", css: ".fare", kind: "integer" }] }
+    let old = "<b class=fare data-field=fare data-price=42>42</b>"
+    let updated = old.replace("42", "54")
+    let saved = extract(old, spec, [])?
+    for body in ["<span>54</span>", "<i hidden></i>54", "<del> </del>54", "54<del><!--old--></del>"] {
+        let page = updated.replace(">54<", ">$body<")
+        let checked = extract(page, spec, saved.view_of())?
+        assert verified(checked.view_of()) && checked[0].fields[0].value == "54"
+    }
+    let attr = Contract { fields: [Field { name: "fare", css: ".fare", attr: "data-price", kind: "integer" }] }
+    let saved_attr = extract(old, attr, [])?
+    let hidden = updated.replace(">54<", "><span hidden>42</span><")
+    let projected = extract(hidden, attr, saved_attr.view_of())?
+    assert verified(projected.view_of()) && projected[0].fields[0].value == "54"
+    let explicit = hidden.replace("class=fare", "hidden class=fare")
+    let selected = extract(explicit, spec, [])?
+    assert verified(extract(explicit, spec, selected.view_of())?.view_of())
+}
+
+test "stale projected text cannot reenter through an approved layout" {
+    let memory = read_memory(two_layouts()?)?
+    for page in ["<em class=total itemprop=price><del>7</del></em>",
+        "<b data-field=due><span hidden>9</span></b>"] {
+        let checked = extract_memory(page, memory, 75)?
+        assert export_rows("file", checked.view_of(), memory_contract(memory), .Json)?.contains("\"amount\":null")
+    }
+}
+
+test "stale projected text must not confirm an equal value through an inactive witness" {
+    let c = Contract { fields: [Field { name: "fare", css: ".fare", witness: ".proof", kind: "integer" }] }
+    let primary = "Fare <b class=fare data-field=fare>42</b>"
+    let proof = "<i class=proof>42</i>"
+    let saved = extract("$primary$proof", c, [])?
+    for other in ["<i class=proof><del>42</del></i>", "<div hidden>$proof</div>",
+        "<i class=proof><span aria-hidden=true>42</span></i>"] {
+        let page = "$primary$other<em>54</em>"
+        assert extract(page, c, saved.view_of())?[0].fields[0].status == "drift"
+        let checked = recover(page, c, saved.view_of(), 75)?
+        assert export_rows("file", checked.view_of(), c, .Json)?.contains("\"fare\":null")
+    }
+    let attr = Contract { fields: [Field { name: "fare", css: ".fare", attr: "data-price", witness: ".proof" }] }
+    let both = "<b class=fare data-price=42></b><span hidden><i class=proof data-price=42></i></span>"
+    let explicit = extract(both, attr, [])?
+    let now = extract(both.replace("42", "54"), attr, explicit.view_of())?
+    assert verified(now.view_of()) && now[0].fields[0].value == "54"
+}
+
+test "stale projected text is checked for previously absent fields in reordered keyed rows and memory" {
+    let schema = r#"{"rows":"li","key":"sku","fields":[{"name":"sku","css":":scope","attr":"data-id"},{"name":"fare","css":".fare","type":"integer","required":false}]}"#
+    let c = parse_contract(schema)?
+    let before = "<li data-id=A>Unavailable</li><li data-id=B><b class=fare>15</b></li>"
+    let first = record(before, schema)?
+    let second = record(before.replace("15", "19"), schema)?
+    let memory = read_memory(learn_memory([first.clone(), move second])?)?
+    let updated = "<li data-id=B><b class=fare>55</b></li><li data-id=A>"
+    for price in ["<b class=fare><del>42</del></b>", "<b class=fare hidden>42</b>"] {
+        let page = "$updated$price</li>"
+        let strict = extract(page, c, first.expected.view_of())?
+        let checked = recover(page, c, first.expected.view_of(), 75)?
+        let approved = extract_memory(page, memory, 75)?
+        for rows in [move strict, move checked, move approved] {
+            assert rows[0].key == "B" && rows[0].fields[1].value == "55"
+            assert rows[1].key == "A" && rows[1].fields[1].status == "drift"
+            assert export_rows("file", rows.view_of(), c, .Json)?.contains("\"fare\":null")
+        }
+    }
+    let fresh = "$updated<b class=fare>54</b></li>"
+    let checked = recover(fresh, c, first.expected.view_of(), 75)?
+    assert verified(checked.view_of()) && checked[1].fields[1].value == "54"
+    assert verified(extract_memory(fresh, memory, 75)?.view_of())
+}
+
+test "stale projected text distinguishes Unicode spacers from hidden values in mixed content" {
+    let c = Contract { fields: [Field { name: "fare", css: ".fare" }] }
+    let old = extract("<b class=fare>42</b>", c, [])?
+    for space in ["&nbsp;", "&#x202f;", "&#x2003;", "&#x3000;"] {
+        let page = "<b class=fare><i hidden>$space</i>54</b>"
+        let now = extract(page, c, old.view_of())?
+        assert verified(now.view_of()) && now[0].fields[0].value == "54"
+    }
+    for body in ["<del>42</del>54", "54<span hidden><b>42</b></span>"] {
+        let now = recover("<b class=fare>$body</b>", c, old.view_of(), 75)?
+        assert now[0].fields[0].status == "drift"
+    }
+}

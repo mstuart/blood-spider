@@ -1,0 +1,42 @@
+namespace spider
+
+// Release an abandoned claim without writing a result. Retain the origin's
+// ticket counter so the next claim always fences off the previous worker.
+// The guard and transaction serialize a competing completion or new claim.
+priv fn release_work(path: str, lease: WorkLease, delay: u64)
+    needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    if delay > 60000 || !valid_lease(lease,frontier_now()) { fail .Usage }
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open_rw_trusted(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec("BEGIN IMMEDIATE")?
+    let now = frontier_now()
+    if now >= lease.expires { fail .Usage }
+    let changed = db.exec_params("UPDATE origins SET active=0,due=? WHERE origin=? AND ready=1 AND ticket=? AND due=? AND active=?",
+        [.Int((now+delay).to_i64()), bsqlite.OwnedVal.text(lease.origin), .Int(lease.ticket.to_i64()),
+        .Int(lease.expires.to_i64()), .Int(lease.items.len().to_i64())])?
+    if changed != 1 { fail .Usage }
+    // Do not clear results here. Pending requeues keep an error marker so
+    // the next worker rechecks robots before retrying an origin.
+    for item in lease.items {
+        let updated = db.exec_params("UPDATE queue SET ticket=0 WHERE id=? AND origin=? AND ticket=? AND state=0 AND url=? AND remaining=? AND hops=?",
+            [.Int(item.id.to_i64()), bsqlite.OwnedVal.text(lease.origin), .Int(lease.ticket.to_i64()),
+            bsqlite.OwnedVal.text(item.url), .Int(item.remaining.to_i64()), .Int(item.hops.to_i64())])?
+        if updated != 1 { fail .Usage }
+    }
+    if frontier_now() >= lease.expires { fail .Usage }
+    let _ = db.exec("COMMIT")?
+}
+
+test "release only accepts a short delay and an existing queue" {
+    let args: Vec<str> = ["frontier","release","q"]
+    assert frontier_config(args.view_of())?.retry_delay_ms == 1000
+    assert frontier_config(["frontier","release","q","--delay-ms","0"])?.retry_delay_ms == 0
+    assert frontier_config(["frontier","release","q","--delay-ms","60000"])?.retry_delay_ms == 60000
+    for key in ["--jobs","--limit","--css","--after-id","--lease-ms","--retry"] {
+        assert (try frontier_config(["frontier","release","q",key.clone(),"1"])) is .Err(_)
+    }
+    assert (try frontier_config(["frontier","release","q","--delay-ms","60001"])) is .Err(_)
+}

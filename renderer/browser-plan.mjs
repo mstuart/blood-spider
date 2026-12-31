@@ -1,7 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { check, fieldNamePattern, fields, launch, newContext, number, perform, validate } from "./browser-runtime.mjs";
-import { waitApi } from "./browser-api.mjs";
+import { apiNumber, waitApi } from "./browser-api.mjs";
 import { captureHtml, shadowModes } from "./browser-html.mjs";
 import { network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
@@ -42,7 +42,7 @@ function checkApiWait(action, api) {
   const { field, equals, timeoutMs } = action;
   if (field !== undefined || equals !== undefined) {
     check(spec.fields.includes(field));
-    check(typeof equals === "boolean" || Number.isFinite(equals) ||
+    check(typeof equals === "boolean" || apiNumber(equals) ||
       (typeof equals === "string" && equals.length <= 1024));
   }
   if (timeoutMs !== undefined) number(timeoutMs, 30000);

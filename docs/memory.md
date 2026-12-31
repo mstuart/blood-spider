@@ -4,7 +4,7 @@ Use `spider learn` when a site alternates between layouts or mixes them on the s
 
 ## Try a page with two layouts
 
-Run the commands from the repository root with Spider 0.19. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+Run the commands from the repository root with Spider 0.20. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
 
 ### 1. Record and review the layouts
 
@@ -73,6 +73,14 @@ PY
 ```
 
 Look for product A in the second reply. The price is 14 and the field status is `recovered`. Omit `--recover-at 88` to review candidates first. The compact response withholds their values. For details about a particular page, run `extract` on it with the same memory file.
+
+## Check the text inside a matched element
+
+A selector can keep matching while the meaning of its contents changes. Suppose you recorded `<b class="fare">42</b>` and the page now contains `<b class="fare"><del>42</del></b><em>54</em>`. The old selector still points to the fare wrapper, but it would read a deleted price.
+
+When you check a previously active text field, Spider withholds the value if a descendant contributes nonblank inactive text. It also does this when the original wrapper already mixed active and inactive text. Review the field and narrow the selector to the current value. Spider also checks the text used to corroborate a value and optional fields that were absent from a recorded row. It ignores hidden nodes that contain only whitespace, including nonbreaking spaces. Explicit attribute reads and intentionally selected inactive targets keep their existing behavior.
+
+This check reads the markup. It cannot evaluate an external stylesheet. For pages that hide old content through JavaScript or CSS, [inspect the rendered page](browser.md) before choosing a selector.
 
 ## How Spider resolves disagreements
 

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.20, [check sibling positions against lxml](positions/). The comparison counts unsupported expressions separately from wrong matches. To reproduce the stale-value regression, run `python3 -I -B scripts/projected_text.py ./spider` on a locally built CLI.
+
 For 0.19, [compare memory-backed HTTPS transfers with pipes and aiohttp](poolstore/) and [measure the precision and recall of optional control filtering](controls/). The directory scores use previously measured pages.
 
 For 0.18, [compare the collection and article readers with Trafilatura](collections/) on 90 listings and collections from 88 separate domains. The collection reader recovered the most reference words and had lower precision than Trafilatura. The report includes the oversized input that Spider rejected.

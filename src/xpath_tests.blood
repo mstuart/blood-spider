@@ -42,3 +42,30 @@ test "XPath negates an entire direct text comparison and rejects incomplete filt
         assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath tests after a position never substitute a different sibling" {
+    let html = r#"<main><ul><li id="a" hidden>A</li><li id="b">B</li></ul>
+        <ul><li id="c">C</li><li id="d" hidden>D</li></ul></main>"#
+    let doc = Document.parse(html)?
+    let first_visible = doc.xpath("//ul/li[not(@hidden)][1]/@id")?
+    assert first_visible.len() == 2 && first_visible[0] == "b" && first_visible[1] == "c"
+    let first = doc.xpath("//ul/li[1][not(@hidden)]/@id")?
+    assert first.len() == 1 && first[0] == "c"
+    let last = select_values(html, Field { name: "x", xpath: "//li[last()][not(@hidden)]/@id" })?
+    assert last.len() == 1 && last[0] == "b"
+}
+
+test "XPath positions separate earlier and later tests within each step" {
+    let html = r#"<main><div><p>A</p><p data-item>Keep <a>One</a></p><p data-item>Drop</p></div>
+        <div><p data-item>Drop</p><p data-item>Keep <a>Two</a></p></div></main>"#
+    let doc = Document.parse(html)?
+    let first = "//p[@data-item][1][starts-with(text(),'Keep')][not(@hidden)]/a"
+    let last = "//p[@data-item][last()][text()='Keep ']/a"
+    assert doc.xpath(first)?[0] == "One"
+    assert doc.xpath(last)?[0] == "Two"
+    let both = doc.xpath("$last | $first")?
+    assert both.len() == 2 && both[0] == "One" && both[1] == "Two"
+    for path in ["//p[1][@x][2]", "//p[last()][@x][1]", "//p[2][text()][last()]", "//p[last()][last()]"] {
+        assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
+    }
+}

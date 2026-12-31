@@ -15,6 +15,7 @@ priv struct Step {
     attrs: Vec<AttributeTest> = []
     position: u64 = 0
     last: bool = false
+    after: Vec<AttributeTest> = []
 }
 
 priv struct XPathBranch {
@@ -64,14 +65,16 @@ priv fn xpath_literal(s: str, mut i: u64) -> str fails { ExtractError } {
 }
 
 priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
-    if part.position != 0 || part.last { fail .XPath }
+    let positioned = part.position != 0 || part.last
     i += 1
     skip_spaces(s, mut i)
     if i >= s.len() { fail .XPath }
     if s[i..s.len()].starts_with("last()") {
+        if positioned { fail .XPath }
         part.last = true
         i += 6
     } else if std.text.is_ascii_digit(s.byte(i)) {
+        if positioned { fail .XPath }
         let start = i
         while i < s.len() && std.text.is_ascii_digit(s.byte(i)) { i += 1 }
         part.position = std.num.parse_u64(s[start..i]) ?? fail ExtractError.XPath
@@ -119,7 +122,8 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
             if i >= s.len() || s.byte(i) != ')' { fail .XPath }
             i += 1
         }
-        part.attrs.push(move criterion)
+        if positioned { part.after.push(move criterion) }
+        else { part.attrs.push(move criterion) }
     }
     skip_spaces(s, mut i)
     if i >= s.len() || s.byte(i) != ']' { fail .XPath }
@@ -232,9 +236,8 @@ priv fn xpath_test(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest) -> b
     first && passes_test("", attr)
 }
 
-priv fn fits_step(page: bsoup.Soup, node: bsoup.Node, part: Step) -> bool {
-    if part.tag != "*" && page.name(node) != part.tag { return false }
-    for attr in part.attrs {
+priv fn fits_tests(page: bsoup.Soup, node: bsoup.Node, tests: [AttributeTest]) -> bool {
+    for attr in tests {
         if xpath_test(page, node, attr) == attr.negate { return false }
     }
     true
@@ -257,13 +260,17 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
             let .Some(parent) = page.parent(node) else { continue }
             if !active.contains(parent) { continue }
             if part.deep { let _ = active.insert(node) }
-            if !fits_step(page, node, part) { continue }
+            if part.tag != "*" && page.name(node) != part.tag { continue }
+            if !fits_tests(page, node, part.attrs.view_of()) { continue }
             if part.position != 0 {
                 let n = (counts.get_cloned(parent) ?? 0) + 1
                 counts.insert(parent, n)
                 if n != part.position { continue }
             }
+            // Record the position before checking trailing predicates.
+            // li[last()][@href] must not fall back to an earlier link.
             if part.last { final_child.insert(parent, node) }
+            if !part.after.is_empty() && !fits_tests(page, node, part.after.view_of()) { continue }
             current.push(node)
         }
         if part.last {

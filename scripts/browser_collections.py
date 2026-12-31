@@ -87,10 +87,25 @@ def fixture(path, remote):
         return """<p>First</p><button disabled>More</button><script>
           const button = document.querySelector("button");
           const label = document.querySelector("p");
-          setTimeout(() => {
-            label.textContent = "Second";
-            button.disabled = false;
-          }, 650);
+          // Wait for a stable sample before replacing the first value.
+          // On a busy runner a timer started at load can expire before
+          // the browser has even read this list for the first time.
+          let firstRead;
+          const text = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+          Object.defineProperty(label, "textContent", {
+            configurable: true,
+            get() {
+              firstRead ??= performance.now();
+              if (performance.now() - firstRead >= 150) {
+                delete label.textContent;
+                setTimeout(() => {
+                  label.textContent = "Second";
+                  button.disabled = false;
+                }, 25);
+              }
+              return text.get.call(label);
+            }
+          });
           button.onclick = () => label.textContent = "Third";
         </script>"""
     if path == "/byte-limit":
@@ -160,7 +175,7 @@ def check_collections(run, site, origin, folder, binary):
     prefix, = boundary["extractions"]
     assert prefix["truncated"] and prefix["values"] == ["x" * 262140, ""]
     assert refreshed["collections"] == [dict(url=origin + "/control-refresh", rounds=1,
-                                             stopReason="max-rounds", values=["First", "Second", "Third"])]
+                                             stopReason="max-rounds", values=["First", "Second", "Third"])], refreshed["collections"]
 
     typed = [{"type": selector, "text": "temporary-value"} for selector in ["input", "textarea"]]
     flat, = run(page("/slots", *typed, includeShadow="flatten"))

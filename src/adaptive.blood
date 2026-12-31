@@ -103,6 +103,9 @@ priv fn candidate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bso
             }
         }
     }
+    if labels.compact {
+        return Finding { name: field.name.clone(), status: move status, value: move value, confidence }
+    }
     let css = suggested_css(page, scope, node, fp)
     let detail = if css.is_empty() { "$reason, review element" } else { "$reason, review CSS $css" }
     if status == "recovered" { detail = "recovered at threshold $minimum, $detail" }

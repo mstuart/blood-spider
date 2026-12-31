@@ -14,7 +14,7 @@ for name in html meta; do
     -o "$work/$name.tar.gz"
 done
 # The reader verifies both LFS hashes before opening the archives.
-python3.12 -I -B benchmarks/unseen/layouts.py --spider "$1" --dragnet "$work"
+python3.12 -I -B benchmarks/unseen/body.py --spider "$1" --dragnet "$work"
 
 git init -q --bare "$work/wcxb"
 git -C "$work/wcxb" fetch -q --depth 1 \

@@ -79,6 +79,14 @@ Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buf
 
 The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. If a group of recommendation cards competes with a longer section of prose outside those cards, the reader can select that separate section. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
 
+### Recover an article inside a sharing panel
+
+Some sites put an entire story inside a panel marked `sharing-controls`. When the first pass misses the story, Spider can use an explicit `itemprop="articleBody"` region and a single headline inside the article. The body must contain at least two substantial paragraphs. Spider still skips sharing prompts and unrelated text around that body.
+
+Older HTML can also hide the start of a story inside a malformed conditional for Internet Explorer. Spider retries the article parse only when the parsed declaration in the head contains the beginning of the body and the original markup matches that pattern. The repair leaves the original DOM available for other queries. Filtering a document with `without` disables this retry so removed elements stay out.
+
+[Replay these two cases on saved articles](../benchmarks/unseen/body.md). If your page still has an empty body, inspect the rendered HTML for an explicit article container or [extract a known field with a selector](pages/guide.md).
+
 ## Read a table in a story
 
 Some publishers put a data table inside a `figure` element. Inside an `article`, Spider can read one such table directly inside the figure. A two-column timetable with rows for North Pier and West Pier produces text like this.

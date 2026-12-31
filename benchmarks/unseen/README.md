@@ -1,5 +1,7 @@
 # Article extraction on held-out domains
 
+For a later regression check, [replay the 23 remaining empty pages with Spider 0.22](body.md). The table below records the original results before those pages were used for development.
+
 On 292 pages from 47 held-out domains, Spider 0.13.0 and 0.12.0 returned identical text and statuses. Both had higher precision than Trafilatura 2.4.0 but lower recall and F1. **Spider abstained on 33 pages**, all from three domains. Trafilatura returned text for every page. No reader reported an execution error. The [abstention analysis](diagnostics.md) compares those three domains and tests layout markers separately.
 
 | Reader | F1 | Precision | Recall | Exact pages | Empty pages |

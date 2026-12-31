@@ -37,6 +37,7 @@ priv struct Reading {
     story: Article = Article {}
     skipped_layout: bool = false
     retry_layout: bool = false
+    shared_body: bool = false
     skipped_slot: bool = false
     retry_slots: bool = false
     content_regions: u64 = 0
@@ -328,7 +329,7 @@ priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
 }
 
 @derive(Copy)
-priv enum ArticleLimit { Depth, Passages }
+priv enum ArticleLimit { Depth, Passages, Nodes }
 
 // Keep one frame per open element, independent of sibling count. Spider
 // already bounds the document to 100,000 descendants before this walk.
@@ -342,6 +343,7 @@ priv struct ReadingFrame {
     cell: bool = false
     slot: bool = false
     provisional: bool = false
+    sharing: bool = false
     start: u64 = 0
     articles: u64 = 0
     prose: u64 = 0
@@ -452,6 +454,20 @@ priv fn article_data_figure(page: bsoup.Soup, node: bsoup.Node, mark: str, role:
     found
 }
 
+// Require a visible, explicit body before counting a control's headline.
+// Check only direct children so even nested wrappers cost one scan per edge.
+priv fn sharing_body(page: bsoup.Soup, wrapper: bsoup.Node, gallery: bool) -> bool {
+    let cursor = page.first_child(wrapper)
+    while cursor is .Some(node) {
+        cursor = page.next_sibling(node)
+        if !(page.kind(node) is .Tag) || signal(page, node, "itemprop", "") != "articleBody" { continue }
+        let tag = tag_name(page, node)
+        if (tag != "div" && tag != "section") || inactive_markup(page, node) { continue }
+        if !reading_skip(tag, article_marker(page, node), signal(page, node, "role", ""), gallery) { return true }
+    }
+    false
+}
+
 priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
     let stack: Vec<ReadingFrame> = []
     let frame = ReadingFrame { node: page.root(), tag: "body" }
@@ -467,7 +483,7 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
         }
         cursor = page.next_sibling(child)
         if page.kind(child) is .Text | .CData {
-            if frame.tag == "head" { continue }
+            if frame.tag == "head" || frame.sharing { continue }
             let raw = page.data(child)
             if frame.linked { state.linked += clean_spaces(raw).len() }
             state.buffer.push(raw)
@@ -475,6 +491,12 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
         }
         if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
         let tag = tag_name(page, child)
+        // A sharing wrapper may own both the headline and the story.
+        // Never collect its other children, including controls and prompts.
+        if frame.sharing && tag != "h1" {
+            if (tag != "div" && tag != "section") || signal(page, child, "itemprop", "") != "articleBody" { continue }
+            state.shared_body = true
+        }
         if tag == "meta" || tag == "link" || tag == "title" || tag == "h1" {
             if tag == "h1" && (state.story_depth == 1 || state.retry_layout) && !page.text(child).trim().is_empty() {
                 if state.story_depth == 1 { state.headlines += 1 }
@@ -498,7 +520,13 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
             let data = tag == "figure" && !photos && state.story_depth > 0 &&
                 article_data_figure(page, child, mark, role)
             if !data && reading_skip(tag, mark, role, photos) {
-                if !reading_layout(tag, mark, role, photos) { continue }
+                if !reading_layout(tag, mark, role, photos) {
+                    if state.story_depth != 1 || (tag != "div" && tag != "section") ||
+                        !mark.contains("sharing-controls") ||
+                        reading_skip(tag, mark.replace("sharing-controls", "controls"), role, photos) ||
+                        !sharing_body(page, child, photos) { continue }
+                    entry.sharing = true
+                }
                 entry.slot = mark.contains("-placeholder") || mark.contains("-cta")
                 if entry.slot {
                     state.skipped_slot = true
@@ -673,6 +701,10 @@ priv fn recover_layout(page: bsoup.Soup, mut state: Reading, slots: bool) fails 
     } else if slots && retry.article_count == 0 && retry.body_regions == 0 && retry.content_regions == 1 {
         span = retry.content_region
     } else if retry.article_count != 1 || retry.headlines != 1 || retry.headed_count != 1 { return }
+    if retry.shared_body {
+        if retry.body_regions != 1 || retry.body_region.start < span.start || retry.body_region.end > span.end { return }
+        span = retry.body_region
+    }
     let paragraphs = 0u64
     for i in span.start..span.end {
         let line = retry.lines[i]
@@ -685,6 +717,43 @@ priv fn recover_layout(page: bsoup.Soup, mut state: Reading, slots: bool) fails 
     if state.heading.is_empty() { state.heading = move retry.heading }
 }
 
+// A legacy, downlevel-revealed IE branch can end in a bare <![endif]-->.
+// bsoup 0.3.3 may read through the next ]> as one declaration, swallowing
+// </head>, <body> and the start of the page. Keep a retry source only
+// when the parsed declaration proves that happened. A normal conditional
+// comment, raw script string or attribute is never a declaration.
+priv fn article_retry_source(html: str, page: bsoup.Soup) -> str {
+    if !html.contains("]><![else]-->") { return "" }
+    let cursor = page.root()
+    let opened = false
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if !(page.kind(node) is .Declaration | .Comment) { continue }
+        let parent = page.parent(node) ?? continue
+        if page.name(parent) != "head" { continue }
+        let raw = page.data(node)
+        if page.kind(node) is .Comment {
+            if raw.len() < 128 {
+                let text = raw.to_owned()
+                if text.starts_with("[if ") && text.ends_with("]><![else]") { opened = true }
+            }
+            continue
+        }
+        if !opened || raw.len() > 65536 { continue }
+        let declaration = raw.to_owned()
+        if !declaration.starts_with("endif]-->") { continue }
+        let section = std.text.split_once(declaration, "</head>") ?? continue
+        let start = section.after.trim()
+        if !start.starts_with("<body>") && !start.starts_with("<body ") { continue }
+        // Touch just the first terminator and only if its following bytes
+        // match the parsed declaration. Preserve later IE-only blocks.
+        let pair = std.text.split_once(html, "<![endif]-->") ?? return ""
+        if !pair.before.contains("]><![else]-->") || !pair.after.starts_with(declaration[9..declaration.len()]) { return "" }
+        return "${pair.before}<![endif]>${pair.after}"
+    }
+    ""
+}
+
 pub fn article(html: str) -> Article fails { ExtractError } {
     let doc = Document.parse(html)?
     doc.article()?
@@ -695,6 +764,17 @@ pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
 }
 
 priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ArticleLimit } {
+    if doc.article_retry.is_empty() { return article_tree(doc, metadata)? }
+    // One shorter source, the original byte ceiling, and the same node,
+    // depth and passage checks. Do not retry a filtered Document.without.
+    let tree = try { parse_reader_html(doc.article_retry)? } catch {
+        ExtractError.Limit => fail ArticleLimit.Nodes,
+        _ => return article_tree(doc, metadata)?,
+    }
+    article_tree(Document { page: move tree }, metadata)?
+}
+
+priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLimit } {
     let page = doc.page
     let state = Reading {}
     read_blocks(page, mut state)?

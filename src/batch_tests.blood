@@ -39,7 +39,8 @@ test "batch recovery compares every page to the trusted baseline" {
     let plan = parse_prepared(r#"{"fields":[{"name":"fare","css":"b.price","type":"integer","witness":"[aria-labelledby]"}]}"#)?
     let html = "<b class=price aria-labelledby='x y'>28</b><span id=x>Day</span><span id=y>Fare</span>"
     let prior = plan.extract(html,[])?
-    let rule = BatchExtraction { source: .Plan(move plan), prior: move prior, minimum: 75 }
+    let saved = Revision { plan: move plan, positions: row_positions(prior.view_of()), rows: move prior }
+    let rule = BatchExtraction { source: .Saved(move saved), minimum: 75 }
     let revised = html.replace("28","38").replace("id=x","id=h").replace("x y","h y")
     let wrong = batch_fields(revised.replace("Fare","Tax"),rule)
     assert !wrong.ok && wrong.line.contains("\"fare\":null") && !wrong.line.contains("38")

@@ -2,7 +2,15 @@ namespace spider
 
 // Resolve relationships once, not once per selector, row or candidate.
 // Keys in this index refer to the parsed document and never leave it.
+priv struct ColumnSource {
+    owner: bsoup.Node
+    table: bsoup.Node
+    scope: str
+}
+
 priv struct Labels {
+    // Batch output omits diagnostic fingerprints and suggested selectors.
+    compact: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
     names: Map<str, str> = Map.new()
     sources: Map<str, bsoup.Node> = Map.new()
@@ -112,6 +120,7 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         }
     }
     if references.is_empty() { return move labels }
+    let headers = Map.new<str, ColumnSource>()
     for n in nodes {
         if !(page.kind(n) is .Tag) || !page.has_attr(n, "id") { continue }
         let id = signal(page, n, "id", "")
@@ -122,9 +131,16 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
         let text = if labels.names.contains(id) || field_context(page, page.root(), n) == "inactive" {
             ""
         } else { inline_label(page, n) }
+        // Resolve a referenced header once for the whole document. Duplicate
+        // IDs still lose their name, including a later non-header with that ID.
+        if !text.is_empty() && page.name(n) == "th" && page.parent(n) is .Some(owner) &&
+            page.name(owner) == "tr" && parent_table(page, owner) is .Some(table) {
+            let scope = std.text.ascii_lower_str(signal(page,n,"scope","").trim())
+            headers.insert(id.clone(), ColumnSource { owner, table, scope: move scope })
+        }
         labels.names.insert(move id, move text)
     }
-    for row in explicit { explicit_headers(page, row, mut labels) }
+    for row in explicit { explicit_headers(page, row, headers, mut labels) }
     move labels
 }
 
@@ -143,7 +159,7 @@ priv fn parent_table(page: bsoup.Soup, row: bsoup.Node) -> Option<bsoup.Node> {
 }
 
 // Explicit column and column-group headers can span multiple levels.
-priv fn explicit_cell_name(page: bsoup.Soup, labels: Labels, table: bsoup.Node,
+priv fn explicit_cell_name(page: bsoup.Soup, labels: Labels, headers: Map<str, ColumnSource>, table: bsoup.Node,
     row: bsoup.Node, cell: bsoup.Node) -> str {
     let refs = signal(page,cell,"headers","").split_whitespace()
     if refs.is_empty() || refs.len() > 4 { return "" }
@@ -152,11 +168,10 @@ priv fn explicit_cell_name(page: bsoup.Soup, labels: Labels, table: bsoup.Node,
     let columns = 0u64
     for id in refs {
         if !seen.insert(id.clone()) { return "" }
-        let header = labels.sources.get_cloned(id) ?? return ""
-        if page.name(header) != "th" { return "" }
-        let owner = page.parent(header) ?? return ""
-        if page.name(owner) != "tr" || parent_table(page,owner) != .Some(table) { return "" }
-        let scope = std.text.ascii_lower_str(signal(page,header,"scope","").trim())
+        let header = headers.get_cloned(id) ?? return ""
+        if header.table != table { return "" }
+        let owner = header.owner
+        let scope = header.scope
         let name = labels.names.get_cloned(id) ?? return ""
         if name.is_empty() { return "" }
         if scope == "row" && owner == row { continue }
@@ -171,7 +186,7 @@ priv fn explicit_cell_name(page: bsoup.Soup, labels: Labels, table: bsoup.Node,
 
 // Reject both copies of a repeated key. An unresolved reference cannot
 // authorize a match, but independent, fully labelled cells stay usable.
-priv fn explicit_headers(page: bsoup.Soup, row: bsoup.Node, mut labels: Labels) {
+priv fn explicit_headers(page: bsoup.Soup, row: bsoup.Node, headers: Map<str, ColumnSource>, mut labels: Labels) {
     let table = parent_table(page,row) ?? return
     let keys = Set.new<str>()
     let repeated = Set.new<str>()
@@ -181,7 +196,7 @@ priv fn explicit_headers(page: bsoup.Soup, row: bsoup.Node, mut labels: Labels) 
         if !(page.kind(cell) is .Tag) { continue }
         if page.name(cell) == "th" && signal(page,cell,"scope","") == "row" && cells.is_empty() { continue }
         if page.name(cell) != "td" || !page.has_attr(cell,"headers") { return }
-        let name = explicit_cell_name(page,labels,table,row,cell)
+        let name = explicit_cell_name(page,labels,headers,table,row,cell)
         if name.is_empty() { continue }
         if !keys.insert(name.clone()) { let _ = repeated.insert(name.clone()) }
         cells.push(cell)
@@ -270,7 +285,7 @@ priv fn column_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, 
     if old.context != fp.context || changed_label(old, fp) || changed_relationship(old, fp) ||
         old.anchor != fp.anchor || (marked(old) && !same_identity(old, fp)) ||
         repeated_identity(page, labels, scope, node, old) { return .None }
-    return corroborate(page, scope, node, field, col, fp, "unique column header and tag")?
+    return corroborate(page, scope, node, field, col, fp, "unique column header and tag", labels.compact)?
 }
 
 // Generated IDs can change on every render. Only relax the reference
@@ -297,7 +312,7 @@ priv fn renewed_reference(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, n
         if repeated_identity(page, labels, scope, node, old) { return .None }
         updated.markers[i].value = move next
         if !same_identity(updated, fp) { return .None }
-        return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID")?
+        return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID", labels.compact)?
     }
     .None
 }

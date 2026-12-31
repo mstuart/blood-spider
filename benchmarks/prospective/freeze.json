@@ -1,0 +1,36 @@
+{
+  "protocol": {
+    "wcxb": "c039d5ee9f5a3a984a0e167e63aacd04e76e78a9",
+    "membership_sha256": "12a546bf578c01eef13978cac0eb8c131fcde23f15e67415f4608cf7d3827129",
+    "reserve_sha256": "1dec8a457b4a3ecaa2452d4e6410abd0edf6d42ab7d92882ba1b47b8339c17bf",
+    "manifests": {
+      "reserved/preselection.json": "8fc702c0edd971381b824faecc6465c9a12ac8164ed99868cf10d89075331504",
+      "reserved/manifest.json": "c6b9ce37a407b2d91d07d307a329784ce7cb5076ff6ba57ccdb529e89f1780b1",
+      "wcxb/manifest.json": "dd137847bf69ef371faebb130f45a6c1f9103859120596ece5c3cf3cf6c29fe1",
+      "collections/manifest.json": "3aa1d755c36bbaf0b50dc6cf12bed131d1b04cea8892e5424798c1d8c808cc76"
+    },
+    "files": {
+      "README.md": "1db7f7e9f4ffe97f81a6464d6e74c25b675ced1a2061fcc9cd0404725977be36",
+      "run.py": "f26a3dc81b493af19544aac6a84dd2bf8e04827bb1e51ff87940236c4128e21a",
+      "../wcxb/run.py": "a561203cc8390936fb77783ff00961177e518d7f11a6333b51ccfac1ec3fa8cc",
+      "../wcxb/membership.py": "94bfbc113dc206e451a435017d1c5d4b1548d16cf507ba6c1d1e4a788e1c06b3",
+      "../wcxb/source.py": "6710507625dc0b0cd5af0e56d7796f20b0a633f1552450f1a84a9186dbd40348",
+      "../articles/run.py": "a785d5d9840cec458e61f3f96d250ae67fbdd3bb839ac0b0727f336180648392",
+      "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02",
+      "../quality/run.py": "2ff3b5fad2970c694f21b8f80427a951338c99edf2b41c378b80266abffb8c31",
+      "../snippets/run.py": "96a414794670f622966d5cffd70de890e8cdc9f856cf646b4ccbba9fc2d6dec6"
+    },
+    "versions": {
+      "candidate": "spider 0.22.0",
+      "previous": "spider 0.21.0",
+      "trafilatura": "2.4.0"
+    },
+    "seed": 2200,
+    "draws": 10000,
+    "python": "3.12"
+  },
+  "executables": {
+    "candidate": "83e0cc8a93bae0657842d998897f084596fa3bb35b659c897abbe3e891d03632",
+    "previous": "18ee5f602a0279ab337c4e6b6d43e81baee8f333af63ed69663df089dd863037"
+  }
+}

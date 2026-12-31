@@ -1,5 +1,6 @@
 """Compare compact offline frames with single-page typed exports and recorded snapshots."""
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import subprocess
@@ -65,7 +66,63 @@ def compare(folder, kind, before):
     assert len(partial.stdout.splitlines()) == 1 and json.loads(partial.stdout)["ok"]
 
 
+def compare_keys(folder):
+    # The key need not be the first field. Include a saved absence and fresh
+    # values, plus a sparse current page against a much larger saved layout.
+    schema, page, snapshot = [folder / name for name in ("rows.json", "rows.html", "saved.json")]
+    schema.write_text(json.dumps(dict(rows="section", key="id", fields=[
+        dict(name="fare", css="b", type="integer"),
+        dict(name="id", css=":scope", attr="data-key"),
+        dict(name="note", css="i", required=False),
+    ])), encoding="utf-8")
+
+    def row(i, fare=29, note=""):
+        return f'<section data-key="r{i}"><b>{fare}</b>{note}</section>'
+
+    before = "".join(row(i) for i in range(256))
+    changed = "".join(row(i, 30, "<i>revised</i>" if i == 5 else "") for i in reversed(range(256)))
+    page.write_text(before, encoding="utf-8")
+    call("record", page, "--schema", schema, "--output", snapshot, code=0)
+    original = snapshot.read_bytes()
+    subset = row(255) + row(5, 30, "<i>revised</i>")
+    replacement = before.replace('data-key="r5"', 'data-key="new"')
+    for recovery in ([], ["--recover-at", "75"], ["--recover-at", "100"]):
+        args = ["--baseline", snapshot, *recovery]
+        pages = [changed, subset, replacement, row(1) * 2, row(500, "x" * 16385), before]
+        batch = call("batch", "extract", *args, data=b"".join(map(frame, pages)), code=1)
+        actual = [json.loads(line) for line in batch.stdout.splitlines()]
+        assert len(actual) == len(pages)
+        assert actual[3:5] == [dict(ok=False, error="invalid_key"), dict(ok=False, error="limit")]
+        for i in (0, 5):
+            page.write_text(pages[i], encoding="utf-8")
+            single = call("extract", page, *args, code=0)
+            assert actual[i] == dict(ok=True, rows=compact(json.loads(single.stdout)))
+
+        # Strict batches allow other key sets. Recovery requires equality.
+        if recovery:
+            assert actual[1:3] == [dict(ok=False, error="invalid_key")] * 2
+        else:
+            updated = {item["key"]: item for item in actual[0]["rows"]}
+            assert actual[1] == dict(ok=True, rows=[actual[5]["rows"][255], updated["r5"]])
+            expected = deepcopy(actual[5])
+            expected["rows"][5]["key"] = expected["rows"][5]["data"]["id"] = "new"
+            assert actual[2] == expected
+    assert snapshot.read_bytes() == original
+    for fault in ("duplicate", "field_order", "fingerprint"):
+        saved = json.loads(original)
+        last = saved["expected"][-1]
+        if fault == "duplicate":
+            last["key"] = last["fields"][1]["value"] = "r1"
+        elif fault == "field_order":
+            last["fields"].reverse()
+        else:
+            last["fields"][0]["fingerprint"]["tag"] = "b" * 129
+        snapshot.write_text(json.dumps(saved), encoding="utf-8")
+        assert not call("batch", "extract", "--baseline", snapshot, data=frame(subset), code=2).stdout
+
+
 with TemporaryDirectory() as tmp:
+    compare_keys(Path(tmp))
     compare(Path(tmp), "aria", aria()[0])
     compare(Path(tmp), "table", table()[0])
     source = ROOT / "examples/memory"
@@ -103,4 +160,4 @@ with TemporaryDirectory() as tmp:
                          data=frame(escaped) + frame(after), code=1).stdout.splitlines()
     assert json.loads(first) == dict(ok=False, error="limit")
     assert json.loads(second)["rows"][0]["data"]["field19"] == "available"
-print("Batch extraction matched 96 single-page exports, isolated invalid frames and kept snapshots unchanged")
+print("Batch extraction matched single-page exports, checked sparse and reordered keys, and isolated invalid frames")

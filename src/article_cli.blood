@@ -9,7 +9,8 @@ priv fn reader_document(cfg: Options) -> Document
         ExtractError.Limit => fail problem("cannot parse ${cfg.command} (ExtractError.Limit): more than 100000 descendants"),
         e => fail problem("cannot parse ${cfg.command} ($e)"),
     }
-    Document { page: move tree }
+    let retry = if cfg.command == "article" { article_retry_source(html, tree) } else { "" }
+    Document { page: move tree, article_retry: move retry }
 }
 
 priv fn page_document(page: Page, reader: str) -> Document fails { Problem } {
@@ -24,6 +25,7 @@ priv fn page_document(page: Page, reader: str) -> Document fails { Problem } {
 
 priv fn page_article(doc: Document, metadata: bool = true) -> Article fails { Problem } {
     try { article_from_document(doc, metadata)? } catch {
+        ArticleLimit.Nodes => fail problem("cannot parse article (ExtractError.Limit): more than 100000 descendants"),
         ArticleLimit.Depth => fail problem("cannot read article (ExtractError.Limit): nesting exceeds 1024 levels"),
         ArticleLimit.Passages => fail problem("cannot read article (ExtractError.Limit): more than 20000 nonempty passages"),
     }

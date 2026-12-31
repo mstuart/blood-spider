@@ -609,3 +609,80 @@ test "article applies visibility and control rules to data figures" {
         assert article("<article><p>$lead</p>$block</article>")?.text == lead
     }
 }
+
+test "article recovers only the marked body inside a sharing wrapper" {
+    let first = "The harbor ferry will begin running a night service on the first Friday in June."
+    let second = "The additional trips will connect with the last train from the coast."
+    let body = "<div itemprop='articleBody'><p>$first</p><section class='sharing-controls'><p>Share this article with your friends.</p></section><p>$second</p></div>"
+    let extra = "<p>Subscribers can send a limited number of free articles to their friends and family.</p>"
+    let heading = "<h1>Later ferries</h1>"
+    for label in ["story-box sharing_controls_fixed", "sharing-controls"] {
+        let wrapper = "<section class='$label'>$extra$heading$body$extra</section>"
+        let result = article("<article>$wrapper</article>")?
+        assert result.title == "Later ferries"
+        assert result.text == "$first\n\n$second" && result.blocks == 2
+        assert article(wrapper)?.text.is_empty()
+    }
+}
+
+test "article sharing recovery still requires a unique visible body and headline" {
+    let p = "<p>The tram line will close for repairs on the first two Sundays in March.</p>"
+    let body = "<div itemprop='articleBody'>$p$p</div>"
+    let heading = "<h1>Tram repairs</h1>"
+    for candidate in ["$heading$p$p", "$heading$body$body", "$heading$heading$body", body.clone(),
+        "$heading<div hidden>$body</div>", "$heading<div itemprop='articleBody' inert>$p$p</div>",
+        "$heading<div itemprop='articleBody'>$p</div>", "$heading<section itemprop='articleBody' role='toolbar'>$p$p</section>"] {
+        assert article("<article><div class='sharing-controls'>$candidate</div></article>")?.text.is_empty()
+    }
+    for attrs in ["class='comments sharing-controls'", "class='sharing-controls' role='toolbar'",
+        "class='sharing-controls' aria-hidden='true'", "class='sharing-widget'"] {
+        assert article("<article><div $attrs>$heading$body</div></article>")?.text.is_empty()
+    }
+    for extra in ["", "<div itemprop='articleBody' hidden>$p$p</div>", "<div itemprop='articleBody' role='toolbar'>$p$p</div>"] {
+        let controls = "<div class='sharing-controls'>$heading$extra</div>"
+        assert article("<div class='layout-with-footer'><article>$controls$p$p</article></div>")?.text.is_empty()
+    }
+    let kept = "Work on the East Street bridge will continue as planned."
+    let wrapper = "<div class='sharing-controls'>$heading$body</div>"
+    assert article("<article><p>$kept</p>$wrapper</article>")?.text == kept
+}
+
+test "article retries a legacy conditional declaration swallowing the body" {
+    let lead = "<html><head><!--[if lt IE 10]><![else]--><script>x()</script><![endif]--></head><body>"
+    let line = "The old tram depot opens to the public for the first time on Saturday."
+    let story = "<article><h1>Depot tour</h1><p>$line</p></article>"
+    let hidden = "<!--[if lt IE 10]><p>Please upgrade your browser before visiting this page.</p><![endif]-->"
+    let html = "$lead$hidden$story</body></html>"
+    let doc = Document.parse(html)?
+    assert !doc.article_retry.is_empty()
+    assert doc.article()?.text == line && article(html)?.title == "Depot tour"
+    let filtered = Document.without(html, "article")?
+    assert filtered.article_retry.is_empty() && !filtered.article()?.text.contains(line)
+    assert article("$lead$hidden<div hidden>$story</div></body></html>")?.text.is_empty()
+    assert article("$lead<!--[if IE]>$story<![endif]--></body></html>")?.text.is_empty()
+}
+
+test "article does not rewrite ordinary comments, strings and conditional branches" {
+    let line = "The express service will resume on Monday after repairs to the track."
+    let marker = "<!--[if lt IE 10]><![else]-->"
+    let fake = "<![endif]--></head><body><article>Another story starts here.</article>"
+    for head in ["$marker<!--[if IE]><meta content='ie'><![endif]-->", "$marker<script>const text = '$fake';</script>",
+        "$marker<meta content='$fake'>", "$marker<!-- A comment ending in <![endif]-->",
+        "$marker<![endif]>", "<!--[if IE]><style>body{display:none}</style><![endif]-->"] {
+        let doc = Document.parse("<html><head>$head</head><body><article><p>$line</p></article></body></html>")?
+        assert doc.article_retry.is_empty()
+        assert doc.article()?.text == line
+    }
+}
+
+test "article conditional retry keeps the tree and traversal limits" {
+    let lead = "<html><head><!--[if IE]><![else]--><![endif]--></head><body>"
+    let trap = "<!--[if IE]><![endif]-->"
+    let depth = "<section>".repeat(1025)
+    let deep = Document.parse("$lead$depth$trap</body></html>")?
+    assert (try article_from_document(deep, false)) is .Err(ArticleLimit.Depth)
+    let hidden_nodes = "<br>".repeat(100)
+    let visible_nodes = "<br>".repeat(99950)
+    let many = Document.parse("$lead$hidden_nodes$trap$visible_nodes</body></html>")?
+    assert (try article_from_document(many, false)) is .Err(ArticleLimit.Nodes)
+}

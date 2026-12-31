@@ -109,11 +109,11 @@ priv fn label_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, f
         }
     }
     if active.len() < hits.len() { evidence.push(", excluded inactive or secondary selector hits") }
-    return corroborate(page, scope, node, field, col, fp, evidence)?
+    return corroborate(page, scope, node, field, col, fp, evidence, labels.compact)?
 }
 
 priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: Field, col: CompiledField,
-    fp: Fingerprint, reason: str) -> Option<Finding> fails { ExtractError } {
+    fp: Fingerprint, reason: str, compact: bool) -> Option<Finding> fails { ExtractError } {
     if col.attr.is_empty() && inactive_text(page, node) { return .None }
     let evidence = reason.clone()
     if col.witness is .Some(witness) {
@@ -128,6 +128,9 @@ priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field
     }
     let value = read_data(page, node, col.attr)?
     if !valid_data(field.kind, value) { return .None }
+    if compact {
+        return .Some(Finding { name: field.name.clone(), value: move value, status: "recovered", confidence: 75 })
+    }
     let css = suggested_css(page, scope, node, fp)
     if !css.is_empty() { evidence.push(", review CSS $css") }
     .Some(Finding { name: field.name.clone(), value: move value, status: "recovered",

@@ -265,6 +265,12 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
         return problem_field(field, "missing", "no element or attribute")
     }
     let node = matches[0]
+    // A previously absent optional field has baseline_row but no prior
+    // fingerprint. It must still pass the inactive-text checks below.
+    if labels.compact && !baseline_row && prior is .None {
+        if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
+        return Finding { name: field.name.clone(), value: move value }
+    }
     let fp = identify(page, labels, scope, node, col.attr)
     let confidence = 100u64
     if check_text && (inactive_text(page, node) || (prior is .None && fp.context == "inactive")) {
@@ -284,6 +290,7 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
         confidence = rank.confidence
     }
     if !valid_data(field.kind, value) { return problem_field(field, "invalid", "empty or invalid ${field.kind}") }
+    if labels.compact { return Finding { name: field.name.clone(), value: move value, confidence } }
     if repeated_label(page, labels, scope, node, fp) { fp.repeated_label = .Some(true) }
     fp.repeated = repeated_identity(page, labels, scope, node, fp)
     Finding { name: field.name.clone(), value: move value, fingerprint: move fp, confidence }
@@ -298,6 +305,13 @@ priv fn inspect_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field
         }
     }
     move direct
+}
+
+priv fn saved_signal(prior: Finding) -> Option<Fingerprint> {
+    if prior.status == "ok" && !prior.fingerprint.tag.is_empty() {
+        return .Some(prior.fingerprint.clone())
+    }
+    .None
 }
 
 priv fn previous_signal(baseline: [Row], index: Option<u64>, name: str) -> Option<Fingerprint> {
@@ -331,25 +345,35 @@ priv fn check_recovery(baseline: [Row], minimum: u64) fails { ExtractError } {
 }
 
 priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledContract,
-    baseline: [Row], minimum: u64) -> Vec<Row> fails { ExtractError } {
+    baseline: [Row], minimum: u64, positions: Map<str, u64> = Map.new(),
+    compact: bool = false) -> Vec<Row> fails { ExtractError } {
     let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
     if scopes.is_empty() { fail .Rows }
     if scopes.len() > 1000 || baseline.len() > 1000 { fail .Limit }
     if !baseline.is_empty() && compiled.key is .None && (baseline.len() > 1 || scopes.len() > 1) { fail .Key }
     let prior = Map.new<str, u64>()
-    for i in 0..baseline.len() {
-        let key = baseline[i].key
-        if key.is_empty() || prior.contains(key) { fail .Key }
-        if key.len() > 512 || baseline[i].fields.len() > 64 { fail .Limit }
-        for saved in baseline[i].fields {
-            let fp = saved.fingerprint
-            if !bounded_fingerprint(fp) { fail .Limit }
+    // Only batch snapshots have a prevalidated key index and fields in
+    // contract order. Native callers may supply arbitrary saved rows.
+    let indexed = !positions.is_empty()
+    if !indexed {
+        for i in 0..baseline.len() {
+            let key = baseline[i].key
+            if key.is_empty() || prior.contains(key) { fail .Key }
+            if key.len() > 512 || baseline[i].fields.len() > 64 { fail .Limit }
+            for saved in baseline[i].fields {
+                let fp = saved.fingerprint
+                if !bounded_fingerprint(fp) { fail .Limit }
+            }
+            prior.insert(key.clone(), i)
         }
-        prior.insert(key.clone(), i)
     }
+    let aligned = baseline.len() == scopes.len()
     let out = Vec.with_capacity<Row>(scopes.len())
     let seen = Set.new<str>()
-    let labels = index_labels(page)
+    // Schema-only batch commands publish values and statuses. They have
+    // no saved identities to compare and never emit a new baseline.
+    let labels = if compact && baseline.is_empty() { Labels {} } else { index_labels(page) }
+    labels.compact = compact
     let visits = 0u64
     let size = 0u64
     for scope in scopes {
@@ -364,9 +388,11 @@ priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledC
             row.key = id.value.clone()
             key_finding = .Some(move id)
         }
-        let index = prior.get_cloned(row.key)
+        let index = if indexed { positions.get_cloned(row.key) } else { prior.get_cloned(row.key) }
+        if index is .None { aligned = false }
         for i in 0..contract.fields.len() {
-            let old = previous_signal(baseline, index, contract.fields[i].name)
+            let old = if indexed && index is .Some(at) { saved_signal(baseline[at].fields[i]) }
+                else { previous_signal(baseline, index, contract.fields[i].name) }
             let threshold: u64 = if contract.fields[i].name == contract.key { 0 } else { minimum }
             // The key was already checked while locating the baseline row.
             // Recheck it only when a saved fingerprint adds evidence.
@@ -382,6 +408,8 @@ priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledC
         }
         out.push(move row)
     }
-    if minimum > 0 && !same_keys(baseline, out.view_of()) { fail .Key }
+    // Both sets are unique. Equal counts and every current key present
+    // prove equality. Defer this error until after all field checks as before.
+    if minimum > 0 && !aligned { fail .Key }
     move out
 }

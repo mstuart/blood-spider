@@ -2,11 +2,10 @@ namespace spider
 
 // The process owns the schema and the trusted baseline. Input frames
 // cannot request file reads, change the match threshold or train new rules.
-priv enum BatchSource { Plan(PreparedContract), Layouts(Memory) }
+priv enum BatchSource { Plan(PreparedContract), Saved(Revision), Layouts(Memory) }
 
 priv struct BatchExtraction {
     source: BatchSource
-    prior: Vec<Row> = []
     minimum: u64 = 0
 }
 
@@ -36,17 +35,19 @@ priv fn batch_extract_command(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Std
     }
     let snap = load_reference(args[3])?
     let plan = parse_prepared(snap.schema.encode()) ?? fail problem("invalid snapshot schema")
-    let rule = BatchExtraction { source: .Plan(move plan), prior: move snap.expected, minimum }
+    // read_snapshot verified keys, field order, bounds and accepted statuses.
+    // Keep the index with its exact immutable rows for this stream only.
+    let saved = Revision { plan: move plan, positions: row_positions(snap.expected.view_of()), rows: move snap.expected }
+    let rule = BatchExtraction { source: .Saved(move saved), minimum }
     serve_batch("extract","",.Some(move rule))
 }
 
 priv fn batch_fields(html: str, rule: BatchExtraction) -> BatchReply {
     let rows = try {
         match rule.source {
-            .Plan(plan) => {
-                if rule.minimum == 0 { plan.extract(html,rule.prior.view_of())? }
-                else { plan.recover(html, rule.prior.view_of(), rule.minimum)? }
-            },
+            .Plan(plan) => resolve_fields(parse_page(html)?, plan.spec, plan.compiled, [], 0, Map.new(), true)?,
+            .Saved(saved) => resolve_fields(parse_page(html)?, saved.plan.spec, saved.plan.compiled,
+                saved.rows.view_of(), rule.minimum, saved.positions, true)?,
             .Layouts(memory) => extract_memory(html, memory, rule.minimum)?,
         }
     } catch {
@@ -56,6 +57,7 @@ priv fn batch_fields(html: str, rule: BatchExtraction) -> BatchReply {
     }
     match rule.source {
         .Plan(plan) => batch_rows(rows.view_of(),plan.spec),
+        .Saved(saved) => batch_rows(rows.view_of(), saved.plan.spec),
         .Layouts(memory) => batch_rows(rows.view_of(),memory.revisions[memory.revisions.len()-1].plan.spec),
     }
 }

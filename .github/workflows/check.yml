@@ -132,6 +132,7 @@ jobs:
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/columns.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/panels.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/layouts37.json
+      - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/samples38.json
       - run: python3 -I -B benchmarks/window_tail/run.py --verify
       - run: python3 -I -B benchmarks/window_tail/test.py
       - name: Verify the frozen WebMainBench comparison and all page-level scores
@@ -139,8 +140,17 @@ jobs:
           python3 -I -B benchmarks/regions/test_development.py
           python3 -I -B benchmarks/regions/test_compare_development.py
           python3 -I -B benchmarks/reader_throughput/test.py
+          python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/results.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
+          python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/dialogs.json
+          python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/samples.json
+          python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/references.json
+          python3 -I -B -S benchmarks/publishers/test_compare.py
+          python3 -I -B -S benchmarks/publishers/test_followup.py
+          python3 -I -B -S benchmarks/publishers/followup.py --verify benchmarks/publishers/v038.json --against benchmarks/publishers/v037.json
+          python3 -I -B -S benchmarks/publishers/compare.py --check-freeze
+          python3 -I -B -S benchmarks/publishers/compare.py --verify benchmarks/publishers/results.json
           python3 -I -B benchmarks/regions/test_experiment.py
           python3 -I -B benchmarks/regions/experiment.py --check-freeze
           python3 -I -B benchmarks/regions/experiment.py --verify benchmarks/regions/results.json
@@ -266,6 +276,8 @@ jobs:
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
           python3 -B scripts/compact_frames.py ./spider
+          python3 -I -B benchmarks/inline_memory/test.py
+          python3 -I -B benchmarks/inline_memory/run.py --verify benchmarks/inline_memory/results.json
           python3 -I -B benchmarks/secure_frames/test.py
           for file in trial repeat rolling; do
             python3 -I -B benchmarks/secure_frames/paired.py --verify "benchmarks/secure_frames/$file.json"

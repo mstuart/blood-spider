@@ -465,11 +465,12 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
+| [191 news articles on 97 sites](benchmarks/publishers/RESULTS.md) | 0.37 main Markdown against edited article text, word F1 averaged by site | 0.8011 | 0.9233 |
 | [5,593 mixed pages on 4,611 sites](benchmarks/regions/RESULTS.md) | 0.33 main Markdown against annotated HTML, word F1 averaged by site | 0.7947 | 0.8180 |
 | [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |
 | [212 mixed pages on 147 sites](benchmarks/webmain/PROSPECTIVE_RESULTS.md) | 0.26 main Markdown, word F1 averaged by page | 0.8260 | 0.8699 |
 
-The samples represent different tasks. On the 4,611-site comparison, the paired 95% interval for Spider minus Trafilatura was −0.0296 to −0.0173. Spider had three errors and three empty results. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). The [Markdown layout replay](benchmarks/regions/LAYOUTS.md) revisits all 5,593 pages after two rounds of changes. Those replays use familiar pages. Check the output on a new sample from your own sites.
+The samples represent different tasks. On the 4,611-site comparison, the paired 95% interval for Spider minus Trafilatura was −0.0296 to −0.0173. Spider had three errors and three empty results. On the 97-site comparison, Spider matched more reference words and returned substantially more extra text. On the same pages, the [dedicated article reader](benchmarks/publishers/FOLLOWUP.md) scored 0.9059 with four missing results. The separate 385-site sample dates from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). The [Markdown layout replay](benchmarks/regions/LAYOUTS.md) revisits all 5,593 pages after two rounds of changes. Those replays use familiar pages. Check the output on a new sample from your own sites.
 
 ### Article text
 

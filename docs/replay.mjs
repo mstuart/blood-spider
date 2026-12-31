@@ -206,9 +206,33 @@ ${row("Spider 0.35", previews.current)}
 <p><a href="${repo}/blob/main/benchmarks/webmain/LISTINGS.md">Compare both collection modes on all 388 pages</a></p></section>`;
 }
 
+async function publishers(repo) {
+  const { summary, rows } = await load("publishers/results");
+  const { readers, paired } = summary;
+  const gap = paired.candidate_minus_trafilatura;
+  if (Object.keys(rows).length !== 191 || readers.candidate.sites !== 97) {
+    throw new Error("Review the publisher sample");
+  }
+  const row = (label, name) => {
+    const result = readers[name];
+    return `<tr><th scope="row">${label}</th><td>${result.site_f1.toFixed(4)}</td><td>${result.site_four.toFixed(4)}</td><td>${result.page_f1.toFixed(4)}</td></tr>`;
+  };
+  const [lo, hi] = gap.paired95;
+  return `<section id="publisher-articles" aria-label="First results on unfamiliar publishers">
+<h2>How much extra text did the readers include?</h2>
+<p>We compared main Markdown with the supplied text of 191 news articles on 97 unfamiliar sites. Spider 0.37 kept more reference words, but Trafilatura included less extra text. It led on word F1 on ${gap.worse} of the 191 articles.</p>
+<table class="spider-runs" aria-label="Article text from 97 sites"><thead><tr><th scope="col">Reader</th><th scope="col">Word F1 by site</th><th scope="col">Four-token F1 by site</th><th scope="col">Word F1 by page</th></tr></thead><tbody>
+${row("Spider 0.37", "candidate")}
+${row("Spider 0.36", "previous")}
+${row("Trafilatura 2.4", "trafilatura")}
+</tbody></table>
+<p>Our primary measure gave each site equal weight. The difference in word F1 for Spider 0.37 minus Trafilatura was ${gap.site_difference.toFixed(4)}. The paired 95% interval ran from ${lo.toFixed(4)} to ${hi.toFixed(4)}. All three readers returned text for every article.</p>
+<p><a href="${repo}/blob/main/benchmarks/publishers/RESULTS.md">Review the comparison and the screening rules</a></p></section>`;
+}
+
 async function regions(repo) {
   const { summary, rows } = await load("regions/results");
-  const { summary: layoutSummary } = await load("regions/layouts");
+  const { summary: layoutSummary } = await load("regions/references");
   const updated = layoutSummary.readers.candidate;
   const delta = layoutSummary.candidate_minus["spider_0.33.0"].word;
   const { readers, paired } = summary;
@@ -232,8 +256,8 @@ ${row("Trafilatura 2.4", "trafilatura")}
 <p>Spider 0.33 minus Trafilatura averaged ${gap.site_difference.toFixed(4)} on word F1. The paired 95% interval ran from ${lo.toFixed(4)} to ${hi.toFixed(4)}. Spider returned three errors and three empty results. The scorer counted all six as zero. These scores measure text coverage only. They say little about table layout, math or speed.</p>
 <p><a href="${repo}/blob/main/benchmarks/regions/RESULTS.md">See the breakdown by language group, layout and difficulty</a></p>
 <h3>What changed after reviewing those pages?</h3>
-<p>On the same pages, Spider 0.37 scored ${updated.word.site_f1.toFixed(4)} on word F1 and ${updated.four.site_f1.toFixed(4)} on four-token F1. Word F1 rose on ${delta.better} pages, fell on ${delta.worse} and stayed the same on ${delta.tied}. We used these pages to improve the reader, so the scores describe familiar sites.</p>
-<p><a href="${repo}/blob/main/benchmarks/regions/LAYOUTS.md">Review the changes and lost matches</a></p></section>`;
+<p>On the same pages, Spider 0.38 scored ${updated.word.site_f1.toFixed(4)} on word F1 and ${updated.four.site_f1.toFixed(4)} on four-token F1. Word F1 rose on ${delta.better} pages, fell on ${delta.worse} and stayed the same on ${delta.tied}. We used these pages to improve the reader, so the scores describe familiar sites.</p>
+<p><a href="${repo}/blob/main/benchmarks/regions/REFERENCES.md">Review the changes and lost matches</a></p></section>`;
 }
 
 async function historicalNews(repo) {
@@ -479,7 +503,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await publishers(repo)}${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

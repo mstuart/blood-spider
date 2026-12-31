@@ -27,14 +27,31 @@ for (const route of ["report", "benchmarks"]) {
       `from ${bounds[0].toFixed(4)} to ${bounds[1].toFixed(4)}`
     );
     const { summary: replay } = JSON.parse(
-      await readFile("../benchmarks/regions/layouts.json", "utf8")
+      await readFile("../benchmarks/regions/references.json", "utf8")
     );
     const delta = replay.candidate_minus["spider_0.33.0"].word;
     await expect(region).toContainText(
-      `Spider 0.37 scored ${replay.readers.candidate.word.site_f1.toFixed(4)}`
+      `Spider 0.38 scored ${replay.readers.candidate.word.site_f1.toFixed(4)}`
     );
     await expect(region).toContainText(
       `rose on ${delta.better} pages, fell on ${delta.worse}`
+    );
+    const publisher = page.locator("#publisher-articles");
+    const publisherSummary = JSON.parse(
+      await readFile("../benchmarks/publishers/results.json", "utf8")
+    ).summary;
+    await expect(publisher.locator("tbody td")).toHaveText(
+      ["candidate", "previous", "trafilatura"].flatMap((name) => {
+        const reader = publisherSummary.readers[name];
+        return [reader.site_f1, reader.site_four, reader.page_f1].map((v) =>
+          v.toFixed(4)
+        );
+      })
+    );
+    const [low, high] =
+      publisherSummary.paired.candidate_minus_trafilatura.paired95;
+    await expect(publisher).toContainText(
+      `from ${low.toFixed(4)} to ${high.toFixed(4)}`
     );
     const news = page.locator("#historical-news");
     const { summary } = JSON.parse(

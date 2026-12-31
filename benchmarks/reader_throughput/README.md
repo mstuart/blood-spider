@@ -2,6 +2,17 @@
 
 Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. The workload includes 97 mixed pages from 84 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
 
+## What happened on these pages
+
+Across [six paired rounds](results.json), Spider 0.38 finished first in all six. The median ratio of Trafilatura time to Spider time was 13.97. Spider rejected one page and recovered fewer reference words overall. All 97 attempts count in every round and in the quality scores.
+
+| Warm Python reader | Median attempts/s | Returned Markdown | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.38, main Markdown | 386.25 | 96 of 97 | 0.8132 | 0.7916 |
+| Trafilatura 2.4.0, Markdown | 27.04 | 97 of 97 | 0.8275 | 0.8091 |
+
+The rejected page contained 2,916,924 HTML bytes. Its 3,053,429-byte JSON string fit the 4 MiB frame, but the default reader stopped at the 2 MiB HTML limit. The session returned `limit`. For a saved page that size, use `spider markdown page.html --main --large-file`. This comparison measures warm calls on one machine and includes the time to reject the large page. It does not measure fetching, cold starts or processing a full archive.
+
 ## Repeat or check a run
 
 Start at the repository root. Use a local copy of the [pinned WebMainBench JSONL](../webmain/), a release build of Spider and Python 3.12 with the [existing dependencies](../articles/requirements.txt), markdown-it-py 4.0.0 and mdurl 0.1.2. Set `py` to that interpreter's path. Keep network access disabled. The runner reads local files and passes HTML strings without URLs, JavaScript or browser rendering.

@@ -13,6 +13,16 @@ priv fn md_cell_document(page: bsoup.Soup, node: bsoup.Node) -> bool {
     false
 }
 
+priv fn md_linked_markup(raw: str) -> bool {
+    if raw.len() < 3 { return false }
+    for i in 0..(raw.len()-2) {
+        if raw.byte(i) != '<' { continue }
+        let letter = raw.byte(i+1)
+        if (letter == 'a' || letter == 'A') && std.text.is_ascii_space(raw.byte(i+2)) { return true }
+    }
+    false
+}
+
 // Keep ordinary dialogs out, including explicit modals, forms, prompts
 // and linked offers. Require structured reference material in a labeled
 // region. Ignore hidden content and the controls themselves as evidence.
@@ -25,6 +35,8 @@ priv fn md_reference_dialog(page: bsoup.Soup, node: bsoup.Node, mut sample: bool
     let document = false
     let parts = 0u64
     let code = 0u64
+    let controls = 0u64
+    let linked_markup = false
     let rows = 0u64
     let headers = 0u64
     let tables = 0u64
@@ -38,12 +50,15 @@ priv fn md_reference_dialog(page: bsoup.Soup, node: bsoup.Node, mut sample: bool
             if page.kind(child) is .Text | .CData {
                 let size = page.data(child).trim().len()
                 bytes += size
-                if page.name(branch) == "code" { code += size }
+                if page.name(branch) == "code" {
+                    code += size
+                    if !linked_markup { linked_markup = md_linked_markup(page.data(child)) }
+                }
                 continue
             }
             if !(page.kind(child) is .Tag) || md_skip(page,child) || inactive_markup(page,child) { continue }
             let tag = page.name(child)
-            if tag == "button" { continue }
+            if tag == "button" { controls += 1; continue }
             let role = std.text.ascii_lower_str(signal(page,child,"role",""))
             if tag == "a" || tag == "form" || tag == "input" || tag == "textarea" ||
                 md_omit(tag,role) || depth >= 32 { return false }
@@ -67,6 +82,8 @@ priv fn md_reference_dialog(page: bsoup.Soup, node: bsoup.Node, mut sample: bool
     if tables == 1 && headers >= 2 && rows >= 12 { return true }
     if !document || parts != 1 || bytes < 240 { return false }
     if md_cell_document(page,node) { return true }
-    sample = code >= 240
+    // A snippet with its own links and several actions is usually an
+    // embed widget. Leave it to the full Markdown conversion.
+    sample = code >= 240 && !(linked_markup && controls > 1)
     sample
 }

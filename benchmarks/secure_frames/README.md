@@ -2,6 +2,18 @@
 
 Run two Spider builds against the **same** local TLS server and libcurl helper. This measures the effect of a CLI change separately for buffered and rolling HTTPS output. Use two optimized builds made with the same compiler and settings. Keep the host quiet and choose a new report path.
 
+## How much memory did the change save?
+
+On Linux, a rolling crawl can now read the rest of a large inline HTTPS reply directly into the page buffer. This avoids holding another copy of that body. Total resident memory includes more than those buffers.
+
+- In the [first trial](trial.json) and [repeat](repeat.json), a prototype used the new reader in both modes. At 512 kB, the rolling CLI's peak RSS fell in all 12 pairs in each run. The median paired ratios were 0.954 and 0.960. Buffered output saw little change. Another verification job overlapped the first 11 seconds of the first trial.
+- The [rolling-only build](rolling.json) kept the original buffered path. At 512 kB, rolling peak RSS fell in only two of 12 pairs and the median paired ratio was 1.020. Peak RSS rose on small replies even though they bypassed the new path. Elapsed times varied across rounds and controls.
+- A [follow-up on the same binaries](../inline_memory/) measured anonymous memory separately at 512 kB and 1.8 MiB. It fell in every rolling pair at both sizes. The total resident high-water mark fell consistently only on the larger replies.
+
+All three reports here include the 96 timed crawls for that run. Check all three with `python3 -I -B benchmarks/secure_frames/paired.py --verify FILE`, replacing `FILE` with the path to each report. Treat these as measurements of the local fixture. They do not establish a general throughput gain.
+
+## Repeat a comparison
+
 The live runner needs Linux 5.3 or newer with pidfds, access to your own processes under `/proc`, Python 3.12, OpenSSL and a temporary directory that permits execution. The [helper build instructions](../../pool/README.md) cover libcurl. The Python tools use only the standard library.
 
 ```sh

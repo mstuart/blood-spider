@@ -1,6 +1,8 @@
 # Benchmark Blood Spider
 
-Compare the [first results against annotated HTML on 4,611 sites](regions/RESULTS.md), the [first results on 385 historical news sites](daniel/RESULTS.md) and the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
+Compare the [article scores on 97 unfamiliar sites](publishers/RESULTS.md), the [first results against annotated HTML on 4,611 sites](regions/RESULTS.md), the [first results on 385 historical news sites](daniel/RESULTS.md) and the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
+
+For 0.38, [check the reference reader on 5,593 familiar pages](regions/REFERENCES.md), [compare resident readers](reader_throughput/) and [measure HTTPS response buffers](secure_frames/).
 
 For 0.37, [check the layout changes on 5,593 known pages](regions/LAYOUTS.md), [compare four ways to call the Markdown reader](markdown_sessions/) and [test optional buttons in Chromium](css_selectors/#optional-buttons).
 

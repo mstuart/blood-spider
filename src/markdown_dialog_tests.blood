@@ -46,3 +46,17 @@ test "supplemental code dialogs do not interrupt a longer document" {
     let table = "<table><tr><td>$sample</td></tr></table>"
     assert main_markdown("$body$table")?.contains("segment.length")
 }
+
+test "embed controls distinguish linked snippets from reference code" {
+    let open = "<div role='dialog' aria-labelledby='code'><div role='document'><h2 id='code'>Sample</h2>"
+    let controls = "<button>Copy</button><button>Share</button>"
+    let copy = "Use this sample to reference our project. ".repeat(8)
+    let link = "&lt;A href='https://example.org/'&gt;$copy&lt;/A&gt;"
+    let body = "<code>$link</code></div></div>"
+    assert main_markdown("$open$controls$body")?.is_empty()
+    assert markdown("$open$controls$body")?.contains("reference our project")
+    assert main_markdown("$open<button>Copy</button>$body")?.contains("reference our project")
+    assert main_markdown("$open$controls<code>$copy</code></div></div>")?.contains("reference our project")
+    assert md_linked_markup("before<a\n")
+    assert !md_linked_markup("<abbr>sd</abbr>")
+}

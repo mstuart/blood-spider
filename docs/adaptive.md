@@ -92,16 +92,23 @@ A table can list **Stock** and **Orders** twice, once for East and once for West
   <thead>
     <tr>
       <th rowspan="2">Product</th>
-      <th colspan="2">East</th><th colspan="2">West</th>
+      <th colspan="2">East</th>
+      <th colspan="2">West</th>
     </tr>
     <tr>
-      <th>Stock</th><th>Orders</th><th>Stock</th><th>Orders</th>
+      <th>Stock</th>
+      <th>Orders</th>
+      <th>Stock</th>
+      <th>Orders</th>
     </tr>
   </thead>
   <tbody>
     <tr data-sku="A">
-      <th scope="row">Pen</th><td>30</td><td>18</td>
-      <td><b data-testid="slot4">7</b></td><td>12</td>
+      <th scope="row">Pen</th>
+      <td>30</td>
+      <td>18</td>
+      <td><b data-testid="slot4">7</b></td>
+      <td>12</td>
     </tr>
   </tbody>
 </table>

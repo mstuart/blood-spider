@@ -205,7 +205,7 @@ The main filter can retain a long directory when a numbered series or several ti
 
 A page can put the only story in a side column. When the other columns contain links or a form, Spider checks for a single eligible `aside` with a title and substantial paragraphs. It leaves competing side columns out.
 
-Some reference pages keep table entries in labeled dialogs. The main reader can keep a long table with headings, a document in a table cell, or a code example that accounts for at least a quarter of the remaining unlinked text. It skips explicit modals and dialogs with forms or links. Check a few examples before using the output as a reference manual.
+Some reference pages keep table entries in labeled dialogs. The main reader can keep a long table with headings, a document in a table cell, or a code example that accounts for at least a quarter of the remaining unlinked text. It skips explicit modals and dialogs with forms or links. It also skips standalone code samples that contain HTML links and offer several actions, such as copying and sharing a widget. Omit `--main` if you need those snippets. Check a few examples before using the output as a reference manual.
 
 ### Preserve the full document
 

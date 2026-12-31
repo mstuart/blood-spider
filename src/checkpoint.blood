@@ -16,6 +16,11 @@ priv struct Visit {
     priv sha256: str = ""
     @std.Json(omit_empty)
     priv original: str = ""
+    @std.Json(omit_empty)
+    priv role: str = ""
+    // Bind even a pending listing to the successful listing that discovered it.
+    @std.Json(omit_empty)
+    priv next_listing: Option<u64> = .None
 }
 
 // Cursor separates completed from pending visits. Include the collected
@@ -29,6 +34,8 @@ priv struct Checkpoint {
     priv cookies: str = ""
     priv follow: str = ""
     priv paginate: bool = false
+    @std.Json(omit_empty)
+    priv detail: str = ""
     priv keep_going: bool = false
     @std.Json(omit_empty)
     priv filters: Option<UrlFilters> = .None
@@ -47,6 +54,7 @@ priv struct Index {
 }
 
 priv fn options_valid(opts: CrawlOptions) -> bool {
+    if !opts.detail.is_empty() && (!opts.paginate || (try compile_css(opts.detail)) is .Err(_)) { return false }
     valid_filters(opts.filters) && (opts.filters.follow_attr.is_empty() || !opts.follow.is_empty()) &&
         (!opts.paginate || opts.follow.is_empty()) && opts.follow.len() <= 512 && opts.depth <= 32 && opts.limit >= 1 && opts.limit <= QUEUE_LIMIT &&
         opts.jobs > 0 && opts.jobs <= 16 && opts.delay_ms <= 60000 &&
@@ -78,6 +86,7 @@ priv fn encode_checkpoint(mut state: Checkpoint) -> str {
 priv fn decode_checkpoint(bytes: [u8], version: u64) -> Checkpoint fails { CrawlError } {
     let state = std.json.decode_bytes<Checkpoint>(bytes) ?? fail CrawlError.State
     if version == 2 && !state.pages.is_empty() { fail .State }
+    if state.version != 4 && state.version != 5 && !state.detail.is_empty() { fail .State }
     if version == 2 || state.version == 5 {
         if !std.bytes.eq(bytes, std.json.encode(state)) { fail .State }
     }
@@ -106,8 +115,10 @@ priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
     let filters = saved_filters(opts.filters)
     let version = if !opts.journal.is_empty() { 2u64 } else if filters is .Some(_) { 3u64 } else { 1u64 }
     if !opts.resume {
-        return Checkpoint { version, filters: move filters, keep_going: opts.keep_going, seed: seed.clone(), depth: opts.depth, renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(), paginate: opts.paginate,
-            queue: [Visit { url: seed.clone(), depth: 0 }] }
+        let role = if opts.detail.is_empty() { "" } else { "listing" }
+        return Checkpoint { version, filters: move filters, keep_going: opts.keep_going, seed: seed.clone(), depth: opts.depth,
+            renderer: opts.renderer.clone(), cookies: opts.cookies.clone(), follow: opts.follow.clone(), paginate: opts.paginate,
+            detail: opts.detail.clone(), queue: [Visit { url: seed.clone(), depth: 0, role: move role }] }
     }
     let bytes = if opts.journal.is_empty() {
         std.sys.Fs.read_regular_bounded_nofollow(opts.state, STATE_BYTES) ?? fail CrawlError.State
@@ -115,7 +126,8 @@ priv fn read_checkpoint(seed: str, opts: CrawlOptions) -> Checkpoint
     let state = decode_checkpoint(bytes.view_of(), version)?
     if std.json.encode(state.filters) != std.json.encode(filters) || state.attempts > opts.limit ||
         state.keep_going != opts.keep_going || state.seed != seed || state.depth != opts.depth || state.renderer != opts.renderer ||
-        state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate { fail .State }
+        state.cookies != opts.cookies || state.follow != opts.follow || state.paginate != opts.paginate ||
+        state.detail != opts.detail { fail .State }
     if state.cursor > 0 && !opts.cookies.is_empty() && !(std.sys.Fs.exists(opts.cookies) ?? fail CrawlError.Cookies) {
         fail .Cookies
     }
@@ -137,13 +149,34 @@ priv fn checkpoint_url(value: str, origin: str) -> str fails { CrawlError } {
 }
 
 priv fn matches_visit(page: Page, visit: Visit) -> bool {
-    page.url == visit.result && page.depth == visit.depth && page.status >= 200 &&
+    page.url == visit.result && page.depth == visit.depth && page.role == visit.role && page.status >= 200 &&
         page.status < 300 && page.status != 206 && page.html.len() <= PAGE_BYTES
+}
+
+// In a detail crawl only one listing per level may discover children. It
+// reserves the first slot of the next level for pagination, when available.
+priv fn validate_roles(state: Checkpoint) fails { CrawlError } {
+    let listing = 0u64
+    for i in 0..state.queue.len() {
+        let visit = state.queue[i]
+        if state.detail.is_empty() {
+            if !visit.role.is_empty() || visit.next_listing is .Some(_) { fail .State }
+            if state.paginate && visit.depth != i { fail .State }
+        } else if i == listing {
+            if !state.paginate || visit.role != "listing" { fail .State }
+            if visit.next_listing is .Some(next) {
+                if visit.result.is_empty() || visit.depth >= state.depth || next <= i || next >= state.queue.len() ||
+                    state.queue[next - 1].depth != visit.depth || state.queue[next].depth != visit.depth + 1 { fail .State }
+                listing = next
+            }
+        } else if visit.role != "detail" || visit.next_listing is .Some(_) { fail .State }
+    }
 }
 
 // Treat checkpoint URLs as untrusted input, including those already marked
 // complete. Reconstruct both membership sets from validated records.
 priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError } {
+    validate_roles(state)?
     let index = Index {}
     let last = 0u64
     let attempted = 0u64
@@ -157,7 +190,7 @@ priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError 
         if i >= state.cursor && (visit.attempted || !visit.result.is_empty()) { fail .State }
         if !valid_failure(visit, state.keep_going && i > 0) { fail .State }
         if visit.attempted { attempted += 1 }
-        if i > 0 && (visit.depth == 0 || visit.depth > reached || (state.paginate && visit.depth != i)) { fail .State }
+        if i > 0 && (visit.depth == 0 || visit.depth > reached) { fail .State }
         let url = checkpoint_url(visit.url, origin)?
         if visit.depth > state.depth || visit.depth < last || visit.depth > last + 1 ||
             !index.known.insert(move url) { fail .State }
@@ -167,7 +200,7 @@ priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError 
             continue
         }
         if !visit.attempted || !index.finished.insert(checkpoint_url(visit.result, origin)?) { fail .State }
-        reached = visit.depth + 1
+        if visit.role != "detail" { reached = visit.depth + 1 }
         if state.version == 2 {
             if visit.sha256.len() != 64 { fail .State }
             continue

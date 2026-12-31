@@ -5,6 +5,7 @@ from http.client import HTTPConnection, IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 import re
+import secrets
 import sqlite3
 
 from .plan import decode, encode, integer, MAX_BODY
@@ -28,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
         if not auth.isascii() or not hmac.compare_digest(auth, self.server.authorization):
             self.send_error(401)
             return
-        if self.path not in ("/claim", "/renew", "/fail", "/finish"):
+        if self.path not in ("/claim", "/retry-claim", "/renew", "/fail", "/finish"):
             self.send_error(404)
             return
         try:
@@ -70,15 +71,20 @@ class Remote:
         self.authorization = authorization()
 
     def call(self, action, message):
-        if action != "finish":
+        if action == "claim":
+            body = encode(dict(message, request_id=secrets.token_hex(16)))
+            # Older coordinators ignore request_id. Use a distinct retry path
+            # so they reject the retry instead of granting another lease.
+            retry = "retry-claim"
+        elif action == "finish":
+            body = encode(dict(message, idempotent=True))
+            retry = action
+        else:
             return self.request(action, encode(message))
-        # Only a completion can prove it was already committed. Retry the
-        # identical batch once on a new connection, never the crawl itself.
-        body = encode(dict(message, idempotent=True))
         try:
             return self.request(action, body)
         except (OSError, IncompleteRead):
-            return self.request(action, body)
+            return self.request(retry, body)
 
     def request(self, action, body):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=15)

@@ -1,0 +1,270 @@
+import { strict as assert } from "node:assert";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { Spider } from "./index.js";
+
+const index = `<a class="product" href="/item#top">Item</a>
+<a class="product" href="/item">Duplicate</a>
+<a class="product" href="/blocked">Robots</a>
+<a class="product" rel="nofollow" href="/private">Private</a>
+<a href="/other">Unrelated</a>`;
+const item = "<h1>Café</h1>\n";
+const options = { follow: "a.product", depth: 1, limit: 25 };
+
+// Gate the second response so the seed must arrive before the crawl finishes.
+async function catalog(t, status = 200) {
+  const requests = [];
+  let requested;
+  const pending = new Promise(resolve => { requested = resolve; });
+  const server = createServer((req, res) => {
+    requests.push(req.url);
+    const send = (html, code = 200) => {
+      res.writeHead(code, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": Buffer.byteLength(html),
+      });
+      res.end(html);
+    };
+    if (req.url === "/robots.txt") send("User-agent: *\nDisallow: /blocked\n");
+    else if (req.url === "/") send(index);
+    else if (req.url === "/item") {
+      requested(res);
+      if (status !== 200) send(item, status);
+    } else send("", 404);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  return { url, requests, pending, spider: new Spider({ timeoutMs: 8000 }) };
+}
+
+test("live crawl streams before completion and filters same-origin links", { timeout: 12000 }, async t => {
+  const { url, requests, pending, spider } = await catalog(t);
+  const pages = spider.crawlPages(url, options);
+  t.after(() => pages.close());
+  assert.deepEqual(await pages.next(), { done: false, value: { url, html: index, status: 200, depth: 0 } });
+  const response = await pending;
+  response.setHeader("Content-Length", Buffer.byteLength(item));
+  response.setHeader("Content-Type", "text/html; charset=utf-8");
+  response.end(item);
+  const products = [];
+  for await (const page of pages) products.push(page);
+  assert.deepEqual(products, [{ url: url + "item", html: item, status: 200, depth: 1 }]);
+  assert.deepEqual(requests, ["/robots.txt", "/", "/item"]);
+  assert.equal((await pages.next()).done, true);
+});
+
+test("depth zero only requests the seed and robots denial rejects", async t => {
+  const { url, requests, spider } = await catalog(t);
+  const pages = spider.crawlPages(url, { depth: 0, limit: 1 });
+  assert.equal((await pages.next()).value.html, index);
+  assert.equal((await pages.next()).done, true);
+  await assert.rejects(spider.crawlPages(url + "blocked").next(), /Robots/);
+  assert.deepEqual(requests, ["/robots.txt", "/", "/robots.txt"]);
+});
+
+test("a late 503 rejects after a valid seed", async t => {
+  const { url, spider } = await catalog(t, 503);
+  const pages = spider.crawlPages(url, options);
+  assert.equal((await pages.next()).value.url, url);
+  await assert.rejects(pages.next(), /exited with 2.*503/);
+});
+
+test("break cancels a live request before its response", { timeout: 10000 }, async t => {
+  const { url, spider, pending } = await catalog(t);
+  const pages = spider.crawlPages(url, options);
+  let disconnected;
+  for await (const page of pages) {
+    assert.equal(page.depth, 0);
+    disconnected = once(await pending, "close");
+    break;
+  }
+  assert.ok(disconnected);
+  await disconnected;
+  assert.equal((await pages.next()).done, true);
+});
+
+const url = "https://example.test/";
+const seed = { url, html: "hello", status: 200, depth: 0 };
+const good = JSON.stringify(seed);
+const follow = 'a[data-name="a b"]';
+const done = { done: true, value: undefined };
+
+async function stub(t, body, { timeoutMs = 4000, crawl = { depth: 1, follow } } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "crawl stub "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const binary = join(dir, "crawl.cjs");
+  const args = ["crawl", url, "--stream", "--depth", String(crawl.depth ?? 2), "--limit", String(crawl.limit ?? 50)];
+  if (crawl.follow) args.push("--follow", crawl.follow);
+  await writeFile(binary, `#!/usr/bin/env node
+const fs = require("node:fs");
+fs.writeFileSync(__filename + ".pid", String(process.pid));
+require("node:assert/strict").deepEqual(process.argv.slice(2), ${JSON.stringify(args)});
+const seed = ${good};
+const good = JSON.stringify(seed);
+const hang = () => setInterval(() => {}, 30000);
+${body}\n`, { mode: 0o700 });
+  const pages = new Spider({ binary, timeoutMs }).crawlPages(url, crawl);
+  t.after(() => pages.close());
+  return {
+    pages, binary,
+    async reaped() {
+      const pid = Number(await readFile(binary + ".pid", "utf8"));
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+      await pages.close();
+      assert.deepEqual(await pages.next(), done);
+    },
+  };
+}
+
+test("reject invalid seeds and unsupported crawl options before starting Spider", async () => {
+  const spider = new Spider({ binary: "/missing/spider" });
+  for (const bad of [
+    null, true, "", "--renderer", "file:///a", "https://", "https:bad", "http:///host",
+    "http://127.1:8000/", "http://127.0.0.01/", "http://0x7f000001/", "http://2130706433/",
+    "http://%31%32%37.%31/",
+    "https://u:p@host/", "https://@host/", "http://host:/", "http://host:0/", "http://host:65536/",
+    url + "\0", url + " ", url + "\\", url + "\ud800", url + "é".repeat(4096),
+  ]) assert.throws(() => spider.crawlPages(bad), TypeError);
+  for (const bad of [
+    null, [], true, { renderer: "file" }, { cookies: "jar" }, { follow: null }, { follow: true },
+    ...["", " ", " --renderer", "a\0", "\ud800", "é".repeat(257)].map(follow => ({ follow })),
+  ]) assert.throws(() => spider.crawlPages(url, bad), TypeError);
+  for (const n of [-1, false, 1.5, NaN, "1", Infinity, null]) {
+    assert.throws(() => spider.crawlPages(url, { depth: n }), RangeError);
+    assert.throws(() => spider.crawlPages(url, { limit: n }), RangeError);
+  }
+  assert.throws(() => spider.crawlPages(url, { depth: 33 }), RangeError);
+  for (const limit of [0, 1001]) assert.throws(() => spider.crawlPages(url, { limit }), RangeError);
+  await assert.rejects(spider.crawlPages(url).next(), /ENOENT/);
+});
+
+test("a delayed reader retains output after the worker exits, with default options", async t => {
+  const { pages, reaped } = await stub(t, "console.log(good)", { timeoutMs: 400, crawl: {} });
+  await delay(500);
+  assert.deepEqual(await pages.next(), { done: false, value: seed });
+  assert.deepEqual(await pages.next(), done);
+  await reaped();
+});
+
+test("split UTF-8 and the exact HTML byte limit survive pipe boundaries", async t => {
+  const { pages, reaped } = await stub(t, `
+    const line = Buffer.from(JSON.stringify({...seed, html:"é".repeat(1048576)}) + "\\n");
+    const cut = line.indexOf("é") + 1;
+    process.stdout.write(line.subarray(0, cut), () => {
+      setTimeout(() => process.stdout.end(line.subarray(cut)), 30);
+    });
+  `, { crawl: { depth: 32, limit: 1000, follow: "é".repeat(256) } });
+  const { value } = await pages.next();
+  assert.equal(value.html, "é".repeat(1048576));
+  assert.deepEqual(await pages.next(), done);
+  await reaped();
+});
+
+test("empty, malformed, duplicate, or inconsistent seed replies stop the process", async t => {
+  const invalid = [
+    "", "\n", "broken\n", "[]\n", "{}\n", good.replace("{", '{"d\\u0065pth":0,') + "\n",
+    good.replace('"depth":0', '"depth":0.0') + "\n",
+    good.replace('"status":200', '"status":200.000000000000001') + "\n",
+    ...[
+      { html: null }, { html: "\ud800" }, { status: true }, { status: 206 }, { status: 301 },
+      { depth: false }, { depth: 1 }, { extra: true }, { url: url + "#fragment" },
+      { url: "https://other.test/" }, { url: "http://example.test/" }, { url: "https://example.test:8080/" },
+    ].map(fields => JSON.stringify({ ...seed, ...fields }) + "\n"),
+  ];
+  for (const frame of invalid) {
+    const { pages, reaped } = await stub(t, `process.stdout.write(${JSON.stringify(frame)})`);
+    await assert.rejects(pages.next(), { name: "SpiderError", message: /no seed|Invalid crawl page 1/ });
+    await reaped();
+  }
+  const { pages } = await stub(t, "process.stdout.write(Buffer.from([255, 10]))");
+  await assert.rejects(pages.next(), /Invalid crawl page 1/);
+});
+
+test("preserve valid records before terminal errors or malformed tails", async t => {
+  for (const [tail, message] of [
+    ["process.exitCode = 1", /exited with 1/],
+    ["console.error('failure'); process.exitCode = 2", /exited with 2.*failure/],
+    ["process.stdout.write(good)", /Unterminated/],
+    ["console.log('broken'); hang()", /Invalid crawl page 2/],
+    ["console.log(JSON.stringify({...seed, depth:1}))", /Invalid crawl page 2/],
+    ["console.log(JSON.stringify({...seed, url:seed.url+'b'}))", /Invalid crawl page 2/],
+    ["console.log(JSON.stringify({...seed, depth:2, url:seed.url+'b'}))", /Invalid crawl page 2/],
+  ]) {
+    const { pages, reaped } = await stub(t, "console.log(good); " + tail);
+    assert.deepEqual((await pages.next()).value, seed);
+    await assert.rejects(pages.next(), message);
+    await reaped();
+  }
+});
+
+test("enforce attempt, depth, HTML, frame and diagnostic budgets", async t => {
+  for (const [body, message, crawl] of [
+    ["console.log(good); console.log(JSON.stringify({...seed, depth:1, url:seed.url+'b'}))", /page 2/, { limit: 1 }],
+    ["console.log(good); console.log(JSON.stringify({...seed, depth:1, url:seed.url+'b'}))", /page 2/, { depth: 0 }],
+    [`[0,1,2,1].forEach((depth, i) => console.log(JSON.stringify({...seed, depth, url:seed.url+i})))`, /page 4/, {}],
+    ["console.log(JSON.stringify({...seed, html:'é'.repeat(1048577)}))", /page 1/],
+    ["process.stdout.write('x'.repeat(13 * 1024 ** 2)); hang()", /size limit/],
+    ["process.stderr.write('x'.repeat(1024 ** 2 + 1)); hang()", /stderr/],
+  ]) {
+    const { pages, reaped } = await stub(t, body, { crawl });
+    await assert.rejects(async () => { for await (const page of pages) assert.ok(page.url); }, message);
+    await reaped();
+  }
+});
+
+test("deadline includes incomplete lines and the wait for exit", async t => {
+  for (const body of ["process.stdout.write('x')", "process.stdout.end()"]) {
+    const { pages, reaped } = await stub(t, body + "; hang()", { timeoutMs: 400 });
+    await assert.rejects(pages.next(), /timed out/);
+    await reaped();
+  }
+});
+
+test("consumer exceptions and close during a pending read reap the worker", async t => {
+  const one = await stub(t, "console.log(good); hang()");
+  const consumer = new Error("consumer");
+  await assert.rejects(async () => {
+    for await (const page of one.pages) throw consumer;
+  }, consumer);
+  await one.reaped();
+
+  const { pages, reaped } = await stub(t, "console.log(good); hang()");
+  assert.deepEqual((await pages.next()).value, seed);
+  const next = pages.next();
+  await assert.rejects(pages.next(), { name: "SpiderError", message: /busy/ });
+  await Promise.all([pages.close(), pages.close()]);
+  assert.deepEqual(await next, done);
+  await reaped();
+});
+
+test("idle readers exert backpressure across more than 64 MiB of output", async t => {
+  const { pages, reaped, binary } = await stub(t, `
+    console.log(good);
+    (async () => {
+      const html = 'x'.repeat(1024 ** 2);
+      for (let i = 0; i < 65; i++) {
+        const line = JSON.stringify({...seed, url:seed.url+i, depth:1, html}) + "\\n";
+        await new Promise(resolve => process.stdout.write(line, resolve));
+        if (!i) fs.writeFileSync(__filename + ".drained", "yes");
+      }
+    })();
+  `, { timeoutMs: 1000, crawl: { limit: 100 } });
+  assert.equal((await pages.next()).value.depth, 0);
+  await delay(1100);
+  await assert.rejects(readFile(binary + ".drained"), { code: "ENOENT" });
+  let bytes = 0;
+  for await (const page of pages) bytes += page.html.length;
+  assert.equal(bytes, 65 * 1024 ** 2);
+  assert.equal(await readFile(binary + ".drained", "utf8"), "yes");
+  await reaped();
+});

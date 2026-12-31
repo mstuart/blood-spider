@@ -1,23 +1,21 @@
-# Blood Spider 0.38.0
+# Blood Spider 0.39.0
 
-## Check the source of each value
+## Read listing pages and save details
 
-If a table has two **Fare** columns, include the group and the field name in [each cell’s headers](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/adaptive.md#check-a-table-with-grouped-headers). Spider can withhold a value when a column moves to a different group.
+Use [`crawl --paginate --detail 'a.book' --schema detail.json`](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/detail.md) to follow the next listing and extract rows only from the linked books. Include listing requests in the depth and attempt budgets. A journal can resume both kinds of work and export just the details.
 
-[Read JSON-LD in a session](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/integrations.md#reuse-a-json-ld-worker) in Python, Node.js or Rust. Pick a type once, send several pages to one worker and check the number of rejected scripts on each page.
+Use [`/..` in native XPath](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/query.md#read-a-value-from-a-parent-or-sibling) to reach the enclosing item from a title or link. Spider returns each parent once within the current scope.
 
-## Wait for the rows you requested
+## Check which product supplied a price
 
-On pages that update the page number before replacing the results, use [`rowPageAttr`](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/browser.md#continue-past-a-page-of-duplicates) to check which page the rows belong to. In a browser plan, [`itemsPath`](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/browser.md#read-a-nested-array) can select a nested array before projecting API fields.
+If the same row key now identifies a different item, Spider can [withhold the price](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/adaptive.md#catch-a-price-from-a-different-product) and report drift. Inspect existing snapshots and record a new one where the item needs SKU evidence.
 
-## Read saved articles and documents
+## Choose a reader for saved stories
 
-Try [main Markdown](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/query.md#keep-the-main-content) on a reference table, a code example or a story in a side column. The reader also removes some groups of recommended links. Review the [development replay](https://github.com/mstuart/blood-spider/blob/v0.38.0/benchmarks/regions/REFERENCES.md) before applying these rules to an archive.
+Use [`prose`](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/query.md#read-the-body-of-a-story) for the visible story body in plain text or Markdown. On [191 development articles](https://github.com/mstuart/blood-spider/blob/v0.39.0/benchmarks/publishers/PROSE.md), prose Markdown averaged 0.9446 word F1 by site. On [1,171 older pages](https://github.com/mstuart/blood-spider/blob/v0.39.0/benchmarks/daniel/PROSE.md), the existing article reader scored higher than prose. Check headings, leads and endings on a few of your own pages.
 
-The [DOCX reader](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/documents.md) skips deleted rows and text moved elsewhere. Check the result against the document with tracked changes accepted.
+Python, Node.js and Rust clients can reuse [prose workers](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/integrations.md#read-larger-saved-pages). In reader batches, append `--large-file` to accept more than 2 MiB of HTML. Each encoded JSON line must still fit in 4 MiB including quotes and escapes.
 
-## Back up crawl state before upgrading
+## Recover an interrupted claim
 
-[Single-file checkpoints](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/pages/guide.md#resume-after-interruption) now include a checksum over saved pages, crawl settings and progress. Spider reads version 1 and 3 files and writes version 5 on the next save. Older releases cannot resume that copy. Journal users can keep their existing manifests.
-
-For large HTTPS responses, [rolling mode](https://github.com/mstuart/blood-spider/blob/v0.38.0/benchmarks/secure_frames/README.md) can read directly into the page buffer. Buffered crawls keep their previous read path.
+Upgrade the [pipeline coordinator and workers](https://github.com/mstuart/blood-spider/blob/v0.39.0/docs/pipeline.md#connect-another-host) together. If the coordinator commits a lease and the reply gets lost, the worker can retry the same claim once. A retry during the lease returns the original work without consuming another attempt. Opening an older database adds a receipt table. Back up the queue first.

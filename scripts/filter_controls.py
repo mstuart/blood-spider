@@ -79,7 +79,7 @@ def files_and_batch(folder):
         {"ok": bool(expected["blocks"]), "collection": expected} for _, expected in cases
     ]
     for args in (("article", FLAG), ("markdown", FLAG), ("collection", FLAG, FLAG),
-                 ("collection", FLAG, "--large-file")):
+                 ("collection", FLAG, "--main")):
         run("batch", *args, status=2)
 
     file.write_text("<script>" + "x" * 2097152 + "</script>" + INDEX, encoding="utf-8")

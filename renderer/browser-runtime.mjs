@@ -143,7 +143,7 @@ async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, d
   const end = performance.now() + timeout;
   for (;;) {
     const remaining = end - performance.now();
-    check(remaining > 0); // Playwright treats a timeout of zero as unlimited.
+    if (!(remaining > 0)) throw new DOMException("", "TimeoutError"); // Zero disables the timeout.
     const options = { timeout: Math.ceil(remaining) };
     if (attr) {
       if (await locator.getAttribute(attr, options) === value) return;
@@ -203,7 +203,7 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
   function remaining() {
     if (!waiting) return defaultMs;
     const timeout = Math.ceil(deadline - performance.now());
-    check(timeout > 0); // Zero disables Playwright's timeout.
+    if (!(timeout > 0)) throw new DOMException("", "TimeoutError");
     return timeout;
   }
 

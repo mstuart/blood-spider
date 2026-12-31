@@ -26,7 +26,7 @@ test "repair HTML uses the same prepared selector and removes subtrees after rep
     assert query_html(html,plan,false)? == query_json(html,plan)?
     let field = prepare_field(Field { name: "value", css: "ul > li" })?
     let input = std.json.encode(html)
-    let response = batch_record("css",input,"",.Some(field),.None,false,true)
+    let response = batch_record("css",input,"",.Some(field),.None,BatchFlags { repair_html: true })
     assert response.ok && response.line == "{\"ok\":true,\"values\":[\"Oak\",\"Pine\",\"Ad\"]}\n"
     let ids = prepare_field(Field { name: "value", xpath: "//li/@data-id" })?
     assert select_html(ids,html,true)?[0] == "A" && select_html(ids,html,false)?[0] == "B"

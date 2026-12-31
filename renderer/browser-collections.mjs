@@ -144,7 +144,7 @@ async function settle(page, locator, options, accept) {
       const result = await accept(values, deadline, key, marker);
       if (result !== undefined) return result;
     }
-    if (now >= deadline) throw new Error();
+    if (now >= deadline) throw new DOMException("", "TimeoutError");
     await page.waitForTimeout(Math.max(0, Math.min(50, deadline - performance.now())));
   }
 }

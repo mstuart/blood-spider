@@ -93,7 +93,7 @@ Add `--filter-controls` to `batch collection`, `crawl URL --collections` or `exp
 
 ## Read larger saved pages
 
-Use `spider collection FILE --large-file` for a trusted local UTF-8 file up to 4 MiB. This also works with `article`. Spider builds the document tree before checking the node count, so a densely marked up file can use substantially more memory than its size on disk. Network requests, rendered pages, client libraries and batch records keep the 2 MiB HTML limit.
+Use `spider collection FILE --large-file` for a trusted local UTF-8 file up to 4 MiB. This also works with `article`. Spider builds the document tree before checking the node count, so a densely marked up file can use substantially more memory than its size on disk. For a [batch](pages/api.md#process-saved-pages-in-a-batch), run `spider batch collection --large-file`. The encoded JSON string, including quotes and escapes, must still fit in 4 MiB. Network and rendered pages retain the 2 MiB HTML limit.
 
 ## Handle empty pages and limits
 

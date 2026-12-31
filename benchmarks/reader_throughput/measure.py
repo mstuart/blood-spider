@@ -30,12 +30,15 @@ def interpret(name, reply):
     return reply, "ok" if reply.strip() else "empty"
 
 
-def start(binary, stack, source):
+def start(binary, stack, source, large_file=False):
     require("blood_spider" not in sys.modules and "trafilatura" not in sys.modules, "reader preloaded")
     before = perf_counter_ns()
     import blood_spider
 
-    session = stack.enter_context(blood_spider.Spider(binary).markdown_session(main=True))
+    client = blood_spider.Spider(binary)
+    worker = (client.markdown_session(main=True, large_file=True) if large_file
+              else client.markdown_session(main=True))
+    session = stack.enter_context(worker)
 
     def spider(html):
         result, = session.markdown_many([html])
@@ -79,7 +82,7 @@ def timed(name, reader, order, pages, expected):
     return [name, elapsed, p.fingerprint(stamps)]
 
 
-def measure(binary, corpus, smoke, replay=None):
+def measure(binary, corpus, smoke, replay=None, large_file=False):
     require(sys.version_info[:2] == (3, 12), "use Python 3.12")
     for package, pin in p.prospective.protocol()["packages"].items():
         require(version(package) == pin, f"expected {package}=={pin}")
@@ -96,9 +99,14 @@ def measure(binary, corpus, smoke, replay=None):
     identity = hashes()
     ver = subprocess.check_output([binary, "--version"], timeout=10, text=True).strip()
     env = dict(python=platform.python_version(), platform=platform.platform(), spider=ver, **identity)
+    if replay:
+        require(large_file == replay["environment"].get("large_file", False),
+                "use the recorded --large-file setting")
+    if large_file:
+        env["large_file"] = True
     startup, rounds, outputs = {}, [], {}
     with ExitStack() as stack:
-        readers, first = start(binary, stack, pages[keys[0]][0])
+        readers, first = start(binary, stack, pages[keys[0]][0], large_file)
         for name in p.READERS:
             elapsed, reply = first[name]
             text, status = interpret(name, reply)
@@ -127,6 +135,8 @@ if __name__ == "__main__":
     cli.add_argument("--spider", type=Path, required=True)
     cli.add_argument("--corpus", type=Path, required=True)
     cli.add_argument("--smoke", action="store_true")
+    cli.add_argument("--large-file", action="store_true",
+                     help="opt into 4 MiB decoded HTML with Spider 0.39 or later")
     action = cli.add_mutually_exclusive_group(required=True)
     action.add_argument("--measure", type=Path)
     action.add_argument("--replay", type=Path)
@@ -134,7 +144,7 @@ if __name__ == "__main__":
     if args.measure and args.measure.exists():
         cli.error("use a new report path")
     saved = p.read(args.replay, args.smoke) if args.replay else None
-    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved)
+    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved, args.large_file)
     if args.measure:
         p.prospective.save(args.measure, result)
         print(json.dumps(result["summary"], indent=2))

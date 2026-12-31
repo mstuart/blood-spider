@@ -5,6 +5,7 @@ from hashlib import sha256
 from itertools import groupby
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -112,6 +113,9 @@ class Queue:
             # those seeds untouched and issue receipts only for new finishes.
             db.execute("""CREATE TABLE IF NOT EXISTS completion_receipts(
                           seed INTEGER PRIMARY KEY, digest BLOB NOT NULL)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS claim_receipts(
+                          request BLOB PRIMARY KEY, seed INTEGER NOT NULL,
+                          attempt INTEGER NOT NULL) WITHOUT ROWID""")
 
     @contextmanager
     def connection(self):
@@ -133,11 +137,21 @@ class Queue:
                       token=NULL, error='lease expired' WHERE state='leased' AND deadline<=?""",
                    (self.plan["max_attempts"], now))
 
-    def claim(self, db, now, hooks):
+    def claim(self, db, now, hooks, request=None):
         if self.hooks != hooks:
             raise ValueError("worker middleware differs from init")
         self.recover(db, now)
-        row = db.execute("""SELECT id, url FROM seeds WHERE state='queued' AND deadline<=?
+        if request is not None:
+            # Keep one receipt per issued remote lease. Even after expiry,
+            # a delayed copy must never claim a replacement or a second seed.
+            prior = db.execute("""SELECT s.id, s.url, s.token, s.state, s.attempts, r.attempt
+                                  FROM claim_receipts r JOIN seeds s ON s.id=r.seed
+                                  WHERE r.request=?""", (request,)).fetchone()
+            if prior:
+                if prior["state"] != "leased" or prior["attempts"] != prior["attempt"]:
+                    return {"wait": True}
+                return dict(id=prior["id"], url=prior["url"], token=prior["token"], plan=self.plan)
+        row = db.execute("""SELECT id, url, attempts FROM seeds WHERE state='queued' AND deadline<=?
                             AND origin NOT IN (SELECT origin FROM seeds WHERE state='leased'
                                                GROUP BY origin HAVING count(*) >= ?)
                             ORDER BY priority DESC, id LIMIT 1""",
@@ -151,7 +165,10 @@ class Queue:
         token = secrets.token_hex(24)
         db.execute("""UPDATE seeds SET state='leased', attempts=attempts+1, token=?, deadline=?
                       WHERE id=?""", (token, now + self.plan["lease_seconds"], row["id"]))
-        return dict(row, token=token, plan=self.plan)
+        if request is not None:
+            db.execute("INSERT INTO claim_receipts VALUES (?,?,?)",
+                       (request, row["id"], row["attempts"] + 1))
+        return dict(id=row["id"], url=row["url"], token=token, plan=self.plan)
 
     def call(self, action, message):
         if not isinstance(message, dict):
@@ -164,8 +181,13 @@ class Queue:
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             now = time.time()
-            if action == "claim":
-                return self.claim(db, now, message["hooks"])
+            if action in ("claim", "retry-claim"):
+                if action == "claim" and "request_id" not in message:
+                    return self.claim(db, now, message["hooks"])
+                request = message["request_id"]
+                if not isinstance(request, str) or not re.fullmatch("[0-9a-f]{32}", request):
+                    raise ValueError("invalid claim request ID")
+                return self.claim(db, now, message["hooks"], bytes.fromhex(request))
             seed = db.execute("""SELECT * FROM seeds WHERE state='leased' AND id=? AND token=?
                                  AND deadline>?""", (message["id"], message["token"], now)).fetchone()
             if not seed:

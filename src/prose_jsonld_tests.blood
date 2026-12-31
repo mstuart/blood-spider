@@ -1,0 +1,75 @@
+namespace spider
+
+priv const PROSE_LD_FIRST: str = "A ferry left the north pier early Wednesday morning to test a route across the newly opened channel. The harbor master recorded each crossing from a small wooden platform where volunteers had already set up a pair of cameras before sunrise."
+priv const PROSE_LD_MIDDLE: str = "Engineers aboard the vessel checked the distance between the hull and the new stone wall. Their measurements will help the crew decide how many passengers may travel safely on the first public sailing after repairs finish later this summer. Another test is scheduled for the following week at low tide."
+priv const PROSE_LD_LAST: str = "Tickets will go on sale at the station when the inspectors complete their report. Residents who attended the meeting asked the council to add a Sunday afternoon service so families can visit the island and return home before dark."
+
+priv fn prose_ld_fixture(body: str) -> str {
+    let start = r#"<script type="application/ld+json">{"@graph":[{"@type":["NewsArticle","Article"],"articleBody":""#
+    let end = r#""}]}</script>"#
+    "$start$body$end"
+}
+
+priv fn prose_ld_page() -> str {
+    let intro = "<div class='intro'><p>Other announcements.</p></div>"
+    let text = "<section><p>$PROSE_LD_FIRST</p><p>$PROSE_LD_MIDDLE</p><p>$PROSE_LD_LAST</p></section>"
+    let tail = "<div class='rail'><p>More headlines.</p></div>"
+    "<article>$intro$text$tail</article>"
+}
+
+test "prose uses complete aligned metadata only to locate visible blocks" {
+    let page = prose_ld_page().replace("</p><p>$PROSE_LD_MIDDLE", "</p><h2>Inspection</h2><p>$PROSE_LD_MIDDLE")
+    let ld = prose_ld_fixture("$PROSE_LD_FIRST Unpublished addition. $PROSE_LD_MIDDLE $PROSE_LD_LAST")
+    let expected = "$PROSE_LD_FIRST\nInspection\n$PROSE_LD_MIDDLE\n$PROSE_LD_LAST"
+    assert prose_text("$ld$page")? == expected
+    assert prose_text("$page$ld")? == expected
+    assert prose_text(page)?.starts_with("Other announcements.")
+    assert prose_text(page)?.ends_with("More headlines.")
+}
+
+test "prose keeps a standalone lead outside the metadata while excluding the rail" {
+    let lead = "Council members have approved funding for a new ferry route."
+    let page = prose_ld_page().replace("Other announcements.", lead)
+    let ld = prose_ld_fixture("$PROSE_LD_FIRST $PROSE_LD_MIDDLE $PROSE_LD_LAST")
+    let body = prose_text("$ld$page")?
+    assert body.starts_with(lead)
+    assert body.ends_with(PROSE_LD_LAST)
+    assert prose_markdown("$ld$page")?.contains(lead)
+}
+
+test "prose ignores ambiguous or invalid article data across the entire page" {
+    let page = prose_ld_page()
+    let plain = prose_text(page)?
+    let ld = prose_ld_fixture("$PROSE_LD_FIRST $PROSE_LD_MIDDLE $PROSE_LD_LAST")
+    let bad = r#"<script type="application/ld+json">{"@type":</script>"#
+    let duplicate = r#"<script type="application/ld+json">{"x":0,"x":1}</script>"#
+    let nested = r#"<script type="application/ld+json">{"item":{"@type":"BlogPosting"}}</script>"#
+    for conflict in [bad, duplicate, nested, ld.clone()] {
+        assert prose_text("$ld$page$conflict")? == plain
+    }
+}
+
+test "prose rejects excerpts, oversized metadata and same-layout continuations" {
+    let page = prose_ld_page()
+    let plain = prose_text(page)?
+    let short = prose_ld_fixture(PROSE_LD_FIRST)
+    let huge = prose_ld_fixture(PROSE_LD_FIRST.repeat(300))
+    assert prose_text("$short$page")? == plain
+    assert prose_text("$huge$page")? == plain
+    let ld = prose_ld_fixture("$PROSE_LD_FIRST $PROSE_LD_MIDDLE $PROSE_LD_LAST")
+    let more = page.replace("</section>", "<p>Another paragraph belongs to the article.</p></section>")
+    assert prose_text("$ld$more")? == prose_text(more)?
+    let partial = prose_ld_fixture("$PROSE_LD_FIRST $PROSE_LD_MIDDLE $PROSE_LD_LAST incomplete")
+    assert prose_text("$partial$page")? == plain
+}
+
+test "prose ignores hidden matches and repeated quotations when locating story edges" {
+    let page = prose_ld_page()
+    let ld = prose_ld_fixture("$PROSE_LD_FIRST $PROSE_LD_MIDDLE $PROSE_LD_LAST")
+    let hidden = page.replace(PROSE_LD_FIRST, "<span hidden>$PROSE_LD_FIRST</span>Opening words only.")
+    assert prose_text("$ld$hidden")? == prose_text(hidden)?
+    let quoted = page.replace("More headlines.", PROSE_LD_LAST)
+    assert prose_text("$ld$quoted")? == prose_text(quoted)?
+    let invisible = page.replace("More headlines.", "<span inert>$PROSE_LD_LAST</span>More headlines.")
+    assert prose_text("$ld$invisible")? == "$PROSE_LD_FIRST\n$PROSE_LD_MIDDLE\n$PROSE_LD_LAST"
+}

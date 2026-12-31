@@ -42,6 +42,12 @@ jobs:
       - run: python3 scripts/collection.py ./spider
       - run: python3 scripts/batch.py ./spider
       - run: python3 -I -B scripts/main_markdown.py ./spider
+      - run: python3 -I -B scripts/prose.py ./spider
+      - run: python3 -I -B scripts/large_batch.py ./spider
+      - run: python3 -I -B benchmarks/daniel/test_prose.py
+      - run: python3 -I -B benchmarks/daniel/prose.py --verify benchmarks/daniel/prose.json
+      - run: python3 -I -B -S benchmarks/publishers/test_prose.py
+      - run: python3 -I -B benchmarks/sustained_peer/test.py
       - name: Verify Markdown sessions and their recorded output
         run: |
           python3 -I -B benchmarks/markdown_sessions/test.py
@@ -88,6 +94,7 @@ jobs:
           python3 -I -B scripts/aria_columns.py ./spider
           python3 -B scripts/row_headers.py ./spider
           python3 -I -B scripts/grouped_columns.py ./spider
+          python3 -I -B benchmarks/product_slots.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -105,6 +112,7 @@ jobs:
           path: ${{ runner.temp }}/queue
           if-no-files-found: error
       - run: python3 scripts/journal.py ./spider
+      - run: python3 scripts/detail.py ./spider
       - run: python3 scripts/offline_journal.py ./spider
       - run: python3 scripts/audit.py ./spider
       - run: python3 scripts/filters.py ./spider
@@ -148,6 +156,10 @@ jobs:
           python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/references.json
           python3 -I -B -S benchmarks/publishers/test_compare.py
           python3 -I -B -S benchmarks/publishers/test_followup.py
+          p=benchmarks/publishers
+          python3 -I -B -S "$p/prose.py" --verify "$p/boundaries.json" --against "$p/sections.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/prose.json" --against "$p/sections.json"
+          python3 -I -B -S scripts/test_check_client_examples.py
           python3 -I -B -S benchmarks/publishers/followup.py --verify benchmarks/publishers/v038.json --against benchmarks/publishers/v037.json
           python3 -I -B -S benchmarks/publishers/compare.py --check-freeze
           python3 -I -B -S benchmarks/publishers/compare.py --verify benchmarks/publishers/results.json
@@ -242,6 +254,7 @@ jobs:
           "$py" -I -B scripts/xpath_positions.py ./spider
           "$py" -I -B scripts/xpath_removed.py ./spider
           "$py" -I -B scripts/xpath_last.py ./spider
+          "$py" -I -B scripts/xpath_parent.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt

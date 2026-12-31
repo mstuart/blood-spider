@@ -116,9 +116,26 @@ let titles = doc.xpath("//h2 | //h1")?
 let ids = doc.xpath("//aside/@id | //article/@id")?
 ```
 
-A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixed attribute endpoints such as `//img/@src | //a/@href`, arbitrary XPath functions or parent steps.
+A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixed attribute endpoints such as `//img/@src | //a/@href`, arbitrary XPath functions or explicit axes such as `parent::article`.
 
 Wrap a single attribute or text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
+
+### Read a value from a parent or sibling
+
+After matching an element, use `/..` to select its parent. In the sample page, the heading identifies a product. The first command reads the SKU from the enclosing article. The second finds the first price under that article.
+
+```sh
+./spider extract examples/original.html --xpath "//h1[.='Field Notes']/../@data-sku" --values
+./spider extract examples/original.html --xpath "//h1[.='Field Notes']/../span[@itemprop='price'][1]" --values
+```
+
+The commands return `["FN-01"]` and `["29.00"]`. If several headings match in one article, the parent step returns that article once. Parents appear in document order.
+
+You can repeat `/..` to move up several levels. Each step counts toward the 32-step limit. A path can return the element where the XPath step started, including a contract row. Moving above that element or reaching the document node yields no match. To move outside the current scope in a query plan, add a separate `{"axis":"parent"}` step.
+
+Native XPath rejects a leading `..`, `//..` and predicates attached directly to `..`. Put predicates on an element step, as in the price example.
+
+To [compare parent selections with lxml](../scripts/xpath_parent.py), run `python3 -I -B scripts/xpath_parent.py ./spider` from the repository root with lxml installed.
 
 ### Match labels split across elements
 
@@ -164,6 +181,50 @@ Use `spider.Document.without(html, "script,style,aside")?` to prepare a cleaned 
 
 Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HTML is limited to 2 MiB and 100,000 descendants. Queries bound repeated traversal, allow 10,000 intermediate elements, and return up to 1,000 strings totaling 4 MiB before JSON encoding. The `matches` option accepts projected strings up to 64 KiB each. Invalid plans fail with `Contract`, malformed CSS or regex with `Selector`, and unsupported paths with `XPath`. Exceeding a limit raises `Limit` and discards partial results.
 
+## Read the body of a story
+
+Use `prose` when you want the paragraphs of an article without the headline, photo captions, menu or footer. Use [`article`](articles.md) if you also need metadata such as the title and author. For manuals, schedules and other reference pages, try [main Markdown](#keep-the-main-content) first.
+
+From the repository root, read the [ferry announcement](../examples/prose.html) as plain text or Markdown.
+
+```sh
+./spider prose examples/prose.html
+./spider prose examples/prose.html --markdown
+```
+
+Both commands omit the headline and the newsletter prompt. The Markdown output keeps the emphasis, section heading and link.
+
+```md
+The ferry leaves the **east pier** every half hour.
+
+## Last crossing
+
+Check the [timetable](/timetable) before you leave.
+```
+
+Spider scores sections by how many words appear outside links. It favors a substantial article body over more general containers. A small group of sharing controls, comments or recommendations can drop out even inside the selected section. This can remove useful paragraphs from discussions and omit a story split across several articles. Compare a few pages with the full Markdown output.
+
+The plain reader writes one line per selected block. A quotation or a list item can include several paragraphs. The Markdown reader keeps inline markup and uses bullets for list items. An empty result exits with code `1`. Add `--output FILE` to save a result. Use `--large-file` for a regular saved file of up to 4 MiB. Network input retains the 2 MiB HTML limit.
+
+When a page contains one unambiguous JSON-LD story, Spider can use its `articleBody` to locate the end of a story. It checks that both ends align with visible blocks and that most four-word sequences match in order. It keeps a substantial lead even if the metadata starts later. Only visible blocks supply the output. An excerpt can still omit a continuation in a different layout. Check the last paragraph against the page.
+
+### Process multiple stories
+
+Pass one JSON string per line and end the final line with a newline.
+
+```sh
+printf '%s\n' '"<p>The ferry leaves at noon.</p>"' '"<nav>Map</nav>"' | ./spider batch prose
+```
+
+Expect two replies and exit code `1` because the second input has no prose.
+
+```jsonl
+{"ok":true,"text":"The ferry leaves at noon."}
+{"ok":false,"text":""}
+```
+
+Use `batch prose --markdown` to receive `markdown` instead of `text`. Add `--large-file` for HTML over 2 MiB if the [encoded line fits in 4 MiB](pages/api.md#process-saved-pages-in-a-batch). In Blood, call `spider.prose_text(html)?` or `spider.prose_markdown(html)?`. Neither function fetches resources.
+
 ## Convert a page to Markdown
 
 ```sh
@@ -189,7 +250,7 @@ Take the [north line](/lines/n).
 
 Spider first removes common navigation and controls. It favors a main region, article or content wrapper that holds more than half the remaining text by weight. It counts linked text at one fifth the weight of other text. If no region qualifies, it converts the remaining page. Inspect a sample before processing an archive. An aside can contain useful information, and a page can have several stories.
 
-Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for one JSON string per line. For a saved file over 2 MiB, add `--large-file` to the single-page command. It accepts a regular UTF-8 file up to 4 MiB. The DOM, nesting and output limits still apply.
+Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for one JSON string per line. For a saved file over 2 MiB, add `--large-file`. The single-page command accepts a regular UTF-8 file up to 4 MiB. In a batch, the entire JSON string must fit in that space. The DOM, nesting and output limits still apply.
 
 With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes redundant inline wrappers, including `span`, `font` and unfamiliar inline tags, and layout-only `div` and `section` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
 

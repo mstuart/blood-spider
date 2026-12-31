@@ -1,6 +1,6 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.38.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.39.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree
 | Monitor workers | [Operations](docs/operations.md) | Local dashboard, Prometheus, OpenTelemetry and trusted Python export plugins. |
 | Use an editor or client | [Integrations](docs/integrations.md) | VS Code inspector and CLI clients for Python, Node.js and Rust. Each client supports typed rows, saved layouts and a persistent extraction session. |
 | Read a list of strings | [`extract --values`](docs/pages/api.md) | Project CSS or XPath matches without row diagnostics. |
-| Convert many pages | [`batch article` and `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch) | Keep a single process open and send JSON strings over stdin. |
+| Convert many pages | [`batch article`, `batch prose` and `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch) | Keep a single process open and send JSON strings over stdin. |
 | Follow a custom attribute | [`--follow-attr`](docs/filters.md#follow-a-custom-attribute) | Read a destination such as `data-url` on matching elements. |
 | Recheck stored pages | [Offline export](docs/offline.md) and [schema coverage](docs/audit.md) | Validate a partial journal and test new selectors with no browser, network, or active session. |
 | Retain separate items with matching prices | [Keyed collections](docs/browser.md#collect-rows-by-key) | Read multiple fields together. Compare observations by key and report conflicting values. |

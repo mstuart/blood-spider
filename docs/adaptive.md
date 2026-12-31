@@ -170,6 +170,24 @@ For a keyed table, only a heading previously associated with one other key trigg
 
 Use one direct `th scope="row"` with no spans or other header cells in the row. In a [supported ARIA grid or table](#detect-a-recycled-aria-grid-cell), use a leading `role="rowheader"`. Spider reads short visible inline text using the [label limits](#how-spider-checks-identity). It skips headers with `aria-label` or `aria-labelledby`. A heading can block a match but never select a replacement row.
 
+### Catch a price from a different product
+
+A store can reorder products while keeping the same slot numbers. If you use `data-slot` as the key for `article`, the selector `.price` and the witness `[itemprop=price]` can agree on the wrong product.
+
+```html
+<article data-slot="1" data-sku="P-1">
+  <b class="price" itemprop="price">29</b>
+</article>
+```
+
+Look for `fingerprint.product_sku` with the value `P-1` on the price field. A new price for P-1 can pass. If P-2 takes slot 1, Spider keeps the key, reports `drift` for the price, and exports `null`. A matching witness and `--recover-at 75` cannot override this check. To follow products when they move, use the SKU as the key if it uniquely identifies each row.
+
+For each non-key field, Spider checks the nearest `data-sku` and `data-product-id` independently. It starts at the selected element and searches up to eight ancestors, stopping at the row. Each identifier must be nonblank and at most 256 bytes. Spider compares the exact values, including case and leading zeros, and skips the attribute being extracted. An empty or oversized attribute hides an outer value. Look for the saved `data-product-id` in `fingerprint.product_id`.
+
+A saved identifier can block a match if it changes or disappears. It never adds confidence. Every identifier saved for the same field and key in approved memory must agree with the proposed element, even after a selector disappears. If you use one baseline across pages with different products, expect different identifiers to trigger review.
+
+Run `python3 benchmarks/product_slots.py ./spider` from the repository root to [check all six product orders](../benchmarks/product_slots.py) with and without a renamed price class. Add `--recorder ./older-spider` to create the snapshots and memory with an older executable.
+
 ### Check a form field against its label
 
 An input ID can stay the same when the price changes from an adult fare to a child fare. If you read `#fare` with `"attr": "value"`, record the page with a visible label.
@@ -253,7 +271,7 @@ Both checks use the [ARIA group naming rules](#check-a-named-aria-group). A chan
 
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the grouped column, row header, fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the grouped column, row header, fieldset legend, ARIA group, ARIA column, form name, region name, or product identifiers. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

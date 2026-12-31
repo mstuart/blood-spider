@@ -1,16 +1,30 @@
 namespace spider
 
+// Both saved files and inline frames use the same bounded reader tree.
+// Keep article retry markup only when it could be needed.
+priv fn large_reader_document(html: str, mode: str) -> Document fails { ExtractError } {
+    let tree = parse_reader_html(html)?
+    let retry = if mode == "article" { article_retry_source(html, tree) } else { "" }
+    Document { page: move tree, article_retry: move retry }
+}
+
+priv fn render_prose(mut doc: Document, as_markdown: bool) -> str fails { ExtractError } {
+    if as_markdown { write_prose_markdown(mut doc.page)? } else { prose_plain(doc.page)? }
+}
+
+priv fn render_markdown(mut doc: Document, main_only: bool) -> str fails { ExtractError } {
+    if main_only { write_main_markdown(mut doc.page)? } else { doc.markdown()? }
+}
+
 // Large inputs never enter the shared fetch, renderer or Page paths.
 priv fn reader_document(cfg: Options) -> Document
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { Problem } {
     if !cfg.large_file { return page_document(one_page(cfg)?, cfg.command)? }
     let html = read_file(cfg.input, READER_FILE_BYTES)?
-    let tree = try { parse_reader_html(html)? } catch {
+    try { large_reader_document(html, cfg.command)? } catch {
         ExtractError.Limit => fail problem("cannot parse ${cfg.command} (ExtractError.Limit): more than 100000 descendants"),
         e => fail problem("cannot parse ${cfg.command} ($e)"),
     }
-    let retry = if cfg.command == "article" { article_retry_source(html, tree) } else { "" }
-    Document { page: move tree, article_retry: move retry }
 }
 
 priv fn page_document(page: Page, reader: str) -> Document fails { Problem } {

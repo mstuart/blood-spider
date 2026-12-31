@@ -71,7 +71,7 @@ export async function waitApi(page, action, origin, records, eligible, cursors) 
       return;
     }
     const remaining = deadline - performance.now();
-    if (remaining <= 0) throw new Error();
+    if (remaining <= 0) throw new DOMException("", "TimeoutError");
     await page.waitForTimeout(Math.min(50, remaining));
   }
 }

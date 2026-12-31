@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.38.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.39.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -24,10 +24,11 @@ priv const HELP: str = r#"spider 0.38.0 — extract web data and detect selector
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
-  spider batch article
+  spider batch article [--large-file]
   spider batch jsonld [--type NAME]
-  spider batch markdown [--main]
-  spider batch collection [--filter-controls]
+  spider batch markdown [--main] [--large-file]
+  spider batch prose [--markdown] [--large-file]
+  spider batch collection [--filter-controls] [--large-file]
   spider batch links [BASE_URL]
   spider batch css SELECTOR [--repair-html]
   spider batch xpath PATH [--repair-html]
@@ -37,6 +38,7 @@ priv const HELP: str = r#"spider 0.38.0 — extract web data and detect selector
   spider collection INPUT [--text] [--filter-controls] [--large-file] [--output FILE]
   spider article INPUT [--text] [--large-file] [--output FILE]
   spider markdown INPUT [--main] [--large-file] [--output FILE]
+  spider prose INPUT [--markdown] [--large-file] [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
   spider fetch URL [network options]
   spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
@@ -46,7 +48,8 @@ priv const HELP: str = r#"spider 0.38.0 — extract web data and detect selector
                    [--keep-going] [--stats FILE]
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
-                   [--follow CSS [--follow-attr NAME] | --paginate] [--auto-throttle] [--stream] [--articles | --collections | --discover]
+                   [--follow CSS [--follow-attr NAME] | --paginate [--detail CSS]]
+                   [--auto-throttle] [--stream] [--articles | --collections | --discover]
   spider audit DIR --schema FILE [--min-coverage 0..100]
   spider export DIR [--css CSS | --xpath PATH | --schema FILE | --articles | --collections | --discover] [--stats FILE]
   spider record INPUT --schema FILE [--output SNAPSHOT]
@@ -57,8 +60,11 @@ priv const HELP: str = r#"spider 0.38.0 — extract web data and detect selector
 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 With --collections, add --filter-controls to omit likely menus, sorting and filters.
-For article, collection and markdown, --large-file accepts saved HTML up to 4 MiB without a renderer.
+For article, collection, prose and markdown, --large-file accepts saved HTML up to 4 MiB without a renderer.
+In batch, the same flag allows HTML over 2 MiB within the 4 MiB JSON line limit, including quotes and escapes.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
+Use --paginate --detail 'a.book' --schema FILE to check rows only on linked detail pages.
+Both listings and details count toward --depth and --limit. Omit rolling options here.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
 For extract with CSS or XPath, --values returns a JSON array of strings.
 Use --repair-html on saved HTML queries, direct extract or batch css/xpath
@@ -85,6 +91,7 @@ priv struct Options {
     filter_controls: bool = false
     large_file: bool = false
     main_only: bool = false
+    prose_markdown: bool = false
     repair_html: bool = false
     values: bool = false
     articles: bool = false
@@ -109,6 +116,10 @@ priv enum Usage { Command, Option, Duplicate, Value, Select, Schema, Format, Sta
 priv fn web_url(s: str) -> bool {
     let parts = std.text.split_once(s, "://") ?? return false
     parts.before.eq_ignore_ascii_case("http") || parts.before.eq_ignore_ascii_case("https")
+}
+
+priv fn reader_mode(cmd: str) -> bool {
+    cmd == "article" || cmd == "collection" || cmd == "markdown" || cmd == "prose"
 }
 
 priv fn read_args(args: [str]) -> Options fails { Usage } {
@@ -136,7 +147,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         return Options { command: cmd.clone(), input: args[1].clone() }
     }
     let inspect = cmd == "inspect"
-    let live = cmd == "refresh" || cmd == "discover" || cmd == "jsonld" || cmd == "article" || cmd == "collection" || cmd == "xpath" || cmd == "markdown" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
+    let live = cmd == "refresh" || cmd == "discover" || cmd == "jsonld" || reader_mode(cmd) || cmd == "xpath" || cmd == "query" || cmd == "shell" || cmd == "fetch" || cmd == "crawl" || cmd == "extract" || cmd == "record"
     let offline = cmd == "export" || cmd == "audit"
     let query = cmd == "extract" || cmd == "crawl" || offline
     if !live && !inspect && !offline && cmd != "learn" && cmd != "replay" && cmd != "test" && cmd != "diff" { fail .Command }
@@ -182,7 +193,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             continue
         }
         if cmd == "markdown" && key == "--main" { cfg.main_only = true; continue }
-        if (cmd == "article" || cmd == "collection" || cmd == "markdown") && key == "--large-file" {
+        if cmd == "prose" && key == "--markdown" { cfg.prose_markdown = true; continue }
+        if reader_mode(cmd) && key == "--large-file" {
             if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
             cfg.large_file = true
             continue
@@ -222,6 +234,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         else if key == "--drop-query" && cmd == "crawl" { cfg.net.filters.drop_query.push(v.clone()) }
         else if key == "--follow-attr" && cmd == "crawl" { cfg.net.filters.follow_attr = attribute_key(v) ?? fail Usage.Value }
         else if key == "--follow" && cmd == "crawl" { cfg.net.follow = v.clone() }
+        else if key == "--detail" && cmd == "crawl" { cfg.net.detail = v.clone() }
         else if key == "--query" && cmd == "query" { cfg.extra = v.clone() }
         else if key == "--against" && cmd == "test" { cfg.extra = v.clone() }
         else if key == "--schema" && (inspect || query || cmd == "record" || cmd == "replay") { cfg.schema = v.clone() }
@@ -294,6 +307,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     if !valid_filters(cfg.net.filters) { fail .Value }
     if !cfg.net.filters.follow_attr.is_empty() && cfg.net.follow.is_empty() { fail .Option }
     if cfg.net.paginate && !cfg.net.follow.is_empty() { fail .Option }
+    if !cfg.net.detail.is_empty() && (cfg.schema.is_empty() || cfg.rolling || !options_valid(cfg.net)) { fail .Option }
     if !cfg.net.journal.is_empty() && (!cfg.stream || !cfg.net.state.is_empty()) { fail .State }
     if cfg.net.resume && cfg.net.state.is_empty() && cfg.net.journal.is_empty() { fail .State }
     if cfg.stats == "-" { fail .Value }

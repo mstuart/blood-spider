@@ -484,3 +484,69 @@ fn approved_layouts() -> Result<()> {
     fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+const PROSE_HTML: &str = "<nav>Home</nav><main><article><p>The ferry leaves the <strong>east pier</strong> every half hour.</p></article></main>";
+const PLAIN: &str = "The ferry leaves the east pier every half hour.";
+const FORMATTED: &str = "The ferry leaves the **east pier** every half hour.\n";
+
+#[test]
+fn prose_formats_and_sessions() -> Result<()> {
+    use blood_spider::ProseSession;
+    let spider = Spider::default();
+    let deep = "<div>".repeat(1025);
+    let pages = ["<nav>Menu</nav>", &deep, PROSE_HTML];
+    assert_eq!(spider.prose(PROSE_HTML)?, PLAIN);
+    assert_eq!(spider.prose_markdown(PROSE_HTML)?, FORMATTED);
+    for (markdown, value) in [(false, PLAIN), (true, FORMATTED)] {
+        let expected = vec![
+            Page::Empty(String::new()),
+            Page::Error("limit".into()),
+            Page::Ok(value.into()),
+        ];
+        let mut session: ProseSession = if markdown {
+            assert_eq!(spider.prose_markdown_many(&pages)?, expected);
+            spider.prose_markdown_session()?
+        } else {
+            assert_eq!(spider.prose_many(&pages)?, expected);
+            spider.prose_session()?
+        };
+        assert_eq!(session.prose("")?, "");
+        assert_eq!(
+            session.prose(&deep).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+        assert_eq!(session.prose_many(&pages)?, expected);
+        assert_eq!(session.prose(PROSE_HTML)?, value);
+        session.close()?;
+    }
+    Ok(())
+}
+
+#[test]
+fn large_file_readers_retain_the_encoded_limit() -> Result<()> {
+    use blood_spider::LargeFile;
+    let spider = Spider::default();
+    let html = format!("{PROSE_HTML}{}", " ".repeat(2 * 1024 * 1024));
+    let large: LargeFile<'_> = spider.large_file();
+    assert_eq!(spider.prose_many(&[&html])?, [Page::Error("limit".into())]);
+    assert_eq!(large.prose(&html)?, PLAIN);
+    assert_eq!(large.prose_markdown(&html)?, FORMATTED);
+    assert_eq!(large.article(&html)?.text, PLAIN);
+    assert_eq!(large.collection_filtered(&html)?.text, PLAIN);
+    assert_eq!(large.markdown_main(&html)?, FORMATTED);
+    let oversized = "\n".repeat(2 * 1024 * 1024);
+    assert_eq!(
+        large.article(&oversized).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    let mut session = large.prose_markdown_session()?;
+    assert_eq!(
+        session.prose(&oversized).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    assert_eq!(session.prose(&html)?, FORMATTED);
+    session.close()?;
+    let mut session = large.markdown_main_session()?;
+    assert_eq!(session.markdown(&html)?, FORMATTED);
+    session.close()
+}

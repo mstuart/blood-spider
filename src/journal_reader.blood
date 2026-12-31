@@ -15,7 +15,7 @@ priv fn validate_journal_options(state: Checkpoint) fails { CrawlError } {
     if state.cookies.len() > 4096 || state.renderer.len() > 4096 ||
         state.cookies.contains("\u{0}") || state.renderer.contains("\u{0}") { fail .State }
     let opts = CrawlOptions { depth: state.depth, cookies: state.cookies.clone(), follow: state.follow.clone(),
-        paginate: state.paginate, filters: state.filters.clone() ?? UrlFilters {} }
+        paginate: state.paginate, detail: state.detail.clone(), filters: state.filters.clone() ?? UrlFilters {} }
     if !options_valid(opts) || (state.filters is .Some(_) && saved_filters(opts.filters) is .None) { fail .State }
     if !state.follow.is_empty() {
         let _ = compile_css(state.follow) ?? fail CrawlError.State

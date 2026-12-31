@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.38 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.39 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -11,15 +11,54 @@ for page in spider.markdown_many(["<p>Hello</p>", ""]):
     print(page.error or page.value)
 ```
 
+For a news story, use `prose` to read just the body. Use `article` when you also need the headline and metadata. With Spider 0.39 or later, you can keep a prose worker open for multiple batches.
+
+```python
+from blood_spider import Spider
+
+html = '<article><h1>Ferries</h1><p>The ferry leaves the <b>east pier</b> every half hour.</p></article>'
+with Spider().prose_session(markdown=True, large_file=True) as reader:
+    for result in reader.prose_many([html, ""]):
+        if result.error:
+            print("Rejected", result.error)
+        elif result.ok:
+            print(result.value)
+        else:
+            print("No article body")
+```
+
 Use `spider.markdown(html, main=True)` to omit likely navigation and other surrounding content. For malformed HTML, try `spider.css(html, "li", repair_html=True)` or `spider.xpath(html, "//li", repair_html=True)`. Repair can change which duplicate attribute wins. The same keywords work on the corresponding `_many` methods. Empty Markdown retains `value=""` with `ok=False`. A selector with no matches returns `[]` with `ok=True`.
 
 To omit likely menus, filters and action links, call `spider.collection(html, filter_controls=True)` or `spider.collection_many(pages, filter_controls=True)`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
-Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Add `_many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process raises `SpiderError`. No network access is needed for extraction.
+Use `css`, `xpath`, `links`, `article`, `collection`, `prose` or `markdown` on an HTML string. Add `_many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process raises `SpiderError`. No network access is needed for extraction.
 
 For saved pages with different base URLs, call `spider.archive_links(pages)` with dictionaries with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `python3 -m unittest discover -s tests` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
+
+## Stream live pages
+
+Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. HTTPS requires curl 8.4 or later.
+
+For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
+
+Replace the example URL with a catalog that links to products through `a.product`.
+
+```python
+from blood_spider import Spider
+
+url = "https://example.org/catalog/"
+with Spider(timeout=30).crawl_pages(url, follow="a.product", depth=1, limit=25) as pages:
+    for page in pages:
+        print(page.depth, page.status, page.url, len(page.html))
+```
+
+The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted product page at depth 1 in discovery order. Each page carries the final URL, HTTP status, and decoded HTML. The CLI enforces same-origin navigation, robots rules, and deduplication. Omit `follow` to follow links on `a` and `area` elements. The optional CSS selector accepts up to 512 UTF-8 bytes. Set `depth` from 0 to 32 (default 2) and `limit` from 1 to 1,000 page attempts including the seed (default 50).
+
+Exhaust the iterator to check completion. A nonzero exit raises `SpiderError` even if the CLI already returned pages. A malformed reply or timeout also raises `SpiderError` and stops the crawl. Each `next()` has its own timeout in seconds, including the final wait for process exit. Time spent processing a page doesn't count. Python reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
+
+Use one consumer per `CrawlStream`. If you break out of the loop or raise an exception, leaving `with` cancels the remaining crawl and waits for the CLI to stop. You can also call `pages.close()`. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
 ## Read embedded JSON-LD
 
@@ -142,6 +181,6 @@ Call one method at a time. A rejected page leaves the worker usable. `extract_ma
 
 Open a separate session in each process. If Python forks while a session is open, the child releases its copies of the pipes. Using the inherited session raises `SpiderError` in the child. Closing it there leaves the parent's worker running.
 
-Each call accepts up to 1,000 pages and 16 MiB of encoded input including line endings. The limit per JSON string is 4 MiB and Spider accepts up to 2 MiB of HTML per page. Replies are capped at 64 MiB per call. The worker's diagnostic stream is limited to 1 MiB for the entire session. Invalid input is rejected before sending the batch. The timeout applies separately to each batch exchange and to closing the worker. Idle time between calls is unrestricted.
+Each call accepts up to 1,000 pages and 16 MiB of encoded input including line endings. The limit per JSON string is 4 MiB and Spider accepts up to 2 MiB of HTML per page by default. For the article, collection, Markdown and prose readers, `large_file=True` raises the decoded HTML limit to 4 MiB. The encoded string must still fit in 4 MiB including quotes and escapes. Replies are capped at 64 MiB per call. The worker's diagnostic stream is limited to 1 MiB for the entire session. Invalid input is rejected before sending the batch. The timeout applies separately to each batch exchange and to closing the worker. Idle time between calls is unrestricted.
 
 Use `with` or call `close()` explicitly. Normal close waits for the worker and checks its exit status against **all** replies, so closing can raise `SpiderError`. Process failures, protocol errors, timeouts and exceptions escaping the context stop the worker. A stopped session cannot restart. Repeated calls to `close()` are safe.

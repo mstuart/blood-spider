@@ -1,5 +1,56 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
+import type { ReaderOptions, Article, ProseOptions, ProseSession, CrawlPage, CrawlOptions, CrawlStream } from "./index.js";
 import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type JsonLdSession, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+
+export async function checkCrawl(spider: Spider, url: string) {
+  const options: CrawlOptions = { depth: 1, limit: 25, follow: "a.product" };
+  const pages: CrawlStream = spider.crawlPages(url, options);
+  const first: IteratorResult<CrawlPage, void> = await pages.next();
+  for await (const page of pages) {
+    const origin: string = page.url;
+    const html: string = page.html;
+    const status: number = page.status;
+    const depth: number = page.depth;
+  }
+  await pages.close();
+  await spider.crawlPages(url).return();
+  // @ts-expect-error Supply a seed URL.
+  spider.crawlPages();
+  // @ts-expect-error Only a CSS selector is accepted.
+  spider.crawlPages(url, { follow: true });
+  // @ts-expect-error Depth is numeric.
+  spider.crawlPages(url, { depth: "1" });
+  // @ts-expect-error The live page stream does not accept custom renderers.
+  spider.crawlPages(url, { renderer: "script.js" });
+}
+
+export function checkReaders(spider: Spider, html: string) {
+  const large: ReaderOptions = { largeFile: true };
+  const story: Promise<Article> = spider.article(html, large);
+  const stories: Promise<Page<Article>[]> = spider.articleMany([html], large);
+  const options: ProseOptions = { ...large, markdown: true };
+  const text: Promise<string> = spider.prose(html);
+  const markdown: Promise<Page<string>[]> = spider.proseMany([html], options);
+  const worker: ProseSession = spider.proseSession(options);
+  const result: Promise<string> = worker.prose(html);
+  const batch: Promise<Page<string>[]> = worker.proseMany(new Set([html]));
+  const closed: Promise<void> = worker.close();
+  spider.markdownSession({ main: true, largeFile: true });
+  spider.collectionMany([html], { filterControls: true, largeFile: true });
+  // @ts-expect-error The session fixes the output format at startup.
+  worker.prose(html, options);
+  // @ts-expect-error Prose accepts a boolean Markdown flag.
+  spider.prose(html, { markdown: "yes" });
+  // @ts-expect-error Main content selection is for Markdown.
+  spider.proseSession({ main: true });
+  // @ts-expect-error Articles have no collection filter.
+  spider.article(html, { filterControls: true });
+  // @ts-expect-error Sizes are opt-in booleans.
+  spider.markdownMany([html], { largeFile: 1 });
+  // @ts-expect-error CSS does not support the larger limit.
+  spider.css(html, "p", large);
+  return { story, stories, text, markdown, result, batch, closed };
+}
 
 export function checkRules(spider: Spider, html: string) {
   const report: Promise<JsonLdReport> = spider.jsonld(html);

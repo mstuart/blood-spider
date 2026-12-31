@@ -92,3 +92,39 @@ test "batch JSON-LD rejects invalid frames and drops pages exceeding the script 
     assert batch_record("jsonld", "\"x\" 1").line == batch_error("invalid_json").line
     assert batch_record("jsonld", std.json.encode(tag)).ok
 }
+
+test "batch reader flags combine once in either order and stay mode specific" {
+    for mode in ["article", "collection", "markdown", "prose"] {
+        let defaults = batch_reader_flags(mode, []) ?? fail Usage.Option
+        assert !defaults.large_file && !defaults.filtered
+        let large = batch_reader_flags(mode, ["--large-file"]) ?? fail Usage.Option
+        assert large.large_file && !large.filtered
+        assert batch_reader_flags(mode, ["--large-file", "--large-file"]) is .None
+        assert batch_reader_flags(mode, ["--large-file", "--repair-html"]) is .None
+        assert batch_reader_flags(mode, ["--text"]) is .None
+    }
+    let first = batch_reader_flags("markdown", ["--large-file", "--main"]) ?? fail Usage.Option
+    let last = batch_reader_flags("prose", ["--markdown", "--large-file"]) ?? fail Usage.Option
+    let list = batch_reader_flags("collection", ["--filter-controls", "--large-file"]) ?? fail Usage.Option
+    assert first.filtered && last.filtered && list.filtered
+    assert first.large_file && last.large_file && list.large_file
+    assert batch_reader_flags("article", ["--main"]) is .None
+    assert batch_reader_flags("markdown", ["--markdown"]) is .None
+    assert batch_reader_flags("prose", ["--main"]) is .None
+    assert batch_reader_flags("collection", ["--filter-controls", "--filter-controls"]) is .None
+}
+
+test "large batch HTML preserves the normal limit and reader output" {
+    let page = "<nav>Index</nav><main><p>Evening ferries leave from the north pier.</p></main>"
+    let padding = "x".repeat(2097153 - page.len() - "<script></script>".len())
+    let html = "<script>$padding</script>$page"
+    assert html.len() == 2097153
+    let raw = std.json.encode(html)
+    assert batch_record("markdown", raw).line == batch_error("limit").line
+    assert (try read_inline_page(html, "markdown", true)) is .Err(ExtractError.Limit)
+    let flags = BatchFlags { filtered: true, large_file: true }
+    let row = batch_record("markdown", raw, "", .None, .None, flags)
+    assert row.ok && row.line == "{\"ok\":true,\"markdown\":${std.json.encode(main_markdown(page)?)}}\n"
+    let deep = std.json.encode("<div>".repeat(140))
+    assert batch_record("markdown", deep, "", .None, .None, BatchFlags { large_file: true }).line == batch_error("limit").line
+}

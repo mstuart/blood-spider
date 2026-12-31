@@ -15,6 +15,7 @@ priv fn browser_failure(output: std.sys.Output) -> Problem {
         if output.stderr == "Browser capture failed. $stage.\n" { return problem("browser capture failed, $stage") }
     }
     for page in 1..11u64 {
+        if !output.stderr.starts_with("Browser capture failed. page $page ") { continue }
         for stage in ["navigation failed", "session check failed", "capture failed or exceeded its size limit",
             "HTTP probe failed or exceeded its size limit", "native CSS validation failed", "rendered CSS validation failed"] {
             if output.stderr == "Browser capture failed. page $page $stage.\n" {
@@ -22,8 +23,10 @@ priv fn browser_failure(output: std.sys.Output) -> Problem {
             }
         }
         for action in 1..33u64 {
-            if output.stderr == "Browser capture failed. page $page action $action failed.\n" {
-                return problem("browser capture failed, page $page action $action failed")
+            for suffix in ["", " (collect timeout)", " (wait timeout)", " (waitApi timeout)"] {
+                if output.stderr == "Browser capture failed. page $page action $action failed$suffix.\n" {
+                    return problem("browser capture failed, page $page action $action failed$suffix")
+                }
             }
         }
     }
@@ -114,12 +117,16 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
 test "browser failures report only complete known messages and bounded action numbers" {
     let output = std.sys.Output { status: .Code { code: 1 }, stdout: "", stderr: "" }
     for stage in ["check the plan and choose new output paths", "plan deadline exceeded", "navigation blocked",
-        "page 2 navigation failed", "page 1 action 1 failed", "page 10 action 32 failed"] {
+        "page 2 navigation failed", "page 1 action 1 failed", "page 10 action 32 failed",
+        "page 1 action 1 failed (collect timeout)", "page 2 action 3 failed (wait timeout)",
+        "page 10 action 32 failed (waitApi timeout)"] {
         output.stderr = "Browser capture failed. $stage.\n"
         assert browser_failure(output).message == "browser capture failed, $stage"
     }
     for stage in ["page 0 action 1 failed", "page 11 navigation failed", "page 1 action 33 failed",
-        "page 1 action 01 failed", "page 1 action 1 failed.\nsecret", "navigation blocked #secret"] {
+        "page 1 action 01 failed", "page 1 action 1 failed.\nsecret", "navigation blocked #secret",
+        "page 1 action 0 failed (wait timeout)", "page 1 action 1 failed (secret timeout)",
+        "page 1 action 1 failed (collect timeout) #secret", "page 1 action 1 failed (waitApi timeout).\nsecret"] {
         output.stderr = "Browser capture failed. $stage.\n"
         assert browser_failure(output).message == BROWSER_FAILURE
     }

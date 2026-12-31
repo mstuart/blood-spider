@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.38.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.39.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -35,6 +35,7 @@ Blood Spider 0.38.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `query INPUT --query PLAN.json`                                      | [Chain selectors and projections](../query.md)                                                                                                                     |
 | `xpath INPUT --xpath EXPRESSION [--xml]`                             | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
+| `prose INPUT [--markdown] [--large-file]` | [Read a story body](../query.md#read-the-body-of-a-story) as text or Markdown |
 | `markdown INPUT [--main] [--large-file]`                             | [Convert a document or its main content](../query.md#keep-the-main-content) to Markdown                                                                            |
 | `fetch URL`                                                          | Decoded page HTML, with optional rendering                                                                                                                         |
 | `extract INPUT`                                                      | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
@@ -55,7 +56,7 @@ A direct selector returns one row per match by default. The field is `value`. Ad
 
 ### Process saved pages in a batch
 
-Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. The `--large-file` option applies only to a single saved file.
+Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`.
 
 Run `spider batch article`, `spider batch collection`, `spider batch jsonld`, or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
@@ -70,7 +71,9 @@ Each complete line produces one JSON object in order. The `article` and `collect
 
 Use [`batch jsonld --type Offer`](../jsonld.md#read-several-saved-pages) to look for nested offers on every page. Omit `--type` for root objects and graph members. The `jsonld` key holds `scripts`, `items`, and `issues`. A page with no matches or any script issues has `ok: false` and retains the report.
 
-Limit each HTML page to 2 MiB and each encoded line to 4 MiB, excluding the required LF or CRLF. The process exits with code 1 if any record has `ok: false`. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
+The default limit is 2 MiB of HTML per page. For `batch article`, `batch collection`, `batch markdown` and `batch prose`, append `--large-file` to accept larger pages. A JSON string must still fit in 4 MiB including quotes and escapes, excluding the required LF or CRLF. For example, a 3 MiB page with many quotation marks might fit as a file but exceed the limit after encoding. Read that file with `spider markdown page.html --main --large-file`.
+
+Check both the reply and the final status. The process exits with code 1 if any record has `ok: false`. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
 
 ### Check multiple fields on each page
 
@@ -180,7 +183,7 @@ Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither perm
 
 Use `|` in native [queries](../query.md) to combine element selectors or selectors ending in the same attribute. For unions with different projections, arbitrary axes, scalar functions and XML, use the separate [XPath 1.0 command](../xpath.md).
 
-XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, one sibling position or `last()` per step in predicate order, and terminal attributes. Paths run within the current row. Terminal `/text()` and `//text()` projections work in query plans and the shell. Unions, parent steps and arbitrary functions are unsupported. See the [selector guide](../query.md) for exact semantics and CSS projections.
+XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, one sibling position or `last()` per step in predicate order, and terminal attributes. After matching an element, use `/..` to select its parent. Paths can return the current row but cannot go above it. Terminal `/text()` and `//text()` projections work in query plans and the shell. See the [selector guide](../query.md) for exact semantics and CSS projections.
 
 ```sh
 ./spider extract examples/original.html --xpath '//article[@data-sku]/h1'
@@ -203,7 +206,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.38.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.39.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                   | Default | Behavior                                                                                                                                                                                                                         |
 | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -231,6 +234,7 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--follow CSS`         | Links   | Select the elements that supply links. Use the same selector on resume                                                                                                                                                           |
 | `--auto-throttle`      | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums                                                                                                                                        |
 | `--collections`        | Off     | Read short links and headings during a [crawl or journal export](../collections.md#crawl-and-replay-a-directory).                                                                                                                |
+| `--detail CSS` | Off | [Follow a listing and its detail links](../detail.md). Use with `--paginate` and `--schema FILE`. Only detail pages emit rows. |
 | `--articles`           | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.                                                                                                                                                     |
 | `--stream`             | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`                                                                                                                                            |
 | `--resume`             | Off     | Crawl only. Replay and continue the specified state file or journal                                                                                                                                                              |
@@ -241,7 +245,7 @@ Use `--follow-attr NAME` with `--follow CSS` to read links from a [custom attrib
 
 ### Limits
 
-- Each page is at most 2 MiB. Extraction permits 100,000 DOM descendants, 1,000 rows and 200,000 total descendant visits across row scopes.
+- Each page is at most 2 MiB by default. The saved article, collection, prose and Markdown readers accept `--large-file`. Extraction permits 100,000 DOM descendants, 1,000 rows and 200,000 total descendant visits across row scopes.
 - Selectors are at most 512 bytes. XPath supports up to 32 steps. Each field value is at most 16 KiB and a key at most 512 bytes.
 - A schema is at most 128 KiB, a snapshot 16 MiB and a robots response 512 KiB.
 - A `crawl` queue holds at most 1,000 distinct visits. The separate `frontier` queue stores visits on disk. The crawler retains up to 32 MiB of decoded HTML. Uncheckpointed streams release each batch before fetching the next. Checkpoints and exports have a 64 MiB size budget each. The result writer accepts at most 100,000 rows.

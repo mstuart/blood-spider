@@ -63,6 +63,16 @@ class ReaderComparison(unittest.TestCase):
             self.assertEqual(summary["paired_median_trafilatura_ns_over_spider_ns"], 3)
             self.assertEqual(summary["spider_faster_rounds"], 6)
             self.assertEqual(summary["spider"]["median_pages_s"], 9.7e9)
+            large = copy.deepcopy(data)
+            large["environment"]["large_file"] = True
+            large["summary"] = p.summarize(large, False)
+            p.verify(large, False)
+            self.assertNotEqual(summary["observations_sha256"], large["summary"]["observations_sha256"])
+            for value in (False, 1, "true", None):
+                large["environment"]["large_file"] = value
+                large["summary"] = p.summarize(large, False)
+                with self.assertRaises(ValueError):
+                    p.verify(large, False)
             for mutate in (
                 lambda d: d["rounds"].pop(),
                 lambda d: d["rounds"][0].reverse(),

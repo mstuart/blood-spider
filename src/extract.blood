@@ -7,6 +7,7 @@ priv struct CompiledField {
     css: Option<bsoup.Selector> = .None
     path: PathQuery = PathQuery {}
     project_attr: bool = false
+    is_key: bool = false
     witness: Option<bsoup.Selector> = .None
     scope_witness: bool = false
     attr: str = ""
@@ -19,12 +20,12 @@ priv struct CompiledContract {
 }
 
 priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
-    if html.len() > 2097152 { fail .Limit }
+    if html.len() > PAGE_BYTES { fail .Limit }
     parse_reader_html(html)?
 }
 
-// The only caller that can cross the normal page cap is the explicit
-// saved-file reader. Keep its absolute byte ceiling and tree checks here.
+// Only explicit file and batch readers can cross the normal page cap.
+// Keep the absolute byte ceiling and tree checks here.
 priv const READER_FILE_BYTES: u64 = 4194304
 
 priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Soup fails { ExtractError } {
@@ -172,7 +173,9 @@ priv fn compile_contract(contract: Contract) -> CompiledContract fails { Extract
             if !field.required { fail .Key }
             compiled.key = .Some(i)
         }
-        compiled.columns.push(compile_field(field)?)
+        let col = compile_field(field)?
+        col.is_key = field.name == contract.key
+        compiled.columns.push(move col)
     }
     if !contract.key.is_empty() && compiled.key is .None { fail .Key }
     move compiled
@@ -324,6 +327,11 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
         return Finding { name: field.name.clone(), value: move value }
     }
     let fp = identify(page, labels, scope, node, col.attr)
+    // Keep the key available to report drift on its individual fields.
+    if col.is_key {
+        fp.product_sku = .None
+        fp.product_id = .None
+    }
     let confidence = 100u64
     if check_text && (inactive_text(page, node) || (prior is .None && fp.context == "inactive")) {
         return problem_field(field, "drift", "selected text includes inactive content")

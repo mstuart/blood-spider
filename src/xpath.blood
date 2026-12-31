@@ -176,10 +176,18 @@ priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
             if i != s.len() { fail .XPath }
             break
         }
-        let tag = if s.byte(i) == '*' { i += 1; "*" } else { path_name(s, mut i)? }
-        let part = Step { tag: move tag, deep }
-        while i < s.len() && s.byte(i) == '[' { predicate(s, mut i, mut part)? }
-        query.steps.push(move part)
+        if s[i..s.len()].starts_with("..") {
+            // Only /.. after an element step. Like attribute endpoints,
+            // the abbreviation cannot take its own predicates.
+            if deep || query.steps.is_empty() { fail .XPath }
+            i += 2
+            query.steps.push(Step { tag: "..", deep: false })
+        } else {
+            let tag = if s.byte(i) == '*' { i += 1; "*" } else { path_name(s, mut i)? }
+            let part = Step { tag: move tag, deep }
+            while i < s.len() && s.byte(i) == '[' { predicate(s, mut i, mut part)? }
+            query.steps.push(move part)
+        }
         if query.steps.len() > 32 { fail .Limit }
     }
     move query
@@ -347,6 +355,16 @@ priv fn fits_tests(page: bsoup.Soup, node: bsoup.Node, tests: [AttributeTest], m
     true
 }
 
+// A nested match can point to an inner parent before a later match points
+// to an outer one. Restore tree order from the same list used for unions.
+priv fn ordered_xpath_nodes(root: bsoup.Node, nodes: [bsoup.Node], selected: Set<bsoup.Node>,
+    mut result: Vec<bsoup.Node>) {
+    if selected.contains(root) { result.push(root) }
+    for node in nodes {
+        if selected.contains(node) { result.push(node) }
+    }
+}
+
 // Each pass visits each element once. An active parent extends a // step
 // to its descendants, even through nested matches. [N] counts the siblings
 // passing all preceding predicates, never the Nth element on the page.
@@ -356,6 +374,17 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
     if query.steps.is_empty() { return move current }
     for part in query.steps {
         let active = Set.new<bsoup.Node>()
+        if part.tag == ".." {
+            for prior in current {
+                if prior == root { continue }
+                let .Some(parent) = page.parent(prior) else { continue }
+                if page.kind(parent) is .Tag { let _ = active.insert(parent) }
+            }
+            current.clear()
+            if active.is_empty() { break }
+            ordered_xpath_nodes(root, nodes, active, mut current)
+            continue
+        }
         for prior in current { let _ = active.insert(prior) }
         current.clear()
         let final_child = Map.new<bsoup.Node, bsoup.Node>()
@@ -405,9 +434,6 @@ priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node, mut
         for node in evaluate_branch(branch, page, root, nodes.view_of(), mut work)? { let _ = selected.insert(node) }
     }
     let result: Vec<bsoup.Node> = []
-    if selected.contains(root) { result.push(root) }
-    for node in nodes {
-        if selected.contains(node) { result.push(node) }
-    }
+    ordered_xpath_nodes(root, nodes, selected, mut result)
     move result
 }

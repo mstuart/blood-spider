@@ -1,0 +1,154 @@
+namespace spider
+
+// Inspect every entity in the validated, depth-limited document. A nested
+// related story, even one without a body, makes the choice ambiguous.
+priv fn prose_ld_article(node: std.json.DocNode) -> bool {
+    let types = node.get("@type") ?? return false
+    if types.as_str() is .Some(name) { return !article_kind(name).is_empty() }
+    let it = types.elems()
+    while it.next(types) is .Some(item) {
+        if item.as_str() is .Some(name) && !article_kind(name).is_empty() { return true }
+    }
+    false
+}
+
+priv fn prose_ld_unique(node: std.json.DocNode, top: bool, mut body: str) -> bool {
+    if node.is_array() {
+        let items = node.elems()
+        while items.next(node) is .Some(child) {
+            if !prose_ld_unique(child, top, mut body) { return false }
+        }
+    } else if node.is_object() {
+        if prose_ld_article(node) {
+            if !top || !body.is_empty() { return false }
+            let value = node.get("articleBody") ?? return false
+            let text = value.as_str() ?? return false
+            if text.is_empty() || text.len() > 65536 || text.contains("\0") { return false }
+            body.push(text)
+        } else if node.get("articleBody") is .Some(_) { return false }
+        let fields = node.fields()
+        while fields.next(node) is .Some(field) {
+            if field.key_eq("@context") { continue }
+            if !prose_ld_unique(field.value, top && field.key_eq("@graph"), mut body) { return false }
+        }
+    }
+    true
+}
+
+// Metadata is optional. A malformed, external or expensive script never
+// makes an otherwise readable page fail or provide partial evidence.
+priv fn prose_ld_body(page: bsoup.Soup) -> str {
+    let scan = LdScan {}
+    let body = ""
+    for script in page.select(page.root(), "script[type]") ?? return "" {
+        let mime = page.attr(script, "type") ?? continue
+        let media = if (try std.text.split_once(mime, ";")) is .Ok(pair) { pair.before.trim() } else { mime.trim() }
+        if !media.eq_ignore_ascii_case("application/ld+json") { continue }
+        scan.report.scripts += 1
+        if scan.report.scripts > 32 || page.has_attr(script, "src") { return "" }
+        let raw = page.text(script)
+        scan.bytes += raw.len()
+        if scan.bytes > 262144 { return "" }
+        let options = std.json.ParseOptions { max_depth: 32, surrogates: .Reject }
+        let .Ok(doc) = try std.json.Doc.parse_with(raw.trim(), options) else { return "" }
+        if (try ld_validate(doc.root(), true, false, mut scan)) is .Err(_) { return "" }
+        if !prose_ld_unique(doc.root(), true, mut body) { return "" }
+    }
+    move body
+}
+
+priv fn prose_ld_words(raw: str) -> Vec<str> {
+    let words: Vec<str> = []
+    let i = 0u64
+    while i < raw.len() {
+        let start = i
+        while i < raw.len() && (std.text.is_ascii_alnum(raw.byte(i)) || raw.byte(i) >= 128) { i += 1 }
+        if i > start { words.push(std.text.ascii_lower_str(raw[start..i].clone())) }
+        if i < raw.len() { i += 1 }
+    }
+    move words
+}
+
+priv fn prose_ld_phrase(words: [str], i: u64) -> str {
+    "${words[i]} ${words[i+1]} ${words[i+2]} ${words[i+3]}"
+}
+
+priv fn prose_ld_layout(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let parent = page.parent(node) ?? page.root()
+    let outer = signal(page, parent, "class", "")
+    let inner = signal(page, node, "class", "")
+    "${tag_name(page, parent)} $outer|${tag_name(page, node)} $inner"
+}
+
+// Require both ends of the metadata to align exactly with visible block
+// boundaries. Count distinct four-word sequences in order, never crediting
+// a repeated quotation twice. Keep all intervening DOM blocks intact.
+priv fn prose_ld_window(page: bsoup.Soup, nodes: [bsoup.Node]) -> Vec<bsoup.Node> fails { ExtractError } {
+    if nodes.len() < 4 || nodes.len() > 2048 { return [] }
+    let body = prose_ld_words(prose_ld_body(page))
+    if body.len() < 120 || body.len() > 12000 { return [] }
+    let positions = Map.new<str, u64>()
+    for i in 0..body.len()-3 {
+        let phrase = prose_ld_phrase(body.view_of(), i)
+        let position = if positions.get_cloned(phrase) is .Some(_) { 0u64 } else { i+1 }
+        positions.insert(move phrase, position)
+    }
+    let preserve_lead = false
+    let first = nodes.len()
+    let end = 0u64
+    let matched = 0u64
+    let previous = 0u64
+    let size = 0u64
+    let anchors = 0u64
+    let bytes = 0u64
+    let skipped: Vec<bsoup.Node> = []
+    let layouts = Set.new<str>()
+    for i in 0..nodes.len() {
+        let text = prose_visible(page, nodes[i], true, mut skipped)?
+        bytes += text.len()
+        if bytes > 262144 { return [] }
+        let words = prose_ld_words(text)
+        let hits = 0u64
+        if words.len() >= 4 {
+            for j in 0..words.len()-3 {
+                let phrase = prose_ld_phrase(words.view_of(), j)
+                let position = positions.get_cloned(phrase) ?? continue
+                if position == 0 { continue }
+                if position == 1 {
+                    if first < nodes.len() || j != 0 || words.len() < 8 { return [] }
+                    first = i
+                }
+                if first == nodes.len() || end > 0 { return [] }
+                if position > previous {
+                    hits += 1
+                    previous = position
+                }
+                if position == body.len()-3 {
+                    if j+4 != words.len() || words.len() < 8 { return [] }
+                    end = i+1
+                }
+            }
+        }
+        // Publishers sometimes put the standfirst outside articleBody.
+        // A preceding passage long enough to anchor a story may be its lead.
+        if i < first && words.len() >= 8 { preserve_lead = true }
+        if i >= first && (end == 0 || end == i+1) {
+            matched += hits
+            size += words.len()
+            if hits >= 5 && hits * 2 >= words.len() { anchors += 1 }
+            let _ = layouts.insert(prose_ld_layout(page, nodes[i]))
+        }
+    }
+    if end <= first || (first == 0 && end == nodes.len()) || anchors < 3 ||
+        matched * 4 < body.len() * 3 || matched * 4 < size * 3 { return [] }
+    // A partial metadata excerpt should not truncate a run of paragraphs
+    // in the same layout, even if its last sentence happens to match.
+    for i in 0..nodes.len() {
+        if i >= first && i < end { continue }
+        if layouts.contains(prose_ld_layout(page, nodes[i])) { return [] }
+    }
+    let kept: Vec<bsoup.Node> = []
+    let start = if preserve_lead { 0u64 } else { first }
+    for i in start..end { kept.push(nodes[i]) }
+    move kept
+}

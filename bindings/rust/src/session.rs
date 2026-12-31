@@ -1,11 +1,11 @@
-//! Persistent, sequential access to one batch process.
+//! Bounded subprocess I/O for offline batches, persistent sessions and live crawls.
 use super::{
     decode_batch, decode_extraction, decode_page, encode_input, exit_failed, invalid, jsonld,
-    read_pipe, verify_status, ArchivePage, Extraction, InputPage, JsonLdPage, JsonLdReport, Page,
-    Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
+    read_pipe, readers::Reader, verify_status, ArchivePage, Extraction, InputPage, JsonLdPage,
+    JsonLdReport, Page, Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
 };
 use std::{
-    io::{self, Error, ErrorKind, Read, Write},
+    io::{self, BufRead, BufReader, Error, ErrorKind, Read, Write},
     path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
@@ -46,6 +46,15 @@ pub struct MarkdownSession {
     batch: BatchSession,
 }
 
+/// Read prose as plain text or Markdown across calls.
+/// Call [`close`](Self::close) to verify the cumulative exit status.
+#[must_use = "call close() to verify Spider's cumulative exit status"]
+#[derive(Debug)]
+pub struct ProseSession {
+    batch: BatchSession,
+    key: &'static str,
+}
+
 struct BatchSession {
     mode: &'static str,
     worker: Option<Worker>,
@@ -77,27 +86,6 @@ impl Spider {
         let command = self.jsonld_command(type_name)?;
         Ok(JsonLdSession {
             batch: BatchSession::start("jsonld", command, self.timeout)?,
-        })
-    }
-
-    /// Start an offline worker for full-page Markdown.
-    pub fn markdown_session(&self) -> io::Result<MarkdownSession> {
-        self.start_markdown_session(false)
-    }
-
-    /// Start an offline worker for Markdown without likely navigation and surrounding content.
-    pub fn markdown_main_session(&self) -> io::Result<MarkdownSession> {
-        self.start_markdown_session(true)
-    }
-
-    fn start_markdown_session(&self, main: bool) -> io::Result<MarkdownSession> {
-        let mut command = Command::new(&self.binary);
-        command.args(["batch", "markdown"]);
-        if main {
-            command.arg("--main");
-        }
-        Ok(MarkdownSession {
-            batch: BatchSession::start("markdown", command, self.timeout)?,
         })
     }
 
@@ -157,7 +145,38 @@ impl JsonLdSession {
     }
 }
 
+impl ProseSession {
+    pub(super) fn start(settings: (&Spider, bool), reader: Reader) -> io::Result<Self> {
+        Ok(Self {
+            batch: BatchSession::reader(settings, reader)?,
+            key: reader.key,
+        })
+    }
+
+    /// Read one page using the session's output format.
+    pub fn prose(&mut self, html: &str) -> io::Result<String> {
+        self.prose_many(&[html])?.remove(0).into_value()
+    }
+
+    /// Keep empty output and page errors distinct in input order.
+    pub fn prose_many(&mut self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
+        let key = self.key;
+        self.batch.run(pages, |line| decode_page(line, key))
+    }
+
+    /// Close stdin and check the cumulative status across all calls.
+    pub fn close(self) -> io::Result<()> {
+        self.batch.close()
+    }
+}
+
 impl MarkdownSession {
+    pub(super) fn start(settings: (&Spider, bool), reader: Reader) -> io::Result<Self> {
+        Ok(Self {
+            batch: BatchSession::reader(settings, reader)?,
+        })
+    }
+
     /// Return Markdown, including empty output, or an error for a rejected page.
     pub fn markdown(&mut self, html: &str) -> io::Result<String> {
         self.markdown_many(&[html])?.remove(0).into_value()
@@ -200,6 +219,10 @@ impl ArchiveSession {
 }
 
 impl BatchSession {
+    fn reader((spider, large): (&Spider, bool), reader: Reader) -> io::Result<Self> {
+        Self::start(reader.mode, reader.command(spider, large), spider.timeout)
+    }
+
     fn start(mode: &'static str, command: Command, timeout: Duration) -> io::Result<Self> {
         if timeout.is_zero() {
             return Err(Error::new(
@@ -272,36 +295,75 @@ struct Worker {
     timeout: Duration,
     eof: bool,
     diagnostics: Option<Vec<u8>>,
+    #[cfg(unix)]
+    private_group: bool,
 }
 
 impl Worker {
-    fn start(mut command: Command, timeout: Duration) -> io::Result<Self> {
+    fn start(command: Command, timeout: Duration) -> io::Result<Self> {
+        Self::spawn(command, timeout, None)
+    }
+
+    fn spawn(
+        mut command: Command,
+        timeout: Duration,
+        frames: Option<Receiver<usize>>,
+    ) -> io::Result<Self> {
+        let crawl = frames.is_some();
+        #[cfg(unix)]
+        if crawl {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
         let child = command
-            .stdin(Stdio::piped())
+            .stdin(if crawl { Stdio::null() } else { Stdio::piped() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
-        let (requests, batches) = mpsc::sync_channel::<Vec<u8>>(1);
         let (events, received) = mpsc::sync_channel(4);
         // Arm Drop before starting any threads, including partial startup.
         let mut worker = Self {
             child,
-            requests: Some(requests),
+            requests: None,
             events: received,
             timeout,
             eof: false,
             diagnostics: None,
+            #[cfg(unix)]
+            private_group: crawl,
         };
+        let stderr_limit = if crawl { 1024 * 1024 } else { STDERR_LIMIT };
         let stderr = worker.child.stderr.take().unwrap();
         let errors = events.clone();
         thread::Builder::new().spawn(move || {
-            let event = match read_pipe(stderr, STDERR_LIMIT) {
+            let event = match read_pipe(stderr, stderr_limit) {
                 Ok(bytes) => Event::Diagnostics(bytes),
                 Err(error) => Event::Failed(error),
             };
             let _ = errors.send(event);
         })?;
         let mut stdout = worker.child.stdout.take().unwrap();
+        if let Some(frames) = frames {
+            thread::Builder::new().spawn(move || {
+                let mut stream = BufReader::new(stdout);
+                for limit in frames {
+                    match read_frame(&mut stream, limit) {
+                        Ok(bytes) => {
+                            let eof = bytes.is_empty();
+                            if events.send(Event::Output(bytes)).is_err() || eof {
+                                break;
+                            }
+                        }
+                        Err(error) => {
+                            let _ = events.send(Event::Failed(error));
+                            break;
+                        }
+                    }
+                }
+            })?;
+            return Ok(worker);
+        }
+
         let output = events.clone();
         thread::Builder::new().spawn(move || {
             let mut buf = [0; 16384];
@@ -319,6 +381,8 @@ impl Worker {
                 }
             }
         })?;
+        let (requests, batches) = mpsc::sync_channel::<Vec<u8>>(1);
+        worker.requests = Some(requests);
         let mut stdin = worker.child.stdin.take().unwrap();
         thread::Builder::new().spawn(move || {
             for batch in batches {
@@ -442,6 +506,10 @@ impl Worker {
         }
         loop {
             if let Some(status) = self.child.try_wait()? {
+                #[cfg(unix)]
+                {
+                    self.private_group = false;
+                }
                 let failed =
                     exit_failed(mode, status.code(), self.diagnostics.as_deref().unwrap())?;
                 if batch.is_some() {
@@ -450,6 +518,55 @@ impl Worker {
                 return Ok(failed);
             }
             thread::sleep(self.remaining(start)?.min(Duration::from_millis(1)));
+        }
+    }
+}
+
+fn read_frame(stream: &mut impl BufRead, limit: usize) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    stream
+        .take(limit as u64 + 1)
+        .read_until(b'\n', &mut bytes)?;
+    if bytes.len() > limit {
+        return Err(invalid("crawl frame exceeds the size limit"));
+    }
+    if !bytes.is_empty() && !bytes.ends_with(b"\n") {
+        return Err(invalid("unterminated crawl frame"));
+    }
+    Ok(bytes)
+}
+
+// Request one bounded line at a time. Between calls only the OS pipe and
+// BufReader can hold unread stdout, while the stderr pump keeps draining.
+pub(super) struct CrawlReader {
+    requests: SyncSender<usize>,
+    worker: Worker,
+}
+
+impl CrawlReader {
+    pub(super) fn start(command: Command, timeout: Duration) -> io::Result<Self> {
+        let (requests, frames) = mpsc::sync_channel(1);
+        Ok(Self {
+            requests,
+            worker: Worker::spawn(command, timeout, Some(frames))?,
+        })
+    }
+
+    pub(super) fn read_frame(&mut self, limit: usize) -> io::Result<Option<Vec<u8>>> {
+        let start = Instant::now();
+        self.requests.try_send(limit).map_err(|_| closed())?;
+        loop {
+            match self.worker.receive(start)? {
+                Event::Output(bytes) if bytes.is_empty() => {
+                    self.worker.eof = true;
+                    self.worker.complete(start, "crawl", None)?;
+                    return Ok(None);
+                }
+                Event::Output(bytes) => return Ok(Some(bytes)),
+                Event::Diagnostics(bytes) => self.worker.diagnostics = Some(bytes),
+                Event::Failed(error) => return Err(error),
+                Event::Written(_) => unreachable!("crawl has no stdin"),
+            }
         }
     }
 }
@@ -479,6 +596,14 @@ pub(super) fn execute(
 impl Drop for Worker {
     fn drop(&mut self) {
         self.requests.take();
+        #[cfg(unix)]
+        if self.private_group {
+            // SAFETY: the process group belongs to this unreaped child. Its
+            // ID cannot be reused until wait. Cancel any in-flight curl too.
+            unsafe {
+                libc::killpg(self.child.id() as libc::pid_t, libc::SIGKILL);
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

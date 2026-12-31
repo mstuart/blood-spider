@@ -175,10 +175,18 @@ priv fn run_cli(cfg: Options) -> u8
         let result = try { request_from_file(cfg.input)? } catch { e => fail problem("request failed ($e)") }
         return write_result("", result, 0)?
     }
+    if cfg.command == "prose" {
+        let doc = reader_document(cfg)?
+        let out = try {
+            render_prose(mut doc, cfg.prose_markdown)?
+        } catch { e => fail problem("cannot read prose ($e)") }
+        if !cfg.prose_markdown && !out.is_empty() { out.push("\n") }
+        return write_result(cfg.output, out, if out.is_empty() { 1 } else { 0 })?
+    }
     if cfg.command == "markdown" {
         let doc = reader_document(cfg)?
         let result = try {
-            if cfg.main_only { write_main_markdown(mut doc.page)? } else { doc.markdown()? }
+            render_markdown(mut doc, cfg.main_only)?
         } catch { e => fail problem("cannot convert document ($e)") }
         return write_result(cfg.output, result, if result.is_empty() { 1 } else { 0 })?
     }
@@ -283,6 +291,10 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
             Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
         }
     }
+    if args.len() >= 2 && args[0] == "batch" && reader_mode(args[1]) {
+        let flags = batch_reader_flags(args[1], args.view_of()[2..args.len()]) ?? return 2
+        return serve_batch(args[1], "", .None, flags)
+    }
     if args.len() == 4 && args[0] == "batch" {
         if args[1] == "jsonld" {
             if args[2] != "--type" || args[3].is_empty() || args[3].starts_with("--") { return 2 }
@@ -290,12 +302,10 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         }
         if (args[1] != "css" && args[1] != "xpath") || args[3] != "--repair-html" ||
             args[2].is_empty() || args[2].starts_with("--") { return 2 }
-        return serve_batch(args[1], args[2], .None, true)
+        return serve_batch(args[1], args[2], .None, BatchFlags { repair_html: true })
     }
     if args.len() == 3 && args[0] == "batch" {
-        if args[2] == "--repair-html" { return 2 }
-        if args[1] == "markdown" && args[2] == "--main" { return serve_batch("markdown", args[2]) }
-        if args[1] == "collection" && args[2] == "--filter-controls" { return serve_batch("collection", args[2]) }
+        if args[2] == "--repair-html" || args[2] == "--large-file" { return 2 }
         if args[2].is_empty() || (args[1] != "links" && args[1] != "css" && args[1] != "xpath") { return 2 }
         return serve_batch(args[1], args[2])
     }
@@ -303,7 +313,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.38.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.39.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

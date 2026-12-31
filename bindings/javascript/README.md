@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.38 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.39 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -16,13 +16,71 @@ Use `await spider.markdown(html, { main: true })` to omit likely navigation and 
 
 To omit likely menus, filters and action links, call `await spider.collection(html, { filterControls: true })` or `await spider.collectionMany(pages, { filterControls: true })`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
-Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process rejects the promise with `SpiderError`. Extraction is offline. TypeScript declarations are included.
+Use `css`, `xpath`, `links`, `article`, `collection`, `prose`, or `markdown` on an HTML string. Append `Many` and supply an iterable of strings to share one subprocess across a batch. Check each result's `ok`, `value` and `error`. A rejected single page or failed process rejects the promise with `SpiderError`. Extraction is offline. TypeScript declarations are included.
 
 For saved pages with different base URLs, call `await spider.archiveLinks(pages)` with objects with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `npm test` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
 
 To check the TypeScript declarations from this directory, run `npx --package=typescript@5.9.3 tsc --noEmit --strict --exactOptionalPropertyTypes --target ES2022 --module nodenext types.test.ts` in the source checkout.
+
+## Read prose from saved HTML
+
+Call `await spider.prose(html)` for plain text with one newline between blocks. Pass `{ markdown: true }` to retain formatting such as emphasis and links. Use `proseMany(pages, options)` for one batch or `proseSession(options)` for several batches with the same settings.
+
+```js
+import { Spider } from "blood-spider";
+
+const html = "<article><p>The ferry leaves the <strong>east pier</strong> every half hour.</p></article>";
+const session = new Spider().proseSession({ markdown: true });
+try {
+  console.log(await session.prose(html));
+  console.log(await session.proseMany(["", html]));
+} finally {
+  await session.close();
+}
+```
+
+The first call wraps `east pier` in `**`. The batch keeps the empty page as `{ ok: false, value: "" }`. A rejected page has an `error` instead. Await each call before starting the next and close the session to verify the worker's final status.
+
+### Read pages larger than 2 MiB
+
+Check that `spider --help` lists `--large-file` for your batch command. Pass `{ largeFile: true }` to `article`, `collection`, `markdown`, or `prose`, including their `Many` methods. For a session, set it once in `markdownSession` or `proseSession`, as in `spider.proseSession({ markdown: true, largeFile: true })`.
+
+Each JSON-encoded HTML string must still fit in 4 MiB including quotes and escapes. A call can contain at most 1,000 pages and 16 MiB including line endings. The client rejects oversized input before sending any pages.
+
+## Stream live pages
+
+Call `crawlPages` to start one `spider crawl --stream` process. It makes network requests, so only crawl sites you have permission to access. Supply a trusted HTTP or HTTPS URL without credentials. HTTPS requires curl 8.4 or later.
+
+For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
+
+Replace the example URL with a catalog where `a.product` links to product pages.
+
+```js
+import { Spider } from "blood-spider";
+
+const spider = new Spider({ timeoutMs: 30000 });
+const url = "https://example.org/catalog/";
+const pages = spider.crawlPages(url, { follow: "a.product", depth: 1, limit: 25 });
+for await (const page of pages) {
+  console.log(page.depth, page.status, page.url, page.html.length);
+}
+```
+
+The async iterator yields the seed at depth 0, followed by accepted product pages at depth 1 in discovery order. Each `CrawlPage` contains the final URL, HTTP status, depth, and decoded HTML. Spider follows same-origin links, checks robots rules, and deduplicates URLs.
+
+The client rejects options outside this table before starting Spider.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `follow` | Links on `a` and `area` elements | Select links with a CSS selector of up to 512 UTF-8 bytes. |
+| `depth` | `2` | Set the maximum depth from 0 to 32. Use 0 for the seed alone. |
+| `limit` | `50` | Allow 1 to 1,000 page attempts, including the seed. |
+
+Read to the end to check completion. A nonzero exit rejects with `SpiderError`, even after you receive valid pages. A malformed reply or timeout also stops the crawl with `SpiderError`. Each `next()` gets its own `timeoutMs` budget, including the final wait for process exit. Time spent processing a page doesn't count. Node reads one record at a time and limits HTML to 2 MiB per page and diagnostics to 1 MiB per crawl.
+
+Use one consumer per `CrawlStream` and await each `next()` before calling it again. A `break` or exception inside `for await` cancels the remaining crawl and waits for the CLI to stop. If you iterate manually, call `await pages.close()` to stop early. This also ends a pending read. Early cancellation skips the final status check. On Windows, a running HTTPS request can continue in curl until its own deadline.
 
 ## Read embedded JSON-LD
 

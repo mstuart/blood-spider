@@ -1,0 +1,299 @@
+namespace spider
+
+// A prose block owns its inline descendants. Lists and quotations can
+// contain further blocks, so decide ownership before descending into them.
+@derive(Copy)
+priv struct ProseFrame {
+    node: bsoup.Node
+    start: u64 = 0
+    words: u64 = 0
+    linked: u64 = 0
+    anchor: bool = false
+    owner: bool = false
+    nested: bool = false
+    children: bool = false
+}
+
+@derive(Copy)
+priv struct ProseBlock {
+    node: bsoup.Node
+    mass: u64
+    omit_until: u64 = 0
+}
+
+@derive(Copy)
+priv struct ProseRange {
+    start: u64
+    end: u64
+    weight: u64
+    secondary: bool
+}
+
+priv struct ProseScan {
+    blocks: Vec<ProseBlock> = []
+    ranges: Vec<ProseRange> = []
+    sums: Vec<u64> = [0u64]
+}
+
+priv fn prose_omit(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    tag == "head" || tag == "header" || tag == "h1" || tag == "address" ||
+        tag == "time" || tag == "figure" || tag == "figcaption" || tag == "form" ||
+        tag == "textarea" || tag == "audio" || tag == "video" ||
+        md_omit(tag, "") || inactive_markup(page, node) ||
+        (tag == "marquee" && md_tiny_scroll(page, node)) ||
+        (tag == "div" && md_offscreen(page, node))
+}
+
+priv fn prose_owner(tag: str) -> bool {
+    match tag {
+        "p" | "li" | "blockquote" | "h2" | "h3" | "h4" | "h5" | "h6" | "pre" | "td" => true,
+        _ => false,
+    }
+}
+
+priv fn prose_container(tag: str) -> bool {
+    tag == "div" || tag == "section" || tag == "article" || tag == "main"
+}
+
+priv fn prose_module_part(part: str) -> bool {
+    match part {
+        "comment" | "comments" | "discussion" | "reply" | "replies" | "related" | "popular" |
+        "recommendation" | "recommendations" | "sponsored" | "advertisement" | "caption" |
+        "byline" | "copyright" | "share" | "social" | "tweet" | "twitter" | "signup" |
+        "subscribe" | "subscription" | "newsletter" | "footer" | "cookie" | "popup" |
+        "overlay" | "modal" | "dialog" | "menu" | "navigation" | "teaser" | "sidebar" |
+        "promo" | "bio" | "trending" => true,
+        _ => false,
+    }
+}
+
+// Split only at ASCII word boundaries or camel case. For example,
+// "relatedLinks" is a module, but "unrelated" gives no evidence.
+priv fn prose_module(raw: str) -> bool {
+    let i = 0u64
+    while i < raw.len() {
+        if !std.text.is_ascii_alpha(raw.byte(i)) { i += 1; continue }
+        let start = i
+        i += 1
+        while i < raw.len() && std.text.is_ascii_alpha(raw.byte(i)) {
+            if raw.byte(i-1) >= 'a' && raw.byte(i) <= 'Z' { break }
+            i += 1
+        }
+        if prose_module_part(std.text.ascii_lower_str(raw[start..i].clone())) { return true }
+    }
+    false
+}
+
+// Defer layout decisions until we know how much of the page a module
+// contains. Record offsets, not descendants, even for nested landmarks.
+priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: ProseScan) {
+    if frame.start == scan.blocks.len() { return }
+    let role = std.text.ascii_lower_str(signal(page, frame.node, "role", ""))
+    let secondary = md_omit("", role) || role == "banner"
+    let weight = 0u64
+    if tag == "main" || role == "main" { weight = 1 }
+    if tag == "article" || role == "article" { weight = 3 }
+    if prose_container(tag) || tag == "ul" || tag == "ol" || tag == "span" || frame.owner {
+        let mark = ""
+        for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
+            let raw = signal(page, frame.node, key, "")
+            if raw.is_empty() { continue }
+            if prose_module(raw) { secondary = true }
+            if key != "itemtype" {
+                mark.push(" ")
+                mark.push(raw)
+            }
+        }
+        if !frame.owner && !mark.is_empty() {
+            let name = std.text.ascii_lower_str(mark).replace("_", "-")
+            let compact = name.replace("-", "")
+            if article_bonus(tag, name, "") >= 65 ||
+                compact.contains("newsbody") || compact.contains("newscontent") {
+                weight = 5
+            }
+        }
+    }
+    if secondary || weight > 0 {
+        scan.ranges.push(ProseRange { start: frame.start, end: scan.blocks.len(), weight, secondary })
+    }
+}
+
+// Count independent words once. A long run without spaces can still
+// be prose in languages that do not use spaces between words.
+priv fn prose_size(raw: str) -> u64 {
+    let count = 0u64
+    let inside = false
+    let wide = 0u64
+    for i in 0..raw.len() {
+        let c = raw.byte(i)
+        if c >= 128 { wide += 1 }
+        let word = std.text.is_ascii_alnum(c) || c >= 128
+        if word && !inside { count += 1 }
+        inside = word
+    }
+    if count < 8 && wide >= 48 { return wide / 6 }
+    count
+}
+
+priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fails { ExtractError } {
+    let tag = tag_name(page, frame.node)
+    if frame.owner || (prose_container(tag) && !frame.children) {
+        let plain = frame.words - frame.linked
+        if plain == 0 || frame.linked > plain { return }
+        let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
+        let mass = if plain >= 8 && !heading { plain } else { 0u64 }
+        if mass == 0 && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
+        if scan.blocks.len() >= 20000 { fail .Limit }
+        let total = scan.sums[scan.blocks.len()] + mass
+        scan.blocks.push(ProseBlock { node: frame.node, mass })
+        scan.sums.push(total)
+    }
+    prose_region(page, frame, tag, mut scan)
+}
+
+priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError } {
+    let stack: Vec<ProseFrame> = []
+    let frame = ProseFrame { node: page.root() }
+    let cursor = page.first_child(frame.node)
+    loop {
+        if cursor is .Some(node) {
+            cursor = page.next_sibling(node)
+            if page.kind(node) is .Text | .CData {
+                let count = prose_size(page.data(node))
+                frame.words += count
+                if frame.anchor { frame.linked += count }
+                continue
+            }
+            if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+            if stack.len() >= 1024 { fail .Limit }
+            let tag = page.name(node)
+            let nested = frame.nested || frame.owner
+            let entry = ProseFrame { node, nested, start: scan.blocks.len(),
+                owner: !nested && prose_owner(tag), anchor: frame.anchor || tag == "a" }
+            stack.push(std.mem.replace(mut frame, entry))
+            cursor = page.first_child(node)
+            continue
+        }
+        if stack.is_empty() { break }
+        let parent = stack.pop() ?? fail ExtractError.Limit
+        if !frame.nested { prose_close(page, frame, mut scan)? }
+        parent.children = parent.children || frame.owner || frame.children || prose_container(page.name(frame.node))
+        parent.words += frame.words
+        parent.linked += frame.linked
+        cursor = page.next_sibling(frame.node)
+        frame = parent
+    }
+}
+
+// First mask small secondary regions, then rebuild prefix sums once.
+// A "with-sidebar" wrapper around the entire story must not erase it.
+priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
+    let total = scan.sums[scan.blocks.len()]
+    for span in scan.ranges {
+        if !span.secondary { continue }
+        let mass = scan.sums[span.end] - scan.sums[span.start]
+        let smaller = if total == 0 { span.end - span.start < scan.blocks.len() } else { mass * 10 < total * 7 }
+        if smaller && span.end > scan.blocks[span.start].omit_until {
+            scan.blocks[span.start].omit_until = span.end
+        }
+    }
+    let suppressed = 0u64
+    let remaining = 0u64
+    for i in 0..scan.blocks.len() {
+        let part = scan.blocks[i]
+        if part.omit_until > suppressed { suppressed = part.omit_until }
+        if i >= suppressed { remaining += part.mass }
+        scan.sums[i+1] = remaining
+    }
+    let rank = 0u64
+    let start = 0u64
+    let end = scan.blocks.len()
+    for span in scan.ranges {
+        let mass = scan.sums[span.end] - scan.sums[span.start]
+        if mass * 4 >= remaining && mass * span.weight > rank {
+            rank = mass * span.weight
+            start = span.start
+            end = span.end
+        }
+    }
+    let nodes: Vec<bsoup.Node> = []
+    suppressed = 0
+    for i in 0..end {
+        let part = scan.blocks[i]
+        if part.omit_until > suppressed { suppressed = part.omit_until }
+        if i >= start && i >= suppressed { nodes.push(part.node) }
+    }
+    move nodes
+}
+
+priv fn prose_nodes(page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+    let scan = ProseScan {}
+    prose_scan(page, mut scan)?
+    let nodes = prose_choose(mut scan)
+    let window = prose_ld_window(page, nodes.view_of())?
+    if window.is_empty() { return move nodes }
+    move window
+}
+
+// Traverse the disjoint blocks again to render text. Keep adjacent inline
+// fragments together, and separate nested paragraphs even in a single quote.
+// Markdown needs the same exclusions inside inline links and emphasis.
+priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
+    mut skipped: Vec<bsoup.Node>) -> str fails { ExtractError } {
+    let stack: Vec<bsoup.Node> = []
+    let cursor = page.first_child(base)
+    let out = ""
+    loop {
+        if cursor is .Some(node) {
+            cursor = page.next_sibling(node)
+            if page.kind(node) is .Text | .CData {
+                if render { out.push(page.data(node)) }
+                continue
+            }
+            if !(page.kind(node) is .Tag) { continue }
+            if prose_omit(page, node) {
+                if !render { skipped.push(node) }
+                continue
+            }
+            if stack.len() >= 1024 { fail .Limit }
+            let tag = page.name(node)
+            if render && (tag == "br" || tag == "li" || tag == "td" || md_block(tag)) { out.push(" ") }
+            stack.push(node)
+            cursor = page.first_child(node)
+            continue
+        }
+        let node = stack.pop() ?? break
+        let tag = page.name(node)
+        if render && (tag == "li" || tag == "td" || md_block(tag)) { out.push(" ") }
+        cursor = page.next_sibling(node)
+    }
+    clean_spaces(out)
+}
+
+priv fn prose_prune(mut page: bsoup.Soup) fails { ExtractError } {
+    let skipped: Vec<bsoup.Node> = []
+    let _ = prose_visible(page, page.root(), false, mut skipped)?
+    for node in skipped { page.decompose(node) }
+}
+
+priv fn prose_plain(page: bsoup.Soup) -> str fails { ExtractError } {
+    let nodes = prose_nodes(page)?
+    let skipped: Vec<bsoup.Node> = []
+    let out = ""
+    for node in nodes {
+        let line = prose_visible(page, node, true, mut skipped)?
+        if line.is_empty() { continue }
+        if !out.is_empty() { out.push("\n") }
+        out.push(line)
+        if out.len() > 4194304 { fail .Limit }
+    }
+    move out
+}
+
+/// Read paragraph-oriented prose, without the page headline or navigation.
+/// Returns normalized blocks in document order, separated by newlines.
+pub fn prose_text(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    prose_plain(page)?
+}

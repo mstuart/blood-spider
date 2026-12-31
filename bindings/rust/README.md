@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.38 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.39 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -19,9 +19,63 @@ Use `spider.markdown_main(html)?` to omit likely navigation and other surroundin
 
 To omit likely menus, filters and action links, call `spider.collection_filtered(html)?` or `spider.collection_filtered_many(&pages)?`. Compare a sample with the default output. Filtering can remove a useful link styled as a button.
 
-Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Append `_many` and pass a slice of strings to share one subprocess across a batch. Match `Page::Ok`, `Page::Empty` and `Page::Error` to distinguish results. Methods return `std::io::Result`. Extraction is offline.
+Use `css`, `xpath`, `links`, `article`, `collection`, `prose`, or `markdown` on an HTML string. Append `_many` and pass a slice of strings to share one subprocess across a batch. Match `Page::Ok`, `Page::Empty` and `Page::Error` to distinguish results. Methods return `std::io::Result`. Extraction is offline.
 
 For saved pages with different base URLs, call `spider.archive_links(&pages)?` with a slice of `blood_spider::ArchivePage { url, html }` values. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
+
+## Read prose from saved HTML
+
+Call `spider.prose(html)?` for plain text with one newline between blocks. Use `spider.prose_markdown(html)?` to retain formatting such as emphasis and links. Append `_many` for one batch or `_session` to reuse a worker across calls.
+
+```rust
+use blood_spider::Spider;
+
+fn main() -> std::io::Result<()> {
+    let html = "<article><p>The ferry leaves the <strong>east pier</strong> every half hour.</p></article>";
+    let mut session = Spider::default().prose_markdown_session()?;
+    println!("{}", session.prose(html)?);
+    println!("{:?}", session.prose_many(&["", html])?);
+    session.close()
+}
+```
+
+The first call wraps `east pier` in `**`. The batch keeps the empty page as `Page::Empty`. A rejected page produces `Page::Error`. Both session formats use `prose` and `prose_many`. Call `close()` to verify the worker's final status.
+
+### Read pages larger than 2 MiB
+
+Check that `spider --help` lists `--large-file` for your batch command. Call `spider.large_file()` to use the higher limit with article, collection, Markdown, or prose readers. The same methods work on this view, including `spider.large_file().collection_filtered_many(&pages)?` and `spider.large_file().prose_markdown_session()?`. The original `spider` keeps its 2 MiB limit.
+
+Each JSON-encoded HTML string must still fit in 4 MiB including quotes and escapes. A call can contain at most 1,000 pages and 16 MiB including line endings. The client rejects oversized input before sending any pages.
+
+## Stream live pages
+
+Call `crawl_pages` to start one `spider crawl --stream` process. This method makes network requests. Supply a trusted HTTP or HTTPS URL you have permission to crawl. Use an ASCII hostname (Punycode for internationalized names) or an IP address, omit credentials, and keep the URL within 8,192 UTF-8 bytes. HTTPS requires curl 8.4 or later.
+
+For IPv4, use four decimal numbers without leading zeros, as in `127.0.0.1`. The client rejects shorthand such as `127.1` before starting Spider.
+
+Replace the example URL with a catalog that links to products through `a.product`.
+
+```rust
+use blood_spider::{CrawlOptions, Spider};
+
+fn main() -> std::io::Result<()> {
+    let url = "https://example.org/catalog/";
+    let options = CrawlOptions { follow: Some("a.product"), depth: 1, limit: 25 };
+    for page in Spider::default().crawl_pages(url, options)? {
+        let page = page?;
+        println!("{} {} {} {}", page.depth, page.status, page.url, page.html.len());
+    }
+    Ok(())
+}
+```
+
+The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted product page at depth 1 in discovery order. Each line prints the depth, HTTP status, final URL, and decoded HTML size in bytes. The CLI enforces same-origin navigation, robots rules, and deduplication.
+
+`CrawlOptions::default()` follows links on `a` and `area` elements to depth 2, with a limit of 50 page attempts including the seed. You can set `follow` to a CSS selector of up to 512 UTF-8 bytes, `depth` to 0 through 32, and `limit` to 1 through 1,000. The client accepts only these three options.
+
+Exhaust the `CrawlStream` and check each result with `?` to catch a nonzero exit even after the last page. A malformed reply or timeout also returns an I/O error and ends the stream. Each `next()` gets its own `Spider::timeout` (30 seconds by default), including the final wait for process exit. Time spent processing a page doesn't count. Rust reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
+
+Breaking out of the loop above drops the stream, cancels the remaining crawl, and waits for the CLI to stop. If you iterate by mutable reference, call `pages.close()` or drop the stream to cancel. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
 ## Read embedded JSON-LD
 

@@ -7,7 +7,7 @@ test "offline MCP reader takes markup and matches the batch output" {
         let args = "{\"mode\":\"$mode\",\"html\":$raw}"
         let body = tool_result("spider_read",args)?
         let filtered = mode == "main_markdown"
-        let reply = if filtered { batch_record("markdown",raw,"",.None,.None,true) }
+        let reply = if filtered { batch_record("markdown",raw,"",.None,.None,BatchFlags { filtered: true }) }
                     else { batch_record(mode,raw) }
         assert body == reply.line.trim()
         if filtered { assert !body.contains("Menu") && body.contains("# Fare") }

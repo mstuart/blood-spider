@@ -11,7 +11,9 @@ Read articles, extract product offers and catch selectors that silently pick the
 | You need to | Start here |
 | --- | --- |
 | Keep short links on a directory or schedule | [Read the collection](docs/collections.md) or replay a journal with `--collections`. |
+| Keep just the paragraphs, quotations and lists in a story | [Read prose](docs/query.md#read-the-body-of-a-story) as plain text or Markdown. |
 | Read an article or collect products | [Try the readers](#choose-a-reader) on saved HTML. |
+| Extract one row per linked item | [Follow listing and detail pages](docs/detail.md) in the same crawl. |
 | Crawl a site and review its pages offline | [Record a journal](#run-a-crawl-you-can-resume). |
 | Share URLs across workers | [Use the native queue](#share-a-queue) and [monitor progress](docs/operations.md). |
 | Render only when HTTP misses a field | [Set a minimum match count](docs/browser.md#choose-http-or-chromium) and give Chromium a fallback action. |
@@ -49,7 +51,7 @@ To get just the matching strings, add `--values`. This example returns `["Field 
 ./spider extract examples/original.html --css h1 --values
 ```
 
-Process many saved pages with [`batch article`, `batch collection`, `batch jsonld` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
+Process many saved pages with [`batch article`, `batch collection`, `batch jsonld`, `batch prose` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
 
 For multilingual sites, [import language alternatives](examples/import/) from a sitemap. To follow product cards whose destination lives in `data-url`, choose a [link attribute](docs/filters.md#follow-a-custom-attribute).
 
@@ -272,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.38](CHANGELOG.md) | [Check grouped table headers](docs/adaptive.md#check-a-table-with-grouped-headers), [read nested API rows](docs/browser.md#read-a-nested-array) and [reuse a JSON-LD worker](docs/integrations.md#reuse-a-json-ld-worker). |
+| [0.39](CHANGELOG.md) | [Crawl listings and details](docs/detail.md), [check product identity](docs/adaptive.md#catch-a-price-from-a-different-product) and [read story bodies](docs/query.md#read-the-body-of-a-story). |
+| [0.38](https://github.com/mstuart/blood-spider/releases/tag/v0.38.0) | [Check grouped table headers](docs/adaptive.md#check-a-table-with-grouped-headers), [read nested API rows](docs/browser.md#read-a-nested-array) and [reuse a JSON-LD worker](docs/integrations.md#reuse-a-json-ld-worker). |
 | [0.37](https://github.com/mstuart/blood-spider/releases/tag/v0.37.0) | [Keep a Markdown worker open](docs/integrations.md#reuse-a-markdown-worker), [advance through duplicate pages](docs/browser.md#continue-past-a-page-of-duplicates) and [check price evidence](docs/discover.md#check-a-price-before-you-import-it). |
 | [0.36](https://github.com/mstuart/blood-spider/releases/tag/v0.36.0) | [Detect a recycled table key](docs/adaptive.md#detect-a-recycled-row-key), [read scanned PDF pages](docs/documents.md#read-scanned-pdf-pages) and [process JSON-LD in batches](docs/jsonld.md#read-several-saved-pages). |
 | [0.35](https://github.com/mstuart/blood-spider/releases/tag/v0.35.0) | [Check ARIA column headings](docs/adaptive.md#detect-a-recycled-aria-grid-cell), [match indeterminate controls](docs/query.md#match-indeterminate-controls-in-saved-html) and [check the journal before resuming](docs/journal.md#resume-a-journal-from-an-earlier-version). |
@@ -373,7 +376,7 @@ Reuse one extraction worker across batches in Python, Node.js or Rust. [Open a s
 
 **Reduce noise on directories.** Compare `spider collection examples/catalog-controls.html --text` with the same command plus `--filter-controls`. On [90 previously measured pages](benchmarks/controls/), filtering improved word F1 on 55 pages and reduced it on seven. Compare your results before turning it on for a full crawl.
 
-**Read a larger saved file.** Add `--large-file` to `article FILE` or `collection FILE` to read trusted local HTML up to 4 MiB. Network and batch limits stay unchanged.
+**Read a larger saved file.** Add `--large-file` to `article FILE` or `collection FILE` to read trusted local HTML up to 4 MiB. In [reader batches](docs/pages/api.md#process-saved-pages-in-a-batch), that flag also raises the HTML limit. The encoded JSON string must still fit in 4 MiB. Network limits stay unchanged.
 
 **Transfer large HTTPS responses on Linux.** An optional [memory-backed transfer](docs/https.md#transfer-large-responses-on-linux) can reduce copying. Read the access and memory warnings before enabling it.
 
@@ -465,6 +468,7 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
+| [191 news articles after development](benchmarks/publishers/PROSE.md) | 0.39 prose Markdown against edited article text, word F1 averaged by site | 0.9446 | 0.9233 |
 | [191 news articles on 97 sites](benchmarks/publishers/RESULTS.md) | 0.37 main Markdown against edited article text, word F1 averaged by site | 0.8011 | 0.9233 |
 | [5,593 mixed pages on 4,611 sites](benchmarks/regions/RESULTS.md) | 0.33 main Markdown against annotated HTML, word F1 averaged by site | 0.7947 | 0.8180 |
 | [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |

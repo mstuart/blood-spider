@@ -41,7 +41,7 @@ with TemporaryDirectory() as tmp:
     assert a == b == {"ok": True, "markdown": body}
     assert empty == {"ok": False, "markdown": ""}
     assert not invalid["ok"] and invalid["error"] == "expected_string"
-    assert call("batch", "markdown", "--large-file", data="", code=2) == ""
+    assert call("batch", "markdown", "--large-file", "--large-file", data="", code=2) == ""
     assert call("markdown", page, "--main", "--main", code=2) == ""
     assert call("article", page, "--main", code=2) == ""
     assert call("markdown", "https://example.invalid", "--large-file", code=2) == ""

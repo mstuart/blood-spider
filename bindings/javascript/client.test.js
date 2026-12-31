@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Spider, SpiderError } from "./index.js";
+import "./crawl-cases.js";
 
 const story =
   "<h1>News</h1><article><p>The ferry will leave West Pier at 21:30 on Fridays from July.</p></article>";
@@ -106,6 +107,93 @@ test("selector repair is opt-in and retains empty and rejected pages", async () 
     for (const options of [true, null, [], { main: true }, { repairHtml: 1 }]) {
       await assert.rejects(batch([], selector, options), TypeError);
     }
+  }
+});
+
+const proseHtml = "<nav>Home</nav><main><article><p>The ferry leaves the <strong>east pier</strong> every half hour.</p></article></main>";
+const plain = "The ferry leaves the east pier every half hour.";
+const formatted = "The ferry leaves the **east pier** every half hour.\n";
+
+test("prose keeps plain text and Markdown distinct in batches and sessions", async () => {
+  const deep = "<div>".repeat(1025);
+  const pages = ["<nav>Menu</nav>", deep, proseHtml];
+  assert.equal(await spider.prose(proseHtml), plain);
+  for (const markdown of [false, true]) {
+    const options = { markdown };
+    const value = markdown ? formatted : plain;
+    const expected = [{ ok: false, value: "" }, { ok: false, error: "limit" }, { ok: true, value }];
+    assert.deepEqual(await spider.proseMany(pages, options), expected);
+    const session = spider.proseSession(options);
+    options.markdown = !markdown;
+    try {
+      assert.equal(await session.prose(""), "");
+      await assert.rejects(session.prose(deep), /limit/);
+      assert.deepEqual(await session.proseMany(pages), expected);
+      assert.equal(await session.prose(proseHtml), value);
+    } finally {
+      await session.close();
+    }
+    await assert.rejects(session.prose(proseHtml), /closed/);
+  }
+});
+
+test("largeFile applies only to selected offline readers and retains the encoded limit", async () => {
+  const html = proseHtml + " ".repeat(2 * 1024 ** 2);
+  const large = { largeFile: true };
+  assert.deepEqual(await spider.proseMany([html], { largeFile: false }), [{ ok: false, error: "limit" }]);
+  assert.equal(await spider.prose(html, large), plain);
+  assert.equal(await spider.prose(html, { ...large, markdown: true }), formatted);
+  assert.equal((await spider.article(html, large)).text, plain);
+  assert.equal((await spider.collection(html, { ...large, filterControls: true })).text, plain);
+  assert.equal(await spider.markdown(html, { ...large, main: true }), formatted);
+  const oversized = "\n".repeat(2 * 1024 ** 2);
+  await assert.rejects(spider.article(oversized, large), /4 MiB/);
+  for (const read of ["markdown", "prose"]) {
+    const session = read === "markdown"
+      ? spider.markdownSession({ ...large, main: true })
+      : spider.proseSession({ ...large, markdown: true });
+    try {
+      await assert.rejects(session[read](oversized), /4 MiB/);
+      assert.equal(await session[read](html), formatted);
+    } finally {
+      await session.close();
+    }
+  }
+});
+
+test("reader options reject invalid flags before starting Spider", async () => {
+  const offline = new Spider({ binary: "/missing/spider" });
+  for (const options of [null, [], true, { largeFile: "true" }, { large_file: true }, { unknown: false }]) {
+    await assert.rejects(offline.articleMany([], options), TypeError);
+    await assert.rejects(offline.collectionMany([], options), TypeError);
+    await assert.rejects(offline.proseMany([], options), TypeError);
+    await assert.rejects(offline.markdownMany([], options), TypeError);
+    assert.throws(() => offline.proseSession(options), TypeError);
+    assert.throws(() => offline.markdownSession(options), TypeError);
+  }
+  await assert.rejects(offline.prose("", { main: true }), TypeError);
+  await assert.rejects(offline.article("", { markdown: true }), TypeError);
+  assert.throws(() => offline.proseSession({ markdown: 1 }), TypeError);
+  await assert.rejects(offline.css("", "p", { largeFile: true }), TypeError);
+});
+
+test("prose rejects missing, conflicting, or incorrectly typed output", async (t) => {
+  const client = await stubClient(t, 'lines.on("line", line => console.log(JSON.parse(line)));');
+  for (const bad of [
+    '{"ok":true,"markdown":"wrong format"}',
+    '{"ok":true,"text":"one","markdown":"two"}',
+    '{"ok":true,"text":"one","text":"two"}',
+    '{"ok":true,"text":42}',
+    '{"ok":true,"text":""}',
+  ]) {
+    await assert.rejects(client.prose(bad), /Invalid prose reply/);
+  }
+  const session = client.proseSession({ markdown: true });
+  try {
+    await assert.rejects(session.prose('{"ok":true,"text":"wrong format"}'), /Invalid prose reply/);
+    await assert.rejects(session.prose(""), /closed/);
+  } finally {
+    await session.close();
   }
 });
 

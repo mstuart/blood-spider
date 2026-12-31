@@ -1,4 +1,4 @@
-//! Read saved HTML with Spider's offline batch protocol.
+//! Read saved HTML offline or stream live pages with [`Spider::crawl_pages`].
 //!
 //! Use [`Spider::jsonld_lines`] for JSON-LD reports with their original numeric tokens.
 //!
@@ -20,10 +20,14 @@ use std::{
     time::Duration,
 };
 
+mod crawl;
 mod jsonld;
+mod readers;
 mod session;
+pub use crawl::{CrawlOptions, CrawlPage, CrawlStream};
 pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
-pub use session::{ArchiveSession, ExtractSession, JsonLdSession, MarkdownSession};
+pub use readers::LargeFile;
+pub use session::{ArchiveSession, ExtractSession, JsonLdSession, MarkdownSession, ProseSession};
 
 const LINE_LIMIT: usize = 4 * 1024 * 1024;
 const OUTPUT_LIMIT: u64 = 64 * 1024 * 1024;
@@ -68,7 +72,7 @@ pub enum CollectionRegion {
 pub enum Page<T> {
     /// Includes an empty list for a selector without matches.
     Ok(T),
-    /// An article, collection or Markdown body was empty. Metadata is still available.
+    /// The reader returned an empty body. Metadata is still available.
     Empty(T),
     /// The CLI rejected one record, e.g. because it exceeded a size limit.
     Error(String),
@@ -242,14 +246,19 @@ fn invalid(message: impl Into<String>) -> Error {
 }
 
 fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
-    let mut row: Value = serde_json::from_str(line).ok()?;
+    let mut parser = serde_json::Deserializer::from_str(line);
+    let mut row = unique_fields::<_, Value>(&mut parser).ok()?;
+    parser.end().ok()?;
+    if matches!(key, "text" | "markdown") && row.len() != 2 {
+        return None;
+    }
     let ok = row.get("ok")?.as_bool()?;
     if let Some(error) = row.get("error") {
         let reason = error.as_str()?;
-        return (!ok && !reason.is_empty() && row.get(key).is_none())
+        return (!ok && !reason.is_empty() && !row.contains_key(key))
             .then(|| Page::Error(reason.to_owned()));
     }
-    let payload = row.get_mut(key)?.take();
+    let payload = row.remove(key)?;
     let expected = match key {
         "collection" => {
             let text = payload.get("text")?.as_str()?;
@@ -274,7 +283,7 @@ fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
             }
             !text.is_empty()
         }
-        "markdown" => !payload.as_str()?.is_empty(),
+        "text" | "markdown" => !payload.as_str()?.is_empty(),
         "article" => !payload.get("text")?.as_str()?.is_empty(),
         _ => true,
     };
@@ -299,12 +308,20 @@ fn read_pipe(pipe: impl Read, limit: u64) -> io::Result<Vec<u8>> {
     let mut data = Vec::new();
     pipe.take(limit + 1).read_to_end(&mut data)?;
     if data.len() as u64 > limit {
-        return Err(invalid("Spider exceeded the output limit"));
+        return Err(invalid("Spider exceeded the stderr limit"));
     }
     Ok(data)
 }
 
 fn exit_failed(mode: &str, code: Option<i32>, detail: &[u8]) -> io::Result<bool> {
+    if mode == "crawl" && code != Some(0) {
+        let status = code.map_or_else(|| "signal".into(), |n| n.to_string());
+        let message = String::from_utf8_lossy(&detail[..detail.len().min(512)]);
+        return Err(Error::other(format!(
+            "Spider crawl exited with {status} {}",
+            message.trim()
+        )));
+    }
     if !matches!(code, Some(0 | 1)) {
         let status = code.map_or_else(|| "signal".into(), |n| n.to_string());
         return Err(Error::other(format!(
@@ -551,33 +568,6 @@ impl Spider {
         self.batch(pages, "links", None, None, "links")
     }
 
-    pub fn article_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Article>>> {
-        self.batch(pages, "article", None, None, "article")
-    }
-
-    pub fn collection_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
-        self.batch(pages, "collection", None, None, "collection")
-    }
-
-    pub fn collection_filtered_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
-        self.batch(
-            pages,
-            "collection",
-            None,
-            Some("--filter-controls"),
-            "collection",
-        )
-    }
-
-    pub fn markdown_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
-        self.batch(pages, "markdown", None, None, "markdown")
-    }
-
-    /// Keep the position of every page, including pages with no main content.
-    pub fn markdown_main_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
-        self.batch(pages, "markdown", None, Some("--main"), "markdown")
-    }
-
     pub fn css(&self, html: &str, selector: &str) -> io::Result<Vec<String>> {
         self.css_many(&[html], selector)?.remove(0).into_value()
     }
@@ -611,35 +601,6 @@ impl Spider {
 
     pub fn links(&self, html: &str, base_url: &str) -> io::Result<Vec<String>> {
         self.links_many(&[html], base_url)?.remove(0).into_value()
-    }
-
-    pub fn article(&self, html: &str) -> io::Result<Article> {
-        self.article_many(&[html])?.remove(0).into_value()
-    }
-
-    pub fn collection(&self, html: &str) -> io::Result<Collection> {
-        self.collection_many(&[html])?.remove(0).into_value()
-    }
-
-    pub fn collection_filtered(&self, html: &str) -> io::Result<Collection> {
-        self.collection_filtered_many(&[html])?
-            .remove(0)
-            .into_value()
-    }
-
-    /// Return Markdown without likely navigation and other surrounding content.
-    ///
-    /// ```
-    /// use blood_spider::Spider;
-    /// assert_eq!(Spider::default().markdown_main("<nav>Home</nav>")?, "");
-    /// # Ok::<(), std::io::Error>(())
-    /// ```
-    pub fn markdown_main(&self, html: &str) -> io::Result<String> {
-        self.markdown_main_many(&[html])?.remove(0).into_value()
-    }
-
-    pub fn markdown(&self, html: &str) -> io::Result<String> {
-        self.markdown_many(&[html])?.remove(0).into_value()
     }
 }
 

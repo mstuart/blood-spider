@@ -286,6 +286,12 @@ def check_collections(run, site, origin, folder, binary):
     run(page("/quiet", includeShadow="closed"), success=False)
     assert len(site.requests) == before
 
+    late = output.with_suffix(".late")
+    incomplete = dict(details, fields={"price": {"selector": ".secret", "required": True}}, timeoutMs=250)
+    error = run(page("/duplicates", {"extract": "p"}, incomplete, htmlPath=str(late)), success=False)
+    assert "page 1 action 2 failed (collect timeout)" in error and origin not in error, error
+    assert not late.exists()
+
     for mode in ["flatten", True]:
         run(page("/big-shadow", includeShadow=mode), success=False)
     for path, action in [("/ambiguous", dict(collect="i", loadMore="button")),
@@ -298,7 +304,6 @@ def check_collections(run, site, origin, folder, binary):
                          ("/leave", dict(collect="p", loadMore="a")),
                          ("/quiet", dict(wait="p", minCount=3, timeoutMs=200)),
                          ("/quiet", dict(wait="aside", stableMs=150, timeoutMs=400))]:
-        late = output.with_suffix(".late")
         run(page(path, action, htmlPath=str(late)), success=False)
         assert not late.exists()
 

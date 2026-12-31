@@ -1,5 +1,25 @@
 namespace spider
 
+@derive(Copy)
+priv struct BatchFlags {
+    filtered: bool = false
+    large_file: bool = false
+    repair_html: bool = false
+}
+
+priv fn batch_reader_flags(mode: str, args: [str]) -> Option<BatchFlags> {
+    let flags = BatchFlags {}
+    for arg in args {
+        if arg == "--large-file" && !flags.large_file { flags.large_file = true; continue }
+        if flags.filtered { return .None }
+        if (mode == "markdown" && arg == "--main") || (mode == "prose" && arg == "--markdown") ||
+            (mode == "collection" && arg == "--filter-controls") {
+            flags.filtered = true
+        } else { return .None }
+    }
+    .Some(flags)
+}
+
 priv struct BatchReply {
     ok: bool
     line: str
@@ -36,7 +56,7 @@ priv fn archive_links(node: std.json.DocNode) -> BatchReply {
 // Never interpret the HTML as a path or URL. Drop the parsed page before
 // reading another record.
 priv fn batch_record(mode: str, raw: [u8], reader_arg: str = "", field: Option<PreparedField> = .None,
-    extraction: Option<BatchExtraction> = .None, filtered: bool = false, repair_html: bool = false) -> BatchReply {
+    extraction: Option<BatchExtraction> = .None, flags: BatchFlags = BatchFlags {}) -> BatchReply {
     let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
     let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
     let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
@@ -44,7 +64,7 @@ priv fn batch_record(mode: str, raw: [u8], reader_arg: str = "", field: Option<P
     let .Some(html) = doc.root().as_str() else { return batch_error("expected_string") }
     if extraction is .Some(rule) { return batch_fields(html,rule) }
     if field is .Some(plan) {
-        let values = try { select_html(plan, html, repair_html)? } catch { e => return batch_failure(e) }
+        let values = try { select_html(plan, html, flags.repair_html)? } catch { e => return batch_failure(e) }
         return BatchReply { ok: true, line: "{\"ok\":true,\"values\":${std.json.encode(values)}}\n" }
     }
     if mode == "links" { return batch_links(html, reader_arg) }
@@ -57,24 +77,38 @@ priv fn batch_record(mode: str, raw: [u8], reader_arg: str = "", field: Option<P
         let ok = ld_complete(report)
         return BatchReply { ok, line: "{\"ok\":$ok,\"jsonld\":${std.json.encode(report)}}\n" }
     }
-    try { read_inline_page(html,mode,filtered)? } catch { e => batch_failure(e) }
+    try { read_inline_page(html, mode, flags.filtered, flags.large_file)? } catch { e => batch_failure(e) }
 }
 
 // The offline MCP tool and JSON lines protocol expose the same payload.
 // Only the caller decides how to report a failed conversion.
-priv fn read_inline_page(html: str, mode: str, filtered: bool) -> BatchReply fails { ExtractError } {
+priv fn read_inline_page(html: str, mode: str, filtered: bool, large_file: bool = false) -> BatchReply fails { ExtractError } {
+    let large = large_file && html.len() > PAGE_BYTES
     if mode == "collection" {
-        let list = if filtered { collection_filtered(html)? } else { collection(html)? }
+        let list = if large { render_collection(large_reader_document(html, mode)?, filtered)? }
+            else if filtered { collection_filtered(html)? } else { collection(html)? }
         let ok = !list.text.is_empty()
         return BatchReply { ok, line: "{\"ok\":$ok,\"collection\":${std.json.encode(list)}}\n" }
     }
     if mode == "article" {
-        let story = article(html)?
+        let story = if large { large_reader_document(html, mode)?.article()? } else { article(html)? }
         let ok = !story.text.is_empty()
         return BatchReply { ok, line: "{\"ok\":$ok,\"article\":${std.json.encode(story)}}\n" }
     }
+    if mode == "prose" {
+        let content = if large {
+            let doc = large_reader_document(html, mode)?
+            render_prose(mut doc, filtered)?
+        } else if filtered { prose_markdown(html)? } else { prose_text(html)? }
+        let ok = !content.is_empty()
+        let key = if filtered { "markdown" } else { "text" }
+        return BatchReply { ok, line: "{\"ok\":$ok,\"$key\":${std.json.encode(content)}}\n" }
+    }
     if mode != "markdown" { fail .Contract }
-    let content = if filtered { main_markdown(html)? } else { markdown(html)? }
+    let content = if large {
+        let doc = large_reader_document(html, mode)?
+        render_markdown(mut doc, filtered)?
+    } else if filtered { main_markdown(html)? } else { markdown(html)? }
     let ok = !content.is_empty()
     BatchReply { ok, line: "{\"ok\":$ok,\"markdown\":${std.json.encode(content)}}\n" }
 }
@@ -82,7 +116,7 @@ priv fn read_inline_page(html: str, mode: str, filtered: bool) -> BatchReply fai
 // Exclude LF or CRLF from the 4 MiB wire limit. Only complete frames
 // produce replies. A framing or I/O error ends the stream immediately.
 priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction> = .None,
-    repair_html: bool = false) -> u8 needs { std.sys.Stdio } {
+    flags: BatchFlags = BatchFlags {}) -> u8 needs { std.sys.Stdio } {
     let reader_arg = ""
     let field: Option<PreparedField> = .None
     if mode == "css" || mode == "xpath" {
@@ -91,17 +125,12 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
         field = .Some(prepare_field(spec) ?? return 2)
     } else if mode == "extract" {
         if extraction is .None { return 2 }
-    } else if mode == "collection" {
-        if !arg.is_empty() && arg != "--filter-controls" { return 2 }
-    } else if mode == "markdown" {
-        if !arg.is_empty() && arg != "--main" { return 2 }
     } else if mode == "links" {
         if !arg.is_empty() { reader_arg = start_url(arg) ?? return 2 }
     } else if mode == "jsonld" {
         check_ld_filter(arg) ?? return 2
         reader_arg = arg.clone()
-    } else if mode != "article" || !arg.is_empty() { return 2 }
-    let filtered = (mode == "collection" && arg == "--filter-controls") || (mode == "markdown" && arg == "--main")
+    } else if !reader_mode(mode) || !arg.is_empty() { return 2 }
     let line = std.bytes.Bytes.new()
     let status = 0u8
     loop {
@@ -125,9 +154,9 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
                 line.push_bytes(bytes[start..end])
                 break
             }
-            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], reader_arg, field, extraction, filtered, repair_html) } else {
+            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], reader_arg, field, extraction, flags) } else {
                 line.push_bytes(bytes[start..end])
-                batch_record(mode, line.view_of(), reader_arg, field, extraction, filtered, repair_html)
+                batch_record(mode, line.view_of(), reader_arg, field, extraction, flags)
             }
             line.clear()
             if !reply.ok { status = 1 }

@@ -145,7 +145,11 @@ def verify(report, smoke):
     require(set(report) == {"environment", "frame_bytes", "startup", "rounds", "rows", "summary"},
             "wrong report fields")
     env = report["environment"]
-    require(set(env) == {"python", "platform", "spider", "binary_sha256", "client_sha256"},
+    fields = {"python", "platform", "spider", "binary_sha256", "client_sha256"}
+    if "large_file" in env:
+        require(env["large_file"] is True, "invalid large-file flag")
+        fields.add("large_file")
+    require(set(env) == fields,
             "wrong environment fields")
     require(re.fullmatch(r"spider \d+\.\d+\.\d+", env["spider"]), "invalid Spider version")
     require(re.fullmatch(r"3\.12\.\d+", env["python"]) and env["platform"], "wrong runtime")

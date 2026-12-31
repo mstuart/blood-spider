@@ -3,6 +3,23 @@ export interface ArchivePage {
   html: string;
 }
 
+export interface CrawlPage extends ArchivePage {
+  status: number;
+  depth: number;
+}
+
+export interface CrawlOptions {
+  follow?: string;
+  depth?: number;
+  limit?: number;
+}
+
+export interface CrawlStream extends AsyncIterator<CrawlPage, void> {
+  [Symbol.asyncIterator](): CrawlStream;
+  return(): Promise<IteratorReturnResult<void>>;
+  close(): Promise<void>;
+}
+
 export interface JsonLdOptions {
   type?: string;
 }
@@ -39,7 +56,17 @@ export interface Collection {
   region: "main" | "document";
 }
 
-export interface MarkdownOptions {
+export interface ReaderOptions {
+  /** Allow HTML above 2 MiB. Each encoded JSON string must still fit in 4 MiB. */
+  largeFile?: boolean;
+}
+
+export interface ProseOptions extends ReaderOptions {
+  /** Render selected prose as Markdown instead of plain text. */
+  markdown?: boolean;
+}
+
+export interface MarkdownOptions extends ReaderOptions {
   main?: boolean;
 }
 
@@ -47,7 +74,7 @@ export interface SelectorOptions {
   repairHtml?: boolean;
 }
 
-export interface CollectionOptions {
+export interface CollectionOptions extends ReaderOptions {
   filterControls?: boolean;
 }
 
@@ -83,6 +110,12 @@ export interface JsonLdSession {
   close(): Promise<void>;
 }
 
+export interface ProseSession {
+  prose(html: string): Promise<string>;
+  proseMany(pages: Iterable<string>): Promise<Page<string>[]>;
+  close(): Promise<void>;
+}
+
 export interface MarkdownSession {
   markdown(html: string): Promise<string>;
   markdownMany(pages: Iterable<string>): Promise<Page<string>[]>;
@@ -99,8 +132,11 @@ export class Spider {
   constructor(options?: { binary?: string; timeoutMs?: number });
   binary: string;
   timeoutMs: number;
+  /** Start one network crawl. Exhaust the iterator to check the final exit status. */
+  crawlPages(url: string, options?: CrawlOptions): CrawlStream;
   archiveSession(): ArchiveSession;
   jsonldSession(options?: JsonLdOptions): JsonLdSession;
+  proseSession(options?: ProseOptions): ProseSession;
   markdownSession(options?: MarkdownOptions): MarkdownSession;
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
@@ -112,7 +148,8 @@ export class Spider {
   /** Validated native reply envelopes in input order, without LF. Numeric spelling stays intact. */
   jsonldLines(pages: Iterable<string>, options?: JsonLdOptions): Promise<string[]>;
   jsonldMany(pages: Iterable<string>, options?: JsonLdOptions): Promise<Page<JsonLdReport>[]>;
-  article(html: string): Promise<Article>;
+  article(html: string, options?: ReaderOptions): Promise<Article>;
+  prose(html: string, options?: ProseOptions): Promise<string>;
   collection(html: string, options?: CollectionOptions): Promise<Collection>;
   markdown(html: string, options?: MarkdownOptions): Promise<string>;
   cssMany(pages: Iterable<string>, selector: string, options?: SelectorOptions): Promise<Page<string[]>[]>;
@@ -126,7 +163,8 @@ export class Spider {
     baseUrl: string,
   ): Promise<Page<string[]>[]>;
   archiveLinks(pages: Iterable<ArchivePage>): Promise<Page<string[]>[]>;
-  articleMany(pages: Iterable<string>): Promise<Page<Article>[]>;
+  articleMany(pages: Iterable<string>, options?: ReaderOptions): Promise<Page<Article>[]>;
+  proseMany(pages: Iterable<string>, options?: ProseOptions): Promise<Page<string>[]>;
   collectionMany(pages: Iterable<string>, options?: CollectionOptions): Promise<Page<Collection>[]>;
   markdownMany(pages: Iterable<string>, options?: MarkdownOptions): Promise<Page<string>[]>;
 }

@@ -283,7 +283,7 @@ def main():
             run(dict(url=origin + "/large", actions=[{"extract": "p"}]), success=False)
             timeout = {"wait": "p", "text": "secret", "timeoutMs": 150}
             error = run(dict(session, actions=[timeout], htmlPath=str(html.with_suffix(".late"))), success=False)
-            assert "page 1 action 1 failed" in error and origin not in error, error
+            assert "page 1 action 1 failed (wait timeout)" in error and origin not in error, error
             assert not html.with_suffix(".late").exists()
             run(dict(session, actions=[{"navigate": origin + "/private"}]), success=False)
             run(page, success=False)  # Refuse to overwrite saved captures.

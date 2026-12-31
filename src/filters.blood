@@ -95,12 +95,12 @@ priv fn filter_destination(raw: str, origin: str, policy: Policy, filters: UrlFi
 }
 
 priv fn enqueue_link(raw: str, depth: u64, origin: str, policy: Policy, filters: UrlFilters,
-    mut queue: Vec<Visit>, mut index: Index) {
+    mut queue: Vec<Visit>, mut index: Index, role: str = "") {
     if index.known.contains_str(raw) { return }
     let url = filter_destination(raw, origin, policy, filters) ?? return
     if !index.known.insert(url.clone()) { return }
     let original = if url == raw { "" } else { raw.clone() }
-    queue.push(Visit { url: move url, depth, original: move original })
+    queue.push(Visit { url: move url, depth, original: move original, role: role.clone() })
 }
 
 // The original link is retained only when a key was removed. On resume

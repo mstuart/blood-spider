@@ -310,6 +310,42 @@ async def interruptions(exe, queue, frames):
     assert child.returncode == 0
 
 
+def lost_claims(db, run, worker, env):
+    class LostClaim(Handler):
+        def end_headers(self):
+            if self.path == "/claim":
+                self.server.claims += 1
+                # Reopen SQLite after committing each claim. Drop the first
+                # reply completely, then truncate the second after headers.
+                self.server.queue = Queue(db)
+                if self.server.claims == 1:
+                    self.wfile = BytesIO()
+            elif self.path == "/retry-claim":
+                self.server.retries += 1
+            super().end_headers()
+            if self.path == "/claim" and self.server.claims == 2:
+                self.wfile = BytesIO()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), LostClaim) as server:
+        server.queue = Queue(db)
+        server.authorization = "Bearer " + env["SPIDER_PIPELINE_TOKEN"]
+        server.claims = server.retries = 0
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            run(*worker, "--coordinator", f"http://127.0.0.1:{server.server_port}")
+        finally:
+            server.shutdown()
+            thread.join()
+        assert server.claims == 3 and server.retries == 2
+    report = Queue(db).status()
+    assert report["attempts"] == report["done"] == report["records"] == 2, report
+    assert not report["failed"] and not report["duplicates"]
+    with sqlite3.connect(db) as conn:
+        # An empty poll should leave no receipt.
+        assert conn.execute("SELECT count(*) FROM claim_receipts").fetchone() == (2,)
+
+
 def completion_receipts(db):
     class LostReply(Handler):
         def end_headers(self):
@@ -645,6 +681,12 @@ async def process(data, source, key):
             assert left.counts - before == Counter({"/robots.txt": 1, "/custom": 1, "/chosen": 1})
         plan["crawl"] = crawl
 
+        db = Path(directory, "claims.db")
+        path.write_text(json.dumps(dict(plan, max_attempts=1, per_origin=2, seeds=[
+            dict(url=left.url + "/claim1"), dict(url=left.url + "/claim2")])))
+        run("init", db, path)
+        lost_claims(db, run, worker, env)
+        assert left.counts["/claim1"] == left.counts["/claim2"] == 1
         db = Path(directory, "transactions.db")
         init(left.url + "/a", left.url + "/b", left.url + "/drop")
         transactions(db, left.url, run)
@@ -703,12 +745,21 @@ async def process(data, source, key):
         params = {"hooks": middleware([])[0]}
         with patch("pipeline.store.time.time") as clock:
             clock.return_value = 10
-            old = queue.call("claim", params)
+            request = dict(params, request_id=secrets.token_hex(16))
+            old = queue.call("claim", request)
             assert queue.call("claim", params) == {"wait": True}
             clock.return_value = 12
             assert queue.call("renew", old)["accepted"]
             clock.return_value = 14
+            queue = Queue(db)
+            assert queue.call("retry-claim", request) == old
             assert queue.call("claim", params) == {"wait": True}
+            for invalid in (dict(request, hooks="different"), dict(request, request_id="")):
+                try:
+                    queue.call("retry-claim", invalid)
+                    raise AssertionError("accepted invalid claim retry")
+                except ValueError:
+                    pass
             record = dict(key="ok", source=old["url"], data={})
             late = old | dict(records=[record], filtered=0, idempotent=True)
             # The transaction reaches the deadline after observing a row.
@@ -722,8 +773,14 @@ async def process(data, source, key):
                 assert not conn.execute("SELECT 1 FROM completion_receipts").fetchone()
                 assert not conn.execute("SELECT 1 FROM observations").fetchone()
             clock.return_value = 16
-            new = queue.call("claim", params)
+            # Neither delivery may extend the lease or recover a newer token.
+            assert queue.call("retry-claim", request) == {"wait": True}
+            # A retry can arrive before the first copy.
+            replacement = dict(params, request_id=secrets.token_hex(16))
+            new = queue.call("retry-claim", replacement)
+            assert queue.call("claim", replacement) == new
             assert old["id"] == new["id"] and old["token"] != new["token"]
+            assert queue.call("claim", request) == {"wait": True}
             assert not queue.call("finish", late)["accepted"]
             try:
                 queue.call("finish", new | dict(records=[record, dict(record, key="")], filtered=0))
@@ -732,6 +789,7 @@ async def process(data, source, key):
                 assert queue.status()["records"] == 0
             clock.return_value = 20
             assert queue.status()["failed"] == 1
+            assert queue.call("retry-claim", request) == {"wait": True}
             last = queue.call("claim", params)
             assert queue.call("fail", last | dict(error="timeout", retry=True))["accepted"]
             assert queue.call("claim", params) == {"wait": True}

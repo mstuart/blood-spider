@@ -1,11 +1,13 @@
-"""Extract from HTML strings with the local Blood Spider CLI."""
+"""Extract from saved HTML or crawl live pages with the local Blood Spider CLI."""
 
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -15,12 +17,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import partial
+from ipaddress import IPv4Address, IPv6Address
 from typing import Generic, Literal, TypedDict, TypeVar
+from urllib.parse import unquote, urlsplit
 
 __all__ = [
-    "ArchivePage", "ArchiveSession", "Article", "Collection", "ExtractionSession",
-    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "JsonLdSession", "MarkdownSession",
-    "Page", "Row", "Spider", "SpiderError",
+    "ArchivePage", "ArchiveSession", "Article", "Collection", "CrawlPage", "CrawlStream",
+    "ExtractionSession", "JsonLdIssue", "JsonLdItem", "JsonLdReport", "JsonLdSession",
+    "MarkdownSession", "Page", "ProseSession", "Row", "Spider", "SpiderError",
 ]
 T = TypeVar("T")
 
@@ -30,6 +34,16 @@ class ArchivePage(TypedDict):
 
     url: str
     html: str
+
+
+@dataclass(frozen=True)
+class CrawlPage:
+    """One accepted page, with its final URL and depth from the seed."""
+
+    url: str
+    html: str
+    status: int
+    depth: int
 
 
 @dataclass(frozen=True)
@@ -101,7 +115,7 @@ class Collection:
 
 @dataclass(frozen=True)
 class Page(Generic[T]):
-    """An empty article, collection or Markdown body has ok=False and retains its value."""
+    """An empty article, collection, prose or Markdown body has ok=False and retains its value."""
 
     ok: bool
     value: T | None = None
@@ -283,6 +297,9 @@ def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> P
 
 
 _MAX_OUTPUT = 64 * 1024**2
+_PAGE_BYTES = 2 * 1024**2
+# JSON escapes can take six bytes per input byte. Match the CLI's journal bound.
+_CRAWL_FRAME = 6 * (_PAGE_BYTES + 8192) + 1024
 
 
 def _execute(args: list[str], data: bytearray, timeout: float) -> subprocess.CompletedProcess:
@@ -426,6 +443,12 @@ class Spider:
             raise SpiderError("Spider exit status disagrees with its replies")
         return results
 
+    def crawl_pages(
+        self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50
+    ) -> CrawlStream:
+        """Start one live crawl. Use a context manager and exhaust the iterator to verify completion."""
+        return CrawlStream(self, url, follow=follow, depth=depth, limit=limit)
+
     def extract_session(
         self,
         *,
@@ -505,21 +528,40 @@ class Spider:
         """Read inline JSON-LD. Inspect issues before importing partial results."""
         return self.jsonld_many([html], type_name=type_name)[0].unwrap()
 
-    def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
-        return self._batch("article", None, pages, "article", _article)
+    def article_many(
+        self, pages: Iterable[str], *, large_file: bool = False
+    ) -> list[Page[Article]]:
+        options = _flag("large_file", large_file)
+        return self._batch("article", None, pages, "article", _article, options)
 
     def collection_many(
-        self, pages: Iterable[str], *, filter_controls: bool = False
+        self, pages: Iterable[str], *, filter_controls: bool = False, large_file: bool = False
     ) -> list[Page[Collection]]:
-        options = _flag("filter_controls", filter_controls)
+        options = _flag("filter_controls", filter_controls) + _flag("large_file", large_file)
         return self._batch("collection", None, pages, "collection", _collection, options)
 
-    def markdown_session(self, *, main: bool = False) -> MarkdownSession:
-        """Reuse one offline worker with a fixed Markdown mode across batches."""
-        return MarkdownSession(self, main=main)
+    def prose_session(
+        self, *, markdown: bool = False, large_file: bool = False
+    ) -> ProseSession:
+        """Reuse a worker to read article bodies in text or Markdown."""
+        return ProseSession(self, markdown=markdown, large_file=large_file)
 
-    def markdown_many(self, pages: Iterable[str], *, main: bool = False) -> list[Page[str]]:
-        return self._batch("markdown", None, pages, "markdown", _string, _flag("main", main))
+    def prose_many(
+        self, pages: Iterable[str], *, markdown: bool = False, large_file: bool = False
+    ) -> list[Page[str]]:
+        options = _flag("markdown", markdown) + _flag("large_file", large_file)
+        key = "markdown" if markdown else "text"
+        return self._batch("prose", None, pages, key, _string, options)
+
+    def markdown_session(self, *, main: bool = False, large_file: bool = False) -> MarkdownSession:
+        """Reuse one offline worker with a fixed Markdown mode across batches."""
+        return MarkdownSession(self, main=main, large_file=large_file)
+
+    def markdown_many(
+        self, pages: Iterable[str], *, main: bool = False, large_file: bool = False
+    ) -> list[Page[str]]:
+        options = _flag("main", main) + _flag("large_file", large_file)
+        return self._batch("markdown", None, pages, "markdown", _string, options)
 
     def css(self, html: str, selector: str, *, repair_html: bool = False) -> list[str]:
         """Select from saved HTML. Repair can change which duplicate attribute wins.
@@ -536,19 +578,27 @@ class Spider:
     def links(self, html: str, base_url: str) -> list[str]:
         return self.links_many([html], base_url)[0].unwrap()
 
-    def article(self, html: str) -> Article:
-        return self.article_many([html])[0].unwrap()
+    def article(self, html: str, *, large_file: bool = False) -> Article:
+        return self.article_many([html], large_file=large_file)[0].unwrap()
 
-    def collection(self, html: str, *, filter_controls: bool = False) -> Collection:
-        return self.collection_many([html], filter_controls=filter_controls)[0].unwrap()
+    def collection(
+        self, html: str, *, filter_controls: bool = False, large_file: bool = False
+    ) -> Collection:
+        return self.collection_many(
+            [html], filter_controls=filter_controls, large_file=large_file
+        )[0].unwrap()
 
-    def markdown(self, html: str, *, main: bool = False) -> str:
+    def prose(self, html: str, *, markdown: bool = False, large_file: bool = False) -> str:
+        """Read the article body, excluding the headline and surrounding page where possible."""
+        return self.prose_many([html], markdown=markdown, large_file=large_file)[0].unwrap()
+
+    def markdown(self, html: str, *, main: bool = False, large_file: bool = False) -> str:
         """Use main=True to omit likely navigation and other surrounding content.
 
         >>> Spider().markdown("<nav>Home</nav>", main=True)
         ''
         """
-        return self.markdown_many([html], main=main)[0].unwrap()
+        return self.markdown_many([html], main=main, large_file=large_file)[0].unwrap()
 
 
 _workers: weakref.WeakSet[_Pipes] = weakref.WeakSet()
@@ -567,11 +617,12 @@ if hasattr(os, "register_at_fork"):
 
 
 class _Pipes:
-    """Each thread owns one unbuffered pipe. No pipe I/O holds the condition."""
+    """Each thread owns one pipe. No pipe I/O holds the condition."""
 
     def __init__(self, args: list[str], timeout: float, *, batch: bytearray | None = None):
-        self.mode = args[2]
-        self.single_use = batch is not None
+        crawl = args[1] == "crawl"
+        self.mode = "crawl" if crawl else args[2]
+        self.single_use = crawl or batch is not None
         self.timeout = timeout
         self.changed = threading.Condition()
         self.closing = self.eof = False
@@ -579,15 +630,20 @@ class _Pipes:
         self.request = batch
         self.remaining = 0
         self.output = bytearray()
+        self.frame = b""
         self.stderr = bytearray()
         self.threads: list[threading.Thread] = []
         self.inherited = False
+        self.group = crawl and os.name == "posix"
         self.proc = subprocess.Popen(
-            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
+            args, stdin=subprocess.DEVNULL if crawl else subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            start_new_session=self.group,
         )
         try:
             _workers.add(self)
-            for task in (self._send, self._receive, self._errors):
+            tasks = (self._read_pages, self._errors) if crawl else (self._send, self._receive, self._errors)
+            for task in tasks:
                 thread = threading.Thread(target=self._run, args=(task,), daemon=True)
                 thread.start()
                 self.threads.append(thread)
@@ -609,8 +665,17 @@ class _Pipes:
                     self.fault = f"Spider {self.mode} pipe failure ({exc})"
                 self.changed.notify_all()
             self._stop()
-            self.proc.kill()
-            self.proc.wait()
+            self._kill()
+
+    def _kill(self) -> None:
+        # HTTPS may have a curl request in flight. Cancel the private group on POSIX.
+        if self.group and self.proc.returncode is None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.proc.kill()
+        self.proc.wait()
 
     def _send(self) -> None:
         assert self.proc.stdin is not None
@@ -654,6 +719,47 @@ class _Pipes:
             self.eof = True
             self.changed.notify_all()
 
+    def _read_pages(self) -> None:
+        # Only start another bounded readline when the consumer requests a page.
+        # The unbuffered pipe remains available to close_streams after fork.
+        assert self.proc.stdout is not None
+        with io.BufferedReader(self.proc.stdout) as stream:
+            while True:
+                with self.changed:
+                    self.changed.wait_for(lambda: self.closing or self.remaining)
+                    if self.closing:
+                        return
+                raw = stream.readline(_CRAWL_FRAME + 1)
+                if len(raw) > _CRAWL_FRAME:
+                    raise SpiderError("crawl frame exceeds the size limit")
+                if raw and not raw.endswith(b"\n"):
+                    raise SpiderError("unterminated crawl frame")
+                with self.changed:
+                    if self.closing:
+                        return
+                    self.eof = not raw
+                    self.frame = raw
+                    del raw
+                    self.remaining = 0
+                    self.changed.notify_all()
+                    if self.eof:
+                        return
+
+    def read_page(self, deadline: float) -> bytes:
+        with self.changed:
+            self.remaining = 1
+            self.changed.notify_all()
+            ready = self.changed.wait_for(
+                lambda: self.fault is not None or self.eof or not self.remaining,
+                timeout=max(0, deadline - time.monotonic()),
+            )
+            if not ready:
+                raise self._timeout()
+            if self.fault:
+                raise SpiderError(self.fault)
+            frame, self.frame = self.frame, b""
+            return frame
+
     def _errors(self) -> None:
         assert self.proc.stderr is not None
         with self.proc.stderr as stream:
@@ -676,17 +782,26 @@ class _Pipes:
         if self.inherited:
             return  # The finalizer must never signal the parent's worker.
         self._stop()
-        self.proc.kill()
-        self.proc.wait()
-        deadline = time.monotonic() + (0 if self.single_use else min(1, self.timeout))
+        self._kill()
+        grace = 0 if self.single_use else min(1, self.timeout)
+        if self.mode == "crawl":
+            grace = min(0.1, self.timeout)
+        deadline = time.monotonic() + grace
         for thread in self.threads:
             thread.join(timeout=max(0, deadline - time.monotonic()))
         self.close_streams()
         self.request = None
         self.output.clear()
+        self.frame = b""
 
     def _timeout(self) -> SpiderError:
         return SpiderError(f"Spider {self.mode} timed out after {self.timeout}s")
+
+    def _join_pipes(self, deadline: float) -> None:
+        for thread in self.threads:
+            thread.join(timeout=max(0, deadline - time.monotonic()))
+            if thread.is_alive():
+                raise self._timeout()
 
     def finish(self, deadline: float) -> int:
         premature = False
@@ -694,18 +809,21 @@ class _Pipes:
             with self.changed:
                 premature = self.eof or self.proc.poll() is not None
                 self._stop()
+        if self.group:
+            # Keep the group leader unreaped until both pipes reach EOF. A
+            # helper can keep stderr open after the CLI exits and must still
+            # be cancellable on timeout without risking a reused group ID.
+            self._join_pipes(deadline)
         try:
             code = self.proc.wait(timeout=max(0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired as exc:
             raise self._timeout() from exc
-        for thread in self.threads:
-            thread.join(timeout=max(0, deadline - time.monotonic()))
-            if thread.is_alive():
-                raise self._timeout()
+        if not self.group:
+            self._join_pipes(deadline)
         if self.fault:
             raise SpiderError(self.fault)
         if self.single_use:
-            return code  # The batch caller checks the exit status.
+            return code  # The caller checks the exit status.
         _check_exit(code, self.stderr, self.mode)
         if premature:
             raise SpiderError(f"Spider {self.mode} exited before the session ended")
@@ -737,27 +855,27 @@ class _Pipes:
         raise SpiderError(f"Spider {self.mode} closed stdout before the session ended")
 
 
-_SessionT = TypeVar("_SessionT", bound="_BatchSession")
+_SessionT = TypeVar("_SessionT", bound="_Worker")
 
 
-class _BatchSession:
-    def __init__(self, client: Spider, mode: str, options: tuple[str, ...] = ()):
+class _Worker:
+    def __init__(self, client: Spider, args: list[str]):
         self._lock = threading.Lock()
-        self._entered = self._issues = False
+        self._entered = False
         try:
-            self._pipes = _Pipes([client.binary, "batch", mode, *options], client.timeout)
+            self._pipes = _Pipes([client.binary, *args], client.timeout)
         except OSError as error:
             raise SpiderError(f"cannot run Spider ({error})") from error
         self._abort = weakref.finalize(self, self._pipes.abort)
 
     @contextmanager
-    def _operation(self, *, closing: bool = False) -> Iterator[None]:
+    def _operation(self, *, allow_closed: bool = False) -> Iterator[None]:
         if self._pipes.inherited:
             raise SpiderError(f"Spider {self._pipes.mode} session belongs to another process")
         if not self._lock.acquire(blocking=False):
             raise SpiderError(f"Spider {self._pipes.mode} session is busy")
         try:
-            if not closing and not self._abort.alive:
+            if not allow_closed and not self._abort.alive:
                 raise SpiderError(f"Spider {self._pipes.mode} session is closed")
             yield
         finally:
@@ -776,8 +894,20 @@ class _BatchSession:
         if exc_type is None:
             self.close()
         else:
-            with self._operation(closing=True):
+            with self._operation(allow_closed=True):
                 self._abort()
+
+    def close(self) -> None:
+        """Cancel unfinished work and reap the process. Safe to call repeatedly."""
+        if not self._pipes.inherited:
+            with self._operation(allow_closed=True):
+                self._abort()
+
+
+class _BatchSession(_Worker):
+    def __init__(self, client: Spider, mode: str, options: tuple[str, ...] = ()):
+        self._issues = False
+        super().__init__(client, ["batch", mode, *options])
 
     def _exchange(
         self, pages: Iterable[str | ArchivePage], key: str, parse: Callable[[object], T]
@@ -797,7 +927,7 @@ class _BatchSession:
         """Finish the stream and verify the exit status over every call."""
         if self._pipes.inherited:
             return
-        with self._operation(closing=True):
+        with self._operation(allow_closed=True):
             if not self._abort.alive:
                 return
             try:
@@ -850,11 +980,28 @@ class JsonLdSession(_BatchSession):
         return self.jsonld_many([html])[0].unwrap()
 
 
+class ProseSession(_BatchSession):
+    """Read article bodies in a format fixed when opening Spider.prose_session()."""
+
+    def __init__(self, client: Spider, *, markdown: bool = False, large_file: bool = False):
+        options = _flag("markdown", markdown) + _flag("large_file", large_file)
+        self._key = "markdown" if markdown else "text"
+        super().__init__(client, "prose", options)
+
+    def prose_many(self, pages: Iterable[str]) -> list[Page[str]]:
+        """Preserve the order of successful, empty and rejected pages."""
+        return self._exchange(pages, self._key, _string)
+
+    def prose(self, html: str) -> str:
+        return self.prose_many([html])[0].unwrap()
+
+
 class MarkdownSession(_BatchSession):
     """A full-page or main-content converter opened by Spider.markdown_session()."""
 
-    def __init__(self, client: Spider, *, main: bool = False):
-        super().__init__(client, "markdown", _flag("main", main))
+    def __init__(self, client: Spider, *, main: bool = False, large_file: bool = False):
+        options = _flag("main", main) + _flag("large_file", large_file)
+        super().__init__(client, "markdown", options)
 
     def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
         """Keep empty output and page errors distinct in input order."""
@@ -878,3 +1025,92 @@ class ArchiveSession(_BatchSession):
     def links(self, html: str, base_url: str) -> list[str]:
         """Resolve one page or raise SpiderError if the worker rejects it."""
         return self.archive_links([{"url": base_url, "html": html}])[0].unwrap()
+
+
+def _crawl_origin(url: str) -> tuple[str, str, int]:
+    if len(_string(url).encode("utf-8")) > 8192 or re.search(r"[\x00-\x20\x7f\\]", url):
+        raise ValueError("invalid crawl URL")
+    parts = urlsplit(url)
+    if (
+        parts.scheme not in ("http", "https") or not parts.hostname
+        or parts.username is not None or parts.port == 0 or parts.netloc.endswith(":")
+    ):
+        raise ValueError("expected an HTTP(S) URL without credentials")
+    if ":" in parts.hostname:
+        host = IPv6Address(parts.hostname).compressed
+    else:
+        host = parts.hostname.encode("idna").decode("ascii")
+        # The CLI interprets a numeric final label as IPv4 and expands short forms.
+        last = unquote(host).lower().removesuffix(".").rsplit(".", 1)[-1]
+        if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", last):
+            IPv4Address(parts.hostname)
+    return parts.scheme, host, parts.port or (443 if parts.scheme == "https" else 80)
+
+
+class CrawlStream(_Worker, Iterator[CrawlPage]):
+    """A single live CLI crawl. Iterating to EOF checks its final exit status."""
+
+    def __init__(
+        self, client: Spider, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50
+    ):
+        self._origin = _crawl_origin(url)
+        if type(depth) is not int or not 0 <= depth <= 32:
+            raise ValueError("depth must be an integer from 0 to 32")
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer from 1 to 1000")
+        args = ["crawl", url, "--stream", "--depth", str(depth), "--limit", str(limit)]
+        if follow is not None:
+            if (
+                not _string(follow).strip() or follow.lstrip().startswith("--")
+                or "\0" in follow or len(follow.encode("utf-8")) > 512
+            ):
+                raise ValueError("invalid follow selector")
+            args.extend(["--follow", follow])
+        self._limit = limit
+        self._depth = depth
+        self._last_depth = -1
+        self._seen: set[str] = set()
+        super().__init__(client, args)
+
+    def _page(self, raw: bytes) -> CrawlPage:
+        row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_number)
+        if not isinstance(row, dict) or row.keys() != {"url", "html", "status", "depth"}:
+            raise ValueError("unexpected crawl fields")
+        url, html = _string(row["url"]), _string(row["html"])
+        status, depth = row["status"], row["depth"]
+        if (
+            _crawl_origin(url) != self._origin or "#" in url or url in self._seen
+            or len(html.encode("utf-8")) > _PAGE_BYTES or len(self._seen) >= self._limit
+            or type(status) is not int or not 200 <= status < 300 or status == 206
+            or type(depth) is not int or not 0 <= depth <= self._depth
+            or (depth == 0 and self._seen)
+            or not self._last_depth <= depth <= self._last_depth + 1
+        ):
+            raise ValueError("invalid crawl page")
+        self._seen.add(url)
+        self._last_depth = depth
+        return CrawlPage(url, html, status, depth)
+
+    def __next__(self) -> CrawlPage:
+        with self._operation(allow_closed=True):
+            if not self._abort.alive:
+                raise StopIteration
+            try:
+                deadline = time.monotonic() + self._pipes.timeout
+                raw = self._pipes.read_page(deadline)
+                if raw:
+                    try:
+                        return self._page(raw)
+                    except (TypeError, ValueError, RecursionError) as exc:
+                        raise SpiderError(f"invalid crawl page {len(self._seen) + 1}") from exc
+                code = self._pipes.finish(deadline)
+                if code:
+                    detail = self._pipes.stderr[:512].decode("utf-8", "replace").strip()
+                    raise SpiderError(f"Spider crawl exited with {code} {detail}".rstrip())
+                if not self._seen:
+                    raise SpiderError("Spider crawl returned no seed page")
+                self._abort.detach()
+            except BaseException:
+                self._abort()
+                raise
+            raise StopIteration

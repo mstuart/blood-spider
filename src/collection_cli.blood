@@ -1,9 +1,11 @@
 namespace spider
 
+priv fn render_collection(doc: Document, filtered: bool) -> Collection fails { ExtractError } {
+    if filtered { doc.collection_filtered()? } else { doc.collection()? }
+}
+
 priv fn page_collection(doc: Document, filtered: bool) -> Collection fails { Problem } {
-    try {
-        if filtered { doc.collection_filtered()? } else { doc.collection()? }
-    } catch { e => fail problem("cannot read collection ($e)") }
+    try { render_collection(doc, filtered)? } catch { e => fail problem("cannot read collection ($e)") }
 }
 
 priv fn read_collection(cfg: Options) -> u8

@@ -1,0 +1,104 @@
+namespace spider
+
+priv const SLOT_PRODUCTS: str = r#"<article data-slot=1 data-sku=Ab data-product-id=01><b class=price itemprop=price>29</b></article>
+    <article data-slot=2 data-sku=Cd data-product-id=02><b class=price itemprop=price>41</b></article>"#
+priv const SLOT_PRICES: str = r#"{"rows":"article","key":"slot","fields":[
+    {"name":"slot","css":":scope","attr":"data-slot"},
+    {"name":"price","css":".price","type":"integer","witness":"[itemprop=price]"}]}"#
+
+test "a price witness cannot confirm a different product in the same slot" {
+    let c = parse_contract(SLOT_PRICES)?
+    let first = record(SLOT_PRODUCTS,SLOT_PRICES)?
+    let second = record(SLOT_PRODUCTS.replace(">29<",">33<"),SLOT_PRICES)?
+    let memory = read_memory(learn_memory([first.clone(),second.clone()])?)?
+    let saved = first.expected.clone()
+    assert saved[0].fields[0].fingerprint.product_id is .None
+    assert saved[0].fields[1].fingerprint.product_id == .Some("01")
+    assert saved[0].fields[1].fingerprint.product_sku == .Some("Ab")
+    let moved = SLOT_PRODUCTS.replace("class=price","class=new").replace(">29<",">36<")
+    let baseline = recover(moved,c,saved.view_of(),75)?
+    let approved = extract_memory(moved,memory,75)?
+    for rows in [move baseline,move approved] {
+        assert rows[0].fields[1].status == "recovered" && rows[0].fields[1].value == "36"
+    }
+    for html in [SLOT_PRODUCTS.clone(),moved.clone()] {
+        for change in [
+            html.replace("sku=Ab","sku=ab"), html.replace("product-id=01","product-id=1"),
+            html.replace("data-sku=Ab",""), html.replace("data-product-id=01",""),
+            html.replace("sku=Ab","sku=Cd"), html.replace("product-id=01><b","product-id=01><b data-sku=Cd")
+        ] {
+            let strict = extract(change,c,saved.view_of())?
+            let relaxed = recover(change,c,saved.view_of(),75)?
+            let reviewed = extract_memory(change,memory,0)?
+            let automatic = extract_memory(change,memory,75)?
+            for rows in [move strict,move relaxed,move reviewed,move automatic] {
+                assert rows[0].fields[0].value == "1"
+                let lost = rows[0].fields[1]
+                assert lost.status == "drift" && lost.detail.contains("product identifier")
+                assert lost.value.is_empty() && lost.witness_value.is_empty()
+            }
+        }
+    }
+}
+
+test "product identifiers respect projections, row boundaries and depth" {
+    let c = Contract { rows: "article", fields: [
+        Field { name: "sku", css: "b::attr(data-sku)" },
+        Field { name: "price", xpath: "./b" }
+    ] }
+    let original = "<div data-product-id=X><article data-sku=A><b data-sku=B>8</b></article></div>"
+    let rows = extract(original,c,[])?
+    assert rows[0].fields[0].fingerprint.product_sku is .None
+    assert rows[0].fields[1].fingerprint.product_sku == .Some("B")
+    assert rows[0].fields[1].fingerprint.product_id is .None
+    let changed = extract(original.replace("sku=B","sku=C"),c,rows.view_of())?
+    assert changed[0].fields[0].value == "C" && changed[0].fields[1].status == "drift"
+    let plan = Contract { fields: [Field { name: "price", css: "b" }] }
+    let layers = "<div>".repeat(7)
+    let end = "</div>".repeat(7)
+    let code = "a".repeat(256)
+    let html = "<article data-sku=$code>${layers}<b>5</b>${end}</article>"
+    let saved = extract(html,plan,[])?
+    assert saved[0].fields[0].fingerprint.product_sku == .Some(code.clone())
+    for page in [
+        html.replace("<b>","<div><b>").replace("</b>","</b></div>"),
+        html.replace("<b>","<b data-sku=' '>"), html.replace("<b>","<b data-sku=${code}b>")
+    ] {
+        assert extract(page,plan,[])?[0].fields[0].fingerprint.product_sku is .None
+        assert recover(page,plan,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "a retired selector still constrains the product in approved memory" {
+    let first = record("<article data-sku=A><b class=amount>12</b></article>",
+        r#"{"fields":[{"name":"price","css":".amount"}]}"#)?
+    let second = record("<article><b class=cost data-testid=due>14</b></article>",
+        r#"{"fields":[{"name":"price","css":".cost"}]}"#)?
+    let memory = read_memory(learn_memory([move first,move second])?)?
+    for html in ["<article data-sku=A><b class=cost data-testid=due>15</b></article>",
+        "<article data-sku=A><b data-testid=due>15</b></article>"] {
+        assert extract_memory(html,memory,75)?[0].fields[0].value == "15"
+        assert extract_memory(html.replace("sku=A","sku=B"),memory,75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "snapshot and memory readers rebuild missing product evidence and reject mismatches" {
+    let first = record(SLOT_PRODUCTS,SLOT_PRICES)?
+    let second = record(SLOT_PRODUCTS.replace(">29<",">33<"),SLOT_PRICES)?
+    let text = std.json.encode(first)
+    let history = learn_memory([first.clone(),second.clone()])?
+    let extra = ",\"product_sku\":\"Ab\",\"product_id\":\"01\""
+    assert text.contains(extra)
+    let legacy = text.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == first.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == first.expected
+    let memory = read_memory(history.replace(extra,""))?
+    assert extract_memory(SLOT_PRODUCTS.replace("sku=Ab","sku=Cd"),memory,75)?[0].fields[1].status == "drift"
+    for value in ["other","","x".repeat(257)] {
+        for name in ["product_sku","product_id"] {
+            let forged = ",\"${name}\":\"$value\""
+            assert (try read_snapshot(text.replace(extra,forged))) is .Err(InputError.Snapshot)
+            assert (try read_memory(history.replace(extra,forged))) is .Err(MemoryError.Unverified)
+        }
+    }
+}

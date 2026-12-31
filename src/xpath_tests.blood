@@ -17,7 +17,7 @@ test "XPath returns attributes, handles literal slashes and deduplicates descend
 }
 
 test "XPath rejects unsupported grammar and malformed paths" {
-    let bad = ["//", "///a", "./", "//p[0]", "//a||//b", "//p[1][2]", "//p[@x=a]", "//a[@b='x]", "//@href", "//p/text()", "//p/../i", "//a/@id/b"]
+    let bad = ["//", "///a", "./", "//p[0]", "//a||//b", "//p[1][2]", "//p[@x=a]", "//a[@b='x]", "//@href", "//p/text()", "//a/@id/b"]
     for s in bad {
         assert (try select_values("<p>hi</p>", Field { name: "x", xpath: s.clone() })) is .Err(ExtractError.XPath)
     }
@@ -182,5 +182,68 @@ test "XPath joins after removal share the string budget" {
         assert (try evaluate_xpath(query, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
         let bytes = XPathWork { bytes: 16777215 }
         assert (try evaluate_xpath(query, page, page.root(), mut bytes)) is .Err(ExtractError.Limit)
+    }
+}
+
+test "XPath parent steps deduplicate nodes in document order before projection" {
+    let html = r#"<main id="m"><section id="outer" data-k="x">
+        <div id="inner" data-k="x"><i></i><i></i></div><i></i>
+        </section><aside><i></i></aside></main>"#
+    let doc = Document.parse(html)?
+    let ids = doc.xpath("//i/../@id")?
+    assert ids.len() == 2 && ids[0] == "outer" && ids[1] == "inner"
+    let keys = select_values(html, Field { name: "key", xpath: "//i/../@data-k" })?
+    assert keys.len() == 2 && keys[0] == "x" && keys[1] == "x"
+    let combined = doc.xpath("//i/../@id | //i/../../@id")?
+    assert combined.len() == 3 && combined[0] == "m" && combined[1] == "outer" && combined[2] == "inner"
+    assert doc.xpath("//main/..")?.is_empty()
+}
+
+test "XPath parent steps can return the scope but cannot leave it" {
+    let html = "<main id=m><article id=a><i></i><i></i></article><article id=b><i></i></article></main>"
+    let doc = Document.parse(html)?
+    let values = doc.query([.Css("article"), .XPath("./i/../@id | ./@id")], Projection {})?
+    assert values.len() == 2 && values[0] == "a" && values[1] == "b"
+    assert doc.query([.Css("article"), .XPath(".//i/../../article")], Projection {})?.is_empty()
+    let spec = Contract { rows: "article", fields: [
+        Field { name: "row", xpath: ".//i/../@id" },
+        Field { name: "outside", xpath: ".//i/../../@id", required: false },
+    ] }
+    let rows = extract(html, spec, [])?
+    assert rows.len() == 2 && rows[0].fields[0].value == "a" && rows[1].fields[0].value == "b"
+    assert rows[0].fields[1].status == "absent" && rows[1].fields[1].status == "absent"
+}
+
+test "XPath parent steps use the filtered tree and preserve subsequent sibling predicates" {
+    let html = r#"<main><div>A<p title="/..|">hit</p><i hidden>0</i><i>1</i><i class="ad">2</i></div>
+        <div>B<p class="ad">hit</p><i>3</i></div><div>C<p>hit</p><i>4</i><i hidden>5</i></div></main>"#
+    let doc = Document.without(html, ".ad")?
+    let first = doc.xpath("//p[.='hit']/../i[not(@hidden)][1]")?
+    assert first.len() == 2 && first[0] == "1" && first[1] == "4"
+    let last = doc.xpath("//p/..//i[last()][not(@hidden)]")?
+    assert last.len() == 1 && last[0] == "1"
+    let direct = doc.xpath("//p[@title='/..|']/../text()")?
+    assert direct.len() == 1 && direct[0] == "A"
+}
+
+test "XPath parent steps count toward step limits and retain the predicate budget" {
+    let page = parse_page("<div><i>ok</i><i>ok</i></div>")?
+    let path = "//div"
+    for _ in 0..15u64 { path.push("/i/..") }
+    let _ = parse_xpath("$path/i")?
+    assert (try parse_xpath("$path/i/..")) is .Err(ExtractError.Limit)
+    assert (try parse_xpath("$path | //i/..")) is .Err(ExtractError.Limit)
+    let query = parse_xpath("//i/../i[last()][.='ok']")?
+    let exact = XPathWork { visits: 999999, bytes: 16777214 }
+    assert evaluate_xpath(query, page, page.root(), mut exact)?.len() == 1
+    assert exact.visits == 1000000 && exact.bytes == 16777216
+    let over = XPathWork { bytes: 16777215 }
+    assert (try evaluate_xpath(query, page, page.root(), mut over)) is .Err(ExtractError.Limit)
+}
+
+test "XPath parent abbreviations require an element step and a complete path segment" {
+    for path in ["..", "/..", "./..", "../i", "//..", "//p//..", "//p/...", "//p/..i",
+        "//p/..[1]", "//p/..[@id]", "//p/parent::*", "//p/@id/..", "//p/text()/..", "//p/../"] {
+        assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
     }
 }

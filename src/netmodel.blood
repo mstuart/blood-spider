@@ -18,6 +18,8 @@ pub struct CrawlOptions {
     pub filters: UrlFilters = UrlFilters {}
     pub follow: str = ""
     pub paginate: bool = false
+    /// In pagination mode, return only terminal pages linked by this CSS selector.
+    pub detail: str = ""
     pub auto_throttle: bool = false
 }
 
@@ -27,6 +29,9 @@ pub struct Page {
     pub html: str
     pub status: u64 = 200
     pub depth: u64 = 0
+    /// Empty for ordinary crawls. Detail crawls also store listing pages for replay.
+    @std.Json(omit_empty)
+    pub role: str = ""
 }
 
 /// No raw network errors, URLs, paths or response data appear in diagnostics.

@@ -4,6 +4,8 @@ Trafilatura led Spider 0.37 by 0.1221 in word F1 averaged by site. [Read the res
 
 The [selection and scoring plan](PROTOCOL.md) fixes the article collection, exclusion tests and reader settings. The [source repository](https://github.com/AndyTheFactory/article-extraction-dataset/tree/cf3e2959ffc4fde13e0714d2b6d50c2bd220ed3b) contains a second export of the same collection. Use only `news_articles.json` with its 424 files. The source project lists Apache 2.0. The articles may carry separate rights. Keep the archive, article text and reader output outside Git.
 
+See the [0.39 prose comparison](PROSE.md) for later development on these pages.
+
 ## Which articles qualified?
 
 Two offline selections produced [identical manifests](manifest.json). The screen kept **191 articles from 97 registrable sites**, with 199,529 reference tokens. Ninety-four sites contribute two articles each. Three sites contribute one each. We give every site equal weight. For the interval, order the site means by the SHA-256 digest of the site. Wins, losses and ties count pages.

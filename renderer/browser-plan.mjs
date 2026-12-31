@@ -153,21 +153,10 @@ export class BrowserSlot {
   }
 }
 
-async function render(context, spec, plan, result, transport, stop, files, stage) {
-  const page = await context.newPage();
-  page.setDefaultTimeout(plan.timeoutMs);
-  page.on("pageerror", () => { result.scriptErrors++; });
-  const cancel = await transport.intercept(page, result, stop);
-  try {
-    const cursors = new Map();
-    let eligible = transport.apiCheckpoint();
-    await page.goto(spec.url, { waitUntil: "domcontentloaded" });
-    if (plan.session.require) {
-      stage("session check failed");
-      await perform(page, plan.session.require, plan.origin, plan.timeoutMs);
-    }
-    for (const [i, action] of spec.actions.entries()) {
-      stage("action " + (i + 1) + " failed");
+async function runActions(page, spec, plan, result, transport, eligible, stage) {
+  const cursors = new Map();
+  for (const [i, action] of spec.actions.entries()) {
+    try {
       if (action.waitApi) {
         await waitApi(page, action, plan.origin, result.network, eligible, cursors);
         continue;
@@ -187,7 +176,30 @@ async function render(context, spec, plan, result, transport, stop, files, stage
       const snapshot = await perform(page, action, plan.origin, plan.timeoutMs);
       if (action.collect) (result.collections ??= []).push(snapshot);
       if (action.extract) (result.extractions ??= []).push(snapshot);
+    } catch (error) {
+      // Native polling and Playwright both signal TimeoutError. Never
+      // interpolate an exception message, selector or arbitrary plan key.
+      const kind = ["collect", "wait", "waitApi"].find(key => Object.hasOwn(action, key));
+      const reason = kind && error?.name === "TimeoutError" ? " (" + kind + " timeout)" : "";
+      stage("action " + (i + 1) + " failed" + reason);
+      throw error;
     }
+  }
+}
+
+async function render(context, spec, plan, result, transport, stop, files, stage) {
+  const page = await context.newPage();
+  page.setDefaultTimeout(plan.timeoutMs);
+  page.on("pageerror", () => { result.scriptErrors++; });
+  const cancel = await transport.intercept(page, result, stop);
+  try {
+    const eligible = transport.apiCheckpoint();
+    await page.goto(spec.url, { waitUntil: "domcontentloaded" });
+    if (plan.session.require) {
+      stage("session check failed");
+      await perform(page, plan.session.require, plan.origin, plan.timeoutMs);
+    }
+    await runActions(page, spec, plan, result, transport, eligible, stage);
     stage("capture failed or exceeded its size limit");
     result.url = target(page.url(), plan.origin).href;
     check(result.status);

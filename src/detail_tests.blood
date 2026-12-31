@@ -1,0 +1,41 @@
+namespace spider
+
+test "detail requires checked pagination and leaves ordinary checkpoints unchanged" {
+    let origin = "https://example.test"
+    let cfg = read_args(["crawl", origin.clone(), "--paginate", "--detail", "a.book", "--schema", "detail.json"])?
+    assert cfg.net.paginate && cfg.net.detail == "a.book"
+    assert (try read_args(["crawl", origin.clone(), "--detail", "a", "--schema", "f"])) is .Err(_)
+    assert (try read_args(["crawl", origin.clone(), "--paginate", "--detail", "a"])) is .Err(_)
+    assert !options_valid(CrawlOptions { paginate: true, detail: "[bad" })
+    assert !options_valid(CrawlOptions { paginate: true, detail: "a", follow: "a" })
+    let state = Checkpoint { seed: "$origin/", depth: 1, renderer: "",
+        queue: [Visit { url: "$origin/", depth: 0 }], pages: [Page { url: "$origin/", html: "" }] }
+    let text = std.json.encode(state)
+    assert !text.contains("role") && !text.contains("next_listing") && !text.contains("detail")
+}
+
+test "only a committed listing can extend the saved queue" {
+    let origin = "https://example.test"
+    let state = Checkpoint { seed: "$origin/", depth: 2, renderer: "", cursor: 2, attempts: 2,
+        paginate: true, detail: ".book",
+        queue: [Visit { url: "$origin/", depth: 0, role: "listing", attempted: true, result: "$origin/" },
+            Visit { url: "$origin/a", depth: 1, role: "detail", attempted: true, result: "$origin/a" }],
+        pages: [Page { url: "$origin/", html: "", role: "listing" },
+            Page { url: "$origin/a", depth: 1, html: "", role: "detail" }] }
+    let saved = encode_checkpoint(mut state)
+    let _ = build_index(decode_checkpoint(saved, 1)?, origin)?
+    assert (try decode_checkpoint(std.json.encode(state), 1)) is .Err(.State)
+    state.queue.push(Visit { url: "$origin/b", depth: 2, role: "detail" })
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[1].role = "listing"
+    state.pages[1].role = "listing"
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[0].next_listing = .Some(1)
+    let _ = build_index(state, origin)?
+    state.queue[2].role = "listing"
+    assert (try build_index(state, origin)) is .Err(.State)
+    state.queue[1].next_listing = .Some(2)
+    let _ = build_index(state, origin)?
+    state.pages[1].role = "detail"
+    assert (try build_index(state, origin)) is .Err(.State)
+}

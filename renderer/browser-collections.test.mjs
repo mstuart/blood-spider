@@ -47,6 +47,43 @@ const action = {
   stableMs: 80, timeoutMs: 600, maxRounds: 8,
 };
 
+test("plan action timeouts report only the indices and a known kind", async ({ mock }) => {
+  // Run real polling loops against a stopped list and a virtual clock.
+  let now = 0;
+  mock.method(performance, "now", () => now);
+  mock.method(globalThis, "fetch", async () => new Response(null, { status: 404 }));
+  const url = "http://127.0.0.1/secret";
+  const devtools = { on() {}, send: async () => ({ frameTree: {} }) };
+  const context = { routeWebSocket() {}, newCDPSession: () => devtools, newPage: () => page };
+  const slot = { acquire: () => ({ newContext: () => context }), close() {} };
+  const page = {
+    url: () => url, context: () => context, mainFrame() {}, setDefaultTimeout() {},
+    on() {}, off() {}, goto() {}, async close() {}, waitForTimeout(ms) { now += ms; },
+    locator: selector => ({
+      evaluateAll: () => ({ values: [["secret", null]], truncated: false }),
+      first: () => ({
+        textContent: () => "",
+        waitFor() {
+          if (selector === "css=#bad") throw new Error("TimeoutError: secret");
+          throw new DOMException("secret", "TimeoutError");
+        },
+      }),
+    }),
+  };
+  const collect = { ...action, fields: { name: { selector: ".secret", required: true } } };
+  for (const [step, expected] of [
+    [collect, " (collect timeout)"], [{ wait: "#secret" }, " (wait timeout)"],
+    [{ wait: "p", text: "secret", timeoutMs: 100 }, " (wait timeout)"],
+    [{ waitApi: "/secret", timeoutMs: 100 }, " (waitApi timeout)"], [{ wait: "#bad" }, ""],
+  ]) {
+    const plan = parsePlan(Buffer.from(JSON.stringify({
+      capture: "api", api: [{ path: "/secret", fields: ["secret"] }],
+      pages: [{ url, actions: [{ waitMs: 1 }, step] }],
+    })));
+    await assert.rejects(runPlan(plan, slot), { message: "page 1 action 2 failed" + expected });
+  }
+});
+
 test("shadow lookup only applies to a named field with a CSS selector", () => {
   const origin = "http://127.0.0.1";
   const field = { selector: ".price", shadow: true };

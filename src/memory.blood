@@ -75,6 +75,12 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
             if upgraded.fingerprint.grouped_column is .None {
                 upgraded.fingerprint.grouped_column = now.fields[j].fingerprint.grouped_column.clone()
             }
+            if upgraded.fingerprint.product_sku is .None {
+                upgraded.fingerprint.product_sku = now.fields[j].fingerprint.product_sku.clone()
+            }
+            if upgraded.fingerprint.product_id is .None {
+                upgraded.fingerprint.product_id = now.fields[j].fingerprint.product_id.clone()
+            }
             if upgraded != now.fields[j] { return false }
         }
     }

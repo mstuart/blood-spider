@@ -11,6 +11,8 @@ priv struct ColumnSource {
 priv struct Labels {
     // Batch output omits diagnostic fingerprints and suggested selectors.
     compact: bool = false
+    has_skus: bool = false
+    has_product_ids: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
     aria_columns: Map<bsoup.Node, str> = Map.new()
     grouped_columns: Map<bsoup.Node, str> = Map.new()
@@ -153,6 +155,8 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
     let nodes = page.descendants(page.root())
     for n in nodes {
         if !(page.kind(n) is .Tag) { continue }
+        if !labels.has_skus && page.has_attr(n,"data-sku") { labels.has_skus = true }
+        if !labels.has_product_ids && page.has_attr(n,"data-product-id") { labels.has_product_ids = true }
         if page.name(n) == "table" { index_table(page, n, mut labels) }
         let tag = page.name(n)
         if tag == "form" || tag == "section" || page.has_attr(n,"role") || page.has_attr(n,"form") {
@@ -392,7 +396,8 @@ priv fn scope_title(page: bsoup.Soup, labels: Labels, node: bsoup.Node, group: b
 
 priv fn has_saved_group(fp: Fingerprint) -> bool {
     fp.legend.is_some() || fp.aria_group.is_some() || fp.form_name.is_some() || fp.region_name.is_some() ||
-        fp.aria_column.is_some() || fp.grouped_column.is_some()
+        fp.aria_column.is_some() || fp.grouped_column.is_some() ||
+        fp.product_sku.is_some() || fp.product_id.is_some()
 }
 
 priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
@@ -401,7 +406,7 @@ priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
         (old.form_name.is_some() && old.form_name != now.form_name) ||
         (old.region_name.is_some() && old.region_name != now.region_name) ||
         (old.aria_column.is_some() && old.aria_column != now.aria_column) ||
-        (old.grouped_column.is_some() && old.grouped_column != now.grouped_column)
+        (old.grouped_column.is_some() && old.grouped_column != now.grouped_column) || changed_product(old,now)
 }
 
 priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
@@ -412,7 +417,8 @@ priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
     else if old.aria_column.is_some() && old.aria_column != now.aria_column { "ARIA column changed or cannot be confirmed" }
     else if old.grouped_column.is_some() && old.grouped_column != now.grouped_column {
         "grouped column changed or cannot be confirmed"
-    } else { "column header or accessible name changed" }
+    } else if changed_product(old,now) { "product identifier changed or cannot be confirmed" }
+    else { "column header or accessible name changed" }
 }
 
 priv fn changed_relationship(old: Fingerprint, now: Fingerprint) -> bool {

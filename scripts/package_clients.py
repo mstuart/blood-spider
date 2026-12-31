@@ -110,8 +110,9 @@ def build(work, output):
     check_files(
         rust, f"{BASE}/", RUST,
         [
-            "src/lib.rs", "src/session.rs", "tests/client.rs", "tests/session.rs",
-            "tests/session_worker.sh", "LICENSE",
+            "src/lib.rs", "src/readers.rs", "src/session.rs", "src/jsonld.rs", "src/crawl.rs",
+            "tests/client.rs", "tests/session.rs", "tests/jsonld.rs", "tests/crawl.rs",
+            "tests/session_worker.sh", "tests/crawl_worker.sh", "README.md", "LICENSE",
         ],
     )
 

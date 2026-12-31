@@ -171,9 +171,14 @@ In another terminal on the worker, run the following command with the token set.
 python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4 --persistent
 ```
 
-Run `status`, `export`, and `conflicts` on the coordinator. A remote worker sends a completion message after processing a seed. If the connection breaks or the reply ends early, the worker resends the same message once. The coordinator saves the result and a receipt in one SQLite transaction. If it already committed that message, it can confirm the result even after the lease expires. A changed message or a different worker's lease cannot use the receipt to replace the result.
+Run `status`, `export`, and `conflicts` on the coordinator. Use matching coordinator and worker versions. Opening an older queue adds receipt tables for new remote claims and completions.
 
-Use matching coordinator and worker versions. Opening an older queue creates the receipt table. Only new completions receive receipts. If both replies fail, restore the tunnel and restart the worker against the same queue. Committed seeds stay complete. A new attempt on an uncommitted seed can repeat external middleware effects, so use an idempotent write or deduplicate by key.
+If a connection breaks or a reply ends early, the worker retries a claim or completion once. SQLite saves the receipt in the same transaction as the lease or result, so the coordinator can recognize the retry after a restart.
+
+- For a claim, the worker repeats the same request ID. If the coordinator already issued a lease, it returns that lease only while it's active. This doesn't extend the deadline or use another attempt. If the lease has ended, the worker polls again with a fresh ID.
+- For a completion, the worker resends the same batch. The coordinator can confirm a committed result even after lease expiry. A changed batch or another lease can't replace the result.
+
+If both replies fail, restore the tunnel and restart the worker against the same queue. A restarted worker makes fresh claims. If the worker missed both replies to a successful claim, the lease stays active until it expires and counts toward `max_attempts`. Committed seeds stay complete. A new attempt on an uncommitted seed can repeat external middleware effects, so use an idempotent write or deduplicate by key.
 
 ## Recover an interrupted run
 

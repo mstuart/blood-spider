@@ -255,7 +255,7 @@ def check_api_waits(run, site, saved, native):
     error = run([redirected], capture="api", api=[
         {"path": "/price", "fields": ["price"]}, {"path": "/gate", "fields": ["id"]},
     ], success=False)
-    assert "page 1 action 4 failed" in error and not saved.exists(), error
+    assert "page 1 action 4 failed (waitApi timeout)" in error and not saved.exists(), error
     paths = [path for path, *_ in site.log[before:] if path in ("/release", "/quote-hop", "/price?secret")]
     assert paths == ["/release", "/quote-hop", "/price?secret"], paths
 
@@ -265,7 +265,7 @@ def check_api_waits(run, site, saved, native):
     earlier = dict(page, includeHtml=True, htmlPath=str(saved))
     failed = dict(page, actions=[{"wait": "#secret", "timeoutMs": 150}, *page["actions"]])
     error = run([earlier, failed], success=False, **example)
-    assert "page 2 action 1 failed" in error and not saved.exists(), error
+    assert "page 2 action 1 failed (wait timeout)" in error and not saved.exists(), error
     assert [path for path, *_ in site.log[before:] if path.startswith("/browser-stock")] == [
         "/browser-stock.json?source=refresh"
     ]

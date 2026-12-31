@@ -59,6 +59,10 @@ pub struct Fingerprint {
     @std.Json(omit_empty)
     pub grouped_column: Option<str> = .None
     @std.Json(omit_empty)
+    pub product_sku: Option<str> = .None
+    @std.Json(omit_empty)
+    pub product_id: Option<str> = .None
+    @std.Json(omit_empty)
     pub repeated_label: Option<bool> = .None
 }
 

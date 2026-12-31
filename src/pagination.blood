@@ -1,30 +1,38 @@
 namespace spider
 
+priv fn active_link(soup: bsoup.Soup, link: bsoup.Node) -> bool {
+    if soup.has_attr(link, "disabled") || signal(soup, link, "aria-disabled", "").eq_ignore_ascii_case("true") { return false }
+    let n = link
+    for depth in 0..128 {
+        if inactive_markup(soup, n) { return false }
+        let .Some(parent) = soup.parent(n) else { break }
+        if depth == 127 { return false }
+        n = parent
+    }
+    true
+}
+
 // A declared relation wins over an accessible name, then a visible label.
 // Resolve and compare destinations before touching the queue. A tie between
 // different URLs must not silently turn a pagination crawl into a site crawl.
-priv fn page_turn(soup: bsoup.Soup, link: bsoup.Node) -> u64 {
-    if soup.has_attr(link, "disabled") || signal(soup, link, "aria-disabled", "").eq_ignore_ascii_case("true") { return 0 }
-    let n = link
-    for depth in 0..128 {
-        if inactive_markup(soup, n) { return 0 }
-        let .Some(parent) = soup.parent(n) else { break }
-        if depth == 127 { return 0 }
-        n = parent
-    }
+priv fn page_turn(soup: bsoup.Soup, link: bsoup.Node, include_previous: bool = false) -> u64 {
     let rel = soup.attr(link, "rel") ?? ""
     if nofollow(rel) { return 0 }
     for word in rel.split_whitespace() {
         if word.eq_ignore_ascii_case("next") { return 3 }
-        if word.eq_ignore_ascii_case("prev") { return 0 }
+        if word.eq_ignore_ascii_case("prev") { return if include_previous { 3 } else { 0 } }
     }
     if soup.name(link) == "link" { return 0 }
     let label = signal(soup, link, "aria-label", "").trim()
     if !label.is_empty() {
-        return if discovery_direction(label) == "next" { 2 } else { 0 }
+        let direction = discovery_direction(label)
+        return if direction == "next" || (include_previous && direction == "prev") { 2 } else { 0 }
     }
     let text = soup.text(link)
-    if text.len() <= 96 && discovery_direction(clean_spaces(text)) == "next" { return 1 }
+    if text.len() <= 96 {
+        let direction = discovery_direction(clean_spaces(text))
+        if direction == "next" || (include_previous && direction == "prev") { return 1 }
+    }
     0
 }
 
@@ -35,6 +43,7 @@ priv fn pagination_target(soup: bsoup.Soup, base: std.url.Url, origin: str, poli
     let chosen = ""
     let conflict = false
     for node in nodes {
+        if !active_link(soup, node) { continue }
         let weight = page_turn(soup, node)
         if weight == 0 || weight < top { continue }
         let href = soup.attr(node, "href") ?? continue

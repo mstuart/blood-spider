@@ -1,0 +1,49 @@
+namespace spider
+
+// Work on the disposable reader document. The caller can still use any
+// URL or formatting policy supported by the normal Markdown writer.
+priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
+    let blocks = prose_nodes(page)?
+    prose_prune(mut page)?
+    let out = ""
+    let work = 0u64
+    let list = false
+    for node in blocks {
+        let tag = page.name(node)
+        let body = md_join(page,node,0,.Page,mut work)?
+        if body.is_empty() { continue }
+        if !out.is_empty() {
+            if list && tag == "li" { out.push("\n") } else { out.push("\n\n") }
+        }
+        if tag == "blockquote" {
+            out.push("> ")
+            out.push(body.replace("\n", "\n> "))
+        } else if tag == "li" {
+            out.push("- ")
+            out.push(body.replace("\n", "\n  "))
+        } else {
+            out.push(md_marker(tag))
+            out.push(body)
+        }
+        if out.len() >= 4194304 { fail .Limit }
+        list = tag == "li"
+    }
+    if !out.is_empty() { out.push("\n") }
+    md_charge(out.len(), mut work)?
+    move out
+}
+
+/// Keep headings inside the story, quotations, lists and inline formatting.
+pub fn prose_markdown(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    write_prose_markdown(mut page)?
+}
+
+test "prose Markdown keeps block order and suppresses hidden inline content" {
+    let body = "<p>Read the <strong>next</strong> <a href='/map'>map</a><span hidden>draft</span>.</p>"
+    let list = "<ul><li>East</li><li>West</li></ul>"
+    let html = "<article><h1>Guide</h1>$body<h2>Trails</h2>$list<blockquote>Carry water.</blockquote></article>"
+    assert prose_markdown(html)? == "Read the **next** [map](/map).\n\n## Trails\n\n- East\n- West\n\n> Carry water.\n"
+    assert prose_markdown("<p>Never use <a href='javascript:void(0)'>this</a> link.</p>")? == "Never use this link.\n"
+    assert prose_markdown("<nav><p>Home</p></nav>")?.is_empty()
+}

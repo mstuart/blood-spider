@@ -85,7 +85,9 @@ priv fn replay_page(state: Checkpoint, dir: str, mut cursor: u64) -> Option<Page
         let slot = cursor
         cursor += 1
         if !state.queue[slot].result.is_empty() {
-            return .Some(segment_page(dir, slot, state.queue[slot])?)
+            // Always verify listings too, including during offline preflight.
+            let page = segment_page(dir, slot, state.queue[slot])?
+            if page.role != "listing" { return .Some(move page) }
         }
     }
     .None

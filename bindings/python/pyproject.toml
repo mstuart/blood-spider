@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blood-spider"
-version = "0.38.0"
-description = "Offline Python client for the Blood Spider CLI"
+version = "0.39.0"
+description = "Python client for offline extraction and live crawling with the Blood Spider CLI"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}

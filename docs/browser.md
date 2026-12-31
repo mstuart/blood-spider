@@ -22,7 +22,9 @@ The page changes its heading to `In stock`. The plan waits for the loading marke
 
 ## Locate a failed action
 
-For a recognized browser failure, the CLI reports the stage on stderr. For example, `page 2 action 3 failed` points to the third action on the second page. Both indices start at one. Check the preceding actions, the selector and the timeout. The CLI keeps the underlying browser log private. An unexpected renderer message produces a generic failure.
+The CLI reports the failing stage on stderr. For example, `page 2 action 3 failed (collect timeout)` points to the third action on the second page. Both indices start at one. The CLI keeps browser logs private and reports a generic failure for unexpected renderer messages.
+
+For a `collect timeout`, check that required fields and page markers match the rows and that the list stays stable for `stableMs`. For a `wait timeout`, check the selector and condition. For a `waitApi timeout`, check the request filters and projected fields. The plan's `timeoutMs` still limits the whole run. If that deadline expires first, Spider reports `plan deadline exceeded`.
 
 ## Choose HTTP or Chromium
 

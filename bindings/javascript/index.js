@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import { isIPv4 } from "node:net";
 
 export class SpiderError extends Error {
   name = "SpiderError";
@@ -66,20 +67,33 @@ function extractArgs(options) {
 
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-function booleanOption(options, name) {
-  if (options === undefined) return false;
-  if (!object(options) || Object.keys(options).some((key) => key !== name)) {
-    throw new TypeError(`Expected options with ${name}`);
+function booleanArgs(options, flags) {
+  if (options === undefined) return [];
+  if (!object(options) || Object.keys(options).some(key => !Object.hasOwn(flags, key))) {
+    throw new TypeError(`Expected options with ${Object.keys(flags).join(" or ")}`);
   }
-  const value = Object.hasOwn(options, name) ? options[name] : undefined;
-  if (value !== undefined && typeof value !== "boolean") {
-    throw new TypeError(`${name} must be a boolean`);
+  const args = [];
+  for (const [name, flag] of Object.entries(flags)) {
+    const value = Object.hasOwn(options, name) ? options[name] : undefined;
+    if (value !== undefined && typeof value !== "boolean") {
+      throw new TypeError(`${name} must be a boolean`);
+    }
+    if (value) args.push(flag);
   }
-  return value === true;
+  return args;
 }
 
-function markdownArgs(options) {
-  return booleanOption(options, "main") ? ["--main"] : [];
+const readerFlags = {
+  article: { largeFile: "--large-file" },
+  collection: { filterControls: "--filter-controls", largeFile: "--large-file" },
+  markdown: { main: "--main", largeFile: "--large-file" },
+  prose: { markdown: "--markdown", largeFile: "--large-file" },
+};
+
+function replyKey(mode, args) {
+  if (mode === "prose") return args.includes("--markdown") ? "markdown" : "text";
+  if (mode === "css" || mode === "xpath") return "values";
+  return mode === "extract" ? "rows" : mode;
 }
 
 function jsonldArgs(options) {
@@ -174,7 +188,7 @@ function checkRows(rows, ok, recovery) {
   if (ok !== rows.every((row) => row.ok)) throw new Error("Inconsistent page status");
 }
 
-function checkMembers(raw, row, checkNumbers) {
+function checkMembers(raw, row, checkNumbers, integersOnly = false) {
   // In valid JSON each colon outside a string introduces one object member.
   // JSON.parse resolves escapes and folds duplicate names. A smaller count
   // after parsing means a value was overwritten somewhere in the reply.
@@ -184,6 +198,10 @@ function checkMembers(raw, row, checkNumbers) {
     if (raw[i] === "\\") i++;
     else if (raw[i] === '"') quoted = !quoted;
     else if (!quoted && raw[i] === ":") members++;
+    else if (integersOnly && !quoted && ".eE".includes(raw[i])) {
+      // JSON.parse can round a fractional status or depth to an integer.
+      throw new Error("Expected integer tokens");
+    }
   }
   const pending = [row];
   while (pending.length) {
@@ -202,13 +220,14 @@ function checkMembers(raw, row, checkNumbers) {
   if (members !== 0) throw new Error("Duplicate JSON member");
 }
 
-function decode(mode, raw, recovery, preserveLine) {
-  const key = ["css", "xpath"].includes(mode) ? "values" : mode === "extract" ? "rows" : mode;
+function decode(mode, key, raw, recovery, preserveLine) {
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
   // The lines API returns the original text, never these parsed numbers.
   checkMembers(raw, row, mode === "jsonld" && !preserveLine);
-  if (mode === "jsonld" && Object.keys(row).length !== 2) throw new Error("Invalid JSON-LD envelope");
+  if ((mode === "jsonld" || mode === "prose") && Object.keys(row).length !== 2) {
+    throw new Error(`Invalid ${mode} envelope`);
+  }
   if ("error" in row) {
     if (row.ok || key in row || typeof row.error !== "string" || !row.error) {
       throw new Error("Invalid error");
@@ -246,9 +265,9 @@ function decode(mode, raw, recovery, preserveLine) {
       parts.some((part) => !/[^ \t]/.test(part) || /[\r\n]/.test(part))
     )
       throw new Error("Invalid collection blocks");
-  } else if (mode === "markdown") {
-    if (typeof value !== "string" || row.ok !== Boolean(value))
-      throw new Error("Invalid Markdown");
+  } else if (mode === "markdown" || mode === "prose") {
+    if (typeof value !== "string" || !value.isWellFormed() || row.ok !== Boolean(value))
+      throw new Error(`Invalid ${key}`);
   } else if (
     !row.ok ||
     !Array.isArray(value) ||
@@ -259,7 +278,7 @@ function decode(mode, raw, recovery, preserveLine) {
   return { ok: row.ok, value };
 }
 
-function replies(mode, output, count, recovery, preserveLines = false) {
+function replies(mode, key, output, count, recovery, preserveLines = false) {
   let lines;
   try {
     lines = new TextDecoder("utf-8", { fatal: true })
@@ -277,7 +296,7 @@ function replies(mode, output, count, recovery, preserveLines = false) {
   }
   return lines.map((line, i) => {
     try {
-      const page = decode(mode, line, recovery, preserveLines);
+      const page = decode(mode, key, line, recovery, preserveLines);
       return preserveLines ? { ok: page.ok, line } : page;
     } catch (cause) {
       throw new SpiderError(`Invalid ${mode} reply for page ${i + 1}`, {
@@ -321,19 +340,17 @@ export class Spider {
     const rule = mode === "extract" ? extractArgs(arg) : undefined;
     if (rule) args.push(...rule.args);
     if (mode === "jsonld") args.push(...jsonldArgs(options));
-    if (mode === "collection" && booleanOption(options, "filterControls")) {
-      args.push("--filter-controls");
-    }
-    if (mode === "markdown") args.push(...markdownArgs(options));
+    if (Object.hasOwn(readerFlags, mode)) args.push(...booleanArgs(options, readerFlags[mode]));
     const archive = mode === "links" && options?.archive === true;
     if (["css", "xpath", "links"].includes(mode) && !archive) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
         throw new TypeError("Expected a nonempty selector or URL without NUL");
       }
       args.push(arg);
-      if (mode !== "links" && booleanOption(options, "repairHtml")) {
-        if (arg.startsWith("--")) throw new TypeError("A repair selector cannot start with --");
-        args.push("--repair-html");
+      if (mode !== "links") {
+        const flags = booleanArgs(options, { repairHtml: "--repair-html" });
+        if (flags.length && arg.startsWith("--")) throw new TypeError("A repair selector cannot start with --");
+        args.push(...flags);
       }
     }
     const frames = encode(pages, archive);
@@ -382,11 +399,15 @@ export class Spider {
       });
       child.stdin?.end(frames.join(""));
     });
-    const results = replies(mode, output, frames.length, rule?.recovery, preserveLines);
+    const results = replies(mode, replyKey(mode, args), output, frames.length, rule?.recovery, preserveLines);
     if (failed !== results.some((row) => !row.ok)) {
       throw new SpiderError("Spider exit status disagrees with its replies");
     }
     return preserveLines ? results.map(page => page.line) : results;
+  }
+
+  crawlPages(url, options) {
+    return new CrawlStream(this.binary, this.timeoutMs, url, options);
   }
 
   extractSession(options) {
@@ -426,14 +447,22 @@ export class Spider {
   jsonld(html, options) {
     return this.jsonldMany([html], options).then(unwrap);
   }
-  articleMany(pages) {
-    return this.#batch("article", pages);
+  articleMany(pages, options) {
+    return this.#batch("article", pages, undefined, options);
+  }
+  proseMany(pages, options) {
+    return this.#batch("prose", pages, undefined, options);
+  }
+  proseSession(options) {
+    const args = booleanArgs(options, readerFlags.prose);
+    return new ProseSession(this.binary, this.timeoutMs, "prose", { args });
   }
   collectionMany(pages, options) {
     return this.#batch("collection", pages, undefined, options);
   }
   markdownSession(options) {
-    return new MarkdownSession(this.binary, this.timeoutMs, "markdown", { args: markdownArgs(options) });
+    const args = booleanArgs(options, readerFlags.markdown);
+    return new MarkdownSession(this.binary, this.timeoutMs, "markdown", { args });
   }
   markdownMany(pages, options) {
     return this.#batch("markdown", pages, undefined, options);
@@ -448,8 +477,11 @@ export class Spider {
   links(html, baseUrl) {
     return this.linksMany([html], baseUrl).then(unwrap);
   }
-  article(html) {
-    return this.articleMany([html]).then(unwrap);
+  article(html, options) {
+    return this.articleMany([html], options).then(unwrap);
+  }
+  prose(html, options) {
+    return this.proseMany([html], options).then(unwrap);
   }
   collection(html, options) {
     return this.collectionMany([html], options).then(unwrap);
@@ -459,10 +491,210 @@ export class Spider {
   }
 }
 
+const maxHtml = 2 * 1024 ** 2;
+// JSON can expand each byte to a six-byte Unicode escape.
+const maxFrame = 6 * (maxHtml + 8192) + 1024;
+
+function crawlOrigin(url) {
+  if (typeof url !== "string" || !url.isWellFormed() || Buffer.byteLength(url) > 8192 ||
+      /[\x00-\x20\x7f\\]/.test(url)) throw new TypeError("Invalid crawl URL");
+  const authority = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1];
+  if (!authority || authority.includes("@") || authority.endsWith(":")) {
+    throw new TypeError("Expected an HTTP(S) URL without credentials");
+  }
+  const parsed = new URL(url);
+  if (isIPv4(parsed.hostname) && authority.split(":", 1)[0] !== parsed.hostname) {
+    throw new TypeError("Expected a dotted-decimal IPv4 address without leading zeros");
+  }
+  if (parsed.port === "0") throw new TypeError("Invalid crawl port");
+  return parsed.origin;
+}
+
+// Pull from stdout only on demand. readline can buffer arbitrarily many lines
+// or grow an unterminated line without checking its size.
+async function* crawlFrames(stdout) {
+  let frame = Buffer.allocUnsafe(65536);
+  let size = 0;
+  for await (const chunk of stdout) {
+    let start = 0;
+    while (start < chunk.length) {
+      const lf = chunk.indexOf(10, start);
+      const end = lf < 0 ? chunk.length : lf;
+      const length = size + end - start;
+      if (length >= maxFrame) throw new SpiderError("Spider crawl frame exceeds the size limit");
+      if (length > frame.length) {
+        const larger = Buffer.allocUnsafe(Math.min(maxFrame, Math.max(length, 2 * frame.length)));
+        frame.copy(larger, 0, 0, size);
+        frame = larger;
+      }
+      chunk.copy(frame, size, start, end);
+      size = length;
+      if (lf >= 0) {
+        yield frame.subarray(0, size);
+        size = 0;
+      }
+      start = end + 1;
+    }
+  }
+  if (size) throw new SpiderError("Unterminated crawl frame");
+}
+
+class CrawlStream {
+  #origin;
+  #depth;
+  #limit;
+  #lastDepth = -1;
+  #seen = new Set();
+  #timeout;
+  #child;
+  #frames;
+  #done;
+  #exited = false;
+  #busy = false;
+  #closed = false;
+  #failure;
+
+  constructor(binary, timeout, url, options = {}) {
+    this.#origin = crawlOrigin(url);
+    if (!object(options) || Object.keys(options).some(key => !["follow", "depth", "limit"].includes(key))) {
+      throw new TypeError("Expected crawl options with follow, depth or limit");
+    }
+    const { depth = 2, limit = 50, follow } = { ...options };
+    if (!Number.isInteger(depth) || depth < 0 || depth > 32) {
+      throw new RangeError("depth must be an integer from 0 to 32");
+    }
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+      throw new RangeError("limit must be an integer from 1 to 1000");
+    }
+    const args = ["crawl", url, "--stream", "--depth", String(depth), "--limit", String(limit)];
+    if (follow !== undefined) {
+      if (typeof follow !== "string" || !follow.trim() || follow.trimStart().startsWith("--") ||
+          follow.includes("\0") || !follow.isWellFormed() || Buffer.byteLength(follow) > 512) {
+        throw new TypeError("Invalid follow selector");
+      }
+      args.push("--follow", follow);
+    }
+    this.#depth = depth;
+    this.#limit = limit;
+    this.#timeout = timeout;
+    const child = this.#child = spawn(binary, args, {
+      windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
+    });
+    // Prevent Node from draining unread output if the CLI exits before the first next().
+    child.stdout.on("readable", () => {});
+    this.#frames = crawlFrames(child.stdout);
+    let stderr = Buffer.alloc(0);
+    let bytes = 0;
+    child.stderr.on("data", chunk => {
+      bytes += chunk.length;
+      if (bytes > 1024 ** 2) this.#stop(new SpiderError("Spider crawl stderr exceeded 1 MiB"));
+      if (stderr.length < 512) {
+        stderr = Buffer.concat([stderr, chunk.subarray(0, 512 - stderr.length)]);
+      }
+    });
+    child.on("error", cause => this.#stop(new SpiderError(`Spider crawl failed (${cause.code})`, { cause })));
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on("error", cause => this.#stop(new SpiderError("Failed to read from Spider", { cause })));
+    }
+    this.#done = new Promise(resolve => {
+      child.once("close", (code, signal) => {
+        this.#exited = true;
+        resolve({ code, signal, detail: stderr.toString().trim() });
+      });
+    });
+  }
+
+  #page(frame) {
+    const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(frame);
+    const page = JSON.parse(raw);
+    if (!object(page) || Object.keys(page).length !== 4 ||
+        !["url", "html", "depth", "status"].every(key => Object.hasOwn(page, key))) {
+      throw new Error("Unexpected crawl fields");
+    }
+    const { url, html, status, depth } = page;
+    if (crawlOrigin(url) !== this.#origin || url.includes("#") || this.#seen.has(url) ||
+        this.#seen.size >= this.#limit || typeof html !== "string" || !html.isWellFormed() ||
+        Buffer.byteLength(html) > maxHtml || !Number.isInteger(status) ||
+        status < 200 || status >= 300 || status === 206 ||
+        !Number.isInteger(depth) || depth < 0 || depth > this.#depth ||
+        (depth === 0 && this.#seen.size) || depth < this.#lastDepth || depth > this.#lastDepth + 1) {
+      throw new Error("Invalid crawl page");
+    }
+    checkMembers(raw, page, false, true);
+    // Avoid retaining the original HTML through a sliced URL string.
+    this.#seen.add(Buffer.from(url).toString());
+    this.#lastDepth = depth;
+    return page;
+  }
+
+  #stop(error) {
+    if (this.#closed) return;
+    this.#closed = true;
+    this.#failure = error;
+    this.#frames = undefined;
+    this.#seen.clear();
+    const child = this.#child;
+    if (!this.#exited && child.pid) {
+      // On POSIX the CLI and its HTTPS helper share a private process group.
+      if (process.platform === "win32") child.kill("SIGKILL");
+      else {
+        try { process.kill(-child.pid, "SIGKILL"); }
+        catch { child.kill("SIGKILL"); }
+      }
+    }
+    child.stdout.destroy();
+    child.stderr.destroy();
+  }
+
+  async close() {
+    this.#stop();
+    await this.#done;
+  }
+
+  [Symbol.asyncIterator]() { return this; }
+
+  async return() {
+    await this.close();
+    return { done: true, value: undefined };
+  }
+
+  async next() {
+    if (this.#busy) throw new SpiderError("Spider crawl is busy");
+    this.#busy = true;
+    const timer = setTimeout(() => this.#stop(new SpiderError("Spider crawl timed out")), this.#timeout);
+    try {
+      if (!this.#closed) {
+        const frame = await this.#frames.next();
+        if (!this.#closed && !frame.done) return { done: false, value: this.#page(frame.value) };
+        const { code, signal, detail } = await this.#done;
+        if (!this.#closed && code !== 0) {
+          throw new SpiderError(`Spider crawl exited with ${code ?? signal} ${detail}`.trim());
+        }
+        if (!this.#closed && !this.#seen.size) throw new SpiderError("Spider crawl returned no seed page");
+        this.#stop();
+      }
+    } catch (cause) {
+      this.#stop(cause instanceof SpiderError ? cause :
+        new SpiderError(`Invalid crawl page ${this.#seen.size + 1}`, { cause }));
+    } finally {
+      clearTimeout(timer);
+      if (this.#closed) await this.#done;
+      this.#busy = false;
+    }
+    if (this.#failure) {
+      const error = this.#failure;
+      this.#failure = undefined;
+      throw error;
+    }
+    return { done: true, value: undefined };
+  }
+}
+
 // The CLI flushes replies per read, but the cumulative exit status arrives
 // only at EOF. Keep one set of listeners, even for long-lived sessions.
 class BatchSession {
   #mode;
+  #key;
   #child;
   #recovery;
   #timeout;
@@ -476,6 +708,7 @@ class BatchSession {
 
   constructor(binary, timeout, mode, { args = [], recovery } = {}) {
     this.#mode = mode;
+    this.#key = replyKey(mode, args);
     this.#timeout = timeout;
     this.#recovery = recovery;
     const child = this.#child = spawn(binary, ["batch", mode, ...args], {
@@ -562,7 +795,7 @@ class BatchSession {
       if (this.#failure) throw this.#failure;
       const { chunks, bytes } = this.#pending;
       const results = replies(
-        this.#mode, Buffer.concat(chunks, bytes), frames.length, this.#recovery, preserveLines,
+        this.#mode, this.#key, Buffer.concat(chunks, bytes), frames.length, this.#recovery, preserveLines,
       );
       this.#failedPage ||= results.some((page) => !page.ok);
       return preserveLines ? results.map(page => page.line) : results;
@@ -613,6 +846,15 @@ class JsonLdSession extends BatchSession {
   }
   jsonld(html) {
     return this.jsonldMany([html]).then(unwrap);
+  }
+}
+
+class ProseSession extends BatchSession {
+  proseMany(pages) {
+    return this.exchange(pages);
+  }
+  prose(html) {
+    return this.proseMany([html]).then(unwrap);
   }
 }
 

@@ -50,11 +50,13 @@ Read `text` for the joined body, `blocks` for individual passages, `metadata` fo
 | ----------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                                 |
 | PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. No OCR. Empty pages and pages with form widgets raise review issues. Verify glyphs and column order. |
-| DOCX        | Body paragraphs in XML order, including table cells                                      | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.              |
+| DOCX        | Body paragraphs including table cells, then referenced footnotes and endnotes            | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.              |
 | XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.            |
 | PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes are omitted.                                                      |
 
 For PDF forms, review the original page before relying on its text. Some viewers draw field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
+
+For DOCX, the reader appends footnotes and then endnotes in each part's XML order. A note block includes its kind in `note`, the stored `note_id` and the first referring body paragraph's location in `reference`. The ID can differ from the displayed number. Repeated references add one copy of the note. Separators, unreferenced notes and references in deleted or moved-from text are skipped. A missing or empty note in an otherwise valid part raises a review issue. Missing, ambiguous or external note relationships fail the read.
 
 For DOCX and PPTX tables, each paragraph in a standard table cell includes one-based `table`, `row` and `column` positions within its XML part. Empty cells advance the column without adding a block. Multiple paragraphs can share a position. Word cells can span several grid columns. Nested tables receive their own table number.
 

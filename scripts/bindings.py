@@ -16,7 +16,20 @@ ROOT = Path(__file__).resolve().parents[1]
 # the inconsistent payload itself, even when the framing and exit code agree.
 BAD_REPLIES = r"""
 import json
+import subprocess
 import sys
+
+if sys.argv[1:] == ["batch", "css", "a"]:
+    page = json.load(sys.stdin)
+    if page == "held-open":
+        # The wrapper exits successfully, but the client cannot verify the
+        # complete stream until a helper releases its inherited descriptors.
+        subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+        print('{"ok":true,"values":["first"]}')
+        sys.exit(0)
+    if page == "newline-flood":
+        sys.stdout.write("\n" * 1048576)
+        sys.exit(0)
 
 if sys.argv[1:3] == ["batch", "extract"]:
     for line in sys.stdin:

@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import followup as study
+from run import counts
 
 
 def observation(status="ok", words=8):
@@ -40,6 +41,13 @@ class Followup(unittest.TestCase):
         self.assertAlmostEqual(score["later_text"]["current"], 2 / 3)
         self.assertEqual(score["later_text"]["trafilatura"], 1)
 
+    def test_reordered_windows_can_share_four_grams(self):
+        self.previous["b"]["words"] = 7
+        row = counts("a b c d a b c".split(), "d a b c d a b", "ok")
+        self.assertEqual(row[:3], [7, 6, 4])
+        result = study.scores({"md": {"b": row}, "text": {}}, self.groups, self.previous)
+        self.assertEqual(result["later_md"]["changed"], 1)
+
     def test_corrupt_results_cannot_disappear_in_averages(self):
         for patch in (
             {"unknown": observation()},
@@ -47,6 +55,8 @@ class Followup(unittest.TestCase):
             {"b": observation("empty", 3)},
             {"b": observation("ok", 0)},
             {"b": observation(words=10)},
+            {"b": [8, 3, 1, "ok", study.digest("x")]},
+            {"b": [8, 4, 5, "ok", study.digest("x")]},
             {"b": [2, 2, 1, "ok", study.digest("x")]},
         ):
             with self.subTest(patch=patch), self.assertRaises(ValueError):

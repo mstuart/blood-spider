@@ -194,7 +194,7 @@ This action reads each product's ID, name, link, and price.
   "fields": {
     "name": { "selector": "a" },
     "href": { "selector": "a", "attr": "href" },
-    "price": { "selector": ".price" }
+    "price": { "selector": ".price", "required": true }
   },
   "scroll": true,
   "timeoutMs": 1200
@@ -221,6 +221,28 @@ When you adapt the action to another list, follow these rules.
 - Define 1 to 16 named fields. Start each name with an ASCII letter and use up to 64 letters, digits, or underscores in total. The names `constructor` and `prototype` are reserved.
 - Use `{}` for row text or `{"attr":"title"}` for a literal row attribute. Add `selector` to read the first matching descendant with the row's native CSS `querySelector`. Set `"shadow":true` on a field with a selector to [search open shadow roots](#read-open-shadow-roots) within that row. A missing descendant or attribute returns `null`. Empty strings stay empty. Omit the action's top-level `attr`.
 - Spider reads each key and all its fields in one browser task per sample. Stability covers the ordered keys and all field values. The `limit` counts distinct keys. The action fails above 100 distinct alternatives across all keys or if the JSON for `rows` and `conflicts` together exceeds 256 KiB.
+
+### Require a single price per row
+
+If a product has both a list price and a sale price, selecting the first price can return the wrong one. Select the current price and mark it as required.
+
+```json
+{
+  "collect": "article[data-id]",
+  "keyAttr": "data-id",
+  "fields": {
+    "price": { "selector": ".current", "required": true },
+    "currency": { "attr": "data-currency", "required": true }
+  },
+  "loadMore": "#more",
+  "stableMs": 200,
+  "timeoutMs": 3000
+}
+```
+
+Each required field needs exactly one match per selected row and a nonblank value. Without a selector the match is the row itself. With `"shadow":true` Spider counts matches across the row and all its open shadow roots. Hidden matches count. A temporary duplicate, missing attribute or blank value restarts the stability check for the whole sample. If the problem persists, the action fails at the round deadline. Spider never clicks or scrolls past that sample.
+
+This setting checks the rows present. It cannot guarantee that the list contains any rows. Use a [list wait](#wait-for-an-update) first if the page must have a result.
 
 ### Choose how to load more
 

@@ -33,7 +33,18 @@ import watch
 WORKS = {"small": (961, 0), "medium": (257, 504000)}
 MODES = {"http": ["window16", "rolling", "peer"], "https": ["window16", "window64", "peer"]}
 INCREMENTAL = {"https": ["window64", "incremental", "peer"]}
-PREVIOUS = "07cbd998c77cb85f8776ba9702b9bd4eb8f5d03a95a52a84e8e65ef88c80915d"
+# Recheck the two published archives against their original fixture
+# and driver hashes. Any other report must match the current checkout.
+ARCHIVES = {
+    "5a9d2728752a2dca78bb2ff2be5faac45959d977f8925e6a24f75c7ba333f88a": (
+        "07cbd998c77cb85f8776ba9702b9bd4eb8f5d03a95a52a84e8e65ef88c80915d",
+        "990bb1aea62072b5f5d9eb43859eed763526e48311f485de974fa8476e9cfbf9",
+    ),
+    "ecef963200a25e2dfda23e35f54d98d00af19be0f24e44965ccf701040155516": (
+        "2c2e8cb1f1709a8a7e53fda29f7052d1cf697c8576cea3b4704b6b7f25f9361d",
+        "a47185e4d5279a3d1b8d5de4ff55bd39a88100f8a13a5c2ccdfb12a4f4867cb3",
+    ),
+}
 FILES = {
     "runner": Path(__file__),
     "monitor": HERE / "watch.py",
@@ -237,13 +248,12 @@ def valid_rounds(n):
     require(type(n) is int and 6 <= n <= 60 and n % 6 == 0, "rounds must be a multiple of six in 6–60")
 
 
-def verify(result):
+def verify(result, digest=None):
     modes = INCREMENTAL if result["config"]["modes"] == INCREMENTAL else MODES
     expected_config = config(modes)
-    if modes == MODES and result["config"]["sources"]["runner"] == PREVIOUS:
-        # The 0.27 report predates the incremental HTTPS option.
-        expected_config["sources"]["runner"] = PREVIOUS
-        expected_config["sources"]["server"] = "990bb1aea62072b5f5d9eb43859eed763526e48311f485de974fa8476e9cfbf9"
+    if digest in ARCHIVES:
+        sources = expected_config["sources"]
+        sources["runner"], sources["server"] = ARCHIVES[digest]
     require(result["config"] == expected_config, "runner, inputs or settings changed")
     valid_rounds(result["rounds"])
     builds = result["binaries"]
@@ -321,10 +331,13 @@ def main():
         parser.error("--incremental requires --run")
     if not args.run and args.rounds is not None:
         parser.error("--rounds requires --run")
+    digest = None
     if args.verify:
         if args.spider or args.pool:
             parser.error("verification uses only the report")
-        result = json.loads(args.verify.read_bytes())
+        raw = args.verify.read_bytes()
+        digest = network.sha(raw)
+        result = json.loads(raw)
     else:
         if sys.platform != "linux" or not args.spider or not args.pool:
             parser.error("live runs require Linux, --spider and --pool")
@@ -341,7 +354,7 @@ def main():
         if args.smoke:
             print("Checked window 16 over HTTP and HTTPS")
             return
-    print(f"Verified {verify(result)} crawls")
+    print(f"Verified {verify(result, digest)} crawls")
     if args.run:
         with args.run.open("x") as file:
             json.dump(result, file, separators=(",", ":"))

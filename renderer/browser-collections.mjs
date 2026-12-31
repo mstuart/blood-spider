@@ -49,8 +49,25 @@ async function sample(locator, { attr, keyAttr, fields }, take) {
       const row = [read(node, keyAttr)];
       let roots;
       for (const field of columns) {
-        let match = field.selector ? node.querySelector(field.selector) : node;
-        if (!match && field.shadow) {
+        let match;
+        if (field.required && field.selector) {
+          // Count the same candidates as the read, in the same DOM task.
+          // A light match must not hide a second match in an open root.
+          if (field.shadow) roots ??= openRoots(node);
+          const scopes = field.shadow ? [node, ...roots] : [node];
+          for (const scope of scopes) {
+            const hits = scope.querySelectorAll(field.selector);
+            if (!hits.length) continue;
+            if (match || hits.length > 1) {
+              match = null;
+              break;
+            }
+            match = hits[0];
+          }
+        } else {
+          match = field.selector ? node.querySelector(field.selector) : node;
+        }
+        if (!field.required && !match && field.shadow) {
           roots ??= openRoots(node);
           for (const root of roots) {
             match = root.querySelector(field.selector);
@@ -74,6 +91,10 @@ async function sample(locator, { attr, keyAttr, fields }, take) {
   // and collections budget the entire array, including its delimiters.
   const delimiters = take === undefined ? 0 : 2 + Math.max(0, values.length - 1);
   if (Buffer.byteLength(key) - delimiters > maxBytes) throw new Error();
+  // Keep loading placeholders and ambiguous samples out of the history.
+  // A required field can be absent only until the round deadline.
+  if (columns && values.some(row => columns.some((field, i) =>
+    field.required && !row[i + 1]?.trim()))) return { values, key: undefined, truncated };
   return { values, key, truncated };
 }
 
@@ -98,7 +119,7 @@ async function settle(page, locator, options, accept) {
       previous = key;
       since = now;
     }
-    if (now - since >= stableMs) {
+    if (key !== undefined && now - since >= stableMs) {
       const result = await accept(values, deadline, key);
       if (result !== undefined) return result;
     }

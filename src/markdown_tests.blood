@@ -7,7 +7,7 @@ test "Markdown retains headings, emphasis, nested lists, links and code fences" 
 
 test "Markdown drops unsafe destinations and escapes literal markup" {
     let html = "<script>bad</script><p hidden>hidden</p><a href='jav&#x61;script:alert(1)'>Bad</a> <a href='//unsafe.example/x'>Skip</a> <a href='https://example.org/(a)'>Good</a>"
-    assert markdown(html)? == "Bad Skip [Good](https://example.org/%28a%29)\n"
+    assert markdown(html)? == "Bad Skip [Good](https://example.org/\\(a\\))\n"
     assert markdown("<p>&lt;script&gt; [x] *a*</p>")? == "&lt;script&gt; \\[x\\] \\*a\\*\n"
     assert markdown("")?.is_empty()
 }
@@ -66,4 +66,38 @@ test "Markdown pads inline code for CommonMark and normalizes line breaks only o
     assert markdown("<code> x</code>")? == "` x`\n"
     assert markdown("<code>a\n\nb</code>")? == "`a  b`\n"
     assert markdown("<pre><code>a\n\nb</code></pre>")? == "```\na\n\nb\n```\n"
+}
+
+test "Markdown keeps explicit code languages without shortening fences" {
+    let sample = "<pre><code class='hljs language-python'><span>print</span>('```')</code></pre>"
+    assert markdown(sample)? == "````python\nprint('```')\n````\n"
+    assert main_markdown(sample)? == markdown(sample)?
+    assert markdown("<pre class='lang-c++'>x</pre>")? == "```c++\nx\n```\n"
+    assert markdown("<pre class='language-c#'><code class='lang-c#'>x</code></pre>")? == "```c#\nx\n```\n"
+    assert markdown("<pre> <code class='lang-r'>x</code> </pre>")? == "```r\n x \n```\n"
+    assert markdown("<code class='language-css'>x</code>")? == "`x`\n"
+}
+
+test "Markdown ignores unsafe, ambiguous and unrelated code labels" {
+    for name in ["language-", "language-json`", "lang-.x", "lang-a/b", "language-a&amp;b", "language-a lang-b",
+        "lang-${"x".repeat(33)}", "lang-text ${"x".repeat(256)}", "highlight-source-css"] {
+        assert markdown("<pre><code class='$name'>x</code></pre>")? == "```\nx\n```\n"
+    }
+    for inside in ["<code hidden class='lang-js'>secret</code>x", "x<code class='lang-js'></code>",
+        "<code class='lang-js'>x</code><code></code>", "<code data-language='js'>x</code>"] {
+        assert markdown("<pre>$inside</pre>")? == "```\nx\n```\n"
+    }
+    assert markdown("<pre class='lang-js'><code class='lang-css'>x</code></pre>")? == "```\nx\n```\n"
+}
+
+test "Markdown protects literal closing heading markers" {
+    assert markdown("<h3>Page #</h3><h4>Page ###</h4>")? == "### Page \\#\n\n#### Page \\###\n"
+    assert markdown("<h2>C#</h2><p>Page ###</p>")? == "## C#\n\nPage ###\n"
+    assert main_markdown("<main><h2>Count <span>##</span></h2></main>")? == "## Count \\##\n"
+}
+
+test "Markdown preserves distinct URLs and escapes unmatched delimiters" {
+    let html = "<a href='/a(b)'>A</a> <a href='/a%28b%29'>B</a> <a href='/x)?q=(a&amp;b=1' title='Go'>C</a>"
+    assert markdown(html)? == "[A](/a\\(b\\)) [B](/a%28b%29) [C](/x\\)?q=\\(a&amp;b=1 \"Go\")\n"
+    assert markdown("<a href='/x)[](/y'>D</a>")? == "[D](/x\\)[]\\(/y)\n"
 }

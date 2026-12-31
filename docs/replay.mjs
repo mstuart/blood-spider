@@ -84,10 +84,37 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
-async function development(repo) {
-  const { scores, version } = await load("webmain/followup");
+async function markdownStructure(repo) {
+  const { scores, builds } = await load("markdown/results");
   if (
-    version !== "spider 0.28.0" ||
+    builds.spider_1.version !== "spider 0.28.0" ||
+    builds.spider_2.version !== "spider 0.29.0"
+  ) {
+    throw new Error("Check the Markdown builds");
+  }
+  const converters = [
+    ["spider_2", "Spider 0.29"],
+    ["spider_1", "Spider 0.28"],
+    ["pandoc", "Pandoc"],
+    ["markdownify", "Markdownify"],
+    ["markdownify_callback", "With language callback"],
+    ["html2text", "html2text"],
+  ];
+  const row = ([key, label]) => {
+    const saved = scores[key].passed;
+    return `<tr><th scope="row">${label}</th><td>${saved.code}</td><td>${saved.languages}</td><td>${saved.headings}</td><td>${saved.links}</td><td>${saved.tables}</td></tr>`;
+  };
+  return `<section id="markdown-structure" aria-label="Markdown round trips">
+<h2>What survived a Markdown conversion?</h2>
+<p>We converted 12 short HTML examples, parsed the Markdown with markdown-it-py and compared the results with the original HTML. Each column counts examples that kept every item in that category. We used these examples to fix the writer. They cannot predict performance on unfamiliar sites.</p>
+<table class="spider-runs" aria-label="Matches out of 12"><thead><tr><th scope="col">Converter</th><th scope="col">Code</th><th scope="col">Language</th><th scope="col">Headings</th><th scope="col">Links</th><th scope="col">Tables</th></tr></thead><tbody>${converters.map(row).join("")}</tbody></table>
+<p>A server can treat literal parentheses and their encoded forms as different paths. We counted an exact link only when the destination, title and label survived. <a href="${repo}/tree/main/benchmarks/markdown">Inspect the examples and outputs</a>.</p></section>`;
+}
+
+async function development(repo) {
+  const { scores, version } = await load("webmain/structure");
+  if (
+    version !== "spider 0.29.0" ||
     scores.later_md.pages !== 212 ||
     scores.initial_text.pages !== 176
   ) {
@@ -95,17 +122,17 @@ async function development(repo) {
   }
   const row = (label, data) =>
     `<tr><th scope="row">${label}</th><td>${data.previous.toFixed(4)}</td><td>${data.current.toFixed(4)}</td><td>${data.trafilatura.toFixed(4)}</td></tr>`;
-  return `<section id="known-pages" aria-label="Spider 0.28 on two known sets">
+  return `<section id="known-pages" aria-label="Spider 0.29 on two known sets">
 <h2>What changed on the 388 pages we reviewed?</h2>
 <p>We used both groups during development. The table shows mean word F1. A blank or failed result counts as zero. Markdown keeps the main content. Text uses the article reader. Both allow larger saved files.</p>
-<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.28</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
+<table class="spider-runs" aria-label="Mean word F1 on known mixed pages"><thead><tr><th scope="col">Pages and format</th><th scope="col">0.26</th><th scope="col">0.29</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>
 ${row("176 Markdown", scores.initial_md)}
 ${row("212 Markdown", scores.later_md)}
 ${row("176 text", scores.initial_text)}
 ${row("212 text", scores.later_text)}
 </tbody></table>
 <p>On the later 212 pages, ${scores.later_md.better} Markdown results improved and ${scores.later_md.worse} scored lower. The article reader returned ${scores.later_text.empty} empty results. Keep the original comparison below separate when estimating quality on other sites.</p>
-<p><a href="${repo}/blob/main/benchmarks/webmain/FOLLOWUP.md">Review every changed score and replay both groups</a></p></section>`;
+<p><a href="${repo}/blob/main/benchmarks/webmain/STRUCTURE.md">Review every changed score and replay both groups</a></p></section>`;
 }
 
 async function unfamiliar(repo) {
@@ -303,7 +330,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await development(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

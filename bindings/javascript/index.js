@@ -163,7 +163,9 @@ function replies(mode, output, count, recovery) {
   try {
     lines = new TextDecoder("utf-8", { fatal: true })
       .decode(output)
-      .split("\n");
+      // Count one extra field to reject trailing data without allocating
+      // one array slot per newline in a malformed response.
+      .split("\n", count + 2);
   } catch (cause) {
     throw new SpiderError("Invalid UTF-8 from Spider", { cause });
   }
@@ -235,23 +237,20 @@ export class Spider {
     const frames = encode(pages);
     const { output, failed } = await new Promise((resolve, reject) => {
       const options = {
-        timeout: this.timeoutMs,
         killSignal: "SIGKILL",
         windowsHide: true,
         encoding: "buffer",
         maxBuffer,
       };
-      let writeError;
+      let writeError, deadline;
       const child = execFile(
         this.binary,
         args,
         options,
         (error, stdout, stderr) => {
+          clearTimeout(deadline);
           if (error && error.code !== 1) {
-            const reason =
-              error.killed && error.signal === "SIGKILL"
-                ? "timed out"
-                : `failed (${error.code ?? error.signal}) ${stderr.subarray(0, 512).toString().trim()}`;
+            const reason = `failed (${error.code ?? error.signal}) ${stderr.subarray(0, 512).toString().trim()}`;
             reject(
               new SpiderError(`Spider batch ${mode} ${reason}`.trim(), {
                 cause: error,
@@ -268,6 +267,13 @@ export class Spider {
           }
         },
       );
+      // execFile can report success after its own timeout if a wrapper
+      // exited with code 0 but a descendant still holds the output pipes.
+      deadline = setTimeout(() => {
+        reject(new SpiderError(`Spider batch ${mode} timed out`));
+        child.kill("SIGKILL");
+        for (const stream of child.stdio) stream?.destroy();
+      }, this.timeoutMs);
       // Spider may reject the selector before it reads even the first page.
       child.stdin?.on("error", (error) => {
         writeError = error;

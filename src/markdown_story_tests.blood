@@ -1,0 +1,85 @@
+namespace spider
+
+priv fn md_story_links() -> str {
+    let items = ""
+    for i in 0..24 {
+        items.push("<a href='/r/$i'>Other updates from the regional news desk for issue $i</a>")
+    }
+    "<div>$items</div>"
+}
+
+priv fn md_story_copy() -> str {
+    "<p>Field observations in the upper reaches of the river show that the population of migrating birds has doubled in the past year. The study compares daily observations with a decade of data from each of the five stations.</p>"
+}
+
+test "main markdown keeps the title and first paragraph of a short article among links" {
+    let links = md_story_links()
+    let copy = md_story_copy()
+    let expected = markdown(copy)?
+    for attrs in ["class='article-content'", "id='articleBody'", "class='news_content'",
+        "itemprop='articleBody'", "itemprop='text https://schema.org/articleBody'"] {
+        let body = "<div $attrs>$copy</div>"
+        let page = "<main><section><h2>Migratory birds</h2>$body$links</section>$links</main>"
+        assert main_markdown(page)? == "## Migratory birds\n\n$expected"
+        assert markdown(page)?.contains("Other updates")
+    }
+}
+
+test "main markdown keeps a contiguous article with a nearby heading and legitimate trailing material" {
+    let links = md_story_links()
+    let copy = md_story_copy()
+    let body = "<div class='article-content'><div class='article-body'>$copy</div></div>"
+    let refs = "<section role='doc-bibliography'>$links</section>"
+    let html = "<main><article><header><h1>Survey</h1></header><section>$body</section><p>Continued next month.</p>$refs<div class='article-comments'>Leave feedback</div></article>$links</main>"
+    let md = main_markdown(html)?
+    assert md.contains("# Survey") && md.contains("Continued next month.") && md.contains("Other updates")
+    assert !md.contains("Leave feedback")
+}
+
+test "main markdown keeps internal headlines and avoids promoting cards or sidebars" {
+    let links = md_story_links()
+    let body = "<div class='article-content'><h1>Observations</h1>${md_story_copy()}</div>"
+    assert main_markdown("<main>$body$links</main>")? == markdown(body)?
+    for marker in ["summary", "article-card", "left-sidebar", "preview", "search-excerpt", "teaser"] {
+        let page = "<main><div class='$marker'>$body</div>$links</main>"
+        assert main_markdown(page)?.contains("Other updates")
+    }
+}
+
+test "main markdown does not promote a single story from a collection or a page with competing prose" {
+    let copy = md_story_copy()
+    let links = md_story_links()
+    let body = "<div itemprop='articleBody'>$copy</div>"
+    let story = "<div><h2>Observations</h2>$body</div>"
+    for rest in [story.clone(), "<article>$copy</article>", "<p>Another report follows.</p>$copy"] {
+        let html = "<main>$story$rest$links</main>"
+        assert main_markdown(html)?.contains("Other updates")
+    }
+    let cards = "<main><article>$story</article><article>Other story</article>$links</main>"
+    assert main_markdown(cards)?.contains("Other story")
+}
+
+test "main markdown retains short introductory text for a long article without a heading element" {
+    let links = md_story_links()
+    let copy = md_story_copy().repeat(4)
+    let article = "<section><p>From our correspondent</p><div id='articleBody'>$copy</div></section>"
+    assert main_markdown("<main>$article$links</main>")? == markdown(article)?
+}
+
+test "main markdown retains short closing blocks next to a self-titled story" {
+    let body = "<div itemprop='articleBody'><h1>Survey</h1>${md_story_copy()}</div>"
+    let tail = "<p>See the final <a href='/map'>map</a> for the route.</p>\n<!-- map --><figure><figcaption>North bank</figcaption></figure><blockquote>We will return.</blockquote>"
+    let page = "<main>$body\n$tail${md_story_links()}<p>Other stories</p></main>"
+    assert main_markdown(page)? == markdown("$body$tail")?
+    assert markdown(page)?.contains("Other stories")
+}
+
+test "main markdown stops a story at a related module or link-only paragraph" {
+    let body = "<div class='article-body'><h1>Survey</h1>${md_story_copy()}</div>"
+    let tail = "<p>The end.</p>"
+    let expected = markdown("$body$tail")?
+    for extra in ["<p class='related-card'>Related feature</p>", "<p><span><a href='/all'>All news</a></span></p>"] {
+        let html = "<main>$body$tail$extra<p>Next feature</p>${md_story_links()}</main>"
+        assert main_markdown(html)? == expected
+    }
+}

@@ -1,0 +1,5 @@
+beautifulsoup4==4.15.0
+cmarkgfm==2025.10.22
+html2text==2025.4.15
+markdown-it-py==4.0.0
+markdownify==1.2.4

@@ -10,12 +10,30 @@ for (const route of ["report", "benchmarks"]) {
     await page.goto(`/${route}.html#body-replay`);
     const known = page.locator("#known-pages");
     const latest = JSON.parse(
-      await readFile("../benchmarks/webmain/followup.json", "utf8")
+      await readFile("../benchmarks/webmain/structure.json", "utf8")
     );
     const knownRows = known.getByRole("table").locator("tbody tr");
     await expect(knownRows.locator("td:nth-of-type(2)")).toHaveText(
       ["initial_md", "later_md", "initial_text", "later_text"].map((key) =>
         latest.scores[key].current.toFixed(4)
+      )
+    );
+    const structure = page.locator("#markdown-structure");
+    const { scores } = JSON.parse(
+      await readFile("../benchmarks/markdown/results.json", "utf8")
+    );
+    await expect(structure.locator("tbody td")).toHaveText(
+      [
+        "spider_2",
+        "spider_1",
+        "pandoc",
+        "markdownify",
+        "markdownify_callback",
+        "html2text",
+      ].flatMap((id) =>
+        ["code", "languages", "headings", "links", "tables"].map((field) =>
+          String(scores[id].passed[field])
+        )
       )
     );
     const unfamiliar = page.locator("#unfamiliar");
@@ -96,6 +114,7 @@ for (const route of ["report", "benchmarks"]) {
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
       [
+        structure,
         known,
         unfamiliar,
         memory,

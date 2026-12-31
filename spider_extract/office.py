@@ -214,7 +214,16 @@ def table_positions(root, prefix):
     return positions
 
 
-def paragraphs(doc, root, part, prefix, **extra):
+NOTE_REFS = {tag(f"w:{kind}Reference"): kind for kind in ("footnote", "endnote")}
+
+
+def note_id(node):
+    value = node.get(tag("w:id"), "")
+    require(re.fullmatch("[+-]?[0-9]{1,10}", value), "missing or invalid note ID")
+    return int(value)
+
+
+def paragraphs(doc, root, part, prefix, *, references=None, notes=None, **extra):
     paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
     controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
     if prefix == "w":
@@ -224,6 +233,15 @@ def paragraphs(doc, root, part, prefix, **extra):
     positions = table_positions(root, prefix)
     cell_tag = tag(prefix + ":tc")
     for i, p in enumerate(root.iter(paragraph), 1):
+        location = f"{part}#{prefix}:p[{i}]"
+        context = {}
+        if notes is not None:
+            # Count all paragraphs for part-wide evidence, including separators,
+            # but emit only ordinary notes referenced from the document body.
+            note = next((a for a in p.iterancestors() if a in notes), None)
+            if note is None:
+                continue
+            context = notes[note]
         pieces = []
         walker = etree.iterwalk(p, events=("start",))
         for _, node in walker:
@@ -233,16 +251,54 @@ def paragraphs(doc, root, part, prefix, **extra):
                 walker.skip_subtree()
             elif node.tag == text:
                 pieces.append(node.text or "")
+            elif references is not None and node.tag in NOTE_REFS and node.getparent().tag == run:
+                # Ignore stale references in deleted text or a move's source.
+                if next(node.iterancestors(tag("w:del"), tag("w:moveFrom")), None) is None:
+                    key = (NOTE_REFS[node.tag], note_id(node))
+                    references.setdefault(key, location)
+                    require(len(references) <= MAX_ITEMS, "too many Word notes")
             # Word also uses w:tab in paragraph properties to define tab stops.
             elif node.tag in controls and (prefix != "w" or node.getparent().tag == run):
                 pieces.append(controls[node.tag])
         cell = next(p.iterancestors(cell_tag), None) if positions else None
         doc.block(
             "".join(pieces),
-            evidence(f"{part}#{prefix}:p[{i}]", "paragraph", 85, "Text runs in XML order"),
+            evidence(location, "paragraph", 85, "Text runs in XML order"),
+            **context,
             **extra,
             **positions.get(cell, {}),
         )
+
+
+def word_notes(doc, package, main, references):
+    if not references:
+        return
+    kinds = {kind + "s" for kind, _ in references}
+    parts = {}
+    for kind, path in package.relationships(main, kinds).values():
+        require(kind not in parts, "multiple Word note parts of the same kind")
+        parts[kind] = path
+    before = len(doc.result["blocks"])
+    for kind in ("footnote", "endnote"):
+        if kind + "s" not in kinds:
+            continue
+        part = parts.get(kind + "s")
+        require(part, "missing Word note relationship")
+        root = package.xml(part, f"w:{kind}s")
+        notes = {}
+        seen = set()
+        for node in root.iterchildren(tag("w:" + kind)):
+            number = note_id(node)
+            require(number not in seen, "duplicate Word note ID")
+            seen.add(number)
+            location = references.get((kind, number))
+            if location and node.get(tag("w:type"), "normal") == "normal":
+                notes[node] = {"note": kind, "note_id": number, "reference": location}
+        paragraphs(doc, root, part, "w", notes=notes)
+    emitted = {(b["note"], b["note_id"]) for b in doc.result["blocks"][before:]}
+    for kind, number in references:
+        if (kind, number) not in emitted:
+            doc.result["issues"].append(f"{kind} {number} has no extractable text")
 
 
 def spreadsheet_text(value):
@@ -447,7 +503,9 @@ def read(kind, data):
             root = package.xml(main, "w:document")
             body = root.find("w:body", NS)
             require(body is not None, "missing document body")
-            paragraphs(doc, body, main, "w")
+            references = {}
+            paragraphs(doc, body, main, "w", references=references)
+            word_notes(doc, package, main, references)
         else:
             ordered_parts(doc, package, main, kind == "pptx")
     return doc.finish()

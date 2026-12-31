@@ -26,7 +26,8 @@ python3 -I -B scripts/repair_html.py "$work/spider"
 python3 -I -B scripts/filter_controls.py "$work/spider"
 python3.12 -m venv "$work/python"
 py=$work/python/bin/python
-"$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt
+"$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt -r benchmarks/markdown/requirements.txt
+"$py" -I -B benchmarks/markdown/check.py "$work/spider"
 "$py" -I -B scripts/xpath_positions.py "$work/spider"
 "$py" -I -B benchmarks/attributes/check.py "$work/spider"
 git init -q "$work/articles"

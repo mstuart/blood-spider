@@ -11,6 +11,7 @@ priv struct MdSpan {
     heads: u64 = 0
     inside: bool = false
     article: bool = false
+    story_body: bool = false
     bibliography: bool = false
     product_detail: bool = false
     rank: u64 = 0
@@ -136,6 +137,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             let rank = md_landmark(tag,role,mark)
             let child = MdSpan { node: n, rank, inside: current.inside || rank > 0,
                 article: current.article || rank == 2, bibliography: reference,
+                story_body: md_story_body(page, n, tag, mark),
                 product_detail: current.product_detail || md_product_detail(mark) }
             stack.push(std.mem.replace(mut current, child))
             cursor = page.first_child(n)
@@ -168,7 +170,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             parent.heads += current.heads
             parent.bibliography = parent.bibliography || current.bibliography
             if current.rank == 2 && current.bibliography { current.rank = 4 }
-            if current.rank > 0 && current.bytes > 0 { candidates.push(current) }
+            if (current.rank > 0 || current.story_body) && current.bytes > 0 { candidates.push(current) }
         }
         current = parent
     }
@@ -190,6 +192,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             priority = part.rank
         }
     }
+    scope = md_story_scope(mut page, scope, current, candidates.view_of(), articles)?
     // Only compact unusually deep documents. Process parents before
     // children so no promoted descendant needs to be moved twice.
     if deep {

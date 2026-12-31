@@ -48,7 +48,13 @@ def scores(patch, groups, prior):
             require(row != prior[key]["candidate_" + fmt], "unchanged entry")
             size, hits, four, status, sha = row
             require(all(type(x) is int and x >= 0 for x in (size, hits, four)), "invalid counts")
-            require(hits <= min(prior[key]["words"], size) and four <= max(0, hits - 3), "impossible hits")
+            # Reordering can preserve four-grams across different endpoints.
+            # Each match consumes a shared start but may reuse other tokens.
+            shorter = min(prior[key]["words"], size)
+            require(
+                hits <= shorter and four <= min(hits, max(0, shorter - 3)) and (not four or hits >= 4),
+                "impossible hits",
+            )
             require(status in first.STATUSES and re.fullmatch(r"[0-9a-f]{64}", sha), "invalid result")
             if status == "ok":
                 require(sha != digest(""), "empty result")

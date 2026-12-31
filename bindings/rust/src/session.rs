@@ -255,27 +255,70 @@ impl Worker {
     }
 
     fn finish(&mut self, start: Instant) -> io::Result<bool> {
+        self.complete(start, "extract", None)
+    }
+
+    // Closing a persistent session permits no additional output. A one-shot
+    // batch still needs its write result and all the replies up to EOF.
+    fn complete(
+        &mut self,
+        start: Instant,
+        mode: &str,
+        mut batch: Option<&mut Vec<u8>>,
+    ) -> io::Result<bool> {
         self.requests.take();
-        while !self.eof || self.diagnostics.is_none() {
+        let mut written = None;
+        while !self.eof || self.diagnostics.is_none() || (batch.is_some() && written.is_none()) {
             match self.receive(start)? {
                 Event::Output(bytes) if bytes.is_empty() => self.eof = true,
-                Event::Output(_) => return Err(invalid("unexpected extra Spider output")),
+                Event::Output(bytes) => {
+                    let output = batch
+                        .as_mut()
+                        .ok_or_else(|| invalid("unexpected extra Spider output"))?;
+                    if output.len() + bytes.len() > OUTPUT_LIMIT as usize {
+                        return Err(invalid("Spider exceeded the output limit"));
+                    }
+                    output.extend_from_slice(&bytes);
+                }
                 Event::Diagnostics(bytes) => self.diagnostics = Some(bytes),
                 Event::Failed(error) => return Err(error),
-                Event::Written(_) => {}
+                Event::Written(result) => written = Some(result),
             }
         }
         loop {
             if let Some(status) = self.child.try_wait()? {
-                return exit_failed(
-                    "extract",
-                    status.code(),
-                    self.diagnostics.as_deref().unwrap(),
-                );
+                let failed =
+                    exit_failed(mode, status.code(), self.diagnostics.as_deref().unwrap())?;
+                if batch.is_some() {
+                    written.unwrap()?;
+                }
+                return Ok(failed);
             }
             thread::sleep(self.remaining(start)?.min(Duration::from_millis(1)));
         }
     }
+}
+
+// Use the same bounded pumps and deadline for one-shot requests as for
+// sessions. A child can exit while an inherited pipe is still open.
+pub(super) fn execute(
+    command: Command,
+    input: Vec<u8>,
+    timeout: Duration,
+    mode: &str,
+) -> io::Result<(String, bool)> {
+    let mut worker = Worker::start(command, timeout)?;
+    let start = Instant::now();
+    worker
+        .requests
+        .as_ref()
+        .unwrap()
+        .try_send(input)
+        .map_err(|_| closed())?;
+    let mut output = Vec::new();
+    let failed = worker.complete(start, mode, Some(&mut output))?;
+    let body = String::from_utf8(output).map_err(|_| invalid("Spider returned invalid UTF-8"))?;
+    Ok((body, failed))
 }
 
 impl Drop for Worker {

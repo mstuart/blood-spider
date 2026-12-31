@@ -1,21 +1,23 @@
-# Blood Spider 0.28.0
+# Blood Spider 0.29.0
 
-## Process HTTPS pages before the window finishes
+## Keep source examples and exact links
 
-Use [`--rolling` with an HTTPS window of 17 through 64 pages](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/rolling.md#read-https-pages-as-they-arrive) to extract and release each available response. Output stays in discovery order. A late failure leaves completed rows on stdout. Check the exit status before you commit the results. Without this flag Spider still waits for the entire window.
+Convert a page with [`markdown`](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/query.md#convert-a-page-to-markdown) to retain common code fence labels and literal hashes at the end of headings. Link destinations with parentheses now use Markdown escapes. A reader can distinguish `/help(new)` from `/help%28new%29`. Treat language labels as untrusted if a downstream renderer runs plugins.
 
-## Check a form field against its group
+When you use `--main` on a link-heavy page, Spider looks for an explicit story body, a nearby headline and closing paragraphs. [Review the results on 388 known pages](https://github.com/mstuart/blood-spider/blob/v0.29.0/benchmarks/webmain/STRUCTURE.md).
 
-Spider can flag a postal code that moves from shipping to billing even when the input label and a second selector still agree. It can [rebuild the group from the HTML in earlier snapshots and memory files](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/adaptive.md#check-a-form-field-against-its-label). Keep your originals for rollback. Older readers may reject new files that store the optional legend.
+## Require a single value in a rendered row
 
-## Match labels split across elements
+Set `"required":true` on a [browser collection field](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/browser.md#require-a-single-price-per-row) to require one nonblank match per selected row. Spider waits through temporary duplicates or missing values. If a problem persists through the sampling window, the action fails. Plans and live sessions support the same option.
 
-Use `//a[normalize-space(.)='Buy now']/@href` to match a link that places one word inside a nested element. [Check the targeted comparisons with lxml and Chromium](https://github.com/mstuart/blood-spider/tree/v0.28.0/benchmarks/xpath_strings).
+## Stop a worker during a stalled renewal
 
-## Recover interrupted queue claims
+[Python pipeline workers](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/pipeline.md) now count the claim or renewal round trip against the lease. A worker reserves 250 ms to stop and reap its child. Review the lease duration if your coordinator responds slowly.
 
-If the receiver could not have received a complete claim, Spider tries to release the lease immediately. An ambiguous final write retains the lease to avoid duplicate work. [Give each claimant its own output stream](https://github.com/mstuart/blood-spider/blob/v0.28.0/docs/frontier.md).
+## Enforce batch timeouts in all three clients
 
-## Read long directories and deeply formatted stories
+The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/integrations.md) now wait for the output pipes to close within the batch deadline. Use `exec` when a wrapper starts Spider. A separate helper that inherits a pipe can keep running after the client times out.
 
-The main Markdown filter can keep long numbered or grouped directories and collapse repeated inline styles. The article reader can recover a single story inside a mislabeled page wrapper. [Compare both groups of known pages](https://github.com/mstuart/blood-spider/blob/v0.28.0/benchmarks/webmain/FOLLOWUP.md), including every changed score.
+## Read notes attached to Word paragraphs
+
+The [document adapter](https://github.com/mstuart/blood-spider/blob/v0.29.0/docs/documents.md) appends referenced footnotes and endnotes after the body of a DOCX file. It emits each note once and identifies the first paragraph that referred to it. Check `issues` for notes without extractable text.

@@ -6,6 +6,8 @@ The source has a manually calibrated Markdown reference for each page. All 545 s
 
 Read the [first comparison on the 212 reserved pages](PROSPECTIVE_RESULTS.md) and the [protocol fixed before that run](PROSPECTIVE.md). We now use those pages for development.
 
+[Compare the 0.29 results with 0.28](STRUCTURE.md) on the same 388 pages.
+
 ## Select sites before measuring readers
 
 Pin the source file and check all 545 records. Run the overlap audit without executing any reader or page scripts. Compare against the 1,333 earlier reader fixtures, 500 Dragnet inputs, and all 2,008 WCXB entries, including unused and overlapping pages.

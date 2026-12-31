@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.29
+
+- Keep code language labels and link destinations when converting [HTML to Markdown](docs/query.md#convert-a-page-to-markdown). Compare [12 documentation examples](benchmarks/markdown/) and [388 known web pages](benchmarks/webmain/STRUCTURE.md).
+- [Require one nonblank price per row](docs/browser.md#require-a-single-price-per-row) in a browser plan or live session. A duplicate price blocks collection until the page settles or the round times out.
+- Read [Word footnotes and endnotes](docs/documents.md) with the location of the first referring paragraph.
+- [Bound batch execution time](docs/integrations.md) in the Python, Node.js and Rust clients, even if a wrapper leaves its pipes open.
+- [Stop a pipeline worker](docs/pipeline.md) if a stalled renewal puts its lease at risk.
+
 ## What changed in 0.28
 
 - [Stream HTTPS results](docs/rolling.md#read-https-pages-as-they-arrive) as each page becomes available in a large request window. Check the exit status before publishing partial rows.

@@ -219,3 +219,55 @@ test("step through delayed virtual rows in a document, a pane and a same-origin 
     server.close();
   }
 });
+
+test("required fields wait for one nonblank value in every row before a click", async () => {
+  const origin = "http://127.0.0.1";
+  const price = { selector: "i", required: true };
+  const base = {
+    collect: "article", keyAttr: "data-id", loadMore: "button",
+    fields: { price }, stableMs: 35, timeoutMs: 240,
+  };
+  validate(base, origin);
+  for (const required of [null, 1, "yes", {}]) {
+    assert.throws(() => validate({ ...base, fields: { price: { required } } }, origin));
+  }
+  const schema = sessionTool.inputSchema.properties.fields.additionalProperties;
+  assert.equal(schema.properties.required.type, "boolean");
+  const slot = new BrowserSlot();
+  try {
+    const context = await newContext(await slot.acquire(15000));
+    const page = await context.newPage();
+    await page.route(origin + "/", route => route.fulfill({ contentType: "text/html", body:
+      '<article data-id="A"><i>42</i></article><article data-id="B"><i>30</i><i>15</i></article>' +
+      '<button onclick="this.textContent = 1">0</button>' }));
+    await page.goto(origin);
+    const row = page.locator("article").last();
+    const read = (options = {}) => perform(page, { ...base, ...options }, origin, 2000);
+    // Playwright rejects a strict locator with the old and current prices.
+    await assert.rejects(row.locator("i").textContent({ timeout: 1000 }), /strict mode violation/);
+    const legacy = await read({ timeoutMs: 2500, limit: 2, fields: { price: { selector: "i" } } });
+    assert.equal(legacy.rows[1].fields.price, "30");
+    await assert.rejects(read());
+    await row.evaluate(el => el.innerHTML = "<i> </i>");
+    await assert.rejects(read());
+    await row.evaluate(el => el.innerHTML = "");
+    await assert.rejects(read());
+    await assert.rejects(read({ fields: { sku: { attr: "data-sku", required: true } } }));
+    await row.evaluate(el => {
+      el.innerHTML = "<i>30</i>";
+      el.attachShadow({ mode: "open" }).innerHTML = "<i>15</i>";
+    });
+    const fields = { price: { ...price, shadow: true } };
+    await assert.rejects(read({ fields }));
+    assert.equal(await page.locator("button").textContent(), "0");
+    await row.evaluate(el => setTimeout(() => el.replaceChildren(), 220));
+    const result = await read({ fields, timeoutMs: 2500, limit: 2 });
+    assert.equal(result.stopReason, "limit");
+    assert.deepEqual(result.conflicts, []);
+    assert.deepEqual(result.rows.map(r => r.fields.price), ["42", await row.locator("i").textContent()]);
+    assert.equal(result.rows[1].fields.price, "15");
+    await context.close();
+  } finally {
+    await slot.close();
+  }
+});

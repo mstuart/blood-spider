@@ -187,7 +187,7 @@ fn invalid_inputs() {
 #[test]
 fn malformed_output_and_timeout() {
     if let Some(path) = env::var_os("SPIDER_BAD_BIN") {
-        let bad = Spider::new(path);
+        let mut bad = Spider::new(path);
         assert_eq!(
             bad.css("x", "a").unwrap_err().kind(),
             ErrorKind::InvalidData
@@ -211,6 +211,13 @@ fn malformed_output_and_timeout() {
         }
         let err = bad.collection_filtered("overcount").unwrap_err();
         assert!(err.to_string().contains("invalid collection reply"));
+        let err = bad.css("newline-flood", "a").unwrap_err();
+        assert!(err.to_string().contains("newline-terminated"));
+        bad.timeout = Duration::from_millis(500);
+        assert_eq!(
+            bad.css("held-open", "a").unwrap_err().kind(),
+            ErrorKind::TimedOut
+        );
     }
     if let Some(path) = env::var_os("SPIDER_SLOW_BIN") {
         let mut spider = Spider::new(path);

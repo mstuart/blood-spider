@@ -10,7 +10,6 @@ import threading
 import time
 import weakref
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -183,38 +182,14 @@ _MAX_OUTPUT = 64 * 1024**2
 
 
 def _execute(args: list[str], data: bytearray, timeout: float) -> subprocess.CompletedProcess:
-    """Drain both pipes while writing. Stop oversized replies before buffering them."""
-    with subprocess.Popen(
-        args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    ) as proc:
-        assert proc.stdout is not None and proc.stderr is not None and proc.stdin is not None
-
-        def read(stream, limit: int) -> bytes:
-            output = stream.read(limit + 1)
-            if len(output) > limit:
-                proc.kill()
-                raise SpiderError("Spider exceeded the client output limit")
-            return output
-
-        def send() -> None:
-            try:
-                with proc.stdin:
-                    proc.stdin.write(data)
-            except BrokenPipeError:
-                # An invalid schema can be rejected before any input is read.
-                pass
-
-        with ThreadPoolExecutor(max_workers=3) as io:
-            try:
-                stdout = io.submit(read, proc.stdout, _MAX_OUTPUT)
-                stderr = io.submit(read, proc.stderr, 1024**2)
-                sent = io.submit(send)
-                proc.wait(timeout=timeout)
-            except BaseException:
-                proc.kill()
-                raise
-            sent.result()
-            return subprocess.CompletedProcess(args, proc.returncode, stdout.result(), stderr.result())
+    """Bound the whole exchange, including EOF after the process exits."""
+    pipes = _Pipes(args, timeout, batch=data)
+    try:
+        code = pipes.finish(time.monotonic() + timeout)
+        return subprocess.CompletedProcess(args, code, pipes.output, pipes.stderr)
+    except BaseException:
+        pipes.abort()
+        raise
 
 
 def _frames(pages: Iterable[str]) -> tuple[bytearray, int]:
@@ -275,7 +250,8 @@ def _check_exit(code: int, stderr: bytes | bytearray, mode: str) -> None:
 def _replies(
     output: bytes | bytearray, count: int, mode: str, key: str, parse: Callable[[object], T]
 ) -> list[Page[T]]:
-    lines = output.split(b"\n")
+    # One extra separator is enough to reject a reply flood.
+    lines = output.split(b"\n", count + 1)
     if len(lines) != count + 1 or lines[-1]:
         raise SpiderError(f"expected {count} newline-terminated replies")
     results: list[Page[T]] = []
@@ -453,12 +429,14 @@ if hasattr(os, "register_at_fork"):
 class _Pipes:
     """Each thread owns one unbuffered pipe. No pipe I/O holds the condition."""
 
-    def __init__(self, args: list[str], timeout: float):
+    def __init__(self, args: list[str], timeout: float, *, batch: bytearray | None = None):
+        self.mode = args[2]
+        self.single_use = batch is not None
         self.timeout = timeout
         self.changed = threading.Condition()
         self.closing = self.eof = False
         self.fault: str | None = None
-        self.request: bytearray | None = None
+        self.request = batch
         self.remaining = 0
         self.output = bytearray()
         self.stderr = bytearray()
@@ -488,7 +466,7 @@ class _Pipes:
         except BaseException as exc:
             with self.changed:
                 if self.fault is None:
-                    self.fault = f"Spider extract pipe failure ({exc})"
+                    self.fault = f"Spider {self.mode} pipe failure ({exc})"
                 self.changed.notify_all()
             self._stop()
             self.proc.kill()
@@ -513,6 +491,8 @@ class _Pipes:
                 with self.changed:
                     self.request = None
                     self.changed.notify_all()
+                    if self.single_use:
+                        return  # The worker needs EOF, even on a zero-page batch.
 
     def _receive(self) -> None:
         assert self.proc.stdout is not None
@@ -521,6 +501,9 @@ class _Pipes:
                 with self.changed:
                     if len(self.output) + len(chunk) > _MAX_OUTPUT:
                         raise SpiderError("Spider exceeded the client output limit")
+                    if self.single_use:
+                        self.output.extend(chunk)
+                        continue
                     self.remaining -= chunk.count(b"\n")
                     if self.remaining < 0 or (not self.remaining and not chunk.endswith(b"\n")):
                         raise SpiderError("unexpected Spider output")
@@ -555,7 +538,7 @@ class _Pipes:
         self._stop()
         self.proc.kill()
         self.proc.wait()
-        deadline = time.monotonic() + min(1, self.timeout)
+        deadline = time.monotonic() + (0 if self.single_use else min(1, self.timeout))
         for thread in self.threads:
             thread.join(timeout=max(0, deadline - time.monotonic()))
         self.close_streams()
@@ -563,12 +546,14 @@ class _Pipes:
         self.output.clear()
 
     def _timeout(self) -> SpiderError:
-        return SpiderError(f"Spider extract timed out after {self.timeout}s")
+        return SpiderError(f"Spider {self.mode} timed out after {self.timeout}s")
 
     def finish(self, deadline: float) -> int:
-        with self.changed:
-            premature = self.eof or self.proc.poll() is not None
-            self._stop()
+        premature = False
+        if not self.single_use:
+            with self.changed:
+                premature = self.eof or self.proc.poll() is not None
+                self._stop()
         try:
             code = self.proc.wait(timeout=max(0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired as exc:
@@ -579,6 +564,8 @@ class _Pipes:
                 raise self._timeout()
         if self.fault:
             raise SpiderError(self.fault)
+        if self.single_use:
+            return code  # The batch caller checks the exit status.
         _check_exit(code, self.stderr, "extract")
         if premature:
             raise SpiderError("Spider extract exited before the session ended")

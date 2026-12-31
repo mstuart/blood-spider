@@ -149,6 +149,9 @@ test("malformed child output is rejected", {
 }, async () => {
   const bad = new Spider({ binary: process.env.SPIDER_BAD_BIN });
   await assert.rejects(bad.css("x", "a"), /Invalid css reply/);
+  await assert.rejects(bad.css("newline-flood", "a"), /newline-terminated/);
+  const held = new Spider({ binary: process.env.SPIDER_BAD_BIN, timeoutMs: 500 });
+  await assert.rejects(held.css("held-open", "a"), /timed out/);
   for (const page of [
     "overcount", "undercount", "region", "empty-ok",
     "nonempty-failed", "empty-main", "empty-block", "single-lf",

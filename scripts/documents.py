@@ -265,6 +265,75 @@ def archive(file, main, parts):
             out.writestr(key, value)
 
 
+def word_notes(doc, main):
+    # Footnotes and endnotes can use the same ID in different parts. Prefer
+    # the relationship targets over guessed filenames or arbitrary ZIP parts.
+    rels = "word/_rels/document.xml.rels"
+    foot = "word/terms.xml"
+    end = "word/sources.xml"
+    body = f"""<w:document xmlns:w="{W}"><w:body>
+        <w:p><w:r><w:t>All departures.</w:t><w:footnoteReference w:id="20"/></w:r>
+          <w:del><w:r><w:footnoteReference w:id="3"/></w:r></w:del>
+          <w:moveFrom><w:r><w:footnoteReference w:id="4"/></w:r></w:moveFrom>
+        </w:p>
+        <w:p><w:r><w:t>Pier 4.</w:t><w:endnoteReference w:id="20"/>
+          <w:footnoteReference w:id="20"/></w:r></w:p>
+    </w:body></w:document>"""
+    terms = f"""<w:footnotes xmlns:w="{W}">
+        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:t>Rule</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="3"><w:p><w:r><w:t>Deleted</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="4"><w:p><w:r><w:t>Old</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="5"><w:p><w:r><w:t>Unused</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="20">
+          <w:p><w:r><w:footnoteRef/><w:tab/><w:t>Reserve weekends.</w:t></w:r></w:p>
+          <w:tbl><w:tr><w:tc><w:p><w:r><w:t>土日</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        </w:footnote>
+    </w:footnotes>"""
+    sources = f"""<w:endnotes xmlns:w="{W}"><w:endnote w:id="20" w:type="normal">
+        <w:p><w:r><w:endnoteRef/><w:t>Schedule</w:t></w:r></w:p>
+    </w:endnote></w:endnotes>"""
+    links = relations(("endnotes", "sources.xml"), ("footnotes", "terms.xml"))
+    parts = {main: body, rels: links, foot: terms, end: sources, "word/footnotes.xml": "unused"}
+    archive(doc, main, parts)
+    report = run("read", doc)
+    assert report["text"].split("\n\n") == [
+        "All departures.",
+        "Pier 4.",
+        "Reserve weekends.",
+        "土日",
+        "Schedule",
+    ]
+    notes = report["blocks"][2:]
+    assert [(b["note"], b["note_id"], b["location"], b["reference"]) for b in notes] == [
+        ("footnote", 20, foot + "#w:p[5]", main + "#w:p[1]"),
+        ("footnote", 20, foot + "#w:p[6]", main + "#w:p[1]"),
+        ("endnote", 20, end + "#w:p[1]", main + "#w:p[2]"),
+    ]
+    assert (notes[1]["table"], notes[1]["row"], notes[1]["column"]) == (1, 1, 1)
+    for changed in [
+        sources.replace("Schedule", ""),
+        sources.replace('w:id="20"', 'w:id="8"'),
+        sources.replace('w:type="normal"', 'w:type="separator"'),
+    ]:
+        archive(doc, main, {**parts, end: changed})
+        report = run("read", doc, status=1)
+        assert report["issues"] == ["endnote 20 has no extractable text"]
+        assert report["text"].endswith("土日")
+    excessive = "".join(f'<w:footnoteReference w:id="{i}"/>' for i in range(10001))
+    for changed in [
+        {main: body.replace('<w:footnoteReference w:id="20"/>', excessive, 1)},
+        {foot: terms.replace('w:id="5"', 'w:id="020"')},
+        {main: body.replace('w:id="20"', 'w:id="bad"')},
+        {rels: relations(("footnotes", "terms.xml"))},
+        {rels: relations(("footnotes", "terms.xml"), ("footnotes", "other.xml"))},
+        {rels: links.replace("terms.xml", "../terms.xml")},
+        {rels: links.replace('Target="terms.xml"', 'TargetMode="External" Target="terms.xml"')},
+        {foot: "<!DOCTYPE footnotes>" + terms},
+    ]:
+        archive(doc, main, {**parts, **changed})
+        run("read", doc, status=2)
+
+
 def office(tmp):
     doc = tmp / "word.docx"
     main = "word/document.xml"
@@ -318,6 +387,7 @@ def office(tmp):
         run("read", doc, status=2)
     archive(doc, "https://example.invalid/", {})
     run("read", doc, status=2)
+    word_notes(doc, main)
     slides = tmp / "deck.pptx"
     main = "ppt/presentation.xml"
     parts = {

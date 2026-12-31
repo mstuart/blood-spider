@@ -101,6 +101,66 @@ def protocol(exe, env, plan, server):
     return frames[:2]
 
 
+async def stalled_leases(job):
+    # Hold the coordinator's blocking call open even after its asyncio waiter
+    # is cancelled. Both execution modes must reap a real, busy child first.
+    children = {}
+    release = threading.Event()
+
+    async def launch(*args, persistent=False, **kwargs):
+        assert persistent not in children
+        child = await spawn(sys.executable, "-c", "import time; time.sleep(15)", persistent=persistent)
+        children[persistent] = child
+        return child
+
+    async def check(persistent, *, stale=False):
+        actions = []
+        renewals = []
+
+        def call(action, payload):
+            actions.append(action)
+            if action == "claim":
+                if len(actions) > 1:
+                    return {"failed": 0}
+                if stale:
+                    time.sleep(3.1)
+                return job
+            assert action == "renew", actions
+            renewals.append(time.monotonic())
+            if persistent and len(renewals) == 1:
+                # Spend more than one heartbeat waiting for a valid reply.
+                time.sleep(1.25)
+            else:
+                release.wait(10)
+            return {"accepted": True}
+
+        slot = Slot(None, persistent, [])
+        args = SimpleNamespace(timeout=12, idle_timeout=0)
+        started = time.monotonic()
+        async with asyncio.timeout(6):
+            await run_worker(SimpleNamespace(call=call), slot, "", args)
+        if stale:
+            assert actions == ["claim", "claim"] and slot.request_id == 0
+            return
+        assert children[persistent].returncode is not None and slot.process is None
+        assert actions == ["claim"] + ["renew"] * (2 if persistent else 1) + ["claim"], actions
+        # The replacement can start three seconds after the last accepted
+        # request. Allow scheduling slack for reaping and the final claim,
+        # but never a fresh lease interval from receipt of the delayed reply.
+        last = renewals[0] if persistent else started
+        elapsed = time.monotonic() - last
+        assert elapsed < 3.5, (elapsed, renewals)
+        if persistent:
+            assert renewals[1] - renewals[0] < 2, renewals
+
+    assert job["plan"]["lease_seconds"] == 3
+    try:
+        with patch("pipeline.worker.spawn", launch):
+            await asyncio.gather(check(True), check(False), check(True, stale=True))
+    finally:
+        release.set()
+
+
 async def interruptions(exe, queue, frames):
     params = {"hooks": middleware([])[0]}
     job = queue.call("claim", params)
@@ -180,6 +240,7 @@ async def interruptions(exe, queue, frames):
         return {"accepted": False}
 
     await broken("time.sleep(15)", timeout=1.5, coordinator=slow_renewal)
+    await stalled_leases(job)
 
     # A coordinator cannot turn either execution mode into a file reader.
     invalid_plan = dict(job["plan"], crawl={"cookies": "/tmp/unsafe"})

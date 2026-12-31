@@ -8,7 +8,7 @@
 
 Use a bare HTTP(S) origin, optionally with a port or trailing slash. Spider rejects credentials, paths, queries and fragments in this setting. The origin grants access to **all robots-permitted paths** sharing its scheme, host and effective port. Only choose a site where GET requests are safe and where the client may read all such pages. DNS resolution follows the host system and private addresses are possible. Keep secrets out of URLs. They can appear in process listings and results.
 
-For interactive pages, use the separate [browser session](browser.md) to wait for a stable list or collect more rows. Only grant browser access to a client you trust.
+For interactive pages, use the separate [browser session](browser.md) to wait for a stable list or collect more rows. Set `"required":true` in a [collection field](browser.md#require-a-single-price-per-row) when you need one nonblank value for every selected row. Only grant browser access to a client you trust.
 
 A client that launches MCP servers over stdio can use the following configuration. Replace both the executable path and the site.
 

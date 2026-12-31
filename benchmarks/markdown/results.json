@@ -1,0 +1,286 @@
+{
+  "cases_sha256": "2a4a48ccfbf613a20ce1c11dd9e101ac76abacf179724349afc8ea9e4c51c762",
+  "driver_sha256": "d04dc72a8947c92e47926ae125fb180795f59a4c0fe55a8b0f55ed20056e1fe9",
+  "packages": {
+    "beautifulsoup4": "4.15.0",
+    "markdown-it-py": "4.0.0",
+    "markdownify": "1.2.4",
+    "html2text": "2025.4.15"
+  },
+  "pandoc": "pandoc 3.1.11.1",
+  "builds": {
+    "spider_1": {
+      "version": "spider 0.28.0",
+      "sha256": "5d7ae48b011c6bdac3d19df71eb71e940f8de25b3574324e7109da8862d941c6"
+    },
+    "spider_2": {
+      "version": "spider 0.29.0",
+      "sha256": "7afe050c66e52fd2255b96b38e719fb03c2f91a53183759a0002ce9f17d72252"
+    }
+  },
+  "outputs": {
+    "pandoc": {
+      "install": "# Install the package\n\nSee the [setup guide](/guide).\n\n``` bash\ntool init --name demo\ntool check\n```\n\n| Option | Default |\n|--------|---------|\n| name   | demo    |\n",
+      "python": "## Reading `records`\n\n``` hljs\nfor row in rows:\n    if row.count < 3:\n        print(row.name)\n```\n\n### Returns\n\n| Field | Format                         |\n|-------|--------------------------------|\n| name  | [text](#text \"Unicode string\") |\n| count | integer                        |\n",
+      "config": "## Configuration & defaults\n\nOpen the [configuration page](/config?view=all&lang=en).\n\n``` lang-json\n{\n  \"comment\": \"A & B\",\n  \"debug\": false\n}\n```\n\n| Key   | Type    |\n|-------|---------|\n| debug | boolean |\n",
+      "query": "# Queries\n\n## Find a product\n\n``` sql\nSELECT product_id\nFROM products\nWHERE price > 10;\n```\n\n| Column       | Type                      |\n|--------------|---------------------------|\n| `product_id` | [integer](types.html#int) |\n",
+      "headers": "## C++ headers\n\nSee [vector](https://example.org/ref/vector).\n\n``` language-cpp\n#include <vector>\nstd::vector<int> items{1, 2};\n```\n\n| Header     | Required |\n|------------|----------|\n| \\<vector\\> | yes      |\n",
+      "readme": "## Example README\n\nFollow the [format guide](../format).\n\n```` markdown\n# Usage\n\n```sh\ntool --help\n```\n````\n\n| File      | Purpose  |\n|-----------|----------|\n| README.md | Overview |\n",
+      "validation": "# Validation\n\n## Request\n\n``` typescript\nconst request = { id: 7 };\n```\n\n## Response\n\n``` json\n{\"ok\":true}\n```\n\nCheck the [request](/request) and [response](/response).\n\n| Result | Meaning |\n|--------|---------|\n| true   | Valid   |\n| false  | Invalid |\n",
+      "patterns": "### Matching file extensions\n\n``` javascript\nconst pattern = /html|md/;\n```\n\nRead the [test function](/functions/test(pattern)).\n\n| Pattern   | Meaning          |\n|-----------|------------------|\n| `html|md` | Match html or md |\n",
+      "localization": "## 日本語の設定\n\n[ガイド](/ja/guide)\n\n``` language-yaml\nlocale: ja\ntitle: \"ようこそ\"\n```\n\n| 言語   | コード |\n|--------|--------|\n| 日本語 | ja     |\n",
+      "terminal": "## Build status\n\n``` sh\ntool status\n```\n\n    build    passed\n    tests    passed\n\nSee [status codes](#status).\n\n| Code | Outcome |\n|------|---------|\n| 0    | Passed  |\n",
+      "guide": "## Style guide\n\n### Colors\n\n``` css\n.note {\n  color: #234;\n}\n```\n\n| Selector | Use        |\n|----------|------------|\n| .note    | Advisories |\n\nVisit [examples](/examples \"Example pages\").\n",
+      "placeholders": "### Substitute the final \\#\n\n``` ini\n[session]\nlabel = run #\n```\n\nRead [label syntax](/labels).\n\n| Placeholder | Value   |\n|-------------|---------|\n| \\#          | counter |\n"
+    },
+    "markdownify": {
+      "install": "Install the package\n===================\n\nSee the [setup guide](/guide).\n\n```\ntool init --name demo\ntool check\n```\n\n| Option | Default |\n| --- | --- |\n| name | demo |",
+      "python": "Reading `records`\n-----------------\n\n```\nfor row in rows:\n    if row.count < 3:\n        print(row.name)\n```\n\n### Returns\n\n| Field | Format |\n| --- | --- |\n| name | [text](#text \"Unicode string\") |\n| count | integer |",
+      "config": "Configuration & defaults\n------------------------\n\nOpen the [configuration page](/config?view=all&lang=en).\n\n```\n{\n  \"comment\": \"A & B\",\n  \"debug\": false\n}\n```\n\n| Key | Type |\n| --- | --- |\n| debug | boolean |",
+      "query": "Queries\n=======\n\nFind a product\n--------------\n\n```\nSELECT product_id\nFROM products\nWHERE price > 10;\n```\n\n| Column | Type |\n| --- | --- |\n| `product_id` | [integer](types.html#int) |",
+      "headers": "C++ headers\n-----------\n\nSee [vector](https://example.org/ref/vector).\n\n```\n#include <vector>\nstd::vector<int> items{1, 2};\n```\n\n| Header | Required |\n| --- | --- |\n| <vector> | yes |",
+      "readme": "Example README\n--------------\n\nFollow the [format guide](../format).\n\n```\n# Usage\n\n```sh\ntool --help\n```\n```\n\n| File | Purpose |\n| --- | --- |\n| README.md | Overview |",
+      "validation": "Validation\n==========\n\nRequest\n-------\n\n```\nconst request = { id: 7 };\n```\n\nResponse\n--------\n\n```\n{\"ok\":true}\n```\n\nCheck the [request](/request) and [response](/response).\n\n| Result | Meaning |\n| --- | --- |\n| true | Valid |\n| false | Invalid |",
+      "patterns": "### Matching file extensions\n\n```\nconst pattern = /html|md/;\n```\n\nRead the [test function](/functions/test(pattern)).\n\n| Pattern | Meaning |\n| --- | --- |\n| `html|md` | Match html or md |",
+      "localization": "日本語の設定\n------\n\n[ガイド](/ja/guide)\n\n```\nlocale: ja\ntitle: \"ようこそ\"\n```\n\n| 言語 | コード |\n| --- | --- |\n| 日本語 | ja |",
+      "terminal": "Build status\n------------\n\n```\ntool status\n```\n\n```\nbuild    passed\ntests    passed\n```\n\nSee [status codes](#status).\n\n| Code | Outcome |\n| --- | --- |\n| 0 | Passed |",
+      "guide": "Style guide\n-----------\n\n### Colors\n\n```\n.note {\n  color: #234;\n}\n```\n\n| Selector | Use |\n| --- | --- |\n| .note | Advisories |\n\nVisit [examples](/examples \"Example pages\").",
+      "placeholders": "### Substitute the final #\n\n```\n[session]\nlabel = run #\n```\n\nRead [label syntax](/labels).\n\n| Placeholder | Value |\n| --- | --- |\n| # | counter |"
+    },
+    "markdownify_callback": {
+      "install": "Install the package\n===================\n\nSee the [setup guide](/guide).\n\n```bash\ntool init --name demo\ntool check\n```\n\n| Option | Default |\n| --- | --- |\n| name | demo |",
+      "python": "Reading `records`\n-----------------\n\n```python\nfor row in rows:\n    if row.count < 3:\n        print(row.name)\n```\n\n### Returns\n\n| Field | Format |\n| --- | --- |\n| name | [text](#text \"Unicode string\") |\n| count | integer |",
+      "config": "Configuration & defaults\n------------------------\n\nOpen the [configuration page](/config?view=all&lang=en).\n\n```json\n{\n  \"comment\": \"A & B\",\n  \"debug\": false\n}\n```\n\n| Key | Type |\n| --- | --- |\n| debug | boolean |",
+      "query": "Queries\n=======\n\nFind a product\n--------------\n\n```sql\nSELECT product_id\nFROM products\nWHERE price > 10;\n```\n\n| Column | Type |\n| --- | --- |\n| `product_id` | [integer](types.html#int) |",
+      "headers": "C++ headers\n-----------\n\nSee [vector](https://example.org/ref/vector).\n\n```cpp\n#include <vector>\nstd::vector<int> items{1, 2};\n```\n\n| Header | Required |\n| --- | --- |\n| <vector> | yes |",
+      "readme": "Example README\n--------------\n\nFollow the [format guide](../format).\n\n```markdown\n# Usage\n\n```sh\ntool --help\n```\n```\n\n| File | Purpose |\n| --- | --- |\n| README.md | Overview |",
+      "validation": "Validation\n==========\n\nRequest\n-------\n\n```typescript\nconst request = { id: 7 };\n```\n\nResponse\n--------\n\n```json\n{\"ok\":true}\n```\n\nCheck the [request](/request) and [response](/response).\n\n| Result | Meaning |\n| --- | --- |\n| true | Valid |\n| false | Invalid |",
+      "patterns": "### Matching file extensions\n\n```javascript\nconst pattern = /html|md/;\n```\n\nRead the [test function](/functions/test(pattern)).\n\n| Pattern | Meaning |\n| --- | --- |\n| `html|md` | Match html or md |",
+      "localization": "日本語の設定\n------\n\n[ガイド](/ja/guide)\n\n```yaml\nlocale: ja\ntitle: \"ようこそ\"\n```\n\n| 言語 | コード |\n| --- | --- |\n| 日本語 | ja |",
+      "terminal": "Build status\n------------\n\n```sh\ntool status\n```\n\n```\nbuild    passed\ntests    passed\n```\n\nSee [status codes](#status).\n\n| Code | Outcome |\n| --- | --- |\n| 0 | Passed |",
+      "guide": "Style guide\n-----------\n\n### Colors\n\n```css\n.note {\n  color: #234;\n}\n```\n\n| Selector | Use |\n| --- | --- |\n| .note | Advisories |\n\nVisit [examples](/examples \"Example pages\").",
+      "placeholders": "### Substitute the final #\n\n```ini\n[session]\nlabel = run #\n```\n\nRead [label syntax](/labels).\n\n| Placeholder | Value |\n| --- | --- |\n| # | counter |"
+    },
+    "html2text": {
+      "install": "# Install the package\n\nSee the [setup guide](/guide).\n    \n    \n    tool init --name demo\n    tool check\n\nOption| Default  \n---|---  \nname| demo\n",
+      "python": "## Reading `records`\n    \n    \n    for row in rows:\n        if row.count < 3:\n            print(row.name)\n    \n\n### Returns\n\nField| Format  \n---|---  \nname| text  \ncount| integer\n",
+      "config": "## Configuration & defaults\n\nOpen the [configuration page](/config?view=all&lang=en).\n    \n    \n    {\n      \"comment\": \"A & B\",\n      \"debug\": false\n    }\n\nKey| Type  \n---|---  \ndebug| boolean\n",
+      "query": "# Queries\n\n## Find a product\n    \n    \n    SELECT product_id\n    FROM products\n    WHERE price > 10;\n\nColumn| Type  \n---|---  \n`product_id` | [integer](types.html#int)\n",
+      "headers": "## C++ headers\n\nSee [vector](https://example.org/ref/vector).\n    \n    \n    #include <vector>\n    std::vector<int> items{1, 2};\n\nHeader| Required  \n---|---  \n<vector>| yes\n",
+      "readme": "## Example README\n\nFollow the [format guide](../format).\n    \n    \n    # Usage\n    \n    ```sh\n    tool --help\n    ```\n\nFile| Purpose  \n---|---  \nREADME.md| Overview\n",
+      "validation": "# Validation\n\n## Request\n    \n    \n    const request = { id: 7 };\n\n## Response\n    \n    \n    {\"ok\":true}\n\nCheck the [request](/request) and [response](/response).\n\nResult| Meaning  \n---|---  \ntrue| Valid  \nfalse| Invalid\n",
+      "patterns": "### Matching file extensions\n    \n    \n    const pattern = /html|md/;\n\nRead the [test function](/functions/test\\(pattern\\)).\n\nPattern| Meaning  \n---|---  \n`html|md`| Match html or md\n",
+      "localization": "## 日本語の設定\n\n[ガイド](/ja/guide)\n    \n    \n    locale: ja\n    title: \"ようこそ\"\n\n言語| コード  \n---|---  \n日本語| ja\n",
+      "terminal": "## Build status\n    \n    \n    tool status\n    \n    \n    build    passed\n    tests    passed\n\nSee status codes.\n\nCode| Outcome  \n---|---  \n0| Passed\n",
+      "guide": "## Style guide\n\n### Colors\n    \n    \n    .note {\n      color: #234;\n    }\n\nSelector| Use  \n---|---  \n.note| Advisories  \n  \nVisit [examples](/examples \"Example pages\").\n",
+      "placeholders": "### Substitute the final #\n    \n    \n    [session]\n    label = run #\n\nRead [label syntax](/labels).\n\nPlaceholder| Value  \n---|---  \n#| counter\n"
+    },
+    "spider_1": {
+      "install": "# Install the package\n\nSee the [setup guide](/guide).\n\n```\ntool init --name demo\ntool check\n```\n\n| Option | Default |\n| --- | --- |\n| name | demo |\n",
+      "python": "## Reading `records`\n\n```\nfor row in rows:\n    if row.count < 3:\n        print(row.name)\n```\n\n### Returns\n\n| Field | Format |\n| --- | --- |\n| name | [text](#text \"Unicode string\") |\n| count | integer |\n",
+      "config": "## Configuration &amp; defaults\n\nOpen the [configuration page](/config?view=all&amp;lang=en).\n\n```\n{\n  \"comment\": \"A & B\",\n  \"debug\": false\n}\n```\n\n| Key | Type |\n| --- | --- |\n| debug | boolean |\n",
+      "query": "# Queries\n\n## Find a product\n\n```\nSELECT product_id\nFROM products\nWHERE price > 10;\n```\n\n| Column | Type |\n| --- | --- |\n| `product_id` | [integer](types.html#int) |\n",
+      "headers": "## C++ headers\n\nSee [vector](https://example.org/ref/vector).\n\n```\n#include <vector>\nstd::vector<int> items{1, 2};\n```\n\n| Header | Required |\n| --- | --- |\n| &lt;vector&gt; | yes |\n",
+      "readme": "## Example README\n\nFollow the [format guide](../format).\n\n````\n# Usage\n\n```sh\ntool --help\n```\n````\n\n| File | Purpose |\n| --- | --- |\n| README.md | Overview |\n",
+      "validation": "# Validation\n\n## Request\n\n```\nconst request = { id: 7 };\n```\n\n## Response\n\n```\n{\"ok\":true}\n```\n\nCheck the [request](/request) and [response](/response).\n\n| Result | Meaning |\n| --- | --- |\n| true | Valid |\n| false | Invalid |\n",
+      "patterns": "### Matching file extensions\n\n```\nconst pattern = /html|md/;\n```\n\nRead the [test function](/functions/test%28pattern%29).\n\n| Pattern | Meaning |\n| --- | --- |\n| `html\\|md` | Match html or md |\n",
+      "localization": "## 日本語の設定\n\n[ガイド](/ja/guide)\n\n```\nlocale: ja\ntitle: \"ようこそ\"\n```\n\n| 言語 | コード |\n| --- | --- |\n| 日本語 | ja |\n",
+      "terminal": "## Build status\n\n```\ntool status\n```\n\n```\nbuild    passed\ntests    passed\n```\n\nSee [status codes](#status).\n\n| Code | Outcome |\n| --- | --- |\n| 0 | Passed |\n",
+      "guide": "## Style guide\n\n### Colors\n\n```\n.note {\n  color: #234;\n}\n```\n\n| Selector | Use |\n| --- | --- |\n| .note | Advisories |\n\nVisit [examples](/examples \"Example pages\").\n",
+      "placeholders": "### Substitute the final #\n\n```\n[session]\nlabel = run #\n```\n\nRead [label syntax](/labels).\n\n| Placeholder | Value |\n| --- | --- |\n| \\# | counter |\n"
+    },
+    "spider_2": {
+      "install": "# Install the package\n\nSee the [setup guide](/guide).\n\n```bash\ntool init --name demo\ntool check\n```\n\n| Option | Default |\n| --- | --- |\n| name | demo |\n",
+      "python": "## Reading `records`\n\n```python\nfor row in rows:\n    if row.count < 3:\n        print(row.name)\n```\n\n### Returns\n\n| Field | Format |\n| --- | --- |\n| name | [text](#text \"Unicode string\") |\n| count | integer |\n",
+      "config": "## Configuration &amp; defaults\n\nOpen the [configuration page](/config?view=all&amp;lang=en).\n\n```json\n{\n  \"comment\": \"A & B\",\n  \"debug\": false\n}\n```\n\n| Key | Type |\n| --- | --- |\n| debug | boolean |\n",
+      "query": "# Queries\n\n## Find a product\n\n```sql\nSELECT product_id\nFROM products\nWHERE price > 10;\n```\n\n| Column | Type |\n| --- | --- |\n| `product_id` | [integer](types.html#int) |\n",
+      "headers": "## C++ headers\n\nSee [vector](https://example.org/ref/vector).\n\n```cpp\n#include <vector>\nstd::vector<int> items{1, 2};\n```\n\n| Header | Required |\n| --- | --- |\n| &lt;vector&gt; | yes |\n",
+      "readme": "## Example README\n\nFollow the [format guide](../format).\n\n````markdown\n# Usage\n\n```sh\ntool --help\n```\n````\n\n| File | Purpose |\n| --- | --- |\n| README.md | Overview |\n",
+      "validation": "# Validation\n\n## Request\n\n```typescript\nconst request = { id: 7 };\n```\n\n## Response\n\n```json\n{\"ok\":true}\n```\n\nCheck the [request](/request) and [response](/response).\n\n| Result | Meaning |\n| --- | --- |\n| true | Valid |\n| false | Invalid |\n",
+      "patterns": "### Matching file extensions\n\n```javascript\nconst pattern = /html|md/;\n```\n\nRead the [test function](/functions/test\\(pattern\\)).\n\n| Pattern | Meaning |\n| --- | --- |\n| `html\\|md` | Match html or md |\n",
+      "localization": "## 日本語の設定\n\n[ガイド](/ja/guide)\n\n```yaml\nlocale: ja\ntitle: \"ようこそ\"\n```\n\n| 言語 | コード |\n| --- | --- |\n| 日本語 | ja |\n",
+      "terminal": "## Build status\n\n```sh\ntool status\n```\n\n```\nbuild    passed\ntests    passed\n```\n\nSee [status codes](#status).\n\n| Code | Outcome |\n| --- | --- |\n| 0 | Passed |\n",
+      "guide": "## Style guide\n\n### Colors\n\n```css\n.note {\n  color: #234;\n}\n```\n\n| Selector | Use |\n| --- | --- |\n| .note | Advisories |\n\nVisit [examples](/examples \"Example pages\").\n",
+      "placeholders": "### Substitute the final \\#\n\n```ini\n[session]\nlabel = run #\n```\n\nRead [label syntax](/labels).\n\n| Placeholder | Value |\n| --- | --- |\n| \\# | counter |\n"
+    }
+  },
+  "scores": {
+    "pandoc": {
+      "passed": {
+        "code": 12,
+        "languages": 8,
+        "headings": 12,
+        "links": 12,
+        "tables": 11
+      },
+      "missed": {
+        "code": [],
+        "languages": [
+          "python",
+          "config",
+          "headers",
+          "localization"
+        ],
+        "headings": [],
+        "links": [],
+        "tables": [
+          "patterns"
+        ]
+      },
+      "links_with_encoded_parentheses": 12
+    },
+    "markdownify": {
+      "passed": {
+        "code": 11,
+        "languages": 0,
+        "headings": 11,
+        "links": 12,
+        "tables": 10
+      },
+      "missed": {
+        "code": [
+          "readme"
+        ],
+        "languages": [
+          "install",
+          "python",
+          "config",
+          "query",
+          "headers",
+          "readme",
+          "validation",
+          "patterns",
+          "localization",
+          "terminal",
+          "guide",
+          "placeholders"
+        ],
+        "headings": [
+          "placeholders"
+        ],
+        "links": [],
+        "tables": [
+          "readme",
+          "patterns"
+        ]
+      },
+      "links_with_encoded_parentheses": 12
+    },
+    "markdownify_callback": {
+      "passed": {
+        "code": 11,
+        "languages": 11,
+        "headings": 11,
+        "links": 12,
+        "tables": 10
+      },
+      "missed": {
+        "code": [
+          "readme"
+        ],
+        "languages": [
+          "readme"
+        ],
+        "headings": [
+          "placeholders"
+        ],
+        "links": [],
+        "tables": [
+          "readme",
+          "patterns"
+        ]
+      },
+      "links_with_encoded_parentheses": 12
+    },
+    "html2text": {
+      "passed": {
+        "code": 11,
+        "languages": 0,
+        "headings": 11,
+        "links": 10,
+        "tables": 11
+      },
+      "missed": {
+        "code": [
+          "terminal"
+        ],
+        "languages": [
+          "install",
+          "python",
+          "config",
+          "query",
+          "headers",
+          "readme",
+          "validation",
+          "patterns",
+          "localization",
+          "terminal",
+          "guide",
+          "placeholders"
+        ],
+        "headings": [
+          "placeholders"
+        ],
+        "links": [
+          "python",
+          "terminal"
+        ],
+        "tables": [
+          "patterns"
+        ]
+      },
+      "links_with_encoded_parentheses": 10
+    },
+    "spider_1": {
+      "passed": {
+        "code": 12,
+        "languages": 0,
+        "headings": 11,
+        "links": 11,
+        "tables": 12
+      },
+      "missed": {
+        "code": [],
+        "languages": [
+          "install",
+          "python",
+          "config",
+          "query",
+          "headers",
+          "readme",
+          "validation",
+          "patterns",
+          "localization",
+          "terminal",
+          "guide",
+          "placeholders"
+        ],
+        "headings": [
+          "placeholders"
+        ],
+        "links": [
+          "patterns"
+        ],
+        "tables": []
+      },
+      "links_with_encoded_parentheses": 12
+    },
+    "spider_2": {
+      "passed": {
+        "code": 12,
+        "languages": 12,
+        "headings": 12,
+        "links": 12,
+        "tables": 12
+      },
+      "missed": {
+        "code": [],
+        "languages": [],
+        "headings": [],
+        "links": [],
+        "tables": []
+      },
+      "links_with_encoded_parentheses": 12
+    }
+  }
+}

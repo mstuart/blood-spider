@@ -10,7 +10,7 @@
           "fields": {
             "name": { "selector": "a" },
             "href": { "selector": "a", "attr": "href" },
-            "price": { "selector": ".price" }
+            "price": { "selector": ".price", "required": true }
           },
           "scroll": true,
           "timeoutMs": 1200

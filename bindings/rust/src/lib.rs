@@ -12,11 +12,10 @@ use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
     env,
-    io::{self, Error, ErrorKind, Read, Write},
+    io::{self, Error, ErrorKind, Read},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    thread,
-    time::{Duration, Instant},
+    process::Command,
+    time::Duration,
 };
 
 mod session;
@@ -288,50 +287,6 @@ fn read_pipe(pipe: impl Read, limit: u64) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
-// Drain both pipes while writing. A page and its reply can each exceed a pipe
-// buffer. Poll the child directly to avoid installing a process-wide SIGCHLD handler.
-fn execute(
-    command: &mut Command,
-    input: &[u8],
-    timeout: Duration,
-    mode: &str,
-) -> io::Result<(String, bool)> {
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let mut stdin = child.stdin.take().unwrap();
-    let stdout = child.stdout.take().unwrap();
-    let stderr = child.stderr.take().unwrap();
-    thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(input));
-        let output = scope.spawn(move || read_pipe(stdout, OUTPUT_LIMIT));
-        let errors = scope.spawn(move || read_pipe(stderr, STDERR_LIMIT));
-        let start = Instant::now();
-        let code = loop {
-            let error = match child.try_wait() {
-                Ok(Some(status)) => break status.code(),
-                Ok(None) if start.elapsed() < timeout => {
-                    thread::sleep(Duration::from_millis(1));
-                    continue;
-                }
-                Ok(None) => Error::new(ErrorKind::TimedOut, "Spider timed out"),
-                Err(error) => error,
-            };
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(error);
-        };
-        let detail = errors.join().unwrap()?;
-        let failed = exit_failed(mode, code, &detail)?;
-        writer.join().unwrap()?;
-        let body = String::from_utf8(output.join().unwrap()?)
-            .map_err(|_| invalid("Spider returned invalid UTF-8"))?;
-        Ok((body, failed))
-    })
-}
-
 fn exit_failed(mode: &str, code: Option<i32>, detail: &[u8]) -> io::Result<bool> {
     if !matches!(code, Some(0 | 1)) {
         let status = code.map_or_else(|| "signal".into(), |n| n.to_string());
@@ -460,11 +415,11 @@ impl Spider {
         &self,
         pages: &[&str],
         mode: &str,
-        mut command: Command,
+        command: Command,
         decode_line: impl Fn(&str) -> Option<(T, bool)>,
     ) -> io::Result<Vec<T>> {
         let input = encode_input(pages, self.timeout)?;
-        let (body, failed) = execute(&mut command, &input, self.timeout, mode)?;
+        let (body, failed) = session::execute(command, input, self.timeout, mode)?;
         let (rows, all_ok) = decode_batch(&body, pages.len(), mode, decode_line)?;
         verify_status(failed, all_ok)?;
         Ok(rows)

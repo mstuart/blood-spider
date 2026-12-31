@@ -170,7 +170,13 @@ The main filter can retain a long directory when a numbered series or several ti
 
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
 
+On pages with many links, `--main` can use an explicit article body such as `itemprop="articleBody"` to separate one short story from surrounding menus. It looks for the heading and nearby closing paragraphs or figures. Check the full conversion when a page wraps several stories or adds separate commentary.
+
 Inline code preserves spaces at both ends and converts each line break to a space. Use `<pre>` for code blocks that need to keep their line breaks.
+
+Use `<pre><code class="language-python">print(1)</code></pre>` to get a fenced block labeled `python`. Spider reads `language-` and `lang-` classes on `pre` and on a `code` element that contains the whole sample. A label starts with an ASCII letter or digit and can include `_`, `-`, `.`, `+` and `#`. The limit is 32 characters. Invalid or conflicting labels leave the fence unlabeled. Treat labels from a page as untrusted. Only enable highlighters or diagram renderers you approve.
+
+Spider escapes literal parentheses in link destinations. The Markdown `[Help](/help\(new\))` points to `/help(new)`. A link to `/help%28new%29` stays encoded. A server can route these paths differently.
 
 Spider keeps nonempty link titles and collapses whitespace in them. For example, `<a href="/guide" title="Field manual">Guide</a>` becomes `[Guide](/guide "Field manual")`. If Spider drops the destination, it also drops the title.
 

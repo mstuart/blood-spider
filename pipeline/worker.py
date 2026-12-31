@@ -273,15 +273,43 @@ async def run_timed(slot, job, timeout):
             await slot.reset()
 
 
-async def attempt(call, slot, job, timeout):
+async def attempt(call, slot, job, timeout, *, claimed_at=None):
+    loop = asyncio.get_running_loop()
+    started = loop.time() if claimed_at is None else claimed_at
+    seconds = job["plan"]["lease_seconds"]
+    # Dispatch precedes the coordinator's lease update. Count the round trip
+    # against the lease and leave a little time to kill and reap the child.
+    budget = seconds - 0.25
+    if loop.time() >= started + budget:
+        await slot.reset()
+        return
     lease = dict(id=job["id"], token=job["token"])
     task = asyncio.create_task(run_timed(slot, job, timeout))
     accepted = False
     try:
         while not task.done():
-            done, _ = await asyncio.wait([task], timeout=job["plan"]["lease_seconds"] / 3)
-            if not done and not (await call("renew", lease))["accepted"]:
+            delay = started + seconds / 3 - loop.time()
+            done, _ = await asyncio.wait([task], timeout=max(0, delay))
+            if done:
+                break
+            deadline = started + budget
+            sent = loop.time()
+            if sent >= deadline:
                 return
+            renewal = asyncio.timeout_at(deadline)
+            try:
+                async with renewal:
+                    response = await call("renew", lease)
+            except TimeoutError:
+                if not renewal.expired():
+                    raise
+                return
+            # An overdue reply may race the event loop's timeout callback.
+            if loop.time() >= deadline or not response["accepted"]:
+                return
+            started = sent
+        if loop.time() >= started + budget:
+            return
         result = task.result()
         response = await call("fail" if "error" in result else "finish", lease | result)
         accepted = response["accepted"]
@@ -304,6 +332,7 @@ async def worker(queue, slot, signature, args):
     loop = asyncio.get_running_loop()
     try:
         while True:
+            claimed_at = loop.time()
             job = await call("claim", {"hooks": signature})
             if job.keys() in ({"failed"}, {"failed", "conflicts"}):
                 integer(job["failed"], 0, 100000)
@@ -329,7 +358,7 @@ async def worker(queue, slot, signature, args):
             integer(job["id"], 1, 2**63 - 1)
             if not isinstance(job["token"], str) or len(job["token"]) != 48:
                 raise ValueError("invalid lease token")
-            await attempt(call, slot, job, args.timeout)
+            await attempt(call, slot, job, args.timeout, claimed_at=claimed_at)
     finally:
         await slot.close()
 

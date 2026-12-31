@@ -259,3 +259,11 @@ class ClientTest(unittest.TestCase):
     def test_timeout(self):
         with self.assertRaisesRegex(SpiderError, "timed out"):
             Spider(os.environ["SPIDER_SLOW_BIN"], timeout=0.05).article("x")
+
+    @unittest.skipUnless(os.getenv("SPIDER_BAD_BIN"), "requires malformed reply fixture")
+    def test_batch_requires_complete_pipes(self):
+        bad = os.environ["SPIDER_BAD_BIN"]
+        with self.assertRaisesRegex(SpiderError, "timed out"):
+            Spider(bad, timeout=0.5).css("held-open", "a")
+        with self.assertRaisesRegex(SpiderError, "newline-terminated"):
+            Spider(bad).css("newline-flood", "a")

@@ -1,0 +1,39 @@
+namespace spider
+
+test "HTML label after a control identifies the projected value" {
+    let c = Contract { fields: [Field { name: "price", css: "#fare", attr: "value", kind: "integer" }] }
+    let before = "<article><div><input id=fare value=42></div><label for=fare>Adult fare</label></article>"
+    let saved = extract(before, c, [])?
+    assert saved[0].fields[0].fingerprint.reference == "adult fare"
+    let updated = "<label for=fare>ADULT <b>Fare</b></label><article><div><input id=fare value=54></div></article>"
+    let fresh = extract(updated, c, saved.view_of())?
+    assert fresh[0].fields[0].value == "54" && fresh[0].fields[0].status == "ok"
+    for page in [
+        before.replace("Adult", "Child"),
+        before.replace("for=fare", "for=other"),
+        before.replace("<label", "<label hidden"),
+        before.replace("<label", "<label for=fare>Another</label><label"),
+        before.replace("<article>", "<div id=fare></div><article>"),
+        before.replace("</article>", "<span id=fare></span></article>"),
+        before.replace("<label", "<label for=fare>Adult fare</label><label"),
+    ] {
+        let strict = extract(page, c, saved.view_of())?
+        let expected = if page.contains("<span id=fare") || page.contains("<div id=fare") { "ambiguous" } else { "drift" }
+        assert strict[0].fields[0].status == expected
+        let retry = recover(page, c, saved.view_of(), 75)?
+        assert export_rows("test", retry.view_of(), c, .Json)?.contains("\"price\":null")
+    }
+}
+
+test "HTML label evidence respects aria precedence and projected IDs" {
+    let c = Contract { fields: [Field { name: "amount", css: "input", attr: "value", kind: "integer" }] }
+    let source = "<div><input aria-labelledby=cost id=total value=12></div><label for=total>Ignored</label><b id=cost>Fare</b>"
+    let observed = extract(source, c, [])?
+    assert observed[0].fields[0].fingerprint.reference == "fare"
+    let projected = Contract { fields: [Field { name: "key", css: "input", attr: "id" }] }
+    let plain = source.replace("aria-labelledby=cost ", "")
+    assert extract(plain, projected, [])?[0].fields[0].fingerprint.reference.is_empty()
+    let unbound = plain.replace("input", "span").replace("></div>", "></span></div>")
+    let span = Contract { fields: [Field { name: "value", css: "span", attr: "value" }] }
+    assert extract(unbound, span, [])?[0].fields[0].fingerprint.reference.is_empty()
+}

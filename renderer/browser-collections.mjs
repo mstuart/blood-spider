@@ -133,14 +133,36 @@ function keyedRows(fields, limit) {
   };
 }
 
+// A virtual list may recycle the same rows after a short step. Only move
+// past a duplicate window if the viewport moved and more content remains.
+async function advance(page, container, step) {
+  if (container) {
+    return container.evaluateAll((nodes, step) => {
+      if (nodes.length !== 1 || !nodes[0].clientHeight) throw new Error();
+      const pane = nodes[0];
+      const before = pane.scrollTop;
+      pane.scrollTo({ top: step ? before + step : pane.scrollHeight, behavior: "instant" });
+      return !!step && pane.scrollTop > before && pane.scrollTop + pane.clientHeight < pane.scrollHeight;
+    }, step);
+  }
+  return page.evaluate((step) => {
+    const before = window.scrollY;
+    const root = document.scrollingElement;
+    window.scrollTo({ top: step ? before + step : root.scrollHeight, behavior: "instant" });
+    return !!step && window.scrollY > before && window.scrollY + window.innerHeight < root.scrollHeight;
+  }, step);
+}
+
 export async function collect(page, locator, action, origin) {
   const { loadMore, fields, limit = 100, maxRounds = 5,
     stableMs = defaultStableMs, timeoutMs = defaultRoundMs } = action;
   const button = loadMore && page.locator("css=" + loadMore);
+  const container = action.scrollContainer && page.locator("css=" + action.scrollContainer);
   const url = target(page.url(), origin).href;
   const observe = fields ? keyedRows(fields, limit) : distinctValues(limit);
   let previous = { values: [] };
   let rounds = 0;
+  let more = false;
   let navigated = false;
   const owner = page.page?.() ?? page;
   const observedFrame = owner === page ? page.mainFrame() : page;
@@ -156,6 +178,7 @@ export async function collect(page, locator, action, origin) {
     if (Buffer.byteLength(JSON.stringify(next.values ?? next)) > maxBytes) throw new Error();
     if (count === (previous.rows ?? previous.values).length) {
       if (performance.now() < deadline) return;
+      if (more) return { next, stopReason: rounds === maxRounds ? "max-rounds" : undefined };
       const reason = fields ? "no-new-keys" : "no-new-values";
       return { next, stopReason: rounds ? reason : "empty" };
     }
@@ -178,7 +201,7 @@ export async function collect(page, locator, action, origin) {
       if (stopReason) return { url, ...next, rounds, stopReason };
       previous = next;
       if (button) await button.click({ timeout: timeoutMs });
-      else await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: "instant" }));
+      else more = await advance(page, container, action.scrollBy);
       rounds++;
     }
   } finally {

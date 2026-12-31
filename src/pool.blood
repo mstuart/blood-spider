@@ -74,16 +74,18 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
     let input = "BSP1 ${pending.len()} $timeout $max\n"
     let budget = timeout
-    let window = capacity > 0 && pending.len() > capacity
-    let store: Option<std.os.Fd> = if window { pool_store(child) } else { .None }
+    // An explicit window can use the store even when all its requests
+    // start together. Robots and ordinary batches have zero capacity.
+    let queued = capacity > 0 && pending.len() > capacity
+    let store: Option<std.os.Fd> = if capacity > 0 { pool_store(child) } else { .None }
     defer close_store(move store)
-    if window {
+    if queued || store.is_some() {
         let protocol = if store.is_some() { "BSM1" } else { "BSW1" }
-        input = "$protocol ${pending.len()} $timeout $max $capacity\n"
-        // Each slot has its own timer, starting on dispatch. Include time
-        // spent queued behind earlier requests in the outer pipe deadline.
-        budget = timeout * pending.len()
+        let jobs = std.num.min<u64>(capacity,pending.len())
+        input = "$protocol ${pending.len()} $timeout $max $jobs\n"
     }
+    // Only queued requests need extra time before their own timers start.
+    if queued { budget = timeout * pending.len() }
     for i in pending {
         input.push(urls[i])
         input.push("\n")

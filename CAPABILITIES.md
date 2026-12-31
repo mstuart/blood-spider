@@ -1,6 +1,6 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.23.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.24.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |

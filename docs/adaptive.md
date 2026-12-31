@@ -83,6 +83,19 @@ When a table repeats a label such as **Fare** for different groups, use `headers
 
 Use `tbody tr` for the row selector. Spider records `adult fare` for the first value and `adult tax` for the second. Each data cell needs one `scope="col"` header. It can also reference headers with `scope="colgroup"` and a row header with `scope="row"` in the current row. Spider ignores the row header when forming the column name. It reads up to four unique IDs per cell. References must resolve to visible, unambiguous headers in the same table. If two cells share a name, Spider discards both mappings. A broken reference disqualifies that cell. Other cells with unique, valid headers can still match.
 
+### Check a form field against its label
+
+An input ID can stay the same when the price changes from an adult fare to a child fare. If you read `#fare` with `"attr": "value"`, record the page with a visible label.
+
+```html
+<div><input id="fare" value="42"></div>
+<label for="fare">Adult fare</label>
+```
+
+The snapshot records `adult fare` in `fingerprint.reference`. A later value of `54` still passes. If the label changes to `Child fare`, Spider withholds the value, even with `--recover-at 75`. Inspect `checks` and confirm the new meaning before updating the snapshot.
+
+Spider uses one explicit `label for` and one matching control ID. The label can follow the input or sit outside the row. It must contain short, visible text. Missing or duplicate labels and duplicate IDs cannot confirm the saved association. An existing `aria-labelledby` or `aria-label` takes precedence. Spider skips this evidence for hidden inputs and when the field reads `id` itself.
+
 ### Upgrade a saved baseline
 
 The CLI rebuilds column and label associations from the original HTML in a saved snapshot. You can keep using that file. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.

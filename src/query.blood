@@ -290,7 +290,10 @@ priv fn node_path(page: bsoup.Soup, node: bsoup.Node, css: bool, mut visits: u64
         }
         if css {
             let separator = if path.is_empty() { "" } else { " > " }
-            path = "${bsoup.Selector.escape(name)}:nth-of-type($count)$separator$path"
+            // A fragment can have several top-level tags. :root would
+            // miss those, and an unanchored path also finds nested copies.
+            let anchor = if page.parent(n) == .Some(page.root()) { ":not(* *)" } else { "" }
+            path = "${bsoup.Selector.escape(name)}:nth-of-type($count)$anchor$separator$path"
         } else {
             path = "/$name[$count]$path"
         }

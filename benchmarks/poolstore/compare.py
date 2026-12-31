@@ -28,7 +28,7 @@ BLOCKS = {
 MEMORY = ("samples", "pss_kib", "rss_sum_kib", "shmem_kib", "worker_kib", "client_kib")
 
 
-def trial(site, case, paths, env, folder, sample):
+def trial(site, case, paths, env, folder, sample, *, window=16):
     site.clients = suite.Arrivals()
     helper = paths["fast-pool" if case == "fast" else "baseline-pool"]
     env = env.copy()
@@ -42,7 +42,7 @@ def trial(site, case, paths, env, folder, sample):
         helper.chmod(0o700)
     cmd = [sys.executable, "-I", "-B", HERE / "timing.py", paths[case], "crawl", site.url + "/",
            "--depth", "1", "--limit", str(len(site.pages)), "--stream", "--css", "h1", "--jobs", "4",
-           "--window", "16", "--delay-ms", "0", "--retries", "0", "--https-pool", helper]
+           "--window", str(window), "--delay-ms", "0", "--retries", "0", "--https-pool", helper]
     before = suite.throttle_count()
     with subprocess.Popen(cmd, env=env, start_new_session=True,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:

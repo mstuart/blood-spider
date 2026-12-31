@@ -67,6 +67,7 @@ jobs:
           python3 scripts/frontier.py ./spider
           python3 -I -B scripts/frontier_release.py ./spider
           python3 -I -B scripts/projected_text.py ./spider
+          python3 -I -B scripts/form_labels.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -97,6 +98,7 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/run.py --verify --split holdout
       - run: python3 -I -B benchmarks/unseen/layouts.py
       - run: python3 -I -B benchmarks/unseen/body.py --verify
+      - run: python3 -I -B benchmarks/webmain/test.py
       - run: python3 -I -B benchmarks/prospective/test.py
       - run: python3 -I -B benchmarks/prospective/run.py --verify
       - run: python3 -I -B benchmarks/prospective/development.py --verify
@@ -224,6 +226,7 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           python3 scripts/render.py ./spider
+          node --test renderer/browser-collections.test.mjs
           python3 scripts/browser.py ./spider
           node bridge/test.mjs
           python3 scripts/session.py

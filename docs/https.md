@@ -7,10 +7,13 @@ For a crawl that reads many pages from one HTTPS site, pass `--https-pool` and t
 For a windowed HTTPS crawl on a trusted Linux machine, try the following setting and compare it with the same command without the setting.
 
 ```sh
-SPIDER_POOL_MEMFD=1 ./spider crawl https://example.com/ --https-pool ./spider-pool --jobs 4 --window 16 --stream
+SPIDER_POOL_MEMFD=1 ./spider crawl https://example.com/ --https-pool ./spider-pool \
+  --jobs 4 --window 4 --delay-ms 0 --retries 0 --stream
 ```
 
 The worker stages responses in a 32 MiB memory-backed file. Spider can read window bodies of at least 65,536 bytes directly from it. The option defaults off. It can reduce copying, but it can also retain response data for the worker's lifetime. Other processes that can inspect the worker's descriptors can open the file, read response bytes and retain access after the worker exits. Leave this off on shared hosts and for sensitive data.
+
+Here the window holds up to four pages. Spider can use the file even when all four requests start together or fewer pages remain. For sites with uneven response times, a larger window lets new requests start as soon as a slot opens. It also retains more page bodies.
 
 Read the [requirements and fallback behavior](../pool/README.md#opt-in-to-memory-backed-window-transfers-on-linux) and [compare HTTPS measurements](../benchmarks/poolstore/README.md). Small responses still use the pipe.
 

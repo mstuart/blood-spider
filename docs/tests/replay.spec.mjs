@@ -8,6 +8,12 @@ for (const route of ["report", "benchmarks"]) {
     page,
   }) => {
     await page.goto(`/${route}.html#body-replay`);
+    const fields = page.locator("#attribute-coverage");
+    await expect(fields).toContainText("3,195");
+    await expect(fields).toContainText("428");
+    const windows = page.locator("#small-windows");
+    await expect(windows).toContainText("336.14");
+    await expect(windows).toContainText("1032.67");
     const first = page.locator("#first-295");
     await expect(first).toContainText("0.9287");
     await expect(first).toContainText("0.9442");
@@ -35,10 +41,10 @@ for (const route of ["report", "benchmarks"]) {
     });
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
-      [first, revised, reader, section].map((node) =>
+      [fields, windows, first, revised, reader, section].map((node) =>
         node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       )
     );
-    expect(fit).toEqual([true, true, true, true]);
+    expect(fit).toEqual([true, true, true, true, true, true]);
   });
 }

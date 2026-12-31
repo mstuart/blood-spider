@@ -12,6 +12,7 @@ priv struct Labels {
     // Batch output omits diagnostic fingerprints and suggested selectors.
     compact: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
+    controls: Map<bsoup.Node, str> = Map.new()
     names: Map<str, str> = Map.new()
     sources: Map<str, bsoup.Node> = Map.new()
 }
@@ -107,10 +108,21 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
     let labels = Labels {}
     let references = Set.new<str>()
     let explicit: Vec<bsoup.Node> = []
+    let forms = Map.new<str, str>()
     let nodes = page.descendants(page.root())
     for n in nodes {
         if !(page.kind(n) is .Tag) { continue }
         if page.name(n) == "table" { index_table(page, n, mut labels) }
+        if page.name(n) == "label" && page.has_attr(n, "for") {
+            let key = signal(page, n, "for", "")
+            if !key.is_empty() {
+                let context = field_context(page, page.root(), n)
+                let name = if forms.contains(key) || context == "inactive" || context == "deep" {
+                    ""
+                } else { inline_label(page, n) }
+                forms.insert(move key, move name)
+            }
+        }
         if page.name(n) == "tr" { explicit.push(n) }
         if page.name(n) == "td" && page.has_attr(n, "headers") {
             collect_references(signal(page,n,"headers",""),mut references)
@@ -119,6 +131,7 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
             collect_references(signal(page,n,"aria-labelledby",""),mut references)
         }
     }
+    if !forms.is_empty() { index_form_labels(page, nodes.view_of(), forms, mut labels) }
     if references.is_empty() { return move labels }
     let headers = Map.new<str, ColumnSource>()
     for n in nodes {
@@ -142,6 +155,29 @@ priv fn index_labels(page: bsoup.Soup) -> Labels {
     }
     for row in explicit { explicit_headers(page, row, headers, mut labels) }
     move labels
+}
+
+// LABEL can come after the control or outside the row. Bind only a
+// single, visible label to a unique ID. Do not use the value as evidence.
+priv fn index_form_labels(page: bsoup.Soup, nodes: [bsoup.Node], forms: Map<str, str>, mut labels: Labels) {
+    let targets = Map.new<str, bsoup.Node>()
+    for n in nodes {
+        if !(page.kind(n) is .Tag) || !page.has_attr(n, "id") { continue }
+        let id = signal(page, n, "id", "")
+        let name = forms.get_cloned(id) ?? continue
+        if name.is_empty() { continue }
+        if targets.get_cloned(id) is .Some(previous) {
+            labels.controls.insert(previous, "")
+            continue
+        }
+        targets.insert(move id, n)
+        let tag = page.name(n)
+        if tag != "input" && tag != "select" && tag != "textarea" && tag != "output" &&
+            tag != "button" && tag != "progress" && tag != "meter" { continue }
+        if tag == "input" && std.text.ascii_lower_str(signal(page,n,"type","")) == "hidden" { continue }
+        if page.has_attr(n,"aria-label") || page.has_attr(n,"aria-labelledby") { continue }
+        labels.controls.insert(n, move name)
+    }
 }
 
 priv fn collect_references(value: str, mut refs: Set<str>) {
@@ -224,6 +260,7 @@ priv fn column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: 
 }
 
 priv fn linked_label(page: bsoup.Soup, labels: Labels, node: bsoup.Node, attr: str) -> str {
+    if attr != "id" && labels.controls.get_cloned(node) is .Some(label) { return label }
     if labels.names.is_empty() { return "" }
     let value = signal(page,node,"aria-labelledby",attr)
     let ids = value.split_whitespace()

@@ -247,6 +247,26 @@ Use `loadMore` for a CSS selector matching one control. For a feed that loads at
 }
 ```
 
+By default, `scroll: true` jumps to the bottom of the document. If the application replaces rows as you move through a long list, set `scrollBy` to a positive step of 1 to 4,096 CSS pixels. For a list inside a scrolling panel, use `scrollContainer` to select the panel. For example, this action reads a product list in 180-pixel steps.
+
+```json
+{
+  "collect": "#products [data-id]",
+  "keyAttr": "data-id",
+  "fields": { "name": { "selector": ".name" } },
+  "scroll": true,
+  "scrollContainer": "#products",
+  "scrollBy": 180,
+  "maxRounds": 12
+}
+```
+
+Choose a step smaller than the height of the visible list so consecutive samples overlap. With `scrollBy`, Spider can cross a window containing only known rows. It waits the full `timeoutMs` for updates, then advances again if the last step moved down and there is more room to scroll. Each step counts toward `maxRounds`. Allow time for duplicate windows in the plan or session deadline.
+
+Use both options only with `scroll: true`. You can omit either option. A container selector must match one element with a positive client height when Spider scrolls it. Without a step, Spider scrolls directly to the bottom of the panel. The row selector still applies to the whole document or the selected frame. Include the panel in the row selector to exclude unrelated rows.
+
+If a list assigns new keys before their labels or prices arrive, a key can appear stable with the previous row's text. When the application marks the panel busy on every refresh, use a selector such as `#products[aria-busy="false"] [data-id]` to sample only completed updates. A separate wait before collection covers only the first window. Without a completion marker, choose `stableMs` longer than the expected delay between field updates and inspect the results for stale pairs.
+
 Spider samples all matches together before the first click or scroll and after each one. Without `keyAttr`, it compares ordered DOM text content, including hidden descendants, or literal attribute values when you specify `attr`. It skips missing attributes and keeps the first occurrence of each exact string, including empty strings. Use a stable identifier such as `data-id` to distinguish items that share a label.
 
 | Option      | Default | Effect                                                                                               |
@@ -272,7 +292,7 @@ Each `collect` appends one entry to `collections` in action order. `rounds` coun
 | `no-new-keys`                                           | A full window passed without a new stable key. Check `conflicts` for changes to known keys.                        |
 | `limit`, `max-rounds`                                   | The value, key, or interaction limit was reached. More items may remain.                                           |
 
-A stop reason doesn't establish that the list is complete. Scrolling moves directly to the document bottom and can skip rows in virtualized lists. Use a more specific selector if a loading placeholder appears in `values`.
+A stop reason doesn't establish that the list is complete. A large scroll step can skip rows in virtualized lists. Use a more specific selector if a loading placeholder appears in `values`.
 
 ### Read open shadow roots
 
@@ -434,4 +454,4 @@ Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, incl
 
 Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, cross-origin frames or POST may render incompletely.
 
-Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. Run `python3 scripts/browser_smart.py` with the native binary built to focus on selective browsing, pooled isolation, authenticated state, frames, assets and API projections. The full binary test also runs `discover` and `article` on the saved field notes.
+Run `node --test renderer/browser-collections.test.mjs` to compare collection with a direct Playwright walk through a virtualized list. Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. Run `python3 scripts/browser_smart.py` with the native binary built to focus on selective browsing, pooled isolation, authenticated state, frames, assets and API projections. The full binary test also runs `discover` and `article` on the saved field notes.

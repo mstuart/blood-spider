@@ -1,0 +1,184 @@
+namespace spider
+
+// The HTML legacy names that can match without a semicolon. Grouping by
+// length lets most URL parameters skip decoding and allocation entirely.
+// benchmarks/attributes/run.py exercises all 106 names from html.entities.
+priv fn legacy_reference(name: str) -> bool {
+    if name.len() == 2 {
+        return match name {
+            "GT" | "LT" | "gt" | "lt" => true,
+            _ => false,
+        }
+    }
+    if name.len() == 3 {
+        return match name {
+            "AMP" | "ETH" | "REG" | "amp" | "deg" | "eth" | "not" | "reg" => true,
+            "shy" | "uml" | "yen" => true,
+            _ => false,
+        }
+    }
+    if name.len() == 4 {
+        return match name {
+            "Auml" | "COPY" | "Euml" | "Iuml" | "Ouml" | "QUOT" | "Uuml" | "auml" => true,
+            "cent" | "copy" | "euml" | "iuml" | "macr" | "nbsp" | "ordf" | "ordm" => true,
+            "ouml" | "para" | "quot" | "sect" | "sup1" | "sup2" | "sup3" | "uuml" => true,
+            "yuml" => true,
+            _ => false,
+        }
+    }
+    if name.len() == 5 {
+        return match name {
+            "AElig" | "Acirc" | "Aring" | "Ecirc" | "Icirc" | "Ocirc" | "THORN" | "Ucirc" => true,
+            "acirc" | "acute" | "aelig" | "aring" | "cedil" | "ecirc" | "icirc" | "iexcl" => true,
+            "laquo" | "micro" | "ocirc" | "pound" | "raquo" | "szlig" | "thorn" | "times" => true,
+            "ucirc" => true,
+            _ => false,
+        }
+    }
+    if name.len() == 6 {
+        return match name {
+            "Aacute" | "Agrave" | "Atilde" | "Ccedil" | "Eacute" | "Egrave" | "Iacute" | "Igrave" => true,
+            "Ntilde" | "Oacute" | "Ograve" | "Oslash" | "Otilde" | "Uacute" | "Ugrave" | "Yacute" => true,
+            "aacute" | "agrave" | "atilde" | "brvbar" | "ccedil" | "curren" | "divide" | "eacute" => true,
+            "egrave" | "frac12" | "frac14" | "frac34" | "iacute" | "igrave" | "iquest" | "middot" => true,
+            "ntilde" | "oacute" | "ograve" | "oslash" | "otilde" | "plusmn" | "uacute" | "ugrave" => true,
+            "yacute" => true,
+            _ => false,
+        }
+    }
+    false
+}
+
+// bsoup 0.3.3 applies text-mode unescaping to attributes. In HTML an
+// otherwise valid bare name is literal before '=' or an ASCII alphanumeric.
+priv fn ambiguous_reference(s: str, from: u64) -> u64 {
+    let bytes: [u8] = s
+    let at = from
+    while at < s.len() {
+        let amp = std.bytes.find_byte(bytes, at, s.len(), '&')
+        if amp == s.len() { break }
+        at = amp + 1
+        if at >= s.len() || !std.text.is_ascii_alpha(bytes[at]) { continue }
+        // The longest HTML named reference has 31 letters.
+        while at < s.len() && at <= amp+32 && std.text.is_ascii_alnum(bytes[at]) { at += 1 }
+        // Only prefixes followed by more letters/digits or '=' can be
+        // ambiguous. A complete &amp; or &copy; needs no lookup.
+        if at <= amp+2 { continue }
+        if at == amp+4 && s[amp..at] == "&amp" && at < s.len() && bytes[at] == ';' { continue }
+        let limit = if at < s.len() && bytes[at] == '=' { at } else { at-1 }
+        let end = amp+3
+        while end <= limit && end <= amp+7 {
+            if legacy_reference(s[amp+1..end]) {
+                if at == s.len() || bytes[at] != ';' { return amp }
+                // A longer full name such as &notin; takes precedence.
+                // Only a fallback like &notit; leaves a trailing ';'.
+                let decoded = bsoup.unescape(s[amp..at+1])
+                if decoded.len() > 1 && decoded.ends_with(";") { return amp }
+                break
+            }
+            end += 1
+        }
+    }
+    s.len()
+}
+
+priv fn repair_attribute(mut page: bsoup.Soup, node: bsoup.Node, key: str, raw: str, amp: u64) {
+    let attr = page.attr_value(node, key) ?? return
+    let ordinary = bsoup.unescape(raw)
+    let list = attr is .Many(_)
+    if list { ordinary = std.text.join(ordinary.split_whitespace(), " ") }
+    if ordinary != attr.to_text() { return }
+    let fixed = ""
+    let begin = 0u64
+    let pos = amp
+    while pos < raw.len() {
+        fixed.push(bsoup.unescape(raw[begin..pos]))
+        fixed.push("&")
+        begin = pos + 1
+        pos = ambiguous_reference(raw, begin)
+    }
+    fixed.push(bsoup.unescape(raw[begin..raw.len()]))
+    if list { page.set_attr_list(node, key, fixed.split_whitespace()) }
+    else { page.set_attr(node, key, fixed) }
+}
+
+// Inspect only a parsed start tag. Quoted values may contain both angle
+// brackets. Never scan for markup in comments, content, or raw scripts.
+priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64) fails { ExtractError } {
+    let bytes: [u8] = html
+    if std.bytes.find_byte(bytes, start, stop, '&') == stop { return }
+    let i = start+1
+    while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
+    let changes = 0u64
+    while i < stop {
+        while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
+        let name = i
+        while i < stop && !std.text.is_ascii_space(bytes[i]) &&
+            bytes[i] != '>' && bytes[i] != '=' && bytes[i] != '/' { i += 1 }
+        if i == name { break }
+        let end = i
+        while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
+        if i == stop || bytes[i] != '=' { continue }
+        i += 1
+        while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
+        if i == stop { break }
+        let quote = bytes[i]
+        let quoted = quote == 34 || quote == 39
+        if quoted { i += 1 }
+        let first = i
+        if quoted { i = std.bytes.find_byte(bytes, i, stop, quote) }
+        else {
+            while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
+        }
+        if i == stop { break }
+        let raw = html[first..i]
+        if quoted { i += 1 }
+        let amp = ambiguous_reference(raw, 0)
+        if amp == raw.len() { continue }
+        // A lookup in bsoup is linear in the attributes on this tag.
+        if changes == 128 { fail .Limit }
+        changes += 1
+        repair_attribute(mut page, node, std.text.ascii_lower_str(html[name..end].clone()), raw, amp)
+    }
+}
+
+// Source positions count Unicode scalars. Follow them in document order,
+// without a line table or another parse of the input.
+priv fn repair_attributes(mut page: bsoup.Soup, html: str) fails { ExtractError } {
+    if ambiguous_reference(html, 0) == html.len() { return }
+    let bytes: [u8] = html
+    let ascii = std.text.char_count(html) == html.len()
+    let cursor = page.root()
+    let previous = page.root()
+    let start = 0u64
+    let i = 0u64
+    let line = 1u64
+    let column = 0u64
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        let pos = page.position(node) ?? continue
+        while line < pos.line {
+            i = std.bytes.find_byte(bytes, i, bytes.len(), '\n')
+            if i == bytes.len() { return }
+            i += 1
+            line += 1
+            column = 0
+        }
+        if ascii && column < pos.column {
+            i += pos.column - column
+            column = pos.column
+        } else {
+            while i < html.len() && column < pos.column {
+                column += 1
+                i += 1
+                while i < html.len() && !html.is_char_boundary(i) { i += 1 }
+            }
+        }
+        if i < html.len() && html.byte(i) == '<' && line == pos.line && column == pos.column {
+            if previous != page.root() { repair_tag(mut page, previous, html, start, i)? }
+            previous = node
+            start = i
+        }
+    }
+    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len())? }
+}

@@ -59,6 +59,34 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
+async function fieldsAndWindows(repo) {
+  const [comparison, windows] = await Promise.all([
+    load("attributes/comparison"),
+    load("poolstore/windows"),
+  ]);
+  const times = windows.timing.summary;
+  const { before, after } = comparison;
+  if (
+    after.version !== "spider 0.24.0" ||
+    after.paths.css.wrong ||
+    after.attributes.css.wrong ||
+    after.attributes.xpath.wrong ||
+    windows.timing.rows.length !== 50
+  ) {
+    throw new Error("Check the attribute and window comparisons");
+  }
+  return `<section id="attribute-coverage" aria-label="HTML link parameters and positional selectors">
+<h2>Did the link survive extraction?</h2>
+<p>The URL <code>/a?x=1&amp;region=US</code> contains a parameter named <code>region</code>. Spider 0.23 read its first three letters as part of an HTML entity. Spider 0.24 keeps the complete parameter.</p>
+<p>Both CSS and XPath matched lxml on ${after.attributes.css.matched.toLocaleString("en-US")} attribute values each. Both missed ${before.attributes.css.wrong} in 0.23. The two projections share the same parser. Generated CSS paths found only their original element in ${after.paths.css.matched} of 39 cases, up from ${before.paths.css.matched}.</p>
+<p><a href="${repo}/tree/main/benchmarks/attributes">Check attribute decoding and selector reuse</a></p></section>
+<section id="small-windows" aria-label="HTTPS transport trials">
+<h2>How much does the transfer method matter?</h2>
+<p>With four jobs and four pages per window, median time fell from ${times.before4.ms.toFixed(2)} to ${times.after4.ms.toFixed(2)} ms. Memory use at that window size barely changed. The aiohttp and lxml client took ${times.peer.ms.toFixed(2)} ms.</p>
+<p>The test used 129 pages on a local HTTPS server. Both Spider builds used the same Linux helper. Only the prototype could use the memory-backed file for a four-page window. The feature is opt-in. Connections to remote sites can spend more time waiting for the server.</p>
+<p><a href="${repo}/tree/main/benchmarks/poolstore">Review all 66 timing and memory trials</a></p></section>`;
+}
+
 export async function replay(repo) {
   const [body, prior, original, timing] = await Promise.all([
     load("unseen/body"),
@@ -81,7 +109,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

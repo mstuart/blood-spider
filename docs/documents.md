@@ -29,6 +29,8 @@ The first command returns `["/paper","/pen"]`. The second totals the boxes and r
 - XPath uses lxml's XPath 1.0 engine. Unions, axes, predicates, text nodes and scalar functions work with the same result types as [spider xpath](xpath.md). A node set returns an array of XPath string values, with prefix and URI pairs for namespace nodes. Scalar results retain their JSON types, with strings for nonfinite numbers.
 - CSS uses cssselect2 on the static tree. Try `:has()`, `:where()`, `:is()`, `:nth-child(2 of .card)`, sibling combinators and case-insensitive attribute selectors. Use `--attr NAME` to read attributes and skip elements missing that attribute. Otherwise, each element contributes its XPath string value. Pseudo-elements are rejected. State such as hover is unavailable. Browser layout and JavaScript have no effect.
 
+For an XML attribute declared as `p:sku`, use `--xml --css 'item[p|sku]' --attr p:sku` with `p` declared on the document root. You can also use an expanded name such as `--attr '{urn:parts}sku'`. The `xml` prefix is built in. Unprefixed attributes such as `sku` select only attributes without a namespace.
+
 Supply trusted expressions. These backends are separate from [native queries](query.md) and schema selectors. A valid expression here may exceed the native subset.
 
 ## Read text and metadata
@@ -44,13 +46,21 @@ python3 -m spider_extract read slides.pptx
 
 Read `text` for the joined body, `blocks` for individual passages, `metadata` for declared fields and `evidence` for the source of each metadata value. Inspect `issues` even when part of the document was readable.
 
-| File        | Text and location                                                                | Limits of interpretation                                                                                                                                       |
-| ----------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| HTML or HTM | Static text blocks with an element XPath                                         | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                                                              |
-| PDF         | Text operators grouped by one-based page, plus PDF Info fields                   | Encrypted PDFs are rejected. No OCR. Empty pages raise a review issue. Verify glyphs and column order.                                                         |
-| DOCX        | Body paragraphs including table cells, indexed in XML order                      | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.                                           |
-| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address | Reads inline and shared strings. Numeric dates can appear as serial numbers. Cached formula results can be stale. Missing caches and cell errors raise issues. |
-| PPTX        | Drawing paragraphs in presentation order, with slide number and part path        | Shape order can differ from visual reading order. Speaker notes are omitted.                                                                                   |
+| File        | Text and location                                                                        | Limits of interpretation                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                                 |
+| PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. No OCR. Empty pages and pages with form widgets raise review issues. Verify glyphs and column order. |
+| DOCX        | Body paragraphs in XML order, including table cells                                      | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.              |
+| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.            |
+| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes are omitted.                                                      |
+
+For PDF forms, review the original page before relying on its text. Some viewers draw field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
+
+For DOCX and PPTX tables, each paragraph in a standard table cell includes one-based `table`, `row` and `column` positions within its XML part. Empty cells advance the column without adding a block. Multiple paragraphs can share a position. Word cells can span several grid columns. Nested tables receive their own table number.
+
+For XLSX, missing row and cell references advance from the previous position, starting at A1. Blank rows and cells still count. The reader decodes Office string escapes in inline strings, shared strings and cached text results. For example, `_x000D_` represents a carriage return and `_x005F_x000D_` represents the literal text `_x000D_`.
+
+For PPTX, chart blocks follow the slide's paragraphs. The `chart` number starts at 1 per slide and `series` starts at 1 per chart. Use `field` to distinguish series names (`tx`), categories (`cat`), values (`val`), coordinates (`xVal`, `yVal`) and bubble sizes (`bubbleSize`). Pair categories with values by their zero-based `point` index within a series. Indexes can have gaps. Each series can repeat its categories. The reader uses classic DrawingML chart literals and caches. It never opens a linked or embedded workbook. Caches can be stale and contain points hidden in the rendered chart. Missing caches and unsupported series data can raise review issues.
 
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
 
@@ -108,6 +118,6 @@ Expect `{"ok":true,"changes":[]}`. To check for drift later, point `--against` a
 
 Use regular local files. A fatal HTML parser limit rejects the entire input, even if part of the page was readable. Text inputs must be UTF-8 and at most 2 MiB. PDF and Office inputs may reach 16 MiB. A parser worker has 512 MiB of address space, 10 CPU seconds and 15 seconds of elapsed time. Each native subprocess has a four-second timeout. These limits do not sandbox parser code. Keep parser dependencies updated and use an isolated account for untrusted files.
 
-Each HTML or XML tree is limited to 100,000 nodes. Selectors may reach 8 KiB. Results allow 10,000 matches, blocks or records, 40,000 top-level fields for structured files, 2 MiB of extracted document text and 8 MiB of serialized JSON. The native discovery and JSON-LD limits also apply. Page, sheet and slide counts may reach 256.
+Each HTML or XML tree is limited to 100,000 nodes. Selectors may reach 8 KiB. Results allow 10,000 matches, blocks or records, 40,000 top-level fields for structured files, 2 MiB of extracted document text and 8 MiB of serialized JSON. The native discovery and JSON-LD limits also apply. Page, sheet, slide and chart counts may each reach 256. PDF pages allow up to 10,000 annotations each.
 
 Office archives allow up to 2,048 members, 8 MiB per member, 32 MiB expanded and a 200:1 compression ratio per member. The reader checks names, rejects duplicates, reads selected parts in memory and follows only internal package references. XML DTDs are rejected and entity resolution is disabled. The CLI never retrieves linked content, evaluates formulas or runs macros. HTML discovery and schema checks use temporary files in a private directory.

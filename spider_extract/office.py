@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from lxml import etree
 
-from .common import MIB, Document, evidence, parse, require
+from .common import MAX_ITEMS, MIB, Document, evidence, parse, require
 
 
 def pdf(data):
@@ -50,6 +50,15 @@ def pdf(data):
                 )
         for i, page in enumerate(reader.pages, 1):
             text = page.extract_text()
+            # Widget values need not appear in the page content stream. Avoid
+            # disclosing hidden, stale or password values from form dictionaries.
+            annotations = page.annotations or ()
+            require(len(annotations) <= MAX_ITEMS, "too many PDF annotations")
+            if any(
+                isinstance(obj := ref.get_object(), dict) and obj.get("/Subtype") == "/Widget"
+                for ref in annotations
+            ):
+                doc.result["issues"].append(f"page {i} has form widgets; values may be missing")
             if not text.strip():
                 doc.result["issues"].append(f"page {i} has no extractable text")
             doc.block(
@@ -65,6 +74,7 @@ NS = {
     "pkg": "http://schemas.openxmlformats.org/package/2006/relationships",
     "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "c": "http://schemas.openxmlformats.org/drawingml/2006/chart",
     "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
     "x": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "dc": "http://purl.org/dc/elements/1.1/",
@@ -92,6 +102,7 @@ class Package:
     def __init__(self, archive):
         self.archive = archive
         self.remaining = 32 * MIB
+        self.charts = 0
         members = archive.infolist()
         require(len(members) <= 2048, "too many archive members")
         require(sum(m.file_size for m in members) <= self.remaining, "expanded archive too large")
@@ -135,7 +146,12 @@ class Package:
             if kind not in kinds or rel.get("Type") != REL + kind:
                 continue
             target = rel.get("Target", "")
-            path = target[1:] if target.startswith("/") else str(base.parent / target)
+            # Slide parts normally refer to ../charts/chartN.xml. Permit one
+            # parent hop to a sibling charts folder inside the package only.
+            if kind == "chart" and target.startswith("../charts/") and len(base.parts) >= 3:
+                path = str(base.parent.parent / target[3:])
+            else:
+                path = target[1:] if target.startswith("/") else str(base.parent / target)
             require(
                 key
                 and key not in results
@@ -171,6 +187,33 @@ def properties(doc, package):
         )
 
 
+def table_positions(root, prefix):
+    """Index physical cells, including empty ones, once per XML part."""
+    positions = {}
+    word = prefix == "w"
+    for table, grid in enumerate(root.iter(tag(prefix + ":tbl")), 1):
+        for row, tr in enumerate(grid.iterchildren(tag(prefix + ":tr")), 1):
+            column = 1
+            if word:
+                before = tr.find("w:trPr/w:gridBefore", NS)
+                if before is not None:
+                    raw = before.get(tag("w:val"), "")
+                    require(re.fullmatch("[0-9]{1,7}", raw), "invalid leading table columns")
+                    column += int(raw)
+            for cell in tr.iterchildren(tag(prefix + ":tc")):
+                positions[cell] = {"table": table, "row": row, "column": column}
+                # DrawingML keeps a physical cell for each merged continuation.
+                # WordprocessingML uses one cell spanning several grid columns.
+                span = cell.find("w:tcPr/w:gridSpan", NS) if word else None
+                if span is None:
+                    column += 1
+                else:
+                    raw = span.get(tag("w:val"), "")
+                    require(re.fullmatch("[0-9]{1,7}", raw) and int(raw) > 0, "invalid table span")
+                    column += int(raw)
+    return positions
+
+
 def paragraphs(doc, root, part, prefix, **extra):
     paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
     controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
@@ -178,6 +221,8 @@ def paragraphs(doc, root, part, prefix, **extra):
         # Match python-docx plain text. Keep a visible hyphen and a separator
         # for a positioned tab without guessing its width or leader pattern.
         controls.update({tag("w:noBreakHyphen"): "-", tag("w:ptab"): "\t", tag("w:cr"): "\n"})
+    positions = table_positions(root, prefix)
+    cell_tag = tag(prefix + ":tc")
     for i, p in enumerate(root.iter(paragraph), 1):
         pieces = []
         walker = etree.iterwalk(p, events=("start",))
@@ -188,27 +233,71 @@ def paragraphs(doc, root, part, prefix, **extra):
                 walker.skip_subtree()
             elif node.tag == text:
                 pieces.append(node.text or "")
-            elif node.tag in controls:
-                # Word also uses w:tab in paragraph properties to define tab stops.
-                if prefix != "w" or node.getparent().tag == run:
-                    pieces.append(controls[node.tag])
+            # Word also uses w:tab in paragraph properties to define tab stops.
+            elif node.tag in controls and (prefix != "w" or node.getparent().tag == run):
+                pieces.append(controls[node.tag])
+        cell = next(p.iterancestors(cell_tag), None) if positions else None
         doc.block(
             "".join(pieces),
             evidence(f"{part}#{prefix}:p[{i}]", "paragraph", 85, "Text runs in XML order"),
             **extra,
+            **positions.get(cell, {}),
         )
 
 
+def spreadsheet_text(value):
+    # ST_Xstring escapes represent UTF-16 code units. Decode once so the
+    # literal "_x005F_x000D_" becomes "_x000D_" rather than a carriage return.
+    if "_x" not in value:
+        return value
+    text = re.sub(
+        r"_x005[Ff]_(x[0-9A-Fa-f]{4}_)|_x([0-9A-Fa-f]{4})_",
+        lambda m: "_" + m[1] if m[1] else chr(int(m[2], 16)),
+        value,
+    )
+    return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+
+
 def rich_string(node):
-    return "".join(t.text or "" for t in node.xpath("x:t | x:r/x:t", namespaces=NS))
+    return "".join(spreadsheet_text(t.text or "") for t in node.xpath("x:t | x:r/x:t", namespaces=NS))
+
+
+def worksheet_cells(root):
+    """Missing references advance one row or cell, even across empty entries."""
+    number = 0
+    for row in root.iterfind("x:sheetData/x:row", NS):
+        declared = row.get("r")
+        if declared is None:
+            number += 1
+        else:
+            require(re.fullmatch("[0-9]{1,7}", declared), "malformed row number")
+            number = int(declared)
+        require(1 <= number <= 1048576, "row outside worksheet")
+        column = 0
+        for cell in row.iterchildren(tag("x:c")):
+            ref = cell.get("r")
+            if ref is None:
+                column += 1
+                n, letters = column, ""
+                while n:
+                    n, rem = divmod(n - 1, 26)
+                    letters = chr(65 + rem) + letters
+                ref = letters + str(number)
+            else:
+                match = re.fullmatch("([A-Z]{1,3})([1-9][0-9]{0,6})", ref)
+                require(match and int(match[2]) <= 1048576, "malformed cell address")
+                column = 0
+                for char in match[1]:
+                    column = column * 26 + ord(char) - 64
+            require(column <= 16384, "column outside worksheet")
+            yield cell, ref
 
 
 def worksheet(doc, root, part, strings, name):
     addresses = set()
     require(root.find("x:sheetData", NS) is not None, "missing worksheet data")
-    for cell in root.iterfind("x:sheetData/x:row/x:c", NS):
-        ref, kind = cell.get("r", ""), cell.get("t", "n")
-        require(re.fullmatch("[A-Z]{1,3}[1-9][0-9]{0,6}", ref), "missing or malformed cell address")
+    for cell, ref in worksheet_cells(root):
+        kind = cell.get("t", "n")
         require(ref not in addresses, "duplicate cell address")
         addresses.add(ref)
         value = cell.findtext("x:v", namespaces=NS)
@@ -230,8 +319,10 @@ def worksheet(doc, root, part, strings, name):
         elif kind == "b":
             require(value in ("0", "1"), "invalid boolean")
             value = "true" if value == "1" else "false"
+        elif kind == "str":
+            value = spreadsheet_text(value or "")
         else:
-            require(kind in ("n", "d", "str"), "unsupported cell type")
+            require(kind in ("n", "d"), "unsupported cell type")
         reason = (
             "Cached formula result may be stale" if cached else "Stored cell value without display formatting"
         )
@@ -242,6 +333,75 @@ def worksheet(doc, root, part, strings, name):
             cell=ref,
             strip=False,
         )
+
+
+CHART_FIELDS = ("tx", "cat", "val", "xVal", "yVal", "bubbleSize")
+
+
+def chart_series(doc, root, part, slide, chart):
+    # The series can reference an embedded workbook or an external source.
+    # Read only literals and caches in this part. Never resolve a formula.
+    series = root.iterfind("c:chart/c:plotArea/*/c:ser", NS)
+    before = len(doc.result["blocks"])
+    missing = False
+    for index, item in enumerate(series, 1):
+        for field in CHART_FIELDS:
+            node = item.find("c:" + field, NS)
+            if node is None:
+                continue
+            source = f"{part}#c:ser[{index}]/c:{field}"
+            context = {"slide": slide, "chart": chart, "series": index, "field": field}
+            label = node.find("c:v", NS)
+            if field == "tx" and label is not None:
+                doc.block(label.text or "", evidence(source, "chart", 85, "Series label"), **context)
+                continue
+            points = node.xpath(
+                "c:strRef/c:strCache/c:pt | c:numRef/c:numCache/c:pt | c:strLit/c:pt | c:numLit/c:pt",
+                namespaces=NS,
+            )
+            if not points:
+                missing = True
+            used = set()
+            for point in points:
+                raw = point.get("idx", "")
+                require(re.fullmatch("[0-9]{1,10}", raw), "missing or malformed chart index")
+                number = int(raw)
+                require(number <= 4294967295 and number not in used, "invalid or duplicate chart index")
+                used.add(number)
+                value = point.findtext("c:v", namespaces=NS)
+                if not value:
+                    missing = True
+                    continue
+                cached = point.getparent().tag in (tag("c:strCache"), tag("c:numCache"))
+                reason = "Cached chart point may be stale" if cached else "Literal chart point"
+                location = f"{source}/c:pt[@idx='{raw}']"
+                doc.block(
+                    value,
+                    evidence(location, "chart", 55 if cached else 85, reason),
+                    strip=False,
+                    point=number,
+                    **context,
+                )
+    if missing or len(doc.result["blocks"]) == before:
+        doc.result["issues"].append(f"slide {slide} chart {chart} has missing or unsupported series data")
+
+
+def slide_text(doc, package, part, slide):
+    root = package.xml(part, "p:sld")
+    paragraphs(doc, root, part, "a", slide=slide)
+    charts = root.findall(".//c:chart", NS)
+    if not charts:
+        return
+    package.charts += len(charts)
+    require(package.charts <= 256, "too many charts")
+    rels = package.relationships(part, {"chart"})
+    for chart, node in enumerate(charts, 1):
+        key = node.get(tag("r:id"))
+        require(key in rels, "missing chart relationship")
+        _, path = rels[key]
+        content = package.xml(path, "c:chartSpace")
+        paragraphs(doc, content, path, "a", slide=slide, chart=chart)
+        chart_series(doc, content, path, slide, chart)
 
 
 def ordered_parts(doc, package, main, slides):
@@ -262,7 +422,7 @@ def ordered_parts(doc, package, main, slides):
         require(source == kind and part not in seen, "missing or duplicate slide or sheet")
         seen.add(part)
         if slides:
-            paragraphs(doc, package.xml(part, "p:sld"), part, "a", slide=i)
+            slide_text(doc, package, part, i)
         else:
             require(item.get("name"), "missing sheet name")
             worksheet(doc, package.xml(part, "x:worksheet"), part, strings, item.get("name"))

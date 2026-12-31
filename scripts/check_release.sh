@@ -14,6 +14,7 @@ tar -xzf "$archive" -C "$work" spider
 python3 -B benchmarks/verify.py
 python3 -B benchmarks/check_extraction.py "$work/spider"
 python3 -I -B scripts/projected_text.py "$work/spider"
+python3 -I -B scripts/form_labels.py "$work/spider"
 python3 -I -B scripts/batch_extract.py "$work/spider"
 python3 -I -B scripts/frontier_release.py "$work/spider"
 python3 -I -B scripts/reader_file.py "$work/spider"
@@ -22,6 +23,7 @@ python3.12 -m venv "$work/python"
 py=$work/python/bin/python
 "$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt
 "$py" -I -B scripts/xpath_positions.py "$work/spider"
+"$py" -I -B benchmarks/attributes/check.py "$work/spider"
 git init -q "$work/articles"
 git -C "$work/articles" fetch -q --depth 1 https://github.com/scrapinghub/article-extraction-benchmark.git 4a3bc979f76c0df73cb95fe272e2fc1b96f9f010
 git init -q "$work/snippets"

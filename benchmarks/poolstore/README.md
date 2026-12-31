@@ -1,5 +1,39 @@
 # Large HTTPS windows on Linux
 
+## Compare four, eight, and sixteen pages per window
+
+With four jobs and a four-page window, the prototype finished faster in all ten paired runs against the 0.22.0 build. The median paired elapsed time ratio was 0.621. At that window size, peak memory barely changed. Choosing four pages instead of sixteen on the prototype reduced the median combined memory peak from 60,172 to 25,822 KiB.
+
+| Configuration | Elapsed | CPU | Combined peak PSS |
+| --- | ---: | ---: | ---: |
+| 0.22.0, window 4 | 540.64 ms | 479.65 ms | 25,828 KiB |
+| Prototype, window 4 | 336.14 ms | 253.43 ms | 25,822 KiB |
+| Prototype, window 8 | 374.04 ms | 295.65 ms | 37,200 KiB |
+| Prototype, window 16 | 390.99 ms | 346.08 ms | 60,172 KiB |
+| aiohttp and lxml | 1,032.67 ms | 1,013.46 ms | Unmeasured |
+
+Both local release builds used the same 0.22.0 HTTPS helper with `SPIDER_POOL_MEMFD=1`. The reference CLI used pipes when every request in a window could start together. The prototype also uses the memory-backed file for those windows. The helper stages bodies in shared memory in either case. The [Python client](../field/peer_client.py) uses aiohttp 3.14.5 and lxml 6.1.1 on Python 3.12.14. It emits smaller records in completion order.
+
+The [66 trials](windows.json) used a loopback server with 129 pages, 186,630,260 bytes of HTML, four connections, and no added delay. The runner verified request coverage, robots exclusions, URLs, headings, and success flags. All Spider runs produced identical output bytes. The timing medians include startup and shutdown across ten rounds in rotating order. Four separate rounds per Spider configuration sampled the client and helper's combined proportional set size (PSS). Sampling can miss short peaks. No trial recorded a CPU quota hit. On sites with uneven response times, [larger windows](../windows/) can reduce idle time.
+
+Verify the archive offline with Python 3.12. The [runner](windows.py) checks the archive digest, fixture, trial order, counters, output digests, and timing medians. It reports the median memory peaks from the samples.
+
+```sh
+python3 -I -B benchmarks/poolstore/windows.py --verify
+```
+
+To repeat the comparison, use Linux with the [worker prerequisites](#repeat-locally), a reference CLI, the CLI under test, and one compatible helper. Read the [visibility and lifetime warnings](../../pool/README.md#opt-in-to-memory-backed-window-transfers-on-linux) first. Install the Python packages in a virtual environment or omit `--peer` to compare Spider builds alone.
+
+```sh
+python3 -m pip install aiohttp==3.14.5 lxml==6.1.1
+python3 -B scripts/compact_frames.py ./spider
+python3 -I -B benchmarks/poolstore/windows.py --peer \
+  --baseline /path/to/reference/spider --spider ./spider --pool ./spider-pool > local-windows.json
+python3 -I -B benchmarks/poolstore/windows.py --verify local-windows.json
+```
+
+Compare `before4` and `after4` to isolate the build change. Compare `after4`, `after8`, and `after16` to vary the window on the same build. Pass `--workload small` to test 1,000 small pages.
+
 ## Compare Spider 0.19 with a Python crawler
 
 We ran each configuration 12 times on 129 pages from a local HTTPS server. The 186,630,260 bytes of HTML were identical across configurations. Each crawler used four connections. The test checked the request set, robots rules, URLs, headings and success flags. Spider used windows of 16 and returned records in order. The [Python client](../field/peer_client.py) writes shorter records as tasks finish. It uses aiohttp 3.14.5 and lxml 6.1.1.

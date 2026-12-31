@@ -8,9 +8,19 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare
+import windows
 
 
 def offline():
+    recorded = windows.read_verified(windows.ARCHIVE)
+    for key, value in (("samples", 0), ("pss_kib", 1), ("shmem_kib", 0)):
+        bad = deepcopy(recorded)
+        bad["memory"]["rows"][0][key] = value
+        try:
+            windows.verify(bad)
+        except ValueError:
+            continue
+        raise AssertionError(key)
     data = json.loads(compare.ARCHIVE.read_bytes())
     assert compare.verify(data) == (144, 0)
     for key, value in (("round", 1), ("requests", 129), ("connections", 5), ("ms", -1),

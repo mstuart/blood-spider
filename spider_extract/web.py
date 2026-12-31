@@ -14,6 +14,8 @@ def query(root, args):
     expression = args["xpath"] if args["xpath"] is not None else args["css"]
     require(0 < len(expression.encode()) <= 8192, "empty or oversized selector")
     ns = {key or "default": value for key, value in root.nsmap.items()}
+    if args["xml"]:
+        ns["xml"] = "http://www.w3.org/XML/1998/namespace"
     if args["xpath"] is not None:
         matches = etree.XPath(expression, namespaces=ns, regexp=False, smart_strings=False)(root)
         if not isinstance(matches, list):
@@ -26,6 +28,11 @@ def query(root, args):
         wrapper = cssselect2.ElementWrapper
         tree = wrapper.from_xml_root(root) if args["xml"] else wrapper.from_html_root(root)
         attr = args["attr"]
+        if args["xml"] and attr and ":" in attr and not attr.startswith("{"):
+            # lxml.get expects a Clark name even when the selector uses a prefix.
+            prefix, local = attr.split(":", 1)
+            require(prefix in ns and local and ":" not in local, "invalid XML attribute prefix or name")
+            attr = f"{{{ns[prefix]}}}{local}"
         matches = (
             item.etree_element if attr is None else item.etree_element.get(attr)
             for item in tree.query_all(*selectors)

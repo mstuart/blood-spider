@@ -37,6 +37,7 @@ priv fn parse_reader_html(html: str) -> bsoup.Soup fails { ExtractError } {
         if nodes > 100000 { fail .Limit }
         cursor = next
     }
+    repair_attributes(mut page, html)?
     move page
 }
 

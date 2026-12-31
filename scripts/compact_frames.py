@@ -19,6 +19,7 @@ INDEX = "".join(f'<a href="{path}">Next</a>' for path in CHILDREN)
 CONTENT_TYPE = b"text/html"
 THRESHOLD = 16 * 1024
 LARGE = 256 * 1024
+SHORT = ("short", "store-short", "store-ordinary", "store-delayed")
 
 
 def page(path):
@@ -74,17 +75,37 @@ def handoff(frames, fd):
 
 
 def worker(mode):
-    """Return one robots response, the index, and a single window of pages."""
+    """Check the negotiated protocol and return synthetic responses in discovery order."""
     output = sys.stdout.buffer
     request("BSP1", ["/robots.txt"], ROBOTS)
-    shared = mode.startswith("store-")
-    if shared or mode in ("short-store", "wrong-name"):
+    offered = mode.startswith("store-")
+    shared = offered and mode != "store-ordinary"
+    if offered or mode in ("short-store", "wrong-name"):
         fd = offer_store(mode)
-    output.write(frame("User-agent: *\nAllow: /\n", b"text/plain"))
+    policy = "User-agent: *\nAllow: /\n"
+    if mode == "store-delayed":
+        # A verified offer is visible now, but a robots redirect must still use BSP1.
+        location = b"/rules"
+        output.write(FRAME.pack(0, 302, 0, len(location), 0, 0, 0) + location)
+        output.flush()
+        request("BSP1", ["/rules"], ROBOTS)
+        policy += "Crawl-delay: 0.01\n"
+    output.write(frame(policy, b"text/plain"))
     output.flush()
-    request("BSP1", ["/"], PAGE)
+    request("BSM1" if shared else "BSP1", ["/"], PAGE, jobs=1 if shared else None)
     output.write(frame(INDEX))
     output.flush()
+    if mode in SHORT:
+        # Four active requests, then two reusing the first two store slots.
+        # A positive crawl delay forces single requests throughout.
+        width = 1 if mode == "store-delayed" else 4
+        for start in range(0, 6, width):
+            paths = CHILDREN[start:min(start + width, 6)]
+            request("BSM1" if shared else "BSP1", paths, PAGE, jobs=len(paths) if shared else None)
+            packets = [frame(page(path)) for path in paths]
+            output.write(b"".join(handoff(packets, fd) if shared else packets))
+            output.flush()
+        return
     request("BSM1" if shared else "BSW1", CHILDREN, PAGE, jobs=4)
     frames = [frame(page(path)) for path in CHILDREN]
     compressed = gzip.compress(page("/10").encode(), mtime=0)
@@ -127,17 +148,20 @@ def check(binary, helper, mode):
     helper.write_text(f"#!/bin/sh\nexec {shlex.join(command)}\n")
     helper.chmod(0o700)
     extra = ["--keep-going"] if mode in ("mixed", "store-mixed") else []
+    children = CHILDREN[:6] if mode in SHORT else CHILDREN
+    if mode != "store-ordinary":
+        extra += ["--window", "4" if mode in SHORT else "16"]
     run = subprocess.run(
         [binary, "crawl", ORIGIN + "/", "--https-pool", helper, "--jobs", "4",
-         "--window", "16", "--depth", "1", "--limit", "17", "--stream",
+         "--depth", "1", "--limit", str(1 + len(children)), "--stream",
          "--retries", "0", "--delay-ms", "0", *extra],
         cwd=helper.parent, capture_output=True, timeout=15,
     )
     expected = [("/", INDEX)]
-    if mode in ("complete", "mixed", "store-complete", "store-mixed", "short-store", "wrong-name"):
+    if mode in (*SHORT, "complete", "mixed", "store-complete", "store-mixed", "short-store", "wrong-name"):
         mode = mode.removeprefix("store-")
         assert run.returncode == int(mode == "mixed"), run.stderr
-        expected.extend((path, page(path)) for path in CHILDREN if mode != "mixed" or path not in ("/2", "/13"))
+        expected.extend((path, page(path)) for path in children if mode != "mixed" or path not in ("/2", "/13"))
     else:
         # A bad final frame must not publish any part of its window.
         error = b"CrawlError.Limit" if mode == "long-body" else b"CrawlError.Transport"
@@ -156,11 +180,11 @@ if __name__ == "__main__":
     else:
         executable = Path(sys.argv[1]).resolve(strict=True)
         with tempfile.TemporaryDirectory() as directory:
-            for scenario in ("complete", "mixed", "bad-field", "bad-error",
+            for scenario in ("short", "complete", "mixed", "bad-field", "bad-error",
                              "long-field", "long-body", "short-header", "short-body"):
                 check(executable, Path(directory) / "worker", scenario)
             if sys.platform == "linux" and hasattr(os, "memfd_create") and Path("/proc/self/fd").is_dir():
-                for scenario in ("store-complete", "store-mixed", "store-cut-header", "store-cut-file",
+                for scenario in (*SHORT[1:], "store-complete", "store-mixed", "store-cut-header", "store-cut-file",
                                  "wrong-name", "short-store"):
                     check(executable, Path(directory) / "worker", scenario)
         print("Verified HTTPS frame sizes, mixed failures, compression and truncated windows")

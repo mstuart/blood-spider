@@ -1,13 +1,19 @@
-# Blood Spider 0.23.0
+# Blood Spider 0.24.0
 
-## Recover more of a story
+## Keep links and form values accurate
 
-[The article reader](https://github.com/mstuart/blood-spider/blob/v0.23.0/docs/articles.md#check-for-missing-sections) can now recognize sectioned guides, prose inside sharing controls, and some stories split across server-rendered HTML fragments. It reads the saved HTML without running scripts.
+Spider now preserves query parameters such as `&region=US` when reading URLs from HTML attributes. The [attribute comparison](https://github.com/mstuart/blood-spider/tree/v0.24.0/benchmarks/attributes) matched lxml on all 3,195 values for both CSS and XPath. Generated CSS paths selected only the original element in 39 of 39 cases, up from 28 of 39.
 
-On [295 previously scored articles](https://github.com/mstuart/blood-spider/blob/v0.23.0/benchmarks/prospective/DEVELOPMENT.md), six empty results returned text and four partial results improved. Mean word F1 rose from 0.9287 to 0.9605. Spider also included more unwanted snippets, up from 5.37% to 5.99%. These are development results on known pages.
+If a field changes from an adult fare to a child fare, [saved layouts](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/adaptive.md#check-a-form-field-against-its-label) now check the associated `label for` even if the input ID stays the same. You can keep your existing snapshots.
 
-## Keep other sites moving after a robots timeout
+## Read lists that reuse the same rows
 
-When a request for `robots.txt` times out within a valid lease, [the queue worker](https://github.com/mstuart/blood-spider/blob/v0.23.0/docs/frontier.md) records the failures without visiting those pages. It continues with ready work on other sites. Use `frontier requeue` to retry the affected visits.
+Use `scrollBy` to [collect a list](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/browser.md#collect-a-changing-list) in smaller steps. Add `scrollContainer` when the list has its own scrollbar. If values arrive later than row IDs, wait for a readiness marker before collecting them.
 
-If the worker runs out of lease time or loses its connection to the pool, the batch stays pending for another worker.
+## Preserve document structure
+
+The [document readers](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/documents.md) keep table positions across blank cells, read PowerPoint chart data, infer omitted spreadsheet addresses and resolve namespaced XML attributes. PDF pages with form fields now carry a review warning.
+
+## Use the Linux transfer store with a smaller window
+
+With `SPIDER_POOL_MEMFD=1`, Spider can now read large responses from the memory-backed file when the window size equals the number of jobs. A [loopback comparison](https://github.com/mstuart/blood-spider/tree/v0.24.0/benchmarks/poolstore) measured 336 ms for the prototype and 541 ms for 0.22 with four jobs and a four-page window. Memory use at that window size barely changed. The option remains off by default.

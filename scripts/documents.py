@@ -9,7 +9,13 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from pypdf import PdfWriter
-from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+from pypdf.generic import (
+    ArrayObject,
+    DecodedStreamObject,
+    DictionaryObject,
+    NameObject,
+    TextStringObject,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
@@ -19,6 +25,7 @@ REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 X = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+C = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
@@ -38,6 +45,11 @@ def queries(tmp):
     feed = DOCS / "feed.xml"
     assert run("query", feed, "--xml", "--xpath", "sum(//default:item/@boxes)") == 7
     assert run("query", feed, "--xml", "--css", "default|item:nth-of-type(2)", "--attr", "sku") == ["PT-02"]
+    parts = tmp / "parts.xml"
+    parts.write_text('<parts xmlns:p="urn:parts"><item p:sku="A" sku="B" xml:lang="de"/></parts>')
+    for attr, expected in [("p:sku", "A"), ("{urn:parts}sku", "A"), ("xml:lang", "de"), ("sku", "B")]:
+        assert run("query", parts, "--xml", "--css", "item[p|sku]", "--attr", attr) == [expected]
+    run("query", parts, "--xml", "--css", "item", "--attr", "unknown:sku", status=2)
     assert run("query", CATALOG, "--xpath", "//h2/ancestor::article[1]/@data-sku | //title/text()") == [
         "Pier stationery",
         "PT-01",
@@ -207,6 +219,19 @@ def pdf(tmp):
     result = run("read", file)
     assert result["text"] == "Delivery" and result["metadata"]["title"] == "Dispatch"
     assert result["blocks"][0]["location"] == "page[1]"
+    widget = DictionaryObject(
+        {
+            NameObject("/Subtype"): NameObject("/Widget"),
+            NameObject("/FT"): NameObject("/Tx"),
+            NameObject("/V"): TextStringObject("private-field-value"),
+        }
+    )
+    page.annotations = ArrayObject([widget])
+    writer.write(file)
+    result = run("read", file, status=1)
+    assert result["text"] == "Delivery" and "private-field-value" not in json.dumps(result)
+    assert len(result["issues"]) == 1 and "page 1 has form widgets" in result["issues"][0]
+    page.annotations = None
     writer.add_blank_page(width=200, height=200)
     writer.write(file)
     assert run("read", file, status=1)["issues"] == ["page 2 has no extractable text"]
@@ -267,6 +292,20 @@ def office(tmp):
         (main + "#w:p[1]", "Lot AC-12\t19 cartons"),
         (main + "#w:p[2]", "Lot AC-13\t8 cartons\nFragile"),
     ]
+    assert [(b["table"], b["row"], b["column"]) for b in result["blocks"]] == [(1, 1, 1), (1, 2, 1)]
+    sparse = f"""<w:document xmlns:w="{W}"><w:body><w:tbl><w:tr>
+        <w:trPr><w:gridBefore w:val="1"/></w:trPr>
+        <w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>East</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p/></w:tc>
+        <w:tc><w:p><w:r><w:t>West</w:t></w:r></w:p>
+          <w:tbl><w:tr><w:tc><w:p><w:r><w:t>Nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        </w:tc></w:tr></w:tbl></w:body></w:document>"""
+    archive(doc, main, {main: sparse})
+    assert [(b["table"], b["column"], b["text"]) for b in run("read", doc)["blocks"]] == [
+        (1, 2, "East"),
+        (1, 5, "West"),
+        (2, 1, "Nested"),
+    ]
     for parts in [
         {main: "<!DOCTYPE document>" + body},
         {main: body, "../escape": "unsafe"},
@@ -292,6 +331,7 @@ def office(tmp):
     archive(slides, main, parts)
     blocks = run("read", slides)["blocks"]
     assert [(b["slide"], b["text"]) for b in blocks] == [(1, "b"), (2, "a")]
+    charts(slides, main, parts)
     book = tmp / "data.xlsx"
     main = "xl/workbook.xml"
     parts = {
@@ -317,6 +357,79 @@ def office(tmp):
     parts["xl/sheet.xml"] = sheet.replace("<v>0", "<v>-1")
     archive(book, main, parts)
     run("read", book, status=2)
+    parts["xl/strings.xml"] = f'<sst xmlns="{X}"><si><t>List_x000D_West</t></si></sst>'
+    sparse = f"""<worksheet xmlns="{X}"><sheetData><row r="3"><c/><c t="s"><v>0</v></c>
+      <c r="Z3" t="inlineStr"><is><t>_x005F_x000D_</t></is></c><c><v>14</v></c></row>
+      <row/><row><c t="str"><f>LABEL</f><v>_xD83D__xDE82_</v></c>
+      <c t="inlineStr"><is><t>_x005F_x005F_x0012_</t></is></c></row></sheetData></worksheet>"""
+    parts["xl/sheet.xml"] = sparse
+    archive(book, main, parts)
+    blocks = run("read", book)["blocks"]
+    assert [(b["cell"], b["text"]) for b in blocks] == [
+        ("B3", "List\rWest"),
+        ("Z3", "_x000D_"),
+        ("AA3", "14"),
+        ("A5", "🚂"),
+        ("B5", "_x005F_x0012_"),
+    ]
+    for bad in ('r="B3"', 'r="XFD3"', 'r="Z0"', 'r="Z1048577"'):
+        parts["xl/sheet.xml"] = sparse.replace('r="Z3"', bad)
+        archive(book, main, parts)
+        run("read", book, status=2)
+
+
+def charts(slides, main, base):
+    parts = dict(base)
+    slide = "ppt/slides/b.xml"
+    rels = "ppt/slides/_rels/b.xml.rels"
+    chart = "ppt/charts/sales.xml"
+    parts[slide] = f"""<sld xmlns="{P}" xmlns:a="{A}" xmlns:c="{C}" xmlns:r="{REL}">
+        <a:tbl><a:tr><a:tc gridSpan="2"><a:p><a:r><a:t>Area</a:t></a:r></a:p></a:tc>
+        <a:tc hMerge="1"><a:p/></a:tc><a:tc><a:p><a:r><a:t>West</a:t></a:r></a:p></a:tc>
+        </a:tr></a:tbl><c:chart r:id="r1"/></sld>"""
+    parts[rels] = relations(("chart", "../charts/sales.xml"))
+    data = f"""<c:chartSpace xmlns:c="{C}" xmlns:a="{A}"><c:chart>
+        <c:title><c:tx><c:rich><a:p><a:r><a:t>Loads</a:t></a:r></a:p></c:rich></c:tx></c:title>
+        <c:plotArea><c:barChart><c:ser>
+        <c:tx><c:v>Freight</c:v></c:tx>
+        <c:cat><c:strLit><c:pt idx="2"><c:v>East</c:v></c:pt></c:strLit></c:cat>
+        <c:val><c:numRef><c:f>Sheet1!$B$1</c:f><c:numCache>
+        <c:pt idx="2"><c:v>0</c:v></c:pt><c:pt idx="5"><c:v>14</c:v></c:pt>
+        </c:numCache></c:numRef></c:val>
+        </c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>"""
+    parts[chart] = data
+    archive(slides, main, parts)
+    blocks = run("read", slides)["blocks"]
+    assert [(b["text"], b["column"]) for b in blocks[:2]] == [("Area", 1), ("West", 3)]
+    assert blocks[2]["chart"] == 1 and blocks[2]["text"] == "Loads"
+    assert [
+        (b["slide"], b["chart"], b["series"], b["field"], b.get("point"), b["text"]) for b in blocks[3:-1]
+    ] == [
+        (1, 1, 1, "tx", None, "Freight"),
+        (1, 1, 1, "cat", 2, "East"),
+        (1, 1, 1, "val", 2, "0"),
+        (1, 1, 1, "val", 5, "14"),
+    ]
+    assert blocks[5]["location"].startswith(chart + "#") and blocks[5]["confidence"] == 55
+    assert blocks[-1]["slide"] == 2 and blocks[-1]["text"] == "a"
+    parts[chart] = data.replace("numCache", "unsupported")
+    archive(slides, main, parts)
+    assert run("read", slides, status=1)["issues"]
+    for bad in ('idx="2"', 'idx="-1"', 'idx="9999999999"'):
+        parts[chart] = data.replace('idx="5"', bad)
+        archive(slides, main, parts)
+        run("read", slides, status=2)
+    parts[chart] = data
+    target = '<c:chart r:id="r1"/>'
+    archive(slides, main, {**parts, slide: parts[slide].replace(target, target * 257)})
+    run("read", slides, status=2)
+    external = parts[rels].replace('Target="', 'TargetMode="External" Target="')
+    archive(slides, main, {**parts, rels: external})
+    run("read", slides, status=2)
+    for bad in ("../../charts/sales.xml", "https://example.invalid/chart.xml", "../charts/../../other.xml"):
+        parts[rels] = relations(("chart", bad))
+        archive(slides, main, parts)
+        run("read", slides, status=2)
 
 
 if __name__ == "__main__":

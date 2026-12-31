@@ -26,7 +26,8 @@ export const fieldNamePattern = "^(?!(?:constructor|prototype)$)[A-Za-z][A-Za-z0
 // Plan and session selectors share the same argument names and validation.
 export const selectors = new Map([
   ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
-  ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "maxRounds", "stableMs", "timeoutMs"]],
+  ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "scrollBy", "scrollContainer",
+    "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
   ["select", ["value"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
@@ -76,8 +77,14 @@ export function validate(action, origin, frames = false) {
   if (key === "collect") {
     if (action.keyAttr !== undefined || action.fields !== undefined) checkRow(action);
     check((action.loadMore !== undefined) !== (action.scroll !== undefined));
-    if (action.loadMore !== undefined) checkSelector(action.loadMore);
-    else check(action.scroll === true);
+    if (action.loadMore !== undefined) {
+      checkSelector(action.loadMore);
+      check(action.scrollBy === undefined && action.scrollContainer === undefined);
+    } else {
+      check(action.scroll === true);
+      if (action.scrollBy !== undefined) number(action.scrollBy, 4096);
+      if (action.scrollContainer !== undefined) checkSelector(action.scrollContainer);
+    }
     if (action.maxRounds !== undefined) number(action.maxRounds, 20);
     check((stableMs ?? defaultStableMs) < (timeoutMs ?? defaultRoundMs));
   }

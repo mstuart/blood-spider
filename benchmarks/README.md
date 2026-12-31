@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.24, [check attribute decoding and generated paths](attributes/), [compare small HTTPS windows with aiohttp and lxml](poolstore/), and [review the mixed-page evaluation protocol](webmain/MEASUREMENT.md).
+
 For 0.23, [check the changes on the same 295 articles](prospective/DEVELOPMENT.md). The first scores stay separate from this development replay.
 
 For 0.22, [check the first comparison on 295 reserved articles](prospective/RESULTS.md). Trafilatura had higher mean word F1. Spider matched more articles exactly and left six empty.

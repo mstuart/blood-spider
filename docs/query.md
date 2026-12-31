@@ -66,6 +66,16 @@ The optional `base` on `links` or `attr` resolves references into HTTP(S) URLs a
 }
 ```
 
+### Preserve query parameters
+
+In an HTML attribute, `/tickets?date=today&region=US` keeps the literal `&region=US`. The same applies to parameter names such as `&currency=EUR` that start with a legacy entity name. The CSS, XPath and link readers now agree on those values. An explicit `&reg;` still decodes to `®`. Text outside the attribute follows ordinary HTML text rules.
+
+Check for duplicate attributes if a saved link differs from the browser. In 0.24, a tag with two `href` values can produce a different destination. This is especially hard to detect when a literal character and a reference decode to the same text.
+
+[Compare the projected values with lxml](../benchmarks/attributes/). If a tag needs more than 128 attribute repairs, Spider stops with a limit error.
+
+CSS paths generated for a fragment now start with a selector for a top-level element. This avoids matching an identical path inside another element. Generate a new path if the document structure changes.
+
 ### Terminal selectors
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.

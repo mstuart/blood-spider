@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.24
+
+- [Preserve URL parameters](docs/query.md#preserve-query-parameters) such as `&region=US` in links and attribute queries. Generated CSS paths also distinguish top-level elements from nested copies.
+- [Check a form field against its label](docs/adaptive.md#check-a-form-field-against-its-label). If `Adult fare` becomes `Child fare`, a saved layout can now withhold the value even when the input ID stays the same.
+- [Collect a changing list](docs/browser.md#collect-a-changing-list) in smaller steps with `scrollBy`, including inside a `scrollContainer`.
+- [Read chart data and table positions](docs/documents.md) from Office files and check PDF pages for form fields.
+- [Compare HTTPS window sizes](benchmarks/poolstore/). The opt-in Linux memory store now works when the window has as many requests as available jobs.
+
 ## What changed in 0.23
 
 When one site times out on `robots.txt`, [the local queue worker](docs/frontier.md) records the failed visits and continues with other sites. Retry them with `frontier requeue`. An expired lease still leaves work pending.

@@ -1,0 +1,54 @@
+namespace spider
+
+test "preserve ambiguous ampersands in HTML links, selectors and fields" {
+    let url = "/tickets?day=Fri&region=US&currency=USD&timeslot=2"
+    let html = "🎫\nCafé <A title='1 > 0' HREF = '$url'>Tickets</A>"
+    let doc = Document.parse(html)?
+    assert doc.css("a::attr(href)")?[0] == url
+    assert doc.xpath("//a/@href")?[0] == url
+    assert doc.xpath("//a[@href='$url']")?[0] == "Tickets"
+    assert doc.css("a[href='$url']")?[0] == "Tickets"
+    let links = doc.query([], Projection { get: "links", base: "https://example.org/" })?
+    assert links.len() == 1 && links[0] == "https://example.org$url"
+    let row = select_values(html, Field { name: "url", xpath: "//a/@href" })?
+    assert row.len() == 1 && row[0] == url
+}
+
+test "attribute repair leaves named numeric and already encoded values alone" {
+    let doc = Document.parse(r#"<i title="&notin; &notit; &copy=1 &copy; &copy! &gt=2 &reg9"></i>
+        <i title='&#38;region=US &#x26;currency=USD &amp;timeslot=2'></i>
+        <i title=Q&copy=4></i><i title='®ion=EU &amp;amp; &semi;'></i>
+        <i title='&amp &reg &unknown; &not;it; &region &lt9 &AMP=2'></i>"#)?
+    let titles = doc.css("i::attr(title)")?
+    assert titles.len() == 5 && titles[0] == "∉ &notit; &copy=1 © ©! &gt=2 &reg9"
+    assert titles[1] == "&region=US &currency=USD &timeslot=2"
+    assert titles[2] == "Q&copy=4" && titles[3] == "®ion=EU &amp; ;"
+    assert titles[4] == "& ® &unknown; ¬it; &region &lt9 &AMP=2"
+}
+
+test "repair only actual attributes and preserve classes and raw script" {
+    let script = "const link = '<a href=\"?a=1&region=GB\">';"
+    let original = "<!-- <a href='?x&reg=1'> --><script>$script</script><p>&copy; &amp; &reg;</p>"
+    let doc = Document.parse("$original<b class='item   sale&region=GB' data-id='A&reg123'>Open</b>")?
+    assert doc.css("a")?.is_empty() && doc.css("p")?[0] == "© & ®"
+    assert doc.query([.Css("script")], Projection { get: "direct" })?[0] == script
+    assert doc.css("b.item::attr(class)")?[0] == "item sale&region=GB"
+    assert doc.css("b::attr(data-id)")?[0] == "A&reg123"
+}
+
+test "attribute repair stops before returning a partially corrected document" {
+    let tag = "<a"
+    for i in 0..128 { tag.push(" data-field-$i='Q&reg=4'") }
+    let doc = Document.parse("$tag>Link</a>")?
+    assert doc.xpath("//a/@data-field-127")?[0] == "Q&reg=4"
+    assert (try Document.parse("$tag title='Q&copy=1'>Link</a>")) is .Err(ExtractError.Limit)
+}
+
+test "attribute repair tracks ASCII and non-ASCII positions across line breaks" {
+    for prefix in ["Travel", "Båtar 🎫"] {
+        let html = "$prefix<a href='?k=1&category=home'>A</a>\r\n\n<i>Before</i>\n<a\n href='?k=1&region=SE'>B</a><a href='?c&cent1'>C</a>"
+        let values = Document.parse(html)?.xpath("//a/@href")?
+        assert values.len() == 3 && values[0] == "?k=1&category=home"
+        assert values[1] == "?k=1&region=SE" && values[2] == "?c&cent1"
+    }
+}

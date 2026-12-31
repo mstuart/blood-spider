@@ -67,3 +67,15 @@ test "query subtree removal, nested scopes and duplicate links" {
         Contract { fields: [Field { name: "link", css: "a::attr(href)" }] }, [])?
     assert rows[0].fields[0].value == "/one"
 }
+
+test "query generated CSS selects only the original node across repeated fragments" {
+    let fragment = "<div><span>Price</span><div><span>Shipping</span></div></div>"
+    for source in [fragment.clone(), "$fragment<div><span>Stock</span></div>",
+        "<div><span>Tax</span></div>$fragment", "<html><body>$fragment</body></html>"] {
+        let doc = Document.parse(source)?
+        let paths = doc.query([.Text(Search { pattern: "Price" })], Projection { get: "css" })?
+        assert paths.len() == 1
+        let matches = doc.css(paths[0])?
+        assert matches.len() == 1 && matches[0] == "Price"
+    }
+}

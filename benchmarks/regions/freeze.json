@@ -1,0 +1,70 @@
+{
+  "protocol": {
+    "files": {
+      "manifest.json": "354c8c6e8282c8ffd7fe5cfeeb0e3e34d28aa0b0eda4f53e14347960c67752e0",
+      "PROTOCOL.md": "887db20e2c1565c83757e1c0cfae76d0ff1a8a4aae06a8c665f540496d1dcb78",
+      "screen.py": "cec1c25882959ce08e39d7e9fc46854f6a1b6cb4f0242aa0eefc4d7015762500",
+      "test.py": "7fd422d6844c6bd894869ce142f8ed2c388f908983830c09af0ff6964034a731",
+      "experiment.py": "9a85b4e8c1e935b05bdd46c45eab0d806e7d8393405130afe002d6f0bb09946c",
+      "test_experiment.py": "79cf271db3ada4cba809524b74f0300182f1c42e114bb2a94aa1fa3b6af804a2",
+      "EXPERIMENT.md": "f1807433b5d7de55e7424bff6bcdf32e7fc43aeb6df6ba2ce3d6bd2edec3e3f3",
+      "../daniel/audit_sites.py": "e0d2307b77e9cd68bf352aab06660bddc9f62202819703302187f5913abb43b3",
+      "../webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+      "../webmain/select_pages.py": "e782b1e1b56bea25c1b6e31cff28cc69198766a8626b2c773558f01b905c127d",
+      "../wcxb/audit.py": "f5cf88579181df853f2f83605383036e9901a1e9dd93825a24b1bb431b009f5b",
+      "../wcxb/source.py": "6710507625dc0b0cd5af0e56d7796f20b0a633f1552450f1a84a9186dbd40348",
+      "../unseen/prepare.py": "6cd3c20db4a3ea0479d43ce3f4409461227b7c5a3276abb9ee0574ebbe0b5678",
+      "../webmain/prospective.py": "ced077c0075c7b5895055be4f4ac18378e29803f92a41ba69d7cb40020adf4b8",
+      "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02"
+    },
+    "membership": "3110da0521ec73c3256a9b0b36aaa0a72f97fc89d59270c63ab49b3c8a53854b",
+    "pages": 5593,
+    "sites": 4611,
+    "releases": {
+      "candidate": "0.33.0",
+      "previous": "0.32.0"
+    },
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2"
+    },
+    "python": "3.12.14",
+    "target": "linux-x86_64",
+    "command": [
+      "markdown",
+      "FILE",
+      "--main",
+      "--large-file"
+    ],
+    "peer": "preimport_fork_markdown_no_comments",
+    "timeout_seconds": 30,
+    "primary": "site_mean_word_f1_candidate_minus_trafilatura",
+    "seed": 3801,
+    "draws": 10000
+  },
+  "sha256": {
+    "candidate": {
+      "archive": "8dbad0cdc454ed7749d5fd3e6dcb23e02ef0e761d0964fcc207850055112a8d8",
+      "binary": "959e90dcd8e6f35fb16d42bab534bc9654a424aae740a796eab124acb756f3f0",
+      "checksums": "202e45a3f7365f53b2687baca36acd06874e19de78085184b31db458f9a4820c"
+    },
+    "previous": {
+      "archive": "998aa89982f93b378f235d0e8924d4ad96543728b6273831d11f4e9732b8113a",
+      "binary": "ee5f6c7d47a3f61d87e494ae0ddd12fff939d11f97df7ddfccec27ad655404ab",
+      "checksums": "8fdfe82c65563ad3cd6a286b24e4812e09d8135e0241199788c6442662ba0c68"
+    }
+  }
+}

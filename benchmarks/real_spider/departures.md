@@ -21,7 +21,7 @@ The control and target trips swap positions on every page. Each trip has a stabl
 
 In the hidden-copy case, the old platform 7 remains in a hidden section. The active platform is 6. Spider 0.4.0 with recovery finds 6. With a witness, it withholds the result because both elements still have the witness attribute. For a passenger alert, decide whether a missed update or an incorrect platform would cost more before changing that requirement.
 
-Version 0.5 excludes hidden copies when it counts witnesses. Without a witness it withholds just one valid update. These are repeat measurements on known pages. [See every expected and observed value](../departures.json).
+Versions 0.6 through 0.10.1 made the same 72 decisions as 0.5 across these four settings. Version 0.5 excludes hidden copies when it counts witnesses. Without a witness it withholds just one valid update. These are repeat measurements on known pages. [See every expected and observed value](../departures.json).
 
 ## Reproduce
 
@@ -29,7 +29,15 @@ Keep the 0.5.0 binary at `./spider`. Extract the [0.3.0](https://github.com/mstu
 
 ```sh
 python3 benchmarks/departures.py ./v03/spider ./v04/spider ./spider > observed.json
-diff -u benchmarks/departures.json observed.json
+python3 - <<'PY'
+import json
+from pathlib import Path
+saved = json.loads(Path("benchmarks/departures.json").read_text())
+observed = json.loads(Path("observed.json").read_text())
+assert observed["fixture_sha256"] == saved["fixture_sha256"]
+for version, cases in observed["runs"].items():
+    assert cases == saved["runs"][version], version
+PY
 ```
 
 Each binary records its own baseline. The test uses local HTML and requires no network or additional Python packages. Use LF line endings for the fixture so its digest matches the saved result.

@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { robots } from "./browser-robots.mjs";
 
-const agent = "BloodSpider/0.10.0";
+const agent = "BloodSpider/0.10.1";
 const MiB = 1024 * 1024;
 const redirectCodes = [301, 302, 303, 307, 308];
 export const resources = ["script", "stylesheet", "font", "image", "media", "xhr", "fetch"];

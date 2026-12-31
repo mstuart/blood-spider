@@ -37,7 +37,9 @@ if __name__ == "__main__":
     if len(departures["runs"]) != 1:
         raise SystemExit("Expected a single Spider build")
     version, cases = next(iter(departures["runs"].items()))
-    if cases != saved["runs"].get(version) or len(cases) != 4:
+    if version not in saved["runs"]:
+        raise SystemExit(f"No reviewed departures for {version}. Run benchmarks/departures.py with the new binary")
+    if cases != saved["runs"][version] or len(cases) != 4:
         raise SystemExit("Departure results changed. Review each returned platform")
     for case in cases:
         counts = case["counts"]

@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.10.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.10.1 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json

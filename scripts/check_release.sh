@@ -10,6 +10,9 @@ output=$2
 work=$(mktemp -d)
 trap 'python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$work"' EXIT
 tar -xzf "$archive" -C "$work" spider
+# Run the labeled cases against this exact build before publishing anything.
+python3 -B benchmarks/verify.py
+python3 -B benchmarks/check_extraction.py "$work/spider"
 python3.12 -m venv "$work/python"
 py=$work/python/bin/python
 "$py" -m pip install --disable-pip-version-check --only-binary=:all: -r benchmarks/articles/requirements.txt

@@ -45,7 +45,11 @@ def verify_departures():
     data = json.loads((HERE / "departures.json").read_text())
     source = (HERE / "departures.py").read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(source).hexdigest() == data["fixture_sha256"]
-    assert set(data["runs"]) == {"spider 0.3.0", "spider 0.4.0", "spider 0.5.0", "spider 0.6.0", "spider 0.7.0", "spider 0.8.0", "spider 0.9.0"}
+    archived = {f"spider 0.{i}.0" for i in range(3, 11)} | {"spider 0.10.1"}
+    assert archived <= set(data["runs"])
+    package = (HERE.parent / "package.blood").read_text()
+    current = next(line.split('"')[1] for line in package.splitlines() if line.strip().startswith("version:"))
+    assert "spider " + current in data["runs"], f"Run benchmarks/departures.py with Spider {current}"
     cases = [(name, expected) for name, expected, _ in departures.CASES]
     for runs in data["runs"].values():
         assert [(row["witness"], row["threshold"]) for row in runs] == [

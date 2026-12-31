@@ -200,3 +200,25 @@ test "citation fallbacks respect existing metadata and omit oversized bylines" {
     assert article("<head>$tags$many</head>")?.author.is_empty()
     assert article("<body><aside>$tags</aside></body>")?.author.is_empty()
 }
+
+test "JSON-LD bylines use complete split names and preserve explicit display names" {
+    let page = r#"<script type="application/ld+json">{"@type":"BlogPosting","author":[
+        {"@type":["Thing","https://schema.org/Person"],"givenName":" Anna   Marie ","familyName":" Le Brun "},
+        {"@type":"Organization","givenName":"Unrelated","familyName":"Fields"},
+        {"familyName":"Incomplete"},
+        {"name":"Kim, Lee","givenName":"Lee","familyName":"Kim"},
+        {"givenName":"Eric","familyName":"Park"}
+    ]}</script>"#
+    assert article(page)?.author == "Anna Marie Le Brun; Kim, Lee; Eric Park"
+}
+
+test "JSON-LD split names respect the byline limit and HTML priority" {
+    let prefix = r#"<script type="application/ld+json">{"@type":"Article","author":{"@type":"Person","givenName":""#
+    let suffix = r#"","familyName":"Fern"}}</script>"#
+    let first = ""
+    for _ in 0..2043 { first.push("X") }
+    assert article("$prefix$first$suffix")?.author.len() == 2048
+    first.push("X")
+    assert article("$prefix$first$suffix")?.author.is_empty()
+    assert article("<meta name='author' content='Editor'>$prefix Ana $suffix")?.author == "Editor"
+}

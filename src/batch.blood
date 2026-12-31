@@ -16,11 +16,12 @@ priv fn batch_failure(err: ExtractError) -> BatchReply {
 
 // A record is strictly a JSON string. Never interpret its content as a path
 // or URL, and drop the parsed page before reading another record.
-priv fn batch_record(mode: str, raw: [u8]) -> BatchReply {
+priv fn batch_record(mode: str, raw: [u8], base: str = "") -> BatchReply {
     let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
     let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
     let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
     let .Some(html) = doc.root().as_str() else { return batch_error("expected_string") }
+    if mode == "links" { return batch_links(html, base) }
     if mode == "article" {
         let story = try { article(html)? } catch { e => return batch_failure(e) }
         let ok = !story.text.is_empty()
@@ -33,8 +34,9 @@ priv fn batch_record(mode: str, raw: [u8]) -> BatchReply {
 
 // Exclude LF or CRLF from the 4 MiB wire limit. Only complete frames
 // produce replies. A framing or I/O error ends the stream immediately.
-priv fn serve_batch(mode: str) -> u8 needs { std.sys.Stdio } {
-    if mode != "article" && mode != "markdown" { return 2 }
+priv fn serve_batch(mode: str, url: str = "") -> u8 needs { std.sys.Stdio } {
+    let base = if mode == "links" { start_url(url) ?? return 2 } else { "" }
+    if mode != "article" && mode != "markdown" && mode != "links" { return 2 }
     let line = std.bytes.Bytes.new()
     let status = 0u8
     loop {
@@ -52,9 +54,9 @@ priv fn serve_batch(mode: str) -> u8 needs { std.sys.Stdio } {
                 line.push_bytes(bytes[start..end])
                 break
             }
-            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end]) } else {
+            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], base) } else {
                 line.push_bytes(bytes[start..end])
-                batch_record(mode, line.view_of())
+                batch_record(mode, line.view_of(), base)
             }
             line.clear()
             if !reply.ok { status = 1 }
@@ -62,4 +64,20 @@ priv fn serve_batch(mode: str) -> u8 needs { std.sys.Stdio } {
             start = end + 1
         }
     }
+}
+
+// Reuse crawl resolution and document policies with an empty network policy.
+// This command reads only the supplied HTML and has no network capability.
+priv fn batch_links(html: str, base: str) -> BatchReply {
+    let parsed = std.url.parse(base) ?? return batch_error("invalid_url")
+    let page = Page { url: base.clone(), html: html.clone() }
+    let queue: Vec<Visit> = []
+    let index = Index {}
+    try { discover_links(page, parsed.origin(), Policy {}, "", false, mut queue, mut index)? }
+    catch { e => return batch_error(if e is .Limit { "limit" } else { "invalid_html" }) }
+    // At the queue ceiling there may be unexamined links.
+    if queue.len() >= QUEUE_LIMIT { return batch_error("limit") }
+    let links: Vec<str> = []
+    for visit in queue { links.push(visit.url.clone()) }
+    BatchReply { ok: true, line: "{\"ok\":true,\"links\":${std.json.encode(links)}}\n" }
 }

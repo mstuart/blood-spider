@@ -66,3 +66,20 @@ assert run("markdown", wire + b"\r\n") == [{"ok": True, "markdown": "x\n"}]
 assert run("markdown", wire + b" \n", 2) == []
 assert run("unknown", b"", 2) == []
 print("Batch checks passed for offline conversions, per-record recovery and framing limits")
+
+def links(base, data, status=0):
+    proc = subprocess.run([BINARY, "batch", "links", base], input=data, capture_output=True, timeout=10)
+    assert proc.returncode == status, (proc.returncode, proc.stderr)
+    return [json.loads(line) for line in proc.stdout.splitlines()]
+
+
+base = "https://sample.invalid/news/one"
+valid = ("<base href='../'><a href='story'>Read</a><area href='story#more'>"
+         "<a href='https://else.invalid/'>Away</a><a rel='nofollow' href='hidden'>")
+assert links(base, frame(valid) + frame("<meta name=robots content=nofollow>" + valid)) == [
+    {"ok": True, "links": ["https://sample.invalid/story"]}, {"ok": True, "links": []}]
+for bad_url in ("file:///tmp/", "http://name:secret@sample.invalid/", "relative"):
+    assert links(bad_url, frame(valid), 2) == []
+large = "".join(f"<a href='/{n}'></a>" for n in range(1000))
+assert links(base, frame(large) + frame(""), 1) == [
+    {"ok": False, "error": "limit"}, {"ok": True, "links": []}]

@@ -70,7 +70,9 @@ The optional `base` on `links` or `attr` resolves references into HTTP(S) URLs a
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
 
-XPath supports element steps, `*`, attribute existence and equality, direct text existence and equality, `contains` and `starts-with` on attributes or `text()`, and a final positive sibling position or `last()` per step. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element. Unions, arbitrary XPath functions and parent steps are unsupported.
+XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes or `text()`, and a final positive sibling position or `last()` per step. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element. Unions, arbitrary XPath functions and parent steps are unsupported.
+
+Wrap a single attribute or direct text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
 
 ## Reuse a parsed document in Blood
 

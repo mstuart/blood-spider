@@ -55,6 +55,17 @@ Each complete line produces one JSON object in order. Read `article` for the sam
 
 Limit each HTML page to 2 MiB and each encoded line to 4 MiB, excluding the required LF or CRLF. The process exits with code 1 if any record failed or returned no text. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
 
+### Collect links from saved pages
+
+Use `spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream. Group pages by base URL if their relative paths differ.
+
+```sh
+printf '%s\n' '"<a href=\"../report\">Read</a>"' | spider batch links https://example.org/news/index
+# {"ok":true,"links":["https://example.org/report"]}
+```
+
+Spider reads `a[href]` and `area[href]` in document order. It honors the first HTML base, same-origin checks and nofollow directives. It removes fragments and duplicate destinations. An empty list succeeds. At 1,000 distinct links Spider returns a `limit` error for that page to avoid returning a partial list. The command uses the same framing limits as the text modes. It never requests `robots.txt`. Check the site's policy before fetching any URLs.
+
 ## Exit codes and output
 
 | Code | Meaning                                                                                                          |

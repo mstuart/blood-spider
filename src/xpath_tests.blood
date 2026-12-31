@@ -22,3 +22,23 @@ test "XPath rejects unsupported grammar and malformed paths" {
         assert (try select_values("<p>hi</p>", Field { name: "x", xpath: s.clone() })) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath negated filters include missing attributes while inequality requires a value" {
+    let doc = Document.parse("<p id='a' class='ok'></p><p id='b' hidden class='sold'></p><p id='c'></p>")?
+    let present = doc.xpath("//p[@class != 'sold']/@id")?
+    assert present.len() == 1 && present[0] == "a"
+    let unsold = doc.xpath("//p[not(@hidden)][not(@class='sold')]/@id")?
+    assert unsold.len() == 2 && unsold[0] == "a" && unsold[1] == "c"
+    assert doc.xpath("//p[not( contains(@class, 'old') )][last()]/@id")?[0] == "c"
+    assert doc.xpath("//p[not(starts-with(@class,''))]/@id")?.is_empty()
+}
+
+test "XPath negates an entire direct text comparison and rejects incomplete filters" {
+    let doc = Document.parse("<p id='a'>Blue <b>linen</b> shirt</p><p id='b'><b>Blue</b></p>")?
+    assert doc.xpath("//p[text()!='Blue ']/@id")?[0] == "a"
+    assert doc.xpath("//p[not(text()='Blue ')]/@id")?[0] == "b"
+    assert doc.xpath("//p[not(text())]/@id")?[0] == "b"
+    for path in ["//p[not()]", "//p[not(@id]", "//p[@id! = 'x']", "//p[not(1)]", "//p[not(not(@id))]"] {
+        assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
+    }
+}

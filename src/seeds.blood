@@ -129,6 +129,45 @@ priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, alternates: bool, mut s
     }
 }
 
+// A local feed has no HTTP retrieval URL. Resolve only the XML bases
+// needed by a selected link, starting at its nearest absolute ancestor.
+priv fn atom_has_scheme(value: [u8]) -> bool {
+    for b in value {
+        if b == ':' { return true }
+        if b == '/' || b == '?' || b == '#' { break }
+    }
+    false
+}
+
+priv fn atom_url(xml: bsoup.Soup, root: bsoup.Node, entry: bsoup.Node, link: bsoup.Node, href: str)
+    -> str fails { ExtractError } {
+    let target = href.trim()
+    if !acceptable_url(target) { fail .Value }
+    if atom_has_scheme(target) { return target.clone() }
+    let relative: Vec<str> = [target.clone()]
+    let base = ""
+    for node in [link, entry, root] {
+        let .Some(raw) = xml.attr(node, "xml:base") else { continue }
+        let value = raw.trim()
+        if value.is_empty() { continue }
+        if !acceptable_url(value) { fail .Value }
+        if atom_has_scheme(value) {
+            base = start_url(value) ?? fail ExtractError.Value
+            break
+        }
+        relative.push(value.clone())
+    }
+    if base.is_empty() { fail .Value }
+    while !relative.is_empty() {
+        let part = relative.pop() ?? fail ExtractError.Value
+        if !acceptable_url(part) || part.contains(" ") || part.starts_with("///") { fail .Value }
+        let parsed = std.url.parse(base) ?? fail ExtractError.Value
+        let resolved = parsed.resolve(part) ?? fail ExtractError.Value
+        base = canonical(resolved) ?? fail ExtractError.Value
+    }
+    move base
+}
+
 priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
     if xml.name(root) == "rss" && xml.namespace(root).is_empty() {
         let channels = seed_children(xml, root, "channel")
@@ -152,7 +191,7 @@ priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails
             for link in seed_children(xml, entry, "link") {
                 if xml.attr(link, "rel") is .Some(rel) && rel != "alternate" { continue }
                 let .Some(href) = xml.attr(link, "href") else { fail .Contract }
-                add_seed(mut seeds, href)?
+                add_seed(mut seeds, atom_url(xml, root, entry, link, href)?)?
             }
         }
     } else { fail .Contract }

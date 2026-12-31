@@ -39,7 +39,9 @@ Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when it finds exactly 
 | `published` | `article:published_time` or `datePublished` meta value, JSON-LD `datePublished`, then the first `citation_publication_date` or `citation_date` |
 | `canonical` | Canonical link, `og:url`, JSON-LD `url`, then JSON-LD `mainEntityOfPage` as a string or an object with `@id`                                   |
 
-JSON-LD authors can be strings or objects with a `name`. Spider joins names from a JSON-LD array or repeated `citation_author` tags with `; ` in source order. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
+JSON-LD authors can be strings or objects. Spider prefers the publisher's `name`. If a `Person` or an untyped author object has no usable `name`, Spider joins `givenName` and `familyName` in that order with one space. Both parts must be present.
+
+Spider joins names from a JSON-LD array or repeated `citation_author` tags with `; ` in source order. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
 
 ## Stream a collection
 

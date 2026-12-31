@@ -12,8 +12,14 @@ priv fn article_ld_field(node: std.json.Value, key: str) -> str {
 }
 
 priv fn article_ld_name(author: std.json.Value) -> str {
-    if author is .Object { .. } { return article_ld_field(author, "name") }
-    article_ld_string(author)
+    if !(author is .Object { .. }) { return article_ld_string(author) }
+    let name = article_ld_field(author, "name")
+    if !name.is_empty() { return move name }
+    if author.get_view("@type") is .Some(_) && !ld_value_is(author, "Person") { return "" }
+    let given = article_ld_field(author, "givenName")
+    let family = article_ld_field(author, "familyName")
+    if given.is_empty() || family.is_empty() || given.len() + 1 + family.len() > 2048 { return "" }
+    "$given $family"
 }
 
 priv fn article_ld_authors(node: std.json.Value) -> str {

@@ -22,7 +22,20 @@ Use shell redirection to save the array, for example `./spider seeds examples/im
 | Atom | Read direct `entry/link` elements with `rel="alternate"` or no `rel` and take their `href`. Other relations and entries without matching links contribute no URLs. |
 | CSV | Require a header with exactly one `url` column, ignoring case and surrounding whitespace. Each data row must have the same number of columns. Use commas and LF or CRLF. Double quotes allow embedded commas and line breaks. Write a literal quote as two consecutive quotes inside a quoted field. A UTF-8 BOM is accepted. |
 
-Leading and trailing whitespace is trimmed. Every selected URL must be absolute and pass the crawler's URL checks. Relative URLs, credentials and unsupported schemes fail the entire import. Spider normalizes hosts, ports and path segments, drops fragments and keeps the first occurrence of each canonical URL. An empty valid source returns `[]` and the CLI exits with code 1.
+Leading and trailing whitespace is trimmed. Each URL must be absolute after resolution and pass the crawler's URL checks. Unresolved relative URLs, credentials, and unsupported schemes fail the entire import. Spider normalizes hosts, ports and path segments, drops fragments and keeps the first occurrence of each canonical URL. An empty valid source returns `[]` and the CLI exits with code 1.
+
+## Resolve relative Atom links
+
+For Atom feeds, Spider resolves relative links against the inherited `xml:base` on `feed`, `entry`, or `link`. The chain must include an absolute HTTP(S) base. Spider never uses the local file path as a base. Other import formats require absolute URLs.
+
+```xml
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/">
+  <entry xml:base="catalog/"><link href="a"/></entry>
+  <entry><link href="news"/></entry>
+</feed>
+```
+
+The first link resolves to `https://example.org/catalog/a`. The second entry inherits the feed's base and yields `https://example.org/news`.
 
 ## Include language alternates
 

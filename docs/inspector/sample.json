@@ -68,7 +68,8 @@
               "name": "",
               "value": ""
             },
-            "repeated": false
+            "repeated": false,
+            "product_sku": "FN-01"
           }
         },
         {
@@ -91,7 +92,8 @@
               "name": "",
               "value": ""
             },
-            "repeated": false
+            "repeated": false,
+            "product_sku": "FN-01"
           }
         }
       ]
@@ -151,7 +153,8 @@
               "name": "",
               "value": ""
             },
-            "repeated": false
+            "repeated": false,
+            "product_sku": "FN-01"
           }
         },
         {
@@ -175,7 +178,8 @@
               "value": ""
             },
             "repeated": false,
-            "context": "inactive"
+            "context": "inactive",
+            "product_sku": "FN-01"
           }
         }
       ]

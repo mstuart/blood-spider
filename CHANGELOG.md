@@ -10,4 +10,4 @@ Send one request at a time. A missing row or a conflict in the data leaves the w
 
 ## Read a changing list in Chromium
 
-A browser extraction now reads its matches in one browser task. Previously a row could change while Spider was reading the next one. When a list changes while the load button is disabled, [collection](https://github.com/mstuart/blood-spider/blob/v0.21.0/docs/browser.md) keeps the distinct values it has already observed on a stable list.
+The [changing-list check](https://github.com/mstuart/blood-spider/tree/v0.21.0/benchmarks/ticker) reads 100 cells that update together. A browser extraction now reads its matches in one browser task. Previously a row could change while Spider was reading the next one. When a list changes while the load button is disabled, [collection](https://github.com/mstuart/blood-spider/blob/v0.21.0/docs/browser.md) keeps the distinct values it has already observed on a stable list.

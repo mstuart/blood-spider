@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.21, [test a list that changes every five milliseconds](ticker/). The browser check compares live Spider and Playwright reads with Scrapling on captured HTML.
+
 For 0.21, [compare repeated Python client calls with persistent extraction sessions and lxml](sessions/). The test verifies every price and field status before accepting a timing.
 
 For 0.20, [compare ten readers on 10,000 titles and check the cost of price recovery](titles/). Spider had the lowest median on the title task. The custom in-process lxml reader was faster on the price task.

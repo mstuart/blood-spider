@@ -1,0 +1,7 @@
+Playwright Core 1.66.1, Scrapling 0.5.4
+Spider live text: 10/10 consistent, changed=True
+Spider live data-tick: 10/10 consistent, changed=True
+Playwright live text: 10/10 consistent, changed=True
+Playwright live data-tick: 10/10 consistent, changed=True
+Scrapling saved DOM text: 10/10 consistent, changed=True
+Scrapling saved DOM data-tick: 10/10 consistent, changed=True

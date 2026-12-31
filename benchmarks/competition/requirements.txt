@@ -1,0 +1,8 @@
+beautifulsoup4==4.15.0
+cmarkgfm==2025.10.22
+cssselect==1.6.0
+lxml==6.2.1
+markdownify==1.2.4
+scrapling==0.5.4
+Scrapy==2.20.0
+trafilatura==2.4.0

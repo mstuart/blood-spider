@@ -1,0 +1,23 @@
+namespace spider
+
+test "batch consumes one JSON string and preserves article or Markdown output" {
+    let page = "<h1>Lake</h1>\n<p>Boats now leave at noon on Fridays.</p>"
+    let input = std.json.encode(page)
+    let story = batch_record("article", input)
+    let expected = article(page)?
+    assert story.ok && story.line == "{\"ok\":true,\"article\":${std.json.encode(expected)}}\n"
+    let md = batch_record("markdown", input)
+    let text = markdown(page)?
+    assert md.ok && md.line == "{\"ok\":true,\"markdown\":${std.json.encode(text)}}\n"
+}
+
+test "batch distinguishes absent text from invalid records" {
+    let result = batch_record("article", "\"<h1>Title</h1>\"")
+    assert !result.ok && result.line.contains("\"title\":\"Title\"")
+    assert batch_record("markdown", "\"\"").line == "{\"ok\":false,\"markdown\":\"\"}\n"
+    assert batch_record("article", "[]").line.contains("expected_string")
+    assert batch_record("markdown", "\"x\" 7").line.contains("invalid_json")
+    assert batch_record("article", "\"\\uD800\"").line.contains("invalid_json")
+    let bad: Vec<u8> = [255]
+    assert batch_record("markdown", bad.view_of()).line.contains("invalid_utf8")
+}

@@ -47,7 +47,7 @@ The runner completes one seed at a time in descending `priority` order. Prioriti
 
 | Seed setting    | Default               | Meaning                                                                                                                                           |
 | --------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `follow`        | `a[href], area[href]` | CSS selector for links with an href.                                                                                                              |
+| `follow`        | `a[href], area[href]` | CSS selector for links. Pair it with [`follow_attr`](filters.md#follow-a-custom-attribute) to read a different attribute.                         |
 | `depth`         | 2                     | Maximum link depth from 0 to 32. Zero fetches just the seed.                                                                                      |
 | `limit`         | 50                    | Page attempts from 1 to 1000.                                                                                                                     |
 | `jobs`          | 2                     | Concurrent requests per batch from 1 to 16. Cookies or a robots delay force serial requests.                                                      |

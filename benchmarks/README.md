@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+Start with the [five comparisons for 0.10](competition/). They cover compact lists, custom links, article metadata, multilingual sitemaps and rendered Markdown tables.
+
 The [five-library catalog comparison](catalog/) measures parsing and tree reuse separately. Every timed pass must reproduce all 200 labels.
 
 The [journal export comparison](replay/) checks the output of 100 saved product pages against fresh local crawls. It separates the cost of recording the journal from its reuse.

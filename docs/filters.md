@@ -12,6 +12,19 @@ Replace the example URL with a site you have permission to crawl. This command s
 
 The explicit seed keeps its path and query. Spider applies the filters to links, pagination targets, and redirect destinations, including redirects from the seed. A blocked seed redirect stops the crawl. Redirects from child pages can consume a page attempt before Spider knows the destination.
 
+## Follow a custom attribute
+
+If a product card uses `<a class="product" data-url="/products/42">`, choose the attribute that holds the destination.
+
+```sh
+./spider crawl https://example.org/ --depth 1 --limit 20 \
+  --follow 'a.product' --follow-attr data-url
+```
+
+Spider ignores matching elements without `data-url`, even when they have an `href`. It resolves relative links against the page or its first HTML base URL and still applies same-origin, robots, `nofollow` and path rules. Supply the same selector and attribute on resume. Omit `--paginate` here because it has its own next-link rules.
+
+In Blood, set `CrawlOptions.follow` and `CrawlOptions.filters.follow_attr`. For a job seed or the pipeline's `crawl` object, use `{"follow":"a.product","follow_attr":"data-url"}`. Attribute names allow up to 128 ASCII letters, digits, underscores, dots and hyphens, starting with a letter or underscore.
+
 ## Match paths
 
 Path prefixes are case-sensitive. With no allow list, every path is eligible. Otherwise a path must match at least one allowed prefix. A denied prefix always wins. A prefix of `/docs` matches both `/docs` and `/docstore`. Use `/docs/` to select only its descendants.

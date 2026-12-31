@@ -1,0 +1,56 @@
+namespace spider
+
+priv struct BatchReply {
+    ok: bool
+    line: str
+}
+
+priv fn batch_error(reason: str) -> BatchReply {
+    BatchReply { ok: false, line: "{\"ok\":false,\"error\":${std.json.encode(reason)}}\n" }
+}
+
+priv fn batch_failure(err: ExtractError) -> BatchReply {
+    if err is .Limit { return batch_error("limit") }
+    batch_error("invalid_html")
+}
+
+// A record is strictly a JSON string. Never interpret its content as a path
+// or URL, and drop the parsed page before reading another record.
+priv fn batch_record(mode: str, raw: [u8]) -> BatchReply {
+    let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
+    let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
+    let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
+    let .Some(html) = doc.root().as_str() else { return batch_error("expected_string") }
+    if mode == "article" {
+        let story = try { article(html)? } catch { e => return batch_failure(e) }
+        let ok = !story.text.is_empty()
+        return BatchReply { ok, line: "{\"ok\":$ok,\"article\":${std.json.encode(story)}}\n" }
+    }
+    let content = try { markdown(html)? } catch { e => return batch_failure(e) }
+    let ok = !content.is_empty()
+    BatchReply { ok, line: "{\"ok\":$ok,\"markdown\":${std.json.encode(content)}}\n" }
+}
+
+// Exclude LF or CRLF from the 4 MiB wire limit. Only complete frames
+// produce replies. A framing or I/O error ends the stream immediately.
+priv fn serve_batch(mode: str) -> u8 needs { std.sys.Stdio } {
+    if mode != "article" && mode != "markdown" { return 2 }
+    let line = std.bytes.Bytes.new()
+    let status = 0u8
+    loop {
+        let chunk = std.bytes.Bytes.new()
+        let n = std.sys.Stdio.read_in_max(mut chunk, 16384) ?? return 2
+        if n == 0 { return if line.len() == 0 { status } else { 2 } }
+        for b in chunk.view_of() {
+            if b != 10 {
+                if line.len() > 4194304 || (line.len() == 4194304 && b != 13) { return 2 }
+                line.push_byte(b)
+                continue
+            }
+            let reply = batch_record(mode, line.view_of())
+            line.clear()
+            if !reply.ok { status = 1 }
+            std.sys.Stdio.write_out_no_sigpipe(reply.line) ?? return 2
+        }
+    }
+}

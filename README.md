@@ -24,6 +24,20 @@ The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offer
 
 If the page needs JavaScript, [wait for a stable list and collect rows](docs/browser.md) while a button or scroll action reveals more. The [example plan](examples/browser-collection.json) runs against a local fixture.
 
+## Read a list or a batch
+
+To get just the matching strings, add `--values`. This example returns `["Field Notes"]`.
+
+```sh
+./spider extract examples/original.html --css h1 --values
+```
+
+Process many saved pages with [`batch article` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
+
+For multilingual sites, [import language alternatives](examples/import/) from a sitemap. To follow product cards whose destination lives in `data-url`, choose a [link attribute](docs/filters.md#follow-a-custom-attribute).
+
+See the [five comparison runs](benchmarks/competition/) for the changes since 0.9, the results against Python libraries and the test inputs.
+
 ## Run a crawl you can resume
 
 Use a private journal to stream results without keeping the whole site in memory. Replace the example URL with a catalog you can crawl.

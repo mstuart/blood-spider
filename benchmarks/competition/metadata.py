@@ -10,6 +10,8 @@ import argparse
 from importlib.metadata import version
 import json
 from pathlib import Path
+import sys
+
 from statistics import median
 import subprocess
 from tempfile import TemporaryDirectory
@@ -66,12 +68,12 @@ def page(data, head):
             '</article></body></html>')
 
 
-def measure(read):
+def measure(read, grouped=False):
     samples = []
     first = None
     for _ in range(5):
         start = perf_counter_ns()
-        records = {name: read(name) for name in CASES}
+        records = read() if grouped else {name: read(name) for name in CASES}
         samples.append(perf_counter_ns() - start)
         if first is not None and first != records:
             raise ValueError("metadata changed between runs")
@@ -101,11 +103,19 @@ def main():
             row = extract_metadata(pages[name])
             return tuple(v or "" for v in (row.title, row.author, row.date, row.url))
 
-        print(json.dumps(dict(fields=FIELDS, total=len(CASES) * len(FIELDS),
-                              expected={k: case[2] for k, case in CASES.items()},
-                              spider=measure(spider), trafilatura=measure(trafilatura),
-                              trafilatura_version=version("trafilatura")), ensure_ascii=False))
+        result = dict(fields=FIELDS, total=len(CASES) * len(FIELDS),
+                      expected={k: case[2] for k, case in CASES.items()},
+                      spider=measure(spider), trafilatura=measure(trafilatura),
+                      trafilatura_version=version("trafilatura"))
+        if batch.available(binary):
+            def grouped():
+                rows = batch.run(binary, "article", pages)
+                return {k: tuple(v[f] for f in FIELDS) for k, v in rows.items()}
+            result["spider_batch"] = measure(grouped, True)
+        print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import batch
     main()

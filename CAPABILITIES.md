@@ -1,9 +1,12 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.9.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.10.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
+| Read a list of strings | [`extract --values`](docs/pages/api.md) | Project CSS or XPath matches without row diagnostics. |
+| Convert many pages | [`batch article` and `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch) | Keep a single process open and send JSON strings over stdin. |
+| Follow a custom attribute | [`--follow-attr`](docs/filters.md#follow-a-custom-attribute) | Read a destination such as `data-url` on matching elements. |
 | Recheck stored pages | [Offline export](docs/offline.md) and [schema coverage](docs/audit.md) | Validate a partial journal and test new selectors with no browser, network, or active session. |
 | Retain separate items with matching prices | [Keyed collections](docs/browser.md#collect-rows-by-key) | Read multiple fields together. Compare observations by key and report conflicting values. |
 | Resolve disagreements between seeds | [Pipeline](docs/pipeline.md) | Quarantine disputed keys and inspect their sources and values in a separate review stream. |
@@ -26,7 +29,7 @@ This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree
 | Automate a live page | [browser](docs/browser.md) | Waits for text, attributes and control states. Supports clicks, typing, key presses, hover, selection, checkboxes, scrolling, navigation, reload, in-page extraction, cookie and local storage sessions, screenshots and bounded fetch/XHR capture. [Interactive sessions](docs/browser.md#keep-a-page-open) retain the active page across calls. The live adapter allows same-origin GETs. Applications requiring cross-origin resources, frames, live sockets or form POSTs can fail. |
 | Schedule work | [crawl](docs/pages/guide.md#crawl-one-origin) and [run](docs/jobs.md) | Breadth-first batches, retries, adaptive delays, link selection and checkpoints for a single crawl. Multi-seed plans schedule one seed at a time by priority with named sessions and row filters. The [Python pipeline](docs/pipeline.md) adds reusable processes, live queue updates, SQLite leases, middleware and a loopback coordinator for remote workers. |
 | Build a custom spider | [open_crawl and next_page](docs/pages/guide.md#stream-each-page) | Pull pages from Blood and run application logic between batches. Streams release completed batches unless checkpoint replay needs them. Use `open_session` to own an HTTPS worker. Implement [lifecycle hooks](examples/hooks/) on your own state type for page edits, filters, counters and early termination. The optional pipeline processes seeds and rows. Python callbacks for every link need adaptation. |
-| Start from a feed | [seeds](examples/import/) | Local sitemap and index files, RSS, Atom and CSV. Review imported URLs before scheduling them. Sitemap indexes return links for review. The importer does not recursively fetch them. |
+| Start from a feed | [seeds](examples/import/) | Local sitemap and index files, RSS, Atom and CSV. Review imported URLs before scheduling them. Use `--alternates` to include hreflang URLs. Sitemap indexes return links for review. The importer does not recursively fetch them. |
 | Export a storefront | [catalog](examples/storefront/) | Walk a public Shopify-compatible collection feed and deduplicate product variants. The store must expose the expected JSON endpoints. |
 | Save results | [Export formats](docs/pages/api.md#exit-codes-and-output) | JSON, streaming JSONL, CSV, XML, Markdown tables and document Markdown. Check the exit code even after receiving rows. |
 | Inspect data from a terminal | [shell](docs/pages/guide.md#explore-a-page-interactively) | CSS, XPath and JSON queries on a single page. The shell has no embedded programming language. |

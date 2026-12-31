@@ -95,4 +95,16 @@ Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HT
 ./spider markdown examples/original.html
 ```
 
-The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text and simple table rows. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
+The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
+
+Spider converts rectangular HTML tables to GitHub Flavored Markdown. It puts the caption above the table and uses the first visible row as the header if it belongs to `thead` or contains only `th` cells. Otherwise, Spider inserts a blank header so the first data row stays in the body.
+
+For example, a row with the product name `A|B` and an empty price cell keeps both columns.
+
+```markdown
+| Product | Price |
+| ------- | ----- |
+| A\|B    |       |
+```
+
+Spider replaces line breaks inside cells with spaces and leaves hidden cells blank. If rows have different widths or the table contains `rowspan`, `colspan`, a nested table, or a `pre` block, Spider writes the visible content as prose. Use a [query plan](#choose-values) to extract individual values from those tables.

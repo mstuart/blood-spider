@@ -69,13 +69,134 @@ priv fn md_block(tag: str) -> bool {
     match tag {
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "section" | "article" | "div" |
         "header" | "footer" | "aside" | "main" | "nav" | "blockquote" | "ul" | "ol" | "pre" |
-        "figure" | "figcaption" | "hr" | "table" | "tr" | "dl" | "dt" | "dd" => true,
+        "figure" | "figcaption" | "hr" | "table" | "caption" | "tr" | "dl" | "dt" | "dd" => true,
         _ => false,
     }
 }
 
-priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -> str fails { ExtractError } {
+// GFM needs a fixed column count and one header row. Check the whole
+// structure first so a late span never leaves a partially written table.
+@derive(Copy)
+priv struct MdRow { node: bsoup.Node, depth: u64 }
+priv struct MdGrid {
+    rows: Vec<MdRow> = []
+    caption: Option<bsoup.Node> = .None
+    width: u64 = 0
+    header: bool = false
+}
+
+priv fn md_skip(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    tag == "head" || tag == "script" || tag == "style" || tag == "template" ||
+        tag == "noscript" || page.has_attr(node, "hidden")
+}
+
+priv fn md_rows(page: bsoup.Soup, parent: bsoup.Node, depth: u64, mut grid: MdGrid) -> bool {
+    let group = page.name(parent)
+    for row in page.children(parent) {
+        if page.kind(row) is .Text | .CData && !page.data(row).trim().is_empty() { return false }
+        if !(page.kind(row) is .Tag) || md_skip(page, row) { continue }
+        let tag = page.name(row)
+        if group == "table" {
+            if tag == "colgroup" || tag == "col" { continue }
+            if tag == "caption" && grid.caption is .None { grid.caption = .Some(row); continue }
+            if tag == "thead" || tag == "tbody" || tag == "tfoot" {
+                if !md_rows(page, row, depth+1, mut grid) { return false }
+                continue
+            }
+        }
+        if tag != "tr" { return false }
+        let width = 0u64
+        let headings = true
+        for cell in page.children(row) {
+            if page.kind(cell) is .Text | .CData && !page.data(cell).trim().is_empty() { return false }
+            if !(page.kind(cell) is .Tag) { continue }
+            let name = page.name(cell)
+            if name != "td" && name != "th" {
+                if md_skip(page, cell) { continue }
+                return false
+            }
+            if page.has_attr(cell, "rowspan") || page.has_attr(cell, "colspan") { return false }
+            if name != "th" { headings = false }
+            width += 1
+        }
+        if width == 0 { return false }
+        if grid.rows.is_empty() {
+            grid.width = width
+            grid.header = headings || group == "thead"
+        } else if width != grid.width { return false }
+        grid.rows.push(MdRow { node: row, depth: depth+1 })
+    }
+    true
+}
+
+// Inspect only visible branches. A hidden layout table or code block
+// cannot affect how its containing cell is rendered.
+priv fn md_flat(page: bsoup.Soup, node: bsoup.Node, depth: u64) -> bool {
+    if depth > 96 { return false }
+    for child in page.children(node) {
+        if !(page.kind(child) is .Tag) || md_skip(page, child) { continue }
+        let tag = page.name(child)
+        if tag == "table" || tag == "pre" || !md_flat(page, child, depth+1) { return false }
+    }
+    true
+}
+
+@derive(Copy)
+priv enum MdMode { Page, Cell, Plain, Verbatim }
+
+priv fn md_table(page: bsoup.Soup, table: bsoup.Node, depth: u64, mut work: u64) -> str fails { ExtractError } {
+    let grid = MdGrid {}
+    if !md_rows(page, table, depth, mut grid) || grid.rows.is_empty() { return "" }
+    if !md_flat(page, table, depth) { return "" }
+    let out = ""
+    if grid.caption is .Some(caption) {
+        out = md_join(page, caption, depth+1, .Plain, mut work)?
+        if !out.is_empty() { out.push("\n\n") }
+    }
+    let separator = "|"
+    for _ in 0..grid.width { separator.push(" --- |") }
+    if !grid.header {
+        out.push("|")
+        for _ in 0..grid.width { out.push("  |") }
+        out.push("\n$separator")
+    }
+    for i in 0..grid.rows.len() {
+        let row = grid.rows[i]
+        if i > 0 || !grid.header { out.push("\n") }
+        out.push("|")
+        for cell in page.children(row.node) {
+            if !(page.kind(cell) is .Tag) || (page.name(cell) != "td" && page.name(cell) != "th") { continue }
+            out.push(" ")
+            if !page.has_attr(cell, "hidden") {
+                let value = md_join(page, cell, row.depth+1, .Cell, mut work)?
+                out.push(value.trim())
+            }
+            out.push(" |")
+            if out.len() > 4194304 { fail .Limit }
+        }
+        if i == 0 && grid.header { out.push("\n$separator") }
+    }
+    move out
+}
+
+priv fn md_charge(size: u64, mut work: u64) fails { ExtractError } {
+    work += size
+    if size > 4194304 || work > 33554432 { fail .Limit }
+}
+
+priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64) -> str fails { ExtractError } {
     if depth > 96 { fail .Limit }
+    let context = mode
+    if mode is .Page && page.name(node) == "table" {
+        let table = md_table(page, node, depth, mut work)?
+        if !table.is_empty() {
+            md_charge(table.len(), mut work)?
+            return move table
+        }
+        // Keep all visible content without recursively attempting nested grids.
+        context = .Plain
+    }
     let out = ""
     let gap = ""
     let ordered = page.name(node) == "ol"
@@ -87,29 +208,52 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -
     for child in page.children(node) {
         if page.kind(child) is .Text | .CData {
             let raw = page.data(child)
+            if mode is .Verbatim { out.push(raw); continue }
             if raw.is_empty() { continue }
             let value = clean_spaces(raw)
-            if !out.is_empty() && gap.is_empty() && (value.is_empty() || std.text.is_ascii_space(raw.byte(0))) {
+            if (mode is .Cell || !out.is_empty()) && gap.is_empty() &&
+                (value.is_empty() || std.text.is_ascii_space(raw.byte(0)) || raw.starts_with(" ")) {
                 gap = " "
             }
             if value.is_empty() { continue }
             out.push(gap)
             out.push(md_literal(value))
-            gap = if std.text.is_ascii_space(raw.byte(raw.len()-1)) { " " } else { "" }
+            gap = if std.text.is_ascii_space(raw.byte(raw.len()-1)) || raw.ends_with(" ") { " " } else { "" }
             continue
         }
         if !(page.kind(child) is .Tag) { continue }
         let tag = page.name(child)
-        if tag == "head" || tag == "script" || tag == "style" || tag == "template" || tag == "noscript" ||
-            page.has_attr(child, "hidden") { continue }
-        if tag == "br" { if !out.is_empty() { gap = "  \n" }; continue }
+        if md_skip(page, child) { continue }
+        if mode is .Verbatim {
+            if tag == "br" { out.push("\n") }
+            else { out.push(md_join(page, child, depth+1, .Verbatim, mut work)?) }
+            continue
+        }
+        if tag == "br" {
+            if mode is .Cell { gap = " " }
+            else if !out.is_empty() && gap != "\n\n" { gap = "  \n" }
+            continue
+        }
         let item = ""
+        let trailing = false
         if tag == "hr" { item = "---" }
-        else if tag == "pre" || tag == "code" { item = md_code(page.text(child), tag == "pre") }
-        else if tag == "img" {
+        else if tag == "pre" || tag == "code" {
+            let text = md_join(page, child, depth+1, .Verbatim, mut work)?
+            if mode is .Cell {
+                text = text.replace("|", "\\|").replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+            }
+            item = md_code(text, tag == "pre")
+        } else if tag == "img" {
             if page.attr(child, "alt") is .Some(alt) { item = md_literal(clean_spaces(alt)) }
         } else {
-            item = md_join(page, child, depth+1, mut work)?
+            item = md_join(page, child, depth+1, context, mut work)?
+            // Collapse whitespace across inline boundaries, keeping any
+            // separating space outside the link or emphasis delimiters.
+            if mode is .Cell {
+                if item.starts_with(" ") { gap = " " }
+                trailing = item.ends_with(" ")
+                if trailing || item.starts_with(" ") { item = item.trim() }
+            }
             if item.is_empty() { continue }
             let mark = md_marker(tag)
             if !mark.is_empty() {
@@ -119,6 +263,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -
                 item = "> ${item.replace("\n", "\n> ")}"
             } else if tag == "a" && page.attr(child, "href") is .Some(raw) {
                 let href = md_link(raw)
+                if mode is .Cell { href = href.replace("|", "%7C") }
                 if !href.is_empty() { item = "[$item]($href)" }
             } else if tag == "li" {
                 let prefix = if ordered { "$ordinal. " } else { "- " }
@@ -129,19 +274,24 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mut work: u64) -
             }
         }
         if item.is_empty() { continue }
-        let block = md_block(tag)
+        // Separate fallback rows as paragraphs. A block in a cell (e.g. a
+        // code fence) must also end its line before another cell starts.
+        let cell = tag == "td" || tag == "th"
+        let block = md_block(tag) || (cell && item.contains("\n"))
         if !out.is_empty() {
-            if tag == "li" || tag == "tr" || ((tag == "ul" || tag == "ol") && page.name(node) == "li") {
+            if tag == "li" || ((tag == "ul" || tag == "ol") && page.name(node) == "li") {
                 gap = "\n"
             } else if block { gap = "\n\n" }
         }
+        if mode is .Cell && !gap.is_empty() { gap = " " }
         out.push(gap)
         out.push(item)
         if out.len() > 4194304 { fail .Limit }
-        gap = if block { "\n\n" } else if tag == "td" || tag == "th" { " | " } else { "" }
+        gap = if mode is .Cell && (block || trailing) { " " }
+            else if block { "\n\n" } else if cell { " \\| " } else { "" }
     }
-    work += out.len()
-    if out.len() > 4194304 || work > 33554432 { fail .Limit }
+    if mode is .Cell && !gap.is_empty() { out.push(" ") }
+    md_charge(out.len(), mut work)?
     move out
 }
 
@@ -154,7 +304,7 @@ pub fn markdown(html: str) -> str fails { ExtractError } {
 pub fn Document.markdown(doc: Document) -> str fails { ExtractError } {
     let page = doc.page
     let work = 0u64
-    let out = md_join(page, page.root(), 0, mut work)?
+    let out = md_join(page, page.root(), 0, .Page, mut work)?
     if !out.is_empty() { out.push("\n") }
     move out
 }

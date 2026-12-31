@@ -1,0 +1,55 @@
+namespace spider
+
+test "Markdown tables retain captions, header groups, empty cells and totals" {
+    let html = "<p>Report</p><table><caption>Orders</caption><thead><tr><td>Day</td><td>Units</td></tr></thead><tbody><tr><th>Mon</th><td></td></tr><tr><td></td><td>7</td></tr></tbody><tfoot><tr><th>Total</th><td>7</td></tr></tfoot></table><p>End</p>"
+    assert markdown(html)? == "Report\n\nOrders\n\n| Day | Units |\n| --- | --- |\n| Mon |  |\n|  | 7 |\n| Total | 7 |\n\nEnd\n"
+}
+
+test "Markdown tables add an empty header for data rows and keep cells on one line" {
+    let html = "<table><tr><th>Zone</th><td>North<br>East</td></tr><tr><td><p>A</p>B</td><td><code>x\ny</code></td></tr></table>"
+    assert markdown(html)? == "|  |  |\n| --- | --- |\n| Zone | North East |\n| A B | `x y` |\n"
+}
+
+test "Markdown tables keep escaped text, inline code and safe links in their columns" {
+    let html = "<table><tr><th>Item</th><th>Tags</th></tr><tr><td><strong>A|B</strong> &amp; &lt;x&gt;</td><td><code>x|y</code></td></tr><tr><td><a href='/a|b'>a|b</a></td><td><a href='javascript:alert(1)'>label</a></td></tr></table>"
+    assert markdown(html)? == "| Item | Tags |\n| --- | --- |\n| **A\\|B** &amp; &lt;x&gt; | `x\\|y` |\n| [a\\|b](/a%7Cb) | label |\n"
+}
+
+test "Markdown tables skip hidden rows and preserve positions of hidden cells" {
+    let html = "<table><thead hidden><tr><th>Hidden</th></tr></thead><tr hidden><td>Hide</td></tr><tr><td hidden>Skip</td><td><code>a<span hidden>secret</span>b</code><script>bad</script></td></tr></table>"
+    assert markdown(html)? == "|  |  |\n| --- | --- |\n|  | `ab` |\n"
+}
+
+test "Markdown tables use prose for uneven rows, merged cells, nested tables and preformatted blocks" {
+    let uneven = "<table><tr><th>A</th><th>B</th></tr><tr><td>Last</td></tr></table>"
+    assert markdown(uneven)? == "A \\| B\n\nLast\n"
+    assert markdown(uneven.replace("<td>", "<td colspan='2'>"))? == "A \\| B\n\nLast\n"
+    assert markdown("<table><tr><td rowspan='2'>A</td></tr><tr><td>B</td></tr></table>")? == "A\n\nB\n"
+    let nested = "<table><tr><td>A</td><td><table><tr><td>B</td><td>C</td></tr></table></td></tr></table>"
+    assert markdown(nested)? == "A \\| B \\| C\n"
+    assert markdown("<table><tr><td><pre>x|y</pre></td><td>Z</td></tr></table>")? == "```\nx|y\n```\n\nZ\n"
+}
+
+test "Markdown tables enforce the nesting limit inside cells" {
+    let html = "<table><tr><td>"
+    for _ in 0..98 { html.push("<span>") }
+    html.push("deep")
+    for _ in 0..98 { html.push("</span>") }
+    html.push("</td></tr></table>")
+    assert (try markdown(html)) is .Err(ExtractError.Limit)
+}
+
+test "Markdown tables ignore hidden blocks and preserve breaks inside code" {
+    let html = "<table><tr><td><pre hidden>secret</pre>hello</td><td><span hidden><table><tr><td>secret</td></tr></table></span>world</td></tr><tr><td><code>x<br>y</code></td><td>z</td></tr></table>"
+    assert markdown(html)? == "|  |  |\n| --- | --- |\n| hello | world |\n| `x y` | z |\n"
+}
+
+test "Markdown tables collapse spaces across inline boundaries before adding delimiters" {
+    let html = "<table><tr><td><span>A </span><span>B</span></td><td><span>C</span><span> D</span></td></tr><tr><td><em> A </em><a href='/b'> B</a></td><td><span>C</span><span>D</span></td></tr></table>"
+    assert markdown(html)? == "|  |  |\n| --- | --- |\n| A B | C D |\n| *A* [B](/b) | CD |\n"
+}
+
+test "Markdown tables end before a following line break and prose" {
+    let html = "<table><tr><td>A</td><td>B</td></tr></table><br>More"
+    assert markdown(html)? == "|  |  |\n| --- | --- |\n| A | B |\n\nMore\n"
+}

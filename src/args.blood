@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.10.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -13,6 +13,7 @@ priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector 
   spider shell INPUT
   spider inspect FILE [--schema FILE | --baseline FILE [--recover-at N]] --output REPORT.html
   spider worker
+  spider batch article|markdown
   spider jsonld INPUT [--type NAME] [--output FILE]
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]

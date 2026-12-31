@@ -1,0 +1,61 @@
+"""Check the offline batch protocol and single-page equivalence."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+BINARY = Path(sys.argv[1]).resolve()
+
+
+def run(mode, data, status=0):
+    result = subprocess.run([BINARY, "batch", mode], input=data, capture_output=True, timeout=15)
+    assert result.returncode == status, (mode, result.returncode, result.stderr)
+    assert not result.stdout or result.stdout.endswith(b"\n")
+    return [json.loads(line) for line in result.stdout.splitlines()]
+
+
+def frame(html):
+    return json.dumps(html, ensure_ascii=False).encode() + b"\n"
+
+
+def reference(mode, html, path):
+    path.write_text(html, encoding="utf-8")
+    result = subprocess.run([BINARY, mode, path], capture_output=True, timeout=15)
+    assert result.returncode in (0, 1), result.stderr
+    value = json.loads(result.stdout) if mode == "article" else result.stdout.decode()
+    return {"ok": result.returncode == 0, mode: value}
+
+
+pages = [
+    '<h1>Harbor</h1>\n<p>Boats leave at noon on Fridays and Saturdays.</p>',
+    '<article><p>Η επόμενη αναχώρηση θα γίνει στις πέντε.</p></article>',
+    '<p>' + 'South "Pier" \\ ' * 2000 + '</p>',
+    '<table><tr><th>Stop</th></tr><tr><td>East | West</td></tr></table>',
+    '<h1>Title only</h1>',
+    '',
+]
+with tempfile.TemporaryDirectory() as tmp:
+    for mode in ("article", "markdown"):
+        path = Path(tmp) / "page.html"
+        expected = [reference(mode, html, path) for html in pages]
+        assert run(mode, b"") == []
+        assert run(mode, frame(pages[0]) * 100) == expected[:1] * 100
+        assert run(mode, b"".join(map(frame, pages)), 1) == expected
+        bad = [b'"\xff"\n', b'{}\n', b'\n', b'bad\n', b'"a" "b"\n', b'"\\uD800"\n',
+               frame("<div>" * 140), frame("x" * (2097152 + 1))]
+        reasons = ["invalid_utf8", "expected_string", "invalid_json", "invalid_json",
+                   "invalid_json", "invalid_json", "limit", "limit"]
+        records = run(mode, b"".join(bad) + frame(pages[1]).replace(b"\n", b"\r\n"), 1)
+        assert records[:-1] == [{"ok": False, "error": name} for name in reasons], records[:-1]
+        assert records[-1] == expected[1]
+        assert run(mode, frame(pages[0]) + b'"partial"', 2) == expected[:1]
+
+# Neither a URL nor a local name is interpreted as a source.
+for literal in ("examples/article.html", "https://example.invalid/"):
+    assert run("markdown", frame(literal)) == [{"ok": True, "markdown": literal + "\n"}]
+wire = b' ' * (4194304 - 3) + b'"x"'
+assert run("markdown", wire + b"\r\n") == [{"ok": True, "markdown": "x\n"}]
+assert run("markdown", wire + b" \n", 2) == []
+assert run("unknown", b"", 2) == []
+print("Batch checks passed for offline conversions, per-record recovery and framing limits")

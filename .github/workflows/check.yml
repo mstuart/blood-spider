@@ -39,6 +39,19 @@ jobs:
       - run: python3 scripts/inspect_report.py ./spider
       - run: python3 scripts/jsonld.py ./spider
       - run: python3 scripts/article.py ./spider
+      - run: python3 scripts/batch.py ./spider
+      - run: python3 -I -B benchmarks/competition/run.py --verify
+      - name: Check the current binary against five extraction tasks
+        run: |
+          python3 -m venv "$RUNNER_TEMP/comparison"
+          py="$RUNNER_TEMP/comparison/bin/python"
+          "$py" -m pip install --only-binary=:all: -r benchmarks/competition/requirements.txt
+          "$py" -I -B benchmarks/competition/run.py --spider ./spider --require-complete > "$RUNNER_TEMP/results.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: comparison-results
+          path: ${{ runner.temp }}/results.json
+          if-no-files-found: error
       - run: python3 scripts/discover.py ./spider
       - run: python3 scripts/memory.py ./spider
       - run: python3 scripts/pagination.py ./spider

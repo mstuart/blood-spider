@@ -97,26 +97,37 @@ def valid_observation(row, check, field, key):
         return (type(value) is int and -(2**63) <= value < 2**63
                 and re.fullmatch(r"-?(?:0|[1-9][0-9]*)", raw) and int(raw) == value)
     if kind == "number":
-        return (type(value) in (int, float) and math.isfinite(value)
+        # The native writer preserves the spelling of a numeric observation.
+        # Python compares 29 and 29.0 as equal, but the queue distinguishes them.
+        return (type(value) is (float if "." in raw else int) and math.isfinite(value)
                 and re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", raw)
-                and decode(raw.encode()) == value)
+                and decode(raw) == value)
     return kind in ("text", "url") and value == raw
 
 
 async def read_frame(stream, request_id, total, job):
     try:
         line = await stream.readline()
+        # A one-shot process closes stdout and supplies its summary on stderr.
+        # A partial final line in either mode is an interrupted attempt.
+        if request_id is None and not line:
+            return None, ""
         if not line.endswith(b"\n") or len(line) > 1048576:
             raise ProtocolError("missing or oversized worker frame")
         frame = decode(line)
-        if not isinstance(frame, dict) or type(frame["id"]) is not int or frame["id"] != request_id:
-            raise ProtocolError("wrong worker request id")
-        if "summary" in frame:
-            return None, check_summary(frame, total, job["plan"]["crawl"].get("limit", 50))
-        row = frame["row"]
+        if request_id is None:
+            row = frame
+        else:
+            if not isinstance(frame, dict) or type(frame["id"]) is not int or frame["id"] != request_id:
+                raise ProtocolError("wrong worker request id")
+            if "summary" in frame:
+                return None, check_summary(frame, total, job["plan"]["crawl"].get("limit", 50))
+            if frame.keys() != {"id", "row"}:
+                raise ProtocolError("invalid worker frame")
+            row = frame["row"]
         schema = job["plan"]["schema"]
         fields = schema["fields"]
-        if (frame.keys() != {"id", "row"} or not isinstance(row, dict)
+        if (not isinstance(row, dict)
                 or row.keys() != {"source", "key", "ok", "data", "checks"} or row["ok"] is not True
                 or not isinstance(row["key"], str) or not row["key"]
                 or normalize(row["source"])[0] != normalize(job["url"])[0]
@@ -137,17 +148,11 @@ async def read_records(stream, job, hooks, request_id=None):
     records = []
     total = filtered = size = 0
     while True:
-        if request_id is None:
-            line = await stream.readline()
-            if not line:
-                break
-            row = decode(line)
-        else:
-            row, error = await read_frame(stream, request_id, total, job)
-            if error is not None:
-                if error:
-                    return failure(error)
-                break
+        row, error = await read_frame(stream, request_id, total, job)
+        if error is not None:
+            if error:
+                return failure(error)
+            break
         total += 1
         if total > MAX_ROWS:
             raise ValueError("too many rows")
@@ -203,7 +208,11 @@ async def crawl(binary, job, hooks):
                 if not diagnostics:
                     raise ProtocolError("missing job summary")
                 total = len(output["records"]) + output["filtered"]
-                check_summary(dict(id=0, summary=decode(diagnostics[-1].encode()), error=""),
+                try:
+                    summary = decode(diagnostics[-1])
+                except (ValueError, RecursionError) as exc:
+                    raise ProtocolError("malformed job summary") from exc
+                check_summary(dict(id=0, summary=summary, error=""),
                               total, plan["crawl"].get("limit", 50))
                 return output
             error = diagnostics[-1] if diagnostics else f"spider exited {code}"

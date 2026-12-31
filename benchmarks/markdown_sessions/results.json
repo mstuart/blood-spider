@@ -1,0 +1,303 @@
+{
+  "mode": "main",
+  "smoke": false,
+  "environment": {
+    "python": "3.12.14",
+    "spider": "spider 0.37.0",
+    "binary_sha256": "7bb5818a7f5d8954328a7829cd504f93a6fe912d681b4094e6643690da8cc2fb",
+    "client_sha256": "d63bbb4cf4e0b4a4f3fe27701285c26ea6531ca080d1d2db6667ef194ae93a59"
+  },
+  "rounds": 12,
+  "pages_per_method_per_round": 64,
+  "microbatch_size": 8,
+  "pages_per_method": 768,
+  "total_pages": 3072,
+  "inputs_sha256": "43066625b73c22c52916a7213a959e3feded912e80b130f0bf30c5491b0eca8e",
+  "outputs_sha256": "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1",
+  "rows": [
+    [
+      [
+        "single",
+        168477021,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        4826472,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        6865680,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        26839541,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "batch",
+        4526821,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        26239133,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        299039608,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        12778041,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "fresh_micro",
+        39928604,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        10912813,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        9335506,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        164084472,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "session_micro",
+        11341304,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        149135466,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        21443372,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        5860298,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "single",
+        166259083,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        9710620,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        12315084,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        32353142,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "batch",
+        8782508,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        27419524,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        167111286,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        7058305,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "fresh_micro",
+        24512791,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        10925999,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        4967600,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        161129736,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "session_micro",
+        6670486,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        147978981,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        25358468,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        8801902,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "single",
+        152087717,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        8742493,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        9153552,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        26227580,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "batch",
+        4627562,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        42709043,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        154079130,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        8808402,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "fresh_micro",
+        34277677,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "session_micro",
+        7217018,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        9041684,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        175668556,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ],
+    [
+      [
+        "session_micro",
+        16429395,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "single",
+        264184080,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "fresh_micro",
+        140098838,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ],
+      [
+        "batch",
+        5377686,
+        "0111af287b2d8d8b8b53e2a6fe5fe17d6d7262e701bb14a87af735cc07ead3a1"
+      ]
+    ]
+  ],
+  "median_wall_ns": {
+    "single": 165171777.5,
+    "batch": 7301395.5,
+    "fresh_micro": 27129532.5,
+    "session_micro": 10033182.5
+  },
+  "paired_session_over": {
+    "single": {
+      "median": 0.05867702261662779,
+      "session_faster": 12
+    },
+    "batch": {
+      "median": 1.3453563413962928,
+      "session_faster": 3
+    },
+    "fresh_micro": {
+      "median": 0.2681779128955011,
+      "session_faster": 12
+    }
+  }
+}

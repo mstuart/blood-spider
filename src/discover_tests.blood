@@ -141,3 +141,58 @@ test "discovery preserves article subtypes from JSON-LD and microdata" {
     assert rows[0].kind == "AnalysisNewsArticle" && rows[0].name == "New routes"
     assert rows[1].kind == "TechArticle" && rows[1].name == "Gauge setup"
 }
+
+test "discovery chooses a single plain specification and preserves its pointer and precision" {
+    let html = r#"<script type="application/ld+json">{"@graph":[
+        {"@type":"Product","name":"Ink","offers":[{"@type":"Offer","priceSpecification":[
+          {"@type":"UnitPriceSpecification","price":1,"validForMemberTier":{"name":"Club"}},
+          {"@type":"https://schema.org/UnitPriceSpecification","price":4.990,"priceCurrency":"GBP"},
+          {"@type":"UnitPriceSpecification","price":9,"priceType":"https://schema.org/StrikethroughPrice"}]}]},
+        {"@type":"Product","name":"Pen","offers":{"priceCurrency":"CAD",
+          "priceSpecification":{"@type":"PriceSpecification","price":"12.00"}}},
+        {"@type":"Product","name":"Pad","offers":{"price":7,
+          "priceSpecification":{"price":25,"priceCurrency":"USD"}}}
+    ]}</script>"#
+    let rows = discover(html)?.items
+    assert rows.len() == 3
+    let path = "script[1]/@graph/0/offers/0/priceSpecification/1"
+    assert rows[0].price == "4.990" && rows[0].currency == "GBP"
+    assert rows[0].evidence.any({ e => e.field == "price" && e.location == "$path/price" })
+    assert rows[0].evidence.any({ e => e.field == "currency" && e.location == "$path/priceCurrency" })
+    assert rows[1].price == "12.00" && rows[1].currency == "CAD"
+    assert rows[2].price == "7" && rows[2].currency.is_empty()
+}
+
+test "discovery declines conditional, conflicting and ambiguous specifications" {
+    let html = r#"<script type="application/ld+json">[
+        {"@type":"Product","name":"A","offers":{"priceSpecification":[{"price":1},{"price":2}]}},
+        {"@type":"Product","name":"B","offers":{"priceSpecification":{"price":2,"eligibleQuantity":{"minValue":5}}}},
+        {"@type":"Product","name":"C","offers":{"priceSpecification":{"@type":"DeliveryChargeSpecification","price":3}}},
+        {"@type":"Product","name":"D","offers":{"priceCurrency":"EUR","priceSpecification":{"price":4,"priceCurrency":"USD"}}},
+        {"@type":"Product","name":"E","offers":{"price":"invalid","priceSpecification":{"price":5}}},
+        {"@type":"Product","name":"F","offers":{"@type":"AggregateOffer","priceSpecification":{"price":6}}},
+        {"@type":"Product","name":"G","offers":[{"priceSpecification":{"price":7}},{"price":8}]}
+    ]</script>"#
+    let rows = discover(html)?.items
+    assert rows.len() == 7
+    for item in rows { assert item.price.is_empty() && item.currency.is_empty() }
+    assert rows[3].evidence.any({ e => e.field == "currency" && e.via == "ambiguous" })
+}
+
+test "discovery keeps microdata offers separate across wrappers and products" {
+    let start = r#"<div itemscope itemtype="https://schema.org/Product"><span itemprop="name">Ink</span>"#
+    let amount = r#"<div itemscope itemprop="offers"><meta itemprop="price" content="8.50"></div>"#
+    let currency = r#"<div itemscope itemprop="offers"><meta itemprop="priceCurrency" content="EUR"></div>"#
+    let empty = r#"<div itemscope itemprop="offers"></div>"#
+    let extra = r#"<div itemscope itemtype="https://schema.org/Offer" itemprop="addOn">
+        <meta itemprop="price" content="1.00"></div>"#
+    for other in [currency.clone(), empty, amount.clone()] {
+        let html = "$start<div>$amount</div><section>$other</section><span class=price>7</span></div>"
+        let rows = discover(html)?.items
+        assert rows.len() == 1 && rows[0].price.is_empty() && rows[0].currency.is_empty()
+        assert rows[0].evidence.any({ e => e.field == "price" && e.via == "ambiguous" })
+    }
+    let separate = discover("$start$amount$extra</div>$start$currency</div>")?.items
+    assert separate.len() == 2 && separate[0].price == "8.50" && separate[0].currency.is_empty()
+    assert separate[1].price.is_empty() && separate[1].currency == "EUR"
+}

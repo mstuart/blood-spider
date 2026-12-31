@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.36 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.37 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -39,6 +39,21 @@ for page in Spider().jsonld_many([html, partial], type_name="Offer"):
 ```
 
 Both reports contain an offer at `/offers`. The second has `ok=False` and an `invalid_json` issue for script 1. A page without matches also has `ok=False` and retains its report. Check `report.issues` before importing values. Python decodes JSON-LD fractions as `decimal.Decimal` and integers as `int`.
+
+## Reuse a Markdown worker
+
+Open one worker when saved pages arrive in batches. The first call below produces `# Routes` and a newline. The second returns two results, one with `Bay` and one with empty Markdown.
+
+```python
+from blood_spider import Spider
+
+with Spider().markdown_session(main=True) as session:
+    print(session.markdown("<nav>Menu</nav><main><h1>Routes</h1></main>"))
+    for page in session.markdown_many(["<p>Bay</p>", "<nav>Menu</nav>"]):
+        print(page.value, page.error)
+```
+
+Omit `main=True` to include the menu. Close the worker to check its final status.
 
 ## Reuse a link resolver
 

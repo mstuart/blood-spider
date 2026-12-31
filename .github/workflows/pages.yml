@@ -42,6 +42,7 @@ jobs:
           node-version: 24
       - working-directory: docs
         run: npm ci --ignore-scripts && npm run check && npm run build
+      - run: python3 -I -B scripts/check_site_archives.py
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
           path: docs/dist

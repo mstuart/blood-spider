@@ -1,5 +1,5 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
   const report: Promise<JsonLdReport> = spider.jsonld(html);
@@ -33,6 +33,14 @@ export function checkRules(spider: Spider, html: string) {
   const xpathPages: Promise<Page<string[]>[]> = spider.xpathMany([html], "//li", repair);
   const markdown: Promise<string> = spider.markdown(html, main);
   const markdownPages: Promise<Page<string>[]> = spider.markdownMany([html], main);
+  const converter: MarkdownSession = spider.markdownSession(main);
+  const converted: Promise<string> = converter.markdown(html);
+  const batch: Promise<Page<string>[]> = converter.markdownMany([html]);
+  // @ts-expect-error Main content selection is fixed when the worker starts.
+  converter.markdown(html, main);
+  // @ts-expect-error A Markdown session does not accept selector options.
+  spider.markdownSession(repair);
+  const converterClosed: Promise<void> = converter.close();
   // @ts-expect-error Main content selection only applies to Markdown.
   spider.css(html, "li", main);
   // @ts-expect-error Repair requires a boolean.
@@ -81,5 +89,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { report, reports, lines, archived, resolved, archiveClosed, links, css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
+  return { report, reports, lines, archived, resolved, archiveClosed, links, css, xpath, cssPages, xpathPages, markdown, markdownPages, converted, batch, converterClosed, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
 }

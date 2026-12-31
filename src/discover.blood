@@ -66,6 +66,7 @@ priv struct DiscoveryRow {
     location: str = ""
     text: str = ""
     long: bool = false
+    offers: u64 = 0
     columns: Vec<DiscoveredColumn> = []
     fields: Vec<DiscoveryValue> = []
 }

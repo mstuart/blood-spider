@@ -208,6 +208,9 @@ ${row("Spider 0.35", previews.current)}
 
 async function regions(repo) {
   const { summary, rows } = await load("regions/results");
+  const { summary: layoutSummary } = await load("regions/layouts");
+  const updated = layoutSummary.readers.candidate;
+  const delta = layoutSummary.candidate_minus["spider_0.33.0"].word;
   const { readers, paired } = summary;
   if (Object.keys(rows).length !== 5593 || readers.candidate.sites !== 4611) {
     throw new Error("Review the WebMainBench region sample");
@@ -227,7 +230,10 @@ ${row("Spider 0.32", "previous")}
 ${row("Trafilatura 2.4", "trafilatura")}
 </tbody></table>
 <p>Spider 0.33 minus Trafilatura averaged ${gap.site_difference.toFixed(4)} on word F1. The paired 95% interval ran from ${lo.toFixed(4)} to ${hi.toFixed(4)}. Spider returned three errors and three empty results. The scorer counted all six as zero. These scores measure text coverage only. They say little about table layout, math or speed.</p>
-<p><a href="${repo}/blob/main/benchmarks/regions/RESULTS.md">See the breakdown by language group, layout and difficulty</a></p></section>`;
+<p><a href="${repo}/blob/main/benchmarks/regions/RESULTS.md">See the breakdown by language group, layout and difficulty</a></p>
+<h3>What changed after reviewing those pages?</h3>
+<p>On the same pages, Spider 0.37 scored ${updated.word.site_f1.toFixed(4)} on word F1 and ${updated.four.site_f1.toFixed(4)} on four-token F1. Word F1 rose on ${delta.better} pages, fell on ${delta.worse} and stayed the same on ${delta.tied}. We used these pages to improve the reader, so the scores describe familiar sites.</p>
+<p><a href="${repo}/blob/main/benchmarks/regions/LAYOUTS.md">Review the changes and lost matches</a></p></section>`;
 }
 
 async function historicalNews(repo) {

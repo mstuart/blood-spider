@@ -181,17 +181,21 @@ Spider first removes common navigation and controls. It favors a main region, ar
 
 Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for one JSON string per line. For a saved file over 2 MiB, add `--large-file` to the single-page command. It accepts a regular UTF-8 file up to 4 MiB. The DOM, nesting and output limits still apply.
 
-### Preserve the full document
-
-The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
-
-With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes nested `span` and `font` wrappers and layout-only `div` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
+With `--main`, Spider can flatten redundant formatting in documents deeper than 96 levels. It removes redundant inline wrappers, including `span`, `font` and unfamiliar inline tags, and layout-only `div` and `section` elements while keeping their children. It keeps one instance of each bold, italic and strikethrough style in a run of repeated emphasis. The writer still rejects content that needs more than 96 levels after this step. The full conversion keeps its original limit.
 
 To keep the whole page, omit `--main`. The main filter can drop a narrow side column when it follows substantial prose and most of its text is linked. It also checks for a related-product grid after a title and description inside a marked-up product. Both checks require at least eight links. Tables, figures, numbered lists and labeled bibliographies protect content from this filter.
+
+If filtering leaves no text, Spider checks whether a misplaced navigation role enclosed a single `main` element. It can also recover a headed lesson from one substantial `aside` inside the content. A forum thread can be the entire document even if its container is labeled `comments`. Embedded comments, ordinary sidebars and hidden elements remain subject to filtering.
+
+For pages with unrelated links, compare `markdown` and `markdown --main`. The latter can remove groups of linked previews after a story, along with link-heavy menus and footers when prose survives elsewhere. A directory or bibliography can look similar. Check representative links and headings before processing the entire site.
 
 On a lesson page, `--main` can omit a panel of links to other lessons. It looks for at least 24 button links in two or more groups after prose. A list, an explanatory paragraph or a link to a section on the same page rules out this check. If your reading list uses groups of buttons, compare the output with `spider markdown INPUT` before indexing it.
 
 The main filter can retain a long directory when a numbered series or several titled groups account for most of the page. It still ignores navigation menus. Use the full conversion to keep unrelated lists, tiny scrolling strips or fixed boxes placed far outside the viewport.
+
+### Preserve the full document
+
+The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
 
@@ -255,6 +259,10 @@ printf '%s\n' '"<i id=blank></i><i id=gap> </i><i id=note><!--ok--></i>"' | ./sp
 ```
 
 The values are `["blank","note"]`. The same rule applies inside `:not()`, `:has()` and sibling selectors, including crawl link selection. This can change previous query results on whitespace-only elements. Attribute strings and escaped class names such as `.state\:empty` remain literal. The 512-byte limit applies to the selector you supply, including any projection.
+
+## Match optional buttons
+
+`button:optional` matches HTML buttons, including disabled buttons and buttons with a literal `required` attribute. HTML does not make a button mandatory when you add that attribute. Use `button[required]` to inspect the attribute itself. To select optional inputs without buttons, use `input:optional`.
 
 ## Match indeterminate controls in saved HTML
 

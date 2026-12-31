@@ -13,6 +13,20 @@ def fixture(path, remote):
         return (ROOT / "examples/browser-collection.html").read_text(encoding="utf-8")
     if path == "/browser-rows.html":
         return (ROOT / "examples/browser-rows.html").read_text(encoding="utf-8")
+    if path == "/pager":
+        # Only the attribute changes on page two. The button label and
+        # selected row are identical, so a lost pageAttr would stall here.
+        return """<!doctype html><p>Ink</p><button data-page="1">Next</button>
+          <script>
+            document.querySelector("button").onclick = function () {
+              const page = ++this.dataset.page;
+              history.replaceState({}, "", "?page=" + page);
+              if (page === 3) {
+                document.querySelector("p").textContent = "Pen";
+                this.disabled = true;
+              }
+            };
+          </script>"""
     if path == "/duplicates":
         return ('<p data-id="__proto__" title="">First</p>' * 2 +
                 '<p data-id="constructor">Second</p>' +

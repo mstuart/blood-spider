@@ -75,11 +75,19 @@ priv fn css_static_pseudos(css: str) -> str {
             expanded.push(r#":not(:-soup-contains-own(""))"#)
         } else {
             end = css_pseudo_end(css, i, "indeterminate")
-            if end == 0 { continue }
-            // Only script can set a checkbox's indeterminate property.
-            // Keep bsoup's radio group and progress tests.
-            expanded.push(css[from..end])
-            expanded.push(":not(input[type=checkbox i])")
+            if end != 0 {
+                // Only script can set a checkbox's indeterminate property.
+                // Keep bsoup's radio group and progress tests.
+                expanded.push(css[from..end])
+                expanded.push(":not(input[type=checkbox i])")
+            } else {
+                end = css_pseudo_end(css, i, "optional")
+                if end == 0 { continue }
+                // Chromium also matches buttons, even with a literal
+                // required attribute. Keep bsoup's other control rules.
+                expanded.push(css[from..i-1])
+                expanded.push(":is(:optional,button)")
+            }
         }
         from = end
         i = end

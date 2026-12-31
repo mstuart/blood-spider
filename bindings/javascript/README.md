@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.36 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.37 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -54,6 +54,24 @@ console.log(line);
 Each string contains one validated CLI reply without its line ending. Keep the full line to preserve `9.2500` and `12345678901234567890`. Plain `JSON.parse` can round the numbers. Use a lossless parser if you need to work with the values.
 
 The lines stay in input order. Each contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status reject the whole call.
+
+## Reuse a Markdown worker
+
+Open one worker when saved pages arrive in batches. The first call below produces `# Routes` and a newline. The second returns two results, one with `Bay` and one with empty Markdown.
+
+```js
+import { Spider } from "blood-spider";
+
+const session = new Spider().markdownSession({ main: true });
+try {
+  console.log(await session.markdown("<nav>Menu</nav><main><h1>Routes</h1></main>"));
+  console.log(await session.markdownMany(["<p>Bay</p>", "<nav>Menu</nav>"]));
+} finally {
+  await session.close();
+}
+```
+
+Call `markdownSession()` without options to include the menu. Close the worker to check its final status.
 
 ## Reuse a link resolver
 

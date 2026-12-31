@@ -42,6 +42,12 @@ jobs:
       - run: python3 scripts/collection.py ./spider
       - run: python3 scripts/batch.py ./spider
       - run: python3 -I -B scripts/main_markdown.py ./spider
+      - name: Verify Markdown sessions and their recorded output
+        run: |
+          python3 -I -B benchmarks/markdown_sessions/test.py
+          python3 -I -B benchmarks/markdown_sessions/run.py --verify benchmarks/markdown_sessions/results.json
+          python3 -I -B benchmarks/markdown_sessions/run.py --spider ./spider --smoke > "$RUNNER_TEMP/sessions.json"
+          python3 -I -B benchmarks/markdown_sessions/run.py --verify "$RUNNER_TEMP/sessions.json" --smoke
       - run: python3 -I -B scripts/repair_html.py ./spider
       - run: python3 -I -B scripts/batch_extract.py ./spider
       - run: python3 -I -B benchmarks/competition/run.py --verify
@@ -124,10 +130,14 @@ jobs:
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/structure.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/columns.json
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/panels.json
+      - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/layouts37.json
       - run: python3 -I -B benchmarks/window_tail/run.py --verify
       - run: python3 -I -B benchmarks/window_tail/test.py
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
+          python3 -I -B benchmarks/regions/test_development.py
+          python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
+          python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
           python3 -I -B benchmarks/regions/test_experiment.py
           python3 -I -B benchmarks/regions/experiment.py --check-freeze
           python3 -I -B benchmarks/regions/experiment.py --verify benchmarks/regions/results.json
@@ -147,6 +157,8 @@ jobs:
           python3 -I -B benchmarks/scheduling/test_paired.py
           python3 -I -B benchmarks/scheduling/test_connections.py
           python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/first.json
+          python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/shared35.json
+          python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/shared36.json
           python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/slots.json
           python3 -I -B benchmarks/scheduling/connections.py --verify benchmarks/scheduling/connections.json
           python3 -I -B benchmarks/scheduling/connections.py --smoke --spider ./spider
@@ -310,10 +322,11 @@ jobs:
         run: |
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
+          python3 -B benchmarks/css_selectors/buttons.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider
-          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs
+          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs
           python3 scripts/browser.py ./spider
           node bridge/installed-test.mjs
           node bridge/test.mjs
@@ -340,3 +353,4 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           npm test
+          python3 -I -B ../scripts/check_site_archives.py

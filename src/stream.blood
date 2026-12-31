@@ -1,13 +1,44 @@
 namespace spider
 
+priv const BROWSER_FAILURE: str = "browser capture failed, check plan, Chromium and renderer installation"
+
+// Match the adapter's entire diagnostic. Rebuild the message from local
+// strings and the plan's bounded indices, never from child output.
+priv fn browser_failure(output: std.sys.Output) -> Problem {
+    if output.timed_out || !(output.status is .Code { code: 1 }) || !output.stdout.is_empty() ||
+        output.stderr.len() > 128 { return problem(BROWSER_FAILURE) }
+    for stage in ["check the plan and choose new output paths", "check the private session file and origin",
+        "check the spider binary or set SPIDER_BIN to its absolute path", "check robots.txt and the origin",
+        "check Chromium and its sandbox", "could not capture browser state", "could not create capture file",
+        "plan deadline exceeded", "request limit reached", "navigation blocked", "navigation limit reached",
+        "request failed or response too large"] {
+        if output.stderr == "Browser capture failed. $stage.\n" { return problem("browser capture failed, $stage") }
+    }
+    for page in 1..11u64 {
+        for stage in ["navigation failed", "session check failed", "capture failed or exceeded its size limit",
+            "HTTP probe failed or exceeded its size limit", "native CSS validation failed", "rendered CSS validation failed"] {
+            if output.stderr == "Browser capture failed. page $page $stage.\n" {
+                return problem("browser capture failed, page $page $stage")
+            }
+        }
+        for action in 1..33u64 {
+            if output.stderr == "Browser capture failed. page $page action $action failed.\n" {
+                return problem("browser capture failed, page $page action $action failed")
+            }
+        }
+    }
+    problem(BROWSER_FAILURE)
+}
+
 priv fn live_browser(path: str) -> u8 needs { std.sys.Process, std.sys.Stdio } fails { Problem } {
     let cmd = std.sys.command("node")
     cmd.args.push("--")
     cmd.args.push("renderer/browser.mjs")
     cmd.args.push(path.clone())
     cmd.timeout_ns = 160000000000
-    let output = std.sys.Process.run(cmd) ?? fail problem("browser capture failed, check plan, Chromium and renderer installation")
-    if output.timed_out || output.stdout.is_empty() || output.stdout.len() > 8388608 { fail problem("browser result missing or too large") }
+    let output = std.sys.Process.run_status(cmd) ?? fail problem(BROWSER_FAILURE)
+    if output.timed_out || !(output.status is .Code { code: 0 }) { fail browser_failure(output) }
+    if output.stdout.is_empty() || output.stdout.len() > 8388608 { fail problem("browser result missing or too large") }
     std.sys.Stdio.write_out_no_sigpipe(output.stdout) ?? fail problem("cannot write to stdout")
     0
 }
@@ -78,6 +109,26 @@ priv fn export_journal(cfg: Options) -> u8 needs { std.sys.Stdio, std.sys.Fs } f
     }
     let partial = report_crawl(cfg, reader.stats())?
     if issues || !any || partial { 1 } else { 0 }
+}
+
+test "browser failures report only complete known messages and bounded action numbers" {
+    let output = std.sys.Output { status: .Code { code: 1 }, stdout: "", stderr: "" }
+    for stage in ["check the plan and choose new output paths", "plan deadline exceeded", "navigation blocked",
+        "page 2 navigation failed", "page 1 action 1 failed", "page 10 action 32 failed"] {
+        output.stderr = "Browser capture failed. $stage.\n"
+        assert browser_failure(output).message == "browser capture failed, $stage"
+    }
+    for stage in ["page 0 action 1 failed", "page 11 navigation failed", "page 1 action 33 failed",
+        "page 1 action 01 failed", "page 1 action 1 failed.\nsecret", "navigation blocked #secret"] {
+        output.stderr = "Browser capture failed. $stage.\n"
+        assert browser_failure(output).message == BROWSER_FAILURE
+    }
+    output.stderr = "Browser capture failed. page 1 action 1 failed.\n"
+    output.stdout = "secret"
+    assert browser_failure(output).message == BROWSER_FAILURE
+    output.stdout = ""
+    output.status = .Code { code: 2 }
+    assert browser_failure(output).message == BROWSER_FAILURE
 }
 
 test "journal exports are local projections and reject live options" {

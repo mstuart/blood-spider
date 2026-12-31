@@ -25,6 +25,32 @@ class SessionTest(unittest.TestCase):
         self.schema.write_text(SCHEMA, encoding="utf-8")
         self.spider = Spider(timeout=5)
 
+    def test_markdown_session_pins_mode_and_retains_empty_output(self):
+        nav = "<nav>Menu</nav>"
+        html = nav + "<main><h2>Café</h2></main>"
+        deep = "<div>" * 1025
+        with patch("subprocess.Popen", wraps=subprocess.Popen) as spawn:
+            with self.assertRaises(TypeError):
+                self.spider.markdown_session(main="false")
+            with self.spider.markdown_session(main=True) as session:
+                self.assertEqual(session.markdown_many([]), [])
+                with self.assertRaises(TypeError):
+                    session.markdown_many([html, None])
+                self.assertEqual(session.markdown(nav), "")
+                with self.assertRaisesRegex(SpiderError, "limit"):
+                    session.markdown(deep)
+                self.assertEqual(
+                    session.markdown_many(iter([nav, deep, html])),
+                    [Page(False, ""), Page(False, error="limit"), Page(True, "## Café\n")],
+                )
+                self.assertEqual(session.markdown(html), "## Café\n")
+            spawn.assert_called_once()
+            self.assertEqual(spawn.call_args.args[0][1:], ["batch", "markdown", "--main"])
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.markdown(html)
+        with self.spider.markdown_session() as full:
+            self.assertEqual(full.markdown(html), "Menu\n\n## Café\n")
+
     def test_archive_session_uses_one_worker_and_a_new_base_per_page(self):
         html = '<a href="next#top">東京</a><a href="https://a.test/more">More</a>'
         pages = [{"url": url, "html": html} for url in ("https://a.test/docs/", "offline", "https://b.test/")]

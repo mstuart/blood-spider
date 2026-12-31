@@ -78,6 +78,10 @@ function booleanOption(options, name) {
   return value === true;
 }
 
+function markdownArgs(options) {
+  return booleanOption(options, "main") ? ["--main"] : [];
+}
+
 function jsonldArgs(options) {
   if (options === undefined) return [];
   if (!object(options) || Object.keys(options).some(key => key !== "type")) {
@@ -320,9 +324,7 @@ export class Spider {
     if (mode === "collection" && booleanOption(options, "filterControls")) {
       args.push("--filter-controls");
     }
-    if (mode === "markdown" && booleanOption(options, "main")) {
-      args.push("--main");
-    }
+    if (mode === "markdown") args.push(...markdownArgs(options));
     const archive = mode === "links" && options?.archive === true;
     if (["css", "xpath", "links"].includes(mode) && !archive) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
@@ -426,6 +428,9 @@ export class Spider {
   }
   collectionMany(pages, options) {
     return this.#batch("collection", pages, undefined, options);
+  }
+  markdownSession(options) {
+    return new MarkdownSession(this.binary, this.timeoutMs, "markdown", { args: markdownArgs(options) });
   }
   markdownMany(pages, options) {
     return this.#batch("markdown", pages, undefined, options);
@@ -591,6 +596,15 @@ class ExtractSession extends BatchSession {
   }
   extract(html) {
     return this.extractMany([html]).then(unwrap);
+  }
+}
+
+class MarkdownSession extends BatchSession {
+  markdownMany(pages) {
+    return this.exchange(pages);
+  }
+  markdown(html) {
+    return this.markdownMany([html]).then(unwrap);
   }
 }
 

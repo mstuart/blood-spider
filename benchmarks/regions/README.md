@@ -1,5 +1,7 @@
 # Screen WebMainBench HTML regions
 
+For Spider 0.37, [review the layout changes and lost matches](LAYOUTS.md).
+
 The [first comparison](RESULTS.md) covers 5,593 pages on 4,611 sites. Use the [selection plan](PROTOCOL.md) and steps below to reconstruct the cohort. To verify reader scores or repeat the comparison, follow the [experiment guide](EXPERIMENT.md).
 
 The [source card](https://huggingface.co/datasets/opendatalab/WebMainBench/blob/5da0972e9b58d0c7891ae75053ced97c268f52e3/README.md) describes the region labels and lists Apache 2.0. Third-party pages may carry their own rights. Keep HTML, reference text and reader outputs outside Git. The manifest contains digests, counts, category labels and exclusion reasons.

@@ -19,7 +19,7 @@ from typing import Generic, Literal, TypedDict, TypeVar
 
 __all__ = [
     "ArchivePage", "ArchiveSession", "Article", "Collection", "ExtractionSession",
-    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "Page", "Row", "Spider", "SpiderError",
+    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "MarkdownSession", "Page", "Row", "Spider", "SpiderError",
 ]
 T = TypeVar("T")
 
@@ -505,6 +505,10 @@ class Spider:
         options = _flag("filter_controls", filter_controls)
         return self._batch("collection", None, pages, "collection", _collection, options)
 
+    def markdown_session(self, *, main: bool = False) -> MarkdownSession:
+        """Reuse one offline worker with a fixed Markdown mode across batches."""
+        return MarkdownSession(self, main=main)
+
     def markdown_many(self, pages: Iterable[str], *, main: bool = False) -> list[Page[str]]:
         return self._batch("markdown", None, pages, "markdown", _string, _flag("main", main))
 
@@ -820,6 +824,21 @@ class ExtractionSession(_BatchSession):
     def extract(self, html: str) -> list[Row]:
         """Return a single page's rows or raise SpiderError for a rejected page."""
         return self.extract_many([html])[0].unwrap()
+
+
+class MarkdownSession(_BatchSession):
+    """A full-page or main-content converter opened by Spider.markdown_session()."""
+
+    def __init__(self, client: Spider, *, main: bool = False):
+        super().__init__(client, "markdown", _flag("main", main))
+
+    def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
+        """Keep empty output and page errors distinct in input order."""
+        return self._exchange(pages, "markdown", _string)
+
+    def markdown(self, html: str) -> str:
+        """Return Markdown, including empty output, or raise for a rejected page."""
+        return self.markdown_many([html])[0].unwrap()
 
 
 class ArchiveSession(_BatchSession):

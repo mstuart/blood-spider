@@ -39,6 +39,21 @@ Both prototypes started from Spider 0.34.0 and used the `--rolling` flag. Each t
 
 To reconstruct either prototype, apply [first.patch](first.patch) or [slots.patch](slots.patch) with `git apply --unidiff-zero` to a clean 0.34.0 checkout. Use a separate checkout for each. Run the [two-build comparison](README.md) from the current checkout.
 
+## Did the existing shared pool slow down?
+
+We repeated the [paired comparison](paired.py) with the shared `--rolling` mode in Spider 0.35 and 0.36. The third run in each round used fixed windows in 0.36. Each [trial](shared35.json) covered 144 HTTP crawls. The first overlapped local builds and browser tests. The [repeat](shared36.json) ran alongside one offline dataset screen. The CPU quota counter advanced in 30 of 48 rounds in the first trial and in none during the repeat.
+
+Each ratio divides elapsed time for 0.36 by the time for 0.35 in the same round and takes the median. A value under 1 favors 0.36. The count in parentheses gives the number of rounds out of 12 where 0.36 finished sooner.
+
+| Profile | First trial | Repeat |
+| --- | ---: | ---: |
+| Small | 0.846 (7) | 1.045 (5) |
+| Medium | 0.899 (8) | 0.893 (9) |
+| Uniform delay | 0.982 (7) | 1.012 (4) |
+| Sparse delays | 1.080 (3) | 1.017 (5) |
+
+The shared pool finished sooner on medium responses in most rounds of both trials. For small responses the direction changed. On sparse delays 0.36 tended to trail 0.35, although in the repeat it still beat fixed windows in all 12 rounds. The two builds differ in more than connection handling. These trials cannot isolate the cost of a single change.
+
 ## Repeat or check the measurements
 
 Run the following commands from the repository root on Linux with Python 3.12 and a release binary. The live run creates a new file. The verification commands use saved reports and no network access.
@@ -47,6 +62,8 @@ Run the following commands from the repository root on Linux with Python 3.12 an
 r=benchmarks/scheduling
 python3 -IB "$r/connections.py" --spider ./spider --run /tmp/connections.json
 python3 -IB "$r/connections.py" --verify "$r/connections.json"
+python3 -IB "$r/paired.py" --verify "$r/shared35.json"
+python3 -IB "$r/paired.py" --verify "$r/shared36.json"
 python3 -IB "$r/paired.py" --verify "$r/first.json"
 python3 -IB "$r/paired.py" --verify "$r/slots.json"
 python3 -IB scripts/rolling_workers.py ./spider --require-reuse --per-worker

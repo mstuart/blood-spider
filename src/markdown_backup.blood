@@ -1,0 +1,97 @@
+namespace spider
+
+// These elements neither introduce a delimiter nor change the rendering
+// mode for their children. In malformed archives, text such as <handle>
+// can turn into a very deep chain of unfamiliar inline elements.
+priv fn md_layout_wrapper(tag: str) -> bool {
+    if tag == "div" || tag == "section" { return true }
+    if md_block(tag) || !md_marker(tag).is_empty() { return false }
+    match tag {
+        "a" | "br" | "img" | "code" | "li" | "td" | "th" | "thead" | "tbody" | "tfoot" |
+        "html" | "body" => false,
+        _ => true,
+    }
+}
+
+// A forum can wrap a single long post in a moderation form and label
+// the entire topic "comments". Require a heading and no earlier prose.
+// Keep the usual exclusion under an article or a substantial introduction.
+priv fn md_forum_post(page: bsoup.Soup, part: MdSpan, parent: MdSpan) -> bool {
+    if !part.inside || part.article || parent.heads != 1 || parent.prose > 0 ||
+        parent.bytes > 480 || part.bytes < 1200 { return false }
+    for child in page.descendants(part.node) {
+        if !(page.kind(child) is .Tag) || page.name(child) != "article" { continue }
+        let owner = page.parent(child) ?? return false
+        if page.name(owner) == "form" {
+            let bytes = 0u64
+            for text in page.descendants(child) {
+                if page.kind(text) is .Text | .CData { bytes += page.data(text).trim().len() }
+                if bytes >= 1200 { return true }
+            }
+        }
+    }
+    false
+}
+
+// Also accept a standalone document consisting of a list of posts.
+priv fn md_standalone_thread(page: bsoup.Soup, part: MdSpan, parent: MdSpan) -> bool {
+    if page.name(part.node) != "div" || signal(page,part.node,"id","") != "comments" ||
+        part.bytes < 500 || part.links * 4 > part.bytes { return false }
+    if md_forum_post(page,part,parent) { return true }
+    if page.name(parent.node) != "body" { return false }
+    for peer in page.children(parent.node) {
+        if peer == part.node { continue }
+        if page.kind(peer) is .Text | .CData && !page.data(peer).trim().is_empty() { return false }
+        if page.kind(peer) is .Tag && !md_skip(page,peer) { return false }
+    }
+    let posts = 0u64
+    for child in page.descendants(part.node) {
+        if !(page.kind(child) is .Tag) || page.name(child) != "li" { continue }
+        if article_marker(page,child).split_whitespace().any({ s => s == "post" || s == "comment" }) {
+            posts += 1
+            if posts == 2 { return true }
+        }
+    }
+    false
+}
+
+// Only a direct main landmark inside a misplaced role or one unique aside
+// can supply the fallback. Never traverse hidden parents to find a landmark.
+priv fn md_backup(page: bsoup.Soup, backups: [bsoup.Node]) -> Option<bsoup.Node> {
+    let candidate: Option<bsoup.Node> = .None
+    for node in backups {
+        if page.name(node) == "aside" {
+            if candidate is .Some(_) { return .None }
+            candidate = .Some(node)
+            continue
+        }
+        for child in page.children(node) {
+            if !(page.kind(child) is .Tag) || page.name(child) != "main" ||
+                inactive_markup(page,child) || md_omit("main",std.text.ascii_lower_str(signal(page,child,"role",""))) { continue }
+            if candidate is .Some(_) { return .None }
+            candidate = .Some(child)
+        }
+    }
+    candidate
+}
+
+// Check the already filtered tree. An ordinary side panel with just a
+// heading, a promotion or a list of links is not enough.
+priv fn md_substantial(page: bsoup.Soup, root: bsoup.Node, sidebar: bool) -> bool {
+    let heads = 0u64
+    let paragraphs = 0u64
+    let bytes = 0u64
+    let links = 0u64
+    for child in page.descendants(root) {
+        if page.kind(child) is .Text | .CData {
+            bytes += page.data(child).trim().len()
+            continue
+        }
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "h1" { heads += 1 }
+        else if tag == "p" { paragraphs += 1 }
+        else if tag == "a" { links += 1 }
+    }
+    heads == 1 && bytes >= 240 && (!sidebar || (paragraphs >= 2 && links <= 3))
+}

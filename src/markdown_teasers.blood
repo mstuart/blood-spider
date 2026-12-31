@@ -1,0 +1,59 @@
+namespace spider
+
+// A short run of share controls and other wrappers can separate a story
+// from a grid of previews. Bound the search even on very wide pages.
+priv fn md_after_article(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..32 {
+        cursor = page.previous_sibling(cursor) ?? return false
+        if page.name(cursor) == "article" { return true }
+    }
+    false
+}
+
+priv fn md_teaser_link(page: bsoup.Soup, node: bsoup.Node, panel: bsoup.Node) -> Option<bsoup.Node> {
+    let cursor = node
+    for _ in 0..8 {
+        cursor = page.parent(cursor) ?? return .None
+        if cursor == panel { break }
+        if page.name(cursor) == "a" { return .Some(cursor) }
+    }
+    .None
+}
+
+// A paragraph measured before its enclosing link looks like independent
+// prose. Only override that protection for repeated image-and-summary
+// links in existing controls or after a titled article. Catalogs and
+// ordinary reading lists can be the main content of a page.
+priv fn md_teaser_panel(page: bsoup.Soup, tag: str, part: MdSpan, parent: MdSpan) -> bool {
+    if part.prose < 3 || part.rank > 0 || part.heads > 0 || part.story_body || part.bibliography ||
+        part.links * 10 < part.bytes * 9 || part.bytes > part.links + 120 ||
+        (tag != "div" && tag != "section" && tag != "header") { return false }
+    let mark = article_marker(page,part.node)
+    let controls = !parent.inside && (tag == "header" || md_secondary(mark))
+    if !controls && (parent.heads != 1 || parent.prose < 2 ||
+        (!parent.article && !md_after_article(page,part.node))) { return false }
+    if signal(page,part.node,"role","").starts_with("doc-") ||
+        mark.split_whitespace().any({ word => md_reference_column(word) }) { return false }
+
+    let images = Set.new<bsoup.Node>()
+    let paths = Set.new<str>()
+    for child in page.descendants(part.node) {
+        if !(page.kind(child) is .Tag) { continue }
+        let name = page.name(child)
+        if name == "article" || name == "main" || name == "pre" || name == "ol" || name == "table" ||
+            name == "figure" || name == "blockquote" || signal(page,child,"role","").starts_with("doc-") ||
+            article_marker(page,child).split_whitespace().any({ word => md_reference_column(word) }) { return false }
+        if name == "img" {
+            if md_teaser_link(page,child,part.node) is .Some(anchor) { let _ = images.insert(anchor) }
+        } else if name == "p" {
+            let anchor = md_teaser_link(page,child,part.node) ?? return false
+            if !images.contains(anchor) { return false }
+            let raw = page.attr(anchor,"href") ?? return false
+            let path = raw.trim()
+            if path.is_empty() || path.len() > 1024 || path.starts_with("#") { return false }
+            let _ = paths.insert(path.clone())
+        }
+    }
+    paths.len() >= 4
+}

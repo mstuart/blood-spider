@@ -7,10 +7,21 @@ export const defaultRoundMs = 3000;
 
 // Read all matches in one browser task. A framework can reuse a row or
 // replace the entire list between two sequential locator reads.
-async function sample(locator, { attr, keyAttr, fields }, take) {
+async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, initialDocument }, take) {
   const columns = fields && Object.values(fields);
-  const { values, truncated } = await locator.evaluateAll((nodes, options) => {
+  const { values, truncated, marker } = await locator.evaluateAll((nodes, options) => {
     const { attr, keyAttr, columns, maxMatches, maxBytes, take } = options;
+    // Read the application's page ID and the rows in the same DOM task.
+    // A history update preserves the document handle. A reload invalidates it.
+    let marker;
+    if (options.pageMarker) {
+      if (options.initialDocument !== document) throw new Error();
+      const matches = document.querySelectorAll(options.pageMarker);
+      if (matches.length === 1) {
+        marker = options.pageAttr ? matches[0].getAttribute(options.pageAttr) : matches[0].textContent;
+        if (marker != null && (typeof marker !== "string" || marker.length > 1024)) throw new Error();
+      }
+    }
     // Only extract may read a prefix. Stability and deduplication require
     // the entire list, including observations after a collect limit.
     const truncated = take !== undefined && nodes.length > take;
@@ -81,24 +92,25 @@ async function sample(locator, { attr, keyAttr, fields }, take) {
       }
       return row;
     });
-    return { values, truncated };
-  }, { attr, keyAttr, columns, maxMatches, maxBytes, take });
+    return { values, truncated, marker };
+  }, { attr, keyAttr, columns, maxMatches, maxBytes, take, pageMarker, pageAttr, initialDocument });
   const cell = (value) => value === null || typeof value === "string";
   const valid = columns
     ? (row) => Array.isArray(row) && row.length === columns.length + 1 && row.every(cell)
     : cell;
   if (!Array.isArray(values) || values.length > (take ?? maxMatches) || !values.every(valid) ||
       typeof truncated !== "boolean" || (truncated && values.length !== take)) throw new Error();
-  const key = JSON.stringify(values);
+  const key = JSON.stringify(pageMarker ? [marker, values] : values);
   // Extract historically budgets each JSON value separately. List waits
   // and collections budget the entire array, including its delimiters.
   const delimiters = take === undefined ? 0 : 2 + Math.max(0, values.length - 1);
   if (Buffer.byteLength(key) - delimiters > maxBytes) throw new Error();
+  if (pageMarker && !marker?.trim()) return { values, key: undefined, truncated };
   // Keep loading placeholders and ambiguous samples out of the history.
   // A required field can be absent only until the round deadline.
   if (columns && values.some(row => columns.some((field, i) =>
     field.required && !row[i + 1]?.trim()))) return { values, key: undefined, truncated };
-  return { values, key, truncated };
+  return { values, key, truncated, marker };
 }
 
 export async function extract(page, locator, action, origin) {
@@ -116,14 +128,14 @@ async function settle(page, locator, options, accept) {
   let previous;
   let since;
   for (;;) {
-    const { values, key } = await sample(locator, options);
+    const { values, key, marker } = await sample(locator, options);
     const now = performance.now();
     if (key !== previous) {
       previous = key;
       since = now;
     }
     if (key !== undefined && now - since >= stableMs) {
-      const result = await accept(values, deadline, key);
+      const result = await accept(values, deadline, key, marker);
       if (result !== undefined) return result;
     }
     if (now >= deadline) throw new Error();
@@ -207,7 +219,7 @@ async function advance(page, container, step) {
 }
 
 export async function collect(page, locator, action, origin) {
-  const { loadMore, fields, limit = 100, maxRounds = 5,
+  const { loadMore, pageMarker, fields, limit = 100, maxRounds = 5,
     stableMs = defaultStableMs, timeoutMs = defaultRoundMs } = action;
   const button = loadMore && page.locator("css=" + loadMore);
   const container = action.scrollContainer && page.locator("css=" + action.scrollContainer);
@@ -220,16 +232,29 @@ export async function collect(page, locator, action, origin) {
   const owner = page.page?.() ?? page;
   const observedFrame = owner === page ? page.mainFrame() : page;
   const onNavigation = (frame) => {
+    if (pageMarker && frame === observedFrame) return; // The document handle guards this frame.
     if (frame === observedFrame || frame === owner.mainFrame()) navigated = true;
   };
 
+  const options = { ...action, stableMs, timeoutMs };
+  const seenPages = new Set();
+  let currentMarker;
   // An unchanged list or disabled control can be temporary while a
   // request is in flight. Give both the full window before stopping.
-  async function decide(values, deadline, key) {
+  async function decide(values, deadline, key, marker) {
+    if (pageMarker) {
+      // Loading placeholders can last longer than stableMs. Do not record
+      // anything until a previously unseen page has finished rendering.
+      if (seenPages.has(marker)) return;
+      currentMarker ??= marker;
+      if (currentMarker !== marker) throw new Error();
+    }
     const next = observe(values);
     const count = (next.rows ?? next.values).length;
     if (Buffer.byteLength(JSON.stringify(next.values ?? next)) > maxBytes) throw new Error();
-    if (count === (previous.rows ?? previous.values).length) {
+    // A fresh marker is progress even across a page containing only duplicates.
+    const advanced = pageMarker && rounds > 0 && values.some(value => value !== null);
+    if (!advanced && count === (previous.rows ?? previous.values).length) {
       if (performance.now() < deadline) return;
       if (more) return { next, stopReason: rounds === maxRounds ? "max-rounds" : undefined };
       const reason = fields ? "no-new-keys" : "no-new-values";
@@ -242,22 +267,39 @@ export async function collect(page, locator, action, origin) {
     // A refresh can replace the rows and enable the control together,
     // between the list sample and Playwright's actionability checks.
     // Let the new rows settle before a click can replace them again.
-    if (button && !stopReason && (await sample(locator, action)).key !== key) return;
+    if (button && !stopReason && (await sample(locator, options)).key !== key) return;
     return { next, stopReason };
   }
 
   owner.on("framenavigated", onNavigation);
   try {
+    if (pageMarker) options.initialDocument = await page.evaluateHandle(() => document);
     for (;;) {
-      const { next, stopReason } = await settle(page, locator, { ...action, stableMs, timeoutMs }, decide);
-      if (navigated || page.url() !== url) throw new Error();
-      if (stopReason) return { url, ...next, rounds, stopReason };
+      const { next, stopReason } = await settle(page, locator, options, decide);
+      // A control check can outlive the last list sample.
+      if (stopReason && pageMarker && !await options.initialDocument.evaluate(doc => doc === document)) throw new Error();
+      if (navigated || (!pageMarker && page.url() !== url)) throw new Error();
+      const current = target(page.url(), origin).href;
+      if (stopReason) return { url: current, ...next, rounds, stopReason };
       previous = next;
-      if (button) await button.click({ timeout: timeoutMs });
+      if (pageMarker) {
+        seenPages.add(currentMarker);
+        currentMarker = undefined;
+        // Bind the click to this document, even if the control disappears
+        // and Playwright would otherwise retry it on a replacement page.
+        const handle = await button.elementHandle({ timeout: timeoutMs });
+        try {
+          if (!await handle.evaluate((el, doc) => el.ownerDocument === doc, options.initialDocument)) throw new Error();
+          await handle.click({ timeout: timeoutMs });
+        } finally {
+          await handle.dispose();
+        }
+      } else if (button) await button.click({ timeout: timeoutMs });
       else more = await advance(page, container, action.scrollBy);
       rounds++;
     }
   } finally {
     owner.off("framenavigated", onNavigation);
+    await options.initialDocument?.dispose();
   }
 }

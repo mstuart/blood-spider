@@ -5,6 +5,7 @@ import asyncio
 from collections import Counter
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from pipeline.remote import Handler, Remote, authorization
 from pipeline.store import DDL, Queue
 from pipeline.worker import Slot, attempt, middleware, read_frame, spawn, worker as run_worker
 
@@ -164,6 +166,41 @@ async def stalled_leases(job):
         release.set()
 
 
+async def interrupted_runs(exe, queue, frames):
+    # A one-shot process can die during a write or exit successfully with
+    # inconsistent output. Neither the provisional row nor the faulty one
+    # should reach SQLite, and a new lease should still be available.
+    row, summary = frames[0]["row"], frames[1]["summary"]
+    wrong = dict(row, data=dict(row["data"], price=30))
+    two = dict(summary, emitted=2)
+    faults = [
+        'import os, signal; os.write(1, b\'{"source":\'); os.kill(os.getpid(), signal.SIGTERM)',
+        f'print({json.dumps(wrong)!r}); print({json.dumps(two)!r}, file=sys.stderr)',
+        'print(\'{"seeds":\', file=sys.stderr)',
+    ]
+    hooks = middleware([])[0]
+    slot = Slot(exe, False, [])
+
+    async def call(action, payload):
+        return queue.call(action, payload)
+
+    async def replacement(*args, **kwargs):
+        body = f"import sys; print({json.dumps(row)!r}); " + fault
+        return await spawn(sys.executable, "-u", "-c", body)
+
+    # Keep requeued seeds in backoff until all three first attempts finish.
+    with patch("pipeline.store.time.time", return_value=10), patch("pipeline.worker.spawn", replacement):
+        for fault in faults:
+            job = queue.call("claim", {"hooks": hooks})
+            await attempt(call, slot, job, 5)
+            report = queue.status()
+            assert report["queued"] == 3 and not report["records"], report
+    args = SimpleNamespace(timeout=10, idle_timeout=0)
+    assert await run_worker(queue, slot, hooks, args) == (0, 0)
+    report = queue.status()
+    assert report["done"] == report["records"] == 3 and report["attempts"] == 6, report
+
+
 async def interruptions(exe, queue, frames):
     params = {"hooks": middleware([])[0]}
     job = queue.call("claim", params)
@@ -213,6 +250,7 @@ async def interruptions(exe, queue, frames):
         dict(valid, data=dict(valid["data"], sku="wrong-sku")),
         dict(valid, data=dict(valid["data"], price=None)),
         dict(valid, data=dict(valid["data"], price=30)),
+        dict(valid, data=dict(valid["data"], price=29.0)),
         dict(valid, checks=[dict(sku, status="absent", value=""), title, price],
              data=dict(valid["data"], sku=None)),
         missing,
@@ -272,6 +310,65 @@ async def interruptions(exe, queue, frames):
     assert child.returncode == 0
 
 
+def completion_receipts(db):
+    class LostReply(Handler):
+        def end_headers(self):
+            # At this point SQLite has already committed. Drop the first
+            # response entirely and truncate the third after its headers.
+            if self.path == "/finish":
+                self.server.finishes += 1
+                if self.server.finishes == 1:
+                    self.wfile = BytesIO()
+            super().end_headers()
+            if self.path == "/finish" and self.server.finishes == 3:
+                self.wfile = BytesIO()
+
+    hooks = {"hooks": middleware([])[0]}
+    # Reopen a queue with a live lease from before receipts were available.
+    queue = Queue(db)
+    first = queue.call("claim", hooks)
+    with sqlite3.connect(db) as conn:
+        conn.execute("DROP TABLE IF EXISTS completion_receipts")
+    with patch.dict(os.environ, SPIDER_PIPELINE_TOKEN=secrets.token_hex(32)), \
+            ThreadingHTTPServer(("127.0.0.1", 0), LostReply) as server:
+        server.queue = Queue(db)
+        server.authorization = authorization()
+        server.finishes = 0
+        remote = Remote(f"http://127.0.0.1:{server.server_port}")
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            row = dict(key="A", source=first["url"], data={"price": 10})
+            payload = dict(id=first["id"], token=first["token"], records=[row], filtered=1)
+            assert remote.call("finish", payload)["accepted"] and server.finishes == 2
+            second = remote.call("claim", hooks)
+            dropped = dict(id=second["id"], token=second["token"], records=[], filtered=2)
+            assert remote.call("finish", dropped)["accepted"] and server.finishes == 4
+        finally:
+            server.shutdown()
+            thread.join()
+
+    queue = Queue(db)
+    before = queue.status()
+    assert before["attempts"] == before["done"] == 2 and before["filtered"] == 3
+    assert before["records"] == 1 and not before["duplicates"]
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT count(*) FROM seeds WHERE token IS NOT NULL").fetchone() == (0,)
+        assert conn.execute("SELECT length(digest) FROM completion_receipts").fetchall() == [(32,), (32,)]
+        expiry = conn.execute("SELECT max(deadline) FROM seeds").fetchone()[0]
+    with patch("pipeline.store.time.time", return_value=expiry + 1):
+        message = dict(payload, idempotent=True)
+        assert queue.call("finish", message)["accepted"]
+        assert queue.call("finish", dict(dropped, idempotent=True))["accepted"]
+        for changed in (payload, dict(message, filtered=0), dict(message, id=second["id"]),
+                        dict(message, token=second["token"]),
+                        dict(message, records=[dict(row, data={"price": 10.0})])):
+            assert not queue.call("finish", changed)["accepted"]
+        assert not queue.call("renew", message)["accepted"]
+        assert not queue.call("fail", message)["accepted"]
+        assert queue.status() == before
+
+
 def transactions(db, url, run):
     queue = Queue(db)
     params = {"hooks": middleware([])[0]}
@@ -301,6 +398,18 @@ def transactions(db, url, run):
     review = [json.loads(line) for line in run("conflicts", db, code=1).splitlines()]
     assert len(review) == 4 and sum(row["occurrences"] for row in review) == 5
     assert dict(other, occurrences=2) in review
+
+    # Reject a completion with zero native matches. The same lease can still
+    # report that middleware dropped every verified row.
+    third = queue.call("claim", params)
+    before = queue.status()
+    try:
+        queue.call("finish", third | dict(records=[], filtered=0))
+        raise AssertionError("accepted completion without a native match")
+    except ValueError:
+        assert queue.status() == before
+    assert queue.call("finish", third | dict(records=[], filtered=1))["accepted"]
+    assert queue.status() == dict(before, leased=0, done=3, filtered=4)
 
 
 def decimal_prices(directory, plan, path, origin, exe, run):
@@ -537,13 +646,19 @@ async def process(data, source, key):
         plan["crawl"] = crawl
 
         db = Path(directory, "transactions.db")
-        init(left.url + "/a", left.url + "/b")
+        init(left.url + "/a", left.url + "/b", left.url + "/drop")
         transactions(db, left.url, run)
+        db = Path(directory, "receipts.db")
+        init(left.url + "/a", left.url + "/drop")
+        completion_receipts(db)
         decimal_prices(directory, plan, path, left.url, exe, run)
         finish_order(directory, plan, path, left.url, run)
         legacy_queue(Path(directory, "old.db"), plan, left.url, run)
 
         frames = protocol(exe, env, plan, left)
+        db = Path(directory, "interrupted-runs.db")
+        init(*(left.url + path for path in ("/first", "/second", "/third")))
+        asyncio.run(interrupted_runs(exe, Queue(db), frames))
         db = Path(directory, "interruptions.db")
         init(left.url + "/safe")
         asyncio.run(interruptions(exe, Queue(db), frames))
@@ -594,11 +709,22 @@ async def process(data, source, key):
             assert queue.call("renew", old)["accepted"]
             clock.return_value = 14
             assert queue.call("claim", params) == {"wait": True}
+            record = dict(key="ok", source=old["url"], data={})
+            late = old | dict(records=[record], filtered=0, idempotent=True)
+            # The transaction reaches the deadline after observing a row.
+            # A subsequent delivery must find neither the row nor a receipt.
+            clock.side_effect = [14, 15]
+            assert not queue.call("finish", late)["accepted"]
+            clock.side_effect = None
+            clock.return_value = 15
+            assert not queue.call("finish", late)["accepted"]
+            with queue.connection() as conn:
+                assert not conn.execute("SELECT 1 FROM completion_receipts").fetchone()
+                assert not conn.execute("SELECT 1 FROM observations").fetchone()
             clock.return_value = 16
             new = queue.call("claim", params)
             assert old["id"] == new["id"] and old["token"] != new["token"]
-            assert not queue.call("finish", old | dict(records=[], filtered=0))["accepted"]
-            record = dict(key="ok", source=new["url"], data={})
+            assert not queue.call("finish", late)["accepted"]
             try:
                 queue.call("finish", new | dict(records=[record, dict(record, key="")], filtered=0))
                 raise AssertionError("accepted a malformed batch")

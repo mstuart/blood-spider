@@ -56,6 +56,25 @@ Spider recognizes the [supported article types](articles.md#check-the-metadata),
 
 Spider keeps separate records when multiple sources describe the same item. Compare them before importing. Within an HTML record, explicit properties, data attributes, and column headings take precedence over visual cues such as heading tags and class names. If two equally strong signals disagree, Spider leaves the field empty and marks its evidence `ambiguous`. A record without a resolved name is omitted. Discovery can miss records or group unrelated fields. For recurring checks, use a schema with [independent witnesses](adaptive.md).
 
+## Check a price before you import it
+
+A JSON-LD offer can list both a current price and a crossed-out price. Spider prefers the direct `price`. When the property is absent, Spider can use one plain `priceSpecification` from that offer.
+
+```json
+{
+  "@type": "Offer",
+  "priceCurrency": "USD",
+  "priceSpecification": [
+    { "@type": "UnitPriceSpecification", "price": "5.25" },
+    { "price": "7.00", "priceType": "https://schema.org/StrikethroughPrice" }
+  ]
+}
+```
+
+For this offer Spider uses `5.25` and records the source ending in `/priceSpecification/0/price`. It ignores a specification with `priceType`, membership, region, quantity or unit requirements. Two eligible specifications leave the price blank. A specification can omit its type or declare `PriceSpecification` or `UnitPriceSpecification`. Check dates, stock and eligibility yourself before displaying an offer.
+
+In microdata, the amount and currency must belong together. If a product has multiple nested offers, inspect the original records. Spider leaves the fields blank to avoid pairing an amount from one offer with the currency of another.
+
 ## Inspect pagination and crawl pages
 
 You can pass an HTTP(S) URL with [network options](pages/api.md#network-and-crawl-options). A single `discover` request never follows discovered links or loads external JSON-LD. Spider reads the supplied HTML unless you explicitly select a renderer.

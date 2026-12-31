@@ -1,0 +1,60 @@
+namespace spider
+
+test "main markdown compacts deep anonymous formatting while retaining structural boundaries" {
+    let levels = 145u64
+    let chat = "${"<handle>".repeat(levels)}<b>Map</b> <a href='/trip'>Trip</a>${"</handle>".repeat(levels)}"
+    assert main_markdown(chat)? == "**Map** [Trip](/trip)\n"
+    let layout = "${"<section>".repeat(levels)}<p>North</p><p>South</p>${"</section>".repeat(levels)}"
+    assert main_markdown(layout)? == "North\n\nSouth\n"
+    assert (try markdown(layout)) is .Err(ExtractError.Limit)
+    let dense = "${"<section>North".repeat(levels)}South${"</section>".repeat(levels)}"
+    assert (try main_markdown(dense)) is .Err(ExtractError.Limit)
+    let links = "${"<a href='/keep'>".repeat(levels)}Cache${"</a>".repeat(levels)}"
+    assert (try main_markdown(links)) is .Err(ExtractError.Limit)
+}
+
+test "a misplaced navigation role cannot erase a sole main landmark or expose hidden text" {
+    let text = "<h1>Harbor</h1><p>${"Boats are moored in the north basin. ".repeat(10)}</p>"
+    let main = "<main>$text<footer>Legal text</footer><p hidden>Hidden</p></main>"
+    let recovered = "<div role='navigation'><a href='/'>Menu</a>$main</div>"
+    assert main_markdown(recovered)? == markdown(text)?
+    assert main_markdown("<p>Actual story</p>$recovered")? == "Actual story\n"
+    assert main_markdown("<div role='navigation'>$main$main</div>")?.is_empty()
+    assert main_markdown("<div role='navigation' hidden>$main</div>")?.is_empty()
+    assert main_markdown("<div role='navigation'><main aria-hidden='true'>$text</main></div>")?.is_empty()
+    assert main_markdown("<div role='navigation'><section hidden>$main</section></div>")?.is_empty()
+    assert main_markdown("<nav>$main</nav>")?.is_empty()
+}
+
+test "a lone sidebar must contain a headed lesson inside the primary region" {
+    let lesson = "<h1>Task</h1><p>${"Read each line in the log. ".repeat(8)}</p><p>Count the entries by month.</p>"
+    let panel = "<aside>$lesson<nav>Feedback</nav><p style='display:none'>Hint</p></aside>"
+    assert main_markdown("<main><div>$panel</div></main>")? == markdown(lesson)?
+    assert main_markdown("<main><p>Lesson</p>$panel</main>")? == "Lesson\n"
+    assert main_markdown("<main>$panel$panel</main>")?.is_empty()
+    assert main_markdown("<main><aside><h1>Offer</h1><p>Learn more</p></aside></main>")?.is_empty()
+    assert main_markdown("<main><div inert>$panel</div></main>")?.is_empty()
+    assert main_markdown(panel)?.is_empty()
+}
+
+test "a discussion-only document keeps its posts while embedded comments remain secondary" {
+    let post = "<li class='post'><div class='post-content'>${"We voted to keep the river path open. ".repeat(9)}</div></li>"
+    let thread = "<div id='comments'><ul>$post$post</ul></div>"
+    assert main_markdown("<html><body>$thread</body></html>")? == markdown(thread)?
+    assert main_markdown("<body><p>Story</p>$thread</body>")? == "Story\n"
+    assert main_markdown("<body>$thread<article>Story</article></body>")? == "Story\n"
+    assert main_markdown("<body><div hidden>$thread</div></body>")?.is_empty()
+}
+
+test "a moderation form may contain the entire topic after its title" {
+    let post = "${"We share notes about the local routes. ".repeat(40)}"
+    let feed = "<div id='comments'><form><article><div>$post</div></article></form></div>"
+    let title = "<h1>River access</h1>"
+    assert main_markdown("<main>$title$feed</main>")?.contains("We share notes")
+    assert !main_markdown("<main>$feed</main>")?.contains("We share notes")
+    assert !main_markdown("<article>$title$feed</article>")?.contains("We share notes")
+    let article = "<p>${"Directions to the trail. ".repeat(8)}</p>"
+    assert !main_markdown("<main>$title$article$feed</main>")?.contains("We share notes")
+    let hidden = feed.replace("<article>", "<article hidden>")
+    assert !main_markdown("<main>$title$hidden</main>")?.contains("We share notes")
+}

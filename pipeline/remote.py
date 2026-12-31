@@ -1,7 +1,7 @@
 """Authenticated coordinator for trusted workers on loopback or an SSH tunnel."""
 
 import hmac
-from http.client import HTTPConnection
+from http.client import HTTPConnection, IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 import re
@@ -70,16 +70,29 @@ class Remote:
         self.authorization = authorization()
 
     def call(self, action, message):
+        if action != "finish":
+            return self.request(action, encode(message))
+        # Only a completion can prove it was already committed. Retry the
+        # identical batch once on a new connection, never the crawl itself.
+        body = encode(dict(message, idempotent=True))
+        try:
+            return self.request(action, body)
+        except (OSError, IncompleteRead):
+            return self.request(action, body)
+
+    def request(self, action, body):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=15)
         try:
-            conn.request("POST", "/" + action, body=encode(message),
+            conn.request("POST", "/" + action, body=body,
                          headers={"Authorization": self.authorization, "Content-Type": "application/json"})
             response = conn.getresponse()
             if response.status != 200:
                 raise ValueError(f"coordinator returned HTTP {response.status} for {action}")
             body = response.read(MAX_BODY + 1)
-            if len(body) > MAX_BODY or response.length:
-                raise ValueError("oversized or incomplete coordinator response")
+            if len(body) > MAX_BODY:
+                raise ValueError("oversized coordinator response")
+            if response.length:
+                raise IncompleteRead(body, response.length)
             result = decode(body)
             if not isinstance(result, dict):
                 raise ValueError("invalid coordinator response")

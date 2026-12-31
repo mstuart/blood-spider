@@ -1,37 +1,25 @@
-# Blood Spider 0.36.0
+# Blood Spider 0.37.0
 
-## Check how the Markdown reader performed on unfamiliar sites
+## Recover content on unusual page layouts
 
-[Compare text coverage on 4,611 sites](https://github.com/mstuart/blood-spider/blob/v0.36.0/benchmarks/regions/RESULTS.md). Spider 0.33 scored 0.7947 on site-averaged word F1. Trafilatura scored 0.8180. The largest differences were on difficult pages and those labeled as non-English.
+Try [`spider markdown INPUT --main`](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/query.md#keep-the-main-content) on a deeply nested article, a course page or a standalone forum thread. The reader can keep the introduction while removing menu links and follow-up stories. Compare the full conversion before using the filter on a directory.
 
-## Check that a key still identifies the same row
+[Review the two development runs](https://github.com/mstuart/blood-spider/blob/v0.37.0/benchmarks/regions/LAYOUTS.md) on the same 5,593 pages. The report separates changes in text coverage from the first comparison on unfamiliar sites.
 
-When a site sorts a table, slot 1 can change from Boston to Miami. A price selector can still return a plausible number. Spider now checks explicit row headings against the saved keys. A unique heading that used to belong to another key blocks the non-key values. [See when Spider withholds a row](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/adaptive.md#detect-a-recycled-row-key) and why missing or shared headings still need review.
+## Read pages as they arrive
 
-## Read scanned PDF pages
+[Open a Markdown session](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/integrations.md#reuse-a-markdown-worker) in Python, Node.js or Rust. Send a page or a small batch to the same process. Check each result and close the worker when the stream ends.
 
-Run the [optional document reader](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/documents.md#read-scanned-pdf-pages) with `--ocr` to try local English recognition on pages without native text. Install Poppler and Tesseract first. A page with any native text skips recognition. Check each recognized block against the original. An OCR attempt returns exit code `1` for review, even when it finds text.
+## Keep collecting when a page repeats every item
 
-In Word and PowerPoint tables, check `row_span` and `column_span` for merged headings. If a continuation cell holds text, its block retains the physical location and Spider reports an issue.
+Set [`pageMarker`](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/browser.md#continue-past-a-page-of-duplicates) to the current page indicator for a list that updates in place. A changed marker lets Spider reach the next page even when all the rows repeat. Pick a marker that changes after the list finishes loading.
 
-## Read JSON-LD from an archive
+If the browser stops early, [look for the page and action number](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/browser.md#locate-a-failed-action) on stderr. Native CSS now also [matches optional buttons](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/query.md#match-optional-buttons).
 
-Send JSON strings to `spider batch jsonld --type Offer`. A report can include both a usable offer and a broken script. [Check each page's issues](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/jsonld.md#read-several-saved-pages) before importing its records.
+## Check the price source
 
-Use the [Python, Node.js and Rust methods](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/integrations.md#read-json-ld-from-several-saved-pages) to keep incomplete reports separate from verified matches.
+When an offer has no direct price, [discovery can read one eligible price specification](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/discover.md#check-a-price-before-you-import-it). Review the evidence path before importing a price. A product with multiple microdata offers no longer combines an amount and a currency from different offers.
 
-For exact decimal digits and large identifiers, use `jsonldLines` in Node.js or `jsonld_lines` in Rust. These methods return the original reply text without line endings.
+## Recover a lost completion reply
 
-To resolve links across several batches, [open a link resolver](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/integrations.md#reuse-a-link-resolver) in Python, Node.js or Rust. Each page supplies its own base URL. Close the worker after the last batch to check the cumulative exit status.
-
-## Compare HTTP connection reuse
-
-Try [`--rolling-per-worker`](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/rolling.md#give-each-worker-a-connection) for large HTTP responses. Workers can reuse their own connections across depths. The [timing comparison](https://github.com/mstuart/blood-spider/blob/v0.36.0/benchmarks/scheduling/CONNECTIONS.md) includes small pages and slow responses where other settings can be faster.
-
-## Select menu options by name
-
-If a form regenerates option values, [match the displayed label](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/browser.md#select-by-label-or-position) or use a zero-based index. Browser plans and live sessions also support multiple labels or indices on a multi-select control.
-
-## Match text after cleaning a page
-
-Removing an element can leave two adjacent text fragments. [Native XPath](https://github.com/mstuart/blood-spider/blob/v0.36.0/docs/query.md#match-labels-split-across-elements) now treats them as one text node. Surviving comments and elements still separate text nodes.
+Upgrade the [pipeline coordinator and workers](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/pipeline.md#connect-another-host) together. A worker can resend a completion after losing the reply. The coordinator recognizes a matching receipt and acknowledges it without saving the observations twice. A new lease can still repeat a fetch.

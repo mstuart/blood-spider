@@ -30,6 +30,14 @@ pub struct ArchiveSession {
     batch: BatchSession,
 }
 
+/// Convert saved pages with a fixed Markdown mode across calls.
+/// Call [`close`](Self::close) to verify the cumulative exit status.
+#[must_use = "call close() to verify Spider's cumulative exit status"]
+#[derive(Debug)]
+pub struct MarkdownSession {
+    batch: BatchSession,
+}
+
 struct BatchSession {
     mode: &'static str,
     worker: Option<Worker>,
@@ -53,6 +61,27 @@ impl Spider {
         Ok(ExtractSession {
             batch: BatchSession::start("extract", command, self.timeout)?,
             recovery,
+        })
+    }
+
+    /// Start an offline worker for full-page Markdown.
+    pub fn markdown_session(&self) -> io::Result<MarkdownSession> {
+        self.start_markdown_session(false)
+    }
+
+    /// Start an offline worker for Markdown without likely navigation and surrounding content.
+    pub fn markdown_main_session(&self) -> io::Result<MarkdownSession> {
+        self.start_markdown_session(true)
+    }
+
+    fn start_markdown_session(&self, main: bool) -> io::Result<MarkdownSession> {
+        let mut command = Command::new(&self.binary);
+        command.args(["batch", "markdown"]);
+        if main {
+            command.arg("--main");
+        }
+        Ok(MarkdownSession {
+            batch: BatchSession::start("markdown", command, self.timeout)?,
         })
     }
 
@@ -85,6 +114,23 @@ impl ExtractSession {
     }
 
     /// Close stdin and check the entire stream, including replies to earlier calls.
+    pub fn close(self) -> io::Result<()> {
+        self.batch.close()
+    }
+}
+
+impl MarkdownSession {
+    /// Return Markdown, including empty output, or an error for a rejected page.
+    pub fn markdown(&mut self, html: &str) -> io::Result<String> {
+        self.markdown_many(&[html])?.remove(0).into_value()
+    }
+
+    /// Keep empty output and page errors distinct in input order.
+    pub fn markdown_many(&mut self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
+        self.batch.run(pages, |line| decode_page(line, "markdown"))
+    }
+
+    /// Close stdin and check the cumulative status across all calls.
     pub fn close(self) -> io::Result<()> {
         self.batch.close()
     }

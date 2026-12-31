@@ -23,7 +23,7 @@ use std::{
 mod jsonld;
 mod session;
 pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
-pub use session::{ArchiveSession, ExtractSession};
+pub use session::{ArchiveSession, ExtractSession, MarkdownSession};
 
 const LINE_LIMIT: usize = 4 * 1024 * 1024;
 const OUTPUT_LIMIT: u64 = 64 * 1024 * 1024;

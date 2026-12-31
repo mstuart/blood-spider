@@ -178,6 +178,7 @@ priv fn discovery_group(children: [DiscoveryRow], mut row: DiscoveryRow, mut sca
             discovery_emit(child, source, kind, mut scan)?
             continue
         }
+        row.offers += child.offers
         if row.tag == "tr" {
             for column in child.columns {
                 if row.columns.len() >= 128 { fail .Limit }
@@ -224,7 +225,9 @@ priv fn discovery_dom(page: bsoup.Soup, node: bsoup.Node, path: str, depth: u64,
         let part = discovery_dom(page, child, "$path/*[$pos]", depth+1, excluded, labels, mut graph, mut scan)?
         if part.long { row.long = true; row.text = "" }
         if !part.text.is_empty() { discovery_append(mut row, part.text) }
-        if !part.fields.is_empty() || !part.kind.is_empty() || !part.columns.is_empty() { rows.push(move part) }
+        if part.offers > 0 || !part.fields.is_empty() || !part.kind.is_empty() || !part.columns.is_empty() {
+            rows.push(move part)
+        }
     }
     if tag == "meta" && page.parent(node) is .Some(p) && (p == page.root() || page.name(p) == "head") {
         discovery_graph(page, node, path, mut graph)
@@ -237,7 +240,7 @@ priv fn discovery_dom(page: bsoup.Soup, node: bsoup.Node, path: str, depth: u64,
     }
     discovery_group(rows, mut row, mut scan)?
     if depth == 0 {
-        if scan.report.items.is_empty() && graph.kind.is_empty() &&
+        if scan.report.items.is_empty() && graph.kind.is_empty() && row.offers <= 1 &&
             discovery_rank(row, "name") >= 4 && discovery_rank(row, "price") > 0 {
             row.location = "/"
             discovery_emit(row, "document", "Product", mut scan)?
@@ -256,11 +259,25 @@ priv fn discovery_dom(page: bsoup.Soup, node: bsoup.Node, path: str, depth: u64,
         if !row.kind.is_empty() { break }
     }
     discovery_fields(page, node, labels, mut row)
+    // Even a partial or empty Offer is a separate alternative. Do not
+    // assemble one price from different offers, including across wrappers.
+    if row.offers > 1 {
+        for i in 0..row.fields.len() {
+            if row.fields[i].field == "price" || row.fields[i].field == "currency" {
+                row.fields[i].value = ""
+                row.fields[i].via = "ambiguous"
+            }
+        }
+    }
     // Nested scopes such as Brand and Person own their own names. Only
     // the pricing fields of an embedded Offer belong to its parent.
     if row.kind.is_empty() && page.has_attr(node, "itemscope") && page.has_attr(node, "itemprop") {
         let offer = DiscoveryRow {}
-        if ld_type_name(itemtype, "Offer") || signal(page, node, "itemprop", "") == "offers" {
+        if signal(page, node, "itemprop", "").split_whitespace().any({ token => token == "offers" }) {
+            offer.offers = 1
+            if !itemtype.is_empty() && !itemtype.split_whitespace().any({ token => ld_type_name(token, "Offer") }) {
+                return move offer
+            }
             for field in row.fields {
                 if field.field == "price" || field.field == "currency" { offer.fields.push(field.clone()) }
             }

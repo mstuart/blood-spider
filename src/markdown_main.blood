@@ -101,13 +101,14 @@ priv fn md_layout(page: bsoup.Soup, node: bsoup.Node) -> bool {
 
 // Defer pruning until each subtree is measured. A form can wrap the whole
 // document and a layout class can enclose a complete article.
-priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
+priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.Node>) -> bsoup.Node fails { ExtractError } {
     let candidates: Vec<MdSpan> = []
     let directories: Vec<MdDirectory> = []
+    let panels: Vec<MdSpan> = []
     let wrappers: Vec<bsoup.Node> = []
     let deep = false
     let stack: Vec<MdSpan> = []
-    let current = MdSpan { node: page.root() }
+    let current = MdSpan { node: base }
     let cursor = page.first_child(current.node)
     loop {
         if cursor is .Some(n) {
@@ -120,17 +121,28 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             let tag = tag_name(page, n)
             let role = std.text.ascii_lower_str(signal(page,n,"role",""))
             let reference = tag == "footer" && current.article && md_bibliography(page,n)
-            if md_skip(page,n) || (!reference && md_omit(tag, role)) || page.has_attr(n, "inert") ||
+            if md_skip(page,n) || page.has_attr(n, "inert") ||
                 (tag == "marquee" && md_tiny_scroll(page,n)) || (tag == "div" && md_offscreen(page,n)) ||
                 (tag != "s" && tag != "del" && tag != "strike" && inactive_markup(page,n)) {
                 page.decompose(n)
+                continue
+            }
+            if !reference && md_omit(tag, role) {
+                // A saved layout can bury its only main landmark in a
+                // navigation wrapper. Do not scan these branches unless
+                // normal extraction returns no text.
+                if (tag == "div" && role == "navigation") ||
+                    (tag == "aside" && current.inside && (role.is_empty() || role == "complementary")) {
+                    page.extract(n)
+                    backups.push(n)
+                } else { page.decompose(n) }
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
             if stack.len() >= 96 { deep = true }
             let marker = md_marker(tag)
             if marker == "*" || marker == "**" || marker == "~~" ||
-                (stack.len() >= 24 && (tag == "font" || tag == "span" || tag == "div")) {
+                (stack.len() >= 24 && md_layout_wrapper(tag)) {
                 wrappers.push(n)
             }
             let mark = article_marker(page,n)
@@ -161,7 +173,8 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
                 ((tag == "ul" || tag == "ol") && current.links > 0 && !parent.inside &&
                     current.links * 10 > current.bytes * 9 && current.bytes > 200 &&
                     !md_directory(page, current, mut directories)))
-        if controls || (parent.product_detail && tag == "ul" && current.links > 0 &&
+        if (controls && !md_standalone_thread(page, current, parent)) || md_teaser_panel(page, tag, current, parent) ||
+            (parent.product_detail && tag == "ul" && current.links > 0 &&
             md_product_grid(page,node,article_marker(page,node))) {
             page.decompose(node)
         } else {
@@ -172,11 +185,12 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             parent.bibliography = parent.bibliography || current.bibliography
             if current.rank == 2 && current.bibliography { current.rank = 4 }
             if (current.rank > 0 || current.story_body) && current.bytes > 0 { candidates.push(current) }
+            if md_chrome_candidate(page,tag,current) { panels.push(current) }
         }
         current = parent
     }
     md_prune_directories(mut page, mut current, directories.view_of())
-    let scope = page.root()
+    let scope = base
     let priority = 0u64
     let weight = current.bytes * 5 - current.links * 4
     let articles = 0u64
@@ -194,13 +208,16 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
         }
     }
     scope = md_story_scope(mut page, scope, current, candidates.view_of(), articles)?
+    // A menu outside the chosen subtree must not change the balance
+    // between a title, an introduction and the remaining paragraphs.
+    if directories.is_empty() { md_prune_chrome(mut page, current.prose, panels.view_of()) }
     // Only compact unusually deep documents. Process parents before
     // children so no promoted descendant needs to be moved twice.
     if deep {
         for node in wrappers {
             if node == scope || page.is_decomposed(node) { continue }
             let tag = page.name(node)
-            if tag == "div" && !md_layout(page,node) { continue }
+            if (tag == "div" || tag == "section") && !md_layout(page,node) { continue }
             let marker = md_marker(tag)
             if !marker.is_empty() {
                 // Keep the first occurrence of each inline style in a run.
@@ -223,9 +240,20 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
 }
 
 priv fn write_main_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
-    let root = md_scope(mut page)?
+    let backups: Vec<bsoup.Node> = []
+    let base = page.root()
+    let root = md_scope(mut page, base, mut backups)?
     let work = 0u64
     let out = md_join(page, root, 0, .Page, mut work)?
+    if out.is_empty() && !backups.is_empty() {
+        if md_backup(page, backups.view_of()) is .Some(saved) {
+            let ignored: Vec<bsoup.Node> = []
+            let fallback = md_scope(mut page, saved, mut ignored)?
+            if md_substantial(page, fallback, page.name(saved) == "aside") {
+                out = md_join(page, fallback, 0, .Page, mut work)?
+            }
+        }
+    }
     if !out.is_empty() { out.push("\n") }
     move out
 }

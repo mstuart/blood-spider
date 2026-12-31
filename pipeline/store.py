@@ -1,6 +1,7 @@
 """Transactional seed leases. Only the coordinator or same-host processes open SQLite."""
 
 from contextlib import closing, contextmanager
+from hashlib import sha256
 from itertools import groupby
 import json
 import os
@@ -107,6 +108,10 @@ class Queue:
             config, self.hooks = db.execute("SELECT plan, hooks FROM settings").fetchone()
             self.plan = decode(config)
             upgrade(db)
+            # Existing queues have no proof of earlier completions. Leave
+            # those seeds untouched and issue receipts only for new finishes.
+            db.execute("""CREATE TABLE IF NOT EXISTS completion_receipts(
+                          seed INTEGER PRIMARY KEY, digest BLOB NOT NULL)""")
 
     @contextmanager
     def connection(self):
@@ -149,6 +154,13 @@ class Queue:
         return dict(row, token=token, plan=self.plan)
 
     def call(self, action, message):
+        if not isinstance(message, dict):
+            raise ValueError("invalid coordinator request")
+        # Bind the lease token, seed, records and filtered count together
+        # without retaining the token or copying the batch into the database.
+        receipt = None
+        if action == "finish" and message.get("idempotent") is True:
+            receipt = sha256(encode(message)).digest()
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             now = time.time()
@@ -157,6 +169,13 @@ class Queue:
             seed = db.execute("""SELECT * FROM seeds WHERE state='leased' AND id=? AND token=?
                                  AND deadline>?""", (message["id"], message["token"], now)).fetchone()
             if not seed:
+                if receipt is not None:
+                    # A committed reply may arrive again after expiry. Only
+                    # acknowledge it while the same seed is still complete.
+                    found = db.execute("""SELECT 1 FROM completion_receipts r JOIN seeds s ON s.id=r.seed
+                                          WHERE r.seed=? AND r.digest=? AND s.state='done'""",
+                                       (message["id"], receipt)).fetchone()
+                    return {"accepted": found is not None}
                 return {"accepted": False}
             if action == "renew":
                 db.execute("UPDATE seeds SET deadline=? WHERE id=?",
@@ -169,6 +188,12 @@ class Queue:
                             now + delay, seed["id"]))
             elif action == "finish":
                 self.finish(db, seed, message)
+                if receipt is not None:
+                    db.execute("INSERT INTO completion_receipts VALUES (?,?)", (seed["id"], receipt))
+                # Processing a large batch can itself exhaust the lease.
+                if time.time() >= seed["deadline"]:
+                    db.rollback()
+                    return {"accepted": False}
             else:
                 raise ValueError("unknown operation")
             return {"accepted": True}
@@ -176,8 +201,9 @@ class Queue:
     def finish(self, db, seed, message):
         records = message["records"]
         filtered = message["filtered"]
+        # Even an all-filtered success must account for a native match.
         if (not isinstance(records, list) or type(filtered) is not int or
-                filtered < 0 or len(records) + filtered > MAX_ROWS):
+                filtered < 0 or not 1 <= len(records) + filtered <= MAX_ROWS):
             raise ValueError("invalid batch")
         for record in records:
             observe(db, record, seed["priority"], seed["origin"])

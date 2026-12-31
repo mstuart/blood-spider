@@ -1,0 +1,99 @@
+namespace spider
+
+// Compound class and id names are weaker evidence than explicit roles.
+// Match whole components and require more link text in menus, since a
+// footer can also carry a few lines of contact or copyright information.
+priv fn md_chrome_candidate(page: bsoup.Soup, tag: str, part: MdSpan) -> bool {
+    if (tag != "div" && tag != "section" && tag != "ul") || part.rank > 0 || part.article ||
+        part.story_body || part.bibliography || part.heads > 0 || part.prose >= 3 ||
+        part.bytes < 150 || part.links * 5 < part.bytes * 3 { return false }
+    for token in article_marker(page,part.node).split_whitespace() {
+        if !token.contains("-") { continue }
+        for word in token.split("-") {
+            if word == "footer" { return true }
+            if (word == "menu" || word == "nav" || word == "navigation") &&
+                part.links * 4 >= part.bytes * 3 { return true }
+        }
+    }
+    false
+}
+
+priv fn md_chrome_protected(page: bsoup.Soup, node: bsoup.Node, ancestor: bool) -> bool {
+    let tag = tag_name(page,node)
+    if tag == "table" || tag == "pre" || tag == "code" || tag == "figure" || tag == "ol" ||
+        tag == "blockquote" || tag == "mark" || tag == "h1" || tag == "article" ||
+        (ancestor && (tag == "a" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6")) { return true }
+    let role = std.text.ascii_lower_str(signal(page,node,"role",""))
+    let mark = article_marker(page,node)
+    if role.starts_with("doc-") || role == "heading" || role == "article" ||
+        (!ancestor && md_landmark(tag,role,mark) > 0) || md_story_body(page,node,tag,mark) { return true }
+    for token in mark.split_whitespace() {
+        if md_reference_column(token) { return true }
+        for word in token.split("-") {
+            if word == "toc" || word == "directory" { return true }
+        }
+    }
+    false
+}
+
+// Walk without materializing descendants. All candidates on the page
+// share a work budget, including nested wrappers that fail late.
+priv fn md_chrome_links(page: bsoup.Soup, panel: bsoup.Node, mut budget: u64) -> bool {
+    let paths = Set.new<str>()
+    let cursor = panel
+    loop {
+        if budget == 0 { return false }
+        budget -= 1
+        if page.kind(cursor) is .Tag {
+            if md_chrome_protected(page,cursor,false) { return false }
+            if paths.len() < 8 && page.name(cursor) == "a" {
+                if page.attr(cursor,"href") is .Some(raw) {
+                    let path = raw.trim()
+                    if path.len() <= 1024 && !path.starts_with("#") && !path.starts_with("?") &&
+                        !std.text.ascii_lower_str(path).starts_with("mailto:") && !md_link(path).is_empty() {
+                        let _ = paths.insert(path.clone())
+                    }
+                }
+            }
+            if page.first_child(cursor) is .Some(child) {
+                cursor = child
+                continue
+            }
+        }
+        while cursor != panel {
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            cursor = page.parent(cursor) ?? return false
+        }
+        if cursor == panel { break }
+    }
+    paths.len() >= 8
+}
+
+// Menus often precede the article. Wait for evidence of prose elsewhere
+// and process parents first so a nested menu cannot be subtracted twice.
+// Leave pages with deferred directories to their own ranking pass.
+priv fn md_prune_chrome(mut page: bsoup.Soup, prose: u64, panels: [MdSpan]) {
+    if panels.is_empty() || prose == 0 { return }
+    let remaining = prose
+    let budget = 32768u64
+    for i in 0..panels.len() {
+        if budget == 0 { break }
+        let part = panels[panels.len()-1-i]
+        if part.prose >= remaining || page.is_decomposed(part.node) { continue }
+        let cursor = part.node
+        for _ in 0..32 {
+            cursor = page.parent(cursor) ?? break
+            if cursor == page.root() || md_chrome_protected(page,cursor,true) { break }
+        }
+        if cursor != page.root() || !md_chrome_links(page,part.node,mut budget) { continue }
+        if part.inside && page.name(part.node) == "ul" {
+            let directories: Vec<MdDirectory> = []
+            if md_directory(page,part,mut directories) { continue }
+        }
+        page.decompose(part.node)
+        remaining -= part.prose
+    }
+}

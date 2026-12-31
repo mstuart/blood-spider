@@ -1,0 +1,67 @@
+namespace spider
+
+test "removing a menu keeps the heading and introductory region above a competing body" {
+    let headline = "<h1>Guide to the harbor</h1>"
+    let intro = "<div>${"Water levels rise. ".repeat(5)}</div>"
+    let story = "<div class='content'><p>${"Larger ferries dock here. ".repeat(6)}</p></div>"
+    let panel = "<div class='footer-widgets'>${md_column_links()}</div>"
+    let result = main_markdown("$headline$intro$story$panel")?
+    assert result.contains("Guide to the harbor") && result.contains("Water levels rise.")
+    assert result.contains("Larger ferries") && !result.contains("Other news")
+}
+
+test "main markdown trims compound menu names before or after independent prose" {
+    let links = md_column_links()
+    let copy = md_story_copy()
+    let expected = markdown(copy)?
+    for name in ["main-menu", "open_NAV_panel", "navigation-links", "footer-widgets"] {
+        let panel = "<div id='$name'><h2>More places</h2>$links</div>"
+        for page in ["$panel$copy", "<main>$copy$panel</main>"] {
+            assert main_markdown(page)? == expected
+            assert markdown(page)?.contains("Other news")
+        }
+    }
+    let both = "<section class='top-menu'><div class='menu-inner'>$links</div></section>"
+    let list = "<ul class='nav-links'><li>$links</li></ul>"
+    assert main_markdown("<main>$both$copy$list</main>")? == expected
+}
+
+test "main markdown requires ordinary links and enough linked text in a compound menu" {
+    let copy = md_story_copy()
+    let links = md_column_links()
+    let extra = "Location details. ".repeat(9)
+    let menu = "<div class='side-menu'>$links$extra</div>"
+    assert main_markdown("$copy$menu")?.contains("Other news")
+    let footer = menu.replace("side-menu","footer-row")
+    assert main_markdown("$copy$footer")? == markdown(copy)?
+    let repeated = "<a href='/same'>Other news from the regional bureau</a>".repeat(12)
+    let seven = links.replace("/other/7","#7").replace("/other/8","#8").replace("/other/9","#9")
+    for content in [links.replace("/other/", "#section-"), links.replace("/other/", "javascript:"),
+        links.replace("/other/","MAILTO:reader"), seven, repeated, "$links${copy.repeat(3)}"] {
+        assert main_markdown("$copy<div class='side-menu'>$content</div>")?.contains("Other news")
+    }
+    for name in ["menuette-links", "navigationbar", "footers-list", "navy-blue"] {
+        assert main_markdown("$copy<div class='$name'>$links</div>")?.contains("Other news")
+    }
+}
+
+test "main markdown keeps compound names on primary directories and protected material" {
+    let links = md_column_links()
+    let copy = md_story_copy()
+    let panel = "<div class='nav-links'>$links</div>"
+    assert main_markdown("<main><h1>Directory</h1>$panel</main>")?.contains("Other news")
+    let series = md_series().replace("<ul>", "<ul class='reports-menu'>")
+    assert main_markdown("<main><h1>Reports</h1>$copy$series</main>")?.contains("Issue 64.")
+    for attrs in ["role='main'", "role='doc-bibliography'", "itemprop='articleBody'", "id='directory'"] {
+        assert main_markdown("<main>$copy<div class='menu-links' $attrs>$links</div></main>")?.contains("Other news")
+    }
+    for extra in ["<h1>Stations</h1>", "<mark>Notice</mark>", "<figure>Map</figure>",
+        "<section role='doc-endnotes'>Note</section>", "<div class='entry-content'>Report</div>"] {
+        let html = "<main>$copy<div class='menu-links'>$extra$links</div></main>"
+        assert main_markdown(html)?.contains("Other news")
+    }
+    for wrapper in ["<article>$panel</article>", "<section class='references'>$panel</section>",
+        "<div role='heading'>$panel</div>", "<div class='story-body'>$panel</div>"] {
+        assert main_markdown("<main>$copy$wrapper</main>")?.contains("Other news")
+    }
+}

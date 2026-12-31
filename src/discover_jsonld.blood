@@ -27,10 +27,53 @@ priv fn discovery_property(node: std.json.Value, key: str, field: str, path: str
     discovery_add(mut row, field, value, if key == "headline" { 2 } else { 1 }, key, "$path/$key")
 }
 
+// A priceSpecification may instead describe a list price, a members-only
+// discount, a quantity break or a shipping charge. Only consider a plain
+// price for the offer, never the first arbitrary amount in the list.
+priv fn discovery_plain_price(spec: std.json.Value) -> bool {
+    if !(spec is .Object { .. }) || spec.get_view("price") is .None { return false }
+    if spec.get_view("@type").is_some() && !ld_value_is(spec, "UnitPriceSpecification") &&
+        !ld_value_is(spec, "PriceSpecification") { return false }
+    for key in ["priceType", "validForMemberTier", "eligibleQuantity", "eligibleTransactionVolume",
+        "referenceQuantity", "unitCode", "unitText", "billingDuration", "billingIncrement",
+        "eligibleRegion", "ineligibleRegion", "minPrice", "maxPrice"] {
+        if spec.get_view(key).is_some() { return false }
+    }
+    true
+}
+
+priv fn discovery_spec_price(spec: std.json.Value, path: str, mut row: DiscoveryRow) {
+    if spec.get_view("priceCurrency") is .Some(value) {
+        let .Some(code) = value.as_str() else { return }
+        if !discovery_valid("currency", code.trim()) { return }
+        discovery_property(spec, "priceCurrency", "currency", path, mut row)
+        // An explicit currency on the enclosing offer must agree.
+        if discovery_rank(row, "currency") == 0 { return }
+    }
+    discovery_property(spec, "price", "price", path, mut row)
+}
+
 priv fn discovery_offer(offer: std.json.Value, path: str, mut row: DiscoveryRow) {
     if !(offer is .Object { .. }) { return }
     discovery_property(offer, "price", "price", path, mut row)
     discovery_property(offer, "priceCurrency", "currency", path, mut row)
+    if offer.get_view("price").is_some() ||
+        (offer.get_view("priceCurrency").is_some() && discovery_rank(row, "currency") == 0) { return }
+    let .Some(spec) = offer.get_view("priceSpecification") else { return }
+    if offer.get_view("@type").is_some() && !ld_value_is(offer, "Offer") { return }
+    if spec is .List { items } {
+        let index = items.len()
+        for i in 0..items.len() {
+            if !discovery_plain_price(items.get(i)) { continue }
+            if index < items.len() { return }
+            index = i
+        }
+        if index < items.len() {
+            discovery_spec_price(items.get(index), "$path/priceSpecification/$index", mut row)
+        }
+    } else if discovery_plain_price(spec) {
+        discovery_spec_price(spec, "$path/priceSpecification", mut row)
+    }
 }
 
 priv fn discovery_entity(node: std.json.Value, path: str, kind: str, mut scan: DiscoveryScan)

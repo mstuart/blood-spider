@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.36.0" };
+const identity = { name: "session-test", version: "0.37.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -50,6 +50,8 @@ try {
   assert.equal(schema.properties.fields.maxProperties, 16);
   assert.equal(schema.properties.fields.additionalProperties.properties.matchKeyAttr.type, "string");
   assert.equal(schema.properties.keyAttr.type, "string");
+  assert.equal(schema.properties.pageMarker.type, "string");
+  assert.equal(schema.properties.pageAttr.pattern, schema.properties.attr.pattern);
   assert.equal(schema.properties.values.maxItems, 16);
   assert.equal(schema.properties.values.uniqueItems, true);
   assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_read", "spider_session"]);
@@ -109,6 +111,15 @@ try {
   assert.deepEqual((await call("extract", selected)).values, ["blue", "black"]);
   await call("select", { selector: "#topics", values: [] });
   assert.deepEqual((await call("extract", selected)).values, []);
+  await call("navigate", { url: origin + "/pager" });
+  const pager = { selector: "p", loadMore: "button", pageAttr: "data-page", maxRounds: 2 };
+  await call("collect", pager, true);
+  await call("collect", { ...pager, pageMarker: "button >> sensitive" }, true);
+  const pages = await call("collect", { ...pager, pageMarker: "button" });
+  assert.deepEqual(pages.values, ["Ink", "Pen"]);
+  assert.equal(pages.url, origin + "/pager?page=3");
+  assert.equal(pages.rounds, 2);
+  assert.equal(pages.stopReason, "max-rounds");
   await call("navigate", { url: origin + "/browser-rows.html" });
   const rows = { selector: "li", keyAttr: "data-id", scroll: true, timeoutMs: 1200 };
   await call("collect", { ...rows, fields: { price: { evaluate: "sensitive" } } }, true);

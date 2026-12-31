@@ -75,6 +75,12 @@ export interface ArchiveSession {
   close(): Promise<void>;
 }
 
+export interface MarkdownSession {
+  markdown(html: string): Promise<string>;
+  markdownMany(pages: Iterable<string>): Promise<Page<string>[]>;
+  close(): Promise<void>;
+}
+
 export interface ExtractSession {
   extract(html: string): Promise<Row[]>;
   extractMany(pages: Iterable<string>): Promise<Page<Row[]>[]>;
@@ -86,6 +92,7 @@ export class Spider {
   binary: string;
   timeoutMs: number;
   archiveSession(): ArchiveSession;
+  markdownSession(options?: MarkdownOptions): MarkdownSession;
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
   extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;

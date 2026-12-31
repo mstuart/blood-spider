@@ -272,7 +272,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.36](CHANGELOG.md) | [Detect a recycled table key](docs/adaptive.md#detect-a-recycled-row-key), [read scanned PDF pages](docs/documents.md#read-scanned-pdf-pages) and [process JSON-LD in batches](docs/jsonld.md#read-several-saved-pages). |
+| [0.37](CHANGELOG.md) | [Keep a Markdown worker open](docs/integrations.md#reuse-a-markdown-worker), [advance through duplicate pages](docs/browser.md#continue-past-a-page-of-duplicates) and [check price evidence](docs/discover.md#check-a-price-before-you-import-it). |
+| [0.36](https://github.com/mstuart/blood-spider/releases/tag/v0.36.0) | [Detect a recycled table key](docs/adaptive.md#detect-a-recycled-row-key), [read scanned PDF pages](docs/documents.md#read-scanned-pdf-pages) and [process JSON-LD in batches](docs/jsonld.md#read-several-saved-pages). |
 | [0.35](https://github.com/mstuart/blood-spider/releases/tag/v0.35.0) | [Check ARIA column headings](docs/adaptive.md#detect-a-recycled-aria-grid-cell), [match indeterminate controls](docs/query.md#match-indeterminate-controls-in-saved-html) and [check the journal before resuming](docs/journal.md#resume-a-journal-from-an-earlier-version). |
 | [0.34](https://github.com/mstuart/blood-spider/releases/tag/v0.34.0) | [Resolve links across different sites in one batch](docs/integrations.md#resolve-links-from-different-page-urls), [wait for a specific API request](docs/browser.md#distinguish-requests-to-the-same-path) and [preserve exact prices](docs/pipeline.md#preserve-exact-prices). |
 | [0.33](https://github.com/mstuart/blood-spider/releases/tag/v0.33.0) | [Check a label against its browser row](docs/browser.md#match-a-label-to-its-row) and [identify merged spreadsheet headings](docs/documents.md). |
@@ -467,7 +468,7 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 | [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |
 | [212 mixed pages on 147 sites](benchmarks/webmain/PROSPECTIVE_RESULTS.md) | 0.26 main Markdown, word F1 averaged by page | 0.8260 | 0.8699 |
 
-The samples represent different tasks. On the 4,611-site comparison, the paired 95% interval for Spider minus Trafilatura was −0.0296 to −0.0173. Spider had three errors and three empty results. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). Those replays use familiar pages. Check the output on a new sample from your own sites.
+The samples represent different tasks. On the 4,611-site comparison, the paired 95% interval for Spider minus Trafilatura was −0.0296 to −0.0173. Spider had three errors and three empty results. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). The [Markdown layout replay](benchmarks/regions/LAYOUTS.md) revisits all 5,593 pages after two rounds of changes. Those replays use familiar pages. Check the output on a new sample from your own sites.
 
 ### Article text
 

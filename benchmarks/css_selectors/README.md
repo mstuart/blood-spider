@@ -66,3 +66,13 @@ npm ci --prefix docs --ignore-scripts
 python3 -B benchmarks/css_selectors/forms.py ./spider --chromium /usr/bin/chromium
 python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium /usr/bin/chromium
 ```
+
+## Optional buttons
+
+On an HTML button, the presence of a `required` attribute does not make `:required` match. Spider 0.37 matched Chromium 156.0.8078.79 on 16 of 16 selectors. Spider 0.36 matched 4 of 16. Both counts were the same with and without HTML repair. The [fixture](buttons.py) includes disabled fieldsets, a form's default button, ordinary inputs, sibling selectors and nested conditions.
+
+```sh
+python3 -B benchmarks/css_selectors/buttons.py ./spider --chromium /usr/bin/chromium
+```
+
+The command compares the ordered IDs in both parsing modes and exits with a nonzero status if either differs. See [how to select optional buttons](../../docs/query.md#match-optional-buttons).

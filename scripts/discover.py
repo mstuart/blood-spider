@@ -60,6 +60,22 @@ def main(executable):
         assert file.read_text() == "<nav>Menu</nav>"
         run("discover", cards, "--output", output)
         assert json.loads(output.read_text()) == report
+        file.write_text("""<!doctype html>
+            <script type="application/ld+json">
+            {"@context":"https://schema.org","@type":"Product","name":"Saffron",
+             "offers":{"@type":"Offer","priceSpecification":[
+               {"@type":"UnitPriceSpecification","priceType":"https://schema.org/StrikethroughPrice","price":"9.95","priceCurrency":"USD"},
+               {"@type":"UnitPriceSpecification","price":"5.25","priceCurrency":"USD"}]}}
+            </script>
+            <div itemscope itemtype="https://schema.org/Product">
+              <span itemprop="name">Paprika</span>
+              <div itemscope itemprop="offers" itemtype="https://schema.org/Offer"><meta itemprop="price" content="8.50"></div>
+              <div itemscope itemprop="offers" itemtype="https://schema.org/Offer"><meta itemprop="priceCurrency" content="EUR"></div>
+            </div>""", encoding="utf-8")
+        saffron, paprika = run("discover", file)["items"]
+        assert (saffron["name"], saffron["price"], saffron["currency"]) == ("Saffron", "5.25", "USD")
+        assert (paprika["name"], paprika["price"], paprika["currency"]) == ("Paprika", "", "")
+        assert {e["field"] for e in paprika["evidence"] if e["via"] == "ambiguous"} == {"price", "currency"}
         for payload in (b"\xff", b"x" * 2097153, b"<div>" * 129, b"<article data-name='x' data-price='1'></article>" * 10001):
             file.write_bytes(payload)
             run("discover", file, "--output", output, status=2)

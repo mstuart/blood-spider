@@ -35,3 +35,37 @@ test "CSS indeterminate respects literal tokens and the original byte limit" {
     assert css.len() == 512 && sized.css(css)?.len() == 1
     assert (try sized.css("$css ")) is .Err(ExtractError.Limit)
 }
+
+test "CSS optional includes buttons while preserving required controls" {
+    let html = "<form><button id=a>A</button><button id=b type=button required>B</button><button id=c type=reset disabled>C</button><button id=d type=submit>D</button><input id=e required><textarea id=f required></textarea><select id=g><option>G</option></select><output id=h></output></form>"
+    let doc = Document.parse(html)?
+    let ids = doc.css(":optional::attr(id)")?
+    assert ids.len() == 5 && ids[0] == "a" && ids[1] == "b" && ids[2] == "c" && ids[3] == "d" && ids[4] == "g"
+    let required = doc.css(":required::attr(id)")?
+    assert required.len() == 2 && required[0] == "e" && required[1] == "f"
+    assert doc.css("button:optional[required]::attr(id)")?[0] == "b"
+    assert doc.css("button:optional:default::attr(id)")?[0] == "a"
+    assert doc.css("button:not(:optional)")?.is_empty()
+    assert doc.css("button:nth-child(2 of :optional)::attr(id)")?[0] == "b"
+}
+
+test "CSS optional composes with fieldsets and recognizes only pseudo-class tokens" {
+    let doc = Document.parse_compatible("<fieldset id=f disabled><legend><button id=a>A</button></legend><button id=b>B</button></fieldset><button id=c required>C</button><p class='state:optional' data-k=':optional'></p>")?
+    let disabled = doc.query([.Css("button"), .Filter(":OPTIONAL:disabled")], Projection { get: "attr", attr: "id" })?
+    assert disabled.len() == 1 && disabled[0] == "b"
+    assert doc.css(r#"fieldset:has(> button:\6f ptional:disabled)::attr(id)"#)?[0] == "f"
+    assert doc.css("fieldset:has(:optional) + button:optional::attr(id)")?[0] == "c"
+    assert doc.css(r#".state\:optional[data-k=':optional']"#)?.len() == 1
+    for css in ["p/* :optional */", "p:optional()", "::optional", "p:optional-x", "p:optionalé", r#"p:optional\31"#, r#":-soup-contains(":optional")"#] {
+        assert css_static_pseudos(css).is_empty()
+    }
+    assert (try doc.css("p:optional()")) is .Err(ExtractError.Selector)
+}
+
+test "CSS optional keeps the original selector byte limit" {
+    let name = "a".repeat(502)
+    let css = ".$name:optional"
+    let doc = Document.parse("<button class='$name'></button>")?
+    assert css.len() == 512 && doc.css(css)?.len() == 1
+    assert (try doc.css("$css ")) is .Err(ExtractError.Limit)
+}

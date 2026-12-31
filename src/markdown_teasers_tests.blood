@@ -1,0 +1,40 @@
+namespace spider
+
+priv fn md_teaser_examples(repeated: bool = false) -> str {
+    let cards = ""
+    for i in 0..8 {
+        let path = if repeated { "/index" } else { "/reports/$i" }
+        cards.push("<a href='$path'><div><img src='/photo'></div><div><h3>Report $i</h3><p>Preview of the other locations where the expedition recorded the nesting habits of birds along the eastern coast.</p></div></a>")
+    }
+    move cards
+}
+
+test "main markdown trims image previews after a titled article and in site controls" {
+    let cards = md_teaser_examples()
+    let story = "<h1>Bird count</h1>${md_story_copy().repeat(2)}"
+    let panel = "<div><h2>Further reports</h2>$cards</div>"
+    let expected = markdown(story)?
+    for html in ["<main><article>$story</article><div></div>$panel</main>",
+        "<article>$story$panel</article>", "<header>$panel</header><main>$story</main>",
+        "<div class='nav'>$cards</div><main>$story</main>"] {
+        assert main_markdown(html)? == expected
+        assert markdown(html)?.contains("Preview of")
+    }
+}
+
+test "main markdown keeps primary grids and previews mixed with independent content" {
+    let cards = md_teaser_examples()
+    let story = "<h1>Bird count</h1>${md_story_copy().repeat(2)}"
+    let panel = "<div>$cards</div>"
+    for html in ["<main>$story$panel</main>", "<article>$panel$story</article>",
+        "<main><h1>All reports</h1>$panel</main>", "<article>$story<div role='doc-bibliography'>$cards</div></article>",
+        "<article>$story<div>$cards<p>Continued below.</p></div></article>",
+        "<article>$story<div>$cards<figure>Map</figure></div></article>"] {
+        assert main_markdown(html)?.contains("Preview of")
+    }
+    let html = "<article>$story$panel</article>"
+    for other in [html.replace("<img src='/photo'>", ""), html.replace("/reports/", "#report-"),
+        "<article>$story<div>${md_teaser_examples(true)}</div></article>"] {
+        assert main_markdown(other)?.contains("Preview of")
+    }
+}

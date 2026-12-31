@@ -53,15 +53,19 @@ def main():
             cli(start, flags=["--session-ms", "20", "--state-out", expired], success=False)
             assert not expired.exists()
             tab = dict(op="open", url=origin + "/tab")
-            opened, status, before_reload, reloaded, after_reload, discarded = cli(
+            opened, status, before_reload, reloaded, after_reload, _, pages, discarded = cli(
                 tab, dict(op="status"), dict(op="extract", selector="p"), dict(op="reload"),
-                dict(op="extract", selector="p"), dict(close, save=False),
+                dict(op="extract", selector="p"), dict(op="navigate", url=origin + "/pager"),
+                dict(op="collect", selector="p", loadMore="button", pageMarker="button",
+                     pageAttr="data-page", limit=2), dict(close, save=False),
                 flags=["--state-out", first],
             )
             assert all(item["session"] == opened["session"] for item in
-                       (status, before_reload, reloaded, after_reload))
+                       (status, before_reload, reloaded, after_reload, pages))
             assert 0 < status["expiresInMs"] <= 300000 and status["remaining"] == 62
             assert before_reload["values"] == ["new1"] and after_reload["values"] == ["new2"]
+            assert pages["url"] == origin + "/pager?page=3" and pages["values"] == ["Ink", "Pen"]
+            assert pages["rounds"] == 2 and pages["stopReason"] == "limit"
             assert discarded == dict(closed=True, saved=False) and not first.exists()
             timed_out = cli(tab, dict(op="wait", selector="p", attr="title", value="sensitive",
                                        timeoutMs=120), close, flags=["--state-out", first], success=False)

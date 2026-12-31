@@ -125,6 +125,37 @@ test("main Markdown keeps empty output distinct from rejected pages", async () =
   await assert.rejects(spider.markdown(deep, main), /limit/);
   for (const options of [true, null, [], { repairHtml: true }, { main: "false" }]) {
     await assert.rejects(spider.markdownMany([], options), TypeError);
+    assert.throws(() => spider.markdownSession(options), TypeError);
+  }
+});
+
+test("Markdown sessions keep the selected mode across empty and rejected pages", async () => {
+  const nav = "<nav>Menu</nav>";
+  const html = nav + "<main><h2>Café</h2></main>";
+  const deep = "<div>".repeat(1025);
+  const options = { main: true };
+  const session = spider.markdownSession(options);
+  options.main = false;
+  try {
+    assert.deepEqual(await session.markdownMany([]), []);
+    await assert.rejects(session.markdownMany([html, null]), TypeError);
+    assert.equal(await session.markdown(nav), "");
+    await assert.rejects(session.markdown(deep), /limit/);
+    assert.deepEqual(await session.markdownMany(new Set([nav, deep, html])), [
+      { ok: false, value: "" },
+      { ok: false, error: "limit" },
+      { ok: true, value: "## Café\n" },
+    ]);
+    assert.equal(await session.markdown(html), "## Café\n");
+  } finally {
+    await session.close();
+  }
+  await assert.rejects(session.markdown(html), /closed/);
+  const full = spider.markdownSession();
+  try {
+    assert.equal(await full.markdown(html), "Menu\n\n## Café\n");
+  } finally {
+    await full.close();
   }
 });
 

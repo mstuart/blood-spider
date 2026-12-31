@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.36 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.37 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -62,6 +62,24 @@ fn main() -> std::io::Result<()> {
 ```
 
 Keep the full line to preserve `9.2500` and `12345678901234567890`. If you need to calculate with the values, use a parser that supports the required precision. Each line contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status fail the whole call.
+
+## Reuse a Markdown worker
+
+Open one worker when saved pages arrive in batches. The first call below produces `# Routes` and a newline. The second returns two results, one with `Bay` and one with empty Markdown.
+
+```rust
+use blood_spider::Spider;
+
+fn main() -> std::io::Result<()> {
+    let spider = Spider::default();
+    let mut session = spider.markdown_main_session()?;
+    println!("{}", session.markdown("<nav>Menu</nav><main><h1>Routes</h1></main>")?);
+    println!("{:?}", session.markdown_many(&["<p>Bay</p>", "<nav>Menu</nav>"])?);
+    session.close()
+}
+```
+
+Call `markdown_session()?` to include the menu. Close the worker to check its final status.
 
 ## Reuse a link resolver
 

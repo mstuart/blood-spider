@@ -3,7 +3,7 @@
   "displayName": "Blood Spider",
   "publisher": "mstuart",
   "description": "Explore selectors and review extraction drift in local HTML with the Spider CLI.",
-  "version": "0.36.0",
+  "version": "0.37.0",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -26,6 +26,16 @@ for (const route of ["report", "benchmarks"]) {
     await expect(region).toContainText(
       `from ${bounds[0].toFixed(4)} to ${bounds[1].toFixed(4)}`
     );
+    const { summary: replay } = JSON.parse(
+      await readFile("../benchmarks/regions/layouts.json", "utf8")
+    );
+    const delta = replay.candidate_minus["spider_0.33.0"].word;
+    await expect(region).toContainText(
+      `Spider 0.37 scored ${replay.readers.candidate.word.site_f1.toFixed(4)}`
+    );
+    await expect(region).toContainText(
+      `rose on ${delta.better} pages, fell on ${delta.worse}`
+    );
     const news = page.locator("#historical-news");
     const { summary } = JSON.parse(
       await readFile("../benchmarks/daniel/results.json", "utf8")

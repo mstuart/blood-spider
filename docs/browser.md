@@ -20,6 +20,10 @@ In a second terminal, run the [example plan](../examples/browser.json) from the 
 
 The page changes its heading to `In stock`. The plan waits for the loading marker to disappear, then creates `inventory.html` and a viewport screenshot in `inventory.png`. Choose fresh paths on the next run. You can also invoke the adapter directly with `node -- renderer/browser.mjs examples/browser.json`. All paths resolve from the working directory.
 
+## Locate a failed action
+
+For a recognized browser failure, the CLI reports the stage on stderr. For example, `page 2 action 3 failed` points to the third action on the second page. Both indices start at one. Check the preceding actions, the selector and the timeout. The CLI keeps the underlying browser log private. An unexpected renderer message produces a generic failure.
+
 ## Choose HTTP or Chromium
 
 For a mix of static pages and applications, use the native CLI to check the HTML. With the [local server](#try-it-locally) running and a build in the repository root, try the [automatic plan](../examples/browser-auto.json).
@@ -353,7 +357,28 @@ Spider samples all matches together before the first click or scroll and after e
 
 Spider gives each update the full sampling window to produce a new value or key. It also waits for a missing, hidden, or disabled control to become available again within that window. Spider keeps stable observations made during this wait, even if the page replaces them before the next click. Exclude placeholder text from the selector when possible. The plan or session deadline still applies across all rounds.
 
-Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if the page navigates during collection, multiple controls match, the selected values never settle, or a sample exceeds either limit.
+Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JSON-encoded values. Each collection also limits all returned values together to 256 KiB. The operation fails if multiple controls match, the selected values never settle or a sample exceeds either limit. By default, navigation during collection also fails the action.
+
+### Continue past a page of duplicates
+
+A pager can advance from page 1 to page 2 without adding a distinct item. If the application marks the current page only after its rows are ready, use `pageMarker` with `loadMore`. This example reads a literal `data-page` value from a single status element.
+
+```json
+{
+  "collect": "#products a",
+  "attr": "href",
+  "loadMore": "#next",
+  "pageMarker": "[aria-current=page]",
+  "pageAttr": "data-page",
+  "maxRounds": 6
+}
+```
+
+A change from `1` to `2` lets Spider continue even if page 2 repeats the products on page 1. The collection still returns each distinct link once. Keep `maxRounds` and `limit` low enough for the site.
+
+Omit `pageAttr` to use the element's text. The selector must match exactly one element in the selected document or frame, outside shadow roots. Choose a nonblank value of at most 1,024 UTF-16 code units that changes once per completed page. If the marker changes before the list, Spider can accept stale rows. A missing, ambiguous or repeated marker that persists through the sampling window fails the action.
+
+With a marker, same-document history changes are allowed. The result includes the final URL. A reload or replacement document still fails. For a link that loads a new document, [follow the destination in a crawl](filters.md#follow-a-custom-attribute).
 
 ### Check why collection stopped
 

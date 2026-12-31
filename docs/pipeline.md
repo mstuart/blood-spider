@@ -171,7 +171,9 @@ In another terminal on the worker, run the following command with the token set.
 python3 -m pipeline work --coordinator http://127.0.0.1:9786 --workers 4 --persistent
 ```
 
-Run `status`, `export`, and `conflicts` on the coordinator. If the connection drops, restore the tunnel and restart the worker.
+Run `status`, `export`, and `conflicts` on the coordinator. A remote worker sends a completion message after processing a seed. If the connection breaks or the reply ends early, the worker resends the same message once. The coordinator saves the result and a receipt in one SQLite transaction. If it already committed that message, it can confirm the result even after the lease expires. A changed message or a different worker's lease cannot use the receipt to replace the result.
+
+Use matching coordinator and worker versions. Opening an older queue creates the receipt table. Only new completions receive receipts. If both replies fail, restore the tunnel and restart the worker against the same queue. Committed seeds stay complete. A new attempt on an uncommitted seed can repeat external middleware effects, so use an idempotent write or deduplicate by key.
 
 ## Recover an interrupted run
 
@@ -179,7 +181,7 @@ Run `work` again against the same database. Workers renew leases every third of 
 
 Workers measure each lease on a monotonic clock from the start of the claim or last successful renewal request. Time spent waiting for the reply counts against the lease. A worker reserves the final quarter-second for cleanup. If a claim arrives too late, the worker skips it. If renewal stalls past that cutoff, the worker stops its child and discards the uncommitted rows even when `--timeout` would allow a longer crawl. A pending network or SQLite call can still finish in the background. Choose a longer lease if the coordinator regularly takes several seconds to reply.
 
-A worker retries transport failures, timeouts, a terminated native process, or malformed persistent worker output with exponential delays starting at 1 second and capped at 60 seconds. A persistent slot discards its process after a timeout, lost lease, interrupted stream, or invalid response. Its next lease starts a new process. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
+A worker retries transport failures, timeouts, a terminated native process, or malformed worker output with exponential delays starting at 1 second and capped at 60 seconds. A persistent slot discards its process after a timeout, lost lease, interrupted stream, or invalid response. Its next lease starts a new process. The native crawler handles HTTP retries within a seed. Set `--timeout` on `work` to limit each whole attempt to 1–86400 seconds (default 600). Robots denials, failed verification, no native matches, or middleware exceptions fail the seed. A successful native crawl whose rows all pass through a dropping filter completes with zero records.
 
 Each attempt can process up to 10,000 rows, with a 1 MiB limit per native JSON line and an 8 MiB result budget including envelope space. Lower `crawl.limit` or split large seeds to stay within those bounds. SQLite commits observations, counts, and seed completion together. An invalid batch leaves all three unchanged.
 

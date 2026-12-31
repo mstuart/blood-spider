@@ -12,6 +12,38 @@ fn example(name: &str) -> PathBuf {
 }
 
 #[test]
+fn markdown_sessions_keep_mode_across_empty_and_rejected_pages() -> Result<()> {
+    let spider = Spider::default();
+    let nav = "<nav>Menu</nav>";
+    let html = "<nav>Menu</nav><main><h2>Café</h2></main>";
+    let deep = "<div>".repeat(1025);
+    let mut session = spider.markdown_main_session()?;
+    assert!(session.markdown_many(&[])?.is_empty());
+    assert_eq!(
+        session.markdown_many(&[html; 1001]).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    assert_eq!(session.markdown(nav)?, "");
+    assert_eq!(
+        session.markdown(&deep).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(
+        session.markdown_many(&[nav, &deep, html])?,
+        [
+            Page::Empty(String::new()),
+            Page::Error("limit".into()),
+            Page::Ok("## Café\n".into()),
+        ]
+    );
+    assert_eq!(session.markdown(html)?, "## Café\n");
+    session.close()?;
+    let mut full = spider.markdown_session()?;
+    assert_eq!(full.markdown(html)?, "Menu\n\n## Café\n");
+    full.close()
+}
+
+#[test]
 fn archive_session_resolves_each_page_against_its_own_url() -> Result<()> {
     let spider = Spider::default();
     let html = r#"<a href="next#top">東京</a><a href="https://a.test/more">More</a>"#;

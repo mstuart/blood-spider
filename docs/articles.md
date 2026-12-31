@@ -28,7 +28,18 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
-Spider prefers the Open Graph title, then the Twitter card title, the first visible `h1` and finally the document title. It reads author and publication metadata when present. A canonical link takes precedence over `og:url`. The values come from the page, can be relative or inaccurate, and never change which URL Spider fetches.
+## Check the metadata
+
+Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when it finds exactly one `Article`, `NewsArticle`, or `BlogPosting` among the root objects and `@graph` members. It skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata.
+
+| Field | Sources in order of preference |
+| --- | --- |
+| `title` | Open Graph title, Twitter card title, first visible `h1`, JSON-LD `headline` or `name`, document title |
+| `author` | First `author` or `byl` meta value, then JSON-LD `author` |
+| `published` | `article:published_time` or `datePublished` meta value, then JSON-LD `datePublished` |
+| `canonical` | Canonical link, `og:url`, JSON-LD `url`, then JSON-LD `mainEntityOfPage` as a string or an object with `@id` |
+
+JSON-LD authors can be strings or objects with a `name`. Spider joins names in an array with `; `. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
 
 ## Stream a collection
 

@@ -48,6 +48,16 @@ with tempfile.TemporaryDirectory() as tmp:
     file = Path(tmp) / "out.txt"
     assert run("article", EXAMPLE, "--text", "--output", file) == ""
     assert file.read_text() == TEXT + "\n"
+    file.write_text("""<title>Weekly</title>
+        <script type="application/ld+json">{"@graph":[
+          {"@type":"Organization","name":"Weekly"},
+          {"@type":"BlogPosting","headline":"Evening crossings","author":{"name":"Ada Lane"},
+           "datePublished":"2024-05-10","url":"https://example.org/crossings"}
+        ]}</script><article><p>The boats run until midnight on Fridays.</p></article>""")
+    assert json.loads(run("article", file)) == dict(
+        title="Evening crossings", author="Ada Lane", published="2024-05-10",
+        canonical="https://example.org/crossings", text="The boats run until midnight on Fridays.", blocks=1)
+    assert run("article", file, "--text") == "The boats run until midnight on Fridays.\n"
     file.write_text("<nav>Menu</nav>")
     assert run("article", file, "--text", status=1) == ""
     run("article", file, "--output", file, status=2)

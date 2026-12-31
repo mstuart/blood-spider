@@ -1,12 +1,12 @@
 namespace spider
 
-priv fn page_article(page: Page) -> Article fails { Problem } {
-    try { article(page.html)? } catch { e => fail problem("cannot read article ($e)") }
+priv fn page_article(page: Page, metadata: bool = true) -> Article fails { Problem } {
+    try { article_from_document(Document.parse(page.html)?, metadata)? } catch { e => fail problem("cannot read article ($e)") }
 }
 
 priv fn read_article(cfg: Options) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    let story = page_article(one_page(cfg)?)?
+    let story = page_article(one_page(cfg)?, !cfg.text)?
     let empty = story.text.is_empty()
     let output = if !cfg.text { "${std.json.encode(story)}\n" } else if empty { "" } else { "${story.text}\n" }
     write_result(cfg.output, output, if empty { 1 } else { 0 })?

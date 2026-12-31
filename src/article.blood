@@ -357,13 +357,20 @@ pub fn article(html: str) -> Article fails { ExtractError } {
 }
 
 pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
+    article_from_document(doc, true)?
+}
+
+priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ExtractError } {
     let page = doc.page
     let state = Reading {}
     read_blocks(page, page.root(), 0, "body", false, mut state)?
     finish_passage(mut state, "body")?
-    if state.story.title.is_empty() {
-        state.story.title = if state.heading.is_empty() { state.title.clone() } else { state.heading.clone() }
-    }
+    if state.story.title.is_empty() { state.story.title = state.heading.clone() }
+    // Suppress repeated headings using only the original HTML signals.
+    // A headline supplied in a script must never drop a paragraph.
+    let lead_title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
+    if metadata { article_jsonld(doc, mut state.story) }
+    if state.story.title.is_empty() { state.story.title = state.title.clone() }
     let span = state.best
     if state.messages >= 2 && state.runner_up > 0 && state.opener.rank > 0 && state.headed_count == 0 {
         // Keep the opening message of a discussion thread, without replies.
@@ -394,7 +401,7 @@ pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
         let line = state.lines[i]
         if !useful_passage(line) { continue }
         if (state.story.blocks == 0 || end - i <= 3) && reading_notice(line) { continue }
-        if state.story.blocks == 0 && (line.text.len() < 15 || line.text == state.story.title ||
+        if state.story.blocks == 0 && (line.text.len() < 15 || line.text == lead_title ||
             line.text == state.heading || (line.tag != "p" && line.text.len() < 45)) { continue }
         if !state.story.text.is_empty() { state.story.text.push("\n\n") }
         state.story.text.push(line.text)

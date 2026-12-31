@@ -132,3 +132,45 @@ test "reader keeps article words about social networks and filters inline contro
     let result = article(html)?
     assert result.blocks == 2 && result.text.ends_with("radio.")
 }
+
+test "article reads one JSON-LD graph member without changing the first paragraph" {
+    let html = r#"<title>Weekly</title><script type="Application/LD+JSON; charset=utf-8">
+    {"@graph":[{"@type":"WebSite","name":"Weekly","url":"/"},
+      {"@type":["Report","https://schema.org/NewsArticle"],"headline":"The ferry is back in service.",
+       "author":[{"name":"  Ana  Cruz "},"Ben Lee"],"datePublished":"2024-01-20T10:00:00Z",
+       "mainEntityOfPage":{"@id":"https://example.org/ferry"}}]}</script>
+    <article><p>The ferry is back in service.</p><p>The first crossing starts at noon.</p></article>"#
+    let story = article(html)?
+    assert story.title == "The ferry is back in service." && story.author == "Ana Cruz; Ben Lee"
+    assert story.published == "2024-01-20T10:00:00Z" && story.canonical == "https://example.org/ferry"
+    assert story.blocks == 2 && story.text == "The ferry is back in service.\n\nThe first crossing starts at noon."
+}
+
+test "article keeps HTML metadata ahead of JSON-LD and fills gaps individually" {
+    let script = r#"<script type="application/ld+json">[{"@type":"BlogPosting","name":"Draft",
+        "author":"Ada Lane","datePublished":"2023-02-11","url":"/draft"}]</script>"#
+    let head = r#"<meta name="author" content="Bo Lin"><meta property="og:url" content="/live">"#
+    let story = article("$script$head<h1>Released</h1>")?
+    assert story.title == "Released" && story.author == "Bo Lin"
+    assert story.published == "2023-02-11" && story.canonical == "/live"
+    let date = r#"<meta property="article:published_time" content="2024-02-25">"#
+    let second = article("$date$script")?
+    assert second.title == "Draft" && second.author == "Ada Lane"
+    assert second.published == "2024-02-25" && second.canonical == "/draft"
+}
+
+test "article ignores invalid or ambiguous JSON-LD without failing the body" {
+    let bad = r#"<script type="application/ld+json">{"@type":"Article","author":"A","author":"B"}</script>
+      <script type="application/ld+json" src="/file">{"@type":"Article","author":"C"}</script>
+      <script type="application/ld+json">{"@type":"Product","author":"D"}</script>"#
+    let valid = r#"<script type="application/ld+json">{"@type":"Article","author":{"name":"E"},
+        "url":"javascript:alert(1)","dateModified":"2024-02-01"}</script>"#
+    let body = "<p>Repairs are due to finish this Friday.</p>"
+    let one = article("$bad$valid$body")?
+    assert one.author == "E" && one.canonical.is_empty() && one.published.is_empty()
+    assert article("$valid$valid$body")?.author.is_empty()
+    let many = valid.clone()
+    for _ in 0..256 { many.push("<script type='application/ld+json'>{}</script>") }
+    let limited = article("$many$body")?
+    assert limited.author.is_empty() && limited.text == one.text && limited.blocks == 1
+}

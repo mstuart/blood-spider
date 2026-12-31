@@ -1,0 +1,63 @@
+namespace spider
+
+priv fn article_ld_string(value: std.json.Value) -> str {
+    let .Some(text) = value.as_str() else { return "" }
+    if text.len() > 2048 || text.contains("\0") { return "" }
+    clean_spaces(text)
+}
+
+priv fn article_ld_field(node: std.json.Value, key: str) -> str {
+    let .Some(value) = node.get_view(key) else { return "" }
+    article_ld_string(value)
+}
+
+priv fn article_ld_name(author: std.json.Value) -> str {
+    if author is .Object { .. } { return article_ld_field(author, "name") }
+    article_ld_string(author)
+}
+
+priv fn article_ld_authors(node: std.json.Value) -> str {
+    let .Some(author) = node.get_view("author") else { return "" }
+    let .List { items } = author else { return article_ld_name(author) }
+    let names = ""
+    for i in 0..items.len() {
+        let name = article_ld_name(items.get(i))
+        if name.is_empty() { continue }
+        if !names.is_empty() { names.push("; ") }
+        if names.len() + name.len() > 2048 { return "" }
+        names.push(name)
+    }
+    move names
+}
+
+priv fn article_ld_url(node: std.json.Value) -> str {
+    let url = article_ld_field(node, "url")
+    if discovery_url(url) { return move url }
+    let .Some(page) = node.get_view("mainEntityOfPage") else { return "" }
+    let target = if page is .Object { .. } { article_ld_field(page, "@id") } else { article_ld_string(page) }
+    if discovery_url(target) { return move target }
+    ""
+}
+
+// Keep fields from one unambiguous article. A list of related stories
+// cannot establish which byline, date or URL belongs to the selected body.
+priv fn article_jsonld(doc: Document, mut story: Article) {
+    if !story.title.is_empty() && !story.author.is_empty() &&
+        !story.published.is_empty() && !story.canonical.is_empty() { return }
+    let .Ok(report) = try doc.jsonld("") else { return }
+    let index = report.items.len()
+    for i in 0..report.items.len() {
+        let node = report.items[i].value
+        if !ld_value_is(node, "Article") && !ld_value_is(node, "NewsArticle") &&
+            !ld_value_is(node, "BlogPosting") { continue }
+        if index < report.items.len() { return }
+        index = i
+    }
+    if index == report.items.len() { return }
+    let node = report.items[index].value
+    if story.title.is_empty() { story.title = article_ld_field(node, "headline") }
+    if story.title.is_empty() { story.title = article_ld_field(node, "name") }
+    if story.author.is_empty() { story.author = article_ld_authors(node) }
+    if story.published.is_empty() { story.published = article_ld_field(node, "datePublished") }
+    if story.canonical.is_empty() { story.canonical = article_ld_url(node) }
+}

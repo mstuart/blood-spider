@@ -64,17 +64,6 @@ priv fn discovery_entity(node: std.json.Value, path: str, kind: str, mut scan: D
     discovery_emit(row, "jsonld", kind, mut scan)?
 }
 
-priv fn discovery_ld_is(node: std.json.Value, kind: str) -> bool {
-    let .Some(t) = node.get_view("@type") else { return false }
-    if t.as_str() is .Some(token) { return ld_type_name(token, kind) }
-    if t is .List { items } {
-        for i in 0..items.len() {
-            if items.get(i).as_str() is .Some(token) && ld_type_name(token, kind) { return true }
-        }
-    }
-    false
-}
-
 priv fn discovery_nested(node: std.json.Value, path: str, entry: bool, mut scan: DiscoveryScan) fails { ExtractError } {
     if path.len() > 4096 { fail .Limit }
     match node {
@@ -83,7 +72,7 @@ priv fn discovery_nested(node: std.json.Value, path: str, entry: bool, mut scan:
             if !kind.is_empty() { discovery_entity(node, path, kind, mut scan)? }
             // Only give an untyped member a record boundary inside an
             // explicit ItemList. BreadcrumbList uses ListItem as well.
-            let wrapper = entry && discovery_ld_is(node, "ListItem")
+            let wrapper = entry && ld_value_is(node, "ListItem")
             let nested = wrapper && node.get_view("item") is .Some(inner) && (inner is .Object { .. } | .List { .. })
             if entry && kind.is_empty() && !nested && (wrapper || node.get_view("@type") is .None) {
                 discovery_entity(node, path, "Listing", mut scan)?
@@ -93,7 +82,7 @@ priv fn discovery_nested(node: std.json.Value, path: str, entry: bool, mut scan:
                 let child = values.get(i)
                 if key == "@context" || !(child is .List { .. } | .Object { .. }) { continue }
                 let part = key.replace("~", "~0").replace("/", "~1")
-                let member = (key == "itemListElement" && discovery_ld_is(node, "ItemList")) || (nested && key == "item")
+                let member = (key == "itemListElement" && ld_value_is(node, "ItemList")) || (nested && key == "item")
                 discovery_nested(child, "$path/$part", member, mut scan)?
             }
         },

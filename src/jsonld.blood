@@ -69,6 +69,17 @@ priv fn ld_type_name(actual: str, want: str) -> bool {
     false
 }
 
+priv fn ld_value_is(node: std.json.Value, kind: str) -> bool {
+    let .Some(t) = node.get_view("@type") else { return false }
+    if t.as_str() is .Some(token) { return ld_type_name(token, kind) }
+    if t is .List { items } {
+        for i in 0..items.len() {
+            if items.get(i).as_str() is .Some(token) && ld_type_name(token, kind) { return true }
+        }
+    }
+    false
+}
+
 priv fn ld_matches(node: std.json.DocNode, want: str) -> bool {
     let .Some(t) = node.get("@type") else { return false }
     if t.as_str() is .Some(name) { return ld_type_name(name, want) }

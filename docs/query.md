@@ -242,3 +242,15 @@ printf '%s\n' '"<a id=two class=\"nav  item\"></a><a id=one class=\"nav&nbsp;ite
 ```
 
 The result contains only `two`. The selector `[class="nav  item"]` matches the same element. Without the flag, Spider normalizes both values to `nav item`. In Blood, preserving class separators is part of the first-attribute option in `Document.parse_compatible`. Attribute projections continue to trim outer whitespace.
+
+## Match tokens in other list attributes
+
+Use `--repair-html` when a separator matters in `rel`, table cell `headers` or an output's `for` attribute. A link marked `external&nbsp;nofollow` has a single token. A link marked `external nofollow` has two.
+
+```sh
+printf '%s\n' '"<a id=one rel=\"external&nbsp;nofollow\"></a><a id=two rel=\"external nofollow\"></a>"' | ./spider batch css 'a[rel~=nofollow]::attr(id)' --repair-html
+```
+
+Only `two` matches. Plain CSS and XPath equality checks also preserve the original separators in this mode. Literal line endings normalize to line feeds before character references are decoded. Attribute projections still trim outer whitespace.
+
+The same rule applies to list attributes the parser recognizes, including `accesskey`, `dropzone`, `rev`, `accept-charset`, `archive`, `sizes` and `sandbox`. It leaves scalar attributes such as a label's `for` alone. Default parsing and the `.EndTags` option in Blood keep their existing normalization. Each start tag allows up to 128 repairs, including ambiguous character references.

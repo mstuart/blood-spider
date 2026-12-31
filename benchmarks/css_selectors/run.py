@@ -3,8 +3,8 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = [
@@ -62,6 +62,41 @@ CLASS_SELECTORS = [
     "[class='nav\u00a0item  x&region=GB']", "[class='nav\u00a0item']", "[class]",
 ]
 
+# The same attribute can be a list on one tag and a scalar on another.
+LIST_PAIRS = [
+    ("a", "rel"), ("a", "rev"), ("link", "rel"), ("link", "rev"), ("area", "rel"),
+    ("th", "headers"), ("td", "headers"), ("form", "accept-charset"), ("iframe", "sandbox"),
+    ("output", "for"), ("icon", "sizes"), ("object", "archive"), ("div", "accesskey"),
+    ("div", "dropzone"), ("div", "data-k"), ("label", "for"),
+]
+LIST_SEPARATORS = [" ", "  ", "\n", "\t", "&#13;", "&nbsp;", "\u2003", "\u202f", "&#x200b;"]
+
+
+def list_page():
+    parts = ["<!doctype html><html><body>"]
+    for tag, attr in LIST_PAIRS:
+        for index, sep in enumerate(LIST_SEPARATORS):
+            node = f'<{tag} id="{tag}-{attr}-{index}" {attr}="external{sep}NoFollow">'
+            if tag not in {"link", "area"}:
+                node += f"</{tag}>"
+            if tag in {"th", "td"}:
+                node = f"<table><tbody><tr>{node}</tr></tbody></table>"
+            parts.append(node)
+    parts.append('<a id="missing"></a><a id="empty" rel=""></a><a id="spaces" rel="  "></a>')
+    parts.append('<a id="first" REL="external&nbsp;NoFollow" rel="external NoFollow"></a>')
+    return "".join(parts) + "</body></html>"
+
+
+LIST_SELECTORS = [
+    f"{tag}[{attr}{test}]" for tag, attr in LIST_PAIRS for test in (
+        '~="nofollow" i', '~="NoFollow"', '~="external"', '="external NoFollow"',
+        '="external  NoFollow"', '="external\u00a0NoFollow"', r'="external\9 NoFollow"',
+    )
+] + [
+    "a[rel]", "a[rel='']", "a[rel='  ']", "a[rel^='']", "a[rel$='']", "a[rel*='']",
+    "a[rel~='']", "a[rel~=nofollow]", "a[rel]:not([rel~=nofollow])", "a[rel~=nofollow] + a",
+]
+
 ORACLE = """
 const {chromium} = require('playwright');
 (async () => {
@@ -89,7 +124,7 @@ def compare(binary, selectors, pages, oracle, flags):
     for col, selector in enumerate(selectors):
         job = subprocess.run(
             [binary.resolve(), "batch", "css", selector + "::attr(id)", *flags],
-            input=data, capture_output=True, text=True, timeout=10,
+            input=data, check=False, capture_output=True, text=True, timeout=10,
         )
         lines = job.stdout.splitlines()
         for row in range(len(pages)):
@@ -98,10 +133,12 @@ def compare(binary, selectors, pages, oracle, flags):
             if job.returncode == 0 and len(lines) == len(pages):
                 got = json.loads(lines[row]).get("values")
             if got != expected:
-                errors.append(dict(page=row, css=selector, expected=expected, actual=got))
+                errors.append({"page": row, "css": selector, "expected": expected, "actual": got})
     total = len(selectors) * len(pages)
-    return dict(sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
-                matches=total - len(errors), total=total, errors=errors)
+    return {
+        "sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+        "matches": total - len(errors), "total": total, "errors": errors,
+    }
 
 
 def main():
@@ -115,12 +152,13 @@ def main():
     for suite, pages, selectors, flags in [
         ("empty", PAGES, SELECTORS, []),
         ("class", CLASS_PAGES, CLASS_SELECTORS, ["--repair-html"]),
+        ("lists", [list_page()], LIST_SELECTORS, ["--repair-html"]),
     ]:
         payload = json.dumps([pages, selectors, args.chromium])
         oracle = json.loads(subprocess.check_output(
             ["node", "-e", ORACLE], input=payload, text=True, timeout=40, cwd=ROOT / "docs",
         ))
-        result = dict(chromium=oracle["version"])
+        result = {"chromium": oracle["version"]}
         for name in ["before", "after"]:
             result[name] = compare(getattr(args, name), selectors, pages, oracle["values"], flags)
         failed |= bool(result["after"]["errors"])

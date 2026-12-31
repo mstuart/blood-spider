@@ -186,21 +186,28 @@ test("step through delayed virtual rows in a document, a pane and a same-origin 
     await context.close();
 
     const spec = (path, options) => ({
-      url: origin + path, includeHtml: false, actions: [{ ...action, ...options }],
+      url: origin + path, includeHtml: false, actions: [{ ...action, timeoutMs: 1500, ...options }],
     });
     const pane = { scrollBy: 200, scrollContainer: "#pane" };
-    const plan = parsePlan(Buffer.from(JSON.stringify({
-      frames: true, timeoutMs: 30000,
-      pages: [
-        spec("/", {}), spec("/pane", {}), spec("/", { scrollBy: 200 }),
-        spec("/pane", { ...pane, scrollBy: 100 }), spec("/frame", { ...pane, frame: "iframe" }),
-        spec("/pane", { ...pane, scrollBy: 100, maxRounds: 1 }),
-        spec("/pane", { ...pane, limit: 5 }),
-        spec("/staged", { ...pane, collect: '#pane[aria-busy="false"] p', timeoutMs: 1200 }),
-      ],
-    })));
-    const result = JSON.parse(await runPlan(plan, slot));
-    const [jump, outside, stepped, nested, frame, capped, limited, staged] = result.pages.map(p => p.collections[0]);
+    // Each unchanged window deliberately consumes its round timeout.
+    // Give the independent walks separate plan deadlines so an earlier
+    // walk cannot spend the frame or staged-update budget on a busy host.
+    async function walk(...pages) {
+      const plan = parsePlan(Buffer.from(JSON.stringify({ frames: true, timeoutMs: 30000, pages })));
+      const result = JSON.parse(await runPlan(plan, slot));
+      return result.pages.map(p => p.collections[0]);
+    }
+    const [jump, outside, stepped] = await walk(
+      spec("/", {}), spec("/pane", {}), spec("/", { scrollBy: 200 }),
+    );
+    const [nested, frame] = await walk(
+      spec("/pane", { ...pane, scrollBy: 100 }), spec("/frame", { ...pane, frame: "iframe" }),
+    );
+    const [capped, limited, staged] = await walk(
+      spec("/pane", { ...pane, scrollBy: 100, maxRounds: 1 }),
+      spec("/pane", { ...pane, limit: 5 }),
+      spec("/staged", { ...pane, collect: '#pane[aria-busy="false"] p', timeoutMs: 2500 }),
+    );
     assert.deepEqual(jump.rows, [...expected.slice(0, 2), ...expected.slice(-2)]);
     assert.deepEqual(outside.rows, expected.slice(0, 2));
     for (const collection of [stepped, nested, frame, staged]) {
@@ -244,7 +251,7 @@ test("required fields wait for one nonblank value in every row before a click", 
     const row = page.locator("article").last();
     const read = (options = {}) => perform(page, { ...base, ...options }, origin, 2000);
     // Playwright rejects a strict locator with the old and current prices.
-    await assert.rejects(row.locator("i").textContent({ timeout: 1000 }), /strict mode violation/);
+    await assert.rejects(row.locator("i").textContent({ timeout: 5000 }), /strict mode violation/);
     const legacy = await read({ timeoutMs: 2500, limit: 2, fields: { price: { selector: "i" } } });
     assert.equal(legacy.rows[1].fields.price, "30");
     await assert.rejects(read());

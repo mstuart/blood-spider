@@ -30,18 +30,23 @@ An item with no `link` can supply a URL in its direct `guid` element. For exampl
 
 Spider skips GUIDs marked `isPermaLink="false"`, even when they look like URLs. Without the attribute, Spider considers only values starting with `http://` or `https://`. Explicit permalinks must pass the URL checks. Multiple direct GUIDs on an item without a link fail the import. If an item has a `link`, Spider ignores the GUID regardless of element order.
 
-## Resolve relative Atom links
+## Resolve relative feed links
 
-For Atom feeds, Spider resolves relative links against the inherited `xml:base` on `feed`, `entry`, or `link`. The chain must include an absolute HTTP(S) base. Spider never uses the local file path as a base. Other import formats require absolute URLs.
+Pass the URL where you downloaded the RSS or Atom feed as `--base-url`. Spider uses it to resolve relative links in the saved file. It never requests the URL.
 
-```xml
-<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/">
-  <entry xml:base="catalog/"><link href="a"/></entry>
-  <entry><link href="news"/></entry>
-</feed>
+```sh
+./spider seeds examples/import/relative.xml --from feed --base-url https://example.org/feeds/latest.xml
 ```
 
-The first link resolves to `https://example.org/catalog/a`. The second entry inherits the feed's base and yields `https://example.org/news`.
+```json
+["https://example.org/catalog/a","https://example.org/catalog/sale/b"]
+```
+
+The example feed sets `xml:base="../catalog/"` on the root. Spider resolves that path against the feed URL, then resolves the first entry's `href="a"` inside the catalog. The second entry adds `xml:base="sale/"`, which applies only to that entry.
+
+Spider follows `xml:base` from the feed root through the enclosing RSS channel and item or Atom entry to each selected link. An absolute HTTP(S) base replaces earlier bases. If the file already supplies an absolute base for every relative link, omit `--base-url`. An absolute link needs no base.
+
+Use a full HTTP(S) URL without credentials. A relative link with no usable base fails the import. Spider never guesses a base from a local path or a channel link. RSS permalink GUIDs, sitemap locations and CSV URLs still require absolute URLs. Review the output before crawling because a feed can link to other origins.
 
 ## Include language alternates
 
@@ -62,6 +67,8 @@ Spider reads each `url` element's `loc` first, then its direct XHTML `link` chil
 ```blood
 let urls = spider.seed_urls("url\nhttps://example.org/catalog/a\n", "csv")?
 ```
+
+Use `spider.feed_urls(input, base_url)` to supply the original URL of a saved feed. Use `spider.seed_urls(input, "feed")` when the feed itself provides enough information to resolve each link.
 
 Use `spider.sitemap_urls(input, true)` to include language alternates. Passing `false` gives the same result as `spider.seed_urls(input, "sitemap")`. Each selected alternate counts toward the URL limit, including duplicates.
 

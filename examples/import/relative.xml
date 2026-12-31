@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="../catalog/">
+  <title>Catalog</title>
+  <id>https://example.org/</id>
+  <updated>2026-01-01T00:00:00Z</updated>
+  <author><name>Catalog team</name></author>
+  <entry>
+    <title>A</title>
+    <id>https://example.org/catalog/a</id>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <link href="a"/>
+  </entry>
+  <entry xml:base="sale/">
+    <title>B</title>
+    <id>https://example.org/catalog/sale/b</id>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <link rel="alternate" href="b"/>
+  </entry>
+</feed>

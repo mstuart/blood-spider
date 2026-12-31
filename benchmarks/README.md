@@ -1,5 +1,13 @@
 # Benchmark Blood Spider
 
+Compare the [first results on 385 historical news sites](daniel/RESULTS.md) with the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
+
+For 0.31, [check list attributes against Chromium](css_selectors/#other-list-attributes) and [compare RSS and Atom links with feedparser](feed_bases/).
+
+For 0.30, [compare rolling and fixed HTTP windows](rolling_buffer/RESULTS.md), [check which sidebar filters changed the output](webmain/COLUMNS.md) and [test named groups on older recordings](form_groups/).
+
+For 0.29, [test Markdown structure with two parsers](markdown/) and [check which short passages returned](webmain/STRUCTURE.md).
+
 For 0.28, [check both groups of known pages](webmain/FOLLOWUP.md), [compare XPath string predicates with Chromium and lxml](xpath_strings/), and [test form groups against older saved layouts](form_groups/).
 
 For 0.27, [compare crawl time and memory across 144 runs](refill_memory/RESULTS.md) and [check the first results on 212 mixed pages](webmain/PROSPECTIVE_RESULTS.md).

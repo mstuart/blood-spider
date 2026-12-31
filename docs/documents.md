@@ -52,7 +52,7 @@ Read `text` for the joined body, `blocks` for individual passages, `metadata` fo
 | PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. No OCR. Empty pages and pages with form widgets raise review issues. Verify glyphs and column order. |
 | DOCX        | Body paragraphs including table cells, then referenced footnotes and endnotes            | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.              |
 | XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.            |
-| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes are omitted.                                                      |
+| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                                        |
 
 For PDF forms, review the original page before relying on its text. Some viewers draw field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
 
@@ -65,6 +65,18 @@ For XLSX, missing row and cell references advance from the previous position, st
 For PPTX, chart blocks follow the slide's paragraphs. The `chart` number starts at 1 per slide and `series` starts at 1 per chart. Use `field` to distinguish series names (`tx`), categories (`cat`), values (`val`), coordinates (`xVal`, `yVal`) and bubble sizes (`bubbleSize`). Pair categories with values by their zero-based `point` index within a series. Indexes can have gaps. Each series can repeat its categories. The reader uses classic DrawingML chart literals and caches. It never opens a linked or embedded workbook. Caches can be stale and contain points hidden in the rendered chart. Missing caches and unsupported series data can raise review issues.
 
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
+
+### Include private speaker notes
+
+PowerPoint speaker notes can contain information the presenter never showed. To include them in both `text` and `blocks`, request them explicitly for a PPTX file.
+
+```sh
+python3 -m spider_extract read slides.pptx --speaker-notes
+```
+
+Notes follow each slide's text and charts. Filter blocks by `note == "speaker"` and use `slide` for the one-based presentation position. The `location` points into the linked notes part, for example `ppt/notesSlides/notesSlide3.xml#a:p[2]`. Part numbers can differ from presentation order.
+
+The reader follows at most one internal notes relationship per slide and reads only the body placeholder. It skips blank notes, dates, footers, slide numbers, other text boxes and unreferenced notes pages. A missing target, external link to a notes part, ambiguous placeholder or notes page shared across slides fails the read. Notes share the existing archive, text and block limits.
 
 ## Read a multilingual article
 

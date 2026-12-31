@@ -8,7 +8,7 @@ From the repository root, supply a binary from before this change and a new one.
 npm ci --prefix docs
 blood build --dev --frozen -o ./spider
 python3 benchmarks/css_selectors/run.py /path/to/previous/spider ./spider --chromium /usr/bin/chromium
-blood test --dev --engine native --frozen -k 'CSS empty' -k 'CSS class'
+blood test --dev --engine native --frozen -k 'CSS empty' -k 'CSS class' -k 'CSS list attributes'
 ```
 
 ## Empty elements
@@ -21,4 +21,12 @@ These are development checks for a specific CSS behavior. The arrangements share
 
 The class suite passes `--repair-html` to both binaries. It checks 18 selectors on two pages for a total of 36 ordered ID comparisons. The examples include literal and encoded whitespace, nonbreaking spaces, repeated attributes, and exact as well as token matches. Before this change the repaired parser matched Chromium 156.0.8078.79 on 7 of the 36 comparisons. The revised parser matched all 36. Native tests also verify that default parsing retains its previous normalization, and that the per-tag repair limit still applies.
 
-The class change adds a source-position pass in the opt-in mode even for pages without ambiguous character references. It restores only `class` among list-valued attributes. Attribute projections still trim outer whitespace.
+The class change adds a source-position pass in the opt-in mode even for pages without ambiguous character references. Attribute projections still trim outer whitespace.
+
+## Other list attributes
+
+The `lists` suite checks 122 selectors with `--repair-html`. Fourteen combinations of element and attribute exercise the parser's list handling, including `rel` on links, `headers` on table cells and `for` on outputs. Two scalar controls cover `data-k` and `for` on labels. Each combination uses the same nine separators and seven selectors. Ten extra link selectors check presence, empty operands, the first of two `rel` attributes, token matching, negation and sibling order.
+
+The published Linux x86-64 0.29.0 binary (SHA-256 `e91d510d48fd374f80f1fc98830f6d09fceb3d77d52b404dd1f3ae0bc2cff13f`) matched Chromium 156.0.8078.79 in 19 of 122 comparisons. All 103 differences returned valid results with the wrong IDs. For example, Chromium treats `external&nbsp;NoFollow` as a single token. Splitting at the nonbreaking space makes `[rel~=nofollow]` select the wrong link. The examples deliberately concentrate on these separators.
+
+The local release build of 0.31.0 matched the same Chromium version in all 122 comparisons. Both versions of Spider matched Chromium on the other 75 empty-element and 36 class comparisons. The [test](run.py) prints each binary’s checksum so you can identify your own builds.

@@ -129,9 +129,10 @@ priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, alternates: bool, mut s
     }
 }
 
-// A local feed has no HTTP retrieval URL. Resolve only the XML bases
-// needed by a selected link, starting at its nearest absolute ancestor.
-priv fn atom_has_scheme(value: [u8]) -> bool {
+// Resolve only the XML bases needed by a selected link. The scope
+// runs from the link to the feed root, so an absolute base shadows
+// more distant ancestors and the optional retrieval URL.
+priv fn feed_has_scheme(value: [u8]) -> bool {
     for b in value {
         if b == ':' { return true }
         if b == '/' || b == '?' || b == '#' { break }
@@ -139,25 +140,28 @@ priv fn atom_has_scheme(value: [u8]) -> bool {
     false
 }
 
-priv fn atom_url(xml: bsoup.Soup, root: bsoup.Node, entry: bsoup.Node, link: bsoup.Node, href: str)
+priv fn feed_link(xml: bsoup.Soup, scope: [bsoup.Node], href: str, retrieval: str)
     -> str fails { ExtractError } {
     let target = href.trim()
     if !acceptable_url(target) { fail .Value }
-    if atom_has_scheme(target) { return target.clone() }
+    if feed_has_scheme(target) { return target.clone() }
     let relative: Vec<str> = [target.clone()]
     let base = ""
-    for node in [link, entry, root] {
+    for node in scope {
         let .Some(raw) = xml.attr(node, "xml:base") else { continue }
         let value = raw.trim()
         if value.is_empty() { continue }
         if !acceptable_url(value) { fail .Value }
-        if atom_has_scheme(value) {
+        if feed_has_scheme(value) {
             base = start_url(value) ?? fail ExtractError.Value
             break
         }
         relative.push(value.clone())
     }
-    if base.is_empty() { fail .Value }
+    if base.is_empty() {
+        if retrieval.is_empty() { fail .Value }
+        base = retrieval.clone()
+    }
     while !relative.is_empty() {
         let part = relative.pop() ?? fail ExtractError.Value
         if !acceptable_url(part) || part.contains(" ") || part.starts_with("///") { fail .Value }
@@ -185,7 +189,7 @@ priv fn rss_permalink(xml: bsoup.Soup, item: bsoup.Node, mut seeds: SeedList) fa
     add_seed(mut seeds, url)?
 }
 
-priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, retrieval: str, mut seeds: SeedList) fails { ExtractError } {
     if xml.name(root) == "rss" && xml.namespace(root).is_empty() {
         let channels = seed_children(xml, root, "channel")
         if channels.len() != 1 { fail .Contract }
@@ -193,7 +197,8 @@ priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails
             let links = seed_children(xml, item, "link")
             if links.is_empty() { rss_permalink(xml, item, mut seeds)? }
             for link in links {
-                add_seed(mut seeds, seed_text(xml, link)?)?
+                let href = seed_text(xml, link)?
+                add_seed(mut seeds, feed_link(xml, [link, item, channels[0], root], href, retrieval)?)?
             }
         }
     } else if xml.name(root) == "RDF" && xml.namespace(root) == "http://www.w3.org/1999/02/22-rdf-syntax-ns#" {
@@ -201,7 +206,8 @@ priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails
             if !(xml.kind(item) is .Tag) || xml.name(item) != "item" ||
                 xml.namespace(item) != "http://purl.org/rss/1.0/" { continue }
             for link in seed_children(xml, item, "link") {
-                add_seed(mut seeds, seed_text(xml, link)?)?
+                let href = seed_text(xml, link)?
+                add_seed(mut seeds, feed_link(xml, [link, item, root], href, retrieval)?)?
             }
         }
     } else if xml.name(root) == "feed" &&
@@ -210,7 +216,7 @@ priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails
             for link in seed_children(xml, entry, "link") {
                 if xml.attr(link, "rel") is .Some(rel) && rel != "alternate" { continue }
                 let .Some(href) = xml.attr(link, "href") else { fail .Contract }
-                add_seed(mut seeds, atom_url(xml, root, entry, link, href)?)?
+                add_seed(mut seeds, feed_link(xml, [link, entry, root], href, retrieval)?)?
             }
         }
     } else { fail .Contract }
@@ -221,12 +227,19 @@ pub fn seed_urls(input: str, kind: str) -> Vec<str> fails { ExtractError } {
     import_seeds(input, kind, false)?
 }
 
+/// Import a saved RSS or Atom feed using its original HTTP(S) URL as the
+/// outer base for relative links. Does not open or fetch the URL.
+pub fn feed_urls(input: str, base_url: str) -> Vec<str> fails { ExtractError } {
+    let retrieval = start_url(base_url) ?? fail ExtractError.Value
+    import_seeds(input, "feed", false, retrieval)?
+}
+
 /// Import sitemap locations, optionally including each URL's XHTML hreflang alternates.
 pub fn sitemap_urls(input: str, alternates: bool) -> Vec<str> fails { ExtractError } {
     import_seeds(input, "sitemap", alternates)?
 }
 
-priv fn import_seeds(input: str, kind: str, alternates: bool) -> Vec<str> fails { ExtractError } {
+priv fn import_seeds(input: str, kind: str, alternates: bool, retrieval: str = "") -> Vec<str> fails { ExtractError } {
     if input.len() > 2097152 { fail .Limit }
     if input.contains("\0") { fail .Contract }
     let seeds = SeedList {}
@@ -239,7 +252,7 @@ priv fn import_seeds(input: str, kind: str, alternates: bool) -> Vec<str> fails 
         if xml.descendants(xml.root()).len() > 100000 { fail .Limit }
         let root = xml.find(xml.root(), bsoup.Filter.any()) ?? fail ExtractError.Contract
         if kind == "sitemap" { sitemap_seeds(xml, root, alternates, mut seeds)? }
-        else { feed_seeds(xml, root, mut seeds)? }
+        else { feed_seeds(xml, root, retrieval, mut seeds)? }
     } else { fail .Contract }
     move seeds.urls
 }

@@ -1,6 +1,6 @@
-# A multilingual article sample for a future comparison
+# Read the multilingual article comparison
 
-This is a selection audit. It contains **no reader scores**. The [eligibility rules](SELECTION.md) were recorded after a source inventory and before filtering. The [proposed comparison](PROPOSAL.md) still needs a published lock file identifying the readers, dependencies and scoring code before the first run.
+Start with the [first results](RESULTS.md) on 1,171 articles. We recorded the [eligibility rules](SELECTION.md) before filtering. We then [fixed the reader versions and scoring code](EXPERIMENT.md) before running the comparison. Use the steps below to check the selection separately.
 
 ## Where the labels come from
 

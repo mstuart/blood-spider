@@ -128,6 +128,22 @@ Target one element for each control action. Use a separate `wait` for asynchrono
 | `{"load":"load"}`                           | Wait for `load`, `domcontentloaded`, or `networkidle`.                                                      |
 | `{"waitMs":100}`                            | Pause for 1 to 5,000 ms.                                                                                    |
 
+### Select several options
+
+For a native `<select multiple>`, pass `values` to replace the entire selection at once. Separate `value` actions leave only the last choice selected. This example picks two topics, reads the selected options in document order and clears the control.
+
+```json
+[
+  { "select": "#topics", "values": ["music", "art"] },
+  { "extract": "#topics option:checked", "attr": "value" },
+  { "select": "#topics", "values": [] }
+]
+```
+
+Use up to 16 distinct strings of at most 1,024 characters each. Omit `value` when using `values`. The selector must match one multiple select. Spider waits for a visible, enabled control and the first option with each exact value to be present and enabled. It then updates the selection and fires one `input` event followed by one `change` event. If a choice never arrives, the action times out without applying a partial selection.
+
+Use `:checked` for the current selection. The `selected` attribute describes the initial state. If options lack explicit `value` attributes, omit `attr` to read their text. In a [live session](#keep-a-page-open), send `{"op":"select","selector":"#topics","values":["music","art"]}`.
+
 ### Wait for an update
 
 By default, `wait` checks the first CSS match. Choose one condition per wait.

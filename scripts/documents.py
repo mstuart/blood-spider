@@ -401,6 +401,9 @@ def office(tmp):
     archive(slides, main, parts)
     blocks = run("read", slides)["blocks"]
     assert [(b["slide"], b["text"]) for b in blocks] == [(1, "b"), (2, "a")]
+    assert run("read", slides, "--speaker-notes")["blocks"] == blocks
+    run("read", slides, "--speaker", status=2)
+    run("read", doc, "--speaker-notes", status=2)
     charts(slides, main, parts)
     book = tmp / "data.xlsx"
     main = "xl/workbook.xml"
@@ -516,6 +519,7 @@ def charts(slides, main, base):
     ]
     assert blocks[5]["location"].startswith(chart + "#") and blocks[5]["confidence"] == 55
     assert blocks[-1]["slide"] == 2 and blocks[-1]["text"] == "a"
+    speaker_notes(slides, main, parts, blocks)
     parts[chart] = data.replace("numCache", "unsupported")
     archive(slides, main, parts)
     assert run("read", slides, status=1)["issues"]
@@ -534,6 +538,69 @@ def charts(slides, main, base):
         parts[rels] = relations(("chart", bad))
         archive(slides, main, parts)
         run("read", slides, status=2)
+
+
+def speaker_notes(slides, main, base, ordinary):
+    # Use different part names and reverse slide order. Neither filename
+    # suffixes nor ZIP ordering identify the corresponding notes page.
+    first = "ppt/notesSlides/brief.xml"
+    second = "ppt/notesSlides/closing.xml"
+    rels = "ppt/slides/_rels/b.xml.rels"
+    other = "ppt/slides/_rels/a.xml.rels"
+    chart = ("chart", "../charts/sales.xml")
+    note = ("notesSlide", "../notesSlides/brief.xml")
+
+    def shape(kind, text):
+        return f"""<p:sp><p:nvSpPr><p:nvPr><p:ph type="{kind}"/></p:nvPr></p:nvSpPr>
+            <p:txBody>{text}</p:txBody></p:sp>"""
+
+    def paragraph(text):
+        return f"<a:p><a:r><a:t>{text}</a:t></a:r></a:p>"
+
+    def page(content):
+        footer = shape("ftr", paragraph("Ignore footer"))
+        return f"""<p:notes xmlns:p="{P}" xmlns:a="{A}"><p:cSld><p:spTree>
+            {footer}{content}</p:spTree></p:cSld></p:notes>"""
+
+    split = "<a:p><a:r><a:t>東京</a:t></a:r><a:br/><a:r><a:t>Bay</a:t></a:r></a:p>"
+    body = shape("body", paragraph("Private") + split)
+    parts = {
+        **base,
+        rels: relations(chart, note),
+        other: relations(("notesSlide", "/" + second)),
+        second: page(shape("body", paragraph("Final"))),
+        first: page(body + shape("sldNum", paragraph("Ignore number"))),
+        "ppt/notesSlides/notesSlide1.xml": page(shape("body", paragraph("Unreferenced"))),
+    }
+    archive(slides, main, parts)
+    assert run("read", slides)["blocks"] == ordinary
+    result = run("read", slides, "--speaker-notes")
+    blocks = result["blocks"]
+    assert [b for b in blocks if "note" not in b] == ordinary
+    assert [(b["slide"], b["text"], b["location"]) for b in blocks if b.get("note") == "speaker"] == [
+        (1, "Private", first + "#a:p[2]"),
+        (1, "東京\nBay", first + "#a:p[3]"),
+        (2, "Final", second + "#a:p[2]"),
+    ]
+    assert result["text"].endswith("14\n\nPrivate\n\n東京\nBay\n\na\n\nFinal")
+    archive(slides, main, {**parts, first: page(shape("body", "<a:p/>")), second: page("")})
+    assert run("read", slides, "--speaker-notes")["blocks"] == ordinary
+
+    for bad in [
+        {rels: relations(chart, note, note)},
+        {rels: relations(note, chart)},  # A chart reference cannot address a notes part.
+        {other: relations(note)},  # A notes part belongs to only one slide.
+        {other: parts[other].replace('Target="', 'TargetMode="External" Target="')},
+        {other: relations(("notesSlide", "https://example.invalid/out.xml"))},
+        {other: relations(("notesSlide", "../notesSlides/../../escape.xml"))},
+        {other: relations(("notesSlide", "../notesSlides/missing.xml"))},
+        {first: page(body * 2)},
+        {first: f'<p:sld xmlns:p="{P}"/>'},
+        {first: page(shape("body", "".join(paragraph(str(i)) for i in range(10001))))},
+    ]:
+        archive(slides, main, {**parts, **bad})
+        run("read", slides, "--speaker-notes", status=2)
+    assert run("read", slides)["blocks"] == ordinary
 
 
 if __name__ == "__main__":

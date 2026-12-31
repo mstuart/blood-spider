@@ -129,6 +129,7 @@ jobs:
           python3 -I -B benchmarks/window_tail/run.py --verify benchmarks/window_tail/wider.json
           python3 -I -B benchmarks/refill_memory/test.py
           python3 -I -B benchmarks/rolling_buffer/test.py
+          python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/results.json
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/results.json
           python3 -I -B benchmarks/refill_memory/measure.py --verify benchmarks/refill_memory/incremental.json
       - name: Check the multilingual cohort and frozen reader settings
@@ -136,6 +137,7 @@ jobs:
           python3 -I -B benchmarks/daniel/test.py
           python3 -I -B benchmarks/daniel/test_experiment.py
           python3 -I -B benchmarks/daniel/experiment.py --check-freeze
+          python3 -I -B benchmarks/daniel/experiment.py --verify benchmarks/daniel/results.json
       - run: python3 -I -B benchmarks/prospective/test.py
       - run: python3 -I -B benchmarks/prospective/run.py --verify
       - run: python3 -I -B benchmarks/prospective/development.py --verify

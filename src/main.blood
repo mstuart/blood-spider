@@ -164,7 +164,9 @@ priv fn run_cli(cfg: Options) -> u8
     if cfg.command == "seeds" {
         let source = read_file(cfg.input, 2097152)?
         let urls = try {
-            if cfg.alternates { sitemap_urls(source, true)? } else { seed_urls(source, cfg.extra)? }
+            if cfg.alternates { sitemap_urls(source, true)? }
+            else if !cfg.feed_base.is_empty() { feed_urls(source, cfg.feed_base)? }
+            else { seed_urls(source, cfg.extra)? }
         } catch { e => fail problem("invalid seeds ($e)") }
         return write_result("", "${std.json.encode(urls)}\n", if urls.is_empty() { 1 } else { 0 })?
     }
@@ -297,7 +299,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.30.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.31.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

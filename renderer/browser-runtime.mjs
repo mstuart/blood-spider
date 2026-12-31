@@ -21,6 +21,7 @@ export const keys = ["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp", "ArrowLef
 export const attributePattern = "^[A-Za-z_:][A-Za-z0-9_.:-]{0,127}$";
 
 export const maxFields = 16;
+export const maxSelectValues = 16;
 export const fieldNamePattern = "^(?!(?:constructor|prototype)$)[A-Za-z][A-Za-z0-9_]{0,63}$";
 
 // Plan and session selectors share the same argument names and validation.
@@ -29,7 +30,7 @@ export const selectors = new Map([
   ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "scrollBy", "scrollContainer",
     "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
-  ["select", ["value"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
+  ["select", ["value", "values"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
 
 function checkSelector(selector) {
@@ -71,7 +72,12 @@ export function validate(action, origin, frames = false) {
   if (attr !== undefined) checkAttribute(attr);
   if (limit !== undefined) number(limit, 100);
   if (key === "type" || text !== undefined) check(typeof text === "string" && text.length <= 1024);
-  if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
+  if (key === "select" && action.values !== undefined) {
+    const { values } = action;
+    check(value === undefined && Array.isArray(values) && values.length <= maxSelectValues);
+    check(values.every(item => typeof item === "string" && item.length <= 1024));
+    check(new Set(values).size === values.length);
+  } else if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
   if (key === "press") check(keys.includes(action.key));
   if (key === "check") check(typeof action.checked === "boolean");
   if (timeoutMs !== undefined) number(timeoutMs, 30000);
@@ -121,6 +127,42 @@ async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, d
       if (await locator.isEnabled(options) === (state === "enabled")) return;
     } else if (await locator.isChecked(options) === (state === "checked")) return;
     await page.waitForTimeout(Math.max(0, Math.min(50, end - performance.now())));
+  }
+}
+
+// Check every option and change the selection in one browser task. Playwright
+// selectOption can silently apply a subset on single-selects and its reset
+// can leave a literal value="undefined" selected on a multiple control.
+async function selectMany(page, locator, values, timeout) {
+  const deadline = performance.now() + timeout;
+  for (;;) {
+    const remaining = Math.ceil(deadline - performance.now());
+    check(remaining > 0);
+    const applied = await locator.evaluate((node, values) => {
+      if (!node.isConnected) return false;
+      if (!(node instanceof HTMLSelectElement) || !node.multiple) throw new Error();
+      const style = getComputedStyle(node);
+      const box = node.getBoundingClientRect();
+      if (style.visibility !== "visible" || style.interactivity === "inert" || !box.width || !box.height ||
+          node.matches(":disabled") || node.closest('[inert], [aria-disabled="true" i]')) return false;
+      const pending = new Set(values);
+      const matches = [];
+      for (const option of node.options) {
+        if (!pending.size) break;
+        if (!pending.delete(option.value)) continue;
+        if (option.matches(":disabled") || option.closest('[aria-disabled="true" i]')) return false;
+        matches.push(option);
+      }
+      if (pending.size) return false;
+      node.selectedIndex = -1;
+      for (const option of matches) option.selected = true;
+      node.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      node.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    }, values, { timeout: remaining });
+    if (applied === true) return;
+    check(applied === false);
+    await page.waitForTimeout(Math.max(0, Math.min(50, deadline - performance.now())));
   }
 }
 
@@ -199,7 +241,10 @@ export async function perform(page, action, origin, defaultMs) {
     case "type": return locator.fill(action.text);
     case "press": return locator.press(action.key);
     case "check": return locator.setChecked(action.checked);
-    case "select": await locator.selectOption({ value: action.value }); return;
+    case "select":
+      if (action.values !== undefined) return selectMany(page, locator, action.values, defaultMs);
+      await locator.selectOption({ value: action.value });
+      return;
     default: throw new Error();
   }
 }

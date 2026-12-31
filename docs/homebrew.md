@@ -9,7 +9,7 @@ Use [GitHub CLI](https://cli.github.com/) to download the formula and checksums 
 ```sh
 mkdir spider-release
 cd spider-release
-gh release download v0.30.0 --repo mstuart/blood-spider \
+gh release download v0.31.0 --repo mstuart/blood-spider \
   --pattern blood-spider.rb --pattern SHA256SUMS.txt
 grep '  blood-spider\.rb$' SHA256SUMS.txt | shasum -a 256 -c -
 cat blood-spider.rb
@@ -27,7 +27,7 @@ brew test local/spider-tools/blood-spider
 spider --version
 ```
 
-Expect `spider 0.30.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
+Expect `spider 0.31.0`. The formula test also extracts a heading from a local HTML file. To upgrade, verify and copy the new formula into the same tap, then run `brew upgrade local/spider-tools/blood-spider`.
 
 ## Add browser support
 

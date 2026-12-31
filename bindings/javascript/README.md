@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.30 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.31 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -31,6 +31,8 @@ const rows = await new Spider().extract(html, { schema: "examples/product.json" 
 ```
 
 Read the price from `rows[0].data.price`. Check the row’s `status` for fields that need review. Use `extractMany` for multiple pages. See [how to detect changes with a baseline](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md#check-typed-rows-against-a-saved-page).
+
+The client rejects the entire batch if a reply repeats a name in the same JSON object. For example, `{"price":"drift","price":"ok"}` gives two statuses for one field. The error identifies the page and ends the session if you opened one. Separate rows can use the same field names.
 
 ## Check several approved layouts
 

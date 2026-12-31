@@ -100,6 +100,28 @@ class Site(BaseHTTPRequestHandler):
             label = "shared" if self.headers.get("Cookie") == "item=pen" else "new"
             return send(f"""<h1>{label}</h1><p></p>
                 <script>document.querySelector("p").textContent = localStorage.color || "-"</script>""")
+        if self.path == "/filters":
+            return send("""<!doctype html>
+                <select multiple id="topics">
+                  <option value="undefined" selected>All</option>
+                  <option value="red">blue</option>
+                  <option value="blue">Blue ink</option>
+                  <optgroup disabled><option value="black">Black ink</option></optgroup>
+                </select>
+                <output></output>
+                <script>
+                  const topics = document.querySelector('#topics');
+                  const events = document.querySelector('output');
+                  topics.oninput = () => events.textContent += 'input ';
+                  topics.onchange = () => {
+                    const selected = [...topics.selectedOptions].map(option => option.value);
+                    events.textContent += selected.join(',') + '/';
+                  };
+                  setTimeout(() => {
+                    topics.querySelector('optgroup').disabled = false;
+                    topics.add(new Option('Green ink', 'green'));
+                  }, 150);
+                </script>""")
         if self.path == "/dynamic":
             return send("""<!doctype html>
                 <button id="menu">Options</button>
@@ -181,6 +203,11 @@ def main():
             run(dict(url="file:///etc/passwd"), success=False)
             run(dict(url=origin.replace("://", "://secret@")), success=False)
             for action in [{"navigate": other + "/trap"}, {"reload": False},
+                           {"select": "#secret", "values": ["a", "a"]},
+                           {"select": "#secret", "values": ["a"], "value": "a"},
+                           {"select": "#secret", "values": list(map(str, range(17)))},
+                           {"select": "#secret", "values": ["a" * 1025]},
+                           {"select": "#secret", "values": [1]},
                            {"select": "#secret"}, {"check": "input", "checked": "false"},
                            {"press": "button", "key": "Control+L"}, {"hover": "a >> b"},
                            {"wait": "h1", "text": "x", "state": "enabled"},
@@ -227,8 +254,19 @@ def main():
                 {"check": "#stock", "checked": False}, {"wait": "#stock", "state": "unchecked"},
                 {"navigate": tab}, {"extract": "p"}, {"reload": True}, {"extract": "p"},
             ]
-            first, clean = run(dict(url=dynamic, actions=actions, includeHtml=False),
-                               dict(url=tab), capture="metadata")
+            read = {"extract": "#topics option:checked", "attr": "value"}
+            filters = dict(url=origin + "/filters", includeHtml=False, actions=[
+                {"select": "#topics", "values": ["green", "blue", "black"]}, read,
+                {"select": "#topics", "values": ["black"]}, read,
+                {"select": "#topics", "values": []}, read, {"extract": "output"},
+            ])
+            first, clean, filtered = run(dict(url=dynamic, actions=actions, includeHtml=False),
+                                         dict(url=tab), filters, capture="metadata")
+            assert [item["values"] for item in filtered["extractions"]] == [
+                ["blue", "black", "green"], ["black"], [], ["input blue,black,green/input black/input /"],
+            ], filtered
+            run(dict(url=dynamic, actions=[{"hover": "#menu"},
+                                          {"select": "select", "values": ["all", "blue"]}]), success=False)
             assert first["url"] == tab and "html" not in first and first["blocked"] >= 1, first
             assert [r["url"] for r in first["network"]] == [dynamic, tab, tab]
             assert first["extractions"] == [

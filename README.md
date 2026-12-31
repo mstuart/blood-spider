@@ -33,6 +33,8 @@ Run these examples from a source checkout after [building the CLI](#build-and-ru
 
 The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
 
+On [1,171 news pages from 2011–2012](benchmarks/daniel/RESULTS.md), Spider 0.28 scored 0.8785 on word F1 with equal weight per site. Trafilatura scored 0.8535 and returned text on six pages where Spider returned none. Trafilatura led on a [separate sample of 212 mixed pages](benchmarks/webmain/PROSPECTIVE_RESULTS.md). Check both readers on a sample from your site.
+
 The [collection reader](docs/collections.md) keeps both ferry departures, including the linked names. It skips the hidden departure and the site menu. On [90 listings and collections](benchmarks/collections/), it recovered 89% of reference words on average. Trafilatura recovered 64% and had higher precision.
 
 The [JSON-LD reader](docs/jsonld.md) finds a USD 29.00 offer at `/@graph/1/offers` in script 1. Keep the pointer and inspect `issues` before trusting a price. If a site omits structured data or you need to detect a redesign, use a field schema.

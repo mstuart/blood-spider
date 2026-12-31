@@ -32,6 +32,14 @@ def offline():
     for sample, kind in (("sitemap.xml", "sitemap"), ("rss.xml", "feed"), ("atom.xml", "feed"), ("pages.csv", "csv")):
         seeds = run("seeds", "examples/import/" + sample, "--from", kind)
         assert json.loads(seeds) == ["https://example.org/catalog/a", "https://example.org/catalog/b"]
+    feed = "examples/import/relative.xml"
+    base = "https://example.org/feeds/latest.xml"
+    assert json.loads(run("seeds", feed, "--from", "feed", "--base-url", base)) == [
+        "https://example.org/catalog/a", "https://example.org/catalog/sale/b"
+    ]
+    assert not run("seeds", feed, "--from", "feed", code=2)
+    assert not run("seeds", feed, "--from", "feed", "--base-url", "https://user@example.org/", code=2)
+    assert not run("seeds", "examples/import/pages.csv", "--from", "csv", "--base-url", base, code=2)
     run("seeds", "examples/import/pages.csv", "--from", "invalid", code=2)
     with subprocess.Popen([EXE, "shell", "examples/original.html"], cwd=ROOT,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as cli:

@@ -106,10 +106,35 @@ function checkRows(rows, ok, recovery) {
   if (ok !== rows.every((row) => row.ok)) throw new Error("Inconsistent page status");
 }
 
+function checkMembers(raw, row) {
+  // In valid JSON each colon outside a string introduces one object member.
+  // JSON.parse resolves escapes and folds duplicate names. A smaller count
+  // after parsing means a value was overwritten somewhere in the reply.
+  let members = 0;
+  let quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] === "\\") i++;
+    else if (raw[i] === '"') quoted = !quoted;
+    else if (!quoted && raw[i] === ":") members++;
+  }
+  const pending = [row];
+  while (pending.length) {
+    const node = pending.pop();
+    const array = Array.isArray(node);
+    const children = array ? node : Object.values(node);
+    if (!array) members -= children.length;
+    for (const child of children) {
+      if (child !== null && typeof child === "object") pending.push(child);
+    }
+  }
+  if (members !== 0) throw new Error("Duplicate JSON member");
+}
+
 function decode(mode, raw, recovery) {
   const key = ["css", "xpath"].includes(mode) ? "values" : mode === "extract" ? "rows" : mode;
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
+  checkMembers(raw, row);
   if ("error" in row) {
     if (row.ok || key in row || typeof row.error !== "string" || !row.error) {
       throw new Error("Invalid error");

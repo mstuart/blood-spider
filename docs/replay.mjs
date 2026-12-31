@@ -111,6 +111,30 @@ async function markdownStructure(repo) {
 <p>A server can treat literal parentheses and their encoded forms as different paths. We counted an exact link only when the destination, title and label survived. <a href="${repo}/tree/main/benchmarks/markdown">Inspect the examples and outputs</a>.</p></section>`;
 }
 
+async function historicalNews(repo) {
+  const { summary, rows } = await load("daniel/results");
+  const { readers, paired } = summary;
+  if (Object.keys(rows).length !== 1171 || readers.candidate.sites !== 385) {
+    throw new Error("Review the DAnIEL sample");
+  }
+  const row = (label, name) => {
+    const result = readers[name];
+    return `<tr><th scope="row">${label}</th><td>${result.site_f1.toFixed(4)}</td><td>${result.page_f1.toFixed(4)}</td><td>${result.statuses.empty}</td></tr>`;
+  };
+  const gap = paired.candidate_minus_trafilatura;
+  const [lo, hi] = gap.paired95;
+  return `<section id="historical-news" aria-label="First results on DAnIEL">
+<h2>How well did Spider read older news sites?</h2>
+<p>We ran three readers on 1,171 saved articles from 385 sites. The DAnIEL pages date from 2011 and 2012. We fixed the sample and the scoring method before running the readers. An empty result, error or timeout scored zero.</p>
+<table class="spider-runs" aria-label="Word F1 on DAnIEL"><thead><tr><th scope="col">Reader</th><th scope="col">By site</th><th scope="col">By page</th><th scope="col">Empty</th></tr></thead><tbody>
+${row("Spider 0.28", "candidate")}
+${row("Spider 0.27", "previous")}
+${row("Trafilatura 2.4", "trafilatura")}
+</tbody></table>
+<p>For the primary comparison, we averaged word F1 within each site and gave every site the same weight. Spider 0.28 minus Trafilatura was ${gap.site_difference.toFixed(4)}. The paired 95% interval ran from ${lo.toFixed(4)} to ${hi.toFixed(4)}. These historical pages tell us little about modern layouts.</p>
+<p><a href="${repo}/blob/main/benchmarks/daniel/RESULTS.md">Check the protocol, language breakdown and verification notes</a></p></section>`;
+}
+
 async function development(repo) {
   const { scores, version } = await load("webmain/columns");
   if (
@@ -330,7 +354,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await historicalNews(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.30.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.31.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -30,6 +30,7 @@ Blood Spider 0.30.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `browser PLAN.json`                                                  | [Interact with a JavaScript application](../browser.md) in Chromium                                                                                                |
 | `run PLAN.json`                                                      | [Schedule several seeds](../jobs.md), filter rows and stream verified data                                                                                         |
 | `seeds FILE --from sitemap`                                          | Add `--alternates` to include sitemap language links. Import feeds and CSV with `--from feed` or `--from csv`. See [seed imports](../../examples/import/README.md) |
+| `seeds FILE --from feed [--base-url URL]`                            | Resolve relative RSS and Atom links using the saved feed’s original URL and inherited `xml:base`. Runs offline.                                                    |
 | `query INPUT --query PLAN.json`                                      | [Chain selectors and projections](../query.md)                                                                                                                     |
 | `xpath INPUT --xpath EXPRESSION [--xml]`                             | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
@@ -199,7 +200,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.30.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.31.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                                                                         |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -280,6 +281,7 @@ test "read a heading" {
 | `markdown(html)` or `main_markdown(html)`                          | Convert an HTML document to Markdown                                                                                    |
 | `sitemap_urls(input, alternates)`                                  | Read sitemap locations and optionally their XHTML language alternatives                                                 |
 | `seed_urls(input, kind)`                                           | Read a list of starting URLs from saved content                                                                         |
+| `feed_urls(input, base_url)`                                       | Import RSS or Atom links from saved content using the feed’s original URL as the outer base.                            |
 | `open_session(url, options)` and `session.next_page()`             | Pull pages with an optional HTTPS worker. Always `defer spider.CrawlSession.close(move session)`                        |
 | `open_crawl(url, options)` and `next_page(mut stream)`             | Pull pages in discovery order without an HTTPS worker                                                                   |
 | `request(req)`                                                     | [Send an in-memory HTTP request](../requests-api.md). Check `ok()`, then read `document()` or `json()`.                 |

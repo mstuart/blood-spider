@@ -136,9 +136,11 @@ class Package:
         require(root.tag == tag(expected), "unexpected Office XML root")
         return root
 
-    def relationships(self, main, kinds):
+    def relationships(self, main, kinds, *, optional=False):
         base = PurePosixPath(main)
         part = str(base.parent / "_rels" / (base.name + ".rels"))
+        if optional and part not in self.archive.NameToInfo:
+            return {}
         rels = self.xml(part, "pkg:Relationships")
         results = {}
         for rel in rels.findall("pkg:Relationship", NS):
@@ -146,9 +148,10 @@ class Package:
             if kind not in kinds or rel.get("Type") != REL + kind:
                 continue
             target = rel.get("Target", "")
-            # Slide parts normally refer to ../charts/chartN.xml. Permit one
-            # parent hop to a sibling charts folder inside the package only.
-            if kind == "chart" and target.startswith("../charts/") and len(base.parts) >= 3:
+            # A slide can refer to a sibling charts or notesSlides folder.
+            # Allow only one parent hop to the matching folder.
+            sibling = {"chart": "charts", "notesSlide": "notesSlides"}.get(kind)
+            if sibling and target.startswith(f"../{sibling}/") and len(base.parts) >= 3:
                 path = str(base.parent.parent / target[3:])
             else:
                 path = target[1:] if target.startswith("/") else str(base.parent / target)
@@ -223,7 +226,7 @@ def note_id(node):
     return int(value)
 
 
-def paragraphs(doc, root, part, prefix, *, references=None, notes=None, **extra):
+def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_parent=None, **extra):
     paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
     controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
     if prefix == "w":
@@ -233,6 +236,8 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, **extra)
     positions = table_positions(root, prefix)
     cell_tag = tag(prefix + ":tc")
     for i, p in enumerate(root.iter(paragraph), 1):
+        if only_parent is not None and p.getparent() is not only_parent:
+            continue
         location = f"{part}#{prefix}:p[{i}]"
         context = {}
         if notes is not None:
@@ -447,25 +452,49 @@ def chart_series(doc, root, part, slide, chart):
         doc.result["issues"].append(f"slide {slide} chart {chart} has missing or unsupported series data")
 
 
-def slide_text(doc, package, part, slide):
+def speaker_text(doc, package, rels, slide, seen):
+    paths = [path for kind, path in rels.values() if kind == "notesSlide"]
+    if not paths:
+        return
+    require(len(paths) == 1 and paths[0] not in seen, "ambiguous or repeated speaker notes")
+    part = paths[0]
+    seen.add(part)
+    root = package.xml(part, "p:notes")
+    # A notes page may also contain a slide thumbnail, footer, number,
+    # dates and unrelated text boxes. Only read the notes body placeholder.
+    shapes = root.xpath("p:cSld/p:spTree/p:sp[p:nvSpPr/p:nvPr/p:ph[@type='body']]", namespaces=NS)
+    require(len(shapes) <= 1, "ambiguous speaker notes placeholder")
+    if shapes:
+        bodies = shapes[0].findall("p:txBody", NS)
+        require(len(bodies) <= 1, "ambiguous speaker notes text")
+        if bodies:
+            paragraphs(doc, root, part, "a", only_parent=bodies[0], slide=slide, note="speaker")
+
+
+def slide_text(doc, package, part, slide, note_parts):
     root = package.xml(part, "p:sld")
     paragraphs(doc, root, part, "a", slide=slide)
     charts = root.findall(".//c:chart", NS)
-    if not charts:
+    if not charts and note_parts is None:
         return
     package.charts += len(charts)
     require(package.charts <= 256, "too many charts")
-    rels = package.relationships(part, {"chart"})
+    kinds = {"chart"} if charts else set()
+    if note_parts is not None:
+        kinds.add("notesSlide")
+    rels = package.relationships(part, kinds, optional=not charts)
     for chart, node in enumerate(charts, 1):
         key = node.get(tag("r:id"))
-        require(key in rels, "missing chart relationship")
+        require(key in rels and rels[key][0] == "chart", "missing chart relationship")
         _, path = rels[key]
         content = package.xml(path, "c:chartSpace")
         paragraphs(doc, content, path, "a", slide=slide, chart=chart)
         chart_series(doc, content, path, slide, chart)
+    if note_parts is not None:
+        speaker_text(doc, package, rels, slide, note_parts)
 
 
-def ordered_parts(doc, package, main, slides):
+def ordered_parts(doc, package, main, slides, *, speaker_notes=False):
     root = package.xml(main, "p:presentation" if slides else "x:workbook")
     kind = "slide" if slides else "worksheet"
     rels = package.relationships(main, {kind, "sharedStrings"})
@@ -478,18 +507,20 @@ def ordered_parts(doc, package, main, slides):
     items = root.findall("p:sldIdLst/p:sldId" if slides else "x:sheets/x:sheet", NS)
     require(0 < len(items) <= 256, "missing or excessive slides or sheets")
     seen = set()
+    note_parts = set() if speaker_notes else None
     for i, item in enumerate(items, 1):
         source, part = rels.get(item.get(tag("r:id")), (None, None))
         require(source == kind and part not in seen, "missing or duplicate slide or sheet")
         seen.add(part)
         if slides:
-            slide_text(doc, package, part, i)
+            slide_text(doc, package, part, i, note_parts)
         else:
             require(item.get("name"), "missing sheet name")
             worksheet(doc, package.xml(part, "x:worksheet"), part, strings, item.get("name"))
 
 
-def read(kind, data):
+def read(kind, data, *, speaker_notes=False):
+    require(not speaker_notes or kind == "pptx", "--speaker-notes requires a PPTX file")
     if kind == "pdf":
         return pdf(data)
     doc = Document(kind)
@@ -507,5 +538,5 @@ def read(kind, data):
             paragraphs(doc, body, main, "w", references=references)
             word_notes(doc, package, main, references)
         else:
-            ordered_parts(doc, package, main, kind == "pptx")
+            ordered_parts(doc, package, main, kind == "pptx", speaker_notes=speaker_notes)
     return doc.finish()

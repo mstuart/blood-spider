@@ -22,6 +22,11 @@ def options():
     ]:
         command = commands.add_parser(name, help=help_text)
         command.add_argument("file", help="local regular file")
+        if name == "read":
+            command.allow_abbrev = False
+            command.add_argument(
+                "--speaker-notes", action="store_true", help="include private PPTX speaker notes"
+            )
         if name == "query":
             group = command.add_mutually_exclusive_group(required=True)
             group.add_argument("--xpath", help="XPath 1.0 expression")

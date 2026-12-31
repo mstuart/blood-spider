@@ -1,5 +1,7 @@
 # Compare rolling HTTP before and after a buffer change
 
+Read the [results from 72 crawls](RESULTS.md) or run your own comparison.
+
 Use two optimized Linux builds from the same toolchain. Keep other host activity low.
 Run from the repository root and choose a new report path.
 

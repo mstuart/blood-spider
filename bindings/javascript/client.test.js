@@ -323,7 +323,7 @@ test("sessions drain large replies while writing and reject unsafe values", asyn
   }
 });
 
-async function stubSession(t, body, timeoutMs = 3000) {
+async function stubClient(t, body, timeoutMs = 3000) {
   const dir = await mkdtemp(join(tmpdir(), "stub spider "));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const binary = join(dir, "spider.cjs");
@@ -332,8 +332,46 @@ const lines = require("node:readline").createInterface({input: process.stdin});
 const ok = '{"ok":true,"rows":[{"ok":true,"key":"1","data":{"name":"北"},"status":{"name":"ok"}}]}';
 const bad = '{"ok":false,"error":"no_rows"}';
 ${body}\n`, { mode: 0o700 });
-  return new Spider({ binary, timeoutMs }).extractSession({ schema: "stub" });
+  return new Spider({ binary, timeoutMs });
 }
+
+async function stubSession(t, body, timeoutMs) {
+  return (await stubClient(t, body, timeoutMs)).extractSession({ schema: "stub" });
+}
+
+test("duplicate JSON members reject the batch and end a session", async (t) => {
+  const client = await stubClient(t, 'lines.on("line", line => console.log(JSON.parse(line)));');
+  const rule = { schema: "stub" };
+  await assert.rejects(client.css('{"ok":false,"ok":true,"values":[]}', "a"), /Invalid css reply/);
+  const valid = '{"ok":true,"rows":[{"ok":true,"key":"A","data":{"fare":42},"status":{"fare":"ok"}}]}';
+  const ambiguous = [
+    valid.replace('"fare":42', '"fare":null,"f\\u0061re":42'),
+    valid.replace('"fare":"ok"', '"fare":"drift","fare":"ok"'),
+    valid.replace('"key":"A"', '"key":"B","key":"A"'),
+  ];
+  for (const frame of ambiguous) {
+    await assert.rejects(client.extract(frame, rule), /Invalid extract reply for page 1/);
+    const session = client.extractSession(rule);
+    try {
+      assert.equal((await session.extract(valid))[0].data.fare, 42);
+      await assert.rejects(session.extractMany([valid, frame]), /Invalid extract reply for page 2/);
+      await assert.rejects(session.extract(valid), /closed/);
+    } finally {
+      await session.close();
+    }
+  }
+});
+
+test("separate objects can repeat names and values can contain JSON punctuation", async (t) => {
+  const client = await stubClient(t, 'lines.on("line", line => console.log(JSON.parse(line)));');
+  const field = 'rate:"北"';
+  const value = '{"route":"North","time":"21:30"}\\';
+  const rows = ["A", "B"].map((key) => ({
+    ok: true, key, data: { [field]: value }, status: { [field]: "ok" },
+  }));
+  const frame = JSON.stringify({ ok: true, rows });
+  assert.deepEqual(await client.extract(frame, { schema: "stub" }), rows);
+});
 
 test("close validates cumulative status, including an earlier rejection", async (t) => {
   const session = await stubSession(t, `

@@ -1,19 +1,21 @@
-# Blood Spider 0.30.0
+# Blood Spider 0.31.0
 
-## Catch a field moved into the wrong group
+## Resolve relative links in saved feeds
 
-A postal code can move from shipping to billing while keeping its label, ID and matching witness. Spider now checks the nearest [named ARIA group](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/adaptive.md#check-a-named-aria-group) as well. It can reconstruct the group from saved HTML. Keep the original snapshot or memory file if you need to switch back to an earlier version.
+Use `./spider seeds examples/import/relative.xml --from feed --base-url https://example.org/feeds/latest.xml` when the XML needs a starting URL. Spider resolves each RSS or Atom link against its inherited `xml:base` and the URL you supplied. It reads the local file without making a request. See the [feed example](https://github.com/mstuart/blood-spider/tree/v0.31.0/examples/import).
 
-## Resume work after an interrupted batch
+## Select several options at once
 
-A [local frontier worker](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/frontier.md) now waits when an active lease covers only some of the pending visits on an origin. If a server asks a worker to wait longer than its remaining lease, the coordinator can save completed results and the server deadline together. Unsent visits in a serial batch stay pending.
+Send `{"select":"#topics","values":["music","art"]}` in a [browser plan](https://github.com/mstuart/blood-spider/blob/v0.31.0/docs/browser.md#select-several-options). Spider waits for the whole set before changing the selection. Use `[]` to clear it. Live sessions accept the same `values` array.
 
-Upgrade the coordinator before remote workers. A shortened serial result carries a `deferred` count. Earlier coordinators can reject that result. The queue format stays the same.
+## Keep the original separators in HTML attributes
 
-## Remove sidebars from the main content
+With `--repair-html`, a nonbreaking space in a link's `rel` value stays part of the token. This can change which links a selector finds. Default parsing stays the same. [Check the examples against Chromium](https://github.com/mstuart/blood-spider/tree/v0.31.0/benchmarks/css_selectors).
 
-For [`markdown --main`](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/query.md#convert-a-page-to-markdown), Spider checks whether a block of links belongs to a narrow side column after the story or to a related-products list. Use the full conversion if you need those links. [Review the changes on known pages](https://github.com/mstuart/blood-spider/blob/v0.30.0/benchmarks/webmain/COLUMNS.md).
+## Read speaker notes from a slide deck
 
-## Run the Linux image on ARM64
+Use `python3 -m spider_extract read slides.pptx --speaker-notes` to include [presenter notes](https://github.com/mstuart/blood-spider/blob/v0.31.0/docs/documents.md#include-private-speaker-notes) in slide order. Review them before you share the output. The reader still excludes notes by default.
 
-Build the [container image](https://github.com/mstuart/blood-spider/blob/v0.30.0/docs/docker.md) on x86-64 or ARM64. The release workflow tests each architecture on its own runner before publishing the shared version tag.
+## Reject ambiguous replies in Node.js
+
+The [Node.js client](https://github.com/mstuart/blood-spider/tree/v0.31.0/bindings/javascript) now rejects duplicate JSON fields in batch and session replies. A malformed worker can no longer hide a drift warning by repeating a field with a different status. If a session receives such a reply, it closes. Inspect the worker before opening another session.

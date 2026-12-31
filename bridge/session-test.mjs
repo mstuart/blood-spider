@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.30.0" };
+const identity = { name: "session-test", version: "0.31.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");
@@ -49,6 +49,8 @@ try {
   }
   assert.equal(schema.properties.fields.maxProperties, 16);
   assert.equal(schema.properties.keyAttr.type, "string");
+  assert.equal(schema.properties.values.maxItems, 16);
+  assert.equal(schema.properties.values.uniqueItems, true);
   assert.deepEqual(names, ["spider_compare", "spider_extract", "spider_read", "spider_session"]);
   const open = { op: "open", url: origin + "/session" };
   await tool(stdio, { ...open, url: other + "/trap" }, true);
@@ -99,6 +101,13 @@ try {
   const scoped = await call("extract", { selector: "li", attr: "data-id", limit: 1 });
   assert.deepEqual(scoped.values, ["1"]);
   assert(scoped.truncated && !("html" in scoped) && !("network" in scoped));
+  await call("navigate", { url: origin + "/filters" });
+  await call("select", { selector: "#topics", values: ["sensitive", "sensitive"] }, true);
+  await call("select", { selector: "#topics", values: ["black", "blue"] });
+  const selected = { selector: "#topics option:checked", attr: "value" };
+  assert.deepEqual((await call("extract", selected)).values, ["blue", "black"]);
+  await call("select", { selector: "#topics", values: [] });
+  assert.deepEqual((await call("extract", selected)).values, []);
   await call("navigate", { url: origin + "/browser-rows.html" });
   const rows = { selector: "li", keyAttr: "data-id", scroll: true, timeoutMs: 1200 };
   await call("collect", { ...rows, fields: { price: { evaluate: "sensitive" } } }, true);

@@ -82,10 +82,10 @@ priv fn ambiguous_reference(s: str, from: u64) -> u64 {
     s.len()
 }
 
-// Verify that the raw class came from the parsed tag. bsoup normalizes
+// Verify that the raw list came from the parsed tag. bsoup normalizes
 // list attributes with Python whitespace, including nonbreaking spaces.
 // This normalization is used only for comparison, never for CSS matching.
-priv fn class_list_text(value: str) -> str {
+priv fn parsed_list_text(value: str) -> str {
     let result = ""
     let i = 0u64
     let gap = false
@@ -106,14 +106,17 @@ priv fn class_list_text(value: str) -> str {
     move result
 }
 
-priv fn repair_attribute(mut page: bsoup.Soup, node: bsoup.Node, key: str, raw: str, amp: u64,
-    preserve_class: bool) {
-    let attr = page.attr_value(node, key) ?? return
-    let ordinary = bsoup.unescape(raw)
-    let list = attr is .Many(_)
-    if preserve_class { ordinary = class_list_text(ordinary) }
-    else if list { ordinary = std.text.join(ordinary.split_whitespace(), " ") }
-    if ordinary != attr.to_text() { return }
+// Bound the number of extra linear attribute lookups per tag. Only these
+// names can hold a bsoup list. The parsed value decides for each tag.
+priv fn possible_list_name(key: str) -> bool {
+    match key {
+        "class" | "accesskey" | "dropzone" | "rel" | "rev" | "headers" => true,
+        "accept-charset" | "archive" | "sizes" | "sandbox" | "for" => true,
+        _ => false,
+    }
+}
+
+priv fn decoded_attribute(raw: str, amp: u64) -> str {
     let fixed = ""
     let begin = 0u64
     let pos = amp
@@ -124,9 +127,28 @@ priv fn repair_attribute(mut page: bsoup.Soup, node: bsoup.Node, key: str, raw: 
         pos = ambiguous_reference(raw, begin)
     }
     fixed.push(bsoup.unescape(raw[begin..raw.len()]))
-    // A scalar lets bsoup match .classes on CSS whitespace while keeping
-    // every separator for exact [class=...] and XPath comparisons.
-    if list && !preserve_class { page.set_attr_list(node, key, fixed.split_whitespace()) }
+    move fixed
+}
+
+priv fn repair_attribute(mut page: bsoup.Soup, node: bsoup.Node, key: str, raw: str, amp: u64,
+    first_attribute: bool) {
+    let attr = page.attr_value(node, key) ?? return
+    let list = attr is .Many(_)
+    let preserve = first_attribute && list
+    if !preserve && amp == raw.len() { return }
+    let ordinary = bsoup.unescape(raw)
+    if preserve { ordinary = parsed_list_text(ordinary) }
+    else if list { ordinary = std.text.join(ordinary.split_whitespace(), " ") }
+    if ordinary != attr.to_text() { return }
+    // Normalize literal line endings before decoding character references.
+    let fixed = if preserve && raw.contains("\r") {
+        let line = raw.clone()
+        let normalized = line.replace("\r\n", "\n").replace("\r", "\n")
+        decoded_attribute(normalized, ambiguous_reference(normalized, 0))
+    } else { decoded_attribute(raw, amp) }
+    // A scalar keeps each separator for equality and XPath. CSS token
+    // matching then uses ASCII whitespace, including for [rel~=...].
+    if list && !preserve { page.set_attr_list(node, key, fixed.split_whitespace()) }
     else { page.set_attr(node, key, fixed) }
 }
 
@@ -143,7 +165,7 @@ priv struct AttributeRepair {
 priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64,
     first_attribute: bool) fails { ExtractError } {
     let bytes: [u8] = html
-    if std.bytes.find_byte(bytes, start, stop, '&') == stop && !(first_attribute && page.has_attr(node, "class")) { return }
+    if !first_attribute && std.bytes.find_byte(bytes, start, stop, '&') == stop { return }
     let i = start+1
     while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
     let repairs: Vec<AttributeRepair> = []
@@ -178,8 +200,8 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         if quoted { i += 1 }
         let amp = ambiguous_reference(raw, 0)
         if amp == raw.len() {
-            // Look up only the first class, even on a tag with many duplicates.
-            if !first_attribute || key != "class" || selected.get_cloned(key) != .Some(name) { continue }
+            // Look up only the first occurrence of each list name, even on a tag with many duplicates.
+            if !first_attribute || !possible_list_name(key) || selected.get_cloned(key) != .Some(name) { continue }
             if (page.attr(node, key) ?? "") == raw { continue }
         }
         // A lookup in bsoup is linear in the attributes on this tag.
@@ -189,13 +211,7 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
     for fix in repairs {
         if selected.get_cloned(fix.name) == .Some(fix.position) {
             let raw = html[fix.first..fix.end]
-            let preserve = first_attribute && fix.name == "class"
-            if preserve && raw.contains("\r") {
-                // Normalize literal newlines before decoding character references.
-                let line = raw.clone()
-                let normalized = line.replace("\r\n", "\n").replace("\r", "\n")
-                repair_attribute(mut page, node, fix.name, normalized, ambiguous_reference(normalized, 0), true)
-            } else { repair_attribute(mut page, node, fix.name, raw, fix.amp, preserve) }
+            repair_attribute(mut page, node, fix.name, raw, fix.amp, first_attribute)
         }
     }
 }

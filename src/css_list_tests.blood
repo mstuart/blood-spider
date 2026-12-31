@@ -1,0 +1,47 @@
+namespace spider
+
+test "CSS list attributes retain exact separators and match tokens on ASCII whitespace" {
+    let html = "<a id=two rel='external  NoFollow'></a><a id=tab rel='external&#9;NoFollow'></a><a id=hard rel='external&nbsp;NoFollow'></a><a id=wide rel='external\u{2003}NoFollow'></a>"
+    let doc = Document.parse_compatible(html)?
+    let ids = doc.css("a[rel~='nofollow' i]::attr(id)")?
+    assert ids.len() == 2 && ids[0] == "two" && ids[1] == "tab"
+    assert doc.css("a[rel='external  NoFollow']::attr(id)")?[0] == "two"
+    assert doc.css("a[rel='external NoFollow']")?.is_empty()
+    assert doc.css("a[rel='external\u{a0}NoFollow']::attr(id)")?[0] == "hard"
+    assert doc.xpath("//a[@rel='external  NoFollow']/@id")?[0] == "two"
+    assert doc.css("#tab::attr(rel)")?[0] == "external\tNoFollow"
+    assert doc.css("a[rel~='nofollow' s]")?.is_empty()
+    assert Document.parse(html)?.css("a[rel~=nofollow]")?.len() == 4
+    let old = Document.parse_compatible(html, .EndTags)?
+    assert old.css("a[rel='external NoFollow']")?.len() == 4
+}
+
+test "CSS list attributes respect first occurrences and character references" {
+    let html = "<table><tr><th id=header headers='product&nbsp;price' HEADERS='product price'></th><td id=cell headers='product  price'></td></tr></table>"
+    let row = Document.parse_compatible(html, .Attributes)?
+    let cells = row.css("[headers~=price]::attr(id)")?
+    assert cells.len() == 1 && cells[0] == "cell"
+    assert row.css("#header::attr(headers)")?[0] == "product\u{a0}price"
+    let raw = "<output id=a for='x\r\ny'></output><output id=b for='x&#13;y'></output><label id=c for='x  y'></label>"
+    let doc = Document.parse_compatible(raw)?
+    assert doc.css("#a::attr(for)")?[0] == "x\ny"
+    assert doc.css("#b::attr(for)")?[0] == "x\ry"
+    assert doc.css("#c::attr(for)")?[0] == "x  y"
+    let attrs = "<a REL='x  y&region=US' rel='x y' class='a&nbsp;b'></a>"
+    assert Document.parse_compatible(attrs)?.css("a[rel='x  y&region=US']:not(.a)")?.len() == 1
+}
+
+test "CSS list attributes keep work bounds and empty operands" {
+    let attrs = ""
+    for i in 0..128 { attrs.push(" data-field-$i='Q&reg=4'") }
+    let repeated = " rel='a   b'".repeat(180)
+    let page = Document.parse_compatible("<a rel='first'$attrs$repeated>Link</a>")?
+    assert page.css("a[rel=first]")?.len() == 1
+    assert (try Document.parse_compatible("<a$attrs rel='x  y'>Link</a>")) is .Err(ExtractError.Limit)
+    let doc = Document.parse_compatible("<a id=e rel=''></a><a id=s rel='  '></a><a id=m></a>")?
+    assert doc.css("a[rel]")?.len() == 2
+    let blank = doc.css("a[rel='']::attr(id)")?
+    assert blank.len() == 1 && blank[0] == "e"
+    assert doc.css("a[rel='  ']::attr(id)")?[0] == "s"
+    assert doc.css("a[rel^=''], a[rel*=''], a[rel$=''], a[rel~='']")?.is_empty()
+}

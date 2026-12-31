@@ -161,3 +161,75 @@ test "RSS fallback shares link validation and the candidate budget" {
     let items = "<item><guid>https://site.test/</guid></item>".repeat(1001)
     assert (try seed_urls("<rss><channel>$items</channel></rss>", "feed")) is .Err(ExtractError.Limit)
 }
+
+test "RSS item links inherit vocabulary scoped XML bases in both versions" {
+    let rss = r#"<rss version="2.0" xml:base="https://SITE.test:443/main/">
+        <channel xml:base="news/"><link>https://ignored.test/</link>
+        <item xml:base="../books/"><link xml:base="sale/">a?q=1&amp;x=2</link></item>
+        <item><link><![CDATA[b?c=1&d=2]]></link></item>
+        <item><link>../books/sale/a?q=1&amp;x=2#top</link></item>
+        <item><link>https://other.test/c</link></item>
+    </channel></rss>"#
+    let urls = seed_urls(rss, "feed")?
+    assert urls.len() == 3
+    assert urls[0] == "https://site.test/main/books/sale/a?q=1&x=2"
+    assert urls[1] == "https://site.test/main/news/b?c=1&d=2"
+    assert urls[2] == "https://other.test/c"
+    let rdf = r##"<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        xmlns="http://purl.org/rss/1.0/" xml:base="https://site.test/">
+        <item xml:base="news/"><link xml:base="../sale/">a</link></item></rdf:RDF>"##
+    assert seed_urls(rdf, "feed")?[0] == "https://site.test/sale/a"
+}
+
+test "feed retrieval URL supplies the outermost base without resolving opaque GUIDs" {
+    let base = "https://SITE.test:443/feeds/latest.xml"
+    let atom = r#"<feed xmlns="http://www.w3.org/2005/Atom" xml:base="../catalog/">
+        <entry><link href="a"/></entry>
+        <entry xml:base="sale/"><link href="b"/></entry>
+        <entry xml:base="https://other.test/"><link href="c"/></entry>
+        <entry><link rel="self" href="ignore"/></entry>
+    </feed>"#
+    let urls = feed_urls(atom, base)?
+    assert urls.len() == 3
+    assert urls[0] == "https://site.test/catalog/a" && urls[1] == "https://site.test/catalog/sale/b"
+    assert urls[2] == "https://other.test/c"
+    let rss = r#"<rss><channel><link>https://ignored.test/</link>
+        <item><link>story</link></item><item><link>?id=2</link></item>
+        <item><guid>opaque</guid></item><item><guid isPermaLink="false">never</guid></item>
+    </channel></rss>"#
+    let links = feed_urls(rss, base)?
+    assert links.len() == 2
+    assert links[0] == "https://site.test/feeds/story" && links[1] == "https://site.test/feeds/latest.xml?id=2"
+    assert (try seed_urls(rss, "feed")) is .Err(ExtractError.Value)
+    let guids = "<rss><channel><item><guid isPermaLink='true'>relative</guid></item></channel></rss>"
+    assert (try feed_urls(guids, base)) is .Err(ExtractError.Value)
+}
+
+test "feed imports reject unsafe bases or destinations and limit duplicate links" {
+    let base = "https://site.test/feed.xml"
+    for bad in ["", "relative", "file:///tmp/", "https://user@site.test/", "https://site.test/a b"] {
+        assert (try feed_urls("<feed/>", bad)) is .Err(ExtractError.Value)
+    }
+    for bad in ["file:///tmp/", "https://user@site.test/", "//user@site.test/", "///bad", "a b"] {
+        let xml = "<rss><channel xml:base='$bad'><item><link>x</link></item></channel></rss>"
+        assert (try feed_urls(xml, base)) is .Err(ExtractError.Value)
+        let target = "<rss><channel><item><link>$bad</link></item></channel></rss>"
+        assert (try feed_urls(target, base)) is .Err(ExtractError.Value)
+    }
+    let wrong = "<rss xmlns:e='urn:extension' e:base='$base'><channel><item><link>x</link></item></channel></rss>"
+    assert (try seed_urls(wrong, "feed")) is .Err(ExtractError.Value)
+    let repeated = "<item><link>a</link></item>".repeat(1001)
+    assert (try feed_urls("<rss><channel>$repeated</channel></rss>", base)) is .Err(ExtractError.Limit)
+}
+
+test "feed base CLI accepts one URL for feeds only" {
+    let base = "https://site.test/feed.xml"
+    let cfg = read_args(["seeds", "feed.xml", "--from", "feed", "--base-url", base.clone()])?
+    assert cfg.feed_base == base && !cfg.alternates
+    assert read_args(["seeds", "feed.xml", "--from", "feed"])?.feed_base.is_empty()
+    assert (try read_args(["seeds", "file", "--from", "sitemap", "--base-url", base.clone()])) is .Err(Usage.Option)
+    assert (try read_args(["seeds", "file", "--from", "csv", "--base-url", base.clone()])) is .Err(Usage.Option)
+    assert (try read_args(["seeds", "file", "--from", "feed", "--base-url"])) is .Err(Usage.Option)
+    assert (try read_args(["seeds", "file", "--from", "feed", "--base-url", ""])) is .Err(Usage.Value)
+    assert (try read_args(["seeds", "file", "--from", "feed", "--unknown", base])) is .Err(Usage.Option)
+}

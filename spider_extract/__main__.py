@@ -27,6 +27,9 @@ def options():
             command.add_argument(
                 "--speaker-notes", action="store_true", help="include private PPTX speaker notes"
             )
+            command.add_argument(
+                "--ocr", action="store_true", help="try local English OCR on PDF pages without text"
+            )
         if name == "query":
             group = command.add_mutually_exclusive_group(required=True)
             group.add_argument("--xpath", help="XPath 1.0 expression")

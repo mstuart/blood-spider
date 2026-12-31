@@ -15,7 +15,7 @@ Read articles, extract product offers and catch selectors that silently pick the
 | Crawl a site and review its pages offline | [Record a journal](#run-a-crawl-you-can-resume). |
 | Share URLs across workers | [Use the native queue](#share-a-queue) and [monitor progress](docs/operations.md). |
 | Render only when HTTP misses a field | [Set a minimum match count](docs/browser.md#choose-http-or-chromium) and give Chromium a fallback action. |
-| Query XML or read PDF and Office files | [Use the optional Python readers](docs/documents.md) for XPath 1.0, CSS, structured records and schema suggestions. |
+| Query XML or read PDF and Office files | [Use the Python readers](docs/documents.md) for XPath 1.0, merged Office cells and opt-in [English OCR](docs/documents.md#read-scanned-pdf-pages). |
 | Call Spider from another language | [Try Python, Node.js, Rust or the VS Code inspector](docs/integrations.md). |
 
 ## Choose a reader
@@ -49,7 +49,7 @@ To get just the matching strings, add `--values`. This example returns `["Field 
 ./spider extract examples/original.html --css h1 --values
 ```
 
-Process many saved pages with [`batch article`, `batch collection` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
+Process many saved pages with [`batch article`, `batch collection`, `batch jsonld` or `batch markdown`](docs/pages/api.md#process-saved-pages-in-a-batch). Each line carries a JSON string containing HTML. Spider writes one result per line. The Markdown reader keeps rectangular tables, including empty cells and literal pipes.
 
 For multilingual sites, [import language alternatives](examples/import/) from a sitemap. To follow product cards whose destination lives in `data-url`, choose a [link attribute](docs/filters.md#follow-a-custom-attribute).
 
@@ -272,7 +272,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.35](CHANGELOG.md) | [Check ARIA column headings](docs/adaptive.md#detect-a-recycled-aria-grid-cell), [match indeterminate controls](docs/query.md#match-indeterminate-controls-in-saved-html) and [check the journal before resuming](docs/journal.md#resume-a-journal-from-an-earlier-version). |
+| [0.36](CHANGELOG.md) | [Detect a recycled table key](docs/adaptive.md#detect-a-recycled-row-key), [read scanned PDF pages](docs/documents.md#read-scanned-pdf-pages) and [process JSON-LD in batches](docs/jsonld.md#read-several-saved-pages). |
+| [0.35](https://github.com/mstuart/blood-spider/releases/tag/v0.35.0) | [Check ARIA column headings](docs/adaptive.md#detect-a-recycled-aria-grid-cell), [match indeterminate controls](docs/query.md#match-indeterminate-controls-in-saved-html) and [check the journal before resuming](docs/journal.md#resume-a-journal-from-an-earlier-version). |
 | [0.34](https://github.com/mstuart/blood-spider/releases/tag/v0.34.0) | [Resolve links across different sites in one batch](docs/integrations.md#resolve-links-from-different-page-urls), [wait for a specific API request](docs/browser.md#distinguish-requests-to-the-same-path) and [preserve exact prices](docs/pipeline.md#preserve-exact-prices). |
 | [0.33](https://github.com/mstuart/blood-spider/releases/tag/v0.33.0) | [Check a label against its browser row](docs/browser.md#match-a-label-to-its-row) and [identify merged spreadsheet headings](docs/documents.md). |
 | [0.32](https://github.com/mstuart/blood-spider/releases/tag/v0.32.0) | [Catch a control that moved to another form](docs/adaptive.md#check-which-form-owns-a-control) and [read older news layouts](docs/articles.md). |
@@ -416,7 +417,7 @@ The first reply includes a price of 29. In the second, the selector and the witn
 
 ## When to use a request window
 
-Try `--window 16` when fetching many pages from one level. For a site with occasional slow responses, [compare fixed windows and rolling HTTP](docs/rolling.md) at the same concurrency. In [504 local crawls](benchmarks/sustained/COMPARE.md) we tested an earlier refill and rejected it. It won only 35 of 72 pairs against the existing schedule.
+Try `--window 16` when fetching many pages from one level. For large HTTP responses, [give each worker a connection](docs/rolling.md#give-each-worker-a-connection) with `--rolling-per-worker`. For a site with occasional slow responses, [compare fixed windows and rolling HTTP](docs/rolling.md) at the same concurrency. In [504 local crawls](benchmarks/sustained/COMPARE.md) we tested an earlier refill and rejected it. It won only 35 of 72 pairs against the existing schedule.
 
 If a slow response regularly stalls a batch, try [a request window](docs/https.md#keep-requests-moving-when-some-pages-are-slow) on a site that permits concurrent requests with no delay. Keep four requests in flight and queue up to 16 URLs at the same depth.
 
@@ -462,10 +463,11 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
+| [5,593 mixed pages on 4,611 sites](benchmarks/regions/RESULTS.md) | 0.33 main Markdown against annotated HTML, word F1 averaged by site | 0.7947 | 0.8180 |
 | [1,171 news pages on 385 sites](benchmarks/daniel/RESULTS.md) | 0.28 article text, word F1 averaged by site | 0.8785 | 0.8535 |
 | [212 mixed pages on 147 sites](benchmarks/webmain/PROSPECTIVE_RESULTS.md) | 0.26 main Markdown, word F1 averaged by page | 0.8260 | 0.8699 |
 
-The samples represent different tasks. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). Those replays use familiar pages. Check the output on a new sample from your own sites.
+The samples represent different tasks. On the 4,611-site comparison, the paired 95% interval for Spider minus Trafilatura was −0.0296 to −0.0173. Spider had three errors and three empty results. The news pages date from 2011–2012. After reviewing errors, we [recovered six missing articles](benchmarks/daniel/DEVELOPMENT.md) and [improved the Markdown reader](benchmarks/webmain/PANELS.md). Those replays use familiar pages. Check the output on a new sample from your own sites.
 
 ### Article text
 

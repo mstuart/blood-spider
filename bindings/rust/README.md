@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.35 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.36 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -22,6 +22,67 @@ To omit likely menus, filters and action links, call `spider.collection_filtered
 Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML string. Append `_many` and pass a slice of strings to share one subprocess across a batch. Match `Page::Ok`, `Page::Empty` and `Page::Error` to distinguish results. Methods return `std::io::Result`. Extraction is offline.
 
 For saved pages with different base URLs, call `spider.archive_links(&pages)?` with a slice of `blood_spider::ArchivePage { url, html }` values. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
+
+## Read embedded JSON-LD
+
+These methods require a CLI that lists `batch jsonld` in `spider --help`. Use `jsonld` for one saved HTML string or `jsonld_many` for a batch. Pass `Some("Offer")` to include matching objects inside other objects. Use `None` for root objects and graph members.
+
+```rust
+use blood_spider::{JsonLdPage, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = r#"<script type="application/ld+json">{"offers":{"@type":"Offer","price":9.25}}</script>"#;
+    let partial = format!(r#"<script type="application/ld+json">bad</script>{html}"#);
+    for page in Spider::default().jsonld_many(&[html, &partial], Some("Offer"))? {
+        match page {
+            JsonLdPage::Ok(report) => println!("{}", report.items[0].pointer),
+            JsonLdPage::Review(report) => eprintln!("{:?}", report.issues),
+            JsonLdPage::Error(reason) => eprintln!("{reason}"),
+        }
+    }
+    Ok(())
+}
+```
+
+Both reports contain an offer at `/offers`. The second returns `JsonLdPage::Review` with an `invalid_json` issue for script 1. A page without matches also returns `Review`. Check `report.issues` before importing values. Each item's `value` is a map of `serde_json::Value` entries. Large numbers and fractions can lose precision.
+
+### Preserve numeric precision
+
+Use `jsonld_lines` to keep the original digits of prices and identifiers. It returns one validated CLI reply per page in input order, without the line ending.
+
+```rust
+use blood_spider::Spider;
+
+fn main() -> std::io::Result<()> {
+    let html = r#"<script type="application/ld+json">{"@type":"Offer","price":9.2500,"sku":12345678901234567890}</script>"#;
+    let lines = Spider::default().jsonld_lines(&[html], Some("Offer"))?;
+    println!("{}", lines[0]);
+    Ok(())
+}
+```
+
+Keep the full line to preserve `9.2500` and `12345678901234567890`. If you need to calculate with the values, use a parser that supports the required precision. Each line contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status fail the whole call.
+
+## Reuse a link resolver
+
+For several batches of saved pages, open an archive session. The same offline worker resolves each relative link against that page's original URL.
+
+```rust
+use blood_spider::{ArchivePage, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = "<a href='next'>Next</a>";
+    let mut session = Spider::default().archive_session()?;
+    println!("{:?}", session.links(html, "https://example.org/docs/")?);
+    let pages = [ArchivePage { url: "https://example.net/news/", html }];
+    for page in session.archive_links(&pages)? {
+        println!("{page:?}");
+    }
+    session.close()
+}
+```
+
+The first call resolves `https://example.org/docs/next` and the second resolves `https://example.net/news/next`. An invalid URL produces a page error in a batch and leaves the worker usable. Send one batch at a time, with at most 1,000 pages and 16 MiB of encoded input per call. Closing the session checks the exit status against all replies.
 
 ## Extract checked rows
 

@@ -99,7 +99,7 @@ class Stress(Fixture):
             site.written.set()
 
 
-def check(prefix, binary, threads, mode, jobs):
+def check(prefix, binary, schedule, threads, mode, jobs):
     with Server(("127.0.0.1", 0), Stress) as site, tempfile.TemporaryDirectory() as tmp:
         site.mode, site.jobs, site.started = mode, jobs, 0
         site.lock, site.clients = threading.Lock(), []
@@ -110,7 +110,7 @@ def check(prefix, binary, threads, mode, jobs):
         timeout = 1500 if mode == "timeout" else 15000
         command = [
             *prefix, binary, "crawl", f"http://127.0.0.1:{site.server_port}/",
-            "--stream", "--rolling", "--css", "h1", "--depth", "1", "--limit", str(COUNT + 1),
+            "--stream", schedule, "--css", "h1", "--depth", "1", "--limit", str(COUNT + 1),
             "--jobs", str(jobs), "--window", str(jobs), "--retries", "0", "--delay-ms", "0",
             "--timeout-ms", str(timeout), "--stats", str(stats),
         ]
@@ -163,7 +163,9 @@ def check(prefix, binary, threads, mode, jobs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spider", type=Path)
+    parser.add_argument("--per-worker", action="store_true")
     args = parser.parse_args()
+    flag = "--rolling-per-worker" if args.per_worker else "--rolling"
     affinity = constrain()
     if not affinity:
         print("SKIP rolling stress requires Linux, Python 3.10+, taskset and a 4 KiB pipe")
@@ -171,7 +173,7 @@ if __name__ == "__main__":
     executable = args.spider.resolve(strict=True)
     for width in (1, 2):
         for scenario in ("first", "last", "timeout", "fast", "redirect", "writer"):
-            check(affinity, executable, width, scenario, 16)
+            check(affinity, executable, flag, width, scenario, 16)
     for scenario in ("fast", "redirect", "first"):
-        check(affinity, executable, 1, scenario, 1)
+        check(affinity, executable, flag, 1, scenario, 1)
     print("Rolling HTTP stress passed on one CPU with 1 and 16 request slots")

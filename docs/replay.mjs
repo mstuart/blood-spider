@@ -206,6 +206,30 @@ ${row("Spider 0.35", previews.current)}
 <p><a href="${repo}/blob/main/benchmarks/webmain/LISTINGS.md">Compare both collection modes on all 388 pages</a></p></section>`;
 }
 
+async function regions(repo) {
+  const { summary, rows } = await load("regions/results");
+  const { readers, paired } = summary;
+  if (Object.keys(rows).length !== 5593 || readers.candidate.sites !== 4611) {
+    throw new Error("Review the WebMainBench region sample");
+  }
+  const row = (label, name) => {
+    const result = readers[name];
+    return `<tr><th scope="row">${label}</th><td>${result.site_f1.toFixed(4)}</td><td>${result.site_four.toFixed(4)}</td><td>${result.zero_tokens}</td></tr>`;
+  };
+  const gap = paired.candidate_minus_trafilatura;
+  const [lo, hi] = gap.paired95;
+  return `<section id="region-coverage" aria-label="First results on annotated HTML">
+<h2>How much main text survived on 4,611 unfamiliar sites?</h2>
+<p>Trafilatura led on text coverage. We compared Markdown with text from the regions that human reviewers selected on 5,593 WebMainBench pages. Each site gets equal weight. The first score counts words, the second counts sequences of four words. Both reward keeping relevant text and excluding unrelated material.</p>
+<table class="spider-runs" aria-label="Site averages on annotated HTML"><thead><tr><th scope="col">Reader</th><th scope="col">Word F1</th><th scope="col">Four-token F1</th><th scope="col">Pages with no tokens</th></tr></thead><tbody>
+${row("Spider 0.33", "candidate")}
+${row("Spider 0.32", "previous")}
+${row("Trafilatura 2.4", "trafilatura")}
+</tbody></table>
+<p>Spider 0.33 minus Trafilatura averaged ${gap.site_difference.toFixed(4)} on word F1. The paired 95% interval ran from ${lo.toFixed(4)} to ${hi.toFixed(4)}. Spider returned three errors and three empty results. The scorer counted all six as zero. These scores measure text coverage only. They say little about table layout, math or speed.</p>
+<p><a href="${repo}/blob/main/benchmarks/regions/RESULTS.md">See the breakdown by language group, layout and difficulty</a></p></section>`;
+}
+
 async function historicalNews(repo) {
   const { summary, rows } = await load("daniel/results");
   const { readers, paired } = summary;
@@ -449,7 +473,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.35 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.36 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -23,6 +23,59 @@ For saved pages with different base URLs, call `await spider.archiveLinks(pages)
 Run `npm test` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
 
 To check the TypeScript declarations from this directory, run `npx --package=typescript@5.9.3 tsc --noEmit --strict --exactOptionalPropertyTypes --target ES2022 --module nodenext types.test.ts` in the source checkout.
+
+## Read embedded JSON-LD
+
+These methods require a CLI that lists `batch jsonld` in `spider --help`. Use `jsonld` for one saved HTML string or `jsonldMany` for a batch. Set `type` to include matching objects inside other objects. Omit it for root objects and graph members.
+
+```js
+import { Spider } from "blood-spider";
+
+const html = '<script type="application/ld+json">{"offers":{"@type":"Offer","price":9.25}}</script>';
+const partial = '<script type="application/ld+json">bad</script>' + html;
+for (const page of await new Spider().jsonldMany([html, partial], { type: "Offer" })) {
+  if (page.error) console.warn(page.error);
+  if (page.value) console.log(page.ok, page.value.items[0].pointer, page.value.issues);
+}
+```
+
+Both reports contain an offer at `/offers`. The second has `ok: false` and an `invalid_json` issue for script 1. A page without matches also has `ok: false` and retains its report. Check `issues` before importing values. The typed reader uses JavaScript numbers and rejects a batch containing an unsafe integer or a nonfinite number, including nested values.
+
+### Preserve numeric precision
+
+Use `jsonldLines` when a price needs its original decimal places or a numeric identifier exceeds the safe integer range. This example uses the import above.
+
+```js
+const exact = '<script type="application/ld+json">{"@type":"Offer","price":9.2500,"sku":12345678901234567890}</script>';
+const [line] = await new Spider().jsonldLines([exact], { type: "Offer" });
+console.log(line);
+```
+
+Each string contains one validated CLI reply without its line ending. Keep the full line to preserve `9.2500` and `12345678901234567890`. Plain `JSON.parse` can round the numbers. Use a lossless parser if you need to work with the values.
+
+The lines stay in input order. Each contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status reject the whole call.
+
+## Reuse a link resolver
+
+For several batches of saved pages, open an archive session. The same offline worker resolves each relative link against that page's original URL.
+
+```js
+import { Spider } from "blood-spider";
+
+const html = '<a href="next">Next</a>';
+const session = new Spider().archiveSession();
+try {
+  console.log(await session.links(html, "https://example.org/docs/"));
+  const pages = [{ url: "https://example.net/news/", html }];
+  for (const page of await session.archiveLinks(pages)) {
+    console.log(page.error ?? page.value);
+  }
+} finally {
+  await session.close();
+}
+```
+
+The first call resolves `https://example.org/docs/next` and the second resolves `https://example.net/news/next`. An invalid URL produces a page error in a batch and leaves the worker usable. Send one batch at a time, with at most 1,000 pages and 16 MiB of encoded input per call. Closing the session checks the exit status against all replies.
 
 ## Extract typed rows
 

@@ -1,4 +1,5 @@
 """Exercise opt-in HTTP rolling refill, ordered commit and fail-closed backpressure."""
+import argparse
 from contextlib import contextmanager
 import gzip
 import json
@@ -109,10 +110,10 @@ def origin(mode, count):
             thread.join()
 
 
-def check(binary, mode, count, window=16, jobs=2):
+def check(binary, schedule, mode, count, window=16, jobs=2):
     with origin(mode, count) as site:
         url = f"http://127.0.0.1:{site.server_port}/"
-        command = [binary, "crawl", url, "--depth", "2", "--stream", "--rolling",
+        command = [binary, "crawl", url, "--depth", "2", "--stream", schedule,
                    "--jobs", str(jobs), "--window", str(window), "--delay-ms", "0", "--retries", "0",
                    "--css", "h1", "--limit", str(count + 2)]
         run = subprocess.run(command, capture_output=True, timeout=4, env=environment())
@@ -144,14 +145,19 @@ def check(binary, mode, count, window=16, jobs=2):
 
 
 if __name__ == "__main__":
-    executable = Path(sys.argv[1]).resolve(strict=True)
-    check(executable, "order", 72, jobs=4)
-    check(executable, "retry", 6)
-    check(executable, "duplicate", 6)
-    check(executable, "partial", 6)
-    check(executable, "oversize", 6)
-    check(executable, "redirect", 4)
-    check(executable, "budget", 20, 4)
-    check(executable, "bytes", 5, 2)
-    check(executable, "delay", 3)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("--per-worker", action="store_true")
+    args = parser.parse_args()
+    executable = args.binary.resolve(strict=True)
+    flag = "--rolling-per-worker" if args.per_worker else "--rolling"
+    check(executable, flag, "order", 72, jobs=4)
+    check(executable, flag, "retry", 6)
+    check(executable, flag, "duplicate", 6)
+    check(executable, flag, "partial", 6)
+    check(executable, flag, "oversize", 6)
+    check(executable, flag, "redirect", 4)
+    check(executable, flag, "budget", 20, 4)
+    check(executable, flag, "bytes", 5, 2)
+    check(executable, flag, "delay", 3)
     print("Rolling HTTP ordered refill, backpressure, cancellation and policy passed")

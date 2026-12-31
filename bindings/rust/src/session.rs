@@ -1,7 +1,8 @@
-//! Persistent, sequential access to one batch extract process.
+//! Persistent, sequential access to one batch process.
 use super::{
-    decode_batch, decode_extraction, encode_input, exit_failed, invalid, read_pipe, verify_status,
-    Extraction, Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
+    decode_batch, decode_extraction, decode_page, encode_input, exit_failed, invalid, read_pipe,
+    verify_status, ArchivePage, Extraction, InputPage, Page, Rule, Spider, OUTPUT_LIMIT,
+    STDERR_LIMIT,
 };
 use std::{
     io::{self, Error, ErrorKind, Read, Write},
@@ -15,17 +16,31 @@ use std::{
 /// A single batch worker with a fixed rule. Call [`close`](Self::close) to
 /// verify the final status. Dropping an open session aborts its worker.
 #[must_use = "call close() to verify Spider's cumulative exit status"]
+#[derive(Debug)]
 pub struct ExtractSession {
-    worker: Option<Worker>,
+    batch: BatchSession,
     recovery: bool,
+}
+
+/// Resolve links from saved pages using each page's original URL.
+/// Call [`close`](Self::close) to verify the cumulative exit status.
+#[must_use = "call close() to verify Spider's cumulative exit status"]
+#[derive(Debug)]
+pub struct ArchiveSession {
+    batch: BatchSession,
+}
+
+struct BatchSession {
+    mode: &'static str,
+    worker: Option<Worker>,
     all_ok: bool,
 }
 
-impl std::fmt::Debug for ExtractSession {
+impl std::fmt::Debug for BatchSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ExtractSession")
+        f.debug_struct("BatchSession")
             .field("open", &self.worker.is_some())
-            .field("recovery", &self.recovery)
+            .field("mode", &self.mode)
             .finish_non_exhaustive()
     }
 }
@@ -35,22 +50,24 @@ impl Spider {
     /// The CLI reports file errors on the first exchange or on close.
     pub fn extract_session<P: AsRef<Path>>(&self, rule: Rule<P>) -> io::Result<ExtractSession> {
         let (command, recovery) = self.extract_command(rule)?;
-        if self.timeout.is_zero() {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                "expected a positive timeout",
-            ));
-        }
         Ok(ExtractSession {
-            worker: Some(Worker::start(command, self.timeout)?),
+            batch: BatchSession::start("extract", command, self.timeout)?,
             recovery,
-            all_ok: true,
+        })
+    }
+
+    /// Start an offline links worker for multiple batches of saved pages.
+    pub fn archive_session(&self) -> io::Result<ArchiveSession> {
+        let mut command = Command::new(&self.binary);
+        command.args(["batch", "links"]);
+        Ok(ArchiveSession {
+            batch: BatchSession::start("links", command, self.timeout)?,
         })
     }
 }
 
 fn closed() -> Error {
-    Error::new(ErrorKind::BrokenPipe, "Spider extraction session is closed")
+    Error::new(ErrorKind::BrokenPipe, "Spider session is closed")
 }
 
 impl ExtractSession {
@@ -62,15 +79,71 @@ impl ExtractSession {
     /// Process a batch in order. Invalid local input is rejected before writing.
     /// A transport or protocol error permanently shuts down this session.
     pub fn extract_many(&mut self, pages: &[&str]) -> io::Result<Vec<Extraction>> {
+        let recovery = self.recovery;
+        self.batch
+            .run(pages, |line| decode_extraction(line, recovery))
+    }
+
+    /// Close stdin and check the entire stream, including replies to earlier calls.
+    pub fn close(self) -> io::Result<()> {
+        self.batch.close()
+    }
+}
+
+impl ArchiveSession {
+    /// Resolve one saved page. A rejected page returns an error and leaves the worker usable.
+    pub fn links(&mut self, html: &str, base_url: &str) -> io::Result<Vec<String>> {
+        self.archive_links(&[ArchivePage {
+            url: base_url,
+            html,
+        }])?
+        .remove(0)
+        .into_value()
+    }
+
+    /// Resolve links in input order, keeping page errors separate from process failures.
+    pub fn archive_links(
+        &mut self,
+        pages: &[ArchivePage<'_>],
+    ) -> io::Result<Vec<Page<Vec<String>>>> {
+        self.batch.run(pages, |line| decode_page(line, "links"))
+    }
+
+    /// Close stdin and check the entire stream, including replies to earlier calls.
+    pub fn close(self) -> io::Result<()> {
+        self.batch.close()
+    }
+}
+
+impl BatchSession {
+    fn start(mode: &'static str, command: Command, timeout: Duration) -> io::Result<Self> {
+        if timeout.is_zero() {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "expected a positive timeout",
+            ));
+        }
+        Ok(Self {
+            mode,
+            worker: Some(Worker::start(command, timeout)?),
+            all_ok: true,
+        })
+    }
+
+    fn run<T>(
+        &mut self,
+        pages: &[impl InputPage],
+        decode_line: impl Fn(&str) -> Option<(T, bool)>,
+    ) -> io::Result<Vec<T>> {
         let worker = self.worker.as_mut().ok_or_else(closed)?;
         let input = encode_input(pages, worker.timeout)?;
-        let result = worker.exchange(input, pages.len()).and_then(|body| {
-            let text =
-                std::str::from_utf8(&body).map_err(|_| invalid("Spider returned invalid UTF-8"))?;
-            decode_batch(text, pages.len(), "extract", |line| {
-                decode_extraction(line, self.recovery)
-            })
-        });
+        let result = worker
+            .exchange(input, pages.len(), self.mode)
+            .and_then(|body| {
+                let text = std::str::from_utf8(&body)
+                    .map_err(|_| invalid("Spider returned invalid UTF-8"))?;
+                decode_batch(text, pages.len(), self.mode, decode_line)
+            });
         match result {
             Ok((rows, ok)) => {
                 self.all_ok &= ok;
@@ -83,14 +156,16 @@ impl ExtractSession {
         }
     }
 
-    /// Close stdin and check the entire stream, including replies to earlier calls.
-    pub fn close(mut self) -> io::Result<()> {
+    fn close(mut self) -> io::Result<()> {
         let worker = self.worker.as_mut().ok_or_else(closed)?;
         let premature = worker.eof || worker.child.try_wait()?.is_some();
         // Drain diagnostics first so a rejected rule keeps its CLI error.
-        let failed = worker.finish(Instant::now())?;
+        let failed = worker.complete(Instant::now(), self.mode, None)?;
         if premature {
-            return Err(invalid("Spider extract exited before the session ended"));
+            return Err(invalid(format!(
+                "Spider {} exited before the session ended",
+                self.mode
+            )));
         }
         verify_status(failed, self.all_ok)
     }
@@ -189,7 +264,7 @@ impl Worker {
             })
     }
 
-    fn exchange(&mut self, input: Vec<u8>, count: usize) -> io::Result<Vec<u8>> {
+    fn exchange(&mut self, input: Vec<u8>, count: usize, mode: &str) -> io::Result<Vec<u8>> {
         let start = Instant::now();
         // Never treat unexpected output from the previous call as a new reply.
         while let Ok(event) = self.events.try_recv() {
@@ -203,7 +278,7 @@ impl Worker {
             }
         }
         if self.eof {
-            self.finish(start)?;
+            self.complete(start, mode, None)?;
             return Err(closed());
         }
         if count == 0 {
@@ -223,7 +298,7 @@ impl Worker {
             match self.receive(start)? {
                 Event::Written(Ok(())) => written = true,
                 Event::Written(Err(error)) => {
-                    self.finish(start)?;
+                    self.complete(start, mode, None)?;
                     return Err(error);
                 }
                 Event::Diagnostics(bytes) => self.diagnostics = Some(bytes),
@@ -234,7 +309,7 @@ impl Worker {
                     if lines == count {
                         continue;
                     }
-                    self.finish(start)?;
+                    self.complete(start, mode, None)?;
                     return Err(invalid(format!(
                         "expected {count} newline-terminated replies"
                     )));
@@ -252,10 +327,6 @@ impl Worker {
             }
         }
         Ok(body)
-    }
-
-    fn finish(&mut self, start: Instant) -> io::Result<bool> {
-        self.complete(start, "extract", None)
     }
 
     // Closing a persistent session permits no additional output. A one-shot
@@ -334,7 +405,7 @@ impl Drop for Worker {
 fn clean_exit_before_shutdown_is_an_error() -> io::Result<()> {
     // Synchronize on the child's exit so the test needs no scheduling delay.
     let mut session = Spider::new("true").extract_session(Rule::Schema("unused"))?;
-    let status = session.worker.as_mut().unwrap().child.wait()?;
+    let status = session.batch.worker.as_mut().unwrap().child.wait()?;
     assert!(status.success());
     assert_eq!(session.close().unwrap_err().kind(), ErrorKind::InvalidData);
     Ok(())

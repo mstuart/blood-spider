@@ -127,6 +127,8 @@ Use `//a[normalize-space(.)='Buy now']/@href` to find a link even if its label c
 
 `normalize-space()` and `normalize-space(.)` have the same meaning. They trim and collapse runs of spaces, tabs, carriage returns and line feeds. A nonbreaking space stays intact. `normalize-space(text())` uses only the first direct text node. `normalize-space(@title)` uses the attribute value. A missing node or attribute converts to an empty string. Use `[not(normalize-space(.))]` to select elements with no nonblank descendant text.
 
+When a query plan uses `remove`, adjacent text fragments become one text node for XPath predicates. For example, in `<p>Pay<i class="ad">Ad</i> now</p>`, removing `.ad` makes `//p[text()='Pay now']` match. The reader inserts no spaces. A remaining element or comment still separates text nodes. Use `.` to compare the whole label across those boundaries.
+
 [Compare these predicates with Chromium and lxml](../benchmarks/xpath_strings/).
 
 These string predicates can revisit nested content. Each query or field evaluation allows up to 1,000,000 additional node visits and 16 MiB of input text across string predicates, including union branches. Exceeding either bound returns `Limit` and discards partial matches.

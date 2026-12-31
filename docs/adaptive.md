@@ -104,6 +104,37 @@ Check for `fingerprint.aria_column` with the value `stock` in the recording. A c
 
 This check covers rectangular `role="grid"` and `role="table"` containers built without a native table. Use direct rows or one level of `rowgroup`, a first row of short, distinct, visible `columnheader` labels and matching rows of `gridcell` or `cell` elements respectively. The first cell can be a `rowheader`. Spider checks the cell and up to seven levels inside it. Spans, hidden rows, externally owned cells and column indexes that disagree with source order prevent confirmation. If the recording has no usable heading, the ordinary field checks apply.
 
+### Detect a recycled row key
+
+A sortable table can keep the same slot numbers while the cities change places. If you use `data-id` as the key for `tbody tr`, check that it moves with the city. Recording this table associates key `1` with Boston and key `2` with Miami.
+
+```html
+<table>
+  <thead>
+    <tr>
+      <th>City</th>
+      <th>Tax</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr data-id="1">
+      <th scope="row">Boston</th>
+      <td>5</td>
+    </tr>
+    <tr data-id="2">
+      <th scope="row">Miami</th>
+      <td>4</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Look for `expected[0].row_header` with the value `boston` in the snapshot. Moving the entire Boston row below Miami can pass. If Miami takes slot `1`, Spider reports `drift` for that row's non-key fields and exports them as `null`. A witness on the same cell and `--recover-at 75` cannot override this check. Choose a key that follows the city.
+
+For a keyed table, only a heading previously associated with one other key triggers this check. If two current rows both say Boston, the check flags the one using Miami's key. New names, missing headings and names shared by several saved keys cannot establish a reassignment. A single row selected without a key, such as `tbody tr:first-child`, must keep its saved heading when one was recorded.
+
+Use one direct `th scope="row"` with no spans or other header cells in the row. In a [supported ARIA grid or table](#detect-a-recycled-aria-grid-cell), use a leading `role="rowheader"`. Spider reads short visible inline text using the [label limits](#how-spider-checks-identity). It skips headers with `aria-label` or `aria-labelledby`. A heading can block a match but never select a replacement row.
+
 ### Check a form field against its label
 
 An input ID can stay the same when the price changes from an adult fare to a child fare. If you read `#fare` with `"attr": "value"`, record the page with a visible label.
@@ -187,7 +218,7 @@ Both checks use the [ARIA group naming rules](#check-a-named-aria-group). A chan
 
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the row header, fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

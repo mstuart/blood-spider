@@ -1,0 +1,33 @@
+# Screen WebMainBench HTML regions
+
+The [first comparison](RESULTS.md) covers 5,593 pages on 4,611 sites. Use the [selection plan](PROTOCOL.md) and steps below to reconstruct the cohort. To verify reader scores or repeat the comparison, follow the [experiment guide](EXPERIMENT.md).
+
+The [source card](https://huggingface.co/datasets/opendatalab/WebMainBench/blob/5da0972e9b58d0c7891ae75053ced97c268f52e3/README.md) describes the region labels and lists Apache 2.0. Third-party pages may carry their own rights. Keep HTML, reference text and reader outputs outside Git. The manifest contains digests, counts, category labels and exclusion reasons.
+
+## Check the audit
+
+Use Python 3.12 with the [pinned environment](../articles/requirements.txt). These tests use synthetic HTML and require no downloads.
+
+```sh
+"$py" -I -B benchmarks/regions/test.py
+```
+
+## Screen the full release
+
+Follow the [DAnIEL audit setup](../daniel/README.md#reproduce-the-audit) for the earlier corpora and path variables. Keep `$work/webmain.jsonl` as the earlier 545-page file. Download the full source separately. The reader accepts plain JSONL or a gzip stream. This Bash command avoids a second uncompressed copy on disk.
+
+```bash
+set -o pipefail
+rev=5da0972e9b58d0c7891ae75053ced97c268f52e3
+base="https://huggingface.co/datasets/opendatalab/WebMainBench/resolve/$rev"
+curl -fsSL "$base/webmainbench.jsonl" | gzip -1 > "$work/regions.jsonl.gz"
+"$py" -I -B benchmarks/regions/screen.py \
+  --full "$work/regions.jsonl.gz" --webmain "$work/webmain.jsonl" \
+  --archive "$work/waddle.tar.gz" --wcxb "$work/wcxb" \
+  --articles "$articles" --snippets "$snippets" --readability "$readability" \
+  --dragnet "$dragnet" --output "$work/regions.json"
+```
+
+The audit checks 1,354,734,941 uncompressed bytes against the [pinned file metadata](https://huggingface.co/api/datasets/opendatalab/WebMainBench/tree/5da0972e9b58d0c7891ae75053ced97c268f52e3). Expect SHA-256 `85765fe798f07c14eb1c92945046eaa56e0da59663f70b9c498647d7dfd78884`. The audit streams the file in multiple passes and keeps the overlap index in memory. It never fetches a URL, executes page scripts or scores a reader.
+
+The manifest keys are SHA-256 digests of the source track IDs. Its column names define the retained rows. The membership commitment hashes the retained mapping encoded as compact, key-sorted JSON. Keep the manifest and inputs unchanged for the reader freeze.

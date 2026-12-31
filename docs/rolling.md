@@ -19,6 +19,19 @@ For each submitted request Spider reserves 2 MiB of page space until the respons
 
 Use an HTTP window from `--jobs` through 16.
 
+## Give each worker a connection
+
+For large HTTP responses, try `--rolling-per-worker`. Run the same crawl with each setting before choosing one for your site. Use a zero delay only where the site permits it.
+
+```sh
+./spider crawl http://127.0.0.1:8000/ --stream --css h1 --depth 1 --limit 65 \
+  --jobs 4 --window 16 --delay-ms 0 --retries 0 --rolling-per-worker
+```
+
+With `--rolling` all workers draw from one connection pool. With `--rolling-per-worker` each worker can keep one HTTP connection open. Spider reuses the first available worker in the same order at every depth. A chain of single links can use the seed connection all the way through the crawl. A server can still close an idle connection.
+
+Both settings use the same request limits, ordering and backpressure. Choose one flag per crawl. Only `--rolling` works with the HTTPS helper. For small, equally fast responses, try a fixed window first. [Compare the schedules on four workloads](https://github.com/mstuart/blood-spider/blob/main/benchmarks/scheduling/CONNECTIONS.md).
+
 ## Read HTTPS pages as they arrive
 
 Use the matching [HTTPS helper](https.md#refill-a-larger-https-window) and set `--window` from 17 through 64. Replace the URL with a site where you can send concurrent requests without a delay.

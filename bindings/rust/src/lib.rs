@@ -1,5 +1,7 @@
 //! Read saved HTML with Spider's offline batch protocol.
 //!
+//! Use [`Spider::jsonld_lines`] for JSON-LD reports with their original numeric tokens.
+//!
 //! ```no_run
 //! use blood_spider::Spider;
 //! let spider = Spider::default();
@@ -18,8 +20,10 @@ use std::{
     time::Duration,
 };
 
+mod jsonld;
 mod session;
-pub use session::ExtractSession;
+pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
+pub use session::{ArchiveSession, ExtractSession};
 
 const LINE_LIMIT: usize = 4 * 1024 * 1024;
 const OUTPUT_LIMIT: u64 = 64 * 1024 * 1024;
@@ -285,6 +289,12 @@ fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
     })
 }
 
+fn decode_page<T: DeserializeOwned>(line: &str, key: &str) -> Option<(Page<T>, bool)> {
+    let page = decode(line, key)?;
+    let ok = matches!(page, Page::Ok(_));
+    Some((page, ok))
+}
+
 fn read_pipe(pipe: impl Read, limit: u64) -> io::Result<Vec<u8>> {
     let mut data = Vec::new();
     pipe.take(limit + 1).read_to_end(&mut data)?;
@@ -427,11 +437,7 @@ impl Spider {
             command.arg(value);
         }
         command.args(flag);
-        self.run(pages, mode, command, |line| {
-            let page = decode(line, key)?;
-            let ok = matches!(page, Page::Ok(_));
-            Some((page, ok))
-        })
+        self.run(pages, mode, command, |line| decode_page(line, key))
     }
 
     fn run<T>(

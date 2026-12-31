@@ -46,19 +46,23 @@ python3 -m spider_extract read slides.pptx
 
 Read `text` for the joined body, `blocks` for individual passages, `metadata` for declared fields and `evidence` for the source of each metadata value. Inspect `issues` even when part of the document was readable.
 
-| File        | Text and location                                                                        | Limits of interpretation                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                                 |
-| PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. No OCR. Empty pages and pages with form widgets raise review issues. Verify glyphs and column order. |
-| DOCX        | Body paragraphs including table cells, then referenced footnotes and endnotes            | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.              |
-| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.            |
-| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                                        |
+| File        | Text and location                                                                        | Limits of interpretation                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                        |
+| PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. [OCR](#read-scanned-pdf-pages) is opt-in. Empty pages and form widgets raise review issues. |
+| DOCX        | Body paragraphs including table cells, then referenced footnotes and endnotes            | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.     |
+| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.   |
+| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                               |
 
-For PDF forms, review the original page before relying on its text. Some viewers draw field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
+For PDFs, check glyphs and column order against the original page. Some viewers draw form field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
 
 For DOCX, the reader appends footnotes and then endnotes in each part's XML order. A note block includes its kind in `note`, the stored `note_id` and the first referring body paragraph's location in `reference`. The ID can differ from the displayed number. Repeated references add one copy of the note. Separators, unreferenced notes and references in deleted or moved-from text are skipped. A missing or empty note in an otherwise valid part raises a review issue. Missing, ambiguous or external note relationships fail the read.
 
-For DOCX and PPTX tables, each paragraph in a standard table cell includes one-based `table`, `row` and `column` positions within its XML part. Empty cells advance the column without adding a block. Multiple paragraphs can share a position. Word cells can span several grid columns. Nested tables receive their own table number.
+For DOCX and PPTX tables, each paragraph in a standard table cell includes one-based `table`, `row`, and `column` positions within its XML part. Empty cells advance the column without adding a block. Multiple paragraphs can share a position. Nested tables receive their own table number. Word rows and cells inside content controls count toward the grid.
+
+Use `row_span` and `column_span` to see which values a merged label covers. For example, if **West** covers rows 1 through 3 and columns 2 and 3, its block has `row: 1`, `column: 2`, `row_span: 3`, and `column_span: 2`. Each span defaults to 1 when absent. The reader reports the label once. If another cell in the merge stores text, its block keeps its own position and has `merge_continuation: true`. Check `issues` because the rendered table may hide that text.
+
+Word spans use `w:gridSpan` and `w:vMerge`. The reader skips legacy `w:hMerge` formatting. A vertical continuation must match the columns above it. In PowerPoint, the merge flags must agree with the spans in the table grid. Inconsistent merges fail the read.
 
 For XLSX, missing row and cell references advance from the previous position, starting at A1. Blank rows and cells still count. An empty inline string, including one saved by openpyxl without an `<is>` element, reserves its column and produces no text block. The reader decodes Office string escapes in inline strings, shared strings and cached text results. For example, `_x000D_` represents a carriage return and `_x005F_x000D_` represents the literal text `_x000D_`.
 
@@ -69,6 +73,32 @@ Check `issues` for stored values outside the top-left cell of a merge. The reade
 For PPTX, chart blocks follow the slide's paragraphs. The `chart` number starts at 1 per slide and `series` starts at 1 per chart. Use `field` to distinguish series names (`tx`), categories (`cat`), values (`val`), coordinates (`xVal`, `yVal`) and bubble sizes (`bubbleSize`). Pair categories with values by their zero-based `point` index within a series. Indexes can have gaps. Each series can repeat its categories. The reader uses classic DrawingML chart literals and caches. It never opens a linked or embedded workbook. Caches can be stale and contain points hidden in the rendered chart. Missing caches and unsupported series data can raise review issues.
 
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
+
+### Read scanned PDF pages
+
+Use `--ocr` to try local English optical character recognition (OCR) on PDF pages with no extractable text. The reader keeps the original page order and skips OCR whenever it finds nonblank text, even if the only text is a page number. Check such pages manually for text in images.
+
+On Linux, install Poppler's `pdftoppm`, Tesseract, and the English language data. On Debian or Ubuntu, an administrator can install them with the following command.
+
+```sh
+sudo apt-get install poppler-utils tesseract-ocr tesseract-ocr-eng
+```
+
+Run the reader as a regular user with permission to read the PDF, execute both tools on a trusted `PATH`, and write temporary files. To check the installation, confirm that `tesseract --list-langs` includes `eng`. The tools are optional for all other reads.
+
+```sh
+python3 -m spider_extract read "scanned dispatch.pdf" --ocr
+```
+
+Look for `via: "PDF OCR"` in `blocks`. The `location` identifies the page, such as `page[2]`. Compare recognized amounts, names, and identifiers with the original. OCR blocks score 35 compared with 65 for native PDF text. Both scores are heuristics.
+
+Each page without native text adds an entry to `issues` and the report exits with code 1, even when OCR finds text. The entry distinguishes recognized text, no recognized text, missing tools, failed commands, timeouts, and skipped pages. A page with no recognized text may still contain content. If Tesseract fails, check its English language data and execute permissions.
+
+The reader tries up to 8 pages per PDF. Poppler renders each page's crop box in grayscale with annotations hidden, up to 2,048 pixels per side. Tesseract runs with one OpenMP thread and may return up to 64 KiB per page. If either tool reaches a lower system file size limit, the reader discards the page's OCR output and reports the limit in `issues`.
+
+Each command has a 4-second timeout. OCR shares an 8-second elapsed time budget starting when PDF parsing begins. The [document limits](#exit-codes-and-resource-limits) still apply.
+
+To test the installed tools on a generated scan, run `python3 scripts/documents.py ./spider --test-ocr` from the checkout. The standard reader checks use simulated OCR tools.
 
 ### Include private speaker notes
 

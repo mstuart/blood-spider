@@ -3,6 +3,27 @@ export interface ArchivePage {
   html: string;
 }
 
+export interface JsonLdOptions {
+  type?: string;
+}
+
+export interface JsonLdItem {
+  script: number;
+  pointer: string;
+  value: Record<string, unknown>;
+}
+
+export interface JsonLdIssue {
+  script: number;
+  reason: "empty" | "external" | "invalid_json" | "duplicate_key" | "invalid_node" | "invalid_type";
+}
+
+export interface JsonLdReport {
+  scripts: number;
+  items: JsonLdItem[];
+  issues: JsonLdIssue[];
+}
+
 export interface Article {
   title: string;
   author: string;
@@ -48,6 +69,12 @@ export type ExtractOptions =
 
 export class SpiderError extends Error {}
 
+export interface ArchiveSession {
+  links(html: string, baseUrl: string): Promise<string[]>;
+  archiveLinks(pages: Iterable<ArchivePage>): Promise<Page<string[]>[]>;
+  close(): Promise<void>;
+}
+
 export interface ExtractSession {
   extract(html: string): Promise<Row[]>;
   extractMany(pages: Iterable<string>): Promise<Page<Row[]>[]>;
@@ -58,12 +85,17 @@ export class Spider {
   constructor(options?: { binary?: string; timeoutMs?: number });
   binary: string;
   timeoutMs: number;
+  archiveSession(): ArchiveSession;
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
   extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;
   css(html: string, selector: string, options?: SelectorOptions): Promise<string[]>;
   xpath(html: string, expression: string, options?: SelectorOptions): Promise<string[]>;
   links(html: string, baseUrl: string): Promise<string[]>;
+  jsonld(html: string, options?: JsonLdOptions): Promise<JsonLdReport>;
+  /** Validated native reply envelopes in input order, without LF. Numeric spelling stays intact. */
+  jsonldLines(pages: Iterable<string>, options?: JsonLdOptions): Promise<string[]>;
+  jsonldMany(pages: Iterable<string>, options?: JsonLdOptions): Promise<Page<JsonLdReport>[]>;
   article(html: string): Promise<Article>;
   collection(html: string, options?: CollectionOptions): Promise<Collection>;
   markdown(html: string, options?: MarkdownOptions): Promise<string>;

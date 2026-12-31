@@ -24,6 +24,27 @@ test "rolling HTTP streaming is explicit and incompatible options fail closed" {
     assert (try read_args(args.view_of())) is .Err(_)
 }
 
+test "per-worker rolling uses native HTTP and never silently changes pool modes" {
+    let args: Vec<str> = ["crawl", "http://example.test", "--stream", "--rolling-per-worker",
+        "--window", "16", "--delay-ms", "0", "--retries", "0"]
+    let cfg = read_args(args.view_of())?
+    assert cfg.rolling && cfg.per_worker
+    for flag in ["--rolling", "--rolling-per-worker", "--keep-going", "--articles"] {
+        let bad = args.clone()
+        bad.push(flag.clone())
+        assert (try read_args(bad.view_of())) is .Err(_)
+    }
+    args[3] = "--rolling"
+    assert !read_args(args.view_of())?.per_worker
+    args[1] = "https://example.test"
+    args[5] = "32"
+    args.push("--https-pool")
+    args.push("spider-pool")
+    assert read_args(args.view_of())?.rolling
+    args[3] = "--rolling-per-worker"
+    assert (try read_args(args.view_of())) is .Err(_)
+}
+
 test "rolling HTTP fetch releases streaming handles across multiple chunks" {
     provide { http.Client.Stub(http.ClientStubConfig.empty().with_chunk_size(3u64)) } {
         let stop = std.sync.Atomic.new<u32>(0u32)

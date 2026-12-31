@@ -2,7 +2,7 @@
 
 The Python, Node.js and Rust clients run the local Spider CLI. All three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
 
-Install the native Spider 0.35 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+Install the native Spider 0.36 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
@@ -151,8 +151,8 @@ When the site serves several versions of the same page, [review and combine the 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
-asset=blood_spider-0.35.0-py3-none-any.whl
-gh release download v0.35.0 --repo mstuart/blood-spider \
+asset=blood_spider-0.36.0-py3-none-any.whl
+gh release download v0.36.0 --repo mstuart/blood-spider \
   --pattern "$asset" --pattern SHA256SUMS.txt
 grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -161,10 +161,10 @@ Check that the file reports `OK` before installing it. The checksum verifies the
 
 | Client  | Asset                                  | Install from the download directory                                                                            |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Python  | `blood_spider-0.35.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
-| Node.js | `blood-spider-0.35.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
-| Rust    | `blood-spider-0.35.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.35.0` directory. |
-| VS Code | `blood-spider-0.35.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+| Python  | `blood_spider-0.36.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.36.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.36.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.36.0` directory. |
+| VS Code | `blood-spider-0.36.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
 
 The following sections also show how to install each client directly from a source checkout.
 
@@ -260,7 +260,7 @@ For a batch, replace the first argument with a collection of HTML strings. The o
 - A page without article text, collection text or Markdown returns the empty payload. In a batch, check for `ok == false` without a page error or `Page::Empty` in Rust.
 - A record that exceeds a native limit can return `limit`. Other records keep their positions. An invalid selector, failed command, timeout or malformed reply fails the whole call.
 
-The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. All three clients cap stdout at 64 MiB. To stream a larger archive, use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
+The clients buffer each batch. Keep HTML within 2 MiB per page. The clients reject an encoded line over 4 MiB or a batch over 1,000 pages or 16 MiB on the wire. The default timeout is 30 seconds per call. For very large output, split the input further. All three clients cap stdout at 64 MiB per call. For a larger archive, send several batches through an [archive session](#reuse-a-link-resolver) or use the [CLI protocol](pages/api.md#collect-links-from-saved-pages) directly.
 
 ### Resolve links from different page URLs
 
@@ -282,6 +282,39 @@ The first result contains `https://example.org/docs/next`. The second contains `
 
 Each input must have exactly two strings, `url` and `html`. Both count toward the encoded line limit. An unusable URL produces `invalid_url` at that page's position. Later pages still use their own URLs. A page with no eligible links returns an empty list.
 
+### Read JSON-LD from several saved pages
+
+When product data lives in script elements, call `jsonld` with one HTML string or use a batch method below. Each method starts one offline CLI process for the batch. A page with one broken script can still supply a valid offer from another script. [Review the report](jsonld.md#read-several-saved-pages) before importing any values.
+
+| Client                                                            | Read only offers                                    | How to check the result                                     |
+| ----------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------- |
+| [Python](../bindings/python/README.md#read-embedded-json-ld)      | `spider.jsonld_many(pages, type_name="Offer")`      | Read `ok` before using the report. Fractions use `Decimal`. |
+| [Node.js](../bindings/javascript/README.md#read-embedded-json-ld) | `await spider.jsonldMany(pages, { type: "Offer" })` | Check `ok` and `error`. Unsafe integers reject the batch.   |
+| [Rust](../bindings/rust/README.md#read-embedded-json-ld)          | `spider.jsonld_many(&pages, Some("Offer"))?`        | Handle `Ok`, `Review` and `Error` separately.               |
+
+To preserve decimal places and large identifiers, use `jsonldLines` in Node.js or `jsonld_lines` in Rust. Each string contains a complete reply without its line ending. The clients validate the reply and keep the original number tokens. Parse the string with a decimal-aware reader before doing arithmetic. The default numeric conversions can round values.
+
+### Reuse a link resolver
+
+Open an archive session when saved pages arrive in batches. Each session runs one offline `spider batch links` process. Supply a URL for every page, even when consecutive pages come from the same site. The following example uses `html` and `pages` from the previous section.
+
+```python
+with Spider().archive_session() as session:
+    print(session.links(html, "https://example.org/shop/"))
+    for result in session.archive_links(pages):
+        print(result.error or result.value)
+```
+
+The first call returns `["https://example.org/shop/next"]`. The second still resolves the links under `/docs/` and `/news/`. A rejected URL in a batch leaves the worker available for later calls. A single-page `links` call reports rejection as an exception or a Rust I/O error.
+
+| Client                                                            | Open                        | Resolve a batch                     | Finish                               |
+| ----------------------------------------------------------------- | --------------------------- | ----------------------------------- | ------------------------------------ |
+| [Python](../bindings/python/README.md#reuse-a-link-resolver)      | `spider.archive_session()`  | `session.archive_links(pages)`      | Use `with` or `session.close()`      |
+| [Node.js](../bindings/javascript/README.md#reuse-a-link-resolver) | `spider.archiveSession()`   | `await session.archiveLinks(pages)` | `await session.close()` in `finally` |
+| [Rust](../bindings/rust/README.md#reuse-a-link-resolver)          | `spider.archive_session()?` | `session.archive_links(&pages)?`    | `session.close()?`                   |
+
+Finish each call before starting the next. The batch limits and timeout apply to each call separately. Closing the session checks the worker's exit status against all replies. A timeout, malformed reply, or worker failure ends the session.
+
 ### Keep just the main content or repair saved HTML
 
 If `html` contains `<nav>Menu</nav><main><h1>Routes</h1></main>`, the main content reader returns `# Routes` followed by a newline. The ordinary Markdown call keeps the menu too.
@@ -302,7 +335,7 @@ With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.35.0.vsix
+code --install-extension editors/vscode/blood-spider-0.36.0.vsix
 ```
 
 In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.

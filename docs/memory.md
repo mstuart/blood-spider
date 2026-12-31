@@ -4,7 +4,7 @@ Use `spider learn` when a site alternates between layouts or mixes them on the s
 
 ## Try a page with two layouts
 
-Run the commands from the repository root with Spider 0.35. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
+Run the commands from the repository root with Spider 0.36. The [example pages](../examples/memory/changed.html) contain the same two products. The first layout marks a price with `data-field="due"`. The second uses `itemprop="price"` and reverses the row order.
 
 ### 1. Record and review the layouts
 
@@ -85,6 +85,8 @@ This check reads the markup. It cannot evaluate an external stylesheet. For page
 ## How Spider resolves disagreements
 
 Spider aligns rows by key and checks each field independently. A direct match against the latest snapshot can pass without recovery. Older selectors and saved identities can still block it. If two layouts point to different elements, Spider reports `conflict` even when both elements contain the same value. A selector with multiple hits or a repeated matching identity requires review.
+
+Spider checks [row headers](adaptive.md#detect-a-recycled-row-key) across the approved layouts. If a heading belonged to only one key, seeing it under another key blocks that row's non-key fields. Approving the same heading under several keys makes it ambiguous. For a single unkeyed row with recorded headings, any approved heading can match.
 
 When a saved selector still matches a [cell in an ARIA grid](adaptive.md#detect-a-recycled-aria-grid-cell), Spider checks the heading recorded for that selector. If the heading changed or disappeared, Spider withholds the value even when every selector points to the same cell.
 

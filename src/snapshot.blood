@@ -60,9 +60,13 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
     let positions = row_positions(rows.view_of())
     for i in 0..snap.expected.len() {
         let .Some(at) = positions.get_cloned(snap.expected[i].key) else {
-            if snap.expected[i].fields.any({ f => has_saved_group(f.fingerprint) }) { fail .Snapshot }
+            if snap.expected[i].row_header.is_some() || snap.expected[i].fields.any({ f => has_saved_group(f.fingerprint) }) { fail .Snapshot }
             continue
         }
+        if snap.expected[i].row_header.is_some() && snap.expected[i].row_header != rows[at].row_header {
+            fail .Snapshot
+        }
+        snap.expected[i].row_header = rows[at].row_header.clone()
         for j in 0..contract.fields.len() {
             let observed = rows[at].fields[j]
             let prior = snap.expected[i].fields[j].fingerprint

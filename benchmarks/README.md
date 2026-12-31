@@ -1,6 +1,8 @@
 # Benchmark Blood Spider
 
-Compare the [first results on 385 historical news sites](daniel/RESULTS.md) with the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
+Compare the [first results against annotated HTML on 4,611 sites](regions/RESULTS.md), the [first results on 385 historical news sites](daniel/RESULTS.md) and the [first results on 147 mixed sites](webmain/PROSPECTIVE_RESULTS.md). The readers and weighting differ.
+
+For 0.36, [compare fixed windows, shared connections and one connection per worker](scheduling/CONNECTIONS.md). Each crawl checks the output and the requests seen by a local HTTP server.
 
 For 0.35, [compare the two journal formats](replay/MANIFEST.md), [see what the news preview filter removed](daniel/PREVIEWS.md) and [compare saved form controls and escaped identifiers with Chromium](css_selectors/#form-controls-and-escaped-identifiers).
 

@@ -78,6 +78,58 @@ function booleanOption(options, name) {
   return value === true;
 }
 
+function jsonldArgs(options) {
+  if (options === undefined) return [];
+  if (!object(options) || Object.keys(options).some(key => key !== "type")) {
+    throw new TypeError("Expected JSON-LD options with type");
+  }
+  if (!Object.hasOwn(options, "type")) return [];
+  const name = options.type;
+  if (typeof name !== "string" || !name || name.trim() !== name || name.startsWith("--") ||
+      name.includes("\0") || !name.isWellFormed() || Buffer.byteLength(name) > 8192) {
+    throw new TypeError("Invalid JSON-LD type");
+  }
+  return ["--type", name];
+}
+
+const issueReasons = new Set(["empty", "external", "invalid_json", "duplicate_key", "invalid_node", "invalid_type"]);
+
+function checkJsonLd(report, ok) {
+  if (!object(report) || Object.keys(report).length !== 3) throw new Error("Invalid JSON-LD report");
+  const { scripts, items, issues } = report;
+  if (!Number.isInteger(scripts) || scripts < 0 || scripts > 256 ||
+      !Array.isArray(items) || items.length > 10000 || !Array.isArray(issues) ||
+      issues.length > scripts || ok !== (items.length > 0 && !issues.length)) {
+    throw new Error("Inconsistent JSON-LD counts or status");
+  }
+  const rejected = new Set();
+  let previous = 0;
+  for (const issue of issues) {
+    if (!object(issue) || Object.keys(issue).length !== 2 || !Number.isInteger(issue.script) ||
+        issue.script <= previous || issue.script > scripts || !issueReasons.has(issue.reason)) {
+      throw new Error("Invalid JSON-LD issue");
+    }
+    previous = issue.script;
+    rejected.add(issue.script);
+  }
+  previous = 0;
+  const pointers = new Set();
+  for (const item of items) {
+    if (!object(item) || Object.keys(item).length !== 3) throw new Error("Invalid JSON-LD item");
+    const { script, pointer, value } = item;
+    if (!Number.isInteger(script) || script < 1 || script > scripts || script < previous ||
+        rejected.has(script) || !object(value) || typeof pointer !== "string" ||
+        !pointer.isWellFormed() || Buffer.byteLength(pointer) > 4096 ||
+        (pointer && !pointer.startsWith("/")) || /~(?![01])/.test(pointer)) {
+      throw new Error("Invalid JSON-LD match");
+    }
+    if (script !== previous) pointers.clear();
+    if (pointers.has(pointer)) throw new Error("Duplicate JSON-LD match");
+    pointers.add(pointer);
+    previous = script;
+  }
+}
+
 function checkRows(rows, ok, recovery) {
   if (!Array.isArray(rows) || !rows.length) throw new Error("Expected rows");
   const keys = new Set();
@@ -118,7 +170,7 @@ function checkRows(rows, ok, recovery) {
   if (ok !== rows.every((row) => row.ok)) throw new Error("Inconsistent page status");
 }
 
-function checkMembers(raw, row) {
+function checkMembers(raw, row, checkNumbers) {
   // In valid JSON each colon outside a string introduces one object member.
   // JSON.parse resolves escapes and folds duplicate names. A smaller count
   // after parsing means a value was overwritten somewhere in the reply.
@@ -137,16 +189,22 @@ function checkMembers(raw, row) {
     if (!array) members -= children.length;
     for (const child of children) {
       if (child !== null && typeof child === "object") pending.push(child);
+      if (checkNumbers && typeof child === "number" &&
+          (!Number.isFinite(child) || (Number.isInteger(child) && !Number.isSafeInteger(child)))) {
+        throw new Error("Unsafe JSON-LD number. Use the CLI to retain the original digits.");
+      }
     }
   }
   if (members !== 0) throw new Error("Duplicate JSON member");
 }
 
-function decode(mode, raw, recovery) {
+function decode(mode, raw, recovery, preserveLine) {
   const key = ["css", "xpath"].includes(mode) ? "values" : mode === "extract" ? "rows" : mode;
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
-  checkMembers(raw, row);
+  // The lines API returns the original text, never these parsed numbers.
+  checkMembers(raw, row, mode === "jsonld" && !preserveLine);
+  if (mode === "jsonld" && Object.keys(row).length !== 2) throw new Error("Invalid JSON-LD envelope");
   if ("error" in row) {
     if (row.ok || key in row || typeof row.error !== "string" || !row.error) {
       throw new Error("Invalid error");
@@ -156,6 +214,8 @@ function decode(mode, raw, recovery) {
   const value = row[key];
   if (mode === "extract") {
     checkRows(value, row.ok, recovery);
+  } else if (mode === "jsonld") {
+    checkJsonLd(value, row.ok);
   } else if (mode === "article") {
     if (
       !Number.isSafeInteger(value?.blocks) ||
@@ -195,7 +255,7 @@ function decode(mode, raw, recovery) {
   return { ok: row.ok, value };
 }
 
-function replies(mode, output, count, recovery) {
+function replies(mode, output, count, recovery, preserveLines = false) {
   let lines;
   try {
     lines = new TextDecoder("utf-8", { fatal: true })
@@ -213,7 +273,8 @@ function replies(mode, output, count, recovery) {
   }
   return lines.map((line, i) => {
     try {
-      return decode(mode, line, recovery);
+      const page = decode(mode, line, recovery, preserveLines);
+      return preserveLines ? { ok: page.ok, line } : page;
     } catch (cause) {
       throw new SpiderError(`Invalid ${mode} reply for page ${i + 1}`, {
         cause,
@@ -251,10 +312,11 @@ export class Spider {
     this.timeoutMs = timeoutMs;
   }
 
-  async #batch(mode, pages, arg, options) {
+  async #batch(mode, pages, arg, options, preserveLines = false) {
     const args = ["batch", mode];
     const rule = mode === "extract" ? extractArgs(arg) : undefined;
     if (rule) args.push(...rule.args);
+    if (mode === "jsonld") args.push(...jsonldArgs(options));
     if (mode === "collection" && booleanOption(options, "filterControls")) {
       args.push("--filter-controls");
     }
@@ -318,15 +380,15 @@ export class Spider {
       });
       child.stdin?.end(frames.join(""));
     });
-    const results = replies(mode, output, frames.length, rule?.recovery);
+    const results = replies(mode, output, frames.length, rule?.recovery, preserveLines);
     if (failed !== results.some((row) => !row.ok)) {
       throw new SpiderError("Spider exit status disagrees with its replies");
     }
-    return results;
+    return preserveLines ? results.map(page => page.line) : results;
   }
 
   extractSession(options) {
-    return new ExtractSession(this.binary, this.timeoutMs, extractArgs(options));
+    return new ExtractSession(this.binary, this.timeoutMs, "extract", extractArgs(options));
   }
 
   extractMany(pages, options) {
@@ -344,8 +406,20 @@ export class Spider {
   linksMany(pages, baseUrl) {
     return this.#batch("links", pages, baseUrl);
   }
+  archiveSession() {
+    return new ArchiveSession(this.binary, this.timeoutMs, "links");
+  }
   archiveLinks(pages) {
     return this.#batch("links", pages, undefined, { archive: true });
+  }
+  jsonldLines(pages, options) {
+    return this.#batch("jsonld", pages, undefined, options, true);
+  }
+  jsonldMany(pages, options) {
+    return this.#batch("jsonld", pages, undefined, options);
+  }
+  jsonld(html, options) {
+    return this.jsonldMany([html], options).then(unwrap);
   }
   articleMany(pages) {
     return this.#batch("article", pages);
@@ -379,7 +453,8 @@ export class Spider {
 
 // The CLI flushes replies per read, but the cumulative exit status arrives
 // only at EOF. Keep one set of listeners, even for long-lived sessions.
-class ExtractSession {
+class BatchSession {
+  #mode;
   #child;
   #recovery;
   #timeout;
@@ -391,10 +466,11 @@ class ExtractSession {
   #failure;
   #reported = false;
 
-  constructor(binary, timeout, { args, recovery }) {
+  constructor(binary, timeout, mode, { args = [], recovery } = {}) {
+    this.#mode = mode;
     this.#timeout = timeout;
     this.#recovery = recovery;
-    const child = this.#child = spawn(binary, ["batch", "extract", ...args], {
+    const child = this.#child = spawn(binary, ["batch", mode, ...args], {
       windowsHide: true,
     });
     let stderr = Buffer.alloc(0);
@@ -407,7 +483,7 @@ class ExtractSession {
       }
     });
     child.stdout.on("data", (chunk) => this.#receive(chunk));
-    child.on("error", (cause) => this.#fail(`Spider batch extract failed (${cause.code})`, cause));
+    child.on("error", (cause) => this.#fail(`Spider batch ${mode} failed (${cause.code})`, cause));
     child.stdin.on("error", (cause) => this.#fail("Failed to send pages to Spider", cause));
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("error", (cause) => this.#fail("Failed to read from Spider", cause));
@@ -415,7 +491,7 @@ class ExtractSession {
     this.#done = new Promise((resolve) => {
       child.once("close", (code, signal) => {
         if (!this.#closing || (code !== 0 && code !== 1)) {
-          this.#fail(`Spider batch extract exited unexpectedly (${code ?? signal}) ${stderr.toString().trim()}`.trim());
+          this.#fail(`Spider batch ${mode} exited unexpectedly (${code ?? signal}) ${stderr.toString().trim()}`.trim());
         } else if (Boolean(code) !== this.#failedPage) {
           this.#fail("Spider exit status disagrees with its replies");
         }
@@ -433,7 +509,7 @@ class ExtractSession {
   }
 
   #deadline() {
-    return setTimeout(() => this.#fail("Spider batch extract timed out"), this.#timeout);
+    return setTimeout(() => this.#fail(`Spider batch ${this.#mode} timed out`), this.#timeout);
   }
 
   #receive(chunk) {
@@ -452,7 +528,7 @@ class ExtractSession {
     }
   }
 
-  async extractMany(pages) {
+  async exchange(pages) {
     if (this.#busy) throw new SpiderError("Spider session is busy");
     if (this.#closing || this.#reported) throw new SpiderError("Spider session is closed");
     if (this.#failure) {
@@ -462,7 +538,7 @@ class ExtractSession {
     this.#busy = true;
     let timer;
     try {
-      const frames = encode(pages);
+      const frames = encode(pages, this.#mode === "links");
       if (!frames.length) return [];
       timer = this.#deadline();
       await new Promise((resolve, reject) => {
@@ -477,7 +553,7 @@ class ExtractSession {
       });
       if (this.#failure) throw this.#failure;
       const { chunks, bytes } = this.#pending;
-      const results = replies("extract", Buffer.concat(chunks, bytes), frames.length, this.#recovery);
+      const results = replies(this.#mode, Buffer.concat(chunks, bytes), frames.length, this.#recovery);
       this.#failedPage ||= results.some((page) => !page.ok);
       return results;
     } catch (cause) {
@@ -490,10 +566,6 @@ class ExtractSession {
       this.#pending = undefined;
       this.#busy = false;
     }
-  }
-
-  extract(html) {
-    return this.extractMany([html]).then(unwrap);
   }
 
   close() {
@@ -510,5 +582,23 @@ class ExtractSession {
     } finally {
       clearTimeout(timer);
     }
+  }
+}
+
+class ExtractSession extends BatchSession {
+  extractMany(pages) {
+    return this.exchange(pages);
+  }
+  extract(html) {
+    return this.extractMany([html]).then(unwrap);
+  }
+}
+
+class ArchiveSession extends BatchSession {
+  archiveLinks(pages) {
+    return this.exchange(pages);
+  }
+  links(html, baseUrl) {
+    return this.archiveLinks([{ url: baseUrl, html }]).then(unwrap);
   }
 }

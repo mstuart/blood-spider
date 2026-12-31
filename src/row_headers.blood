@@ -1,0 +1,55 @@
+namespace spider
+
+// A row's explicit heading is independent of the selected columns.
+// Never treat a first data cell or an arbitrary neighbor as a row name.
+priv fn row_header(page: bsoup.Soup, labels: Labels, scope: bsoup.Node) -> Option<str> {
+    let native = page.name(scope) == "tr"
+    if native {
+        if parent_table(page,scope) is .None { return .None }
+    } else if labels.aria_columns.is_empty() || grid_role(page,scope) != "row" { return .None }
+    let header: Option<bsoup.Node> = .None
+    for cell in page.children(scope) {
+        if !(page.kind(cell) is .Tag) { continue }
+        if native {
+            if page.name(cell) != "th" { continue }
+            if std.text.ascii_lower_str(signal(page,cell,"scope","")) != "row" ||
+                page.has_attr(cell,"rowspan") || page.has_attr(cell,"colspan") { return .None }
+        } else if !labels.aria_columns.contains(cell) || grid_role(page,cell) != "rowheader" { continue }
+        if header.is_some() || page.has_attr(cell,"aria-label") || page.has_attr(cell,"aria-labelledby") {
+            return .None
+        }
+        header = .Some(cell)
+    }
+    let .Some(cell) = header else { return .None }
+    let context = field_context(page,page.root(),cell)
+    if context == "inactive" || context == "deep" { return .None }
+    let name = inline_label(page,cell)
+    if name.is_empty() { return .None }
+    .Some(move name)
+}
+
+// Empty owner means the heading has appeared under several approved keys.
+// Never break ties by order, the number of approvals or the selected value.
+priv fn add_row_headers(rows: [Row], mut owners: Map<str,str>) {
+    for row in rows {
+        let .Some(name) = row.row_header else { continue }
+        if owners.get_cloned(name) is .Some(key) {
+            if key != row.key { owners.insert(name.clone(),"") }
+        } else { owners.insert(name.clone(),row.key.clone()) }
+    }
+}
+
+priv fn row_header_conflict(owners: Map<str,str>, row: Row, keyed: bool) -> bool {
+    if owners.is_empty() { return false }
+    // Without a key, the one selected row must keep an approved heading.
+    // A key can survive a rename. Only a known reassignment contradicts it.
+    let .Some(name) = row.row_header else { return !keyed }
+    let .Some(owner) = owners.get_view(name) else { return !keyed }
+    !owner.is_empty() && owner != row.key
+}
+
+priv fn row_header_drift(field: Field, keyed: bool) -> Finding {
+    let reason = if keyed { "row header belongs to another saved key" }
+        else { "row header changed or cannot be confirmed" }
+    problem_field(field,"drift",reason)
+}

@@ -5,7 +5,13 @@ namespace spider
 // A second bound limits lookahead even for empty or tiny replies.
 priv const ROLLING_MAX_AHEAD: u64 = 64
 
+priv struct RollingJob {
+    id: u64
+    url: str
+}
+
 priv struct RollingResult {
+    worker: u64
     id: u64
     output: Result<Reply, CrawlError>
 }
@@ -49,19 +55,32 @@ priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Rep
     native_reply(http.ClientResponse { status, headers: move headers, body: move data }, PAGE_BYTES)?
 }
 
-priv fn rolling_worker(urls: [str], timeout: u64, tasks: std.sync.Channel<u64>,
+priv fn rolling_worker(worker: u64, timeout: u64, tasks: std.sync.Channel<RollingJob>,
     done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>) needs { http.Client } {
     loop {
-        let id = tasks.recv() ?? return
+        let job = tasks.recv() ?? return
         if stop.load(std.sync.Ordering.Acquire) != 0 { return }
-        let output = try rolling_fetch(urls[id], timeout, stop)
+        let output = try rolling_fetch(job.url, timeout, stop)
         if output is .Err(_) { stop.store(1u32, std.sync.Ordering.Release) }
-        if done.send(RollingResult { id, output: move output }) is .Err(_) { return }
+        if done.send(RollingResult { worker, id: job.id, output: move output }) is .Err(_) { return }
     }
 }
 
+// Retain one HTTP/1.1 connection per worker across all depths. Worker zero
+// borrows the seed reactor, which the coordinator only needs after draining
+// every worker for a redirect. Other workers never contend for its poller.
+priv fn rolling_private_worker(worker: u64, timeout: u64, tasks: std.sync.Channel<RollingJob>,
+    done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, Network } {
+    let config = pool_config()
+    config.max_conns_per_host = 1
+    config.max_idle_per_host = 1
+    config.max_idle_total = 1
+    provide { http.Client.Reactor(config) } { rolling_worker(worker, timeout, tasks, done, stop) }
+}
+
 priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Contract,
-    selection: CliSelection, mut emitted: RollingOutput, tasks: std.sync.Channel<u64>,
+    selection: CliSelection, mut emitted: RollingOutput, tasks: [std.sync.Channel<RollingJob>],
     done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let pool: Option<std.sys.PipeChild> = .None
@@ -70,6 +89,10 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
     let count = std.num.min<u64>(ROLLING_MAX_AHEAD, stream.opts.window*4)
     let ready: Vec<Option<Reply>> = []
     for i in 0..count { ready.push(.None) }
+    // Reuse the lowest free lane first. A single-link chain stays on the
+    // seed connection even when the operator configured sixteen workers.
+    let busy: Vec<bool> = []
+    for i in 0..tasks.len() { busy.push(false) }
     let used = 0u64
     let active = 0u64
     let submitted = 0u64
@@ -90,13 +113,21 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
         if first == urls.len() { break }
         while !drain && submitted < urls.len() && active < stream.opts.jobs &&
             submitted-first < count && used <= limit-PAGE_BYTES && stop.load(std.sync.Ordering.Acquire) == 0 {
-            if tasks.send(submitted) is .Err(_) { fail problem("worker stopped") }
+            let job = RollingJob { id: submitted, url: urls[submitted].clone() }
+            let lane = if tasks.len() == 1 { 0u64 } else {
+                for i in 0..tasks.len() {
+                    if !busy[i] { break i }
+                } else { fail problem("missing request slot") }
+            }
+            if tasks[lane].send(move job) is .Err(_) { fail problem("worker stopped") }
+            if tasks.len() > 1 { busy[lane] = true }
             submitted += 1
             active += 1
             used += PAGE_BYTES
         }
         if active == 0 { fail problem("invalid rolling credits") }
         let result = done.recv_timeout((stream.opts.timeout_ms + 1000) * 1000000).ok() ?? fail problem("rolling response timeout")
+        if tasks.len() > 1 { busy[result.worker] = false }
         active -= 1
         let id = result.id
         let reply = match move result.output {
@@ -108,30 +139,65 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
     }
 }
 
-priv fn rolling_level(urls: [str], start: u64, mut stream: CrawlStream, spec: Contract,
-    selection: CliSelection, mut emitted: RollingOutput)
+priv fn rolling_depths(mut stream: CrawlStream, spec: Contract, selection: CliSelection,
+    mut emitted: RollingOutput, tasks: [std.sync.Channel<RollingJob>],
+    done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < stream.opts.limit {
+        let urls: Vec<str> = []
+        let start = stream.state.cursor
+        let depth = stream.state.queue[start].depth
+        while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < stream.opts.limit &&
+            stream.state.queue[stream.state.cursor].depth == depth {
+            let group = try { select_wave(mut stream.state, stream.index, stream.origin,
+                stream.policy, stream.opts)? } catch { e => fail problem("crawl failed ($e)") }
+            for url in move group { urls.push(move url) }
+        }
+        if !urls.is_empty() {
+            rolling_pump(urls.view_of(), start, mut stream, spec, selection, mut emitted, tasks, done, stop)?
+        }
+    }
+}
+
+priv fn rolling_native(mut stream: CrawlStream, spec: Contract, selection: CliSelection, mut emitted: RollingOutput, per_worker: bool)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client,
-        http.ClientReactorCtrl, std.tasks.Tasks } fails { Problem } {
-    let jobs = std.num.min<u64>(stream.opts.jobs, urls.len())
+        http.ClientReactorCtrl, std.sys.Net, std.sys.Poll, std.sys.Random, Network } fails { Problem } {
+    let jobs = stream.opts.jobs
     let timeout = stream.opts.timeout_ms
-    let tasks = std.sync.Channel.new<u64>(jobs)
-    defer tasks.release()
+    let queues = Vec.new_linear<std.sync.Channel<RollingJob>>()
+    // Normal rolling workers share a queue and the seed reactor. With
+    // dedicated connections send directly to the chosen idle worker.
+    if per_worker {
+        for i in 0..jobs { queues.push_linear(std.sync.Channel.new<RollingJob>(1)) }
+    } else {
+        queues.push_linear(std.sync.Channel.new<RollingJob>(jobs))
+    }
+    defer Vec.drain_with<std.sync.Channel<RollingJob>>(move queues, |move ch: std.sync.Channel<RollingJob>| {
+        ch.release()
+    })
     let done = std.sync.Channel.new<RollingResult>(jobs)
     defer done.release()
     let stop = std.sync.Atomic.new<u32>(0u32)
     scope {
+        let tasks: [std.sync.Channel<RollingJob>] = queues.view_linear()
         let workers = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
         for i in 0..jobs {
             let worker: std.tasks.Task<(), std.tasks.NoError> = fork {
-                rolling_worker(urls, timeout, tasks, done, stop)
+                if !per_worker || i == 0 { rolling_worker(i, timeout, tasks[0], done, stop) }
+                else { rolling_private_worker(i, timeout, tasks[i], done, stop) }
             }
             workers.push_linear(move worker)
         }
-        let outcome = try rolling_pump(urls, start, mut stream, spec, selection, mut emitted, tasks, done, stop)
+        let outcome = try rolling_depths(mut stream, spec, selection, mut emitted, tasks, done, stop)
         stop.store(1u32, std.sync.Ordering.Release)
-        tasks.close()
+        for i in 0..tasks.len() { tasks[i].close() }
         done.close()
-        if outcome is .Err(_) { http.ClientReactorCtrl.close() }
+        // Cancellation wakes every worker's poller, even during a stalled
+        // response body. Each provider closes its own sockets on scope exit.
+        if outcome is .Err(_) {
+            if per_worker { std.tasks.scope_token().cancel() }
+            else { http.ClientReactorCtrl.close() }
+        }
         Vec.drain_with<std.tasks.Task<(), std.tasks.NoError>>(move workers, |move worker: std.tasks.Task<(), std.tasks.NoError>| {
             let _ = std.tasks.Task.join<(), std.tasks.NoError>(move worker)
         })
@@ -141,7 +207,7 @@ priv fn rolling_level(urls: [str], start: u64, mut stream: CrawlStream, spec: Co
 
 priv fn rolling_cli(cfg: Options) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client,
-        http.ClientReactorCtrl, std.tasks.Tasks } fails { Problem } {
+        http.ClientReactorCtrl, std.sys.Net, std.sys.Poll, std.sys.Random, Network } fails { Problem } {
     if !distinct_paths(cfg) { fail problem("use distinct input, output, schema and stats paths") }
     let selection = prepare_selection(cfg)?
     let spec = if selection is .Rows(plan) { plan.contract() } else { Contract { fields: [cfg.direct.clone()] } }
@@ -157,23 +223,17 @@ priv fn rolling_cli(cfg: Options) -> u8
     }
     session.stream.state.pages = []
     session.stream.index.bytes = 0
-    while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {
-        let urls: Vec<str> = []
-        let start = session.stream.state.cursor
-        let depth = session.stream.state.queue[start].depth
-        while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit &&
-            session.stream.state.queue[session.stream.state.cursor].depth == depth {
+    if session.pool.is_some() {
+        while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {
+            let start = session.stream.state.cursor
             let group = try { select_wave(mut session.stream.state, session.stream.index, session.stream.origin,
                 session.stream.policy, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
-            if session.pool.is_some() {
-                if !group.is_empty() {
-                    rolling_secure(group.view_of(), start, mut session, spec, selection, mut emitted)?
-                }
-                break
+            if !group.is_empty() {
+                rolling_secure(group.view_of(), start, mut session, spec, selection, mut emitted)?
             }
-            for url in move group { urls.push(move url) }
         }
-        if !urls.is_empty() { rolling_level(urls.view_of(), start, mut session.stream, spec, selection, mut emitted)? }
+    } else if session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {
+        rolling_native(mut session.stream, spec, selection, mut emitted, cfg.per_worker)?
     }
     let partial = report_crawl(cfg, session.stats() ?? fail problem("missing crawl report"))?
     if emitted.issues || !emitted.any || partial { 1 } else { 0 }

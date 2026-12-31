@@ -10,9 +10,14 @@ from lxml import etree
 from .common import MAX_ITEMS, MIB, Document, evidence, parse, require
 
 
-def pdf(data):
+def pdf(data, *, ocr=False):
     from pypdf import PdfReader, apply_configuration
 
+    fallback = None
+    if ocr:
+        from .ocr import PdfOcr
+
+        fallback = PdfOcr(data)
     doc = Document("pdf")
     with apply_configuration(
         jbig2dec_binary=None,
@@ -60,7 +65,11 @@ def pdf(data):
             ):
                 doc.result["issues"].append(f"page {i} has form widgets; values may be missing")
             if not text.strip():
-                doc.result["issues"].append(f"page {i} has no extractable text")
+                if fallback is None:
+                    doc.result["issues"].append(f"page {i} has no extractable text")
+                else:
+                    fallback.page(doc, i)
+                continue
             doc.block(
                 text,
                 evidence(f"page[{i}]", "PDF text", 65, "Text operators, reading order and glyphs may vary"),
@@ -190,30 +199,108 @@ def properties(doc, package):
         )
 
 
+WORD_WRAPPERS = {tag("w:sdt"), tag("w:sdtContent"), tag("w:customXml")}
+
+
+def word_children(parent, target):
+    # Word can wrap a row or cell in a content control or custom XML.
+    # Do not descend into nested tables or revision history in properties.
+    walker = etree.iterwalk(parent, events=("start",))
+    for _, node in walker:
+        if node is parent or node.tag in WORD_WRAPPERS:
+            continue
+        walker.skip_subtree()
+        if node.tag == target:
+            yield node
+
+
+def table_span(raw):
+    require(re.fullmatch("[0-9]{1,7}", raw) and int(raw) > 0, "invalid table span")
+    return int(raw)
+
+
+def word_cell(cell, position, previous, current):
+    span = cell.find("w:tcPr/w:gridSpan", NS)
+    width = table_span(span.get(tag("w:val"), "")) if span is not None else 1
+    merge = cell.find("w:tcPr/w:vMerge", NS)
+    if merge is not None:
+        # A continuation must cover the same grid columns in the next
+        # physical row. Track only the origin, never expand a wide cell.
+        key = (position["column"], width)
+        mode = merge.get(tag("w:val"), "continue")
+        if mode == "restart":
+            current[key] = position
+        else:
+            require(mode == "continue" and key in previous, "invalid vertical table merge")
+            origin = current[key] = previous[key]
+            origin["row_span"] = position["row"] - origin["row"] + 1
+            position["merge_continuation"] = True
+    if width > 1 and "merge_continuation" not in position:
+        position["column_span"] = width
+    return width
+
+
+def word_table(grid, table, positions):
+    previous = {}
+    for row, tr in enumerate(word_children(grid, tag("w:tr")), 1):
+        current = {}
+        column = 1
+        before = tr.find("w:trPr/w:gridBefore", NS)
+        if before is not None:
+            raw = before.get(tag("w:val"), "")
+            require(re.fullmatch("[0-9]{1,7}", raw), "invalid leading table columns")
+            column += int(raw)
+        for cell in word_children(tr, tag("w:tc")):
+            position = positions[cell] = {"table": table, "row": row, "column": column}
+            column += word_cell(cell, position, previous, current)
+        previous = current
+
+
+def drawing_table(grid, table, positions):
+    # DrawingML retains a physical cell at every position. Track the origin
+    # above and to the left, rejecting contradictory or incomplete merges.
+    above = {}
+    for row, tr in enumerate(grid.iterchildren(tag("a:tr")), 1):
+        below = {}
+        left = None
+        for column, cell in enumerate(tr.iterchildren(tag("a:tc")), 1):
+            position = positions[cell] = {"table": table, "row": row, "column": column}
+            top = above.pop(column, None)
+            for key, neighbor in (("hMerge", left), ("vMerge", top)):
+                allowed = ("0", "false") if neighbor is None else ("1", "true")
+                require(cell.get(key, "0") in allowed, "inconsistent table merge flag")
+            width = table_span(cell.get("gridSpan", "1"))
+            height = table_span(cell.get("rowSpan", "1"))
+            origin = left or top
+            if origin is None:
+                origin = position
+                if width > 1:
+                    origin["column_span"] = width
+                if height > 1:
+                    origin["row_span"] = height
+            else:
+                require(left is None or top is None or left is top, "overlapping table spans")
+                # The left and top edges may repeat the corresponding span.
+                require(
+                    (width == 1 or (left is None and width == origin.get("column_span", 1)))
+                    and (height == 1 or (top is None and height == origin.get("row_span", 1))),
+                    "inconsistent table span",
+                )
+                position["merge_continuation"] = True
+            left = origin if column < origin["column"] + origin.get("column_span", 1) - 1 else None
+            if row < origin["row"] + origin.get("row_span", 1) - 1:
+                below[column] = origin
+        require(left is None and not above, "table span outside row")
+        above = below
+    require(not above, "table span outside grid")
+
+
 def table_positions(root, prefix):
     """Index physical cells, including empty ones, once per XML part."""
     positions = {}
-    word = prefix == "w"
+    index_table = word_table if prefix == "w" else drawing_table
     for table, grid in enumerate(root.iter(tag(prefix + ":tbl")), 1):
-        for row, tr in enumerate(grid.iterchildren(tag(prefix + ":tr")), 1):
-            column = 1
-            if word:
-                before = tr.find("w:trPr/w:gridBefore", NS)
-                if before is not None:
-                    raw = before.get(tag("w:val"), "")
-                    require(re.fullmatch("[0-9]{1,7}", raw), "invalid leading table columns")
-                    column += int(raw)
-            for cell in tr.iterchildren(tag(prefix + ":tc")):
-                positions[cell] = {"table": table, "row": row, "column": column}
-                # DrawingML keeps a physical cell for each merged continuation.
-                # WordprocessingML uses one cell spanning several grid columns.
-                span = cell.find("w:tcPr/w:gridSpan", NS) if word else None
-                if span is None:
-                    column += 1
-                else:
-                    raw = span.get(tag("w:val"), "")
-                    require(re.fullmatch("[0-9]{1,7}", raw) and int(raw) > 0, "invalid table span")
-                    column += int(raw)
+        index_table(grid, table, positions)
     return positions
 
 
@@ -266,12 +353,16 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
             elif node.tag in controls and (prefix != "w" or node.getparent().tag == run):
                 pieces.append(controls[node.tag])
         cell = next(p.iterancestors(cell_tag), None) if positions else None
+        position = positions.get(cell, {})
+        value = "".join(pieces)
+        if position.get("merge_continuation") and value.strip():
+            doc.result["issues"].append(f"{location} stored text in a merged continuation cell")
         doc.block(
-            "".join(pieces),
+            value,
             evidence(location, "paragraph", 85, "Text runs in XML order"),
             **context,
             **extra,
-            **positions.get(cell, {}),
+            **position,
         )
 
 
@@ -572,10 +663,11 @@ def ordered_parts(doc, package, main, slides, *, speaker_notes=False):
             worksheet(doc, package.xml(part, "x:worksheet"), part, strings, item.get("name"))
 
 
-def read(kind, data, *, speaker_notes=False):
+def read(kind, data, *, speaker_notes=False, ocr=False):
+    require(not ocr or kind == "pdf", "--ocr requires a PDF file")
     require(not speaker_notes or kind == "pptx", "--speaker-notes requires a PPTX file")
     if kind == "pdf":
-        return pdf(data)
+        return pdf(data, ocr=ocr)
     doc = Document(kind)
     with ZipFile(BytesIO(data)) as archive:
         package = Package(archive)

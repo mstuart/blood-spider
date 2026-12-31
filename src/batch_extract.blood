@@ -7,6 +7,7 @@ priv enum BatchSource { Plan(PreparedContract), Saved(Revision), Layouts(Memory)
 priv struct BatchExtraction {
     source: BatchSource
     minimum: u64 = 0
+    header_keys: Map<str,str> = Map.new()
 }
 
 priv fn batch_extract_command(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { Problem } {
@@ -37,8 +38,10 @@ priv fn batch_extract_command(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Std
     let plan = parse_prepared(snap.schema.encode()) ?? fail problem("invalid snapshot schema")
     // read_snapshot verified keys, field order, bounds and accepted statuses.
     // Keep the index with its exact immutable rows for this stream only.
+    let header_keys = Map.new<str,str>()
+    add_row_headers(snap.expected.view_of(),mut header_keys)
     let saved = Revision { plan: move plan, positions: row_positions(snap.expected.view_of()), rows: move snap.expected }
-    let rule = BatchExtraction { source: .Saved(move saved), minimum }
+    let rule = BatchExtraction { source: .Saved(move saved), minimum, header_keys: move header_keys }
     serve_batch("extract","",.Some(move rule))
 }
 
@@ -47,7 +50,7 @@ priv fn batch_fields(html: str, rule: BatchExtraction) -> BatchReply {
         match rule.source {
             .Plan(plan) => resolve_fields(parse_page(html)?, plan.spec, plan.compiled, [], 0, Map.new(), true)?,
             .Saved(saved) => resolve_fields(parse_page(html)?, saved.plan.spec, saved.plan.compiled,
-                saved.rows.view_of(), rule.minimum, saved.positions, true)?,
+                saved.rows.view_of(), rule.minimum, saved.positions, true, rule.header_keys)?,
             .Layouts(memory) => extract_memory(html, memory, rule.minimum)?,
         }
     } catch {

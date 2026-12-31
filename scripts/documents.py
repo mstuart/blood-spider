@@ -2,6 +2,8 @@
 """Exercise the optional CLI against saved inputs and generated binary fixtures."""
 
 import json
+import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -14,6 +16,7 @@ from pypdf.generic import (
     DecodedStreamObject,
     DictionaryObject,
     NameObject,
+    NumberObject,
     TextStringObject,
 )
 
@@ -29,11 +32,13 @@ C = "http://schemas.openxmlformats.org/drawingml/2006/chart"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
-def run(mode, file, *flags, status=0):
+def run(mode, file, *flags, status=0, env=None, setup=None):
     args = [sys.executable, "-m", "spider_extract", mode, file, *flags]
     if mode in ("structured", "suggest"):
         args.extend(["--spider", str(Path(sys.argv[1]).resolve())])
-    proc = subprocess.run(args, cwd=ROOT, capture_output=True, check=False, timeout=20)
+    proc = subprocess.run(
+        args, cwd=ROOT, capture_output=True, check=False, timeout=20, env=env, preexec_fn=setup
+    )
     assert proc.returncode == status, (args, proc.returncode, proc.stderr[:500], proc.stdout[:500])
     if status == 2:
         assert not proc.stdout and proc.stderr and b"Traceback" not in proc.stderr, proc
@@ -219,6 +224,7 @@ def pdf(tmp):
     result = run("read", file)
     assert result["text"] == "Delivery" and result["metadata"]["title"] == "Dispatch"
     assert result["blocks"][0]["location"] == "page[1]"
+    pdf_ocr(tmp, file, result)
     widget = DictionaryObject(
         {
             NameObject("/Subtype"): NameObject("/Widget"),
@@ -240,6 +246,157 @@ def pdf(tmp):
     run("read", file, status=2)
     file.write_bytes(b"%PDF-1.4\ntruncated")
     run("read", file, status=2)
+
+
+def image_page(writer):
+    # Draw TOTAL 420 directly into a monochrome raster. No font or text
+    # operators can supply the answer to either of the PDF readers.
+    glyphs = {
+        "T": (31, 4, 4, 4, 4, 4, 4),
+        "O": (14, 17, 17, 17, 17, 17, 14),
+        "A": (14, 17, 17, 31, 17, 17, 17),
+        "L": (16, 16, 16, 16, 16, 16, 31),
+        " ": (0,) * 7,
+        "4": (2, 6, 10, 18, 31, 2, 2),
+        "2": (14, 17, 1, 2, 4, 8, 31),
+        "0": (14, 17, 17, 17, 17, 17, 14),
+    }
+    width, height = 112, 23
+    pixels = bytearray(b"\xff" * width * height)
+    for i, char in enumerate("TOTAL 420"):
+        for y, bits in enumerate(glyphs[char]):
+            for x in range(5):
+                if bits & (1 << (4 - x)):
+                    pixels[(8 + y) * width + 8 + i * 8 + x] = 0
+    page = writer.add_blank_page(width=560, height=115)
+    image = DecodedStreamObject()
+    image.set_data(bytes(pixels))
+    image.update({
+        NameObject("/Type"): NameObject("/XObject"),
+        NameObject("/Subtype"): NameObject("/Image"),
+        NameObject("/Width"): NumberObject(width),
+        NameObject("/Height"): NumberObject(height),
+        NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+        NameObject("/BitsPerComponent"): NumberObject(8),
+    })
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/XObject"): DictionaryObject({NameObject("/Im"): writer._add_object(image)})
+    })
+    stream = DecodedStreamObject()
+    stream.set_data(b"q 560 0 0 115 0 0 cm /Im Do Q")
+    page.replace_contents(stream)
+
+
+def pdf_ocr(tmp, native, expected):
+    tools = tmp / "local OCR tools"
+    tools.mkdir()
+    scratch = tmp / "OCR scratch"
+    scratch.mkdir()
+    env = dict(os.environ, PATH=str(tools), TMPDIR=str(scratch))
+    assert run("read", native, "--ocr", env=env) == expected
+    run("read", CATALOG, "--ocr", status=2)
+    file = tmp / "scanned dispatch.pdf"
+    writer = PdfWriter(clone_from=native)
+    image_page(writer)
+    writer.add_page(writer.pages[0])
+    writer.write(file)
+    ordinary = run("read", file, status=1)
+    assert ordinary["text"] == "Delivery\n\nDelivery"
+    assert ordinary["issues"] == ["page 2 has no extractable text"]
+    missing = run("read", file, "--ocr", env=env, status=1)
+    assert missing["blocks"] == ordinary["blocks"] and "requires pdftoppm" in missing["issues"][0]
+
+    def check(report):
+        blocks = report["blocks"]
+        assert [blocks[0], blocks[2]] == ordinary["blocks"]
+        assert report["metadata"] == expected["metadata"]
+        assert blocks[1]["via"] == "PDF OCR" and blocks[1]["location"] == "page[2]"
+        assert blocks[1]["confidence"] < blocks[0]["confidence"] and "Tesseract" in blocks[1]["reason"]
+        assert "420" in blocks[1]["text"] and report["text"] == "\n\n".join(b["text"] for b in blocks)
+        assert report["issues"] == ["page 2 OCR returned text that needs review"]
+
+    if "--test-ocr" in sys.argv[2:]:
+        check(run("read", file, "--ocr", status=1))
+        assert run("read", native, "--ocr") == expected
+        blank = tmp / "blank.pdf"
+        empty = PdfWriter()
+        empty.add_blank_page(width=200, height=100)
+        empty.write(blank)
+        result = run("read", blank, "--ocr", status=1)
+        assert result["blocks"] == [] and result["issues"] == ["page 1 OCR returned no text"]
+        print("Local Poppler and Tesseract OCR passed")
+
+    (tools / "python3").symlink_to(sys.executable)
+    program = r"""#!/usr/bin/env python3
+import os, sys, time
+mode = os.environ["MODE"]
+data = sys.stdin.buffer.read()
+assert os.environ["OMP_THREAD_LIMIT"] == "1"
+if sys.argv[0].endswith("pdftoppm"):
+    assert data.startswith(b"%PDF") and sys.argv[-1] == "-"
+    assert "-hide-annotations" in sys.argv and "-cropbox" in sys.argv
+    assert sys.argv[sys.argv.index("-scale-to") + 1] == "2048"
+    assert sys.argv[2] == sys.argv[4]
+    if mode not in ("many", "timeout"):
+        assert sys.argv[2] == "2"
+    if mode == "render":
+        sys.exit("private renderer diagnostic")
+    if mode == "dimensions":
+        sys.stdout.buffer.write(b"P5\n2049 1\n255\n" + b"x" * 2049)
+    else:
+        sys.stdout.buffer.write(b"P5\n1 1\n255\nX")
+else:
+    assert sys.argv[1:] == ["stdin", "stdout", "-l", "eng"] and data == b"P5\n1 1\n255\nX"
+    if mode == "timeout":
+        time.sleep(30)
+    if mode == "fail":
+        print("private partial output")
+        sys.exit("private OCR diagnostic")
+    if mode == "short_write":
+        os.write(1, b"private" * 32)
+    elif mode == "exact":
+        sys.stdout.buffer.write(b"X" * 65536)
+    elif mode == "large":
+        print("X" * 70000)
+    else:
+        print("   " if mode == "blank" else "TOTAL 420")
+"""
+    for tool in ("pdftoppm", "tesseract"):
+        path = tools / tool
+        path.write_text(program)
+        path.chmod(0o700)
+
+    def lower_limit():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (128, 128))
+
+    def mock(mode):
+        setup = lower_limit if mode == "short_write" else None
+        report = run("read", file, "--ocr", status=1, env=dict(env, MODE=mode), setup=setup)
+        assert not list(scratch.iterdir())
+        return report
+
+    check(mock("success"))
+    assert mock("exact")["blocks"][1]["text"] == "X" * 65536
+    for mode, message in [
+        ("blank", "returned no text"),
+        ("render", "failed running pdftoppm"),
+        ("dimensions", "invalid image dimensions"),
+        ("fail", "failed running tesseract"),
+        ("large", "tesseract output limit"),
+        ("short_write", "tesseract output limit"),
+    ]:
+        report = mock(mode)
+        assert report["blocks"] == ordinary["blocks"]
+        assert message in report["issues"][0] and "private" not in json.dumps(report), report
+    for _ in range(8):
+        writer.add_blank_page(width=50, height=50)
+    writer.write(file)
+    report = mock("many")
+    assert len(report["blocks"]) == 10 and report["issues"][-1] == "page 11 OCR skipped after the page limit"
+    report = mock("timeout")
+    assert report["blocks"] == ordinary["blocks"]
+    assert "timed out running tesseract" in report["issues"][0]
+    assert any("skipped after the time limit" in issue for issue in report["issues"])
 
 
 def relations(*pairs):
@@ -388,6 +545,7 @@ def office(tmp):
     archive(doc, "https://example.invalid/", {})
     run("read", doc, status=2)
     word_notes(doc, main)
+    word_tables(doc, main)
     slides = tmp / "deck.pptx"
     main = "ppt/presentation.xml"
     parts = {
@@ -404,6 +562,7 @@ def office(tmp):
     assert run("read", slides, "--speaker-notes")["blocks"] == blocks
     run("read", slides, "--speaker", status=2)
     run("read", doc, "--speaker-notes", status=2)
+    slide_tables(slides, main, parts)
     charts(slides, main, parts)
     book = tmp / "data.xlsx"
     main = "xl/workbook.xml"
@@ -451,6 +610,93 @@ def office(tmp):
         parts["xl/sheet.xml"] = sparse.replace('r="Z3"', bad)
         archive(book, main, parts)
         run("read", book, status=2)
+
+
+def word_tables(doc, main):
+    # A shipping region spans two columns and three rows. Content controls
+    # can wrap a row or cell without moving the following value to the left.
+    before = '<w:trPr><w:gridBefore w:val="1"/></w:trPr>'
+    span = '<w:gridSpan w:val="2"/>'
+    rows = f"""
+        <w:tr>{before}<w:tc><w:tcPr>{span}<w:vMerge w:val="restart"/></w:tcPr>
+          <w:p><w:r><w:t>West</w:t></w:r></w:p><w:p><w:r><w:t>Portland</w:t></w:r></w:p></w:tc>
+          <w:tc><w:p><w:r><w:t>12</w:t></w:r></w:p></w:tc></w:tr>
+        <w:sdt><w:sdtContent><w:tr>{before}<w:sdt><w:sdtContent>
+          <w:tc><w:tcPr>{span}<w:vMerge/></w:tcPr><w:p/></w:tc>
+          </w:sdtContent></w:sdt><w:tc><w:p><w:r><w:t>18</w:t></w:r></w:p></w:tc>
+        </w:tr></w:sdtContent></w:sdt>
+        <w:tr>{before}<w:tc><w:tcPr>{span}<w:vMerge w:val="continue"/></w:tcPr><w:p/></w:tc>
+          <w:customXml><w:tc><w:p><w:r><w:t>21</w:t></w:r></w:p></w:tc></w:customXml></w:tr>
+        <w:tr>{before}<w:tc><w:tcPr>{span}</w:tcPr><w:p><w:r><w:t>East</w:t></w:r></w:p></w:tc>
+          <w:tc><w:p><w:r><w:t>25</w:t></w:r></w:p></w:tc></w:tr>"""
+
+    def read(data, status=0):
+        body = f'<w:document xmlns:w="{W}"><w:body><w:tbl>{data}</w:tbl></w:body></w:document>'
+        archive(doc, main, {main: body})
+        return run("read", doc, status=status)
+
+    result = read(rows)
+    assert result["text"] == "West\n\nPortland\n\n12\n\n18\n\n21\n\nEast\n\n25"
+    assert [
+        (b["row"], b["column"], b.get("row_span"), b.get("column_span")) for b in result["blocks"]
+    ] == [
+        (1, 2, 3, 2), (1, 2, 3, 2), (1, 4, None, None), (2, 4, None, None),
+        (3, 4, None, None), (4, 2, None, 2), (4, 4, None, None),
+    ]
+    # Spans are metadata. Only physical cells should cost memory.
+    wide = read(rows.replace(span, '<w:gridSpan w:val="9999999"/>'))
+    assert wide["blocks"][0]["column_span"] == 9999999 and wide["blocks"][2]["column"] == 10000001
+    extra = read(rows.replace("<w:p/>", "<w:p><w:r><w:t>Old</w:t></w:r></w:p>", 1), status=1)
+    value = extra["blocks"][3]
+    assert value["text"] == "Old" and value["merge_continuation"] and "column_span" not in value
+    assert len(extra["issues"]) == 1 and main + "#w:p[4]" in extra["issues"][0]
+    for bad in (
+        rows.replace(span, "", 1), rows.replace(before, "", 1),
+        rows.replace('w:val="restart"', 'w:val="continue"'), rows.replace('w:val="continue"', 'w:val="bad"'),
+        rows.replace(span, '<w:gridSpan w:val="0"/>'), rows.replace("<w:vMerge/>", ""),
+    ):
+        read(bad, status=2)
+
+
+def slide_tables(slides, main, parts):
+    # DrawingML uses four physical cells for a 2x2 merged label.
+    # Cells at the right and bottom edges repeat one of the spans.
+    rows = """
+        <a:tr><a:tc rowSpan="2" gridSpan="2"><a:p><a:r><a:t>West</a:t></a:r></a:p></a:tc>
+          <a:tc hMerge="true" rowSpan="2"><a:p/></a:tc>
+          <a:tc><a:p><a:r><a:t>12</a:t></a:r></a:p></a:tc></a:tr>
+        <a:tr><a:tc vMerge="1" gridSpan="2"><a:p/></a:tc><a:tc hMerge="1" vMerge="1"><a:p/></a:tc>
+          <a:tc><a:p><a:r><a:t>18</a:t></a:r></a:p></a:tc></a:tr>"""
+
+    def read(data, status=0):
+        body = f'<p:sld xmlns:p="{P}" xmlns:a="{A}"><a:tbl>{data}</a:tbl></p:sld>'
+        archive(slides, main, {**parts, "ppt/slides/b.xml": body})
+        return run("read", slides, status=status)
+
+    blocks = read(rows)["blocks"]
+    assert [(b["text"], b["row"], b["column"]) for b in blocks[:-1]] == [
+        ("West", 1, 1), ("12", 1, 3), ("18", 2, 3)
+    ]
+    assert blocks[0]["row_span"] == blocks[0]["column_span"] == 2
+    assert "row_span" not in blocks[1] and "column_span" not in blocks[1]
+    extra = read(rows.replace("<a:p/>", "<a:p><a:r><a:t>Old</a:t></a:r></a:p>", 1), status=1)
+    value = extra["blocks"][1]
+    assert value["text"] == "Old" and value["merge_continuation"] and "row_span" not in value
+    assert len(extra["issues"]) == 1 and "ppt/slides/b.xml#a:p[2]" in extra["issues"][0]
+    crossing = rows.replace('rowSpan="2" gridSpan="2"', "").replace('hMerge="true"', "")
+    crossing = crossing.replace('vMerge="1"', "", 1)
+    for bad in (
+        crossing,  # A horizontal merge intersects a vertical merge from the row above.
+        rows.replace('rowSpan="2"', 'rowSpan="3"'),
+        rows.replace('rowSpan="2"', 'rowSpan="-1"'),
+        rows.replace('gridSpan="2"', 'gridSpan="9999999"'),
+        rows.replace('hMerge="true"', 'hMerge="bad"'),
+        rows.replace('vMerge="1"', 'vMerge="0"'),
+        rows.replace('hMerge="true" rowSpan="2"', 'hMerge="true" rowSpan="3"'),
+        rows.replace('<a:tc hMerge="1" vMerge="1"><a:p/></a:tc>', ""),
+        rows.replace('<a:tc rowSpan="2"', '<a:tc hMerge="1" rowSpan="2"'),
+    ):
+        read(bad, status=2)
 
 
 def empty_inline_strings(book, main, parts):

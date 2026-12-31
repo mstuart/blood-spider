@@ -1,12 +1,12 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.35.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.36.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
 | Share work across processes | [Frontier](docs/frontier.md) | Use `frontier changes` for resumable synchronization. One local SQLite coordinator, canonical URL deduplication, expiring leases, CPU and memory feedback and per-origin batches. Use `frontier requeue` for transient errors. Remote workers need a trusted channel. |
 | Render only when necessary | [Automatic plans](docs/browser.md#choose-http-or-chromium) | Probe HTML with a native selector first. A shortfall triggers Chromium. A browser pool can reuse a process while isolating plans. Use `waitApi` to wait for a declared response projection. |
-| Extract from mixed file types | [Document readers](docs/documents.md) | Python adapters handle PDF text, OOXML files, XML, XPath 1.0, CSS, multilingual text and schema suggestions. Scanned pages need separate OCR. |
+| Extract from mixed file types | [Document readers](docs/documents.md) | Python adapters handle PDF text, OOXML files, XML, XPath 1.0, CSS, multilingual text and schema suggestions. Enable [local English OCR](docs/documents.md#read-scanned-pdf-pages) for PDF pages without text. Review any recognized text. |
 | Monitor workers | [Operations](docs/operations.md) | Local dashboard, Prometheus, OpenTelemetry and trusted Python export plugins. |
 | Use an editor or client | [Integrations](docs/integrations.md) | VS Code inspector and CLI clients for Python, Node.js and Rust. Each client supports typed rows, saved layouts and a persistent extraction session. |
 | Read a list of strings | [`extract --values`](docs/pages/api.md) | Project CSS or XPath matches without row diagnostics. |

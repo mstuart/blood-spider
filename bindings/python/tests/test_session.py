@@ -25,6 +25,25 @@ class SessionTest(unittest.TestCase):
         self.schema.write_text(SCHEMA, encoding="utf-8")
         self.spider = Spider(timeout=5)
 
+    def test_archive_session_uses_one_worker_and_a_new_base_per_page(self):
+        html = '<a href="next#top">東京</a><a href="https://a.test/more">More</a>'
+        pages = [{"url": url, "html": html} for url in ("https://a.test/docs/", "offline", "https://b.test/")]
+        expected = self.spider.archive_links(pages)
+        with patch("subprocess.Popen", wraps=subprocess.Popen) as spawn:
+            with self.spider.archive_session() as session:
+                self.assertEqual(session.archive_links([]), [])
+                self.assertEqual(session.links(html, pages[0]["url"]), expected[0].unwrap())
+                with self.assertRaises(TypeError):
+                    session.archive_links([pages[0], {"html": html}])
+                with self.assertRaisesRegex(SpiderError, "invalid_url"):
+                    session.links(html, "offline")
+                self.assertEqual(session.archive_links(iter(pages)), expected)
+                self.assertEqual(session.links(html, "https://b.test/"), ["https://b.test/next"])
+            spawn.assert_called_once()
+            self.assertEqual(spawn.call_args.args[0][1:], ["batch", "links"])
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.archive_links([])
+
     def test_keeps_loaded_schema_and_accumulates_failures(self):
         pages = [HTML, "", "<div><b>no</b></div>", "<div><b>56</b></div>"]
         expected = self.spider.extract_many(pages, schema=self.schema)

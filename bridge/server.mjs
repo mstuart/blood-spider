@@ -21,7 +21,7 @@ import { parseArgs, promisify } from "node:util";
 import { sessionOptions } from "../renderer/session-options.mjs";
 import { nativeBinary } from "../renderer/native.mjs";
 
-const identity = { name: "blood-spider-bridge", version: "0.35.0" };
+const identity = { name: "blood-spider-bridge", version: "0.36.0" };
 const options = {
   ...sessionOptions,
   http: { type: "string" },

@@ -24,13 +24,18 @@ export const maxFields = 16;
 export const maxSelectValues = 16;
 export const fieldNamePattern = "^(?!(?:constructor|prototype)$)[A-Za-z][A-Za-z0-9_]{0,63}$";
 
+const selectBy = {
+  value: "value", label: "label", index: "index",
+  values: "value", labels: "label", indices: "index",
+};
+
 // Plan and session selectors share the same argument names and validation.
 export const selectors = new Map([
   ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
   ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "scrollBy", "scrollContainer",
     "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
-  ["select", ["value", "values"]], ["check", ["checked"]], ["extract", ["attr", "limit"]],
+  ["select", Object.keys(selectBy)], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
 
 function checkSelector(selector) {
@@ -39,6 +44,21 @@ function checkSelector(selector) {
 
 function checkAttribute(attr) {
   check(typeof attr === "string" && new RegExp(attributePattern).test(attr));
+}
+
+function selection(action) {
+  const keys = Object.keys(selectBy).filter(key => Object.hasOwn(action, key));
+  check(keys.length === 1);
+  const [key] = keys;
+  const property = selectBy[key];
+  const multiple = key !== property;
+  const values = multiple ? action[key] : [action[key]];
+  check(Array.isArray(values) && values.length <= maxSelectValues);
+  check(values.every(item => property === "index"
+    ? Number.isSafeInteger(item) && item >= 0
+    : typeof item === "string" && item.length <= 1024));
+  check(new Set(values).size === values.length);
+  return { property, multiple, values };
 }
 
 function checkRow({ attr, keyAttr, fields: columns }) {
@@ -76,12 +96,8 @@ export function validate(action, origin, frames = false) {
   if (attr !== undefined) checkAttribute(attr);
   if (limit !== undefined) number(limit, 100);
   if (key === "type" || text !== undefined) check(typeof text === "string" && text.length <= 1024);
-  if (key === "select" && action.values !== undefined) {
-    const { values } = action;
-    check(value === undefined && Array.isArray(values) && values.length <= maxSelectValues);
-    check(values.every(item => typeof item === "string" && item.length <= 1024));
-    check(new Set(values).size === values.length);
-  } else if (key === "select" || value !== undefined) check(typeof value === "string" && value.length <= 1024);
+  if (key === "select") return selection(action);
+  if (value !== undefined) check(typeof value === "string" && value.length <= 1024);
   if (key === "press") check(keys.includes(action.key));
   if (key === "check") check(typeof action.checked === "boolean");
   if (timeoutMs !== undefined) number(timeoutMs, 30000);
@@ -137,23 +153,25 @@ async function waitFor(page, locator, { state, attr, text, value, timeoutMs }, d
 // Check every option and change the selection in one browser task. Playwright
 // selectOption can silently apply a subset on single-selects and its reset
 // can leave a literal value="undefined" selected on a multiple control.
-async function selectMany(page, locator, values, timeout) {
+async function selectOptions(page, locator, choice, timeout) {
   const deadline = performance.now() + timeout;
   for (;;) {
     const remaining = Math.ceil(deadline - performance.now());
     check(remaining > 0);
-    const applied = await locator.evaluate((node, values) => {
+    const applied = await locator.evaluate((node, { property, multiple, values }) => {
       if (!node.isConnected) return false;
-      if (!(node instanceof HTMLSelectElement) || !node.multiple) throw new Error();
+      // Preserve Playwright's support for targeting a control by its label.
+      if (!multiple && !(node instanceof HTMLSelectElement)) node = node.closest("label")?.control;
+      if (!(node instanceof HTMLSelectElement) || (multiple && !node.multiple)) throw new Error();
       const style = getComputedStyle(node);
       const box = node.getBoundingClientRect();
       if (style.visibility !== "visible" || style.interactivity === "inert" || !box.width || !box.height ||
           node.matches(":disabled") || node.closest('[inert], [aria-disabled="true" i]')) return false;
       const pending = new Set(values);
       const matches = [];
-      for (const option of node.options) {
-        if (!pending.size) break;
-        if (!pending.delete(option.value)) continue;
+      for (let index = 0; pending.size && index < node.options.length; index++) {
+        const option = node.options[index];
+        if (!pending.delete(property === "index" ? index : option[property])) continue;
         if (option.matches(":disabled") || option.closest('[aria-disabled="true" i]')) return false;
         matches.push(option);
       }
@@ -163,7 +181,7 @@ async function selectMany(page, locator, values, timeout) {
       node.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       node.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
-    }, values, { timeout: remaining });
+    }, choice, { timeout: remaining });
     if (applied === true) return;
     check(applied === false);
     await page.waitForTimeout(Math.max(0, Math.min(50, deadline - performance.now())));
@@ -245,10 +263,7 @@ export async function perform(page, action, origin, defaultMs) {
     case "type": return locator.fill(action.text);
     case "press": return locator.press(action.key);
     case "check": return locator.setChecked(action.checked);
-    case "select":
-      if (action.values !== undefined) return selectMany(page, locator, action.values, defaultMs);
-      await locator.selectOption({ value: action.value });
-      return;
+    case "select": return selectOptions(page, locator, selection(action), defaultMs);
     default: throw new Error();
   }
 }

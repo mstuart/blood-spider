@@ -80,6 +80,7 @@ jobs:
           python3 -I -B benchmarks/form_groups/aria.py ./spider
           python3 -I -B benchmarks/form_groups/landmarks.py ./spider
           python3 -I -B scripts/aria_columns.py ./spider
+          python3 -B scripts/row_headers.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -127,6 +128,9 @@ jobs:
       - run: python3 -I -B benchmarks/window_tail/test.py
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
+          python3 -I -B benchmarks/regions/test_experiment.py
+          python3 -I -B benchmarks/regions/experiment.py --check-freeze
+          python3 -I -B benchmarks/regions/experiment.py --verify benchmarks/regions/results.json
           python3 -I -B benchmarks/webmain/test_prospective.py
           python3 -I -B benchmarks/webmain/prospective.py --check-freeze
           python3 -I -B benchmarks/webmain/prospective.py --verify benchmarks/webmain/prospective-results.json
@@ -138,6 +142,14 @@ jobs:
           python3 -I -B benchmarks/refill_memory/test.py
           python3 -I -B benchmarks/rolling_buffer/test.py
           python3 -I -B benchmarks/scheduling/test.py
+          python3 -I -B scripts/rolling_workers.py ./spider --require-reuse
+          python3 -I -B scripts/rolling_workers.py ./spider --require-reuse --per-worker
+          python3 -I -B benchmarks/scheduling/test_paired.py
+          python3 -I -B benchmarks/scheduling/test_connections.py
+          python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/first.json
+          python3 -I -B benchmarks/scheduling/paired.py --verify benchmarks/scheduling/slots.json
+          python3 -I -B benchmarks/scheduling/connections.py --verify benchmarks/scheduling/connections.json
+          python3 -I -B benchmarks/scheduling/connections.py --smoke --spider ./spider
           python3 -I -B benchmarks/scheduling/schedule.py --verify benchmarks/scheduling/results.json
           python3 -I -B benchmarks/scheduling/schedule.py --smoke --spider ./spider
           python3 -I -B benchmarks/rolling_buffer/compare.py --verify benchmarks/rolling_buffer/results.json
@@ -207,12 +219,18 @@ jobs:
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
-          "$py" scripts/documents.py ./spider
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
+          "$py" scripts/documents.py ./spider --test-ocr
           "$py" scripts/ops.py ./spider
           python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider
       - run: python3 scripts/interactive.py ./spider
-      - run: python3 -I -B scripts/rolling.py ./spider
+      - name: Test both HTTP worker configurations
+        run: |
+          python3 -I -B scripts/rolling.py ./spider
+          python3 -I -B scripts/rolling.py ./spider --per-worker
+          python3 -I -B scripts/rolling_stress.py ./spider --per-worker
       - run: python3 -I -B scripts/reader_file.py ./spider
       - run: python3 -I -B scripts/filter_controls.py ./spider
       - run: python3 scripts/network.py ./spider
@@ -294,7 +312,7 @@ jobs:
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider
-          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs
+          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs
           python3 scripts/browser.py ./spider
           node bridge/installed-test.mjs
           node bridge/test.mjs

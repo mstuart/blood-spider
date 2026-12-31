@@ -77,4 +77,6 @@ pub struct Finding {
 pub struct Row {
     pub key: str = ""
     pub fields: Vec<Finding> = []
+    @std.Json(omit_empty)
+    pub row_header: Option<str> = .None
 }

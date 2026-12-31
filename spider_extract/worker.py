@@ -24,6 +24,8 @@ def run(args):
     mode = args["command"]
     notes = args.get("speaker_notes", False)
     require(not notes or (mode == "read" and kind == "pptx"), "--speaker-notes requires a PPTX file")
+    ocr = args.get("ocr", False)
+    require(not ocr or (mode == "read" and kind == "pdf"), "--ocr requires a PDF file")
     binary = mode == "read" and kind in ("pdf", "docx", "pptx", "xlsx")
     size = (16 if binary else 2) * MIB
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY)
@@ -32,7 +34,7 @@ def run(args):
         data = stream.read(size + 1)
     require(0 < len(data) <= size, "empty or oversized input")
     if binary:
-        return office.read(kind, data, speaker_notes=notes)
+        return office.read(kind, data, speaker_notes=notes, ocr=ocr)
     if mode == "structured" and kind in ("json", "csv", "jsonl"):
         return structured.records(kind, data.decode("utf-8-sig"))
     if mode == "query":

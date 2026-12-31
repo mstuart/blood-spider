@@ -150,3 +150,37 @@ test "XPath context predicates share traversal and text limits across branches" 
     let visits = XPathWork { visits: 999999 }
     assert (try evaluate_xpath(query, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
 }
+
+test "XPath direct text joins only fragments adjacent after removal" {
+    let html = r#"<main><p id="a">P<i>ad</i>ay <i>ad</i>now</p>
+        <p id="b">Pay<!--boundary--> now</p><p id="c">Pay<b>!</b> now</p>
+        <p id="d">First<b>!</b>Pa<i>ad</i>y now</p><p id="e"><i>ad</i></p></main>"#
+    let doc = Document.without(html, "i")?
+    let exact = doc.xpath("//p[text()='Pay now']/@id")?
+    assert exact.len() == 2 && exact[0] == "a" && exact[1] == "d"
+    let part = doc.xpath("//p[text()='Pay']/@id")?
+    assert part.len() == 2 && part[0] == "b" && part[1] == "c"
+    let different = doc.xpath("//p[text()!='Pay now']/@id")?
+    assert different.len() == 3 && different[0] == "b" && different[2] == "d"
+    assert doc.xpath("//p[not(text()='Pay now')]/@id")?.len() == 3
+    assert doc.xpath("//p[not(text())]/@id")?[0] == "e"
+    for test_path in ["contains(text(),'ay n')", "starts-with(text(),'Pay n')", "normalize-space(text())='Pay now'"] {
+        let matches = doc.xpath("//p[$test_path]/@id")?
+        assert matches.len() == 1 && matches[0] == "a"
+    }
+}
+
+test "XPath joins after removal share the string budget" {
+    let doc = Document.without("<p>a<i>ad</i>b</p>", "i")?
+    let page = doc.page
+    for path in ["//p[text()='ab']", "//p[normalize-space(text())='ab']"] {
+        let query = parse_xpath(path)?
+        let exact = XPathWork { visits: 999998, bytes: 16777214 }
+        assert evaluate_xpath(query, page, page.root(), mut exact)?.len() == 1
+        assert exact.visits == 1000000 && exact.bytes == 16777216
+        let visits = XPathWork { visits: 999999 }
+        assert (try evaluate_xpath(query, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
+        let bytes = XPathWork { bytes: 16777215 }
+        assert (try evaluate_xpath(query, page, page.root(), mut bytes)) is .Err(ExtractError.Limit)
+    }
+}

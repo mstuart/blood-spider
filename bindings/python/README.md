@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.35 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.36 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -20,6 +20,42 @@ Use `css`, `xpath`, `links`, `article`, `collection` or `markdown` on an HTML st
 For saved pages with different base URLs, call `spider.archive_links(pages)` with dictionaries with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `python3 -m unittest discover -s tests` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
+
+## Read embedded JSON-LD
+
+These methods require a CLI that lists `batch jsonld` in `spider --help`. Use `jsonld` for one saved HTML string or `jsonld_many` for a batch. Pass `type_name` to include matching objects inside other objects. Omit it for root objects and graph members.
+
+```python
+from blood_spider import Spider
+
+html = '<script type="application/ld+json">{"offers":{"@type":"Offer","price":9.25}}</script>'
+partial = '<script type="application/ld+json">bad</script>' + html
+for page in Spider().jsonld_many([html, partial], type_name="Offer"):
+    if page.error:
+        print(page.error)
+        continue
+    report = page.unwrap()
+    print(page.ok, report.items[0].pointer, report.issues)
+```
+
+Both reports contain an offer at `/offers`. The second has `ok=False` and an `invalid_json` issue for script 1. A page without matches also has `ok=False` and retains its report. Check `report.issues` before importing values. Python decodes JSON-LD fractions as `decimal.Decimal` and integers as `int`.
+
+## Reuse a link resolver
+
+For several batches of saved pages, open an archive session. The same offline worker resolves each relative link against that page's original URL.
+
+```python
+from blood_spider import Spider
+
+html = '<a href="next">Next</a>'
+with Spider().archive_session() as session:
+    print(session.links(html, "https://example.org/docs/"))
+    pages = [{"url": "https://example.net/news/", "html": html}]
+    for page in session.archive_links(pages):
+        print(page.error or page.value)
+```
+
+The first call resolves `https://example.org/docs/next` and the second resolves `https://example.net/news/next`. An invalid URL produces a page error in a batch and leaves the worker usable. Send one batch at a time, with at most 1,000 pages and 16 MiB of encoded input per call. Closing the session checks the exit status against all replies.
 
 ## Extract typed rows
 

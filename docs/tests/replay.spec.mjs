@@ -8,6 +8,24 @@ for (const route of ["report", "benchmarks"]) {
     page,
   }) => {
     await page.goto(`/${route}.html#body-replay`);
+    const region = page.locator("#region-coverage");
+    const results = JSON.parse(
+      await readFile("../benchmarks/regions/results.json", "utf8")
+    );
+    await expect(region.locator("tbody td")).toHaveText(
+      ["candidate", "previous", "trafilatura"].flatMap((key) => {
+        const row = results.summary.readers[key];
+        return [
+          row.site_f1.toFixed(4),
+          row.site_four.toFixed(4),
+          String(row.zero_tokens),
+        ];
+      })
+    );
+    const bounds = results.summary.paired.candidate_minus_trafilatura.paired95;
+    await expect(region).toContainText(
+      `from ${bounds[0].toFixed(4)} to ${bounds[1].toFixed(4)}`
+    );
     const news = page.locator("#historical-news");
     const { summary } = JSON.parse(
       await readFile("../benchmarks/daniel/results.json", "utf8")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 import threading
 import time
@@ -12,10 +13,14 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from functools import partial
 from typing import Generic, Literal, TypedDict, TypeVar
 
-__all__ = ["ArchivePage", "Article", "Collection", "Row", "Page", "Spider", "SpiderError", "ExtractionSession"]
+__all__ = [
+    "ArchivePage", "ArchiveSession", "Article", "Collection", "ExtractionSession",
+    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "Page", "Row", "Spider", "SpiderError",
+]
 T = TypeVar("T")
 
 
@@ -157,6 +162,77 @@ def _collection(value: object) -> Collection:
     return Collection(text=text, blocks=count, region=value["region"])
 
 
+@dataclass(frozen=True)
+class JsonLdItem:
+    script: int
+    pointer: str
+    value: dict[str, object]
+
+
+@dataclass(frozen=True)
+class JsonLdIssue:
+    script: int
+    reason: str
+
+
+@dataclass(frozen=True)
+class JsonLdReport:
+    """Matches and rejected scripts from one page, both in script order."""
+
+    scripts: int
+    items: list[JsonLdItem]
+    issues: list[JsonLdIssue]
+
+
+def _jsonld(value: object) -> JsonLdReport:
+    if not isinstance(value, dict) or value.keys() != {"scripts", "items", "issues"}:
+        raise ValueError("invalid JSON-LD report")
+    count = value["scripts"]
+    if (
+        type(count) is not int or not 0 <= count <= 256
+        or not isinstance(value["items"], list) or len(value["items"]) > 10_000
+        or not isinstance(value["issues"], list) or len(value["issues"]) > count
+    ):
+        raise ValueError("invalid JSON-LD counts")
+    issues = []
+    rejected = set()
+    previous = 0
+    for issue in value["issues"]:
+        if not isinstance(issue, dict) or issue.keys() != {"script", "reason"}:
+            raise ValueError("invalid JSON-LD issue")
+        script = issue["script"]
+        if type(script) is not int or not previous < script <= count or issue["reason"] not in (
+            "empty", "external", "invalid_json", "duplicate_key", "invalid_node", "invalid_type"
+        ):
+            raise ValueError("invalid JSON-LD issue")
+        previous = script
+        rejected.add(script)
+        issues.append(JsonLdIssue(script, issue["reason"]))
+    items = []
+    seen = set()
+    previous = 0
+    for item in value["items"]:
+        if not isinstance(item, dict) or item.keys() != {"script", "pointer", "value"}:
+            raise ValueError("invalid JSON-LD item")
+        script = item["script"]
+        pointer = _string(item["pointer"])
+        if (
+            type(script) is not int or not 1 <= script <= count or script < previous
+            or script in rejected or not isinstance(item["value"], dict)
+            or len(pointer.encode("utf-8")) > 4096 or (pointer and not pointer.startswith("/"))
+            or re.search(r"~(?![01])", pointer) or (script, pointer) in seen
+        ):
+            raise ValueError("invalid JSON-LD match")
+        seen.add((script, pointer))
+        previous = script
+        items.append(JsonLdItem(script, pointer, item["value"]))
+    return JsonLdReport(count, items, issues)
+
+
+def _invalid_number(token: str):
+    raise ValueError("non-finite JSON number")
+
+
 def _unique(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
@@ -165,10 +241,18 @@ def _unique(pairs):
 
 
 def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> Page[T]:
-    row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    if key == "jsonld":
+        row = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=_unique,
+            parse_float=Decimal, parse_constant=_invalid_number,
+        )
+    else:
+        row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     if not isinstance(row, dict) or type(row.get("ok")) is not bool:
         raise ValueError("invalid status")
     ok = row["ok"]
+    if key == "jsonld" and len(row) != 2:
+        raise ValueError("invalid JSON-LD envelope")
     if "error" in row:
         if ok or key in row or not _string(row["error"]):
             raise ValueError("invalid error")
@@ -176,6 +260,8 @@ def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> P
     value = parse(row[key])
     if key == "rows":
         expected = all(item.ok for item in value)
+    elif isinstance(value, JsonLdReport):
+        expected = bool(value.items) and not value.issues
     elif key in ("values", "links"):
         expected = True
     else:
@@ -272,7 +358,7 @@ def _replies(
     for index, raw in enumerate(lines[:-1], 1):
         try:
             results.append(_decode(raw, key, parse))
-        except (KeyError, ValueError, TypeError, RecursionError) as error:
+        except (KeyError, ValueError, TypeError, RecursionError, InvalidOperation) as error:
             raise SpiderError(f"invalid {mode} reply for page {index}") from error
     return results
 
@@ -385,9 +471,30 @@ class Spider:
     def links_many(self, pages: Iterable[str], base_url: str) -> list[Page[list[str]]]:
         return self._batch("links", base_url, pages, "links", _strings)
 
+    def archive_session(self) -> ArchiveSession:
+        """Reuse one offline links worker across batches of saved pages."""
+        return ArchiveSession(self)
+
     def archive_links(self, pages: Iterable[ArchivePage]) -> list[Page[list[str]]]:
         """Resolve same-origin links against each saved page's own URL in one batch."""
         return self._batch("links", None, pages, "links", _strings, archive=True)
+
+    def jsonld_many(
+        self, pages: Iterable[str], *, type_name: str | None = None
+    ) -> list[Page[JsonLdReport]]:
+        """Keep complete, partial and empty JSON-LD reports in page order."""
+        options: tuple[str, ...] = ()
+        if type_name is not None:
+            name = _string(type_name)
+            if (not name or name != name.strip() or name.startswith("--")
+                    or "\0" in name or len(name.encode("utf-8")) > 8192):
+                raise ValueError("invalid JSON-LD type")
+            options = ("--type", name)
+        return self._batch("jsonld", None, pages, "jsonld", _jsonld, options)
+
+    def jsonld(self, html: str, *, type_name: str | None = None) -> JsonLdReport:
+        """Read inline JSON-LD. Inspect issues before importing partial results."""
+        return self.jsonld_many([html], type_name=type_name)[0].unwrap()
 
     def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
         return self._batch("article", None, pages, "article", _article)
@@ -586,9 +693,9 @@ class _Pipes:
             raise SpiderError(self.fault)
         if self.single_use:
             return code  # The batch caller checks the exit status.
-        _check_exit(code, self.stderr, "extract")
+        _check_exit(code, self.stderr, self.mode)
         if premature:
-            raise SpiderError("Spider extract exited before the session ended")
+            raise SpiderError(f"Spider {self.mode} exited before the session ended")
         return code
 
     def exchange(self, data: bytearray, count: int) -> bytearray:
@@ -614,27 +721,18 @@ class _Pipes:
                 return output
         # A rejected schema can terminate the process before its first reply.
         self.finish(deadline)
-        raise SpiderError("Spider extract closed stdout before the session ended")
+        raise SpiderError(f"Spider {self.mode} closed stdout before the session ended")
 
 
-class ExtractionSession:
-    """A single fixed-rule worker opened by Spider.extract_session()."""
+_SessionT = TypeVar("_SessionT", bound="_BatchSession")
 
-    def __init__(
-        self,
-        client: Spider,
-        *,
-        schema: str | os.PathLike[str] | None = None,
-        baseline: str | os.PathLike[str] | None = None,
-        memory: str | os.PathLike[str] | None = None,
-        recover_at: int | None = None,
-    ):
-        options = _extract_options(schema, baseline, memory, recover_at)
-        self._parse = partial(_rows, recovery=recover_at is not None)
+
+class _BatchSession:
+    def __init__(self, client: Spider, mode: str, options: tuple[str, ...] = ()):
         self._lock = threading.Lock()
         self._entered = self._issues = False
         try:
-            self._pipes = _Pipes([client.binary, "batch", "extract", *options], client.timeout)
+            self._pipes = _Pipes([client.binary, "batch", mode, *options], client.timeout)
         except OSError as error:
             raise SpiderError(f"cannot run Spider ({error})") from error
         self._abort = weakref.finalize(self, self._pipes.abort)
@@ -642,20 +740,20 @@ class ExtractionSession:
     @contextmanager
     def _operation(self, *, closing: bool = False) -> Iterator[None]:
         if self._pipes.inherited:
-            raise SpiderError("Spider extract session belongs to another process")
+            raise SpiderError(f"Spider {self._pipes.mode} session belongs to another process")
         if not self._lock.acquire(blocking=False):
-            raise SpiderError("Spider extract session is busy")
+            raise SpiderError(f"Spider {self._pipes.mode} session is busy")
         try:
             if not closing and not self._abort.alive:
-                raise SpiderError("Spider extract session is closed")
+                raise SpiderError(f"Spider {self._pipes.mode} session is closed")
             yield
         finally:
             self._lock.release()
 
-    def __enter__(self) -> ExtractionSession:
+    def __enter__(self: _SessionT) -> _SessionT:
         with self._operation():
             if self._entered:
-                raise SpiderError("Spider extract session already entered")
+                raise SpiderError(f"Spider {self._pipes.mode} session already entered")
             self._entered = True
             return self
 
@@ -668,22 +766,19 @@ class ExtractionSession:
             with self._operation(closing=True):
                 self._abort()
 
-    def extract_many(self, pages: Iterable[str]) -> list[Page[list[Row]]]:
-        """Send one bounded batch, retaining individual errors in page order."""
+    def _exchange(
+        self, pages: Iterable[str | ArchivePage], key: str, parse: Callable[[object], T]
+    ) -> list[Page[T]]:
         with self._operation():
-            data, count = _frames(pages)
+            data, count = _frames(pages, archive=self._pipes.mode == "links")
             try:
                 raw = self._pipes.exchange(data, count)
-                results = _replies(raw, count, "extract", "rows", self._parse)
+                results = _replies(raw, count, self._pipes.mode, key, parse)
                 self._issues |= any(not result.ok for result in results)
                 return results
             except BaseException:
                 self._abort()
                 raise
-
-    def extract(self, html: str) -> list[Row]:
-        """Return a single page's rows or raise SpiderError for a rejected page."""
-        return self.extract_many([html])[0].unwrap()
 
     def close(self) -> None:
         """Finish the stream and verify the exit status over every call."""
@@ -700,3 +795,43 @@ class ExtractionSession:
             except BaseException:
                 self._abort()
                 raise
+
+
+class ExtractionSession(_BatchSession):
+    """A single fixed-rule worker opened by Spider.extract_session()."""
+
+    def __init__(
+        self,
+        client: Spider,
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ):
+        options = _extract_options(schema, baseline, memory, recover_at)
+        self._parse = partial(_rows, recovery=recover_at is not None)
+        super().__init__(client, "extract", options)
+
+    def extract_many(self, pages: Iterable[str]) -> list[Page[list[Row]]]:
+        """Send one bounded batch, retaining individual errors in page order."""
+        return self._exchange(pages, "rows", self._parse)
+
+    def extract(self, html: str) -> list[Row]:
+        """Return a single page's rows or raise SpiderError for a rejected page."""
+        return self.extract_many([html])[0].unwrap()
+
+
+class ArchiveSession(_BatchSession):
+    """One offline link resolver opened by Spider.archive_session()."""
+
+    def __init__(self, client: Spider):
+        super().__init__(client, "links")
+
+    def archive_links(self, pages: Iterable[ArchivePage]) -> list[Page[list[str]]]:
+        """Use each page's URL and retain individual errors in input order."""
+        return self._exchange(pages, "links", _strings)
+
+    def links(self, html: str, base_url: str) -> list[str]:
+        """Resolve one page or raise SpiderError if the worker rejects it."""
+        return self.archive_links([{"url": base_url, "html": html}])[0].unwrap()

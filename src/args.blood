@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.35.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.36.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -25,6 +25,7 @@ priv const HELP: str = r#"spider 0.35.0 — extract web data and detect selector
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
   spider batch article
+  spider batch jsonld [--type NAME]
   spider batch markdown [--main]
   spider batch collection [--filter-controls]
   spider batch links [BASE_URL]
@@ -41,7 +42,7 @@ priv const HELP: str = r#"spider 0.35.0 — extract web data and detect selector
   spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
                         | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100]
                         | --memory MEMORY [--recover-at 75..100])
-  spider crawl URL [--depth N] [--limit N] [--jobs N] [--window N [--rolling]] [--state FILE | --journal DIR] [--resume]
+  spider crawl URL [--depth N] [--limit N] [--jobs N] [--window N [--rolling | --rolling-per-worker]] [--state FILE | --journal DIR] [--resume]
                    [--keep-going] [--stats FILE]
                    [--allow-path PREFIX] [--deny-path PREFIX] [--drop-query KEY]
                    [--schema FILE | --css CSS | --xpath PATH]
@@ -98,6 +99,7 @@ priv struct Options {
     stats: str = ""
     stream: bool = false
     rolling: bool = false
+    per_worker: bool = false
     net: CrawlOptions = CrawlOptions {}
 }
 
@@ -189,7 +191,12 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if (cmd == "crawl" || offline) && key == "--collections" { cfg.collections = true; continue }
         if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
-        if cmd == "crawl" && key == "--rolling" { cfg.rolling = true; continue }
+        if cmd == "crawl" && (key == "--rolling" || key == "--rolling-per-worker") {
+            if cfg.rolling { fail .Option }
+            cfg.rolling = true
+            cfg.per_worker = key == "--rolling-per-worker"
+            continue
+        }
         if cmd == "crawl" && key == "--stream" { cfg.stream = true; continue }
         if cmd == "crawl" && key == "--paginate" { cfg.net.paginate = true; continue }
         if cmd == "crawl" && key == "--auto-throttle" { cfg.net.auto_throttle = true; continue }
@@ -258,7 +265,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         let url = std.text.ascii_lower_str(cfg.input)
         let secure = url.starts_with("https://") && !cfg.net.https_pool.is_empty() && cfg.net.window > 16
         let plain = url.starts_with("http://") && cfg.net.https_pool.is_empty() && cfg.net.window <= 16
-        if (!secure && !plain) || !cfg.stream || cfg.net.window == 0 ||
+        if (cfg.per_worker && !plain) || (!secure && !plain) || !cfg.stream || cfg.net.window == 0 ||
             !cfg.net.renderer.is_empty() || cfg.net.keep_going || cfg.articles || cfg.collections ||
             cfg.discovery || !cfg.baseline.is_empty() || !cfg.memory.is_empty() { fail .Option }
     }

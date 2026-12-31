@@ -178,10 +178,14 @@ pub fn Document.jsonld(doc: Document, type_name: str) -> JsonLdReport fails { Js
     move scan.report
 }
 
+priv fn ld_complete(report: JsonLdReport) -> bool {
+    !report.items.is_empty() && report.issues.is_empty()
+}
+
 priv fn jsonld_cli(cfg: Options) -> u8
     needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, http.Client } fails { Problem } {
     let page = one_page(cfg)?
     let result = try { jsonld(page.html, cfg.jsonld_type)? } catch { e => fail problem("JSON-LD extraction failed ($e)") }
-    let code: u8 = if result.items.is_empty() || !result.issues.is_empty() { 1 } else { 0 }
+    let code: u8 = if ld_complete(result) { 0 } else { 1 }
     write_result(cfg.output, "${std.json.encode(result)}\n", code)?
 }

@@ -48,6 +48,34 @@ Exit code `0` means Spider found at least one match and recorded no issues. Exit
 
 Exit code `2` indicates invalid arguments, an operational failure, or a page limit. A previous output file can remain in place. Spider accepts up to 2 MiB of HTML, 100,000 HTML nodes, 256 JSON-LD scripts, and 100,000 JSON values across scripts. It limits pointers to 4,096 bytes, results to 10,000 items, and the combined size of matched source values and their pointers to 4 MiB.
 
+## Read several saved pages
+
+Use `spider batch jsonld` to read HTML from standard input in one offline process. Send one JSON string per line. The optional `--type NAME` filter applies to every page. Spider treats filenames and URLs in the stream as literal text.
+
+Run this example from the repository root. It sends the sample product page twice and inserts a broken script before the second copy. Expect exit code `1` because that page needs review.
+
+```sh
+python3 - <<'PY' | ./spider batch jsonld --type Offer
+import json
+from pathlib import Path
+
+html = Path("examples/jsonld.html").read_text(encoding="utf-8")
+print(json.dumps(html))
+print(json.dumps('<script type="application/ld+json">bad</script>' + html))
+PY
+```
+
+Each reply occupies one line in input order. The first contains `"ok":true` and a `jsonld` object matching the offer report above. The second contains `"ok":false`, the offer from script 2 in `jsonld.items`, and an `invalid_json` issue for script 1 in `jsonld.issues`. Script numbers restart on each page.
+
+Check each reply before importing data.
+
+- Spider sets `ok` to `true` only when the report contains at least one match and no issues. Every report includes `scripts`, `items`, and `issues`.
+- An invalid input record or a page over the [JSON-LD limits](#handle-incomplete-reports) returns `ok: false` and an `error` string in place of `jsonld`. For example, `{"ok":false,"error":"limit"}` rejects that page. Spider continues with the next line.
+
+The process exits with code `0` if every reply succeeds or the stream is empty, and `1` if any reply has `ok: false`. Invalid arguments, [framing errors](pages/api.md#process-saved-pages-in-a-batch), or I/O failures stop the stream with code `2`.
+
+For other languages, [check each page's report in Python, Node.js or Rust](integrations.md#read-json-ld-from-several-saved-pages).
+
 ## Read a report in Blood
 
 Call `spider.jsonld(html, type_name)` with an HTML string and a type name. Pass `""` to omit the filter. The function needs no capabilities. It returns a `JsonLdReport` with `scripts`, `items`, and `issues`. Each item's `value` is a `std.json.Value`.

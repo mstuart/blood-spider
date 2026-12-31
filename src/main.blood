@@ -284,6 +284,10 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         }
     }
     if args.len() == 4 && args[0] == "batch" {
+        if args[1] == "jsonld" {
+            if args[2] != "--type" || args[3].is_empty() || args[3].starts_with("--") { return 2 }
+            return serve_batch("jsonld", args[3])
+        }
         if (args[1] != "css" && args[1] != "xpath") || args[3] != "--repair-html" ||
             args[2].is_empty() || args[2].starts_with("--") { return 2 }
         return serve_batch(args[1], args[2], .None, true)
@@ -299,7 +303,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.35.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.36.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

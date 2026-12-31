@@ -1,4 +1,4 @@
-use blood_spider::{Extraction, Rule, Spider};
+use blood_spider::{ArchivePage, Extraction, Page, Rule, Spider};
 use std::{
     io::{ErrorKind, Result},
     path::{Path, PathBuf},
@@ -9,6 +9,33 @@ fn example(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../examples")
         .join(name)
+}
+
+#[test]
+fn archive_session_resolves_each_page_against_its_own_url() -> Result<()> {
+    let spider = Spider::default();
+    let html = r#"<a href="next#top">東京</a><a href="https://a.test/more">More</a>"#;
+    let pages =
+        ["https://a.test/docs/", "offline", "https://b.test/"].map(|url| ArchivePage { url, html });
+    let expected = spider.archive_links(&pages)?;
+    let mut session = spider.archive_session()?;
+    assert!(session.archive_links(&[])?.is_empty());
+    assert_eq!(Page::Ok(session.links(html, pages[0].url)?), expected[0]);
+    assert_eq!(
+        session.archive_links(&[pages[0]; 1001]).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        session.links(html, "offline").unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(session.archive_links(&pages)?, expected);
+    assert_eq!(
+        session.links(html, "https://b.test/")?,
+        ["https://b.test/next"]
+    );
+    session.close()?;
+    spider.archive_session()?.close()
 }
 
 #[test]

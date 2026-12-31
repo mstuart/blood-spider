@@ -129,6 +129,8 @@ Target one element for each control action. Use a separate `wait` for asynchrono
 | `{"click":"button.search"}`                 | Click an actionable element.                                                                                |
 | `{"hover":"#filters"}`                      | Move the pointer over the element.                                                                          |
 | `{"select":"#color","value":"blue"}`        | Select a native option by its exact value, up to 1,024 characters.                                          |
+| `{"select":"#color","label":"Blue ink"}`    | Choose the first option with this exact label, up to 1,024 characters.                                      |
+| `{"select":"#row","index":1}`               | Choose the second option. Positions start at 0 and count options across groups.                             |
 | `{"check":"#stock","checked":false}`        | Set a checkbox to the requested state. Repeating the action leaves it in that state.                        |
 | `{"press":"#query","key":"Enter"}`          | Focus the element and press `Enter`, `Escape`, `Tab`, `ArrowUp`, `ArrowDown`, `ArrowLeft`, or `ArrowRight`. |
 | `{"scroll":3}`                              | Scroll down 600 pixels per step at 100 ms intervals, up to 50 steps.                                        |
@@ -137,19 +139,27 @@ Target one element for each control action. Use a separate `wait` for asynchrono
 | `{"load":"load"}`                           | Wait for `load`, `domcontentloaded`, or `networkidle`.                                                      |
 | `{"waitMs":100}`                            | Pause for 1 to 5,000 ms.                                                                                    |
 
+### Select by label or position
+
+If a site generates new option values on every visit, use `label` to match the name shown in the menu. For `<option value="19" label="Foil">Silver</option>`, choose `{"select":"#row","label":"Foil"}`. When the option has no `label` attribute, the browser uses its text. Matching is case-sensitive.
+
+Use `index` when labels repeat and the order is predictable. Count placeholders and disabled options too. If the site reorders options as it loads, [wait for the list to settle](#wait-for-an-update) before selecting by position. In a [live session](#keep-a-page-open), send `{"op":"select","selector":"#row","index":1}`.
+
 ### Select several options
 
-For a native `<select multiple>`, pass `values` to replace the entire selection at once. Separate `value` actions leave only the last choice selected. This example picks two topics, reads the selected options in document order and clears the control.
+For a native `<select multiple>`, pass `values`, `labels`, or `indices` to replace the entire selection at once. Separate actions leave only the last choice selected. This example picks two topics, reads the selected values in document order and clears the control.
 
 ```json
 [
-  { "select": "#topics", "values": ["music", "art"] },
+  { "select": "#topics", "labels": ["Music", "Art"] },
   { "extract": "#topics option:checked", "attr": "value" },
   { "select": "#topics", "values": [] }
 ]
 ```
 
-Use up to 16 distinct strings of at most 1,024 characters each. Omit `value` when using `values`. The selector must match one multiple select. Spider waits for a visible, enabled control and the first option with each exact value to be present and enabled. It then updates the selection and fires one `input` event followed by one `change` event. If a choice never arrives, the action times out without applying a partial selection.
+Use one selection argument per action. Each array accepts up to 16 distinct entries. Use strings of at most 1,024 characters for values or labels and nonnegative integers for positions. An empty array clears the selection.
+
+Spider waits for a visible, enabled control and the first option matching each choice to be present and enabled. It then updates the selection and fires one `input` event followed by one `change` event. If a choice never arrives, the action times out without applying a partial selection.
 
 Use `:checked` for the current selection. The `selected` attribute describes the initial state. If options lack explicit `value` attributes, omit `attr` to read their text. In a [live session](#keep-a-page-open), send `{"op":"select","selector":"#topics","values":["music","art"]}`.
 
@@ -560,4 +570,6 @@ Spider reads `/robots.txt` without cookies and applies `BloodSpider` rules, incl
 
 Chromium reports offline network status because Spider supplies each allowed response separately. Applications that require online status, streaming, cross-origin frames or POST may render incompletely.
 
-Run `node --test renderer/browser-collections.test.mjs` to compare collection with a direct Playwright walk through a virtualized list. Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. Run `python3 scripts/browser_smart.py` with the native binary built to focus on selective browsing, pooled isolation, authenticated state, frames, assets and API projections. The full binary test also runs `discover` and `article` on the saved field notes.
+Run `node --test renderer/browser-*.test.mjs` to compare option selection, collection, frame waits, and response filters with direct Playwright calls on local fixtures.
+
+Run `python3 scripts/browser.py ./spider` or `python3 scripts/browser.py --adapter-only` to check redirects, scripts, API calls, sessions, dynamic lists, shadow roots, output files, and blocked requests against two loopback servers. Run `python3 scripts/browser_smart.py` with the native binary built to focus on selective browsing, pooled isolation, authenticated state, frames, assets and API projections. The full binary test also runs `discover` and `article` on the saved field notes.

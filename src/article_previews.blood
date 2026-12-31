@@ -44,10 +44,9 @@ priv fn preview_shape(lines: [Passage]) -> bool {
 }
 
 priv fn note_preview(mark: str, start: u64, mut state: Reading) {
-    let item = false
-    for token in mark.split_whitespace() {
-        if token == "news-item" || token == "newsitem" { item = true; break }
-    }
+    let item = for token in mark.split_whitespace() {
+        if token == "news-item" || token == "newsitem" { break true }
+    } else { false }
     let end = state.lines.len()
     if !item || !preview_shape(state.lines.view_of()[start..end]) { return }
     let run = state.previews

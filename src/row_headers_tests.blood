@@ -1,0 +1,105 @@
+namespace spider
+
+priv const CITY_TABLE: str = r#"<table><thead><tr><th>City</th><th>Rent</th><th>Tax</th></tr></thead><tbody>
+    <tr data-id="1"><th scope="row">Boston</th><td>90</td><td><b class="amount" data-testid="tax">5</b></td></tr>
+    <tr data-id="2"><th scope="row">Miami</th><td>80</td><td><b class="amount" data-testid="tax">4</b></td></tr>
+    </tbody></table>"#
+priv const CITY_SCHEMA: str = r#"{"rows":"tbody tr","key":"slot","fields":[
+    {"name":"slot","css":":scope","attr":"data-id"},
+    {"name":"tax","css":".amount","type":"integer","witness":"[data-testid=tax]"},
+    {"name":"rent","xpath":"./td[1]","type":"integer"},
+    {"name":"note","css":"i","required":false}]}"#
+
+test "a recycled slot with another city's heading vetoes direct fields and witness recovery" {
+    let c = parse_contract(CITY_SCHEMA)?
+    let saved = extract(CITY_TABLE,c,[])?
+    assert saved[0].row_header == .Some("boston") && saved[1].row_header == .Some("miami")
+    let moved = CITY_TABLE.replace("class=\"amount\"","class=\"new\"").replace(">5<",">8<")
+    assert recover(moved,c,saved.view_of(),75)?[0].fields[1].value == "8"
+    for html in [CITY_TABLE.clone(),moved.clone()] {
+        let changed = html.replace("Boston","<em>MIAMI</em>").replace(">90<","><i>99</i><")
+        let strict = extract(changed,c,saved.view_of())?
+        let relaxed = recover(changed,c,saved.view_of(),75)?
+        for result in [move strict,move relaxed] {
+            assert result[0].fields[0].value == "1"
+            for i in 1..4 {
+                let finding = result[0].fields[i]
+                assert finding.status == "drift" && finding.detail.contains("row header")
+                assert finding.value.is_empty() && finding.witness_value.is_empty()
+            }
+            assert result[1].fields[1].value == "4" && result[1].fields[2].value == "80"
+        }
+    }
+}
+
+test "keyed renames and headings shared across approved keys do not imply reassignment" {
+    let c = parse_contract(CITY_SCHEMA)?
+    let saved = extract(CITY_TABLE,c,[])?
+    let renamed = CITY_TABLE.replace("Miami","Orlando").replace(">4<",">11<")
+    for html in [renamed.clone(),renamed.replace("scope=\"row\"","")] {
+        assert recover(html,c,saved.view_of(),75)?[1].fields[1].value == "11"
+    }
+    let repeated = CITY_TABLE.replace("Miami","Boston")
+    let prior = extract(repeated,c,[])?
+    assert verified(extract(repeated,c,prior.view_of())?.view_of())
+    let a = record(CITY_TABLE,CITY_SCHEMA)?
+    let b = record(renamed,CITY_SCHEMA)?
+    let memory = read_memory(learn_memory([a.clone(),b.clone()])?)?
+    assert extract_memory(renamed.replace("Boston","Miami"),memory,75)?[0].fields[1].status == "drift"
+    let shared = record(renamed.replace("Boston","Miami"),CITY_SCHEMA)?
+    let both = read_memory(learn_memory([move a,move shared])?)?
+    assert extract_memory(CITY_TABLE,both,75)?[1].fields[1].status == "ok"
+    let second = r#"<tr data-id="2"><th scope="row">Miami</th><td>80</td><td><b class="amount" data-testid="tax">4</b></td></tr>"#
+    for removed in [CITY_TABLE.replace(second,""),CITY_TABLE.replace("data-id=\"2\"","")] {
+        assert (try extract_memory(removed,memory,75)) is .Err(ExtractError.Key)
+        assert (try recover(removed,c,saved.view_of(),75)) is .Err(ExtractError.Key)
+    }
+}
+
+test "an unkeyed selected row needs a saved visible heading even when the column matches" {
+    let c = Contract { rows: "tbody tr:first-child", fields: [Field { name: "rent", xpath: "./td[1]" }] }
+    let saved = extract(CITY_TABLE,c,[])?
+    assert saved[0].row_header == .Some("boston")
+    let fresh = CITY_TABLE.replace("Boston","<em>BOSTON</em>").replace(">90<",">100<")
+    assert recover(fresh,c,saved.view_of(),75)?[0].fields[0].value == "100"
+    for html in [
+        fresh.replace("BOSTON","Austin"),fresh.replace("scope=\"row\"",""),
+        fresh.replace("scope=\"row\"","scope=\"row\" hidden"),
+        fresh.replace("scope=\"row\"","scope=\"row\" rowspan=2"),
+        fresh.replace("scope=\"row\"","scope=\"row\" aria-label=Boston"),
+        fresh.replace("</th><td>100","</th><th scope=row>Boston</th><td>100"),
+    ] {
+        assert extract(html,c,saved.view_of())?[0].fields[0].status == "drift"
+        assert recover(html,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "an unkeyed row can keep any approved heading, never an unknown one" {
+    let schema = r#"{"rows":"tbody tr:first-child","fields":[{"name":"rent","xpath":"./td[1]"}]}"#
+    let renamed = CITY_TABLE.replace("Boston","Boston Center")
+    let first = record(CITY_TABLE,schema)?
+    let second = record(renamed,schema)?
+    let memory = read_memory(learn_memory([move first,move second])?)?
+    for page in [CITY_TABLE.clone(),renamed.clone()] {
+        assert extract_memory(page,memory,75)?[0].fields[0].value == "90"
+    }
+    let another = CITY_TABLE.replace("Boston","Miami")
+    assert extract_memory(another,memory,75)?[0].fields[0].status == "drift"
+}
+
+test "legacy row headings are rebuilt from the saved HTML and supplied headings must match" {
+    let first = record(CITY_TABLE,CITY_SCHEMA)?
+    let second = record(CITY_TABLE.replace(">5<",">8<"),CITY_SCHEMA)?
+    let snapshot = std.json.encode(first)
+    let history = learn_memory([first.clone(),second.clone()])?
+    let extra = ",\"row_header\":\"boston\""
+    assert snapshot.contains(extra)
+    let legacy = snapshot.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == first.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == first.expected
+    let memory = read_memory(history.replace(extra,""))?
+    assert extract_memory(CITY_TABLE.replace("Miami","Boston"),memory,75)?[1].fields[1].status == "drift"
+    let forged = ",\"row_header\":\"other\""
+    assert (try read_snapshot(snapshot.replace(extra,forged))) is .Err(InputError.Snapshot)
+    assert (try read_memory(history.replace(extra,forged))) is .Err(MemoryError.Unverified)
+}

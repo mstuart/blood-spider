@@ -358,6 +358,46 @@ async function stubSession(t, body, timeoutMs) {
   return (await stubClient(t, body, timeoutMs)).extractSession({ schema: "stub" });
 }
 
+test("archive sessions resolve each page against its own URL across calls", async () => {
+  const html = '<a href="next#top">東京</a><a href="https://a.test/more">More</a>';
+  const pages = ["https://a.test/docs/", "offline", "https://b.test/"].map(url => ({ url, html }));
+  const expected = await spider.archiveLinks(pages);
+  const session = spider.archiveSession();
+  try {
+    assert.deepEqual(await session.archiveLinks([]), []);
+    const one = session.links(html, pages[0].url);
+    await assert.rejects(session.archiveLinks([]), /busy/);
+    assert.deepEqual(await one, expected[0].value);
+    await assert.rejects(session.archiveLinks([pages[0], { html }]), TypeError);
+    await assert.rejects(session.links(html, "offline"), /invalid_url/);
+    assert.deepEqual(await session.archiveLinks(new Set(pages)), expected);
+    assert.deepEqual(await session.links(html, "https://b.test/"), ["https://b.test/next"]);
+  } finally {
+    await session.close();
+  }
+  await assert.rejects(session.archiveLinks([]), /closed/);
+});
+
+test("archive sessions reuse one worker and reject malformed link replies", async (t) => {
+  const client = await stubClient(t, `
+    if (process.argv.slice(2).join(" ") !== "batch links") process.exit(2);
+    let count = 0;
+    lines.on("line", line => {
+      const { url } = JSON.parse(line);
+      console.log(JSON.stringify({ ok: true, links: ++count < 3 ? [url + count] : [null] }));
+    });
+  `);
+  const session = client.archiveSession();
+  try {
+    assert.deepEqual(await session.links("", "https://a.test/"), ["https://a.test/1"]);
+    assert.deepEqual(await session.links("", "https://b.test/"), ["https://b.test/2"]);
+    await assert.rejects(session.links("", "https://c.test/"), /Invalid links reply/);
+    await assert.rejects(session.archiveLinks([]), /closed/);
+  } finally {
+    await session.close();
+  }
+});
+
 test("duplicate JSON members reject the batch and end a session", async (t) => {
   const client = await stubClient(t, 'lines.on("line", line => console.log(JSON.parse(line)));');
   const rule = { schema: "stub" };
@@ -444,4 +484,67 @@ test("session deadlines cover stalled requests and stalled shutdown", async (t) 
   const stuck = await stubSession(t, 'setInterval(() => {}, 1000);', 100);
   await assert.rejects(stuck.close(), /timed out/);
   await assert.rejects(stuck.close(), /timed out/);
+});
+
+test("native JSON-LD preserves matches and reports rejected scripts", async () => {
+  const html = '<script type="application/ld+json">{"offers":{"@type":"Offer","price":9.25}}</script>';
+  const partial = '<script type="application/ld+json">bad</script>' + html;
+  const options = { type: "Offer" };
+  assert.equal((await spider.jsonld(html)).items[0].pointer, "");
+  const pages = await spider.jsonldMany([html, partial, "", "x".repeat(2097153), html], options);
+  assert.deepEqual(pages.map(page => page.ok), [true, false, false, false, true]);
+  assert.deepEqual(pages[0], pages[4]);
+  assert.deepEqual(pages[1].value, await spider.jsonld(partial, options));
+  assert.equal(pages[1].value.items[0].pointer, "/offers");
+  assert.deepEqual(pages[1].value.issues, [{ script: 1, reason: "invalid_json" }]);
+  assert.deepEqual(pages[2].value, { scripts: 0, items: [], issues: [] });
+  assert.deepEqual(pages[3], { ok: false, error: "limit" });
+  const exact = html.replace("9.25", "1.23456789012345678900");
+  const [line] = await spider.jsonldLines([exact], options);
+  assert.ok(line.includes('"price":1.23456789012345678900'));
+});
+
+test("JSON-LD rejects invalid type filters before starting a worker", async () => {
+  const offline = new Spider({ binary: "missing" });
+  for (const type of [null, 5, "", " Offer", "X ", "--type", "a\0", "é".repeat(4097)]) {
+    await assert.rejects(offline.jsonldMany([], { type }), TypeError);
+  }
+  await assert.rejects(offline.jsonld("x", { typeName: "X" }), TypeError);
+  await assert.rejects(offline.jsonldLines([], { type: "" }), TypeError);
+});
+
+test("JSON-LD protocol validates script positions, pointers, cumulative status and numbers", {
+  skip: !process.env.SPIDER_JSONLD_BIN,
+}, async () => {
+  const client = new Spider({ binary: process.env.SPIDER_JSONLD_BIN });
+  assert.equal((await client.jsonld("root")).items[0].pointer, "");
+  assert.deepEqual(await client.jsonldMany([]), []);
+  const pages = await client.jsonldMany(["good", "partial", "limit", "empty", "good"], { type: "Offer" });
+  assert.deepEqual(pages.map(page => page.ok), [true, false, false, false, true]);
+  assert.deepEqual(pages[0], pages[4]);
+  assert.deepEqual(pages[1].value, {
+    scripts: 2,
+    items: [{ script: 2, pointer: "/a~1b/~0", value: { "@type": "Offer", price: 9.25, sku: "東京" } }],
+    issues: [{ script: 1, reason: "invalid_json" }],
+  });
+  assert.deepEqual(pages[2], { ok: false, error: "limit" });
+  assert.deepEqual(pages[3].value, { scripts: 0, items: [], issues: [] });
+  await assert.rejects(client.jsonld("limit"), /limit/);
+  const lines = await client.jsonldLines(["exact", "partial", "limit", "empty", "good"], { type: "Offer" });
+  assert.equal(lines.length, 5);
+  assert.equal(lines[0], '{"ok":true,"jsonld":{"scripts":1,"items":[{"script":1,"pointer":"",' +
+    '"value":{"@type":"Offer","sku":123456789012345678901234567890,' +
+    '"price":1.23456789012345678900,"quoted":"1.23456789012345678900",' +
+    '"nested":[1e400,1e-400,-0,{"$serde_json::private::RawValue":"false"}]}}],"issues":[]}}');
+  assert.deepEqual(JSON.parse(lines[1]), { ok: false, jsonld: pages[1].value });
+  assert.deepEqual(JSON.parse(lines[2]), pages[2]);
+  assert.deepEqual(JSON.parse(lines[3]), { ok: false, jsonld: pages[3].value });
+  assert.deepEqual(JSON.parse(lines[4]), { ok: true, jsonld: pages[4].value });
+  assert.deepEqual(await client.jsonldLines([]), []);
+  await assert.rejects(client.jsonld("exact"), /Invalid jsonld reply/);
+  for (const name of ["count", "pointer", "script", "duplicate", "value", "conflict", "reason",
+    "oversize", "extra", "status", "unsafe", "wrong-exit", "missing"]) {
+    await assert.rejects(client.jsonldMany([name]), SpiderError);
+    if (name !== "unsafe") await assert.rejects(client.jsonldLines([name]), SpiderError);
+  }
 });

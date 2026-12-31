@@ -136,14 +136,17 @@ pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> V
     for scope in scopes {
         visits += page.descendants(scope).len() * compiled.columns.len() * memory.revisions.len()
         if visits > 2000000 { fail .Limit }
-        let row = Row { key: "0" }
+        let row = Row { key: "0", row_header: row_header(page,labels,scope) }
         if compiled.key is .Some(i) {
             let id = inspect_direct(page, labels, scope, latest.plan.spec.fields[i], compiled.columns[i], .None, 0)?
             if id.status != "ok" || !latest.positions.contains(id.value) || !seen.insert(id.value.clone()) { fail .Key }
             row.key = move id.value
         }
+        let drift = row_header_conflict(memory.header_keys,row,compiled.key.is_some())
         for i in 0..compiled.columns.len() {
-            let finding = memory_field(page, labels, scope, memory, row.key, i, minimum)?
+            let finding = if drift && compiled.key != .Some(i) {
+                row_header_drift(latest.plan.spec.fields[i],compiled.key.is_some())
+            } else { memory_field(page, labels, scope, memory, row.key, i, minimum)? }
             if compiled.key == .Some(i) && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }

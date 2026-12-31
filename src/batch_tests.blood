@@ -63,3 +63,32 @@ test "batch memory withholds review data and uses only approved layouts" {
     assert batch_fields(html,rule).line == accepted.line
     assert batch_fields(html,strict).line == proposal.line
 }
+
+test "batch JSON-LD keeps full reports for filtered matches, partial pages and misses" {
+    let page = r#"<script type="application/ld+json">{"@graph":[{"@type":"Product","offers":{"@type":"Offer","price":9.00}}]}</script>"#
+    let input = std.json.encode(page)
+    let roots = jsonld(page, "")?
+    assert batch_record("jsonld", input).line == "{\"ok\":true,\"jsonld\":${std.json.encode(roots)}}\n"
+    let offer = jsonld(page, "Offer")?
+    let first = batch_record("jsonld", input, "Offer")
+    assert first.ok && first.line == "{\"ok\":true,\"jsonld\":${std.json.encode(offer)}}\n"
+    let partial = "<script type='application/ld+json'>bad</script>$page"
+    let report = jsonld(partial, "Offer")?
+    let reply = batch_record("jsonld", std.json.encode(partial), "Offer")
+    assert !reply.ok && reply.line == "{\"ok\":false,\"jsonld\":${std.json.encode(report)}}\n"
+    assert report.items[0].script == 2 && report.issues[0].reason == "invalid_json"
+    let missing = batch_record("jsonld", input, "offer")
+    assert !missing.ok && missing.line == "{\"ok\":false,\"jsonld\":{\"scripts\":1,\"items\":[],\"issues\":[]}}\n"
+    assert batch_record("jsonld", input, "Offer").line == first.line
+}
+
+test "batch JSON-LD rejects invalid frames and drops pages exceeding the script limit" {
+    let tag = "<script type='application/ld+json'>{}</script>"
+    let page = ""
+    for _ in 0..257 { page.push(tag) }
+    let limited = batch_record("jsonld", std.json.encode(page))
+    assert !limited.ok && limited.line == batch_error("limit").line
+    assert batch_record("jsonld", "null").line == batch_error("expected_string").line
+    assert batch_record("jsonld", "\"x\" 1").line == batch_error("invalid_json").line
+    assert batch_record("jsonld", std.json.encode(tag)).ok
+}

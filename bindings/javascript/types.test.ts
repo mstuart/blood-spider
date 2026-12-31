@@ -1,8 +1,25 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type ArchivePage, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type Collection, type CollectionOptions, type MarkdownOptions, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
+  const report: Promise<JsonLdReport> = spider.jsonld(html);
+  const lines: Promise<string[]> = spider.jsonldLines([html], { type: "Offer" });
+  const reports: Promise<Page<JsonLdReport>[]> = spider.jsonldMany([html], { type: "Offer" });
+  // @ts-expect-error Omit type to return root objects.
+  spider.jsonld(html, { type: null });
+  // @ts-expect-error A filter applies to the whole batch.
+  spider.jsonldMany([html], ["Offer"]);
   const archive: ArchivePage[] = [{ url: "https://example.org/", html }];
+  const reader: ArchiveSession = spider.archiveSession();
+  const archived: Promise<Page<string[]>[]> = reader.archiveLinks(archive);
+  const resolved: Promise<string[]> = reader.links(html, archive[0].url);
+  // @ts-expect-error Every archived page needs its own original URL.
+  reader.archiveLinks([html]);
+  // @ts-expect-error The session has no default base.
+  reader.links(html);
+  // @ts-expect-error Only extraction sessions accept schemas.
+  spider.archiveSession({ schema: "rows.json" });
+  const archiveClosed: Promise<void> = reader.close();
   const links: Promise<Page<string[]>[]> = spider.archiveLinks(archive);
   // @ts-expect-error Each saved page needs its original URL.
   spider.archiveLinks([{ html }]);
@@ -64,5 +81,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { links, css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
+  return { report, reports, lines, archived, resolved, archiveClosed, links, css, xpath, cssPages, xpathPages, markdown, markdownPages, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
 }

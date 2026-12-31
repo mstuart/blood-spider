@@ -263,6 +263,17 @@ priv fn xpath_normalize(raw: str) -> str {
     move value
 }
 
+// Removing a subtree can leave adjacent text fragments in bsoup. XPath
+// treats the entire run as one text node. Comments and elements end it.
+priv fn xpath_text_run(page: bsoup.Soup, nodes: [bsoup.Node], mut i: u64) -> str {
+    let raw = ""
+    while i < nodes.len() && is_text(page, nodes[i]) {
+        raw.push(page.data(nodes[i]))
+        i += 1
+    }
+    move raw
+}
+
 priv fn xpath_string(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest, mut work: XPathWork)
     -> str fails { ExtractError } {
     let raw = ""
@@ -274,10 +285,14 @@ priv fn xpath_string(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest, mu
         let nodes = if attr.context { page.descendants(node) } else { page.children(node) }
         work.visits += nodes.len()
         if work.visits > 1000000 { fail .Limit }
-        for child in nodes {
-            if !is_text(page, child) { continue }
-            raw.push(page.data(child))
-            if !attr.context { break }
+        if attr.context {
+            for child in nodes {
+                if is_text(page, child) { raw.push(page.data(child)) }
+            }
+        } else {
+            let i = 0u64
+            while i < nodes.len() && !is_text(page, nodes[i]) { i += 1 }
+            raw = xpath_text_run(page, nodes.view_of(), mut i)
         }
     }
     work.bytes += raw.len()
@@ -301,9 +316,23 @@ priv fn xpath_test(page: bsoup.Soup, node: bsoup.Node, attr: AttributeTest, mut 
     if !attr.name.is_empty() {
         if page.attr(node, attr.name) is .Some(value) { return passes_test(value, attr) }
     } else {
-        for child in page.children(node) {
-            if !is_text(page, child) { continue }
-            if passes_test(page.data(child), attr) { return true }
+        let nodes = page.children(node)
+        let i = 0u64
+        while i < nodes.len() {
+            if !is_text(page, nodes[i]) { i += 1; continue }
+            if attr.op.is_empty() { return true }
+            if i+1 < nodes.len() && is_text(page, nodes[i+1]) {
+                let start = i
+                let value = xpath_text_run(page, nodes.view_of(), mut i)
+                work.visits += i - start
+                work.bytes += value.len()
+                if work.visits > 1000000 || work.bytes > 16777216 { fail .Limit }
+                if passes_test(value, attr) { return true }
+            } else {
+                // Keep the common single-fragment comparison allocation-free.
+                if passes_test(page.data(nodes[i]), attr) { return true }
+                i += 1
+            }
             if first { return false }
         }
     }

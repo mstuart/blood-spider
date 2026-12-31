@@ -22,6 +22,7 @@ priv struct Revision {
 /// reparsing the fixtures. Extraction never changes the approved history.
 pub struct Memory {
     priv revisions: Vec<Revision>
+    priv header_keys: Map<str,str>
 }
 
 pub fn memory_contract(memory: Memory) -> Contract {
@@ -51,6 +52,7 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
     for i in 0..expected.len() {
         let old = expected[i]
         let now = observed[i]
+        if old.row_header.is_some() && old.row_header != now.row_header { return false }
         if old.key != now.key || old.fields.len() != now.fields.len() { return false }
         for j in 0..old.fields.len() {
             if old.fields[j] == now.fields[j] { continue }
@@ -79,6 +81,7 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
 priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
     if approved.len() < 2 || approved.len() > 8 { fail .Count }
     let revisions: Vec<Revision> = []
+    let header_keys = Map.new<str,str>()
     let seen = Set.new<str>()
     let count = 0u64
     for snap in approved {
@@ -96,6 +99,7 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         // including fingerprints, against the embedded HTML from scratch.
         let rows = plan.extract(snap.html, []) ?? fail MemoryError.Unverified
         if !approved_rows(snap.expected.view_of(), rows.view_of()) { fail .Unverified }
+        add_row_headers(rows.view_of(),mut header_keys)
         let revision = Revision {
             plan: move plan, positions: row_positions(rows.view_of()), rows: move rows,
         }
@@ -105,7 +109,7 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         }
         revisions.push(move revision)
     }
-    Memory { revisions: move revisions }
+    Memory { revisions: move revisions, header_keys: move header_keys }
 }
 
 /// Encode explicitly approved recordings, oldest first. The result contains

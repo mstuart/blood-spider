@@ -35,19 +35,28 @@ priv fn archive_links(node: std.json.DocNode) -> BatchReply {
 
 // Never interpret the HTML as a path or URL. Drop the parsed page before
 // reading another record.
-priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<PreparedField> = .None,
+priv fn batch_record(mode: str, raw: [u8], reader_arg: str = "", field: Option<PreparedField> = .None,
     extraction: Option<BatchExtraction> = .None, filtered: bool = false, repair_html: bool = false) -> BatchReply {
     let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
     let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
     let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
-    if mode == "links" && base.is_empty() { return archive_links(doc.root()) }
+    if mode == "links" && reader_arg.is_empty() { return archive_links(doc.root()) }
     let .Some(html) = doc.root().as_str() else { return batch_error("expected_string") }
     if extraction is .Some(rule) { return batch_fields(html,rule) }
     if field is .Some(plan) {
         let values = try { select_html(plan, html, repair_html)? } catch { e => return batch_failure(e) }
         return BatchReply { ok: true, line: "{\"ok\":true,\"values\":${std.json.encode(values)}}\n" }
     }
-    if mode == "links" { return batch_links(html, base) }
+    if mode == "links" { return batch_links(html, reader_arg) }
+    if mode == "jsonld" {
+        let report = try { jsonld(html, reader_arg)? } catch {
+            JsonLdError.Limit => return batch_error("limit"),
+            JsonLdError.Html => return batch_error("invalid_html"),
+            JsonLdError.Filter => return batch_error("invalid_filter"),
+        }
+        let ok = ld_complete(report)
+        return BatchReply { ok, line: "{\"ok\":$ok,\"jsonld\":${std.json.encode(report)}}\n" }
+    }
     try { read_inline_page(html,mode,filtered)? } catch { e => batch_failure(e) }
 }
 
@@ -74,7 +83,7 @@ priv fn read_inline_page(html: str, mode: str, filtered: bool) -> BatchReply fai
 // produce replies. A framing or I/O error ends the stream immediately.
 priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction> = .None,
     repair_html: bool = false) -> u8 needs { std.sys.Stdio } {
-    let base = if mode == "links" && !arg.is_empty() { start_url(arg) ?? return 2 } else { "" }
+    let reader_arg = ""
     let field: Option<PreparedField> = .None
     if mode == "css" || mode == "xpath" {
         let spec = Field { name: "value" }
@@ -86,7 +95,12 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
         if !arg.is_empty() && arg != "--filter-controls" { return 2 }
     } else if mode == "markdown" {
         if !arg.is_empty() && arg != "--main" { return 2 }
-    } else if mode != "links" && (mode != "article" || !arg.is_empty()) { return 2 }
+    } else if mode == "links" {
+        if !arg.is_empty() { reader_arg = start_url(arg) ?? return 2 }
+    } else if mode == "jsonld" {
+        check_ld_filter(arg) ?? return 2
+        reader_arg = arg.clone()
+    } else if mode != "article" || !arg.is_empty() { return 2 }
     let filtered = (mode == "collection" && arg == "--filter-controls") || (mode == "markdown" && arg == "--main")
     let line = std.bytes.Bytes.new()
     let status = 0u8
@@ -111,9 +125,9 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
                 line.push_bytes(bytes[start..end])
                 break
             }
-            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], base, field, extraction, filtered, repair_html) } else {
+            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], reader_arg, field, extraction, filtered, repair_html) } else {
                 line.push_bytes(bytes[start..end])
-                batch_record(mode, line.view_of(), base, field, extraction, filtered, repair_html)
+                batch_record(mode, line.view_of(), reader_arg, field, extraction, filtered, repair_html)
             }
             line.clear()
             if !reply.ok { status = 1 }

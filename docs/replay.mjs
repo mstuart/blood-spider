@@ -206,6 +206,40 @@ ${row("Spider 0.35", previews.current)}
 <p><a href="${repo}/blob/main/benchmarks/webmain/LISTINGS.md">Compare both collection modes on all 388 pages</a></p></section>`;
 }
 
+async function storyBodies(repo) {
+  const [recent, first, older] = await Promise.all([
+    load("publishers/prose"),
+    load("publishers/results"),
+    load("daniel/prose"),
+  ]);
+  if (
+    Object.keys(recent.rows).length !== 191 ||
+    Object.keys(older.rows).length !== 1171
+  ) {
+    throw new Error("Check both prose samples");
+  }
+  const old = older.summary.readers;
+  const rows = [
+    [
+      "191 articles",
+      recent.summary.markdown,
+      first.summary.readers.trafilatura,
+    ],
+    ["1,171 articles", old.text, old.trafilatura],
+  ].map(
+    ([label, prose, other]) =>
+      `<tr><th scope="row">${label}</th><td>${prose.site_f1.toFixed(4)}</td><td>${other.site_f1.toFixed(4)}</td></tr>`
+  );
+  const delta =
+    recent.summary.markdown.paired.candidate_minus_trafilatura_markdown;
+  return `<section id="story-bodies" aria-label="Prose development results">
+<h2>Which reader should I use for a story?</h2>
+<p>For a story without the headline, try <code>prose</code>. Check the lead and last paragraph on several sites first. Both samples below were used during development. The table shows word F1 averaged by site, with empty results scored as zero.</p>
+<table class="spider-runs" aria-label="Story body word F1 by site"><thead><tr><th scope="col">Sample</th><th scope="col">Spider 0.39 prose</th><th scope="col">Trafilatura 2.4</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+<p>On the <a href="${repo}/blob/main/benchmarks/publishers/PROSE.md">191 articles from 97 sites</a>, both readers returned Markdown. We compared the text after removing formatting. Spider scored higher on ${delta.better} pages, lower on ${delta.worse} and tied on ${delta.tied}.</p>
+<p>On the <a href="${repo}/blob/main/benchmarks/daniel/PROSE.md">older DAnIEL pages from 385 sites</a>, both readers returned plain text. Spider's earlier <code>article --text</code> reader scored ${old.article.site_f1.toFixed(4)} on that sample. Use it as a second check, especially on older sites.</p></section>`;
+}
+
 async function publishers(repo) {
   const { summary, rows } = await load("publishers/results");
   const { readers, paired } = summary;
@@ -503,7 +537,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await publishers(repo)}${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await storyBodies(repo)}${await publishers(repo)}${await regions(repo)}${await historicalNews(repo)}${await newsReplay(repo)}${await development(repo)}${await markdownStructure(repo)}${await unfamiliar(repo)}${await peakMemory(repo)}${await scheduling(repo)}${await rollingTrial(repo)}${await refills(repo)}${await refinements(repo)}${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

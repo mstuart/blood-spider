@@ -17,11 +17,11 @@ For a one-shot batch, the timeout covers the child process and its input, output
 
 Start with a trusted URL on a site you have permission to crawl. Use `follow` to choose which links to visit. For example, `a.product` follows product links from a catalog. The first page has depth 0 and counts toward `limit`. Each result contains the final URL, HTTP status, depth and HTML.
 
-| Client | Start a crawl | Stop early |
-| --- | --- | --- |
-| [Python](../bindings/python/README.md#stream-live-pages) | `with spider.crawl_pages(url, follow="a.product") as pages:` | Leave the `with` block. |
+| Client                                                        | Start a crawl                                                   | Stop early                                              |
+| ------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
+| [Python](../bindings/python/README.md#stream-live-pages)      | `with spider.crawl_pages(url, follow="a.product") as pages:`    | Leave the `with` block.                                 |
 | [Node.js](../bindings/javascript/README.md#stream-live-pages) | `const pages = spider.crawlPages(url, { follow: "a.product" })` | Break out of `for await` or call `await pages.close()`. |
-| [Rust](../bindings/rust/README.md#stream-live-pages) | `spider.crawl_pages(url, CrawlOptions::default())?` | Call `close()` or drop the stream. |
+| [Rust](../bindings/rust/README.md#stream-live-pages)          | `spider.crawl_pages(url, CrawlOptions::default())?`             | Call `close()` or drop the stream.                      |
 
 Read to the end to check that the crawl succeeded. A later request can fail after several pages arrive. If your application needs a complete catalog, stage the rows until the iterator finishes. Stopping early cancels the CLI and skips the final status check. On Windows, an HTTPS request already running in curl can continue until its deadline.
 
@@ -265,7 +265,7 @@ Configure a path with `Spider::new(path)`. Set `spider.timeout` to a positive `s
 | `collection(html)`        | `collection_many`     | `collectionMany` | [Directory text, block count and region](collections.md)             |
 | `jsonld(html, ...)`       | `jsonld_many`         | `jsonldMany`     | [Matching objects, script numbers, pointers and issues](jsonld.md)   |
 | `article(html)`           | `article_many`        | `articleMany`    | Title, author, publication date, canonical URL, text and block count |
-| `prose(html)` | `prose_many` | `proseMany` | Story body as plain text or Markdown |
+| `prose(html)`             | `prose_many`          | `proseMany`      | Story body as plain text or Markdown                                 |
 | `markdown(html)`          | `markdown_many`       | `markdownMany`   | Markdown string                                                      |
 
 To [omit likely navigation and filters](collections.md#omit-menus-and-filters), pass `filter_controls=True` in Python or `{ filterControls: true }` in JavaScript and TypeScript. Rust provides `collection_filtered` and `collection_filtered_many`. The default HTML limit is 2 MiB per page.
@@ -349,11 +349,11 @@ For article, collection, Markdown and prose calls in Spider 0.39 or later, opt i
 
 For a batch of news stories, these examples return the body of each story as Markdown. They assume `client` is a Spider client and `pages` contains saved HTML strings.
 
-| Client | Read one batch | Open a worker for repeated batches |
-| --- | --- | --- |
-| Python | `client.prose_many(pages, markdown=True, large_file=True)` | `client.prose_session(markdown=True, large_file=True)` |
+| Client  | Read one batch                                                     | Open a worker for repeated batches                       |
+| ------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| Python  | `client.prose_many(pages, markdown=True, large_file=True)`         | `client.prose_session(markdown=True, large_file=True)`   |
 | Node.js | `await client.proseMany(pages, {markdown: true, largeFile: true})` | `client.proseSession({markdown: true, largeFile: true})` |
-| Rust | `client.large_file().prose_markdown_many(&pages)?` | `client.large_file().prose_markdown_session()?` |
+| Rust    | `client.large_file().prose_markdown_many(&pages)?`                 | `client.large_file().prose_markdown_session()?`          |
 
 Read the [Python](../bindings/python/README.md), [Node.js](../bindings/javascript/README.md) and [Rust](../bindings/rust/README.md) examples for handling empty bodies and closing sessions. A rejected page can have an error even when the next page succeeds.
 

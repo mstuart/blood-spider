@@ -48,6 +48,12 @@ jobs:
       - run: python3 -I -B benchmarks/daniel/prose.py --verify benchmarks/daniel/prose.json
       - run: python3 -I -B -S benchmarks/publishers/test_prose.py
       - run: python3 -I -B benchmarks/sustained_peer/test.py
+      - name: Verify the single-origin Python comparison
+        run: |
+          r=benchmarks/sustained_peer
+          python3 -I -B "$r/test_account.py"
+          python3 -I -B "$r/run_peer.py" --verify "$r/results.json"
+          python3 -I -B "$r/account.py" "$r/results.json" --check "$r/RESULTS.md"
       - name: Verify Markdown sessions and their recorded output
         run: |
           python3 -I -B benchmarks/markdown_sessions/test.py
@@ -149,6 +155,7 @@ jobs:
           python3 -I -B benchmarks/regions/test_compare_development.py
           python3 -I -B benchmarks/reader_throughput/test.py
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/results.json
+          python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/large.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
           python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/dialogs.json

@@ -13,6 +13,17 @@ Across [six paired rounds](results.json), Spider 0.38 finished first in all six.
 
 The rejected page contained 2,916,924 HTML bytes. Its 3,053,429-byte JSON string fit the 4 MiB frame, but the default reader stopped at the 2 MiB HTML limit. The session returned `limit`. For a saved page that size, use `spider markdown page.html --main --large-file`. This comparison measures warm calls on one machine and includes the time to reject the large page. It does not measure fetching, cold starts or processing a full archive.
 
+## Can the worker process all 97?
+
+Yes. In the [0.39 repeat with `--large-file`](large.json), both readers returned Markdown on all 97 pages. The previous 96 successful Spider outputs and all 97 Trafilatura outputs matched their earlier hashes. On the 2,916,924-byte page, Spider recovered 103,264 reference words and Trafilatura recovered 79. This one page explains the entire change in Spider's mean score.
+
+| Warm Python reader | Median pages/s | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: |
+| Spider 0.39, main Markdown with larger inputs | 268.63 | 0.8229 | 0.8011 |
+| Trafilatura 2.4.0, Markdown | 24.83 | 0.8275 | 0.8091 |
+
+Spider finished sooner in each of six pairs. The median paired time ratio was 12.02. Trafilatura still led on both mean text scores. Spider took 305 to 663 ms per round, so the absolute rates varied considerably. These are separate experiments on a shared host with different workloads on the largest page. Use the within-run comparison when choosing a reader.
+
 ## Repeat or check a run
 
 Start at the repository root. Use a local copy of the [pinned WebMainBench JSONL](../webmain/), a release build of Spider and Python 3.12 with the [existing dependencies](../articles/requirements.txt), markdown-it-py 4.0.0 and mdurl 0.1.2. Set `py` to that interpreter's path. Keep network access disabled. The runner reads local files and passes HTML strings without URLs, JavaScript or browser rendering.
@@ -28,6 +39,14 @@ python3 -IB "$r/protocol.py" --verify "$work/readers.json"
 ```
 
 Use a fresh output path. Add `--smoke` to the last three commands for a four-page functional check with two rounds. Keep smoke timings separate. The tests and verifier use only the standard library and checked-in files. The verifier reconstructs sample membership, reader order, output commitments, timing summaries and scores. It cannot authenticate the host or elapsed times. Replay runs both readers once after the startup probe and compares every page's status, token counts, overlaps and output digest. It skips the timed rounds.
+
+To replay the complete comparison with Spider 0.39, run the following commands. Use the same `--large-file` option with `--measure` to record a new run. Older reports omit that option and replay with the default limit.
+
+```sh
+python3 -IB "$r/protocol.py" --verify "$r/large.json"
+"$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
+  --large-file --replay "$r/large.json"
+```
 
 ## Sample by input size
 

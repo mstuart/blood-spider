@@ -2,6 +2,8 @@
 
 Measure how many checked headings Spider and the [Python client](../field/peer_client.py) return per second from one local origin. Compare 4 and 16 jobs on HTTP and HTTPS. Separate runs measure resident memory for each client and Spider's HTTPS helper.
 
+[Read the 0.39 results](RESULTS.md) for throughput, memory and the effect of gaps between delayed responses.
+
 ## Run the comparison
 
 Use an idle Linux host with readable `/proc/PID/smaps_rollup`, OpenSSL, Python 3.12, aiohttp 3.14.5, and lxml 6.2.1. Use a release build of Spider and its [matching HTTPS helper](../../pool/README.md#build-and-verify-the-worker). Run from the repository root with the Python environment active. Adjust the executable paths if necessary.

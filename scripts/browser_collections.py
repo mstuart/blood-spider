@@ -203,12 +203,16 @@ def check_collections(run, site, origin, folder, binary):
     scroll = dict(collect="p", scroll=True, stableMs=100, timeoutMs=800)
     # /scroll schedules its update 250 ms after the scroll event. Allow
     # time for event delivery and a stable sample on busy Chromium runners.
-    delayed_scroll = dict(scroll, timeoutMs=1500)
-    shadow, plain, feed, limited, quiet = run(
-        page("/replace", collect, {"extract": "x-list i"}, includeShadow=True),
-        page("/replace", dict(collect, limit=2)),
+    # An unchanged final window consumes the entire round budget. Give the
+    # scrolling pair its own plan so it never borrows the other pages' time.
+    delayed_scroll = dict(scroll, timeoutMs=3000)
+    feed, limited = run(
         page("/scroll", delayed_scroll, includeHtml=False),
         page("/scroll", dict(delayed_scroll, maxRounds=1)),
+        capture="text")
+    shadow, plain, quiet = run(
+        page("/replace", collect, {"extract": "x-list i"}, includeShadow=True),
+        page("/replace", dict(collect, limit=2)),
         page("/quiet", dict(wait="p", minCount=2, stableMs=200), {"extract": "p"},
              dict(collect="p", loadMore="button", timeoutMs=800), dict(scroll, attr="missing")),
         capture="text")

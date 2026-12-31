@@ -36,10 +36,26 @@ for (const route of ["report", "benchmarks"]) {
     await expect(region).toContainText(
       `rose on ${delta.better} pages, fell on ${delta.worse}`
     );
+    const stories = page.locator("#story-bodies");
+    const recent = JSON.parse(
+      await readFile("../benchmarks/publishers/prose.json", "utf8")
+    ).summary.markdown;
+    const older = JSON.parse(
+      await readFile("../benchmarks/daniel/prose.json", "utf8")
+    ).summary.readers;
+    await expect(stories).toContainText(older.article.site_f1.toFixed(4));
     const publisher = page.locator("#publisher-articles");
     const publisherSummary = JSON.parse(
       await readFile("../benchmarks/publishers/results.json", "utf8")
     ).summary;
+    await expect(stories.locator("tbody td")).toHaveText(
+      [
+        recent,
+        publisherSummary.readers.trafilatura,
+        older.text,
+        older.trafilatura,
+      ].map((entry) => entry.site_f1.toFixed(4))
+    );
     await expect(publisher.locator("tbody td")).toHaveText(
       ["candidate", "previous", "trafilatura"].flatMap((name) => {
         const reader = publisherSummary.readers[name];

@@ -65,7 +65,8 @@ const topics = [
   {
     id: "detail",
     title: "Detail pages",
-    description: "Follow a paginated listing and collect rows only from the items it links to.",
+    description:
+      "Follow a paginated listing and collect rows only from the items it links to.",
   },
   {
     id: "requests-api",

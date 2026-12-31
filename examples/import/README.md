@@ -17,17 +17,33 @@ Use shell redirection to save the array, for example `./spider seeds examples/im
 
 | Format | How Spider chooses URLs |
 | --- | --- |
-| Sitemap | Read direct `url/loc` children of `urlset`. For a `sitemapindex`, return each `sitemap/loc` URL without opening the referenced sitemap. Extension elements such as image locations are ignored. |
+| Sitemap | Read direct `url/loc` children of `urlset`. For a `sitemapindex`, return each `sitemap/loc` URL without opening the referenced sitemap. By default, ignore extension elements such as image locations and language alternates. |
 | RSS | Read `channel/item/link` in RSS 2.0 and RSS 1.0 item links under an RDF root. Ignore channel links. |
 | Atom | Read direct `entry/link` elements with `rel="alternate"` or no `rel` and take their `href`. Other relations and entries without matching links contribute no URLs. |
 | CSV | Require a header with exactly one `url` column, ignoring case and surrounding whitespace. Each data row must have the same number of columns. Use commas and LF or CRLF. Double quotes allow embedded commas and line breaks. Write a literal quote as two consecutive quotes inside a quoted field. A UTF-8 BOM is accepted. |
 
 Leading and trailing whitespace is trimmed. Every selected URL must be absolute and pass the crawler's URL checks. Relative URLs, credentials and unsupported schemes fail the entire import. Spider normalizes hosts, ports and path segments, drops fragments and keeps the first occurrence of each canonical URL. An empty valid source returns `[]` and the CLI exits with code 1.
 
+## Include language alternates
+
+Add `--alternates` after `--from sitemap` to include translated pages. The example adds the German version of the first page and drops its duplicate English URL.
+
+```sh
+./spider seeds examples/import/sitemap.xml --from sitemap --alternates
+```
+
+```json
+["https://example.org/catalog/a","https://example.org/de/catalog/a","https://example.org/catalog/b"]
+```
+
+Spider reads each `url` element's `loc` first, then its direct XHTML `link` children in document order. The namespace must be `http://www.w3.org/1999/xhtml`. Any prefix works. A link qualifies if `rel="alternate"` and `hreflang` has a nonblank value, including `x-default`. A missing or invalid `href` on a qualifying link fails the import. Sitemap indexes still return only their `loc` URLs.
+
 ## Blood API and limits
 
 ```blood
 let urls = spider.seed_urls("url\nhttps://example.org/catalog/a\n", "csv")?
 ```
+
+Use `spider.sitemap_urls(input, true)` to include language alternates. Passing `false` gives the same result as `spider.seed_urls(input, "sitemap")`. Each selected alternate counts toward the URL limit, including duplicates.
 
 The API accepts the file contents as a string. It requires no filesystem or network capabilities. It returns `ExtractError.Contract` for unknown formats, malformed records or unsupported XML roots and `ExtractError.Value` for invalid URLs. The XML reader rejects inputs containing DTD or entity declaration markers. It never resolves external entities. Input is limited to 2 MiB, 100,000 XML descendants, 128 CSV columns and 1,000 candidate URLs before deduplication. Exceeding these limits returns `ExtractError.Limit`.

@@ -50,3 +50,63 @@ test "seed importer rejects malformed rows, XML declarations with DTDs and bad U
     let many = "https://site.test/\n".repeat(1001)
     assert (try seed_urls("url\n$many", "csv")) is .Err(ExtractError.Limit)
 }
+
+test "sitemap alternate import is optional and keeps loc first with canonical deduplication" {
+    let source = r#"<s:urlset xmlns:s="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:h="http://www.w3.org/1999/xhtml">
+        <s:url>
+            <h:link rel="alternate" hreflang="de" href="https://SITE.test:443/de/../de#abc"/>
+            <s:loc>https://site.test/en</s:loc>
+            <h:link rel="alternate" hreflang="en" href="https://site.test/en"/>
+            <link xmlns="http://www.w3.org/1999/xhtml" rel="alternate" hreflang="x-default" href="https://site.test/?a=1&amp;b=2"/>
+        </s:url>
+        <s:url><s:loc>https://site.test/de</s:loc></s:url>
+    </s:urlset>"#
+    assert seed_urls(source, "sitemap")?.len() == 2
+    assert sitemap_urls(source, false)?.len() == 2
+    let urls = sitemap_urls(source, true)?
+    assert urls.len() == 3 && urls[0] == "https://site.test/en" && urls[1] == "https://site.test/de"
+    assert urls[2] == "https://site.test/?a=1&b=2"
+}
+
+test "sitemap alternate import selects only direct XHTML language links under url" {
+    let source = r#"<urlset xmlns:h="http://www.w3.org/1999/xhtml" xmlns:xhtml="urn:other">
+        <url><loc>https://site.test/en</loc>
+            <xhtml:link rel="alternate" hreflang="de" href="ignored"/>
+            <link rel="alternate" hreflang="de" href="ignored"/>
+            <h:div><h:link rel="alternate" hreflang="de" href="ignored"/></h:div>
+            <h:link rel="self" hreflang="de" href="ignored"/>
+            <h:link rel="alternate" media="mobile" href="ignored"/>
+            <h:link rel="alternate" hreflang=" " href="ignored"/>
+            <h:link rel="alternate" h:hreflang="es" href="ignored"/>
+        </url>
+    </urlset>"#
+    assert sitemap_urls(source, true)?.len() == 1
+    let index = r#"<sitemapindex xmlns:h="http://www.w3.org/1999/xhtml">
+        <sitemap><loc>https://site.test/one.xml</loc>
+        <h:link rel="alternate" hreflang="es" href="ignored"/></sitemap></sitemapindex>"#
+    assert sitemap_urls(index, true)?.len() == 1
+}
+
+test "sitemap alternate import shares validation and the candidate budget" {
+    let start = r#"<urlset xmlns:h="http://www.w3.org/1999/xhtml"><url><loc>https://site.test/en</loc>"#
+    let end = "</url></urlset>"
+    let link = r#"<h:link rel="alternate" hreflang="fr""#
+    assert (try sitemap_urls("$start$link/>$end", true)) is .Err(ExtractError.Contract)
+    for bad in ["", "/fr", "file:///fr", "https://user@site.test/fr"] {
+        let source = "$start$link href='$bad'/>$end"
+        assert seed_urls(source, "sitemap")?.len() == 1
+        assert (try sitemap_urls(source, true)) is .Err(ExtractError.Value)
+    }
+    let duplicate = "$link href='https://site.test/en'/>"
+    let many = duplicate.repeat(999)
+    assert sitemap_urls("$start$many$end", true)?.len() == 1
+    assert (try sitemap_urls("$start$many$duplicate$end", true)) is .Err(ExtractError.Limit)
+}
+
+test "sitemap alternate CLI option applies only to sitemap imports" {
+    assert !read_args(["seeds", "urls.xml", "--from", "sitemap"])?.alternates
+    assert read_args(["seeds", "urls.xml", "--from", "sitemap", "--alternates"])?.alternates
+    assert (try read_args(["seeds", "urls.xml", "--from", "feed", "--alternates"])) is .Err(Usage.Option)
+    assert (try read_args(["seeds", "urls.csv", "--from", "csv", "--alternates"])) is .Err(Usage.Option)
+    assert (try read_args(["seeds", "urls.xml", "--from", "sitemap", "--bad"])) is .Err(Usage.Option)
+}

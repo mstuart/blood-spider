@@ -161,7 +161,7 @@ priv fn run_cli(cfg: Options) -> u8
     }
     if cfg.command == "seeds" {
         let source = read_file(cfg.input, 2097152)?
-        let urls = try { seed_urls(source, cfg.extra)? } catch { e => fail problem("invalid seeds ($e)") }
+        let urls = try { import_seeds(source, cfg.extra, cfg.alternates)? } catch { e => fail problem("invalid seeds ($e)") }
         return write_result("", "${std.json.encode(urls)}\n", if urls.is_empty() { 1 } else { 0 })?
     }
     if cfg.command == "run" { return run_jobs(cfg.input)? }

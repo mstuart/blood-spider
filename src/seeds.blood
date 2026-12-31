@@ -99,7 +99,20 @@ priv fn seed_text(xml: bsoup.Soup, node: bsoup.Node) -> str fails { ExtractError
     move value
 }
 
-priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+priv fn sitemap_alternates(xml: bsoup.Soup, row: bsoup.Node, mut seeds: SeedList) fails { ExtractError } {
+    for link in xml.children(row) {
+        if !(xml.kind(link) is .Tag) || xml.name(link) != "link" ||
+            xml.namespace(link) != "http://www.w3.org/1999/xhtml" { continue }
+        let .Some(rel) = xml.attr(link, "rel") else { continue }
+        if rel != "alternate" { continue }
+        let .Some(lang) = xml.attr(link, "hreflang") else { continue }
+        if lang.trim().is_empty() { continue }
+        let .Some(href) = xml.attr(link, "href") else { fail .Contract }
+        add_seed(mut seeds, href)?
+    }
+}
+
+priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, alternates: bool, mut seeds: SeedList) fails { ExtractError } {
     let uri = xml.namespace(root)
     if !uri.is_empty() && uri != "http://www.sitemaps.org/schemas/sitemap/0.9" &&
         uri != "https://www.sitemaps.org/schemas/sitemap/0.9" { fail .Contract }
@@ -112,6 +125,7 @@ priv fn sitemap_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fa
         let loc = seed_children(xml, row, "loc")
         if loc.len() != 1 { fail .Contract }
         add_seed(mut seeds, seed_text(xml, loc[0])?)?
+        if alternates && tag == "url" { sitemap_alternates(xml, row, mut seeds)? }
     }
 }
 
@@ -146,6 +160,15 @@ priv fn feed_seeds(xml: bsoup.Soup, root: bsoup.Node, mut seeds: SeedList) fails
 
 /// Import canonical HTTP(S) URLs in first-seen order. No file access or fetching.
 pub fn seed_urls(input: str, kind: str) -> Vec<str> fails { ExtractError } {
+    import_seeds(input, kind, false)?
+}
+
+/// Import sitemap locations, optionally including each URL's XHTML hreflang alternates.
+pub fn sitemap_urls(input: str, alternates: bool) -> Vec<str> fails { ExtractError } {
+    import_seeds(input, "sitemap", alternates)?
+}
+
+priv fn import_seeds(input: str, kind: str, alternates: bool) -> Vec<str> fails { ExtractError } {
     if input.len() > 2097152 { fail .Limit }
     if input.contains("\0") { fail .Contract }
     let seeds = SeedList {}
@@ -157,7 +180,7 @@ pub fn seed_urls(input: str, kind: str) -> Vec<str> fails { ExtractError } {
         let xml = bsoup.Soup.parse_xml(input) ?? fail ExtractError.Contract
         if xml.descendants(xml.root()).len() > 100000 { fail .Limit }
         let root = xml.find(xml.root(), bsoup.Filter.any()) ?? fail ExtractError.Contract
-        if kind == "sitemap" { sitemap_seeds(xml, root, mut seeds)? }
+        if kind == "sitemap" { sitemap_seeds(xml, root, alternates, mut seeds)? }
         else { feed_seeds(xml, root, mut seeds)? }
     } else { fail .Contract }
     move seeds.urls

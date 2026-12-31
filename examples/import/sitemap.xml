@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://example.org/catalog/a</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://example.org/catalog/a</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://example.org/catalog/a"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://example.org/de/catalog/a"/>
+  </url>
   <url><loc>https://example.org/catalog/b</loc></url>
 </urlset>

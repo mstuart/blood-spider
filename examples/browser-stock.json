@@ -1,0 +1,4 @@
+[
+  { "sku": "paper", "available": false, "warehouse": 1 },
+  { "sku": "ink", "available": true, "warehouse": 2 }
+]

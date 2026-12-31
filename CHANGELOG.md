@@ -1,24 +1,20 @@
-# Blood Spider 0.14.0
+# Blood Spider 0.15.0
 
-Combine native XPath selectors, read more articles inside layout wrappers and reduce memory use during large downloads.
+A selector can keep returning a number after a page swaps fares and taxes. Spider now checks the labels behind the number, including grouped table headings and names composed from multiple IDs.
 
-## Combine XPath selectors
+## Check a saved field
 
-```sh
-spider extract examples/original.html --xpath '//h1 | //h2' --values
-```
+The CLI rebuilds associations from your saved HTML. Start in strict mode, then review [how field recovery works](https://github.com/mstuart/blood-spider/blob/v0.15.0/docs/adaptive.md) before enabling it.
 
-Spider returns each element once in document order. Distinct elements with identical text still produce separate values. A pipe inside a quoted string stays literal. The native engine accepts branches with the same projection and at most 32 steps across the expression. For different attributes, such as `//a/@href | //img/@src`, use the [XPath 1.0 command](https://github.com/mstuart/blood-spider/blob/v0.14.0/docs/xpath.md).
+On [294 generated checks](https://github.com/mstuart/blood-spider/tree/v0.15.0/benchmarks/associations), Spider 0.14 published 210 incorrect prices. In strict mode 0.15 published 75 correct prices and withheld the rest. With `--recover-at 75` it returned all 222 valid prices and withheld 72 values whose labels were missing, ambiguous or changed. The custom ElementTree reader got the same result. These fixtures measure a specific class of layout changes.
 
-## Review article results
+## Resume a crawl and wait for browser data
 
-When the first pass finds no scored text, Spider checks for a single headed article inside a skipped layout. The new pass recovered 10 of 33 missed articles on the [Dragnet regression set](https://github.com/mstuart/blood-spider/blob/v0.14.0/benchmarks/unseen/diagnostics.md). The other 482 previously scored outputs across both splits stayed unchanged.
+- Run `spider frontier requeue DIR --limit 25 --delay-ms 5000` to [retry transient failures](https://github.com/mstuart/blood-spider/blob/v0.15.0/docs/frontier.md). Check for older failures first. Earlier workers didn't retain final `Retry-After` hints. Stop workers before upgrading and keep the CLI and HTTPS helper together.
+- Use `waitApi` in a [browser plan](https://github.com/mstuart/blood-spider/blob/v0.15.0/examples/browser-api.json) when a click triggers a background request. If you need the updated DOM, wait for that element too.
 
-On [150 fresh WCXB articles](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/wcxb), both Spider readers scored 0.9505 mean word F1. Trafilatura 2.4 scored 0.9681. Spider matched 34 articles exactly, skipped one and hit a reader limit on another. All 150 pages count toward the score.
+## Check article quality
 
-## Plan large crawls
+The reader can now handle 1,024 nested elements and reports which limit it reached. On the [150-page WCXB replay](https://github.com/mstuart/blood-spider/tree/v0.15.0/benchmarks/depth), one previously rejected document produced text with 23.94% word precision. Mean word F1 rose from 0.9505 to 0.9529. Four-word sequence F1 fell from 0.9549 to 0.9538. On a separate [1,333-page replay](https://github.com/mstuart/blood-spider/blob/v0.15.0/benchmarks/reader-0.15.0.json), Spider recovered all three requested passages from one page and left the other 1,332 outputs unchanged.
 
-- Spider avoids copying response bodies and releases consumed HTTPS frames sooner. In [28 paired development runs](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/bodies), median peak memory fell 28% to 41% across the four workloads. The largest responses took longer to finish.
-- The queue reuses prepared SQL statements and parses each incoming URL once. The [import comparison](https://github.com/mstuart/blood-spider/tree/v0.14.0/benchmarks/ingest) showed consistent gains when each URL came from a different origin. The result for 50,000 URLs across 100 origins reversed on repeat.
-
-Keep the CLI and HTTPS helper together. Verify the release archives and Linux reader report with `SHA256SUMS.txt`. Stop workers before upgrading a shared queue and use a single version across the coordinator and workers.
+Verify the archives and Linux reader report against `SHA256SUMS.txt`.

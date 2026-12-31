@@ -7,6 +7,8 @@ priv struct FrontierConfig {
     dir: str
     jobs: u64 = 4
     limit: u64 = 1000
+    after_id: u64 = 0
+    retry_delay_ms: u64 = 1000
     depth: u64 = 0
     lease_ms: u64 = 600000
     robots_ttl_ms: u64 = 0
@@ -59,9 +61,11 @@ priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {
     if args.len() < 3 { fail problem("expected frontier ACTION DIRECTORY") }
     let cfg = FrontierConfig { action: args[1].clone(), dir: args[2].clone() }
     let run = cfg.action == "work"
+    let requeue = cfg.action == "requeue"
+    if requeue { cfg.limit = 100 }
     let issue = cfg.action == "claim" || run
     let fetch = cfg.action == "execute" || run
-    if !issue && !fetch && cfg.action != "complete" && cfg.action != "enqueue" &&
+    if !issue && !fetch && !requeue && cfg.action != "complete" && cfg.action != "enqueue" &&
         cfg.action != "export" && cfg.action != "status" { fail problem("unknown frontier action") }
     let seen = Set.new<str>()
     let i = 3u64
@@ -80,6 +84,9 @@ priv fn frontier_config(args: [str]) -> FrontierConfig fails { Problem } {
         let n = std.num.parse_u64(v) ?? fail problem("expected an unsigned number")
         if issue && k == "--jobs" && n > 0 && n <= 16 { cfg.jobs = n }
         else if run && k == "--robots-ttl-ms" && n <= 3600000 { cfg.robots_ttl_ms = n }
+        else if requeue && k == "--limit" && n > 0 && n <= 1000 { cfg.limit = n }
+        else if requeue && k == "--delay-ms" && n <= 60000 { cfg.retry_delay_ms = n }
+        else if requeue && k == "--after-id" && n <= 9007199254740991 { cfg.after_id = n }
         else if run && k == "--limit" && n > 0 && n <= 10000000 { cfg.limit = n }
         else if issue && k == "--lease-ms" && n >= 100 && n <= 86400000 { cfg.lease_ms = n }
         else if cfg.action == "enqueue" && k == "--depth" && n <= 32 { cfg.depth = n }

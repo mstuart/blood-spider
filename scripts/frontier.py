@@ -423,6 +423,161 @@ def fair_schedule(folder):
             b.shutdown()
 
 
+def retry_hints(root):
+    class Limited(Site):
+        def do_GET(self):
+            throttled = self.path == site.endpoint
+            body = b"busy" if throttled else b"User-agent: *\nDisallow: /private\n"
+            self.send_response(429 if throttled else 200)
+            if throttled:
+                self.send_header("Retry-After", site.hint)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Limited) as site:
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{site.server_port}/item"
+        try:
+            for n, (endpoint, hint) in enumerate([
+                ("/item", "30"), ("/robots.txt", "30"), ("/item", "61"),
+                ("/item", "invalid"), ("/robots.txt", "90")
+            ]):
+                site.endpoint, site.hint = endpoint, hint
+                folder = root / f"cooldown-{n}"
+                invoke("enqueue", folder=folder, data=url+"\n")
+                lease = call("claim", folder=folder)
+                reply = call("execute", "--retries", "0", "--delay-ms", "0",
+                             folder="-", data=json.dumps(lease))
+                assert reply["delay_ms"] == (30000 if hint == "30" else 0), reply
+                invoke("complete", folder=folder, data=json.dumps(reply))
+                count = call("requeue", "--delay-ms", "0", folder=folder)["requeued"]
+                assert count == int(hint == "30")
+                assert call("claim", folder=folder) is None
+                assert checked_status(folder)["pending"] == count
+        finally:
+            site.shutdown()
+
+
+def retry_http(folder):
+    hits = Counter()
+
+    class RetrySite(Site):
+        def do_GET(self):
+            hits[self.path] += 1
+            code = 200
+            body = b"<title>Recovered</title>"
+            if self.path == "/robots.txt":
+                body = b"User-agent: *\nDisallow: /denied\n"
+                if hits[self.path] >= 3:
+                    body += b"Disallow: /limited\n"
+            elif self.path == "/recover" and hits[self.path] == 1:
+                code = 503
+            elif self.path == "/limited":
+                code = 429
+            elif self.path == "/missing":
+                code = 404
+            self.send_response(code)
+            self.send_header("Content-Type", "text/plain" if self.path == "/robots.txt" else "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), RetrySite) as site:
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{site.server_port}"
+        seeds = "".join(origin + path + "\n" for path in ("/recover", "/limited", "/denied", "/missing"))
+        invoke("enqueue", "--depth", "2", folder=folder, data=seeds)
+        flags = ("--delay-ms", "0", "--retries", "0")
+        try:
+            assert call("work", *flags, folder=folder, code=1) == dict(processed=4, failed=4)
+            # Duplicate seeds cannot opt in to a retry. Requeue uses the original IDs.
+            invoke("enqueue", folder=folder, data=seeds)
+            assert checked_status(folder)["pending"] == 0
+            before = time.time_ns() // 1_000_000
+            first = call("requeue", "--limit", "1", folder=folder)
+            assert first == dict(requeued=1, skipped_active=0, next_after_id=1)
+            second = call("requeue", "--after-id", "1", "--delay-ms", "0", folder=folder)
+            assert second == dict(requeued=1, skipped_active=0, next_after_id=0)
+            assert call("requeue", folder=folder)["requeued"] == 0
+            with closing(sqlite3.connect(folder / "frontier.db")) as db:
+                assert db.execute("SELECT due FROM origins").fetchone()[0] >= before + 1000
+            assert call("claim", folder=folder) is None
+            assert checked_status(folder) == dict(pending=2, leased=0, succeeded=0, failed=2)
+            assert [json.loads(x)["id"] for x in invoke("export", folder=folder).splitlines()] == [3, 4]
+            # The second retry sees a changed policy despite the local worker's cache.
+            result = call("work", *flags, "--jobs", "1", "--robots-ttl-ms", "60000", folder=folder, code=1)
+            assert result == dict(processed=2, failed=1)
+            assert hits == Counter({"/robots.txt": 3, "/recover": 2, "/limited": 1, "/missing": 1})
+            rows = [json.loads(x) for x in invoke("export", folder=folder).splitlines()]
+            assert [row["id"] for row in rows] == [1, 2, 3, 4]
+            assert rows[0]["values"] == ["Recovered"] and "Robots" in rows[1]["error"]
+            assert checked_status(folder) == dict(pending=0, leased=0, succeeded=1, failed=3)
+            assert call("requeue", folder=folder)["requeued"] == 0
+        finally:
+            site.shutdown()
+
+
+def retry_leases(folder):
+    origin = "https://lease.invalid"
+    invoke("enqueue", "--depth", "3", folder=folder, data="".join(f"{origin}/{i}\n" for i in range(13)))
+    for flag, value in (("--limit", "0"), ("--limit", "1001"), ("--delay-ms", "60001"),
+                        ("--after-id", "9007199254740992"), ("--jobs", "1"), ("--retries", "0")):
+        invoke("requeue", flag, value, folder=folder, code=2)
+    lease = call("claim", "--jobs", "12", folder=folder)
+    errors = [(s, f"CrawlError.Status {{ 0: {s} }}") for s in (408, 429, 500, 502, 503, 504)]
+    errors += [(0, "CrawlError.Timeout"), (0, "CrawlError.Transport"), (0, "CrawlError.Url"),
+               (429, "CrawlError.Robots"), (0, "CrawlError.Limit"), (503, "unknown")]
+    pages = [dict(id=i["id"], url=i["url"], status=s, error=e)
+             for i, (s, e) in zip(lease["items"], errors, strict=True)]
+    old = json.dumps(dict(lease=lease, pages=pages, elapsed_ms=1, delay_ms=0))
+    invoke("complete", folder=folder, data=old)
+    active = call("claim", folder=folder)
+    assert call("requeue", folder=folder) == dict(requeued=0, skipped_active=8, next_after_id=0)
+    assert checked_status(folder) == dict(pending=1, leased=1, succeeded=0, failed=12)
+    item, = active["items"]
+    last = dict(id=item["id"], url=item["url"], status=200)
+    invoke("complete", folder=folder, data=json.dumps(dict(lease=active, pages=[last], elapsed_ms=1, delay_ms=0)))
+
+    def retry(_):
+        return call("requeue", "--limit", "2", "--delay-ms", "0", folder=folder)["requeued"]
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        assert sorted(pool.map(retry, range(6))) == [0, 0, 2, 2, 2, 2]
+    assert checked_status(folder) == dict(pending=8, leased=0, succeeded=1, failed=4)
+    fresh = call("claim", "--jobs", "16", folder=folder)
+    assert fresh["items"] == lease["items"][:8] and fresh["ticket"] > active["ticket"]
+    invoke("complete", folder=folder, data=old, code=2)
+    assert checked_status(folder)["leased"] == 8
+
+
+def retry_pages(folder):
+    # Seed old-style failed rows without making a thousand HTTP requests.
+    origin = "https://pages.invalid"
+    urls = [f"{origin}/{i}" for i in range(1002)]
+    invoke("enqueue", folder=folder, data="\n".join(urls))
+    rows = []
+    for i, url in enumerate(urls, 1):
+        error = "CrawlError.Timeout" if i > 1000 else "CrawlError.Robots"
+        rows.append((json.dumps(dict(id=i, url=url, status=0, error=error)), i))
+    with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        db.execute("DROP TABLE frontier_counts")
+        db.execute("UPDATE origins SET ready=0")
+        db.executemany("UPDATE queue SET state=2,result=? WHERE id=?", rows)
+        db.execute("UPDATE queue SET result='broken' WHERE id=1002")
+    # An invalid tail rolls back both the first retry and the counters migration.
+    invoke("requeue", "--after-id", "1000", folder=folder, code=2)
+    assert checked_status(folder, legacy=True)["failed"] == 1002
+    with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        assert db.execute("SELECT ready FROM origins").fetchone() == (0,)
+        db.execute("UPDATE queue SET result=? WHERE id=?", rows[-1])
+    page = call("requeue", folder=folder)
+    assert page == dict(requeued=0, skipped_active=0, next_after_id=1000)
+    page = call("requeue", "--after-id", str(page["next_after_id"]), folder=folder)
+    assert page == dict(requeued=2, skipped_active=0, next_after_id=0)
+    assert checked_status(folder) == dict(pending=2, leased=0, succeeded=0, failed=1000)
+
+
 with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),Site) as http:
     threading.Thread(target=http.serve_forever,daemon=True).start()
     origin = f"http://127.0.0.1:{http.server_port}"
@@ -493,5 +648,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     for action in ("enqueue", "claim", "complete"):
         upgrade(Path(tmp) / ("legacy-" + action), action)
     reply_limits(Path(tmp) / "reply-limits")
+    retry_hints(Path(tmp))
+    retry_http(Path(tmp) / "retry-http")
+    retry_leases(Path(tmp) / "retry-leases")
+    retry_pages(Path(tmp) / "retry-pages")
     http.shutdown()
 print("Frontier passed canonicalization, deduplication, concurrent leases, recovery, limits and robots")

@@ -1,0 +1,75 @@
+namespace spider
+
+// Only accept the failure shapes produced by a native worker. A status code
+// alone cannot turn a robots denial or a malformed result into a retry.
+priv fn retry_failure(page: WorkPage) -> bool {
+    if !page.redirect.is_empty() || !page.links.is_empty() || !page.values.is_empty() { return false }
+    if page.status == 0 {
+        return page.error == "${CrawlError.Timeout}" || page.error == "${CrawlError.Transport}"
+    }
+    retryable(page.status) && page.error == "${CrawlError.Status(page.status)}"
+}
+
+// Leave live leases and their deadlines untouched. Clearing an expired lease's
+// active count prevents a new cooldown from reviving its old ticket.
+priv fn requeue_failure(mut db: bsqlite.Database, id: i64, origin: str, now: i64, due: i64)
+    -> bool needs { std.sys.Fs } fails { bsqlite.Error } {
+    let changed = db.exec_params("UPDATE origins SET ready=1,active=0,due=CASE WHEN due>? THEN due ELSE ? END WHERE origin=? AND (active=0 OR due<=?)",
+        [.Int(due),.Int(due),bsqlite.OwnedVal.text(origin),.Int(now)])?
+    if changed == 0 { return false }
+    if changed != 1 { fail .Corrupt }
+    let updated = db.exec_params("UPDATE queue SET state=0,ticket=0 WHERE id=? AND state=2", [.Int(id)])?
+    if updated != 1 { fail .Corrupt }
+    true
+}
+
+// Page through failures in task order, bounding both live decoded results and
+// the work in a single write transaction. The cursor advances over skipped rows.
+priv fn requeue_failures(path: str, cfg: FrontierConfig)
+    -> str needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open_rw_trusted(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec("BEGIN IMMEDIATE")?
+    ensure_counts(mut db)?
+    let now = frontier_now().to_i64()
+    let due = now+cfg.retry_delay_ms.to_i64()
+    let cursor = cfg.after_id.to_i64()
+    let scanned = 0u64
+    let queued = 0u64
+    let busy = 0u64
+    let next = 0i64
+    while scanned < 1000 && queued < cfg.limit {
+        let rows = db.query_params("SELECT id,url,origin,result FROM queue WHERE state=2 AND id>? ORDER BY id LIMIT 16", [.Int(cursor)])?
+        if rows.rows.is_empty() { break }
+        for row in rows.rows {
+            let id = row.vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+            let url = row.vals[1].as_str() ?? fail bsqlite.Error.Corrupt
+            let origin = row.vals[2].as_str() ?? fail bsqlite.Error.Corrupt
+            let result = row.vals[3].as_str() ?? fail bsqlite.Error.Corrupt
+            let page = std.json.decode_bytes<WorkPage>(result) ?? fail bsqlite.Error.Corrupt
+            if id <= cursor || id > 9007199254740991 || page.id != id.to_u64() || page.url != url { fail .Corrupt }
+            cursor = id
+            scanned += 1
+            if retry_failure(page) {
+                if requeue_failure(mut db,id,origin,now,due)? { queued += 1 }
+                else { busy += 1 }
+            }
+            if scanned == 1000 || queued == cfg.limit { break }
+        }
+    }
+    if scanned == 1000 || queued == cfg.limit {
+        let more = db.query_params("SELECT id FROM queue WHERE state=2 AND id>? LIMIT 1", [.Int(cursor)])?
+        if !more.rows.is_empty() { next = cursor }
+    }
+    if queued > 0 {
+        let count = queued.to_i64()
+        let updated = db.exec_params("UPDATE frontier_counts SET pending=pending+?,failed=failed-? WHERE id=1 AND failed>=?",
+            [.Int(count),.Int(count),.Int(count)])?
+        if updated != 1 { fail .Corrupt }
+    }
+    let _ = db.exec("COMMIT")?
+    "{\"requeued\":$queued,\"skipped_active\":$busy,\"next_after_id\":$next}\n"
+}

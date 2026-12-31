@@ -1,6 +1,6 @@
 namespace spider
 
-priv const USER_AGENT: str = "BloodSpider/0.14.0"
+priv const USER_AGENT: str = "BloodSpider/0.15.0"
 priv const PAGE_BYTES: u64 = 2097152
 priv const JAR_BYTES: u64 = 1048576
 
@@ -277,7 +277,7 @@ priv fn transfer_results(urls: [str], opts: CrawlOptions, delay: u64, robots: bo
                 }
                 if output is .Ok(reply) && retryable(reply.status) {
                     let parsed = try server_delay(reply.retry_after, std.sys.Clock.wall().ns / 1000000000)
-                    if isolated && parsed is .Err(err) { answers[index] = .Err(err); continue }
+                    if isolated && parsed is .Err(_) { answers[index] = .Err(CrawlError.Limit); continue }
                     let hint = parsed?
                     wait = std.num.max<u64>(wait, hint)
                     retry.push(index)

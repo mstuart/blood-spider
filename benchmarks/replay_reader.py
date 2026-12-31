@@ -12,7 +12,7 @@ from articles import run as articles
 from quality import run as paired
 from readability import run as fresh
 
-REVIEW = ROOT / "reader-0.13.0.json"
+REVIEW = ROOT / "reader-0.15.0.json"
 
 
 def replay(binary, work, name, pages, reference):
@@ -46,8 +46,10 @@ def replay(binary, work, name, pages, reference):
                 "digests" in reference and page_sha != reference["digests"][index]):
             changes.append(dict(index=index, before=reference["rows"][index], after=row,
                                 output_sha256=page_sha))
-    if failures != reference["failures"]:
-        raise ValueError(f"{name}: reader failure map changed. Review every new status.")
+    previous_failures = reference["failures"]
+    if any(previous_failures.get(key) != status for key, status in failures.items()):
+        raise ValueError(f"{name}: new or changed reader failure. Review every status.")
+    resolved = {key: status for key, status in previous_failures.items() if key not in failures}
     if name == "readability":
         scores = fresh.scores(dict(rows=rows, failures=failures))
         previous = reference["scores"]
@@ -58,7 +60,7 @@ def replay(binary, work, name, pages, reference):
         raise ValueError(f"{name}: reader F1 regressed")
     return dict(pages=len(outputs), output_sha256=articles.digest(outputs),
                 previous_sha256=reference["output_sha256"], non_ok=len(failures),
-                status_sha256=paired.fingerprint(failures), changes=changes,
+                status_sha256=paired.fingerprint(failures), resolved=resolved, changes=changes,
                 previous_f1=round(previous["f1"], 10), scores={
                     k: round(v, 10) if isinstance(v, float) else v for k, v in scores.items()})
 

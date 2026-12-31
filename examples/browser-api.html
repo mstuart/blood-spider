@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Stock alert</title></head>
+<body>
+  <button id="refresh">Refresh stock</button>
+  <script>
+    document.querySelector("#refresh").addEventListener("click", () => {
+      setTimeout(async () => {
+        const response = await fetch("/browser-stock.json?source=refresh");
+        sessionStorage.stock = await response.text();
+      }, 350);
+    });
+  </script>
+</body>
+</html>

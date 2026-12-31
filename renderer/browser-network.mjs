@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { apiRecord } from "./browser-api.mjs";
 import { robots } from "./browser-robots.mjs";
 
-const agent = "BloodSpider/0.14.0";
+const agent = "BloodSpider/0.15.0";
 const MiB = 1024 * 1024;
 const redirectCodes = [301, 302, 303, 307, 308];
 export const resources = ["script", "stylesheet", "font", "image", "media", "xhr", "fetch"];
@@ -55,6 +55,17 @@ export async function network(plan, signal) {
   const budget = { remaining: 32 * MiB };
   let captures = 2 * MiB;
   let requests = 0;
+  // Track interception order privately. A slow response to an earlier request
+  // must not satisfy a wait for data requested by a later interaction.
+  const apiTimes = new WeakMap();
+  function apiCheckpoint() {
+    const before = requests;
+    return (record, deadline) => {
+      const times = apiTimes.get(record);
+      return times && times.sequence > before && times.completed <= deadline;
+    };
+  }
+
   const metrics = { requests: 0, bytes: 0, robotsChecks: 0 };
   // Share each origin's robots lookup and rate limiter across HTTP probes
   // and all pages. Don't contact a permitted asset host until needed.
@@ -79,7 +90,7 @@ export async function network(plan, signal) {
   }
   const primary = await permission(origin);
 
-  async function sendRequest(url, type, headers, policy, active, result) {
+  async function sendRequest(url, type, headers, policy, active, result, sequence) {
     await policy.wait(active);
     active.throwIfAborted();
     metrics.requests++;
@@ -110,7 +121,10 @@ export async function network(plan, signal) {
     if (plan.capture === "api") {
       const item = apiRecord(url, type, response, mime, body, plan.api, captures);
       if (item) {
-        if (item.json !== undefined) captures -= Buffer.byteLength(JSON.stringify(item.json));
+        if (item.json !== undefined) {
+          apiTimes.set(item, { sequence, completed: performance.now() });
+          captures -= Buffer.byteLength(JSON.stringify(item.json));
+        }
         result.network.push(item);
       }
     } else if (plan.capture !== "off") {
@@ -165,7 +179,8 @@ export async function network(plan, signal) {
     await devtools.send("Network.enable");
 
     async function serve({ requestId, networkId, request, resourceType, frameId }) {
-      if (++requests > 256) return stop("request limit reached");
+      const sequence = ++requests;
+      if (sequence > 256) return stop("request limit reached");
       // The Network event may arrive just after the interception event.
       // Never accept a misclassified API request if a filter could be bypassed.
       if (networkId && ["XHR", "Fetch"].includes(resourceType) && !types.has(networkId)) {
@@ -202,7 +217,7 @@ export async function network(plan, signal) {
         const key = name.toLowerCase();
         if (["accept", "accept-language"].includes(key) || (!external && key === "cookie")) headers[name] = value;
       }
-      const reply = await sendRequest(url, type, headers, policy, active, result);
+      const reply = await sendRequest(url, type, headers, policy, active, result, sequence);
       if (!reply) return deny();
       const { response, body } = reply;
       const { status } = response;
@@ -239,5 +254,5 @@ export async function network(plan, signal) {
     await devtools.send("Fetch.enable");
     return () => pending.abort();
   }
-  return { intercept, probe, metrics };
+  return { intercept, probe, metrics, apiCheckpoint };
 }

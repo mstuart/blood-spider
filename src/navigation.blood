@@ -69,6 +69,12 @@ priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
 
 priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64 = 0) -> Policy
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let wait = 0u64
+    read_policy(origin,opts,mut pool,expires,mut wait)?
+}
+
+priv fn read_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64, mut wait: u64) -> Policy
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = "$origin/robots.txt"
     let hops = 0u64
     loop {
@@ -87,7 +93,10 @@ priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.s
             return move rules
         }
         if reply.status == 404 || reply.status == 410 { return Policy {} }
-        if retryable(reply.status) { fail .Status(reply.status) }
+        if retryable(reply.status) {
+            if expires > 0 { frontier_cooldown(reply,mut wait)? }
+            fail .Status(reply.status)
+        }
         fail .Robots
     }
 }

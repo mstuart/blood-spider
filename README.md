@@ -258,6 +258,13 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.15
+
+- **Check which price you collected.** Spider compares [grouped headers and linked labels](docs/adaptive.md#check-a-table-with-grouped-headers) with the saved page. On [294 generated field checks](benchmarks/associations/), `--recover-at 75` returned all 222 valid prices and withheld all 72 ambiguous or missing ones. Version 0.14 published 210 incorrect prices. Test recovery against your own layouts before enabling it.
+- **Wait for the right response.** Add [`waitApi` to a browser plan](docs/browser.md) to wait for a declared field after an action. The [stock plan](examples/browser-api.json) waits for availability.
+- **Retry transient crawl failures.** Use [`frontier requeue`](docs/frontier.md) to return eligible failures to the queue without restarting completed work.
+- **Read deeper documents.** The article reader handles up to 1,024 open elements. On the [150-page replay](benchmarks/depth/), one page changed. It now returns relevant text mixed with unrelated passages. Mean word F1 improved and four-word sequence F1 declined.
+
 ## What changed in 0.14
 
 - Use [native XPath unions](docs/query.md) to combine selectors. For example, `./spider extract examples/original.html --xpath '//h1 | //h2' --values` returns each matching element once in document order. To combine different projections such as `//a/@href | //img/@src`, use the [XPath 1.0 command](docs/xpath.md).

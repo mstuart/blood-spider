@@ -150,7 +150,7 @@ priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state:
 
 // Group inline fragments before deciding whether the enclosing block is
 // prose. Splitting on every tag would corrupt punctuation and linked words.
-priv fn finish_passage(mut state: Reading, tag: str) fails { ExtractError } {
+priv fn finish_passage(mut state: Reading, tag: str) fails { ArticleLimit } {
     if state.buffer.is_empty() { return }
     let breaks = state.breaks
     state.breaks = 0
@@ -159,7 +159,7 @@ priv fn finish_passage(mut state: Reading, tag: str) fails { ExtractError } {
     let links = std.num.min<u64>(text.len(), state.linked)
     state.linked = 0
     if text.is_empty() { return }
-    if state.lines.len() >= 20000 { fail .Limit }
+    if state.lines.len() >= 20000 { fail .Passages }
     let plain = text.len() - links
     if plain >= 80 && links * 3 <= plain && (tag == "p" || tag == "div" ||
         tag == "section" || tag == "blockquote") {
@@ -306,14 +306,112 @@ priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
     0
 }
 
-priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
-    linked: bool, gallery: bool, mut state: Reading) fails { ExtractError } {
-    if depth > 128 { fail .Limit }
-    for child in page.children(node) {
+@derive(Copy)
+priv enum ArticleLimit { Depth, Passages }
+
+// Keep one frame per open element, independent of sibling count. Spider
+// already bounds the document to 100,000 descendants before this walk.
+priv struct ReadingFrame {
+    node: bsoup.Node
+    tag: str
+    mark: str = ""
+    linked: bool = false
+    gallery: bool = false
+    block: bool = false
+    cell: bool = false
+    start: u64 = 0
+    articles: u64 = 0
+    prose: u64 = 0
+    nested: u64 = 0
+    headlines: u64 = 0
+    before: u64 = 0
+    cost: u64 = 0
+}
+
+priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) fails { ArticleLimit } {
+    let child = frame.node
+    let tag = frame.tag
+    let mark = frame.mark
+    let start = frame.start
+    let articles = frame.articles
+    let prose = frame.prose
+    let nested = frame.nested
+    let headlines = frame.headlines
+    let before = frame.before
+    let cost = frame.cost
+    finish_passage(mut state, tag)?
+    if tag == "article" { state.story_depth -= 1 }
+    if tag == "p" || tag == "li" || tag == "tr" { return }
+    let mass = state.mass - before
+    if mass == 0 { return }
+    let prop = signal(page, child, "itemprop", "")
+    let bonus = article_bonus(tag, mark, prop)
+    if mark.contains("article--summary") || mark.contains("article-summary") { bonus = 0 }
+    let penalty = std.num.min<u64>(mass * 60, (state.noise - cost) * 70)
+    let rank = mass * (100 + bonus) - penalty
+    if state.retry_layout && bonus >= 65 {
+        let compact = mark.replace("-", "")
+        if prop == "articleBody" || compact.contains("articlebody") || compact.contains("storybody") {
+            state.body_regions += 1
+            state.body_region = Region { start, end: state.lines.len(), rank }
+        }
+    }
+    // Two substantial, independent article elements are usually an
+    // index. Never present them as one story. A dominant article can
+    // still contain several nested sections or short related cards.
+    if tag == "article" && (mark.contains("message-body") ||
+        mark.contains("messagebody") || mark.contains("post-message") || mark.contains("forum-post-body")) {
+        state.messages += 1
+        if state.messages == 1 { state.opener = Region { start, end: state.lines.len(), rank } }
+    }
+    if tag == "article" && state.story_depth == 0 {
+        if state.headlines > headlines {
+            state.headed_mass = mass
+            state.headed_count += 1
+            state.headed = Region { start, end: state.lines.len(), rank }
+        }
+        if mark.contains("section") || mark.contains("content-element") || mark.contains("contentelement") ||
+            mark.contains("paragraph") || mark.contains("image-text") || mark.contains("imagetext") {
+            state.fragments += 1
+        }
+        if mass > state.largest {
+            state.runner_up = state.largest
+            state.largest = mass
+            state.primary_is_group = state.nested_stories - nested >= 2
+            state.primary = Region { start, end: state.lines.len(), rank }
+        } else if mass > state.runner_up { state.runner_up = mass }
+    }
+    // News layouts often reserve ARTICLE for linked recommendations and
+    // put the body in a separate section. Score only wholly separate prose.
+    if state.story_depth == 0 && state.article_count == articles &&
+        (state.prose_blocks - prose >= 2 || (mass >= 200 && bonus >= 18) || mass >= 500) &&
+        mass >= 180 && state.noise - cost < mass && rank > state.external.rank {
+        state.external = Region { start, end: state.lines.len(), rank }
+        state.external_mass = mass
+    }
+    if rank > state.best.rank {
+        state.best = Region { start, end: state.lines.len(), rank }
+    }
+}
+
+priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
+    let stack: Vec<ReadingFrame> = []
+    let frame = ReadingFrame { node: page.root(), tag: "body" }
+    let cursor = page.first_child(frame.node)
+    loop {
+        let .Some(child) = cursor else {
+            if stack.is_empty() { return }
+            if frame.cell { state.buffer.push(" ") }
+            if frame.block { close_block(page, frame, mut state)? }
+            cursor = page.next_sibling(frame.node)
+            frame = stack.pop() ?? fail ArticleLimit.Depth
+            continue
+        }
+        cursor = page.next_sibling(child)
         if page.kind(child) is .Text | .CData {
-            if parent == "head" { continue }
+            if frame.tag == "head" { continue }
             let raw = page.data(child)
-            if linked { state.linked += clean_spaces(raw).len() }
+            if frame.linked { state.linked += clean_spaces(raw).len() }
             state.buffer.push(raw)
             continue
         }
@@ -324,105 +422,54 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
                 if state.story_depth == 1 { state.headlines += 1 }
                 if state.retry_layout { state.layout_headings += 1 }
             }
-            story_meta(page, child, parent == "head", mut state)
-            continue
-        }
-        if tag == "head" {
-            // Broken documents sometimes leave HEAD open around BODY. Visit
-            // elements normally but never emit free text from the head itself.
-            read_blocks(page, child, depth+1, "head", false, false, mut state)?
+            story_meta(page, child, frame.tag == "head", mut state)
             continue
         }
         if tag == "br" { state.breaks += 1; state.buffer.push("\n"); continue }
-        let mark = article_marker(page, child)
-        let photos = gallery || photo_story(tag, mark)
-        let role = signal(page, child, "role", "")
-        if state.retry_layout && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
-        if reading_skip(tag, mark, role, photos) {
-            if !reading_layout(tag, mark, role, photos) { continue }
-            state.skipped_layout = true
-            if !state.retry_layout { continue }
-        }
-        // A table row can consist entirely of one-digit cells. Keep cell
-        // boundaries while scoring and selecting the row as a unit.
-        if tag == "td" || tag == "th" {
-            state.buffer.push(" ")
-            read_blocks(page, child, depth+1, parent, linked, photos, mut state)?
-            state.buffer.push(" ")
-            continue
-        }
-        let block = md_block(tag) || tag == "li" || tag == "address" || (photos && tag == "body")
-        if !block {
-            read_blocks(page, child, depth+1, parent, linked || tag == "a", photos, mut state)?
-            continue
-        }
-        finish_passage(mut state, parent)?
-        let start = state.lines.len()
-        let articles = state.article_count
-        let prose = state.prose_blocks
-        let nested = state.nested_stories
-        if tag == "article" {
-            state.article_count += 1
-            if state.story_depth == 1 { state.nested_stories += 1 }
-            state.story_depth += 1
-        }
-        let headlines = state.headlines
-        let before = state.mass
-        let cost = state.noise
-        read_blocks(page, child, depth+1, tag, linked, photos, mut state)?
-        finish_passage(mut state, tag)?
-        if tag == "article" { state.story_depth -= 1 }
-        if tag == "p" || tag == "li" || tag == "tr" { continue }
-        let mass = state.mass - before
-        if mass == 0 { continue }
-        let prop = signal(page, child, "itemprop", "")
-        let bonus = article_bonus(tag, mark, prop)
-        if mark.contains("article--summary") || mark.contains("article-summary") { bonus = 0 }
-        let penalty = std.num.min<u64>(mass * 60, (state.noise - cost) * 70)
-        let rank = mass * (100 + bonus) - penalty
-        if state.retry_layout && bonus >= 65 {
-            let compact = mark.replace("-", "")
-            if prop == "articleBody" || compact.contains("articlebody") || compact.contains("storybody") {
-                state.body_regions += 1
-                state.body_region = Region { start, end: state.lines.len(), rank }
+        let entry = ReadingFrame { node: child, tag: "" }
+        if tag == "head" {
+            // A broken document can leave HEAD open around BODY.
+            entry.tag = "head"
+        } else {
+            let mark = article_marker(page, child)
+            let photos = frame.gallery || photo_story(tag, mark)
+            let role = signal(page, child, "role", "")
+            if state.retry_layout && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
+            if reading_skip(tag, mark, role, photos) {
+                if !reading_layout(tag, mark, role, photos) { continue }
+                state.skipped_layout = true
+                if !state.retry_layout { continue }
+            }
+            entry.gallery = photos
+            entry.linked = frame.linked || tag == "a"
+            entry.cell = tag == "td" || tag == "th"
+            entry.block = md_block(tag) || tag == "li" || tag == "address" || (photos && tag == "body")
+            if entry.block {
+                finish_passage(mut state, frame.tag)?
+                entry.start = state.lines.len()
+                entry.articles = state.article_count
+                entry.prose = state.prose_blocks
+                entry.nested = state.nested_stories
+                entry.headlines = state.headlines
+                entry.before = state.mass
+                entry.cost = state.noise
+                if tag == "article" {
+                    state.article_count += 1
+                    if state.story_depth == 1 { state.nested_stories += 1 }
+                    state.story_depth += 1
+                }
+                entry.tag = move tag
+                entry.mark = move mark
+            } else {
+                // Keep inline fragments in their enclosing passage and
+                // preserve spaces around cells when reading a table row.
+                if entry.cell { state.buffer.push(" ") }
+                entry.tag = frame.tag.clone()
             }
         }
-        // Two substantial, independent article elements are usually an
-        // index. Never present them as one story. A dominant article can
-        // still contain several nested sections or short related cards.
-        if tag == "article" && (mark.contains("message-body") ||
-            mark.contains("messagebody") || mark.contains("post-message") || mark.contains("forum-post-body")) {
-            state.messages += 1
-            if state.messages == 1 { state.opener = Region { start, end: state.lines.len(), rank } }
-        }
-        if tag == "article" && state.story_depth == 0 {
-            if state.headlines > headlines {
-                state.headed_mass = mass
-                state.headed_count += 1
-                state.headed = Region { start, end: state.lines.len(), rank }
-            }
-            if mark.contains("section") || mark.contains("content-element") || mark.contains("contentelement") ||
-                mark.contains("paragraph") || mark.contains("image-text") || mark.contains("imagetext") {
-                state.fragments += 1
-            }
-            if mass > state.largest {
-                state.runner_up = state.largest
-                state.largest = mass
-                state.primary_is_group = state.nested_stories - nested >= 2
-                state.primary = Region { start, end: state.lines.len(), rank }
-            } else if mass > state.runner_up { state.runner_up = mass }
-        }
-        // News layouts often reserve ARTICLE for linked recommendations and
-        // put the body in a separate section. Score only wholly separate prose.
-        if state.story_depth == 0 && state.article_count == articles &&
-            (state.prose_blocks - prose >= 2 || (mass >= 200 && bonus >= 18) || mass >= 500) &&
-            mass >= 180 && state.noise - cost < mass && rank > state.external.rank {
-            state.external = Region { start, end: state.lines.len(), rank }
-            state.external_mass = mass
-        }
-        if rank > state.best.rank {
-            state.best = Region { start, end: state.lines.len(), rank }
-        }
+        if stack.len() >= 1024 { fail .Depth }
+        stack.push(std.mem.replace(mut frame, move entry))
+        cursor = page.first_child(child)
     }
 }
 
@@ -482,9 +529,9 @@ priv fn reading_notice(line: Passage) -> bool {
 
 // Retry only a page without any scored text. Keep a single headed story,
 // never all text under the wrapper. Retain metadata from the first walk.
-priv fn recover_layout(page: bsoup.Soup, mut state: Reading) fails { ExtractError } {
+priv fn recover_layout(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
     let retry = Reading { retry_layout: true }
-    read_blocks(page, page.root(), 0, "body", false, false, mut retry)?
+    read_blocks(page, mut retry)?
     finish_passage(mut retry, "body")?
     if retry.layout_headings != 1 { return }
     let span = retry.headed
@@ -509,13 +556,13 @@ pub fn article(html: str) -> Article fails { ExtractError } {
 }
 
 pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
-    article_from_document(doc, true)?
+    article_from_document(doc, true) ?? fail ExtractError.Limit
 }
 
-priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ExtractError } {
+priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ArticleLimit } {
     let page = doc.page
     let state = Reading {}
-    read_blocks(page, page.root(), 0, "body", false, false, mut state)?
+    read_blocks(page, mut state)?
     finish_passage(mut state, "body")?
     if state.skipped_layout && state.mass == 0 { recover_layout(page, mut state)? }
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }

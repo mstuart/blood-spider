@@ -55,7 +55,39 @@ printf '%s\n' '<table><thead><tr><th>Stock</th><th>Orders</th></tr></thead><tbod
 
 The first extraction reports `drift`, exports `null` and exits with code `1`. The second returns `8` as `recovered`. Spider looks for the saved tag under the unique **Stock** heading in the same row. An XPath such as `./td[2]` gets the same checks.
 
-Check the saved field's `fingerprint.column` before relying on this behavior. Spider reads short, unique headers from a single first row of `th` cells. The data rows must have the same number of cells. Tables with `rowspan`, `colspan` or explicit `headers` attributes need a different selector strategy. Spider also checks elements up to seven levels inside a cell. When locating a moved column by its heading, Spider skips text that includes a nested table or inactive markup. If the baseline lacks a usable header, ordinary matching still applies. If a saved header disappears or becomes ambiguous, Spider withholds the field.
+Check the saved field's `fingerprint.column` before relying on this behavior. For positional matching, Spider reads short, unique headers from a single first row of `th` cells. The data rows must have the same number of cells, with no spans. For a grouped table, use explicit header references. Spider also checks elements up to seven levels inside a cell. When locating a moved column by its heading, Spider skips text that includes a nested table or inactive markup. If the baseline lacks a usable header, ordinary matching still applies. If a saved header disappears or becomes ambiguous, Spider withholds the field.
+
+### Check a table with grouped headers
+
+When a table repeats a label such as **Fare** for different groups, use `headers` on every data cell in a row. Spider combines the referenced labels in the order listed on the cell.
+
+```html
+<table>
+  <thead>
+    <tr>
+      <th id="adult" scope="colgroup" colspan="2">Adult</th>
+    </tr>
+    <tr>
+      <th id="fare" scope="col">Fare</th>
+      <th id="tax" scope="col">Tax</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td headers="adult fare">42</td>
+      <td headers="adult tax">5</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Use `tbody tr` for the row selector. Spider records `adult fare` for the first value and `adult tax` for the second. Each data cell needs one `scope="col"` header. It can also reference headers with `scope="colgroup"` and a row header with `scope="row"` in the current row. Spider ignores the row header when forming the column name. It reads up to four unique IDs per cell. References must resolve to visible, unambiguous headers in the same table. If two cells share a name, Spider discards both mappings. A broken reference disqualifies that cell. Other cells with unique, valid headers can still match.
+
+### Upgrade a saved baseline
+
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. You can keep using that file. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+
+Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 
 ## How Spider checks identity
 
@@ -64,7 +96,7 @@ A baseline keeps structural information in each field's `fingerprint`. Spider ch
 - A field can carry `id`, `itemprop`, `aria-label`, `data-testid`, `data-test-id`, `data-test`, `data-qa`, `data-cy`, `data-field`, `data-role`, `aria-labelledby` or `name`. Spider ignores attributes over 256 bytes and excludes the attribute being read.
 - Spider looks up to four levels above the element, stopping before the row. It saves the nearest container's ID, data marker, accessible reference or name. If no ancestor in range has one, it uses the nearest accessible label or `itemprop`. When only the container identifies a field, the tag must also match.
 - Spider checks short labels before the element and around wrappers. It recognizes plain text, short runs of text with inline formatting, definition terms and table headers. Labels can have up to six words and 96 bytes. Spider collapses whitespace, folds ASCII case and ignores purely numeric ASCII labels. A change from "Ships on" to "Last shipment" can stop a direct match even if the witness agrees.
-- When `aria-labelledby` refers to one unique ID, Spider can save the referenced text in `fingerprint.reference`. Reusing the ID for a different label can block a match even if the selector and witness still agree. Spider reads short inline text, with a limit of 16 nodes. It skips missing or duplicate IDs and references to the field itself.
+- Spider combines the labels from up to four `aria-labelledby` IDs in the order listed. For example, if `billing period` resolves to **Monthly Rent**, changing the second label to **Tax** can block a match even when both IDs, the selector and the witness stay the same. Spider saves the combined text in `fingerprint.reference`. Each source can contain up to 16 inline nodes. If any ID is missing, hidden, repeated, ambiguous or self-referential, Spider ignores the entire reference.
 - Spider distinguishes inactive markup and secondary regions from the main field. It checks the element and its ancestors for `hidden`, `inert`, `aria-hidden="true"`, hidden inputs, deleted or struck text, `template`, `noscript`, `script`, `style` and common inline declarations such as `display: none`. It also tracks `aside`, `nav` and nested `article` regions within a row. A schema can intentionally select inactive content. Ordinary CSS queries still return all matches.
 
 Structural suggestions need at least 48 points and a lead of 10 over the runner-up. Automatic structural recovery requires all saved identity markers to agree, with a unique match in both pages. Both the proposal and its structural score must meet your threshold. Classes alone cannot authorize recovery. See [field statuses](pages/api.md#field-status) for the possible results.

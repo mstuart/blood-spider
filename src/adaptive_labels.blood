@@ -98,27 +98,98 @@ priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
 priv fn index_labels(page: bsoup.Soup) -> Labels {
     let labels = Labels {}
     let references = Set.new<str>()
+    let explicit: Vec<bsoup.Node> = []
     let nodes = page.descendants(page.root())
     for n in nodes {
         if !(page.kind(n) is .Tag) { continue }
         if page.name(n) == "table" { index_table(page, n, mut labels) }
-        if !page.has_attr(n, "aria-labelledby") { continue }
-        let id = signal(page, n, "aria-labelledby", "")
-        if id.split_whitespace().len() == 1 { let _ = references.insert(move id) }
+        if page.name(n) == "tr" { explicit.push(n) }
+        if page.name(n) == "td" && page.has_attr(n, "headers") {
+            collect_references(signal(page,n,"headers",""),mut references)
+        }
+        if page.has_attr(n, "aria-labelledby") {
+            collect_references(signal(page,n,"aria-labelledby",""),mut references)
+        }
     }
     if references.is_empty() { return move labels }
     for n in nodes {
         if !(page.kind(n) is .Tag) || !page.has_attr(n, "id") { continue }
         let id = signal(page, n, "id", "")
+        // A former ID can still exist even if no element refers to it now.
+        if !id.is_empty() { labels.sources.insert(id.clone(), n) }
         if !references.contains(id) { continue }
         // Never disambiguate duplicate IDs by their order or their text.
         let text = if labels.names.contains(id) || field_context(page, page.root(), n) == "inactive" {
             ""
         } else { inline_label(page, n) }
-        labels.sources.insert(id.clone(), n)
         labels.names.insert(move id, move text)
     }
+    for row in explicit { explicit_headers(page, row, mut labels) }
     move labels
+}
+
+priv fn collect_references(value: str, mut refs: Set<str>) {
+    let ids = value.split_whitespace()
+    if ids.len() > 4 { return }
+    for id in ids { let _ = refs.insert(id.clone()) }
+}
+
+priv fn parent_table(page: bsoup.Soup, row: bsoup.Node) -> Option<bsoup.Node> {
+    let container = page.parent(row) ?? return .None
+    if page.name(container) == "table" { return .Some(container) }
+    if page.name(container) != "tbody" && page.name(container) != "thead" { return .None }
+    let table = page.parent(container) ?? return .None
+    if page.name(table) == "table" { .Some(table) } else { .None }
+}
+
+// Explicit column and column-group headers can span multiple levels.
+priv fn explicit_cell_name(page: bsoup.Soup, labels: Labels, table: bsoup.Node,
+    row: bsoup.Node, cell: bsoup.Node) -> str {
+    let refs = signal(page,cell,"headers","").split_whitespace()
+    if refs.is_empty() || refs.len() > 4 { return "" }
+    let seen = Set.new<str>()
+    let parts: Vec<str> = []
+    let columns = 0u64
+    for id in refs {
+        if !seen.insert(id.clone()) { return "" }
+        let header = labels.sources.get_cloned(id) ?? return ""
+        if page.name(header) != "th" { return "" }
+        let owner = page.parent(header) ?? return ""
+        if page.name(owner) != "tr" || parent_table(page,owner) != .Some(table) { return "" }
+        let scope = std.text.ascii_lower_str(signal(page,header,"scope","").trim())
+        let name = labels.names.get_cloned(id) ?? return ""
+        if name.is_empty() { return "" }
+        if scope == "row" && owner == row { continue }
+        if owner == row { return "" }
+        if scope == "col" { columns += 1 }
+        else if scope != "colgroup" { return "" }
+        parts.push(move name)
+    }
+    if columns != 1 { return "" }
+    label_text(std.text.join(parts," "))
+}
+
+// Reject both copies of a repeated key. An unresolved reference cannot
+// authorize a match, but independent, fully labelled cells stay usable.
+priv fn explicit_headers(page: bsoup.Soup, row: bsoup.Node, mut labels: Labels) {
+    let table = parent_table(page,row) ?? return
+    let keys = Set.new<str>()
+    let repeated = Set.new<str>()
+    let cells: Vec<bsoup.Node> = []
+    let names: Vec<str> = []
+    for cell in page.children(row) {
+        if !(page.kind(cell) is .Tag) { continue }
+        if page.name(cell) == "th" && signal(page,cell,"scope","") == "row" && cells.is_empty() { continue }
+        if page.name(cell) != "td" || !page.has_attr(cell,"headers") { return }
+        let name = explicit_cell_name(page,labels,table,row,cell)
+        if name.is_empty() { continue }
+        if !keys.insert(name.clone()) { let _ = repeated.insert(name.clone()) }
+        cells.push(cell)
+        names.push(move name)
+    }
+    for i in 0..cells.len() {
+        if !repeated.contains(names[i]) { labels.columns.insert(cells[i],names[i].clone()) }
+    }
 }
 
 priv fn column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> str {
@@ -139,17 +210,26 @@ priv fn column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: 
 
 priv fn linked_label(page: bsoup.Soup, labels: Labels, node: bsoup.Node, attr: str) -> str {
     if labels.names.is_empty() { return "" }
-    let id = signal(page, node, "aria-labelledby", attr)
-    let .Some(source) = labels.sources.get_cloned(id) else { return "" }
-    // A self-reference or a label enclosing the data would accidentally
-    // turn a changing value into identity evidence.
-    let cursor = node
-    for _ in 0..16 {
-        if cursor == source { return "" }
-        let .Some(parent) = page.parent(cursor) else { break }
-        cursor = parent
+    let value = signal(page,node,"aria-labelledby",attr)
+    let ids = value.split_whitespace()
+    if ids.is_empty() || ids.len() > 4 { return "" }
+    let parts: Vec<str> = []
+    let seen = Set.new<str>()
+    for id in ids {
+        if !seen.insert(id.clone()) { return "" }
+        let source = labels.sources.get_cloned(id) ?? return ""
+        let name = labels.names.get_cloned(id) ?? return ""
+        if name.is_empty() { return "" }
+        // Reject self-references and references enclosing the projected value.
+        let cursor = node
+        for _ in 0..16 {
+            if cursor == source { return "" }
+            let .Some(parent) = page.parent(cursor) else { break }
+            cursor = parent
+        }
+        parts.push(move name)
     }
-    labels.names.get_cloned(id) ?? ""
+    label_text(std.text.join(parts," "))
 }
 
 priv fn changed_relationship(old: Fingerprint, now: Fingerprint) -> bool {
@@ -207,8 +287,15 @@ priv fn renewed_reference(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, n
         if m.name != "aria-labelledby" { continue }
         // Another target retaining a dangling reference still competes
         // with the replacement even if the old label itself is gone.
-        if labels.sources.contains(m.value) || repeated_identity(page, labels, scope, node, old) { return .None }
-        updated.markers[i].value = signal(page, node, m.name, col.attr)
+        let next = signal(page,node,m.name,col.attr)
+        let before = m.value.split_whitespace()
+        let after = next.split_whitespace()
+        if before.is_empty() || before.len() != after.len() || before.len() > 4 { return .None }
+        for j in 0..before.len() {
+            if before[j] != after[j] && labels.sources.contains(before[j]) { return .None }
+        }
+        if repeated_identity(page, labels, scope, node, old) { return .None }
+        updated.markers[i].value = move next
         if !same_identity(updated, fp) { return .None }
         return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID")?
     }

@@ -1,0 +1,30 @@
+{
+  "archive": "5fba6cbe9376bfa3559d0228dfbaa5002ec49029b0d5d00b94cf7d0d674138dc",
+  "reader": {
+    "version": "spider 0.14.0",
+    "sha256": "390af3fff8cb76775cc710a74ee38654f7f80a4e81c643fc7c067a20e54a9614"
+  },
+  "changes": {
+    "5210": [590, 1875, 284, 418, 2044, 453, 0, 2, 1, "ok", "663a6e86db9a601316f4d8e44e72031566c681bcfff8c6b058be48b1d6f7792d"]
+  },
+  "scores": {
+    "word": {
+      "precision": 0.9584477967350307,
+      "recall": 0.964735332217168,
+      "f1": 0.9528522244077408
+    },
+    "four": {
+      "f1": 0.9538224597861948,
+      "precision": 0.9528349809379978,
+      "recall": 0.9548119875224196,
+      "accuracy": 0.22666666666666666,
+      "empty": 1
+    },
+    "with_rate": 0.931111111111111,
+    "without_rate": 0.05333333333333334,
+    "exact": 34,
+    "empty": 1,
+    "abstentions": 1,
+    "errors": 0
+  }
+}

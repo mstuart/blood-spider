@@ -1,6 +1,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { check, fieldNamePattern, fields, launch, newContext, number, perform, validate } from "./browser-runtime.mjs";
+import { waitApi } from "./browser-api.mjs";
 import { captureHtml, shadowModes } from "./browser-html.mjs";
 import { network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
@@ -32,6 +33,19 @@ function checkApi(api, origin) {
     check(new Set(item.fields).size === item.fields.length);
   }
   check(new Set(api.map((item) => item.path)).size === api.length);
+}
+
+function checkApiWait(action, api) {
+  fields(action, ["waitApi", "field", "equals", "timeoutMs"]);
+  const spec = api?.find((entry) => entry.path === action.waitApi);
+  check(spec);
+  const { field, equals, timeoutMs } = action;
+  if (field !== undefined || equals !== undefined) {
+    check(spec.fields.includes(field));
+    check(typeof equals === "boolean" || Number.isFinite(equals) ||
+      (typeof equals === "string" && equals.length <= 1024));
+  }
+  if (timeoutMs !== undefined) number(timeoutMs, 30000);
 }
 
 export function parsePlan(raw, approved) {
@@ -84,7 +98,10 @@ export function parsePlan(raw, approved) {
     if (page.strategy !== "auto") check(page.fallbackActions === undefined);
     if (page.actions === undefined) page.actions = page.fallbackActions ?? [];
     check(page.fallbackActions !== null && Array.isArray(page.actions) && page.actions.length <= 32);
-    page.actions.forEach((action) => validate(action, origin, frames));
+    for (const action of page.actions) {
+      if (action?.waitApi !== undefined) checkApiWait(action, api);
+      else validate(action, origin, frames);
+    }
     check(page.includeHtml === undefined || typeof page.includeHtml === "boolean");
     check(page.includeShadow === undefined || shadowModes.includes(page.includeShadow));
     check(page.includeHtml !== false || (page.htmlPath === undefined && !page.includeShadow));
@@ -128,6 +145,8 @@ async function render(context, spec, plan, result, transport, stop, files, stage
   page.on("pageerror", () => { result.scriptErrors++; });
   const cancel = await transport.intercept(page, result, stop);
   try {
+    const cursors = new Map();
+    let eligible = transport.apiCheckpoint();
     await page.goto(spec.url, { waitUntil: "domcontentloaded" });
     if (plan.session.require) {
       stage("session check failed");
@@ -135,6 +154,22 @@ async function render(context, spec, plan, result, transport, stop, files, stage
     }
     for (const [i, action] of spec.actions.entries()) {
       stage("action " + (i + 1) + " failed");
+      if (action.waitApi) {
+        await waitApi(page, action, plan.origin, result.network, eligible, cursors);
+        continue;
+      }
+      // Let initial data enable the control before arming the next wait.
+      // Use the usual frame and origin checks. The actual interaction still
+      // runs once and can finish its request before Playwright returns.
+      if (plan.api && !action.wait && !action.waitMs && !action.load && !action.extract) {
+        const control = action.click ?? action.type ?? action.check ?? action.select;
+        if (control && spec.actions.slice(i + 1).some((later) => later.waitApi)) {
+          for (const state of ["visible", "enabled"]) {
+            await perform(page, { wait: control, state, frame: action.frame }, plan.origin, plan.timeoutMs);
+          }
+        }
+        eligible = transport.apiCheckpoint();
+      }
       const snapshot = await perform(page, action, plan.origin, plan.timeoutMs);
       if (action.collect) (result.collections ??= []).push(snapshot);
       if (action.extract) (result.extractions ??= []).push(snapshot);

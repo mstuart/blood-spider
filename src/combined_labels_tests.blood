@@ -1,0 +1,90 @@
+namespace spider
+
+test "multiple ID references catch a reused ID even when the witness agrees" {
+    let c = Contract { fields: [Field { name: "amount", css: "b.price", kind: "integer", witness: "[aria-labelledby]" }] }
+    let html = "<p id=s>Monthly</p><p id=p>Rent</p><b class=price aria-labelledby='s p'>900</b>"
+    let saved = extract(html,c,[])?
+    assert saved[0].fields[0].fingerprint.reference == "monthly rent"
+    let same = html.replace("900","925")
+    assert extract(same,c,saved.view_of())?[0].fields[0].value == "925"
+    for after in [
+        same.replace("Rent","Tax"), same.replace("Monthly","Annual"),
+        same.replace("id=s","id=missing"), same.replace("id=p","hidden id=p"),
+        same.replace("s p","p s"), same.replace("s p","s s"), "$same<p id=p>Rent</p>",
+        same.replace("s p","s p missing"), same.replace("s p","s p q r t")
+    ] {
+        let rows = recover(after,c,saved.view_of(),75)?
+        assert !verified(rows.view_of())
+        assert export_rows("test", rows.view_of(),c,.Json)?.contains("\"amount\":null")
+    }
+}
+
+test "ARIA group names are bounded, ordered and never assembled from partial evidence" {
+    let c = Contract { fields: [Field { name: "v", css: ".v" }] }
+    let html = "<span id=s>Discounted</span><label id=p>Rent</label><b class=v aria-labelledby='s p'>800</b>"
+    for page in [
+        html.replace("s p","s s"), html.replace("s p","s p q r t"), html.replace("Rent",""),
+        html.replace("Rent","for a very long multi word lease"),
+        html.replace("s p","s unknown"), html.replace("id=s","inert id=s"),
+        html.replace("id=p","id=s"), html.replace("class=v","class=v id=p")
+    ] {
+        assert extract(page,c,[])?[0].fields[0].fingerprint.reference.is_empty()
+    }
+    let valid = html.replace("s p"," p \t s ")
+    assert extract(valid,c,[])?[0].fields[0].fingerprint.reference == "rent discounted"
+}
+
+test "explicit table headers preserve group meaning across column swaps and changed IDs" {
+    let c = Contract { rows: "tbody tr", fields: [Field { name: "cost", xpath: "./td[1]", kind: "integer" }] }
+    let head = "<table><thead><tr><th scope=colgroup id=g colspan=2>April</th></tr><tr><th scope=col id=t>Cost</th><th scope=col id=n>Fee</th></tr></thead><tbody><tr>"
+    let before = "$head<td headers='g t'>10</td><td headers='g n'>2</td></tr></tbody></table>"
+    let saved = extract(before,c,[])?
+    assert saved[0].fields[0].fingerprint.column == "april cost"
+    let swapped = head.replace("id=t","id=u")
+    let after = "$swapped<td headers='g n'>3</td><td headers='g u'>22</td></tr></tbody></table>"
+    assert extract(after,c,saved.view_of())?[0].fields[0].status == "drift"
+    let accepted = recover(after,c,saved.view_of(),75)?
+    assert accepted[0].fields[0].value == "22" && accepted[0].fields[0].status == "recovered"
+    let other = after.replace("id=u","id=x")
+    for page in [
+        after.replace("April","March"), after.replace("g n","g u"), after.replace("id=u","id=n"),
+        after.replace("g u","g missing"), after.replace("id=g","hidden id=g"),
+        after.replace("scope=col id=u","scope=row id=u"), after.replace("g u","u g"),
+        after.replace("g u","g n u"), after.replace("g u","g g u"),
+        "$other<table><tr><th id=u scope=col>Cost</th></tr></table>"
+    ] {
+        let checked = recover(page,c,saved.view_of(),75)?
+        assert !verified(checked.view_of())
+    }
+}
+
+test "a missing header does not invalidate independent cells or license a replacement" {
+    let c = Contract { rows: "tbody tr", fields: [
+        Field { name: "fare", xpath: "./td[1]" }, Field { name: "tax", xpath: "./td[2]" }
+    ] }
+    let page = "<table><thead><tr><th scope=col id=f>Fare</th><th scope=col id=t>Tax</th></tr></thead><tbody><tr><td headers=f>100</td><td headers=t>9</td></tr></tbody></table>"
+    let saved = extract(page,c,[])?
+    let next = page.replace("id=f","id=other").replace(">9<",">12<")
+    let fields = recover(next,c,saved.view_of(),75)?[0].fields
+    assert fields[0].status == "drift"
+    assert fields[1].value == "12"
+    let dup = page.replace("headers=f","headers=t")
+    assert recover(dup,c,saved.view_of(),75)?[0].fields[1].status == "drift"
+}
+
+test "renewed ARIA tokens must disappear and preserve the ordered label" {
+    let c = Contract { fields: [Field { name: "fare", css: "b.price", witness: "[aria-labelledby]" }] }
+    let page = "<b class=price aria-labelledby='s p'>100</b><span id=s>Adult</span><span id=p>Fare</span>"
+    let saved = extract(page,c,[])?
+    let next = page.replace("id=p","id=r").replace("s p","s r").replace("100","120")
+    let both = next.replace("id=s","id=g").replace("s r","g r")
+    for after in [next.clone(),both.clone()] {
+        let fields = recover(after,c,saved.view_of(),75)?[0].fields
+        assert fields[0].status == "recovered" && fields[0].value == "120"
+    }
+    for after in ["$next<div id=p>Tax</div>", "$both<span id=s>Child</span>",
+        next.replace("Fare","Tax"), both.replace("g r","r g")] {
+        let rows = recover(after,c,saved.view_of(),75)?
+        assert !verified(rows.view_of())
+    }
+}

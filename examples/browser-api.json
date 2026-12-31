@@ -1,0 +1,14 @@
+{
+  "capture": "api",
+  "api": [{ "path": "/browser-stock.json", "fields": ["sku", "available"] }],
+  "pages": [
+    {
+      "url": "http://127.0.0.1:8765/browser-api.html",
+      "includeHtml": false,
+      "actions": [
+        { "click": "#refresh" },
+        { "waitApi": "/browser-stock.json", "field": "available", "equals": true, "timeoutMs": 5000 }
+      ]
+    }
+  ]
+}

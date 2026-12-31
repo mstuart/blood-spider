@@ -3,7 +3,7 @@ namespace spider
 // A single expiring scheduling slot per origin allows concurrent processes to
 // visit different origins. A slot holds at most 16 parallel requests. Never
 // hold an SQL write transaction open while waiting for a remote worker.
-priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
+priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool, mut refresh: bool)
     -> Option<WorkLease> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
@@ -23,7 +23,7 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
         if prior < 0 || prior >= 9007199254740991 || target < 1 || target > 16 { fail .Corrupt }
         let lease = WorkLease { origin: origin.clone(), ticket: prior.to_u64()+1, expires: now+duration }
         let count = if adaptive { std.num.min<u64>(width, target.to_u64()) } else { width }
-        let pending = db.query_params("SELECT id,url,remaining,hops FROM queue WHERE origin=? AND state=0 ORDER BY id LIMIT ?",
+        let pending = db.query_params("SELECT id,url,remaining,hops,result FROM queue WHERE origin=? AND state=0 ORDER BY id LIMIT ?",
             [bsqlite.OwnedVal.text(origin), .Int(count.to_i64())])?
         if pending.rows.is_empty() {
             let _ = db.exec_params("UPDATE origins SET ready=0,active=0 WHERE origin=?", [bsqlite.OwnedVal.text(origin)])?
@@ -34,6 +34,9 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool)
             let url = r.vals[1].as_str() ?? fail bsqlite.Error.Corrupt
             let depth = r.vals[2].as_i64() ?? fail bsqlite.Error.Corrupt
             let hops = r.vals[3].as_i64() ?? fail bsqlite.Error.Corrupt
+            // Only a requeued task still carries its previous failure. This marker
+            // survives a crash after claiming and leaves the lease format unchanged.
+            if r.vals[4].as_str() is .Some(_) { refresh = true }
             if hops < 0 || hops > 5 || depth < 0 || depth > 32 || id <= 0 { fail .Corrupt }
             lease.items.push(WorkItem { id: id.to_u64(), url: url.clone(), remaining: depth.to_u64(), hops: hops.to_u64() })
         }

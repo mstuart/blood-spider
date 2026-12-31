@@ -300,9 +300,44 @@ For JSON APIs, use `"capture":"api"` with an explicit list of same-origin paths 
 }
 ```
 
-Wait for the application's completion marker before capture. Only completed XHR and fetch GETs with the exact encoded pathname appear in `network`. The record omits the query, fragment, headers, request body and raw response. A successful JSON object or array of up to 1,000 objects returns `json` in the same shape, limited to the named fields. Missing fields become `null`. Select stable, non-sensitive fields. The selected values themselves can contain secrets. Page URLs and DOM captures are separate from these records.
+Use a [response wait](#wait-for-an-api-response) or the application's completion marker before capture. Only completed XHR and fetch GETs with the exact encoded pathname appear in `network`. The record omits the query, fragment, headers, request body and raw response. A successful JSON object or array of up to 1,000 objects returns `json` in the same shape, limited to the named fields. Missing fields become `null`. Select stable, non-sensitive fields. The selected values themselves can contain secrets. Page URLs and DOM captures are separate from these records.
 
 Use 1–16 distinct paths and 1–16 distinct field names per path, following the [row field naming rules](#collect-rows-by-key). The adapter records `omitted` for an unsuccessful or partial response (`status`), a non-JSON MIME type (`type`), invalid UTF-8, malformed JSON or non-scalar selected values (`invalid`), or size and count limits (`limit`). Allow 512 KiB per response and per projection, and 2 MiB of projected JSON per plan.
+
+### Wait for an API response
+
+Use `waitApi` when a page fetches data without updating a visible element. Start the [local example server](#try-it-locally) and run the [stock plan](../examples/browser-api.json).
+
+```sh
+./spider browser examples/browser-api.json
+```
+
+The [page](../examples/browser-api.html) fetches stock after a click and stores it without changing the DOM. The plan declares `sku` and `available` under `api`, then waits for a response with at least one available product.
+
+```json
+[
+  { "click": "#refresh" },
+  {
+    "waitApi": "/browser-stock.json",
+    "field": "available",
+    "equals": true,
+    "timeoutMs": 5000
+  }
+]
+```
+
+Expect `pages[0].network[0].json` to contain both products. The condition selects a response. It leaves the projected rows intact.
+
+```json
+[{ "sku": "paper", "available": false }, { "sku": "ink", "available": true }]
+```
+
+- Use `"capture":"api"` and an exact `path` from the plan's `api` list. The wait observes requests the page makes. It sends no request of its own. Responses marked `omitted` never match.
+- Omit both `field` and `equals` to accept any successful projection. Otherwise choose a declared field and match an exact boolean, finite number or string of up to 1,024 characters. Missing fields and `null` never match. For arrays, any matching object suffices.
+- Spider starts watching before navigation and restarts before each interaction, including clicks, typing, scrolling, collection and reloads. When an API wait follows a `click`, `type`, `check` or `select`, Spider first waits for the control to become visible and enabled. A request intercepted before those checks finish cannot satisfy the new wait, even if its response arrives later. DOM waits and extractions leave the watch in place.
+- Repeated waits for one path advance through completed responses in order. Each path advances independently. If a request fails with HTTP 503 and the application retries it, the wait can match the later success. Spider keeps the failed response in `network` with `"omitted":"status"`. Spider never repeats the control action or retries the request itself.
+- Responses from the same path can include background requests or requests from permitted frames. Use a distinguishing field when possible. If you also need the rendered DOM, follow with a [DOM wait](#wait-for-an-update). The application can update the page after capture.
+- Set `timeoutMs` from 1 to 30,000 (default 30,000). The plan deadline still applies. A timeout stops the plan and discards pending files. Use this action in `actions` or `fallbackActions` on browser plans. Interactive sessions lack API projections.
 
 ## Authorize assets and frames
 

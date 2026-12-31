@@ -32,7 +32,7 @@ test "article reads text inside a page layout form and preserves small table cel
 
 test "article enforces nesting and incompatible CLI options" {
     let html = ""
-    for _ in 0..160 { html.push("<div>") }
+    for _ in 0..1025 { html.push("<div>") }
     assert (try article(html)) is .Err(ExtractError.Limit)
     assert (try read_args(["crawl", "https://example.test", "--articles", "--css", "h1"])) is .Err(_)
     assert (try read_args(["crawl", "https://example.test", "--articles", "--format", "csv"])) is .Err(_)
@@ -370,4 +370,56 @@ test "article layout retry rejects generic rich text and competing headings" {
     let metadata = "<meta name='author' content='Unrelated'><meta property='og:title' content='Wrong'>"
     let result = article("<div class='layout-with-footer'>$metadata$title$body</div>")?
     assert result.blocks == 2 && result.author.is_empty() && result.title == "Help"
+}
+
+test "article walks deep layout wrappers and resumes the enclosing story" {
+    let start = ""
+    let end = ""
+    for _ in 0..350 { start.push("<div class='layout'>"); end.push("</div>") }
+    let lead = "The north entrance will reopen once crews have inspected the stone steps."
+    let tail = "The final inspection takes place on Tuesday."
+    let page = "$start<article><h1>Access</h1><p>$lead</p>$start<p>$tail</p>$end</article>$end"
+    let story = article(page)?
+    assert story.title == "Access" && story.blocks == 2 && story.text == "$lead\n\n$tail"
+    let doc = Document.parse(page)?
+    assert doc.article()?.text == story.text
+    let hidden = "<nav><article><p>$lead</p></article></nav><article hidden><p>$tail</p></article>"
+    assert article("$start$hidden$end")?.text.is_empty()
+    let card = "<article><p>$tail</p></article>"
+    assert article("$start$card$card$end")?.text.is_empty()
+}
+
+test "article restores the enclosing link and passage state after inline nesting" {
+    let start = ""
+    let end = ""
+    for _ in 0..500 { start.push("<span>"); end.push("</span>") }
+    let words = "The station will reopen on Friday after crews finish the repairs."
+    let link = "<a href='/next'>$start$words$end</a>"
+    let html = "<article><p>$link</p><p>$start$words$end More soon.</p></article>"
+    assert article(html)?.text == "$words More soon."
+    assert article("<article><p>$link</p></article>")?.text.is_empty()
+}
+
+test "article depth limit counts open elements and ignores skipped subtrees" {
+    let start = ""
+    let end = ""
+    for _ in 0..1023 { start.push("<div>"); end.push("</div>") }
+    let words = "Several roads in the neighborhood are closed for the weekend."
+    let page = "$start<p>$words</p>$end"
+    assert article(page)?.text == words
+    let doc = Document.parse("<section>$page</section>")?
+    assert (try article_from_document(doc, false)) is .Err(ArticleLimit.Depth)
+    assert (try doc.article()) is .Err(ExtractError.Limit)
+    assert article("<aside><div>$page</div></aside><p>$words</p>")?.text == words
+}
+
+test "article passage limit remains separate from depth and parser limits" {
+    let html = ""
+    for _ in 0..20000 { html.push("<p>ok</p>") }
+    let at_bound = Document.parse(html)?
+    assert article_from_document(at_bound, false)?.blocks == 0
+    html.push("<p>one more</p>")
+    let over = Document.parse(html)?
+    assert (try article_from_document(over, false)) is .Err(ArticleLimit.Passages)
+    assert (try over.article()) is .Err(ExtractError.Limit)
 }

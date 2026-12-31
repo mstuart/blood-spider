@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.15, [compare field recovery](associations/) across grouped table columns and accessible labels. The [reader depth check](depth/) reports the cost of extracting more text on a noisy page. The [1,333-page replay](reader-0.15.0.json) tracks changes on the earlier article and snippet collections. These are regression checks. Use the first run on each collection to assess generalization.
+
 For Spider 0.14, start with [150 new articles from WCXB](wcxb/), [492 previously scored Dragnet pages](unseen/diagnostics.md#replay-the-014-changes), [memory on large responses](bodies/) and [URL import costs](ingest/). Each benchmark includes its verification command.
 
 The Spider 0.13 comparisons cover [request scheduling](windows/), [queue latency at one million URLs](scale/) and [article extraction on held-out domains](unseen/). The [release scorecard](reader-0.13.0.json) compares all 1,333 earlier pages with the archived reader, including the three changed snippets.

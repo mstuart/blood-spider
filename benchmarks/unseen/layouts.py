@@ -1,4 +1,4 @@
-"""Check the 0.14 layout changes against the two frozen 0.13 Dragnet splits."""
+"""Verify the 0.14 Dragnet archive or replay its 492 pages with a Spider build."""
 
 import argparse
 from hashlib import sha256
@@ -13,6 +13,8 @@ import run
 
 HERE = Path(__file__).resolve().parent
 REPORT = HERE / "layouts.json"
+REPORT_PIN = "04057516f46a17c89ad5890274bbf7d675c29abdc658e22232afb8533fa041ba"
+FROZEN = "c940860cc952c42b68e2216670fb2a5a0a3b784370331971453d1f67a4fe9bd7"
 SPLITS = ("dev", "holdout")
 
 
@@ -59,7 +61,7 @@ def measure(binary, repo):
 
 def verify(report):
     info = report["executable"]
-    run.check(info["version"] == "spider 0.14.0" and re.fullmatch("[0-9a-f]{64}", info["sha256"]),
+    run.check(info["version"] == "spider 0.14.0" and info["sha256"] == FROZEN,
               "wrong build metadata")
     run.check(set(report["changes"]) == set(SPLITS), "unknown split")
     for split in SPLITS:
@@ -81,26 +83,42 @@ def verify(report):
         run.check(run.scores(rows) == report["scores"][split], "score drift")
 
 
+def archived():
+    raw = REPORT.read_bytes()
+    run.check(sha256(raw).hexdigest() == REPORT_PIN, "layout archive changed")
+    report = json.loads(raw)
+    verify(report)
+    return report
+
+
+def compare(report, prior):
+    # Both sets of changes use the same pinned 0.13 rows as their base.
+    # Equality therefore covers unchanged pages as well as the ten recoveries.
+    for split in SPLITS:
+        actual, expected = report["changes"][split], prior["changes"][split]
+        mismatches = sorted(int(i) for i in actual.keys() | expected.keys()
+                            if actual.get(i) != expected.get(i))
+        run.check(not mismatches, f"{split} layout rows differ at indices {mismatches}")
+    run.check(report["scores"] == prior["scores"], "replayed scores differ")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spider", type=Path)
     parser.add_argument("--dragnet", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    if args.spider and args.dragnet:
-        report = measure(args.spider.resolve(strict=True), args.dragnet)
-        verify(report)
+    if bool(args.spider) != bool(args.dragnet) or (args.output and not args.spider):
+        parser.error("supply both --spider and --dragnet to replay")
+    if args.output and args.output.exists():
+        parser.error("choose a new output file")
+    report = archived()
+    if args.spider:
+        replay = measure(args.spider.resolve(strict=True), args.dragnet)
+        compare(replay, report)
+        report = replay
         if args.output:
             with args.output.open("x") as out:
                 json.dump(report, out, indent=2)
                 out.write("\n")
-        else:
-            prior = json.loads(REPORT.read_bytes())
-            verify(prior)
-            run.check(report["changes"] == prior["changes"], "new outputs differ from approved changes")
-    elif args.spider or args.dragnet or args.output:
-        parser.error("supply both --spider and --dragnet to measure")
-    else:
-        report = json.loads(REPORT.read_bytes())
-        verify(report)
-    print("Verified layout recovery on 492 previously scored pages", report["scores"])
+    print("Verified layout recovery on 492 previously scored pages", report["executable"], report["scores"])

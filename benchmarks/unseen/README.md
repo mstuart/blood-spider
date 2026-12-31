@@ -51,6 +51,19 @@ python3 -I -B benchmarks/unseen/run.py --verify --split holdout
 
 The [manifest](manifest.json) maps UUIDs to a domain hash prefix, split, HTML hash, reference hash, and reference token count. Each reader's rows follow the manifest order for that split. They record matched, extra, and missing sequences, exact token equality, status, and output SHA-256. The verifier checks the saved files' hashes, domain separation, counts, scores, and intervals. Rerun extraction to check the actual text hashes.
 
+## Replay the 492 pages with a newer Spider build
+
+The [0.14 layout changes](diagnostics.md#replay-the-014-changes) recovered ten articles that Spider 0.13.0 skipped. This regression check uses all 200 development pages and 292 previously held-out pages. The 0.15 development candidate reproduced the 0.14 counts, statuses, and output hashes on all 492 pages.
+
+Run the first command to verify the [archived changes](layouts.json) offline with Python 3.12. For the second, download just the two Dragnet archives using the first loop in [Run the readers](#run-the-readers). Keep `work` set to their directory and choose a trusted Spider executable. The replay needs no Python packages.
+
+```sh
+python3 -I -B benchmarks/unseen/layouts.py
+python3 -I -B benchmarks/unseen/layouts.py --spider ./spider --dragnet "$work"
+```
+
+The verifier pins the 0.14 report and its executable hash. A replay can use another version. It prints the tested executable's version and SHA-256, and fails on any changed row or score. Add `--output "$work/replay.json"` to save a successful comparison to a new file.
+
 ## Run the readers
 
 Use Python 3.12, curl, Spider 0.13.0 at `./spider`, and the [0.12.0 executable](https://github.com/mstuart/blood-spider/releases/tag/v0.12.0) at `./spider-0.12.0`. These commands download the pinned archives and Python dependencies. The runner checks both archives against the upstream Git LFS hashes before reading entries in memory.

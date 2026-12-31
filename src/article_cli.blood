@@ -1,7 +1,17 @@
 namespace spider
 
 priv fn page_article(page: Page, metadata: bool = true) -> Article fails { Problem } {
-    try { article_from_document(Document.parse(page.html)?, metadata)? } catch { e => fail problem("cannot read article ($e)") }
+    let doc = try { Document.parse(page.html)? } catch {
+        ExtractError.Limit => {
+            if page.html.len() > 2097152 { fail problem("cannot parse article (ExtractError.Limit): input exceeds 2 MiB") }
+            fail problem("cannot parse article (ExtractError.Limit): more than 100000 descendants")
+        },
+        e => fail problem("cannot parse article ($e)"),
+    }
+    try { article_from_document(doc, metadata)? } catch {
+        ArticleLimit.Depth => fail problem("cannot read article (ExtractError.Limit): nesting exceeds 1024 levels"),
+        ArticleLimit.Passages => fail problem("cannot read article (ExtractError.Limit): more than 20000 nonempty passages"),
+    }
 }
 
 priv fn read_article(cfg: Options) -> u8

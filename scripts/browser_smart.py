@@ -31,7 +31,9 @@ class Fixture(BaseHTTPRequestHandler):
 
         if path == "/robots.txt":
             return send("User-agent: *\nDisallow: /private", "text/plain")
-        if path in ("/original.html", "/live.html"):
+        if path == "/browser-stock.json":
+            return send((ROOT / "examples/browser-stock.json").read_text(encoding="utf8"), "application/json")
+        if path in ("/original.html", "/live.html", "/browser-api.html"):
             return send((ROOT / "examples" / path[1:]).read_text(encoding="utf8"))
         if path == "/moved":
             return send(status=302, Location="/original.html")
@@ -68,6 +70,61 @@ class Fixture(BaseHTTPRequestHandler):
                         **{"Set-Cookie": "auth=wrong; Path=/"})
         if path == "/child":
             return send("""<button onclick="this.textContent='Read'">Open</button><p>One</p><p>Two</p>""")
+        if path == "/sequence":
+            return send("""<h1>Loading</h1><script>
+              (async () => {
+                for (const path of ['/price?next', '/items', '/price?last']) await fetch(path);
+                document.querySelector('h1').textContent = 'Done';
+              })();
+              </script>""")
+        if path == "/retry":
+            # Initial data arrives while the click is waiting for the button
+            # to become enabled. Only the retry supplies the new value.
+            return send("""<button disabled>Refresh</button><script>
+              const button = document.querySelector('button');
+              setTimeout(async () => {
+                await fetch('/quote?initial');
+                button.disabled = false;
+              }, 600);
+              button.onclick = async () => {
+                const response = await fetch('/quote?failed');
+                if (!response.ok) setTimeout(() => fetch('/quote?retry'), 300);
+              };
+              </script>""")
+        if path == "/quote":
+            if self.path.endswith("?failed"):
+                return send('{"ready":true,"price":0}', "application/json", status=503)
+            price = 20 if self.path.endswith("?initial") else 22
+            return send(json.dumps({"ready": True, "price": price}), "application/json")
+        if path == "/refresh":
+            # The first matching request is still pending at click time.
+            return send("""<button>Refresh</button><script>
+              const earlier = fetch('/price?old').then(r => r.json());
+              fetch('/gate');
+              document.querySelector('button').onclick = async () => {
+                await fetch('/release');
+                await earlier;
+                setTimeout(() => {
+                  const xhr = new XMLHttpRequest();
+                  xhr.open('GET', '/price?secret');
+                  xhr.send();
+                }, 300);
+              };
+              </script>""")
+        if path == "/gate":
+            if not self.server.pending.wait(5):
+                return send(status=503)
+            return send('{}', "application/json")
+        if path == "/release":
+            self.server.release.set()
+            return send()
+        if path == "/price":
+            if self.path.endswith("?old"):
+                self.server.pending.set()
+                if not self.server.release.wait(5):
+                    return send(status=503)
+                return send('{"ready":true,"price":10}', "application/json")
+            return send('{"ready":true,"price":12}', "application/json")
         if path == "/apis":
             return send("""<h1>Pending</h1><script>
               Promise.all(['/items?token=secret','/nested','/bad','/huge','/ignore','/error','/plain']
@@ -89,6 +146,90 @@ class Fixture(BaseHTTPRequestHandler):
         return send(status=400)
 
 
+def check_api_waits(run, site, saved, native):
+    example = json.loads((ROOT / "examples/browser-api.json").read_text(encoding="utf8"))
+    page = example.pop("pages")[0]
+    page["url"] = site.origin + "/browser-api.html"
+    wait = page["actions"][-1]
+    before = len(site.log)
+    for invalid in (dict(wait, waitApi="/other"), dict(wait, waitApi=site.origin + wait["waitApi"]),
+                    dict(wait, field="warehouse"), dict(wait, equals=None), dict(wait, equals=[]),
+                    dict(wait, equals="x" * 1025), dict(wait, timeoutMs=0), dict(wait, timeoutMs=30001),
+                    dict(wait, click="button"), {"waitApi": wait["waitApi"], "equals": False},
+                    {"waitApi": wait["waitApi"], "field": "sku"}):
+        run([dict(page, actions=[invalid])], success=False, **example)
+    run([page], success=False)
+    assert len(site.log) == before
+
+    # The application publishes no completion marker in the DOM.
+    result = run([page], cli=native, **example)["pages"][0]
+    assert result["network"] == [{
+        "url": site.origin + "/browser-stock.json", "type": "fetch", "status": 200, "method": "GET",
+        "json": [{"sku": "paper", "available": False}, {"sku": "ink", "available": True}],
+    }], result
+
+    # Scan each path independently, including requests completed before
+    # the first wait. The second price wait needs a distinct response.
+    sequence = {"url": site.origin + "/sequence", "includeHtml": False, "actions": [
+        {"wait": "h1", "text": "Done"},
+        {"waitApi": "/price", "timeoutMs": 500}, {"waitApi": "/price", "timeoutMs": 500},
+        {"waitApi": "/items", "field": "id", "equals": 9, "timeoutMs": 500},
+    ]}
+    result = run([sequence], capture="api", api=[
+        {"path": "/price", "fields": ["price"]}, {"path": "/items", "fields": ["id"]},
+    ])
+    assert [item["url"] for item in result["pages"][0]["network"]] == [
+        site.origin + path for path in ("/price", "/items", "/price")
+    ]
+    retry = {"url": site.origin + "/retry", "includeHtml": False, "actions": [
+        {"click": "button"},
+        {"waitApi": "/quote", "field": "ready", "equals": True, "timeoutMs": 3000},
+    ]}
+    quotes = [{"path": "/quote", "fields": ["ready", "price"]}]
+    result = run([retry], capture="api", api=quotes, cli=native)
+    records = result["pages"][0]["network"]
+    assert [r["status"] for r in records] == [200, 503, 200], result
+    assert records[0]["json"]["price"] == 20 and records[1]["omitted"] == "status"
+    assert records[2]["json"]["price"] == 22
+    assert [path for path, *_ in site.log if path.startswith("/quote")] == [
+        "/quote?initial", "/quote?failed", "/quote?retry"
+    ]
+
+    site.pending = threading.Event()
+    site.release = threading.Event()
+    refresh = {"url": site.origin + "/refresh", "includeHtml": False, "actions": [
+        {"waitApi": "/gate", "timeoutMs": 3000}, {"click": "button"},
+        {"waitApi": "/price", "field": "ready", "equals": True, "timeoutMs": 3000},
+    ]}
+    result = run([refresh], capture="api", api=[
+        {"path": "/price", "fields": ["price", "ready"]}, {"path": "/gate", "fields": ["id"]},
+    ])
+    prices = [r for r in result["pages"][0]["network"] if r["url"].endswith("/price")]
+    assert [(r["type"], r["json"]["price"]) for r in prices] == [("fetch", 10), ("xhr", 12)], result
+    assert "secret" not in json.dumps(result)
+
+    # A failed action before waitApi stops the plan immediately. Neither
+    # a previous page's projection nor its pending output can survive it.
+    before = len(site.log)
+    earlier = dict(page, includeHtml=True, htmlPath=str(saved))
+    failed = dict(page, actions=[{"wait": "#secret", "timeoutMs": 150}, *page["actions"]])
+    error = run([earlier, failed], success=False, **example)
+    assert "page 2 action 1 failed" in error and not saved.exists(), error
+    assert [path for path, *_ in site.log[before:] if path.startswith("/browser-stock")] == [
+        "/browser-stock.json?source=refresh"
+    ]
+
+    # Omitted projections, repeated waits and values with the wrong type
+    # cannot resolve a wait, even when the response arrived before the wait.
+    api = [{"path": path, "fields": ["id"]} for path in ("/items", "/bad")]
+    complete = {"wait": "h1", "text": "Done"}
+    item = {"waitApi": "/items", "field": "id", "equals": 9, "timeoutMs": 300}
+    for actions in ([item, item], [dict(item, equals="9")], [{"waitApi": "/bad", "timeoutMs": 300}]):
+        run([{"url": site.origin + "/apis", "actions": [complete, *actions], "htmlPath": str(saved)}],
+            capture="api", api=api, success=False)
+        assert not saved.exists()
+
+
 def check_plans(folder, site, assets, native):
     origin = site.origin
     other = assets.origin
@@ -106,6 +247,7 @@ def check_plans(folder, site, assets, native):
         if success:
             return json.loads(proc.stdout)
         assert not proc.stdout and proc.stderr and "secret" not in proc.stderr, proc
+        return proc.stderr
 
     profile = {"url": origin + "/profile", "includeHtml": False, "actions": [{"extract": "h1"}, {"extract": "p"}]}
     for options in ({"frames": "yes"}, {"resourceOrigins": [other + "/trap"]},
@@ -179,7 +321,9 @@ def check_plans(folder, site, assets, native):
     assert sorted(assets.log) == [(path, None, None) for path in ("/allowed.js", "/bounce.js", "/robots.txt")], assets.log
 
     api = [{"path": "/" + name, "fields": ["id", "note"]} for name in ("items", "bad", "nested", "huge", "error", "plain")]
-    requests = {"url": origin + "/apis", "includeHtml": False, "actions": [{"wait": "h1", "text": "Done"}]}
+    requests = {"url": origin + "/apis", "includeHtml": False, "actions": [
+        {"wait": "h1", "text": "Done"}, {"waitApi": "/items", "field": "id", "equals": 9, "timeoutMs": 300},
+    ]}
     result = run([requests], capture="api", api=api)
     assert "secret" not in json.dumps(result)
     records = {entry["url"].split("/")[-1]: entry for entry in result["pages"][0]["network"]}
@@ -187,6 +331,7 @@ def check_plans(folder, site, assets, native):
     assert {name: item["omitted"] for name, item in records.items()} == {
         "nested": "invalid", "bad": "invalid", "huge": "limit", "error": "status", "plain": "type"}
 
+    check_api_waits(run, site, saved, native)
     plans = [
         {"pages": [{"url": origin + "/sign-in"}]},
         {"pages": [profile]},

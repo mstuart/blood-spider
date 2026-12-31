@@ -39,6 +39,8 @@ Every reader returned all 10,000 labels in each round. The 0.11 and 0.12 times o
 
 The table uses [three trials per client and transport](results/peer.json). Memory is the median sampled process sum including the TLS helper. The Python client led on HTTPS and used more memory. In the [separate two-version run](results/network.json), 0.12 reached 1,002 HTTP and 989 HTTPS pages/s. The change in absolute rates between runs is large. All four interrupted crawls resumed from the saved journal and replayed offline without another request.
 
+In a [nine-round repeat](results/repeat-peer.json), Spider 0.12 reached 997 HTTP and 1,132 HTTPS pages/s. Spider 0.11 reached 1,172 and 1,109. The Python client reached 1,018 and 1,019. The ranking changed on both transports. Python scheduled visits faster on both when measured from the first to the last request arrival, excluding startup and the last responses. Rerun [the same command](peer.md) with `--rounds 9` for the longer comparison.
+
 ## Extract 10,000 titles
 
 We selected documents from the [Rust 1.85.1 documentation archive](https://static.rust-lang.org/dist/2025-03-18/rust-docs-1.85.1-x86_64-unknown-linux-gnu.tar.xz). The [preparation script](prepare.py) checks the archive digest, keeps HTML documents between 1 KiB and 512 KiB with one nonempty title and skips redirects and duplicate titles. It uses Python's standard HTML parser for labels and selects the 10,000 lowest path hashes from 29,457 candidates. The [input manifest](results/input.json) gives the distribution. The core library supplies 8,170 pages, many with similar markup.

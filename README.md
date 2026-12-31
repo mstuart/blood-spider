@@ -269,7 +269,7 @@ The [0.12 benchmarks](benchmarks/field/) measure one million queued URLs, title 
 | [Crawl 1,000 local pages](benchmarks/field/peer.md) | 1,306 HTTP and 746 HTTPS pages/s | The asynchronous Python client reached 993 HTTP and 944 HTTPS pages/s. |
 | [Import 1.1 million seeds](benchmarks/field/#load-the-queue) | 19.63 s | The queue retained 1 million distinct URLs with a peak of 23.7 MiB. No pages were downloaded. |
 
-These are local measurements on a shared Linux host. The speed comparisons use medians of three runs. Most title pages have similar markup. Both article readers have used the passage labels during development. Check your own sites before choosing a reader or sizing workers.
+These are local measurements on a shared Linux host. The table shows three-run medians for speed comparisons. A [nine-round repeat](benchmarks/field/results/repeat-peer.json) reversed the HTTP and HTTPS rankings. Spider reached 997 HTTP and 1,132 HTTPS pages/s. Most title pages have similar markup. Both article readers have used the passage labels during development. Check your own sites before choosing a reader or sizing workers.
 
 ## Catalog extraction speed
 

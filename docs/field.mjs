@@ -70,6 +70,7 @@ export async function field(repo) {
   const [titles, queue, client, language, browser] = await Promise.all(
     ["field", "million", "peer", "languages", "browser"].map(read)
   );
+  const repeat = await read("repeat-peer");
   const spider = language.runs.native.scores.all;
   const other = language.runs.trafilatura.scores.all;
   if (
@@ -93,7 +94,8 @@ export async function field(repo) {
 <h3>1,000 pages per crawl</h3>
 <p>Each client fetched the same local site with up to four concurrent requests. Each result includes startup, a robots check and verification of every heading. The table shows pages per second. Higher is faster.</p>
 <table aria-label="Local crawl pages per second"><thead><tr><th>Client</th><th>HTTP</th><th>HTTPS</th></tr></thead><tbody>${networkRows(client.summary)}</tbody></table>
-<p>Speed varied between runs. The Python client writes simpler records and starts another request whenever one finishes. Spider processes batches and preserves discovery order. These local rates cannot predict throughput on a remote site.</p>
+<p>A nine-round repeat changed the ranking on both transports. Spider 0.12 reached ${Math.round(repeat.summary["http-current"].pages_per_second)} HTTP and ${Math.round(repeat.summary["https-current"].pages_per_second)} HTTPS pages per second. The Python client reached ${Math.round(repeat.summary["http-aiohttp-lxml"].pages_per_second)} and ${Math.round(repeat.summary["https-aiohttp-lxml"].pages_per_second)} respectively.</p>
+<p>The Python client writes simpler records and starts another request whenever one finishes. Spider processes batches and preserves discovery order. These local rates cannot predict throughput on a remote site.</p>
 <h3>Six pages with two JavaScript updates</h3>
 <p>All four drivers read every expected value. Spider reused a Chromium process across two plans. Auto mode tried HTTP first, so the two pages that needed scripts each received an extra request.</p>
 <table aria-label="Mixed browser workload"><thead><tr><th>Driver</th><th>Rendered</th><th>Time (s)</th></tr></thead><tbody>${browserRows(browser)}</tbody></table>

@@ -193,10 +193,37 @@ def network(report, peer=False):
     check(report["summary"] == summary, "network summary differs from trials")
 
 
+def shared_queue(report):
+    positive(report, "snapshots", "verified", "work_ns")
+    check(len(report["workers"]) == len(report["origins"]) == 4, "wrong number of workers or origins")
+    check(report["verified"] == sum(w["processed"] for w in report["workers"]) == 1000,
+          "incomplete durable queue run")
+    check(all(w["failed"] == 0 for w in report["workers"]), "failed worker task")
+    for site in report["origins"]:
+        positive(site, "peak", "policies")
+        check(site["peak"] <= 4 and site["pages"] == 250, "wrong origin request count")
+    check(report["pages_per_second"] == round(1000 * 1e9 / report["work_ns"], 2), "wrong durable queue rate")
+
+
+def crawl4ai(report):
+    cases = {("static", "crawl4ai"), ("mixed", "crawl4ai")}
+    for (name, _), rows in matrix(report, ("workload", "engine"), cases).items():
+        for row in rows:
+            positive(row, "elapsedMs")
+            check((row["documents"], row["launches"], row["browserPages"], row["verified"]) == (6, 1, 6, 6),
+                  "wrong Crawl4AI document, launch or heading count")
+            paths = [f["path"] for f in row["failures"]]
+            check(len(paths) == len(set(paths)) == 6 - row["successfulPages"], "wrong success count")
+            expected = {f"/{'dynamic' if name == 'mixed' and i in (2, 5) else 'static'}/{i}" for i in range(6)}
+            check(set(paths) <= expected, "unknown fixture in failure report")
+
+
 def verify(directory):
     reports = {}
     for name, validator in (("field", field), ("million", million), ("network", network),
-                            ("peer", lambda data: network(data, peer=True)), ("browser", browser)):
+                            ("peer", lambda data: network(data, peer=True)), ("browser", browser),
+                            ("repeat-peer", lambda data: network(data, peer=True)),
+                            ("work", shared_queue), ("crawl4ai", crawl4ai)):
         try:
             reports[name] = load(directory / f"{name}.json")
             validator(reports[name])
@@ -204,6 +231,13 @@ def verify(directory):
             raise ValueError(f"{name}.json: {error}") from error
     current = reports["field"]
     digest(current["binary"])
+    check(current["binary"] == reports["work"]["binary"], "queue binary changed")
+    check(current["binary"] == load(directory / "languages.json")["runs"]["native"]["sha256"],
+          "article binary changed")
+    check(reports["browser"]["chromium"] == reports["crawl4ai"]["chromium"], "browser changed")
+    check((reports["peer"]["rounds"], reports["repeat-peer"]["rounds"]) == (3, 9), "wrong peer rounds")
+    for field_name in ("sha256", "versions", "service_ms", "sample_ms"):
+        check(reports["peer"][field_name] == reports["repeat-peer"][field_name], "client setup changed")
     check(re.fullmatch(r"spider \d+\.\d+\.\d+", current["version"]), "invalid current version")
     for key in ("version", "binary"):
         check(reports["million"][key] == current[key], f"frontier {key} changed")

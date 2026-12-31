@@ -14,7 +14,7 @@ printf '%s\n' 'http://127.0.0.1:8765/original.html' 'http://127.0.0.1:8765/origi
 ./spider frontier export sample-queue
 ```
 
-Check `values` for `["Field Notes"]`. The `submitted` count includes duplicates. `pending` counts distinct unfinished URLs and includes `leased`. Run `status` again after an interrupted worker to see how much work remains. `export` streams a snapshot as JSON Lines in discovery order. Each row includes the task ID, final URL, HTTP status when available, error and selected strings. Check `error` before using `values`. A successful empty list means the selector found no values.
+Check `values` for `["Field Notes"]`. The `submitted` count includes duplicates. `pending` counts distinct unfinished URLs and includes `leased`. Run `status` again after an interrupted worker to see how much work remains. `export` streams a snapshot as JSON Lines in discovery order. Each row includes the task ID, requested URL, any redirect target, HTTP status when available, error and selected strings. Check `error` before using `values`. A successful empty list means the selector found no values.
 
 ## Control the workload
 

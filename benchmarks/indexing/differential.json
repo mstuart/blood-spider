@@ -1,0 +1,21 @@
+{
+  "reference": "18ee5f602a0279ab337c4e6b6d43e81baee8f333af63ed69663df089dd863037",
+  "candidate": "83e0cc8a93bae0657842d998897f084596fa3bb35b659c897abbe3e891d03632",
+  "streams": 30,
+  "checks": {
+    "frames": 4110,
+    "expected_string": 30,
+    "invalid_json": 30,
+    "no_rows": 30,
+    "ok": 2834,
+    "missing": 1054,
+    "ambiguous": 1506,
+    "invalid": 2354,
+    "invalid_key": 1172,
+    "candidate": 1094,
+    "drift": 1204,
+    "conflict": 622,
+    "recovered": 258,
+    "limit": 20
+  }
+}

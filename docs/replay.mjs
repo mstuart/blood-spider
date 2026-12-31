@@ -1,0 +1,84 @@
+import { readFile } from "node:fs/promises";
+
+const load = async (name) =>
+  JSON.parse(await readFile(`../benchmarks/${name}.json`, "utf8"));
+
+function article(label, score) {
+  return `<tr><th scope="row">${label}</th><td>${score.f1.toFixed(4)}</td><td>${score.recall.toFixed(4)}</td><td>${score.exact}</td><td>${score.empty}</td></tr>`;
+}
+
+const tasks = [
+  ["schema", "Schema"],
+  ["strict", "Strict"],
+  ["recover", "Recovery"],
+  ["sparse", "3 of 750 keys"],
+];
+
+async function firstComparison(repo) {
+  const { readers, ids, bootstrap } = await load("prospective/results");
+  const interval = bootstrap.word_f1_differences.trafilatura;
+  if (
+    ids.length !== 295 ||
+    bootstrap.domains !== 291 ||
+    interval.low >= 0 ||
+    interval.high <= 0 ||
+    JSON.stringify(readers.candidate.rows) !==
+      JSON.stringify(readers.previous.rows)
+  ) {
+    throw new Error("Review the reserved article comparison");
+  }
+  const row = (label, reader) => {
+    const s = reader.scores;
+    return `<tr><th scope="row">${label}</th><td>${s.word.f1.toFixed(4)}</td><td>${s.exact}</td><td>${s.empty}</td></tr>`;
+  };
+  return `<section id="first-295" aria-label="First run on 295 articles">
+<h2>How well did Spider read unfamiliar sites?</h2>
+<p>Trafilatura scored higher on mean word F1 across 295 reserved articles from 291 domains. Spider matched more articles exactly and returned six empty results. Both releases of Spider returned identical text and statuses on every page.</p>
+<table class="spider-runs" aria-label="Mean scores on 295 reserved articles"><thead><tr><th scope="col">Reader</th><th scope="col">Word F1</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>
+${row("Spider 0.22", readers.candidate)}
+${row("Spider 0.21", readers.previous)}
+${row("Trafilatura 2.4", readers.trafilatura)}
+</tbody></table>
+<p>We fixed the reader builds and scoring rules before the first run. The 95% paired interval for Spider minus Trafilatura runs from ${interval.low.toFixed(4)} to +${interval.high.toFixed(4)}. It includes zero, so this sample leaves the ranking on other domains uncertain.</p>
+<p><a href="${repo}/blob/main/benchmarks/prospective/RESULTS.md">Check the first results and the preregistered protocol</a></p></section>`;
+}
+
+export async function replay(repo) {
+  const [body, prior, original, timing] = await Promise.all([
+    load("unseen/body"),
+    load("unseen/layouts"),
+    load("unseen/holdout"),
+    load("indexing/results"),
+  ]);
+  if (
+    body.executable.sha256 !== timing.binaries["0.22.0"] ||
+    original.pages !== 292 ||
+    body.scores.holdout.errors ||
+    Object.keys(body.changes.holdout).length !== 23 ||
+    Object.keys(body.changes.dev).length ||
+    timing.rows.length !== 36
+  ) {
+    throw new Error("Verify the 0.22 reader and extraction measurements");
+  }
+  const times = tasks.map(([name, label]) => {
+    const row = timing.summary[name];
+    const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
+    return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
+  });
+  return `${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+<h2>What happened to the 23 missing articles?</h2>
+<p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
+<table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>
+${article("Spider 0.22", body.scores.holdout)}
+${article("Spider 0.21", prior.scores.holdout)}
+${article("Trafilatura 2.4", original.readers.trafilatura.scores)}
+</tbody></table>
+<p>Trafilatura still had higher recall. These scores compare sequences of four tokens. We used these pages during development, so this result cannot predict a winner on new sites.</p>
+<p><a href="${repo}/blob/main/benchmarks/unseen/body.md">Replay all 492 pages</a></p></section>
+<section id="baseline-index" aria-label="Warm extraction sessions">
+<h2>Does indexing the baseline save time?</h2>
+<p>Each row shows median milliseconds for 32 saved pages. A win means 0.22 finished before 0.21 in the same round. Each version used the same Python client with open sessions.</p>
+<table class="spider-runs" aria-label="Repeated requests in Python"><thead><tr><th scope="col">Workload</th><th scope="col">0.21</th><th scope="col">0.22</th><th scope="col">Wins</th></tr></thead><tbody>${times.join("")}</tbody></table>
+<p>The last workload supplies three keys per page from a saved layout of 750 rows. The other three use grouped prices and accessible names. The custom lxml reader took ${(timing.summary.recover.median_ns.lxml / 1e6).toFixed(2)} ms on the recovery task.</p>
+<p><a href="${repo}/tree/main/benchmarks/indexing">Reproduce the sessions and check the answers</a></p></section>`;
+}

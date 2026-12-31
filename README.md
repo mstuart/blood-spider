@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.22
+
+On [295 previously unscored articles](benchmarks/prospective/RESULTS.md), Spider matched 57 exactly and returned six empty results. Trafilatura matched 39 exactly and had higher mean word F1. Both Spider versions returned the same text on every page.
+
+The article reader can recover a story inside a sharing panel and handle a malformed browser conditional that hides the start of a page. [Check all 492 previously scored articles](benchmarks/unseen/body.md), including the 23 that used to return no text.
+
+For repeated extraction, Spider now indexes a saved baseline when the batch starts. This helps when each new page contains only a few of the saved keys. [Compare four workloads](benchmarks/indexing/) before deciding how to split a batch.
+
 ## What changed in 0.21
 
 Reuse one extraction worker across batches in Python, Node.js or Rust. [Open a session](docs/integrations.md#reuse-a-worker-across-batches) when pages arrive over time and use the same schema or saved layout. [Compare the timings](benchmarks/sessions/) with starting a fresh worker for each batch.

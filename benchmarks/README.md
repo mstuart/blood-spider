@@ -1,5 +1,9 @@
 # Benchmark Blood Spider
 
+For 0.22, [check the first comparison on 295 reserved articles](prospective/RESULTS.md). Trafilatura had higher mean word F1. Spider matched more articles exactly and left six empty.
+
+For 0.22, [replay the 23 missing articles](unseen/body.md) and [compare extraction sessions with 0.21](indexing/) on grouped prices and a large saved layout.
+
 For 0.21, [test a list that changes every five milliseconds](ticker/). The browser check compares live Spider and Playwright reads with Scrapling on captured HTML.
 
 For 0.21, [compare repeated Python client calls with persistent extraction sessions and lxml](sessions/). The test verifies every price and field status before accepting a timing.

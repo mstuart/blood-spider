@@ -1,0 +1,40 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+
+test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 790 } });
+
+for (const route of ["report", "benchmarks"]) {
+  test(`show reader and worker results on ${route} without scripts`, async ({
+    page,
+  }) => {
+    await page.goto(`/${route}.html#body-replay`);
+    const first = page.locator("#first-295");
+    await expect(first).toContainText("0.9287");
+    await expect(first).toContainText("0.9442");
+    await expect(first).toContainText("includes zero");
+    const reader = page.locator("#body-replay");
+    await expect(reader).toContainText("0.9356");
+    await expect(reader).toContainText("0.9239");
+    await expect(reader).toContainText("during development");
+    const section = page.locator("#baseline-index");
+    const samples = JSON.parse(
+      await readFile("../benchmarks/indexing/results.json", "utf8")
+    );
+    const rows = section.getByRole("table").locator("tbody tr");
+    await expect(rows).toHaveCount(4);
+    const expected = ["schema", "strict", "recover", "sparse"].map((mode) => {
+      const times = samples.rows
+        .map((trial) => trial[mode].find(([name]) => name === "0.22.0")[1])
+        .sort((a, b) => a - b);
+      const median = (times[17] + times[18]) / 2e6;
+      return median.toFixed(2);
+    });
+    await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
+    const fit = await Promise.all(
+      [first, reader, section].map((node) =>
+        node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      )
+    );
+    expect(fit).toEqual([true, true, true]);
+  });
+}

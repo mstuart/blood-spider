@@ -1,13 +1,13 @@
-# Blood Spider 0.21.0
+# Blood Spider 0.22.0
 
-## Reuse a worker for repeated extraction
+## Recover two article layouts
 
-The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.21.0/docs/integrations.md#reuse-a-worker-across-batches) can now keep one worker open across requests. Each worker loads a fixed schema, baseline or set of approved layouts. The existing one-shot methods still work.
+Spider now recognizes a story nested inside sharing controls and retries an article parse when a malformed Internet Explorer conditional hides the start of the page. [All 23 previously empty articles](https://github.com/mstuart/blood-spider/blob/v0.22.0/benchmarks/unseen/body.md) returned text. The other 469 Dragnet results stayed unchanged.
 
-Send one request at a time. A missing row or a conflict in the data leaves the worker available. A timeout, a broken reply or an unexpected exit ends the session. Close the session to release the worker and check the final exit status against every reply.
+On [295 previously unscored articles](https://github.com/mstuart/blood-spider/blob/v0.22.0/benchmarks/prospective/RESULTS.md), 0.22 and 0.21 produced identical outputs. Trafilatura had higher mean word F1, 0.9442 versus 0.9287. Spider returned 57 exact matches versus 39, and six empty results versus zero.
 
-[Compare fresh workers, sessions and a custom lxml reader](https://github.com/mstuart/blood-spider/tree/v0.21.0/benchmarks/sessions) on the same 294 price decisions. The release checks now run the integration guide against the actual wheel, npm package and Rust crate.
+## Reuse the saved key index
 
-## Read a changing list in Chromium
+[Extraction sessions](https://github.com/mstuart/blood-spider/blob/v0.22.0/docs/integrations.md#reuse-a-worker-across-batches) and the batch CLI now index a verified snapshot once. With three current keys and a 750-row snapshot, median time per 32 pages fell from 5.45 ms to 1.32 ms in [36 paired rounds](https://github.com/mstuart/blood-spider/tree/v0.22.0/benchmarks/indexing). Strict mode accepts a subset. Recovery still requires every saved key.
 
-The [changing-list check](https://github.com/mstuart/blood-spider/tree/v0.21.0/benchmarks/ticker) reads 100 cells that update together. A browser extraction now reads its matches in one browser task. Previously a row could change while Spider was reading the next one. When a list changes while the load button is disabled, [collection](https://github.com/mstuart/blood-spider/blob/v0.21.0/docs/browser.md) keeps the distinct values it has already observed on a stable list.
+A schema-only batch skips unused label and fingerprint work. The client APIs and the on-disk snapshot format are unchanged.

@@ -1,0 +1,81 @@
+namespace spider
+
+priv fn md_recommendation_links(rows: bool, numbered: bool = false) -> str {
+    let links = ""
+    for i in 0..24 {
+        let prefix = if numbered { "Report ${i+1}. " } else { "Latest report on " }
+        let link = "<a href='https://news.test/field/$i' target='_blank'>$prefix<em>${md_subject(i)}</em></a>"
+        if rows { links.push("<li>$link</li>") }
+        else { links.push("$link<br>") }
+    }
+    move links
+}
+
+test "main markdown trims a headed list after a titled story and keeps following prose" {
+    let links = md_recommendation_links(true)
+    let story = "<h1>Station survey</h1>${md_story_copy().repeat(2)}"
+    let tail = "<p>End of the survey.</p>"
+    let panel = "<div><h3>Other reports</h3><ul>$links</ul></div>"
+    let html = "<main>$story$panel$tail</main>"
+    assert main_markdown(html)? == markdown("$story$tail")?
+    assert markdown(html)?.contains("Latest report")
+    assert main_markdown(html.replace("target='_blank'", "title='Read report'"))? == markdown("$story$tail")?
+}
+
+test "main markdown protects primary, numbered, mixed and annotated collections" {
+    let links = md_recommendation_links(true)
+    let story = "<h1>Station survey</h1>${md_story_copy().repeat(2)}"
+    let panel = "<div><h3>Other reports</h3><ul>$links</ul></div>"
+    for html in ["<main>$panel$story</main>", "<main><h1>All reports</h1>$panel</main>",
+        "<main>$story<section class='collection'>$panel</section></main>",
+        "<main>$story<section role='doc-bibliography'>$panel</section></main>",
+        "<article>$story<div class='archive-menu'>$panel</div></article>"] {
+        assert main_markdown(html)?.contains("Latest report")
+    }
+    for other in [panel.replace("target='_blank'", ""), panel.replace("https://news.test/field/", "#"),
+        panel.replace("news.test/field/1'", "other.test/field/1'"), panel.replace("ul>", "ol>"),
+        panel.replace("<ul>", "<ul class='collection'>"),
+        panel.replace("<h3>", "<p>Start with these readings.</p><h3>"),
+        panel.replace("<h3>", "<figure>Map</figure><h3>")] {
+        assert main_markdown("<main>$story$other</main>")?.contains("Latest report")
+    }
+    let repeated = "<li><a href='https://news.test/field/1' target='_blank'>Latest report on the regional expedition</a></li>".repeat(24)
+    let duplicate = "<main>$story<div><h3>Further news</h3><ul>$repeated</ul></div></main>"
+    assert main_markdown(duplicate)?.contains("Latest report")
+    let numbered = md_recommendation_links(true,true)
+    let directory = "<main>$story<div><h3>Reading order</h3><ul>$numbered</ul></div></main>"
+    assert main_markdown(directory)?.contains("Report 24.")
+}
+
+test "main markdown requires a long independent text before line-separated recommendations" {
+    let links = md_recommendation_links(false)
+    let copy = md_story_copy()
+    let story = copy.repeat(5)
+    let panel = "<div><span>$links</span></div>"
+    assert main_markdown("<main>$story$panel</main>")? == markdown(story)?
+    let inside = panel.replace("</a><br>", "<br></a>")
+    assert main_markdown("<main>$story$inside</main>")? == markdown(story)?
+    assert main_markdown("<main>$copy$copy$panel</main>")?.contains("Latest report")
+    let run = panel.replace("<br>", " ")
+    let breaks = "<br>".repeat(24)
+    let trailing = run.replace("</span>", "$breaks</span>")
+    for other in [run, trailing, panel.replace("https://news.test/", "/"),
+        panel.replace("target='_blank'", "")] {
+        assert main_markdown("<main>$story$other</main>")?.contains("Latest report")
+    }
+}
+
+test "main markdown requires images and a recommendation marker for mixed-origin cards" {
+    let story = "<h1>Station survey</h1>${md_story_copy().repeat(2)}"
+    let cards = ""
+    for i in 0..12 {
+        cards.push("<div><img src='/photo'><a href='https://region${i%2}.test/$i' target='_blank'>Regional bulletin for ${md_subject(i)}</a></div>")
+    }
+    let panel = "<section class='recommended-items'>$cards</section>"
+    let html = "<main>$story$panel</main>"
+    assert main_markdown(html)? == markdown(story)?
+    for other in [html.replace("recommended-items", "items"), html.replace("<img src='/photo'>", ""),
+        "<main><h1>Reports</h1>$panel</main>", "<main>$panel$story</main>"] {
+        assert main_markdown(other)?.contains("Regional bulletin")
+    }
+}

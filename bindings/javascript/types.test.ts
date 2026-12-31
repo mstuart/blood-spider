@@ -1,5 +1,5 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
+import { Spider, type ArchivePage, type ArchiveSession, type JsonLdReport, type JsonLdSession, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkRules(spider: Spider, html: string) {
   const report: Promise<JsonLdReport> = spider.jsonld(html);
@@ -9,6 +9,15 @@ export function checkRules(spider: Spider, html: string) {
   spider.jsonld(html, { type: null });
   // @ts-expect-error A filter applies to the whole batch.
   spider.jsonldMany([html], ["Offer"]);
+  const jsonld: JsonLdSession = spider.jsonldSession({ type: "NewsArticle" });
+  const article: Promise<JsonLdReport> = jsonld.jsonld(html);
+  const articles: Promise<Page<JsonLdReport>[]> = jsonld.jsonldMany([html]);
+  const exact: Promise<string[]> = jsonld.jsonldLines([html]);
+  // @ts-expect-error The filter stays fixed until shutdown.
+  jsonld.jsonld(html, { type: "Offer" });
+  // @ts-expect-error Supply a single type name.
+  spider.jsonldSession({ type: ["Offer"] });
+  const jsonldClosed: Promise<void> = jsonld.close();
   const archive: ArchivePage[] = [{ url: "https://example.org/", html }];
   const reader: ArchiveSession = spider.archiveSession();
   const archived: Promise<Page<string[]>[]> = reader.archiveLinks(archive);
@@ -89,5 +98,5 @@ export function checkRules(spider: Spider, html: string) {
   spider.extractMany([html], { memory: ["b.price"] });
   // @ts-expect-error A rule is mandatory even with no pages.
   spider.extractMany([], {});
-  return { report, reports, lines, archived, resolved, archiveClosed, links, css, xpath, cssPages, xpathPages, markdown, markdownPages, converted, batch, converterClosed, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
+  return { report, reports, lines, article, articles, exact, jsonldClosed, archived, resolved, archiveClosed, links, css, xpath, cssPages, xpathPages, markdown, markdownPages, converted, batch, converterClosed, single, many, closed, records, review, layouts, collections, list, filtered, filteredPages };
 }

@@ -2,7 +2,7 @@
 
 The Python, Node.js and Rust clients run the local Spider CLI. All three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
 
-Install the native Spider 0.37 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+Install the native Spider 0.38 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
@@ -151,8 +151,8 @@ When the site serves several versions of the same page, [review and combine the 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
-asset=blood_spider-0.37.0-py3-none-any.whl
-gh release download v0.37.0 --repo mstuart/blood-spider \
+asset=blood_spider-0.38.0-py3-none-any.whl
+gh release download v0.38.0 --repo mstuart/blood-spider \
   --pattern "$asset" --pattern SHA256SUMS.txt
 grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -161,10 +161,10 @@ Check that the file reports `OK` before installing it. The checksum verifies the
 
 | Client  | Asset                                  | Install from the download directory                                                                            |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Python  | `blood_spider-0.37.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
-| Node.js | `blood-spider-0.37.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
-| Rust    | `blood-spider-0.37.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.37.0` directory. |
-| VS Code | `blood-spider-0.37.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+| Python  | `blood_spider-0.38.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.38.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.38.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.38.0` directory. |
+| VS Code | `blood-spider-0.38.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
 
 The following sections also show how to install each client directly from a source checkout.
 
@@ -249,6 +249,7 @@ Configure a path with `Spider::new(path)`. Set `spider.timeout` to a positive `s
 | `xpath(html, expression)` | `xpath_many`          | `xpathMany`      | Strings from Spider's batch XPath subset                             |
 | `links(html, base_url)`   | `links_many`          | `linksMany`      | Distinct same-origin URLs resolved against one base                  |
 | `collection(html)`        | `collection_many`     | `collectionMany` | [Directory text, block count and region](collections.md)             |
+| `jsonld(html, ...)`       | `jsonld_many`         | `jsonldMany`     | [Matching objects, script numbers, pointers and issues](jsonld.md)   |
 | `article(html)`           | `article_many`        | `articleMany`    | Title, author, publication date, canonical URL, text and block count |
 | `markdown(html)`          | `markdown_many`       | `markdownMany`   | Markdown string                                                      |
 
@@ -294,9 +295,21 @@ When product data lives in script elements, call `jsonld` with one HTML string o
 
 To preserve decimal places and large identifiers, use `jsonldLines` in Node.js or `jsonld_lines` in Rust. Each string contains a complete reply without its line ending. The clients validate the reply and keep the original number tokens. Parse the string with a decimal-aware reader before doing arithmetic. The default numeric conversions can round values.
 
+### Reuse a JSON-LD worker
+
+Open a session when saved articles arrive over time. Each session runs one offline `spider batch jsonld` process. Choose the type when you open it. Omit the filter (pass `None` in Rust) for root objects and graph members.
+
+| Client                                                             | Open                                             | Read a batch                      | Finish                               |
+| ------------------------------------------------------------------ | ------------------------------------------------ | --------------------------------- | ------------------------------------ |
+| [Python](../bindings/python/README.md#reuse-a-json-ld-worker)      | `spider.jsonld_session(type_name="NewsArticle")` | `session.jsonld_many(pages)`      | Use `with` or `session.close()`      |
+| [Node.js](../bindings/javascript/README.md#reuse-a-json-ld-worker) | `spider.jsonldSession({ type: "NewsArticle" })`  | `await session.jsonldMany(pages)` | `await session.close()` in `finally` |
+| [Rust](../bindings/rust/README.md#reuse-a-json-ld-worker)          | `spider.jsonld_session(Some("NewsArticle"))?`    | `session.jsonld_many(&pages)?`    | `session.close()?`                   |
+
+Send one batch at a time. The batch limits and timeout apply to each call. Use `session.jsonld(html)` for one page and inspect the report's `issues` and `items`. A partial report, an empty report, or a rejected page leaves the worker available. A timeout, malformed reply, or process failure ends the session. Closing the session checks the exit status against all replies, including earlier batches.
+
 ### Reuse a link resolver
 
-Open an archive session when saved pages arrive in batches. Each session runs one offline `spider batch links` process. Supply a URL for every page, even when consecutive pages come from the same site. The following example uses `html` and `pages` from the previous section.
+Open an archive session when saved pages arrive in batches. Each session runs one offline `spider batch links` process. Supply a URL for every page, even when consecutive pages come from the same site. The following example uses `html` and `pages` from [the link example](#resolve-links-from-different-page-urls).
 
 ```python
 with Spider().archive_session() as session:
@@ -347,7 +360,7 @@ With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.37.0.vsix
+code --install-extension editors/vscode/blood-spider-0.38.0.vsix
 ```
 
 In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.

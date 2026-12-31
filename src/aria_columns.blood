@@ -58,13 +58,13 @@ priv fn index_aria_columns(page: bsoup.Soup, table: bsoup.Node, mut labels: Labe
 
 // Bind only to a direct cell of the selected row. Stop at nested rows and
 // tables so that an outer heading cannot label a nested grid's values.
-priv fn aria_column_label(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> Option<str> {
-    if labels.aria_columns.is_empty() { return .None }
+priv fn row_column_label(page: bsoup.Soup, columns: Map<bsoup.Node,str>, scope: bsoup.Node, node: bsoup.Node) -> Option<str> {
+    if columns.is_empty() { return .None }
     let cursor = node
     for _ in 0..8 {
         if cursor == scope || page.name(cursor) == "table" { break }
         let .Some(parent) = page.parent(cursor) else { break }
-        if parent == scope { return labels.aria_columns.get_cloned(cursor) }
+        if parent == scope { return columns.get_cloned(cursor) }
         if page.has_attr(cursor,"role") {
             let role = grid_role(page,cursor)
             if role == "row" || role == "table" || role == "grid" { break }

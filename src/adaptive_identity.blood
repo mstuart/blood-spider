@@ -27,6 +27,7 @@ priv fn bounded_fingerprint(fp: Fingerprint) -> bool {
     if fp.form_name is .Some(form) && (form.is_empty() || form.len() > 89) { return false }
     if fp.region_name is .Some(region_title) && (region_title.is_empty() || region_title.len() > 89) { return false }
     if fp.aria_column is .Some(heading) && (heading.is_empty() || heading.len() > 96) { return false }
+    if fp.grouped_column is .Some(pair) && (pair.is_empty() || pair.len() > 96) { return false }
     if fp.tag.len() > 128 || fp.parent.len() > 128 || fp.classes.len() > 256 ||
         fp.id.len() > 256 || fp.itemprop.len() > 256 || fp.label.len() > 256 || fp.prefix.len() > 96 { return false }
     if !fp.context.is_empty() && fp.context != "inactive" && fp.context != "deep" &&
@@ -92,7 +93,8 @@ priv fn identify(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsou
         aria_group: labels.groups.get_cloned(node),
         form_name: if attr == "form" { .None } else { labels.form_names.get_cloned(node) },
         region_name: labels.region_names.get_cloned(node),
-        aria_column: aria_column_label(page, labels, scope, node),
+        aria_column: row_column_label(page, labels.aria_columns, scope, node),
+        grouped_column: row_column_label(page, labels.grouped_columns, scope, node),
         column: column_label(page, labels, scope, node), reference: linked_label(page, labels, node, attr),
         prefix: leading_label(page, labels, scope, node), markers: move markers, anchor: container_marker(page, scope, node),
     }

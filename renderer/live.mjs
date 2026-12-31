@@ -81,6 +81,8 @@ export const sessionTool = {
       pageMarker: { type: "string", minLength: 1, maxLength: 2048,
         description: "With loadMore, require one light DOM element with a new nonblank page ID after each click. Allows same-document URL changes." },
       pageAttr: { type: "string", pattern: attributePattern, description: "Read this attribute on pageMarker instead of its text." },
+      rowPageAttr: { type: "string", pattern: attributePattern,
+        description: "With pageMarker, wait for at least one row and require this attribute on every row to equal the page ID." },
       scroll: { type: "boolean", const: true, description: "Collect by scrolling, by default to the document bottom." },
       scrollBy: { type: "integer", minimum: 1, maximum: 4096, description: "With scroll:true, advance this many CSS pixels per round." },
       scrollContainer: { type: "string", minLength: 1, maxLength: 2048, description: "With scroll:true, scroll one matching element instead of the document." },

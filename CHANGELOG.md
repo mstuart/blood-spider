@@ -1,25 +1,23 @@
-# Blood Spider 0.37.0
+# Blood Spider 0.38.0
 
-## Recover content on unusual page layouts
+## Check the source of each value
 
-Try [`spider markdown INPUT --main`](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/query.md#keep-the-main-content) on a deeply nested article, a course page or a standalone forum thread. The reader can keep the introduction while removing menu links and follow-up stories. Compare the full conversion before using the filter on a directory.
+If a table has two **Fare** columns, include the group and the field name in [each cell’s headers](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/adaptive.md#check-a-table-with-grouped-headers). Spider can withhold a value when a column moves to a different group.
 
-[Review the two development runs](https://github.com/mstuart/blood-spider/blob/v0.37.0/benchmarks/regions/LAYOUTS.md) on the same 5,593 pages. The report separates changes in text coverage from the first comparison on unfamiliar sites.
+[Read JSON-LD in a session](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/integrations.md#reuse-a-json-ld-worker) in Python, Node.js or Rust. Pick a type once, send several pages to one worker and check the number of rejected scripts on each page.
 
-## Read pages as they arrive
+## Wait for the rows you requested
 
-[Open a Markdown session](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/integrations.md#reuse-a-markdown-worker) in Python, Node.js or Rust. Send a page or a small batch to the same process. Check each result and close the worker when the stream ends.
+On pages that update the page number before replacing the results, use [`rowPageAttr`](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/browser.md#continue-past-a-page-of-duplicates) to check which page the rows belong to. In a browser plan, [`itemsPath`](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/browser.md#read-a-nested-array) can select a nested array before projecting API fields.
 
-## Keep collecting when a page repeats every item
+## Read saved articles and documents
 
-Set [`pageMarker`](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/browser.md#continue-past-a-page-of-duplicates) to the current page indicator for a list that updates in place. A changed marker lets Spider reach the next page even when all the rows repeat. Pick a marker that changes after the list finishes loading.
+Try [main Markdown](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/query.md#keep-the-main-content) on a reference table, a code example or a story in a side column. The reader also removes some groups of recommended links. Review the [development replay](https://github.com/mstuart/blood-spider/blob/v0.38.0/benchmarks/regions/REFERENCES.md) before applying these rules to an archive.
 
-If the browser stops early, [look for the page and action number](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/browser.md#locate-a-failed-action) on stderr. Native CSS now also [matches optional buttons](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/query.md#match-optional-buttons).
+The [DOCX reader](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/documents.md) skips deleted rows and text moved elsewhere. Check the result against the document with tracked changes accepted.
 
-## Check the price source
+## Back up crawl state before upgrading
 
-When an offer has no direct price, [discovery can read one eligible price specification](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/discover.md#check-a-price-before-you-import-it). Review the evidence path before importing a price. A product with multiple microdata offers no longer combines an amount and a currency from different offers.
+[Single-file checkpoints](https://github.com/mstuart/blood-spider/blob/v0.38.0/docs/pages/guide.md#resume-after-interruption) now include a checksum over saved pages, crawl settings and progress. Spider reads version 1 and 3 files and writes version 5 on the next save. Older releases cannot resume that copy. Journal users can keep their existing manifests.
 
-## Recover a lost completion reply
-
-Upgrade the [pipeline coordinator and workers](https://github.com/mstuart/blood-spider/blob/v0.37.0/docs/pipeline.md#connect-another-host) together. A worker can resend a completion after losing the reply. The coordinator recognizes a matching receipt and acknowledges it without saving the observations twice. A new lease can still repeat a fetch.
+For large HTTPS responses, [rolling mode](https://github.com/mstuart/blood-spider/blob/v0.38.0/benchmarks/secure_frames/README.md) can read directly into the page buffer. Buffered crawls keep their previous read path.

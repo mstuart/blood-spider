@@ -422,6 +422,33 @@ def archive(file, main, parts):
             out.writestr(key, value)
 
 
+def word_revisions(doc, main):
+    # Moving a run should leave only its destination. Deleted runs can
+    # contain visible controls and even text boxes with their own paragraphs.
+    body = f"""<w:document xmlns:w="{W}"><w:body>
+        <w:p><w:r><w:t xml:space="preserve">Total </w:t></w:r>
+          <w:del w:id="1" w:author="Ada"><w:r><w:delText>250</w:delText>
+            <w:tab/><w:br/><w:noBreakHyphen/></w:r></w:del>
+          <w:ins w:id="2" w:author="Ada"><w:r><w:t>40</w:t></w:r></w:ins>
+          <w:r><w:t xml:space="preserve"> boxes</w:t></w:r></w:p>
+        <w:p><w:r><w:t xml:space="preserve">Deliver </w:t></w:r>
+          <w:moveFrom w:id="3" w:author="Ada"><w:r><w:t xml:space="preserve">on Monday </w:t>
+            <w:footnoteReference w:id="7"/></w:r></w:moveFrom>
+          <w:r><w:t xml:space="preserve">at noon </w:t></w:r>
+          <w:moveTo w:id="4" w:author="Ada"><w:r><w:t>on Monday</w:t></w:r></w:moveTo></w:p>
+        <w:p><w:del w:id="5" w:author="Ada"><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml">
+          <v:shape><v:textbox><w:txbxContent>
+            <w:p><w:r><w:t>Old instructions</w:t><w:endnoteReference w:id="8"/></w:r></w:p>
+          </w:txbxContent></v:textbox></v:shape>
+        </w:pict></w:r></w:del></w:p>
+        <w:p><w:r><w:t>Dock 1</w:t></w:r></w:p>
+    </w:body></w:document>"""
+    archive(doc, main, {main: body})
+    result = run("read", doc)
+    assert result["text"] == "Total 40 boxes\n\nDeliver at noon on Monday\n\nDock 1"
+    assert [b["location"] for b in result["blocks"]] == [main + f"#w:p[{i}]" for i in (1, 2, 5)]
+
+
 def word_notes(doc, main):
     # Footnotes and endnotes can use the same ID in different parts. Prefer
     # the relationship targets over guessed filenames or arbitrary ZIP parts.
@@ -447,7 +474,8 @@ def word_notes(doc, main):
         </w:footnote>
     </w:footnotes>"""
     sources = f"""<w:endnotes xmlns:w="{W}"><w:endnote w:id="20" w:type="normal">
-        <w:p><w:r><w:endnoteRef/><w:t>Schedule</w:t></w:r></w:p>
+        <w:p><w:moveFrom w:id="6" w:author="Ada"><w:r><w:t>Old</w:t></w:r></w:moveFrom>
+          <w:r><w:endnoteRef/><w:t>Schedule</w:t></w:r></w:p>
     </w:endnote></w:endnotes>"""
     links = relations(("endnotes", "sources.xml"), ("footnotes", "terms.xml"))
     parts = {main: body, rels: links, foot: terms, end: sources, "word/footnotes.xml": "unused"}
@@ -544,6 +572,7 @@ def office(tmp):
         run("read", doc, status=2)
     archive(doc, "https://example.invalid/", {})
     run("read", doc, status=2)
+    word_revisions(doc, main)
     word_notes(doc, main)
     word_tables(doc, main)
     slides = tmp / "deck.pptx"
@@ -643,6 +672,28 @@ def word_tables(doc, main):
         (1, 2, 3, 2), (1, 2, 3, 2), (1, 4, None, None), (2, 4, None, None),
         (3, 4, None, None), (4, 2, None, 2), (4, 4, None, None),
     ]
+    # The deleted second row is still part of the three-row merge. Skip
+    # all its paragraphs, including the ones in a nested table and text
+    # stored in the merge continuation. Retain the inserted first row.
+    deleted = before.replace("</w:trPr>", '<w:del w:id="1" w:author="Ada"/></w:trPr>')
+    inserted = before.replace("</w:trPr>", '<w:ins w:id="2" w:author="Ada"/></w:trPr>')
+    nested = """<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Item</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        <w:p><w:r><w:t>Memo</w:t></w:r></w:p>"""
+    edited = rows.replace(before, inserted, 1).replace(before, deleted, 1)
+    edited = edited.replace("<w:p/>", "<w:p><w:r><w:t>Old</w:t></w:r></w:p>", 1)
+    edited = edited.replace(
+        "18</w:t></w:r></w:p>", '18</w:t><w:footnoteReference w:id="7"/></w:r></w:p>' + nested
+    )
+    edited = edited.replace("21</w:t></w:r></w:p>", "21</w:t></w:r></w:p>" + nested)
+    revised = read(edited)
+    assert revised["text"] == "West\n\nPortland\n\n12\n\n21\n\nItem\n\nMemo\n\nEast\n\n25"
+    assert revised["blocks"][:3] == result["blocks"][:3]
+    assert [(b["table"], b["row"], b["column"], b["location"]) for b in revised["blocks"][3:6]] == [
+        (1, 3, 4, main + "#w:p[9]"), (3, 1, 1, main + "#w:p[10]"), (1, 3, 4, main + "#w:p[11]"),
+    ]
+    assert read(rows.replace(before, deleted, 1))["blocks"] == result["blocks"][3:]
+    empty = read(f"<w:tr>{deleted}<w:tc>{nested}</w:tc></w:tr>", status=1)
+    assert not empty["blocks"] and not empty["text"] and not empty["issues"]
     # Spans are metadata. Only physical cells should cost memory.
     wide = read(rows.replace(span, '<w:gridSpan w:val="9999999"/>'))
     assert wide["blocks"][0]["column_span"] == 9999999 and wide["blocks"][2]["column"] == 10000001

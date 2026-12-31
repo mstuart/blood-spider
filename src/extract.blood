@@ -8,6 +8,7 @@ priv struct CompiledField {
     path: PathQuery = PathQuery {}
     project_attr: bool = false
     witness: Option<bsoup.Selector> = .None
+    scope_witness: bool = false
     attr: str = ""
 }
 
@@ -67,6 +68,26 @@ priv fn css_trim(raw: str) -> str {
     raw[start..end].clone()
 }
 
+// Spider accepts a bare :scope to select the current row. On a complete
+// page that means the html element. Keep the synthetic root for fragments
+// so a query still sees every top-level node.
+priv fn css_scope(page: bsoup.Soup, scope: bsoup.Node) -> bsoup.Node {
+    if scope != page.root() { return scope }
+    let found = scope
+    let cursor = page.first_child(scope)
+    while cursor is .Some(node) {
+        cursor = page.next_sibling(node)
+        if !(page.kind(node) is .Tag) { continue }
+        if found != scope || page.name(node) != "html" { return scope }
+        found = node
+    }
+    found
+}
+
+priv fn bare_scope(css: str) -> bool {
+    css.starts_with(":") && css_pseudo_end(css, 1, "scope") == css.len()
+}
+
 // A projection belongs to the entire selector and can only occur at its end.
 priv struct CssProjection {
     selector: str
@@ -94,7 +115,9 @@ priv fn css_projection(raw: str) -> CssProjection fails { ExtractError } {
             result.selector = css_trim(css[0..start-7])
         }
     }
-    if result.selector.is_empty() && (result.text || !result.attr.is_empty()) { result.selector = ":scope" }
+    if bare_scope(result.selector) || (result.selector.is_empty() && (result.text || !result.attr.is_empty())) {
+        result.selector = ":scope"
+    }
     move result
 }
 
@@ -105,6 +128,8 @@ priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
     if field.kind != "text" && field.kind != "boolean" && field.kind != "integer" &&
         field.kind != "number" && field.kind != "url" { fail .Contract }
     let col = CompiledField { attr: std.text.ascii_lower_str(field.attr) }
+    let witness = css_trim(field.witness)
+    col.scope_witness = bare_scope(witness)
     if !field.xpath.is_empty() {
         col.path = parse_xpath(field.xpath)?
         if !col.path.attr.is_empty() {
@@ -119,11 +144,13 @@ priv fn compile_field(field: Field) -> CompiledField fails { ExtractError } {
             col.attr = css.attr.clone()
             col.project_attr = !css.attr.is_empty()
         }
-        if css_trim(field.witness) == css.selector && !field.witness.is_empty() { fail .Contract }
+        if !witness.is_empty() && (witness == css.selector || (css.selector == ":scope" && col.scope_witness)) {
+            fail .Contract
+        }
         if css.selector != ":scope" { col.css = .Some(compile_css(css.selector)?) }
     }
     if !field.witness.is_empty() {
-        if css_trim(field.witness) == css_trim(field.css) { fail .Contract }
+        if witness == css_trim(field.css) { fail .Contract }
         col.witness = .Some(compile_css(field.witness)?)
     }
     move col
@@ -158,7 +185,9 @@ pub fn validate_contract(contract: Contract) fails { ExtractError } {
 
 priv fn targets(page: bsoup.Soup, scope: bsoup.Node, col: CompiledField) -> Vec<bsoup.Node> fails { ExtractError } {
     let work = XPathWork {}
-    let matches = if col.css is .Some(css) { css.select(page, scope) }
+    // A bare CSS :scope has neither a compiled selector nor an XPath branch.
+    let matches: Vec<bsoup.Node> = if col.css is .Some(css) { css.select(page, scope) }
+        else if col.path.paths.is_empty() { [css_scope(page, scope)] }
         else { evaluate_xpath(col.path, page, scope, mut work)? }
     // Attribute projections omit nodes that lack the requested attribute.
     if col.path.attr.is_empty() && !col.project_attr { return move matches }
@@ -258,7 +287,7 @@ priv fn inspect_direct(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, fiel
     // Always evaluate an independent witness, including when the original
     // selector still resolves to a single, correctly typed value.
     if col.witness is .Some(witness) {
-        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        let proof: Vec<bsoup.Node> = if col.scope_witness { [css_scope(page, scope)] } else { witness.select(page, scope) }
         if proof.len() > 1 { return problem_field(field, "ambiguous", "multiple witness matches") }
         if proof.is_empty() || (!col.attr.is_empty() && !page.has_attr(proof[0], col.attr)) {
             if found { return problem_field(field, "drift", "witness disappeared") }

@@ -1,0 +1,48 @@
+namespace spider
+
+test "labeled reference tables in dialogs keep their cells without the close control" {
+    let row = "<tr><td>West</td><td>32 km</td></tr>"
+    let table = "<table><tr><th>Route</th><th>Distance</th></tr>${row.repeat(12)}</table>"
+    let copy = "<h2 id='key'>Trail map</h2>$table"
+    let open = "<div role='dialog' aria-labelledby='key'>"
+    let page = "$open<button>Close</button>$copy</div>"
+    assert main_markdown(page)? == markdown(copy)?
+    assert main_markdown("$open<table>$row</table></div>")?.is_empty()
+    assert main_markdown("<dialog>$copy</dialog>")?.is_empty()
+    assert main_markdown("<div role='dialog'>$copy</div>")?.is_empty()
+    for attr in ["aria-modal='TRUE'", "aria-hidden='true'", "class='cookie-options'", "id='paywall'",
+        "class='consent-panel'", "id='subscription-plans'", "style='display:none'"] {
+        assert main_markdown("<div role='dialog' aria-labelledby='key' $attr>$copy</div>")?.is_empty()
+    }
+    for extra in ["<form>Join</form>", "<input>", "<a href='/pay'>Buy</a>", "<textarea></textarea>"] {
+        assert main_markdown("$open$copy$extra</div>")?.is_empty()
+    }
+}
+
+test "a dialog document needs a substantial code sample or a surrounding data cell" {
+    let body = "Each trail has three route markers. ".repeat(10)
+    let open = "<div role='dialog' aria-labelledby='details'><div role='document'><h2 id='details'>Route</h2>"
+    let close = "</div></div>"
+    let sample = "<code>${"distance += segment.length; ".repeat(12)}</code>"
+    assert main_markdown("$open$sample$close")?.contains("segment.length")
+    assert main_markdown("$open<code>exit</code>$close")?.is_empty()
+    assert main_markdown("$open<div hidden>$sample</div>$close")?.is_empty()
+    assert main_markdown("$open<button>$sample</button>$close")?.is_empty()
+    let detail = "$open$body$close"
+    assert main_markdown(detail)?.is_empty()
+    let row = "<table><tr><td>$detail</td></tr></table>"
+    assert main_markdown(row)?.contains("three route markers")
+    assert !main_markdown(row.replace("role='document'", "class='dialog'"))?.contains("three route markers")
+}
+
+test "supplemental code dialogs do not interrupt a longer document" {
+    let line = "distance += segment.length; ".repeat(12)
+    let sample = "<div role='dialog' aria-labelledby='code'><div role='document'><h2 id='code'>Copy</h2><code>$line</code></div></div>"
+    let body = "<p>The path from the crossing is narrow. </p>".repeat(50)
+    let copy = main_markdown(body)?
+    assert main_markdown("$sample$body")? == copy
+    assert main_markdown("$body$sample")? == copy
+    assert main_markdown("<h1>Directions</h1>$sample")?.contains("segment.length")
+    let table = "<table><tr><td>$sample</td></tr></table>"
+    assert main_markdown("$body$table")?.contains("segment.length")
+}

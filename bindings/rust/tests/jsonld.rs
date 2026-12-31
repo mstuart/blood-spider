@@ -1,4 +1,4 @@
-use blood_spider::{JsonLdPage, Spider};
+use blood_spider::{JsonLdPage, JsonLdSession, Spider};
 use std::{
     env,
     io::{ErrorKind, Result},
@@ -33,6 +33,8 @@ fn jsonld_options() {
         let err = Spider::new("missing")
             .jsonld_many(&[], Some(name))
             .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidInput);
+        let err = Spider::new("missing").jsonld_session(Some(name)).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
     }
 }
@@ -110,5 +112,66 @@ fn jsonld_protocol() -> Result<()> {
             "{case}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn native_jsonld_session() -> Result<()> {
+    let html = r#"<script type="application/ld+json">{"story":{"@type":"NewsArticle","score":9.2500}}</script>"#;
+    let partial = format!(r#"<script type="application/ld+json">bad</script>{html}"#);
+    let mut session: JsonLdSession = Spider::default().jsonld_session(Some("NewsArticle"))?;
+    assert!(session.jsonld_many(&[])?.is_empty());
+    let err = session.jsonld_lines(&[html; 1001]).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidInput);
+    let pages = session.jsonld_many(&[&partial, "", &"x".repeat(2097153), html])?;
+    let report = session.jsonld(&partial)?;
+    assert_eq!(report.issues[0].reason, "invalid_json");
+    assert_eq!(pages[0], JsonLdPage::Review(report));
+    assert!(matches!(&pages[1], JsonLdPage::Review(r) if r.scripts == 0));
+    assert_eq!(pages[2], JsonLdPage::Error("limit".into()));
+    assert!(matches!(pages[3], JsonLdPage::Ok(_)));
+    assert!(session.jsonld_lines(&[html])?[0].contains(r#""score":9.2500"#));
+    assert_eq!(session.jsonld(html)?.items[0].pointer, "/story");
+    session.close()?;
+    let mut roots = Spider::default().jsonld_session(None)?;
+    assert_eq!(roots.jsonld(html)?.items[0].pointer, "");
+    roots.close()
+}
+
+#[test]
+fn jsonld_session_protocol() -> Result<()> {
+    let Some(binary) = env::var_os("SPIDER_JSONLD_BIN") else {
+        return Ok(());
+    };
+    let spider = Spider::new(binary);
+    let mut session = spider.jsonld_session(None)?;
+    let lines = session.jsonld_lines(&["exact", "limit"])?;
+    assert!(lines[0].contains("1e400,1e-400,-0"));
+    assert!(lines[1].contains("limit"));
+    assert_eq!(session.jsonld("after-failure")?.scripts, 1);
+    session.close()?;
+
+    let mut rejected = spider.jsonld_session(None)?;
+    let err = rejected.jsonld("limit").unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidData);
+    assert_eq!(rejected.jsonld("after-failure")?.scripts, 1);
+    rejected.close()?;
+
+    for exact in [true, false] {
+        let mut broken = spider.jsonld_session(None)?;
+        let pages = ["root", "pointer"];
+        let err = if exact {
+            broken.jsonld_lines(&pages).unwrap_err()
+        } else {
+            broken.jsonld_many(&pages).unwrap_err()
+        };
+        assert_eq!(err.kind(), ErrorKind::InvalidData);
+        assert!(err.to_string().contains("page 2"));
+        let err = broken.jsonld("root").unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::BrokenPipe);
+    }
+    let mut wrong = spider.jsonld_session(None)?;
+    wrong.jsonld_lines(&["wrong-exit"])?;
+    assert_eq!(wrong.close().unwrap_err().kind(), ErrorKind::InvalidData);
     Ok(())
 }

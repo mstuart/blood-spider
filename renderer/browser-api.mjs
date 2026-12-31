@@ -4,9 +4,11 @@ export function apiNumber(value) {
   return Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value));
 }
 
-// Capture selected fields from completed, same-origin API calls. Keep the
-// response's shape (one object, or a list of objects) without its other keys.
+// Capture selected fields from completed, same-origin API calls. An explicit
+// itemsPath selects an array. Otherwise preserve the root object's or array's shape.
 const limit = 512 * 1024;
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
 export function apiRecord(url, type, response, mime, body, plans, remaining) {
   if (type !== "xhr" && type !== "fetch") return;
   const match = plans.find((entry) => entry.path === url.pathname);
@@ -24,11 +26,18 @@ export function apiRecord(url, type, response, mime, body, plans, remaining) {
   if (!/^application\/(?:[\w.+-]+\+)?json$/.test(mime)) return { ...item, omitted: "type" };
   if (body.length > limit) return { ...item, omitted: "limit" };
   try {
-    const data = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(body));
+    let data = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(body));
+    if (match.itemsPath !== undefined) {
+      for (const key of match.itemsPath) {
+        if (!isObject(data) || !Object.hasOwn(data, key)) throw new Error();
+        data = data[key];
+      }
+      if (!Array.isArray(data)) throw new Error();
+    }
     const rows = Array.isArray(data) ? data : [data];
     if (rows.length > 1000) return { ...item, omitted: "limit" };
     const projected = rows.map((row) => {
-      if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error();
+      if (!isObject(row)) throw new Error();
       return Object.fromEntries(match.fields.map((key) => {
         const value = Object.hasOwn(row, key) ? row[key] : null;
         if (value !== null && (typeof value === "object" ||

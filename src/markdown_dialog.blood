@@ -1,0 +1,72 @@
+namespace spider
+
+// Some references put the data behind a button in each table cell.
+// The dialog is part of that row, even in a saved copy without scripts.
+priv fn md_cell_document(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..6 {
+        cursor = page.parent(cursor) ?? return false
+        let name = page.name(cursor)
+        if name == "td" { return true }
+        if name != "div" && name != "span" { return false }
+    }
+    false
+}
+
+// Keep ordinary dialogs out, including explicit modals, forms, prompts
+// and linked offers. Require structured reference material in a labeled
+// region. Ignore hidden content and the controls themselves as evidence.
+priv fn md_reference_dialog(page: bsoup.Soup, node: bsoup.Node, mut sample: bool) -> bool {
+    if signal(page,node,"aria-labelledby","").trim().is_empty() ||
+        std.text.ascii_lower_str(signal(page,node,"aria-modal","").trim()) == "true" { return false }
+    let mark = article_marker(page,node)
+    if md_secondary(mark) || mark.contains("cookie") || mark.contains("consent") ||
+        mark.contains("paywall") || mark.contains("subscribe") || mark.contains("subscription") { return false }
+    let document = false
+    let parts = 0u64
+    let code = 0u64
+    let rows = 0u64
+    let headers = 0u64
+    let tables = 0u64
+    let bytes = 0u64
+    let depth = 0u64
+    let branch = node
+    let cursor = page.first_child(node)
+    loop {
+        if cursor is .Some(child) {
+            cursor = page.next_sibling(child)
+            if page.kind(child) is .Text | .CData {
+                let size = page.data(child).trim().len()
+                bytes += size
+                if page.name(branch) == "code" { code += size }
+                continue
+            }
+            if !(page.kind(child) is .Tag) || md_skip(page,child) || inactive_markup(page,child) { continue }
+            let tag = page.name(child)
+            if tag == "button" { continue }
+            let role = std.text.ascii_lower_str(signal(page,child,"role",""))
+            if tag == "a" || tag == "form" || tag == "input" || tag == "textarea" ||
+                md_omit(tag,role) || depth >= 32 { return false }
+            if depth == 0 {
+                parts += 1
+                document = role == "document"
+            }
+            if tag == "table" { tables += 1 }
+            if tag == "tr" { rows += 1 }
+            if tag == "th" { headers += 1 }
+            branch = child
+            depth += 1
+            cursor = page.first_child(child)
+            continue
+        }
+        if branch == node { break }
+        depth -= 1
+        cursor = page.next_sibling(branch)
+        branch = page.parent(branch) ?? return false
+    }
+    if tables == 1 && headers >= 2 && rows >= 12 { return true }
+    if !document || parts != 1 || bytes < 240 { return false }
+    if md_cell_document(page,node) { return true }
+    sample = code >= 240
+    sample
+}

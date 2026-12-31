@@ -2,7 +2,7 @@ import os
 import unittest
 from decimal import Decimal
 
-from blood_spider import JsonLdIssue, JsonLdReport, Page, Spider, SpiderError
+from blood_spider import JsonLdIssue, JsonLdReport, JsonLdSession, Page, Spider, SpiderError
 
 
 class JsonLdTest(unittest.TestCase):
@@ -20,10 +20,51 @@ class JsonLdTest(unittest.TestCase):
         self.assertEqual(pages[2].unwrap(), JsonLdReport(0, [], []))
         self.assertEqual(pages[3], Page(False, error="limit"))
 
+    def test_jsonld_session(self):
+        html = '<script type="application/ld+json">{"story":{"@type":"NewsArticle","score":9.2500}}</script>'
+        partial = '<script type="application/ld+json">bad</script>' + html
+        with Spider().jsonld_session(type_name="NewsArticle") as session:
+            self.assertIsInstance(session, JsonLdSession)
+            self.assertEqual(session.jsonld_many([]), [])
+            with self.assertRaises(ValueError):
+                session.jsonld_many([html] * 1001)
+            pages = session.jsonld_many(iter([partial, "", "x" * 2097153, html]))
+            self.assertEqual([page.ok for page in pages], [False, False, False, True])
+            self.assertEqual(pages[0].unwrap(), session.jsonld(partial))
+            self.assertEqual(pages[0].unwrap().issues, [JsonLdIssue(1, "invalid_json")])
+            self.assertEqual(pages[1].unwrap(), JsonLdReport(0, [], []))
+            self.assertEqual(pages[2].error, "limit")
+            item = session.jsonld(html).items[0]
+            self.assertEqual(item.pointer, "/story")
+            self.assertEqual(str(item.value["score"]), "9.2500")
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.jsonld(html)
+        with Spider().jsonld_session() as roots:
+            self.assertEqual(roots.jsonld(html).items[0].pointer, "")
+
     def test_jsonld_options(self):
         for invalid in ("", " Offer", "X ", "--type", "a\0", "é" * 4097, 7):
             with self.assertRaises((ValueError, TypeError)):
                 Spider("missing").jsonld_many([], type_name=invalid)
+            with self.assertRaises((ValueError, TypeError)):
+                Spider("missing").jsonld_session(type_name=invalid)
+
+    @unittest.skipUnless(os.getenv("SPIDER_JSONLD_BIN"), "requires protocol fixture")
+    def test_jsonld_session_protocol(self):
+        spider = Spider(os.environ["SPIDER_JSONLD_BIN"])
+        with spider.jsonld_session() as session:
+            with self.assertRaisesRegex(SpiderError, "limit"):
+                session.jsonld("limit")
+            self.assertEqual(session.jsonld("after-failure").scripts, 1)
+        with spider.jsonld_session() as session:
+            with self.assertRaisesRegex(SpiderError, "page 2"):
+                session.jsonld_many(["root", "pointer"])
+            with self.assertRaisesRegex(SpiderError, "closed"):
+                session.jsonld("root")
+        session = spider.jsonld_session()
+        self.assertEqual(session.jsonld("wrong-exit").scripts, 1)
+        with self.assertRaisesRegex(SpiderError, "exit status"):
+            session.close()
 
     @unittest.skipUnless(os.getenv("SPIDER_JSONLD_BIN"), "requires protocol fixture")
     def test_jsonld_protocol(self):

@@ -56,7 +56,11 @@ Read `text` for the joined body, `blocks` for individual passages, `metadata` fo
 
 For PDFs, check glyphs and column order against the original page. Some viewers draw form field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
 
-For DOCX, the reader appends footnotes and then endnotes in each part's XML order. A note block includes its kind in `note`, the stored `note_id` and the first referring body paragraph's location in `reference`. The ID can differ from the displayed number. Repeated references add one copy of the note. Separators, unreferenced notes and references in deleted or moved-from text are skipped. A missing or empty note in an otherwise valid part raises a review issue. Missing, ambiguous or external note relationships fail the read.
+For DOCX files with tracked edits, the reader keeps inserted and moved-to runs. It skips text, breaks, tabs, text boxes, and note references inside `w:del` and `w:moveFrom`. Paragraph locations still count skipped paragraphs in the XML.
+
+In Word tables, the reader keeps inserted rows. It skips rows marked with `w:trPr/w:del` and any tables nested inside them. Table numbers, row positions, and merge spans follow the stored grid. If Word marks the second row for deletion, the next row still has `row: 3`.
+
+The DOCX reader appends footnotes and then endnotes in each part's XML order. A note block includes its kind in `note`, the stored `note_id` and the first referring body paragraph's location in `reference`. The ID can differ from the displayed number. Repeated references add one copy of the note. The reader skips separators and unreferenced notes. A missing or empty note in an otherwise valid part raises a review issue. Missing, ambiguous or external note relationships fail the read.
 
 For DOCX and PPTX tables, each paragraph in a standard table cell includes one-based `table`, `row`, and `column` positions within its XML part. Empty cells advance the column without adding a block. Multiple paragraphs can share a position. Nested tables receive their own table number. Word rows and cells inside content controls count toward the grid.
 

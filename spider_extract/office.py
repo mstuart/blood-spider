@@ -304,6 +304,15 @@ def table_positions(root, prefix):
     return positions
 
 
+def removed_word_content(root):
+    # A deleted row is marked in its current properties, not wrapped in
+    # w:del. Keep the physical grid intact for source locations and merges.
+    removed = set(root.iter(tag("w:del"), tag("w:moveFrom")))
+    if removed:
+        removed.update(root.xpath(".//w:tr[w:trPr/w:del]", namespaces=NS))
+    return removed
+
+
 NOTE_REFS = {tag(f"w:{kind}Reference"): kind for kind in ("footnote", "endnote")}
 
 
@@ -320,10 +329,15 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
         # Match python-docx plain text. Keep a visible hyphen and a separator
         # for a positioned tab without guessing its width or leader pattern.
         controls.update({tag("w:noBreakHyphen"): "-", tag("w:ptab"): "\t", tag("w:cr"): "\n"})
+    removed = removed_word_content(root) if prefix == "w" else set()
     positions = table_positions(root, prefix)
     cell_tag = tag(prefix + ":tc")
     for i, p in enumerate(root.iter(paragraph), 1):
         if only_parent is not None and p.getparent() is not only_parent:
+            continue
+        # Count all paragraphs for source locations, including text boxes
+        # and nested tables inside removed rows.
+        if removed and any(parent in removed for parent in p.iterancestors()):
             continue
         location = f"{part}#{prefix}:p[{i}]"
         context = {}
@@ -339,16 +353,14 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
         for _, node in walker:
             # Word text boxes can nest a paragraph inside another paragraph.
             # The outer iterator already emits each inner paragraph separately.
-            if node is not p and node.tag == paragraph:
+            if (node is not p and node.tag == paragraph) or node in removed:
                 walker.skip_subtree()
             elif node.tag == text:
                 pieces.append(node.text or "")
             elif references is not None and node.tag in NOTE_REFS and node.getparent().tag == run:
-                # Ignore stale references in deleted text or a move's source.
-                if next(node.iterancestors(tag("w:del"), tag("w:moveFrom")), None) is None:
-                    key = (NOTE_REFS[node.tag], note_id(node))
-                    references.setdefault(key, location)
-                    require(len(references) <= MAX_ITEMS, "too many Word notes")
+                key = (NOTE_REFS[node.tag], note_id(node))
+                references.setdefault(key, location)
+                require(len(references) <= MAX_ITEMS, "too many Word notes")
             # Word also uses w:tab in paragraph properties to define tab stops.
             elif node.tag in controls and (prefix != "w" or node.getparent().tag == run):
                 pieces.append(controls[node.tag])

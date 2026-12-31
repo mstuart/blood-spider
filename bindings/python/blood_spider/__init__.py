@@ -19,7 +19,8 @@ from typing import Generic, Literal, TypedDict, TypeVar
 
 __all__ = [
     "ArchivePage", "ArchiveSession", "Article", "Collection", "ExtractionSession",
-    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "MarkdownSession", "Page", "Row", "Spider", "SpiderError",
+    "JsonLdIssue", "JsonLdItem", "JsonLdReport", "JsonLdSession", "MarkdownSession",
+    "Page", "Row", "Spider", "SpiderError",
 ]
 T = TypeVar("T")
 
@@ -182,6 +183,16 @@ class JsonLdReport:
     scripts: int
     items: list[JsonLdItem]
     issues: list[JsonLdIssue]
+
+
+def _jsonld_options(type_name: str | None) -> tuple[str, ...]:
+    if type_name is None:
+        return ()
+    name = _string(type_name)
+    if (not name or name != name.strip() or name.startswith("--")
+            or "\0" in name or len(name.encode("utf-8")) > 8192):
+        raise ValueError("invalid JSON-LD type")
+    return ("--type", name)
 
 
 def _jsonld(value: object) -> JsonLdReport:
@@ -479,17 +490,15 @@ class Spider:
         """Resolve same-origin links against each saved page's own URL in one batch."""
         return self._batch("links", None, pages, "links", _strings, archive=True)
 
+    def jsonld_session(self, *, type_name: str | None = None) -> JsonLdSession:
+        """Reuse one offline worker with a fixed optional JSON-LD type filter."""
+        return JsonLdSession(self, type_name=type_name)
+
     def jsonld_many(
         self, pages: Iterable[str], *, type_name: str | None = None
     ) -> list[Page[JsonLdReport]]:
         """Keep complete, partial and empty JSON-LD reports in page order."""
-        options: tuple[str, ...] = ()
-        if type_name is not None:
-            name = _string(type_name)
-            if (not name or name != name.strip() or name.startswith("--")
-                    or "\0" in name or len(name.encode("utf-8")) > 8192):
-                raise ValueError("invalid JSON-LD type")
-            options = ("--type", name)
+        options = _jsonld_options(type_name)
         return self._batch("jsonld", None, pages, "jsonld", _jsonld, options)
 
     def jsonld(self, html: str, *, type_name: str | None = None) -> JsonLdReport:
@@ -824,6 +833,21 @@ class ExtractionSession(_BatchSession):
     def extract(self, html: str) -> list[Row]:
         """Return a single page's rows or raise SpiderError for a rejected page."""
         return self.extract_many([html])[0].unwrap()
+
+
+class JsonLdSession(_BatchSession):
+    """One JSON-LD reader opened by Spider.jsonld_session()."""
+
+    def __init__(self, client: Spider, *, type_name: str | None = None):
+        super().__init__(client, "jsonld", _jsonld_options(type_name))
+
+    def jsonld_many(self, pages: Iterable[str]) -> list[Page[JsonLdReport]]:
+        """Keep complete, partial and empty reports and page errors in input order."""
+        return self._exchange(pages, "jsonld", _jsonld)
+
+    def jsonld(self, html: str) -> JsonLdReport:
+        """Return a report with any issues or raise SpiderError for a rejected page."""
+        return self.jsonld_many([html])[0].unwrap()
 
 
 class MarkdownSession(_BatchSession):

@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.37 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.38 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -62,6 +62,35 @@ fn main() -> std::io::Result<()> {
 ```
 
 Keep the full line to preserve `9.2500` and `12345678901234567890`. If you need to calculate with the values, use a parser that supports the required precision. Each line contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status fail the whole call.
+
+## Reuse a JSON-LD worker
+
+When saved articles arrive in batches, choose a type once for the session. The first batch below prints `/story` for a complete report and `invalid_json` for a broken script. The next call prints `/story` again.
+
+```rust
+use blood_spider::{JsonLdPage, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = r#"<script type="application/ld+json">{"story":{"@type":"NewsArticle","headline":"Ferry returns"}}</script>"#;
+    let partial = format!(r#"<script type="application/ld+json">bad</script>{html}"#);
+    let mut session = Spider::default().jsonld_session(Some("NewsArticle"))?;
+    for page in session.jsonld_many(&[html, &partial])? {
+        match page {
+            JsonLdPage::Ok(report) => println!("{}", report.items[0].pointer),
+            JsonLdPage::Review(report) => {
+                for issue in report.issues {
+                    println!("{}", issue.reason);
+                }
+            }
+            JsonLdPage::Error(reason) => println!("{reason}"),
+        }
+    }
+    println!("{}", session.jsonld(html)?.items[0].pointer);
+    session.close()
+}
+```
+
+Use `session.jsonld_lines(&pages)?` on the same worker to preserve numeric tokens. Page rejections leave the worker available. A timeout or invalid reply ends the session. Call `close()` to check the exit status across all calls.
 
 ## Reuse a Markdown worker
 

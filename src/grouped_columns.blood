@@ -1,0 +1,57 @@
+namespace spider
+
+priv fn grouped_heading(page: bsoup.Soup, cell: bsoup.Node, scope: str) -> str {
+    if page.name(cell) != "th" || page.has_attr(cell,"headers") || page.has_attr(cell,"aria-label") ||
+        page.has_attr(cell,"aria-labelledby") || page.has_attr(cell,"aria-colspan") ||
+        page.has_attr(cell,"aria-rowspan") || page.has_attr(cell,"aria-colindex") { return "" }
+    if page.has_attr(cell,"scope") && std.text.ascii_lower_str(signal(page,cell,"scope","")) != scope { return "" }
+    let name = inline_label(page,cell)
+    // Reserve the separator so different group/leaf boundaries never collide.
+    if name.contains("|") { return "" }
+    move name
+}
+
+// Only a two-row THEAD with one level of horizontal groups and an optional
+// leading row-spanning stub. Bound all spans by the real number of leaves.
+// A heading pair can veto a recycled slot, never nominate another column.
+priv fn grouped_headers(page: bsoup.Soup, top: bsoup.Node, bottom: bsoup.Node) -> Vec<str> {
+    let context = field_context(page,page.root(),bottom)
+    if context == "inactive" || context == "deep" { return [] }
+    let leaves: Vec<str> = []
+    for cell in page.children(bottom) {
+        if !(page.kind(cell) is .Tag) { continue }
+        if page.has_attr(cell,"colspan") || page.has_attr(cell,"rowspan") { return [] }
+        let name = grouped_heading(page,cell,"col")
+        if name.is_empty() { return [] }
+        leaves.push(move name)
+    }
+    if leaves.is_empty() { return [] }
+    let names: Vec<str> = []
+    let groups = Set.new<str>()
+    let at = 0u64
+    for cell in page.children(top) {
+        if !(page.kind(cell) is .Tag) { continue }
+        if page.has_attr(cell,"rowspan") {
+            if !names.is_empty() || signal(page,cell,"rowspan","") != "2" ||
+                page.has_attr(cell,"colspan") || grouped_heading(page,cell,"col").is_empty() { return [] }
+            names.push("")
+            continue
+        }
+        let group = grouped_heading(page,cell,"colgroup")
+        if group.is_empty() || !groups.insert(group.clone()) { return [] }
+        let raw = signal(page,cell,"colspan","")
+        let span = std.num.parse_u64(raw) ?? return []
+        if span < 2 || span > 1000 || span > leaves.len()-at || raw != "$span" { return [] }
+        let seen = Set.new<str>()
+        for _ in 0..span {
+            let leaf = leaves[at]
+            if !seen.insert(leaf.clone()) { return [] }
+            let name = "$group | $leaf"
+            if name.len() > 96 { return [] }
+            names.push(move name)
+            at += 1
+        }
+    }
+    if at != leaves.len() { return [] }
+    move names
+}

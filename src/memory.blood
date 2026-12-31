@@ -72,6 +72,9 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
             if upgraded.fingerprint.aria_column is .None {
                 upgraded.fingerprint.aria_column = now.fields[j].fingerprint.aria_column.clone()
             }
+            if upgraded.fingerprint.grouped_column is .None {
+                upgraded.fingerprint.grouped_column = now.fields[j].fingerprint.grouped_column.clone()
+            }
             if upgraded != now.fields[j] { return false }
         }
     }

@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.37 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.38 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -39,6 +39,29 @@ for page in Spider().jsonld_many([html, partial], type_name="Offer"):
 ```
 
 Both reports contain an offer at `/offers`. The second has `ok=False` and an `invalid_json` issue for script 1. A page without matches also has `ok=False` and retains its report. Check `report.issues` before importing values. Python decodes JSON-LD fractions as `decimal.Decimal` and integers as `int`.
+
+## Reuse a JSON-LD worker
+
+When saved articles arrive in batches, choose a type once for the session. The first batch below prints `/story` for a complete report and `invalid_json` for a broken script. The next call prints `/story` again.
+
+```python
+from blood_spider import Spider
+
+html = '<script type="application/ld+json">{"story":{"@type":"NewsArticle","headline":"Ferry returns"}}</script>'
+partial = '<script type="application/ld+json">bad</script>' + html
+with Spider().jsonld_session(type_name="NewsArticle") as session:
+    for page in session.jsonld_many([html, partial]):
+        if page.error:
+            print(page.error)
+        elif page.ok:
+            print(page.unwrap().items[0].pointer)
+        else:
+            for issue in page.unwrap().issues:
+                print(issue.reason)
+    print(session.jsonld(html).items[0].pointer)
+```
+
+Use `with` to check the worker's exit status across all calls on normal completion. A rejected page sets `page.error` in a batch. For a single page, catch `SpiderError` inside the block to continue after a rejection. A timeout or invalid reply ends the session.
 
 ## Reuse a Markdown worker
 

@@ -1,0 +1,87 @@
+namespace spider
+
+priv const DEPOT_TABLE: str = r#"<table><thead>
+    <tr><th rowspan=2>Item</th><th scope=colgroup colspan=2>East</th><th colspan=2>West</th></tr>
+    <tr><th>Stock</th><th>Orders</th><th scope=col>Stock</th><th>Orders</th></tr></thead>
+    <tbody><tr data-id=A><th scope=row>Pen</th><td>20</td><td>14</td><td><b id=slot>7</b></td><td>5</td></tr></tbody></table>"#
+priv const DEPOT_SCHEMA: str = r#"{"rows":"tbody tr","fields":[{"name":"stock","css":"td:nth-child(4)","type":"integer"}]}"#
+
+test "a recycled grouped column loses its value even with a stable selector and witness" {
+    let c = Contract { rows: "tbody tr", fields: [
+        Field { name: "stock", xpath: "./td[3]//b", witness: "#slot", kind: "integer" },
+        Field { name: "other", css: "td:nth-child(3)", kind: "integer" }
+    ] }
+    let saved = extract(DEPOT_TABLE,c,[])?
+    assert saved[0].fields[0].fingerprint.grouped_column == .Some("west | stock")
+    assert saved[0].fields[1].fingerprint.grouped_column == .Some("east | orders")
+    let fresh = DEPOT_TABLE.replace(">7<",">9<").replace(">West<","><em> WEST </em><")
+    assert extract(fresh,c,saved.view_of())?[0].fields[0].value == "9"
+    let changed = DEPOT_TABLE.replace("West","North")
+    let rows = recover(changed,c,saved.view_of(),75)?
+    assert rows[0].fields[0].status == "drift" && rows[0].fields[0].value.is_empty()
+    assert rows[0].fields[1].status == "ok" && rows[0].fields[1].value == "14"
+    let swapped = DEPOT_TABLE.replace("East","South").replace("West","East").replace("South","West")
+    assert extract(swapped,c,saved.view_of())?[0].fields[0].status == "drift"
+    assert recover(swapped,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    let moved = DEPOT_TABLE.replace("<b id=slot>7</b>","<table><tr><td><b id=slot>7</b></td></tr></table>")
+    let nested = extract(moved,c,[])?[0].fields[0]
+    assert nested.status == "ok" && nested.fingerprint.grouped_column is .None
+}
+
+test "ambiguous groups cannot authorize a match or a positional replacement" {
+    let c = parse_contract(DEPOT_SCHEMA)?
+    let saved = extract(DEPOT_TABLE,c,[])?
+    let swap = DEPOT_TABLE.replace("scope=col>Stock</th><th>Orders","scope=col>Orders</th><th>Stock")
+    assert recover(swap,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    for html in [
+        DEPOT_TABLE.replace("West","EAST"),
+        DEPOT_TABLE.replace("West","West | Depot"),
+        DEPOT_TABLE.replace("scope=col>Stock","scope=col>Orders"),
+        DEPOT_TABLE.replace("colspan=2>West","colspan=3>West"),
+        DEPOT_TABLE.replace("colspan=2>West","colspan=18446744073709551615>West"),
+        DEPOT_TABLE.replace("rowspan=2","rowspan=3"),
+        DEPOT_TABLE.replace("scope=col>","scope=row>"),
+        DEPOT_TABLE.replace("scope=col>","scope=col aria-label=Other>"),
+        DEPOT_TABLE.replace("scope=col>","scope=col hidden>"),
+        DEPOT_TABLE.replace("<thead>","<thead inert>"),
+        DEPOT_TABLE.replace("<tr><th>Stock","<tr aria-hidden=true><th>Stock"),
+        DEPOT_TABLE.replace("<td>20","<td headers=unknown>20"),
+        DEPOT_TABLE.replace("<td>20","<td rowspan=2>20"),
+        DEPOT_TABLE.replace("<td>5</td>","")
+    ] {
+        assert extract(html,c,[])?[0].fields[0].fingerprint.grouped_column is .None
+        assert recover(html,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "legacy grouped recordings rebuild names and reject supplied mismatches" {
+    let html = DEPOT_TABLE.replace("<th rowspan=2>Item</th>","").replace("<th scope=row>Pen</th>","")
+    let schema = DEPOT_SCHEMA.replace("child(4)","child(3)")
+    let first = record(html,schema)?
+    let second = record(html.replace(">7<",">8<"),schema)?
+    let text = std.json.encode(first)
+    let history = learn_memory([first.clone(),second.clone()])?
+    let extra = ",\"grouped_column\":\"west | stock\""
+    assert text.contains(extra)
+    let legacy = text.replace(extra,"")
+    assert read_snapshot(legacy)?.expected == first.expected
+    assert read_snapshot(legacy.replace("\"version\":2","\"version\":1"))?.expected == first.expected
+    let memory = read_memory(history.replace(extra,""))?
+    assert extract_memory(html,memory,75)?[0].fields[0].status == "ok"
+    assert extract_memory(html.replace("West","North"),memory,75)?[0].fields[0].status == "drift"
+    for value in ["east | stock","","x".repeat(97)] {
+        let forged = ",\"grouped_column\":\"$value\""
+        assert (try read_snapshot(text.replace(extra,forged))) is .Err(InputError.Snapshot)
+        assert (try read_memory(history.replace(extra,forged))) is .Err(MemoryError.Unverified)
+    }
+}
+
+test "a later ungrouped recording cannot waive a surviving unmarked selector's group check" {
+    let first = record(DEPOT_TABLE,DEPOT_SCHEMA)?
+    let second = record(DEPOT_TABLE.replace("colspan=2>West","colspan=3>West"),DEPOT_SCHEMA)?
+    assert second.expected[0].fields[0].fingerprint.grouped_column is .None
+    let memory = read_memory(learn_memory([first.clone(),second.clone()])?)?
+    assert extract_memory(DEPOT_TABLE,memory,75)?[0].fields[0].status == "ok"
+    let changed = DEPOT_TABLE.replace("West","North")
+    assert extract_memory(changed,memory,75)?[0].fields[0].status == "drift"
+}

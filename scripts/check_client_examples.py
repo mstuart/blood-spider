@@ -36,9 +36,9 @@ def blocks():
     )
 
 
-def markdown_example(language, fence):
+def client_example(language, fence, subject):
     guide = (ROOT / "bindings" / language / "README.md").read_text(encoding="utf8")
-    section = guide.split("## Reuse a Markdown worker\n")[1].split("\n## ")[0]
+    section = guide.split(f"## Reuse a {subject} worker\n")[1].split("\n## ")[0]
     (snippet,) = re.findall(rf"```{fence}\n(.*?)\n```", section, flags=re.DOTALL)
     return snippet
 
@@ -88,20 +88,24 @@ def exercise(directory, binary, work):
     shutil.copyfile(crate / "Cargo.lock", work / "Cargo.lock")
     rust_out = run("cargo", "run", "--quiet", "--offline")
 
-    (work / "reuse.py").write_text(
-        f"import sys\nsys.path.insert(0, {str(wheel)!r})\n" + markdown_example("python", "python"),
-        encoding="utf8",
-    )
-    (work / "reuse.mjs").write_text(markdown_example("javascript", "js"), encoding="utf8")
-    (work / "src/main.rs").write_text(markdown_example("rust", "rust"), encoding="utf8")
-    for output in (
-        run(sys.executable, "-I", "-S", "-B", "reuse.py"),
-        run("node", "reuse.mjs"),
-        run("cargo", "run", "--quiet", "--offline"),
-    ):
-        if not output.startswith("# Routes\n") or "Bay" not in output or "Menu" in output:
-            raise ValueError("Markdown session example did not preserve the heading and body")
-    print("Python, Node.js and Rust Markdown session examples passed")
+    for subject in ("Markdown", "JSON-LD"):
+        (work / "reuse.py").write_text(
+            f"import sys\nsys.path.insert(0, {str(wheel)!r})\n" + client_example("python", "python", subject),
+            encoding="utf8",
+        )
+        (work / "reuse.mjs").write_text(client_example("javascript", "js", subject), encoding="utf8")
+        (work / "src/main.rs").write_text(client_example("rust", "rust", subject), encoding="utf8")
+        for output in (
+            run(sys.executable, "-I", "-S", "-B", "reuse.py"),
+            run("node", "reuse.mjs"),
+            run("cargo", "run", "--quiet", "--offline"),
+        ):
+            if subject == "JSON-LD":
+                if output.splitlines() != ["/story", "invalid_json", "/story"]:
+                    raise ValueError("JSON-LD worker lost a pointer or a script issue")
+            elif not output.startswith("# Routes\n") or "Bay" not in output or "Menu" in output:
+                raise ValueError("Markdown session example did not preserve the heading and body")
+        print(f"Python, Node.js and Rust {subject} session examples passed")
 
     for name, result, expected in (
         ("Python", python_out, ["FN-01 29.0 recovered", "FN-01 None conflict"]),

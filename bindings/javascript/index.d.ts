@@ -75,6 +75,14 @@ export interface ArchiveSession {
   close(): Promise<void>;
 }
 
+export interface JsonLdSession {
+  jsonld(html: string): Promise<JsonLdReport>;
+  jsonldMany(pages: Iterable<string>): Promise<Page<JsonLdReport>[]>;
+  /** Validated native reply envelopes in input order, without LF. Numeric spelling stays intact. */
+  jsonldLines(pages: Iterable<string>): Promise<string[]>;
+  close(): Promise<void>;
+}
+
 export interface MarkdownSession {
   markdown(html: string): Promise<string>;
   markdownMany(pages: Iterable<string>): Promise<Page<string>[]>;
@@ -92,6 +100,7 @@ export class Spider {
   binary: string;
   timeoutMs: number;
   archiveSession(): ArchiveSession;
+  jsonldSession(options?: JsonLdOptions): JsonLdSession;
   markdownSession(options?: MarkdownOptions): MarkdownSession;
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;

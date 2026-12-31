@@ -13,6 +13,7 @@ priv struct Labels {
     compact: bool = false
     columns: Map<bsoup.Node, str> = Map.new()
     aria_columns: Map<bsoup.Node, str> = Map.new()
+    grouped_columns: Map<bsoup.Node, str> = Map.new()
     controls: Map<bsoup.Node, str> = Map.new()
     legends: Map<bsoup.Node, str> = Map.new()
     groups: Map<bsoup.Node, str> = Map.new()
@@ -76,10 +77,11 @@ priv fn read_inline(page: bsoup.Soup, node: bsoup.Node, form: bool, mut control:
     ""
 }
 
-// Read only flat, rectangular tables. A rowspan in an earlier row can
+// Require a rectangular body. A rowspan in an earlier data row can
 // change the apparent position of every cell in a later row.
 priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
     let rows: Vec<bsoup.Node> = []
+    let grouped = false
     for child in page.children(table) {
         if !(page.kind(child) is .Tag) { continue }
         let tag = page.name(child)
@@ -91,7 +93,10 @@ priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
                 if page.name(row) != "tr" { return }
                 rows.push(row)
             }
-            if tag == "thead" && (start != 0 || rows.len() != 1 || inactive_markup(page, child)) { return }
+            if tag == "thead" {
+                if start != 0 || rows.is_empty() || rows.len() > 2 || inactive_markup(page, child) { return }
+                grouped = rows.len() == 2
+            }
         } else if tag != "caption" && tag != "colgroup" && tag != "tfoot" { return }
     }
     if rows.len() < 2 || inactive_markup(page, rows[0]) { return }
@@ -101,10 +106,15 @@ priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
         if group != table && inactive_markup(page, group) { return }
     }
     let headers: Vec<str> = []
+    if grouped {
+        headers = grouped_headers(page,rows[0],rows[1])
+        if headers.is_empty() { return }
+    }
     let seen = Set.new<str>()
     let repeated = Set.new<str>()
     let cells: Vec<bsoup.Node> = []
     for row in rows {
+        if grouped && (row == rows[0] || row == rows[1]) { continue }
         let start = cells.len()
         for cell in page.children(row) {
             if !(page.kind(cell) is .Tag) { continue }
@@ -127,7 +137,9 @@ priv fn index_table(page: bsoup.Soup, table: bsoup.Node, mut labels: Labels) {
     }
     for i in 0..cells.len() {
         let label = headers[i % headers.len()]
-        if !label.is_empty() && !repeated.contains(label) { labels.columns.insert(cells[i], label.clone()) }
+        if label.is_empty() || repeated.contains(label) { continue }
+        if grouped { labels.grouped_columns.insert(cells[i], label.clone()) }
+        else { labels.columns.insert(cells[i], label.clone()) }
     }
 }
 
@@ -380,7 +392,7 @@ priv fn scope_title(page: bsoup.Soup, labels: Labels, node: bsoup.Node, group: b
 
 priv fn has_saved_group(fp: Fingerprint) -> bool {
     fp.legend.is_some() || fp.aria_group.is_some() || fp.form_name.is_some() || fp.region_name.is_some() ||
-        fp.aria_column.is_some()
+        fp.aria_column.is_some() || fp.grouped_column.is_some()
 }
 
 priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
@@ -388,7 +400,8 @@ priv fn changed_group(old: Fingerprint, now: Fingerprint) -> bool {
         (old.aria_group.is_some() && old.aria_group != now.aria_group) ||
         (old.form_name.is_some() && old.form_name != now.form_name) ||
         (old.region_name.is_some() && old.region_name != now.region_name) ||
-        (old.aria_column.is_some() && old.aria_column != now.aria_column)
+        (old.aria_column.is_some() && old.aria_column != now.aria_column) ||
+        (old.grouped_column.is_some() && old.grouped_column != now.grouped_column)
 }
 
 priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
@@ -397,7 +410,9 @@ priv fn relationship_detail(old: Fingerprint, now: Fingerprint) -> str {
     else if old.form_name.is_some() && old.form_name != now.form_name { "form name changed or cannot be confirmed" }
     else if old.region_name.is_some() && old.region_name != now.region_name { "region name changed or cannot be confirmed" }
     else if old.aria_column.is_some() && old.aria_column != now.aria_column { "ARIA column changed or cannot be confirmed" }
-    else { "column header or accessible name changed" }
+    else if old.grouped_column.is_some() && old.grouped_column != now.grouped_column {
+        "grouped column changed or cannot be confirmed"
+    } else { "column header or accessible name changed" }
 }
 
 priv fn changed_relationship(old: Fingerprint, now: Fingerprint) -> bool {

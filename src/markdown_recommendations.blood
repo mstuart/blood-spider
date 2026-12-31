@@ -1,0 +1,141 @@
+namespace spider
+
+// A collection can have an introduction of its own. Keep links within
+// bibliographies, menus, indexes and structured blocks, even when the
+// enclosing article has already established a title and substantial prose.
+priv fn md_collection_marker(page: bsoup.Soup, cursor: bsoup.Node) -> bool {
+    let role = std.text.ascii_lower_str(signal(page,cursor,"role",""))
+    if role.starts_with("doc-") || role == "list" || role == "directory" { return true }
+    for token in article_marker(page,cursor).split_whitespace() {
+        if md_reference_column(token) { return true }
+        for word in token.split("-") {
+            if word == "archive" || word == "index" || word == "directory" || word == "collection" ||
+                word == "catalog" || word == "sitemap" || word == "toc" || word == "menu" ||
+                word == "navigation" || word == "nav" || word == "pagination" { return true }
+        }
+    }
+    false
+}
+
+priv fn md_recommendation_context(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..32 {
+        if cursor == page.root() { return true }
+        let name = page.name(cursor)
+        if name != "div" && name != "section" && name != "main" && name != "article" &&
+            name != "body" && name != "html" { return false }
+        if md_collection_marker(page,cursor) { return false }
+        cursor = page.parent(cursor) ?? return false
+    }
+    false
+}
+
+priv fn md_recommendation_marker(mark: str) -> bool {
+    for token in mark.split_whitespace() {
+        for word in token.split("-") {
+            if word == "related" || word == "recommend" || word == "recommended" ||
+                word == "recommendations" || word == "similar" { return true }
+        }
+    }
+    false
+}
+
+// Use only preceding siblings for evidence of a separate story. For
+// unnamed panels require a single destination origin, repeated link
+// metadata and either headed rows or a long run of line-separated links.
+priv fn md_recommendations(page: bsoup.Soup, tag: str, part: MdSpan, parent: MdSpan, mut budget: u64) -> bool {
+    if (tag != "div" && tag != "section") || part.rank > 0 || part.story_body || part.bibliography ||
+        part.heads > 0 || part.prose > 0 || part.bytes < 300 || part.links * 5 < part.bytes * 4 ||
+        parent.prose == 0 || parent.heads > 1 || parent.bytes < parent.links + 320 ||
+        parent.links * 2 > parent.bytes || budget == 0 || !md_recommendation_context(page,part.node) { return false }
+    let named = parent.heads == 1 && md_recommendation_marker(article_marker(page,part.node))
+    let rows = parent.heads == 1 && parent.prose >= 2
+    let lines = parent.bytes >= parent.links + 800
+    if !named && ((!rows && !lines) || part.links * 10 < part.bytes * 9) { return false }
+
+    let paths = Set.new<str>()
+    let titles = Set.new<str>()
+    let items = Set.new<bsoup.Node>()
+    let origin = ""
+    let count = 0u64
+    let metadata = 0u64
+    let breaks = 0u64
+    let previous_break = 0u64
+    let headings = 0u64
+    let images = 0u64
+    let list_items = 0u64
+    let previous = 0u64
+    let serial = 0u64
+    let anchor: Option<bsoup.Node> = .None
+    let title = ""
+    let cursor = part.node
+    // Stream the subtree, sharing one page budget across all panels.
+    loop {
+        if budget == 0 { return false }
+        budget -= 1
+        if (page.kind(cursor) is .Text | .CData) && anchor is .Some(_) {
+            let text = page.data(cursor).trim()
+            if title.len() + text.len() > 2048 { return false }
+            title.push(text)
+        }
+        if page.kind(cursor) is .Tag {
+            let name = page.name(cursor)
+            if name == "p" || name == "form" || name == "dl" || md_chrome_protected(page,cursor,false) { return false }
+            if (name == "div" || name == "section" || name == "ul") && md_collection_marker(page,cursor) { return false }
+            // A break may be inside the link or just after its closing tag.
+            if name == "br" && count > previous_break {
+                breaks += 1
+                previous_break = count
+            }
+            if name == "h2" || name == "h3" { headings += 1 }
+            if name == "img" { images += 1 }
+            if name == "li" { list_items += 1 }
+            if name == "a" {
+                if anchor is .Some(_) { return false }
+                let raw = page.attr(cursor,"href") ?? return false
+                let href = raw.trim()
+                if href.len() > 1024 || href.contains("#") { return false }
+                let url = parse_start_url(href) ?? return false
+                let path = canonical(url) ?? return false
+                if origin.is_empty() { origin = url.origin() }
+                if !named && origin != url.origin() { return false }
+                let _ = paths.insert(move path)
+                if signal(page,cursor,"target","") == "_blank" || !signal(page,cursor,"title","").is_empty() { metadata += 1 }
+                let owner = page.parent(cursor) ?? return false
+                if page.name(owner) == "li" {
+                    let list = page.parent(owner) ?? return false
+                    if page.name(list) == "ul" { let _ = items.insert(owner) }
+                }
+                count += 1
+                anchor = .Some(cursor)
+            }
+            if page.first_child(cursor) is .Some(child) {
+                cursor = child
+                continue
+            }
+        }
+        while cursor != part.node {
+            if anchor == .Some(cursor) {
+                let number = 0u64
+                let key = md_directory_title(title,mut number)
+                if key.len() >= 10 { let _ = titles.insert(move key) }
+                if previous > 0 && number > 0 && (number == previous + 1 || previous == number + 1) { serial += 1 }
+                previous = number
+                title = ""
+                anchor = .None
+            }
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            cursor = page.parent(cursor) ?? return false
+        }
+        if cursor == part.node { break }
+    }
+    if paths.len() < 8 || titles.len() < 8 || serial * 2 >= count || metadata * 2 < count ||
+        titles.len() * 4 < count * 3 || part.links < count * 24 { return false }
+    if named { return images >= 4 && paths.len() * 2 >= count }
+    if paths.len() * 5 < count * 4 { return false }
+    (rows && headings > 0 && items.len() == count && list_items == count) ||
+        (lines && headings == 0 && list_items == 0 && count >= 24 && breaks * 4 >= count * 3)
+}

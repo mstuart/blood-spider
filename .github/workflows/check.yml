@@ -87,6 +87,7 @@ jobs:
           python3 -I -B benchmarks/form_groups/landmarks.py ./spider
           python3 -I -B scripts/aria_columns.py ./spider
           python3 -B scripts/row_headers.py ./spider
+          python3 -I -B scripts/grouped_columns.py ./spider
           python3 -B scripts/worker_policy.py ./spider
           mkdir "$RUNNER_TEMP/queue"
           python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40 > "$RUNNER_TEMP/queue/work.json"
@@ -136,6 +137,8 @@ jobs:
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
+          python3 -I -B benchmarks/regions/test_compare_development.py
+          python3 -I -B benchmarks/reader_throughput/test.py
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
           python3 -I -B benchmarks/regions/test_experiment.py
@@ -263,6 +266,10 @@ jobs:
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
           python3 -B scripts/compact_frames.py ./spider
+          python3 -I -B benchmarks/secure_frames/test.py
+          for file in trial repeat rolling; do
+            python3 -I -B benchmarks/secure_frames/paired.py --verify "benchmarks/secure_frames/$file.json"
+          done
           python3 -B scripts/response_encodings.py ./spider
           python3 -I -B benchmarks/bodies/run.py --verify
           python3 -I -B benchmarks/sustained/run.py --verify
@@ -323,6 +330,7 @@ jobs:
           export CHROMIUM_PATH="$(command -v google-chrome)"
           "$CHROMIUM_PATH" --version
           python3 -B benchmarks/css_selectors/buttons.py ./spider --chromium "$CHROMIUM_PATH"
+          python3 -B benchmarks/css_selectors/scope.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider

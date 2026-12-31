@@ -110,7 +110,7 @@ export async function home(icon, block, pages) {
      <div class="eyebrow"><span class="slashes"></span> Blood library &amp; CLI</div>
      <h1>Scrape HTML.<br><em>Catch drift.</em></h1>
      <p>Extract typed data from web pages. Compare two selectors to spot when a redesign points your scraper at the wrong price.</p>
-     <div class="ctas"><a class="primary" href="start.html">Get started ${icon("arrow")}</a><a class="secondary" href="blood-spider-0.37.0.zip" download>${icon("download")}Download source</a></div>
+     <div class="ctas"><a class="primary" href="start.html">Get started ${icon("arrow")}</a><a class="secondary" href="blood-spider-0.38.0.zip" download>${icon("download")}Download source</a></div>
    </section>
    <section id="inspector" aria-label="Inspect a product page">
     <div class="controls">
@@ -126,7 +126,7 @@ export async function home(icon, block, pages) {
     <h2>Check the price</h2>
     <p>A second selector, called a <em>witness</em>, checks the price independently of <code>${price.css}</code>. <a class="inline-link" href="inspect-demo.html">Try the selector inspector</a>.</p>
     <p><a class="inline-link" href="start.html">Build Spider</a> and run both commands in the project root. ${outcomes}</p>
-    <a class="text-link" href="blood-spider-examples-0.37.0.zip" download>${icon("download")}Download examples</a>
+    <a class="text-link" href="blood-spider-examples-0.38.0.zip" download>${icon("download")}Download examples</a>
    </div>
    <div class="commands">
     ${block(record, "sh", "01   Record the original page")}

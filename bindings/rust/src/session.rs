@@ -1,8 +1,8 @@
 //! Persistent, sequential access to one batch process.
 use super::{
-    decode_batch, decode_extraction, decode_page, encode_input, exit_failed, invalid, read_pipe,
-    verify_status, ArchivePage, Extraction, InputPage, Page, Rule, Spider, OUTPUT_LIMIT,
-    STDERR_LIMIT,
+    decode_batch, decode_extraction, decode_page, encode_input, exit_failed, invalid, jsonld,
+    read_pipe, verify_status, ArchivePage, Extraction, InputPage, JsonLdPage, JsonLdReport, Page,
+    Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
 };
 use std::{
     io::{self, Error, ErrorKind, Read, Write},
@@ -27,6 +27,14 @@ pub struct ExtractSession {
 #[must_use = "call close() to verify Spider's cumulative exit status"]
 #[derive(Debug)]
 pub struct ArchiveSession {
+    batch: BatchSession,
+}
+
+/// Read inline JSON-LD with one optional type filter across calls.
+/// Call [`close`](Self::close) to verify the cumulative exit status.
+#[must_use = "call close() to verify Spider's cumulative exit status"]
+#[derive(Debug)]
+pub struct JsonLdSession {
     batch: BatchSession,
 }
 
@@ -61,6 +69,14 @@ impl Spider {
         Ok(ExtractSession {
             batch: BatchSession::start("extract", command, self.timeout)?,
             recovery,
+        })
+    }
+
+    /// Start one JSON-LD worker. Use None for root objects and graph members.
+    pub fn jsonld_session(&self, type_name: Option<&str>) -> io::Result<JsonLdSession> {
+        let command = self.jsonld_command(type_name)?;
+        Ok(JsonLdSession {
+            batch: BatchSession::start("jsonld", command, self.timeout)?,
         })
     }
 
@@ -114,6 +130,28 @@ impl ExtractSession {
     }
 
     /// Close stdin and check the entire stream, including replies to earlier calls.
+    pub fn close(self) -> io::Result<()> {
+        self.batch.close()
+    }
+}
+
+impl JsonLdSession {
+    /// Keep any script issues in the report. A rejected page leaves the worker usable.
+    pub fn jsonld(&mut self, html: &str) -> io::Result<JsonLdReport> {
+        self.jsonld_many(&[html])?.remove(0).into_report()
+    }
+
+    /// Return reports and page errors in input order.
+    pub fn jsonld_many(&mut self, pages: &[&str]) -> io::Result<Vec<JsonLdPage>> {
+        self.batch.run(pages, jsonld::decode)
+    }
+
+    /// Preserve numeric tokens in validated native replies without line endings.
+    pub fn jsonld_lines(&mut self, pages: &[&str]) -> io::Result<Vec<String>> {
+        self.batch.run(pages, jsonld::decode_line)
+    }
+
+    /// Close stdin and check the cumulative status across all calls.
     pub fn close(self) -> io::Result<()> {
         self.batch.close()
     }

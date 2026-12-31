@@ -44,8 +44,12 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         // A positional selector can survive even when its slot has no
         // identity marker. An older layout cannot waive a heading mismatch.
         if hits.len() == 1 && fp.aria_column.is_some() &&
-            fp.aria_column != aria_column_label(page,labels,scope,hits[0]) {
+            fp.aria_column != row_column_label(page,labels.aria_columns,scope,hits[0]) {
             return problem_field(field, "drift", "snapshot $source ARIA column changed or cannot be confirmed")
+        }
+        if hits.len() == 1 && fp.grouped_column.is_some() &&
+            fp.grouped_column != row_column_label(page,labels.grouped_columns,scope,hits[0]) {
+            return problem_field(field, "drift", "snapshot $source grouped column changed or cannot be confirmed")
         }
         if !marked(fp) && fp.anchor.name.is_empty() { continue }
         let found = false
@@ -91,7 +95,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     let .Some(node) = evidence.node else { fail .Contract }
     let sources = std.json.encode(evidence.supporting)
     if col.witness is .Some(witness) {
-        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        let proof: Vec<bsoup.Node> = if col.scope_witness { [css_scope(page, scope)] } else { witness.select(page, scope) }
         if proof.len() != 1 || proof[0] != node {
             return problem_field(field, "conflict", "snapshots $sources need a unique witness on the proposed element")
         }

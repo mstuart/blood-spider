@@ -33,7 +33,7 @@ const selectBy = {
 export const selectors = new Map([
   ["wait", ["state", "text", "attr", "value", "timeoutMs", "stableMs", "minCount"]],
   ["collect", ["attr", "keyAttr", "fields", "limit", "loadMore", "scroll", "scrollBy", "scrollContainer",
-    "pageMarker", "pageAttr", "maxRounds", "stableMs", "timeoutMs"]],
+    "pageMarker", "pageAttr", "rowPageAttr", "maxRounds", "stableMs", "timeoutMs"]],
   ["click", []], ["hover", []], ["type", ["text"]], ["press", ["key"]],
   ["select", Object.keys(selectBy)], ["check", ["checked"]], ["extract", ["attr", "limit"]],
 ]);
@@ -108,15 +108,16 @@ export function validate(action, origin, frames = false) {
     if (action.loadMore !== undefined) {
       checkSelector(action.loadMore);
       if (action.pageMarker !== undefined) checkSelector(action.pageMarker);
-      if (action.pageAttr !== undefined) {
-        check(action.pageMarker);
-        checkAttribute(action.pageAttr);
-      }
       check(action.scrollBy === undefined && action.scrollContainer === undefined);
     } else {
-      check(action.scroll === true && action.pageMarker === undefined && action.pageAttr === undefined);
+      check(action.scroll === true && action.pageMarker === undefined);
       if (action.scrollBy !== undefined) number(action.scrollBy, 4096);
       if (action.scrollContainer !== undefined) checkSelector(action.scrollContainer);
+    }
+    for (const name of [action.pageAttr, action.rowPageAttr]) {
+      if (name === undefined) continue;
+      check(action.pageMarker);
+      checkAttribute(name);
     }
     if (action.maxRounds !== undefined) number(action.maxRounds, 20);
     check((stableMs ?? defaultStableMs) < (timeoutMs ?? defaultRoundMs));

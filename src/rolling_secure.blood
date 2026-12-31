@@ -39,7 +39,7 @@ priv fn drain_secure(mut child: std.sys.PipeChild, urls: [str], mut slot: u64,
     let saved: Vec<Reply> = []
     for i in 0..urls.len() {
         let result = try {
-            read_pool_frame(mut child, mut frames, i, PAGE_BYTES, false, empty)?
+            read_pool_frame(mut child, mut frames, i, PAGE_BYTES, false, empty, true)?
         } catch { e => fail problem("crawl failed ($e)") }
         let reply = match move result {
             .Ok(value) => move value,

@@ -13,6 +13,7 @@ priv struct MdSpan {
     article: bool = false
     story_body: bool = false
     bibliography: bool = false
+    sample: bool = false
     product_detail: bool = false
     rank: u64 = 0
 }
@@ -101,11 +102,14 @@ priv fn md_layout(page: bsoup.Soup, node: bsoup.Node) -> bool {
 
 // Defer pruning until each subtree is measured. A form can wrap the whole
 // document and a layout class can enclose a complete article.
-priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.Node>) -> bsoup.Node fails { ExtractError } {
+priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.Node>,
+    mut columns: Vec<bsoup.Node>) -> bsoup.Node fails { ExtractError } {
     let candidates: Vec<MdSpan> = []
     let directories: Vec<MdDirectory> = []
     let panels: Vec<MdSpan> = []
+    let samples: Vec<MdSpan> = []
     let wrappers: Vec<bsoup.Node> = []
+    let recommendation_budget = 32768u64
     let deep = false
     let stack: Vec<MdSpan> = []
     let current = MdSpan { node: base }
@@ -127,15 +131,19 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
                 page.decompose(n)
                 continue
             }
-            if !reference && md_omit(tag, role) {
-                // A saved layout can bury its only main landmark in a
-                // navigation wrapper. Do not scan these branches unless
-                // normal extraction returns no text.
+            let sample = false
+            if !reference && md_omit(tag, role) &&
+                !(tag == "div" && role == "dialog" && md_reference_dialog(page,n,mut sample)) {
+                // Keep potential fallbacks detached. Assess them only
+                // if the remaining page has no competing story.
+                let column = tag == "aside" && role.is_empty() && base == page.root() &&
+                    !current.article && md_possible_column(page,n)
+                if column { columns.push(n) }
                 if (tag == "div" && role == "navigation") ||
                     (tag == "aside" && current.inside && (role.is_empty() || role == "complementary")) {
                     page.extract(n)
                     backups.push(n)
-                } else { page.decompose(n) }
+                } else if column { page.extract(n) } else { page.decompose(n) }
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
@@ -147,7 +155,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
             }
             let mark = article_marker(page,n)
             let rank = md_landmark(tag,role,mark)
-            let child = MdSpan { node: n, rank, inside: current.inside || rank > 0,
+            let child = MdSpan { node: n, rank, sample, inside: current.inside || rank > 0,
                 article: current.article || rank == 2, bibliography: reference,
                 story_body: md_story_body(page, n, tag, mark),
                 product_detail: current.product_detail || md_product_detail(mark) }
@@ -174,6 +182,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
                     current.links * 10 > current.bytes * 9 && current.bytes > 200 &&
                     !md_directory(page, current, mut directories)))
         if (controls && !md_standalone_thread(page, current, parent)) || md_teaser_panel(page, tag, current, parent) ||
+            md_recommendations(page, tag, current, parent, mut recommendation_budget) ||
             (parent.product_detail && tag == "ul" && current.links > 0 &&
             md_product_grid(page,node,article_marker(page,node))) {
             page.decompose(node)
@@ -183,6 +192,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
             parent.prose += current.prose
             parent.heads += current.heads
             parent.bibliography = parent.bibliography || current.bibliography
+            if current.sample { samples.push(current) }
             if current.rank == 2 && current.bibliography { current.rank = 4 }
             if (current.rank > 0 || current.story_body) && current.bytes > 0 { candidates.push(current) }
             if md_chrome_candidate(page,tag,current) { panels.push(current) }
@@ -190,6 +200,17 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
         current = parent
     }
     md_prune_directories(mut page, mut current, directories.view_of())
+    // A small copyable code dialog beside a substantial story is
+    // supplemental. Decide against the same unlinked total in either order.
+    let independent = current.bytes - current.links
+    for part in samples {
+        if page.is_decomposed(part.node) || (part.bytes - part.links) * 4 >= independent { continue }
+        page.decompose(part.node)
+        current.bytes -= part.bytes
+        current.links -= part.links
+        current.heads -= part.heads
+        current.prose -= part.prose
+    }
     let scope = base
     let priority = 0u64
     let weight = current.bytes * 5 - current.links * 4
@@ -207,6 +228,8 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
             priority = part.rank
         }
     }
+    if current.heads > 0 || articles > 0 || current.prose > 1 ||
+        current.bytes - current.links > 1024 { columns.clear() }
     scope = md_story_scope(mut page, scope, current, candidates.view_of(), articles)?
     // A menu outside the chosen subtree must not change the balance
     // between a title, an introduction and the remaining paragraphs.
@@ -242,16 +265,28 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
 priv fn write_main_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
     let backups: Vec<bsoup.Node> = []
     let base = page.root()
-    let root = md_scope(mut page, base, mut backups)?
+    let columns: Vec<bsoup.Node> = []
+    let root = md_scope(mut page, base, mut backups, mut columns)?
     let work = 0u64
     let out = md_join(page, root, 0, .Page, mut work)?
     if out.is_empty() && !backups.is_empty() {
         if md_backup(page, backups.view_of()) is .Some(saved) {
             let ignored: Vec<bsoup.Node> = []
-            let fallback = md_scope(mut page, saved, mut ignored)?
+            let fallback = md_scope(mut page, saved, mut ignored, mut columns)?
             if md_substantial(page, fallback, page.name(saved) == "aside") {
                 out = md_join(page, fallback, 0, .Page, mut work)?
             }
+        }
+    } else if !out.is_empty() && !columns.is_empty() && md_unclaimed(page,base) {
+        let stories: Vec<bsoup.Node> = []
+        for column in columns {
+            if md_column_story(page,column) { stories.push(column) }
+        }
+        if stories.len() == 1 {
+            let ignored: Vec<bsoup.Node> = []
+            let saved = stories[0]
+            let _ = md_scope(mut page, saved, mut ignored, mut columns)?
+            if md_column_story(page,saved) { out = md_join(page, saved, 0, .Page, mut work)? }
         }
     }
     if !out.is_empty() { out.push("\n") }

@@ -1,0 +1,40 @@
+# Compare resident Python Markdown readers
+
+Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. The workload includes 97 mixed pages from 84 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
+
+## Repeat or check a run
+
+Start at the repository root. Use a local copy of the [pinned WebMainBench JSONL](../webmain/), a release build of Spider and Python 3.12 with the [existing dependencies](../articles/requirements.txt), markdown-it-py 4.0.0 and mdurl 0.1.2. Set `py` to that interpreter's path. Keep network access disabled. The runner reads local files and passes HTML strings without URLs, JavaScript or browser rendering.
+
+```sh
+r=benchmarks/reader_throughput
+python3 -IB "$r/test.py"
+"$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
+    --measure "$work/readers.json"
+python3 -IB "$r/protocol.py" --verify "$work/readers.json"
+"$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
+    --replay "$work/readers.json"
+```
+
+Use a fresh output path. Add `--smoke` to the last three commands for a four-page functional check with two rounds. Keep smoke timings separate. The tests and verifier use only the standard library and checked-in files. The verifier reconstructs sample membership, reader order, output commitments, timing summaries and scores. It cannot authenticate the host or elapsed times. Replay runs both readers once after the startup probe and compares every page's status, token counts, overlaps and output digest. It skips the timed rounds.
+
+## Sample by input size
+
+Check the corpus hash, all 545 page IDs and the input and reference hashes for the 388 known pages before invoking either reader. Count UTF-8 bytes in each Python client's JSON string frame, with `ensure_ascii=False` and excluding the line terminator. The report stores the 388 lengths in ascending order of ID digest. The verifier pins the SHA-256 of this compact JSON array. Every frame fits the 4 MiB limit. Each call sends just one page.
+
+Sort pages by length, breaking ties by ID digest. Divide the sorted pages into adjacent groups of four. In each group take the page with the lowest SHA-256 of `reader-throughput/1/` followed by the lowercase hex ID digest. This keeps a range of page sizes while bounding repeated conversions. We chose one in four after a small runtime pilot. The choice within each group uses no extraction results. The 97 frames total 16,515,803 bytes and the largest is 3,053,429 bytes.
+
+## Time the calls
+
+Both readers run sequentially in one Python harness. Spider uses the checked-out binding with one `Spider(binary).markdown_session(main=True)` worker and `markdown_many([html])` per page. Trafilatura 2.4.0 uses the imported `extract(html, output_format="markdown", include_comments=False)` function per page.
+
+- Record one observation per reader from import through the first reply on the same page, including worker launch for Spider. Spider goes first. The interpreter is already running, the CLI version has been checked and imports may share cached modules. These are startup observations only.
+- Warm both readers on every selected page. Sort by SHA-256 of the decimal round number, a slash and the ID digest. Use round zero for warmup and its first page for startup.
+- Run six paired rounds, numbered one through six. Both readers see the same page order within each pair. Spider goes first in odd rounds and second in even rounds. Use wall-clock nanoseconds for each entire loop including Python calls, Spider framing, IPC, decoding and collecting replies. Exclude input preparation, hashing, scoring and shutdown. Check each reply against the warmup output outside the timer.
+- Report medians of individual elapsed times and of individual page rates. Compute the Trafilatura time divided by the Spider time within each pair, then take the median. A ratio above one means Spider finished sooner. Rates include all attempted pages. Review failures and accuracy alongside speed. Repeated passes over resident data can benefit from caching and shift with host load.
+
+## Check output and accuracy
+
+Use the original [Markdown text projection and scoring](../webmain/MEASUREMENT.md#score-the-text) for both readers and the references. Average word and consecutive four-token F1 over all sampled pages, weighting each once. Zero-token outputs score zero. Count empty strings, Trafilatura `None` and Spider page errors explicitly. A malformed reply, exception, missing page, changed output or failed session shutdown stops the run. Text overlap does not check links, formatting or table geometry.
+
+For each ID and reader, the row holds predicted token count, word matches, four-token matches, status and SHA-256 of the Markdown including whitespace. Missing values use the digest of the empty string with their own status. Startup and round commitments hash the ordered list of ID, status and Markdown digest triples as compact JSON. The report also counts differences against archived Trafilatura rows and records binary and binding hashes. It contains no source pages, references or reader text.

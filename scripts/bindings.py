@@ -109,6 +109,9 @@ for line in sys.stdin:
         reply = {"ok": not report["issues"], "jsonld": report}
     elif case == "unsafe":
         reply = {"ok": True, "jsonld": dict(good, items=[dict(item, value={"codes": [2**53 + 1]})])}
+    elif case == "after-failure" and failed:
+        # Only the worker that saw the earlier rejection can answer this.
+        reply = {"ok": True, "jsonld": good}
     elif case == "wrong-exit":
         reply = {"ok": True, "jsonld": good}
         failed = True

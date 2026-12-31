@@ -83,6 +83,34 @@ When a table repeats a label such as **Fare** for different groups, use `headers
 
 Use `tbody tr` for the row selector. Spider records `adult fare` for the first value and `adult tax` for the second. Each data cell needs one `scope="col"` header. It can also reference headers with `scope="colgroup"` and a row header with `scope="row"` in the current row. Spider ignores the row header when forming the column name. It reads up to four unique IDs per cell. References must resolve to visible, unambiguous headers in the same table. If two cells share a name, Spider discards both mappings. A broken reference disqualifies that cell. Other cells with unique, valid headers can still match.
 
+### Catch a stock value under the wrong warehouse
+
+A table can list **Stock** and **Orders** twice, once for East and once for West. The page may reuse the same IDs after swapping warehouses. If you don't control the markup, check the pair of names above each cell.
+
+```html
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2">Product</th>
+      <th colspan="2">East</th><th colspan="2">West</th>
+    </tr>
+    <tr>
+      <th>Stock</th><th>Orders</th><th>Stock</th><th>Orders</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr data-sku="A">
+      <th scope="row">Pen</th><td>30</td><td>18</td>
+      <td><b data-testid="slot4">7</b></td><td>12</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+Select `tbody tr` and record the field `[data-testid=slot4]`. Its fingerprint includes `grouped_column` with the value `west | stock`. A price or count can change under the same pair. If the page moves East over that slot, the baseline and approved memory withhold the value, even if the number is still 7. Inspect the headings and approve a replacement selector after checking the original page.
+
+Spider recognizes two rows of headings in one `thead` and a rectangular body. Each named group spans at least two columns. Only the first heading can span both rows. The lower headings must be unique within a group. Use short, visible text. A repeated group, a missing leaf or an ambiguous span prevents confirmation of a saved pair. If the original layout doesn't qualify, this check supplies no evidence. A group and column pair can block a match but cannot select a replacement on its own.
+
 ### Detect a recycled ARIA grid cell
 
 A grid can reuse the same element for different columns. In this example, set `rows` to `[role=row][data-sku]` and select stock with `div:nth-child(2)`. Use the row's `data-sku` as the key.
@@ -218,7 +246,7 @@ Both checks use the [ARIA group naming rules](#check-a-named-aria-group). A chan
 
 ### Upgrade a saved baseline
 
-The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the row header, fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
+The CLI rebuilds column and label associations from the original HTML in a saved snapshot. Version 1 and 2 snapshots and previously approved memory files can omit the grouped column, row header, fieldset legend, ARIA group, ARIA column, form name or region name. Spider derives missing evidence from the embedded HTML without rewriting the file. Supplied names must agree with that HTML. Memory still requires every other saved field and value to match. Older readers may reject a newly saved file containing the optional fields. Keep a copy of the original if you need to roll back. If your Blood code passes older in-memory fingerprints directly to `recover`, run `extract` on the trusted original HTML first. Keep the old page until you’ve verified the results.
 
 Use `--recover-at 75` to handle regenerated label IDs when the original selector still matches. The number of IDs and the combined name must stay the same, each replaced ID must disappear from the page, and the other identity checks must pass. [Compare strict and recovery modes on grouped prices](../benchmarks/associations/).
 

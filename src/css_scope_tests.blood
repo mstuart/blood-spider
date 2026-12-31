@@ -1,0 +1,45 @@
+namespace spider
+
+test "CSS scope reads the explicit html element in fields and query steps" {
+    let html = "<!doctype html><!--note--><HTML id=home lang=en><head></head><body id=body>Hi</body></HTML>"
+    let doc = Document.parse(html)?
+    for css in [":scope", ":SCOPE", r#":\73 cope"#, ":scope:root"] {
+        let ids = doc.css("${css}::attr(id)")?
+        assert ids.len() == 1 && ids[0] == "home"
+    }
+    let field = prepare_field(Field { name: "language", css: ":scope::attr(lang)" })?
+    assert doc.select(field)?[0] == "en"
+    let repaired = Document.parse_compatible(html)?
+    assert repaired.select(field)?[0] == "en"
+    let tags = doc.query([.Css(":scope"), .Axis("children")], Projection { get: "tag" })?
+    assert tags.len() == 2 && tags[0] == "head" && tags[1] == "body"
+    assert doc.css(":scope > body::attr(id)")?[0] == "body"
+    assert select_values(html, Field { name: "lang", xpath: ".", attr: "lang" })?.is_empty()
+}
+
+test "CSS scope keeps the current row and fragment root" {
+    let fragment = "<p id=a>A</p><p id=b>B</p>"
+    let doc = Document.parse(fragment)?
+    assert doc.css(":scope::text")?[0] == "A B"
+    assert doc.css(":scope::attr(id)")?.is_empty()
+    let ids = doc.query([.Css("p"), .Css(r#":\73 cope::attr(id)"#)], Projection {})?
+    assert ids.len() == 2 && ids[0] == "a" && ids[1] == "b"
+    let rows = extract(fragment, Contract { rows: "p", key: "id", fields: [
+        Field { name: "id", css: ":SCOPE", attr: "id" },
+    ] }, [])?
+    assert rows.len() == 2 && rows[0].key == "a" && rows[1].key == "b"
+    let single = Document.parse("<p id=only>A</p>")?
+    assert single.css(":scope::attr(id)")?.is_empty()
+    let mixed = Document.parse("<html id=page></html><i id=extra></i>")?
+    assert mixed.css(":scope::attr(id)")?.is_empty()
+}
+
+test "CSS scope witnesses agree on the document element and reject equivalent spellings" {
+    let html = "<html lang=fr><body>Bonjour</body></html>"
+    let rows = extract(html, Contract { fields: [
+        Field { name: "language", css: "html", attr: "lang", witness: " :scope " },
+    ] }, [])?
+    assert rows[0].fields[0].status == "ok" && rows[0].fields[0].value == "fr"
+    let field = Field { name: "language", css: ":scope::attr(lang)", witness: r#":\73 cope"# }
+    assert (try validate_contract(Contract { fields: [field] })) is .Err(ExtractError.Contract)
+}

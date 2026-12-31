@@ -1,0 +1,29 @@
+namespace spider
+
+test "one article column can supply the story when only form controls and links remain" {
+    let prose = "<p>${"Water levels peaked just before dawn. ".repeat(9)}</p>".repeat(5)
+    let story = "<h1>Flood report</h1>$prose"
+    let panel = "<aside><article>$story<nav>Share</nav><p hidden>Draft</p></article></aside>"
+    let menu = "<aside><a href='/other'>Other reports</a></aside>"
+    let link = "<a href='/'>Index</a>"
+    let form = "<form><p>${"Select a town to get updates. ".repeat(15)}</p><input></form>"
+    assert main_markdown("$link$menu$panel")? == markdown(story)?
+    assert main_markdown("<main>$form$panel</main>")? == markdown(story)?
+    assert main_markdown("$link$panel$panel")? == markdown(link)?
+    assert main_markdown("$link<aside role='complementary'>$story</aside>")? == markdown(link)?
+    assert main_markdown("$link<aside class='related'>$story</aside>")? == markdown(link)?
+    assert main_markdown("$link<aside><h1>Notice</h1><div hidden>$prose</div></aside>")? == markdown(link)?
+    assert main_markdown("$link<aside><h1>Notice</h1><div inert>$prose</div></aside>")? == markdown(link)?
+}
+
+test "an article preview in a sidebar cannot replace a competing story" {
+    let prose = "<p>${"Wind speeds eased after midnight. ".repeat(10)}</p>".repeat(5)
+    let panel = "<aside><article><h1>Forecast</h1>$prose</article></aside>"
+    for copy in ["<h1>Title</h1>", "<article>Brief</article>", "<p>Brief</p>", "<pre>Code</pre>",
+        "<blockquote>Comment</blockquote>", "A short independent report on local conditions from the valley."] {
+        let page = "<main><a href='/'>Index</a>$copy$panel</main>"
+        let out = main_markdown(page)?
+        assert out.contains("Index") && !out.contains("Forecast")
+    }
+    assert main_markdown("<main>Brief$panel</main>")? == "Brief\n"
+}

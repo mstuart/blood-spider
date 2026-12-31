@@ -3,17 +3,18 @@
 import gzip
 import json
 import shlex
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import threading
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
-from pool.test import PAGE, Fixture, environment, tls_server
+from compact_frames import FRAME, LARGE, ORIGIN, ROBOTS, frame, request
 from window import origin, trial
-from compact_frames import FRAME, ORIGIN, ROBOTS, frame, request
+
+from pool.test import PAGE, Fixture, environment, tls_server
 
 
 class Pages(Fixture):
@@ -131,9 +132,19 @@ def broken_helper(mode):
     output.write(frame("".join(f'<a href="{p}">link</a>' for p in children)))
     output.flush()
     request("BSR1", children, PAGE, jobs=1)
-    data = b"".join(frame("<h1>item</h1>") for _ in children[:-1])
+    # A large prefix followed immediately by short frames exercises read-ahead.
+    data = frame("x" * LARGE + "!") + frame("<h1>item</h1>") * (len(children) - 2)
     if mode == "truncated":
         data += frame("short")[:-1]
+    elif mode in ("truncated-large", "trailing"):
+        # End with the last body bytes and any surplus in one short write.
+        # A direct read must distinguish a short body from trailing data.
+        data += frame("x" * LARGE)
+        data = data[:-1] if mode == "truncated-large" else data + b"!"
+        boundary = len(data) // 4096 * 4096
+        output.write(data[:boundary])
+        output.flush()
+        data = data[boundary:]
     elif mode == "partial":
         data += FRAME.pack(0, 206, 0, 0, 0, 0, 0)
     elif mode == "oversize":
@@ -146,7 +157,7 @@ def broken_helper(mode):
 
 def bad_suffix(binary, folder):
     helper = folder / "temporary helper"
-    for mode in ("truncated", "partial", "oversize"):
+    for mode in ("truncated", "truncated-large", "trailing", "partial", "oversize"):
         launch = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--broken", mode]
         helper.write_text("#!/bin/sh\nexec " + shlex.join(launch) + "\n")
         helper.chmod(0o700)
@@ -156,14 +167,21 @@ def bad_suffix(binary, folder):
                 [binary, "crawl", ORIGIN + "/", "--stream", "--depth", "1", "--jobs", "1",
                  "--window", "17", "--https-pool", helper, "--limit", "18", "--retries", "0",
                  "--delay-ms", "0", "--stats", stats, *flags],
-                capture_output=True, timeout=30,
+                check=False, capture_output=True, timeout=30,
             )
             assert result.returncode == 2 and not stats.exists(), (mode, flags, result.stderr)
-            urls = [json.loads(row)["url"] for row in result.stdout.splitlines()]
+            if mode in ("truncated-large", "trailing"):
+                message = b"trailing HTTPS data" if flags and mode == "trailing" else b"CrawlError.Transport"
+                assert message in result.stderr, (mode, flags, result.stderr)
+            rows = [json.loads(row) for row in result.stdout.splitlines()]
+            urls = [row["url"] for row in rows]
             expected = [ORIGIN + "/"]
             if flags:
                 expected.extend(ORIGIN + f"/{i}" for i in range(1, 17))
             assert urls == expected, (mode, flags, urls, result.stderr)
+            if flags:
+                assert rows[1]["html"] == "x" * LARGE + "!", mode
+                assert all(row["html"] == "<h1>item</h1>" for row in rows[2:]), mode
 
 
 if __name__ == "__main__":

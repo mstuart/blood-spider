@@ -361,7 +361,7 @@ Each list wait or collection sample allows up to 1,000 matches and 256 KiB of JS
 
 ### Continue past a page of duplicates
 
-A pager can advance from page 1 to page 2 without adding a distinct item. If the application marks the current page only after its rows are ready, use `pageMarker` with `loadMore`. This example reads a literal `data-page` value from a single status element.
+A pager can advance from page 1 to page 2 without adding a distinct item. Use `pageMarker` with `loadMore` to track the current page. This example reads a literal `data-page` value from a single status element.
 
 ```json
 {
@@ -376,7 +376,13 @@ A pager can advance from page 1 to page 2 without adding a distinct item. If the
 
 A change from `1` to `2` lets Spider continue even if page 2 repeats the products on page 1. The collection still returns each distinct link once. Keep `maxRounds` and `limit` low enough for the site.
 
-Omit `pageAttr` to use the element's text. The selector must match exactly one element in the selected document or frame, outside shadow roots. Choose a nonblank value of at most 1,024 UTF-16 code units that changes once per completed page. If the marker changes before the list, Spider can accept stale rows. A missing, ambiguous or repeated marker that persists through the sampling window fails the action.
+Omit `pageAttr` to use the element's text. The selector must match exactly one element in the selected document or frame, outside shadow roots. Choose a nonblank value of at most 1,024 UTF-16 code units that changes once per page. A missing, ambiguous or repeated marker that persists through the sampling window fails the action.
+
+If the pager updates before the rows, Spider can click past a page while its products are still loading. When each link carries its own page ID, add `"rowPageAttr": "data-from"` to the example. On page 2, Spider waits for at least one link and checks that every selected link has `data-from="2"`, including links beyond `limit`.
+
+Use `rowPageAttr` with `pageMarker` in a plan or [live session](#keep-a-page-open), with or without `keyAttr`. Spider compares each row's attribute with the page ID exactly, including case and whitespace. An empty list or a missing or different ID restarts the stability check for the whole sample. Spider records no values, rows, or conflicts from that sample. If the rows never match, the action fails at the round deadline without clicking again.
+
+Choose an attribute that changes with the row content. If the site updates all IDs before the content or adds more rows later, use a page marker that signals the completed update.
 
 With a marker, same-document history changes are allowed. The result includes the final URL. A reload or replacement document still fails. For a link that loads a new document, [follow the destination in a crawl](filters.md#follow-a-custom-attribute).
 
@@ -440,11 +446,32 @@ For JSON APIs, use `"capture":"api"` with an explicit list of same-origin paths 
 }
 ```
 
-Use a [response wait](#wait-for-an-api-response) or the application's completion marker before capture. Only completed XHR and fetch GETs with the exact encoded pathname appear in `network`. The record omits the query, fragment, headers, request body and raw response. A successful JSON object or array of up to 1,000 objects returns `json` in the same shape, limited to the named fields. Missing fields become `null`. Select stable, non-sensitive fields. The selected values themselves can contain secrets. Page URLs and DOM captures are separate from these records.
+Use a [response wait](#wait-for-an-api-response) or the application's completion marker before capture. Only completed XHR and fetch GETs with the exact encoded pathname appear in `network`. The record omits the query, fragment, headers, request body and raw response. By default, Spider reads fields at the root of a JSON object or from each object in a root array of up to 1,000 objects. The `json` result keeps that shape and includes only the named fields. Missing fields become `null`. Select stable, non-sensitive fields. The selected values themselves can contain secrets. Page URLs and DOM captures are separate from these records.
 
 Use 1–16 distinct paths and 1–16 distinct field names per path, following the [row field naming rules](#collect-rows-by-key). The adapter records `omitted` for an unsuccessful or partial response (`status`), a non-JSON MIME type (`type`), invalid UTF-8, malformed JSON or non-scalar selected values (`invalid`), or size and count limits (`limit`). Allow 512 KiB per response and per projection, and 2 MiB of projected JSON per plan.
 
 Integer fields and numeric `waitApi.equals` conditions must stay between −9,007,199,254,740,991 and 9,007,199,254,740,991 inclusive. JavaScript can round two larger IDs to the same number. Spider rejects an out-of-range integer condition before navigation and marks the whole response `"omitted":"invalid"` if any selected integer falls outside that range. Unselected fields do not affect this check. If the API supplies large IDs as strings, match them as strings. Decimal prices still use JavaScript number precision.
+
+### Read a nested array
+
+If `/stock` returns `{"data":{"items":[{"id":7,"price":25}],"total":1}}`, set `itemsPath` to the keys leading to the array. Without it, Spider looks for `id` and `price` on the outer object and returns `null` for both.
+
+```json
+{
+  "capture": "api",
+  "api": [
+    {
+      "path": "/stock",
+      "itemsPath": ["data", "items"],
+      "fields": ["id", "price"]
+    }
+  ]
+}
+```
+
+The record's `json` is `[{"id":7,"price":25}]`. Spider discards `total` and the surrounding objects. A [query filter](#distinguish-requests-to-the-same-path) still selects the requests, and [`waitApi`](#wait-for-an-api-response) tests the projected rows.
+
+Supply 1–8 case-sensitive keys using the [row field naming rules](#collect-rows-by-key). Each key must belong directly to the current object. Array indexes, wildcards, and dotted paths are unsupported. A missing key, a value other than an array at the end of the path, or any non-object row gives `"omitted":"invalid"`. The same 1,000-row and byte limits apply. An empty array returns `"json":[]` and satisfies only a wait without a field condition.
 
 ### Distinguish requests to the same path
 

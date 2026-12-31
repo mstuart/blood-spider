@@ -12,7 +12,7 @@ from network import KeepAlive, server
 from stream_limits import LargePages, PATHS
 
 def seal_manifest(data):
-    """Recalculate a v4 checksum when testing a separate semantic invariant."""
+    """Recalculate a checkpoint checksum when testing a separate semantic invariant."""
     import re
     bare, count = re.subn(rb',"manifest_sha256":"[0-9a-f]{64}"}$', b'}', data)
     assert count == 1
@@ -68,9 +68,48 @@ def reject(site, directory, *flags):
     assert not site.visits, site.visits
 
 
+def check_state(site, path):
+    for version, filters in [(1, []), (3, ["--allow-path", "/"])]:
+        def crawl(*flags, status=0):
+            site.visits.clear()
+            result = subprocess.run([EXE, "crawl", site.url + "/", "--depth", "1",
+                                     "--delay-ms", "0", "--stream", "--state", path, *filters, *flags],
+                                    env=ENV, timeout=15, capture_output=True)
+            assert result.returncode == status, (flags, result, site.visits)
+            return [json.loads(line) for line in result.stdout.splitlines()]
+
+        seed = crawl("--limit", "1")
+        saved = path.read_bytes()
+        # A cursor change can pass structural checks yet silently skip every child.
+        for changed in [saved.replace(b'"cursor":1', b'"cursor":4'),
+                        saved.replace(b'>A</a>', b'>X</a>'),
+                        saved.replace(b'/a"', b'/d"', 1),
+                        saved.replace(b'"version":5', f'"version":{version}'.encode()),
+                        saved.split(b',"manifest_sha256":')[0] + b'}']:
+            assert changed != saved
+            path.write_bytes(changed)
+            assert not crawl("--resume", status=2)
+            assert not site.visits and path.read_bytes() == changed
+        assert saved == seal_manifest(saved)
+
+        # Legacy files remain readable. Only a newly committed wave upgrades them.
+        legacy = saved.split(b',"manifest_sha256":')[0] + b'}'
+        legacy = legacy.replace(b'"version":5', f'"version":{version}'.encode(), 1)
+        path.write_bytes(legacy)
+        assert crawl("--resume", "--limit", "1") == seed
+        assert not site.visits and path.read_bytes() == legacy
+        rows = crawl("--resume")
+        assert site.visits == {"/robots.txt": 1, "/a": 1, "/b": 1, "/c": 1}
+        assert [row["url"] for row in rows] == [site.url + p for p in ("/", "/a", "/b", "/c")]
+        upgraded = path.read_bytes()
+        assert json.loads(upgraded)["version"] == 5 and upgraded == seal_manifest(upgraded)
+        assert crawl("--resume") == rows and not site.visits
+
+
 def check_commit(folder):
     with server(Pages) as site:
-        site.pause = False
+        site.pause = site.busy = False
+        check_state(site, folder / "state.json")
         site.busy = True
         directory = folder / "crawl"
         first = run(site, "/", directory, status=2)

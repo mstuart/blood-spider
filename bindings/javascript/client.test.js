@@ -539,6 +539,7 @@ test("JSON-LD rejects invalid type filters before starting a worker", async () =
   const offline = new Spider({ binary: "missing" });
   for (const type of [null, 5, "", " Offer", "X ", "--type", "a\0", "é".repeat(4097)]) {
     await assert.rejects(offline.jsonldMany([], { type }), TypeError);
+    assert.throws(() => offline.jsonldSession({ type }), TypeError);
   }
   await assert.rejects(offline.jsonld("x", { typeName: "X" }), TypeError);
   await assert.rejects(offline.jsonldLines([], { type: "" }), TypeError);
@@ -578,4 +579,68 @@ test("JSON-LD protocol validates script positions, pointers, cumulative status a
     await assert.rejects(client.jsonldMany([name]), SpiderError);
     if (name !== "unsafe") await assert.rejects(client.jsonldLines([name]), SpiderError);
   }
+});
+
+test("JSON-LD sessions keep one filter across typed and exact replies", async () => {
+  const html = '<script type="application/ld+json">{"story":{"@type":"NewsArticle","score":9.2500}}</script>';
+  const partial = '<script type="application/ld+json">bad</script>' + html;
+  const session = spider.jsonldSession({ type: "NewsArticle" });
+  try {
+    assert.deepEqual(await session.jsonldMany([]), []);
+    await assert.rejects(session.jsonldLines(Array(1001).fill(html)), RangeError);
+    const pending = session.jsonldMany([partial, "", "x".repeat(2097153), html]);
+    await assert.rejects(session.jsonldLines([html]), /busy/);
+    const pages = await pending;
+    assert.deepEqual(pages.map(page => page.ok), [false, false, false, true]);
+    assert.deepEqual(pages[0].value, await session.jsonld(partial));
+    assert.deepEqual(pages[0].value.issues, [{ script: 1, reason: "invalid_json" }]);
+    assert.deepEqual(pages[1].value, { scripts: 0, items: [], issues: [] });
+    assert.equal(pages[2].error, "limit");
+    assert.ok((await session.jsonldLines([html]))[0].includes('"score":9.2500'));
+    assert.equal((await session.jsonld(html)).items[0].pointer, "/story");
+  } finally {
+    await session.close();
+  }
+  await assert.rejects(session.jsonld(html), /closed/);
+  const roots = spider.jsonldSession();
+  try {
+    assert.equal((await roots.jsonld(html)).items[0].pointer, "");
+  } finally {
+    await roots.close();
+  }
+});
+
+test("JSON-LD sessions validate exact replies and check status across calls", {
+  skip: !process.env.SPIDER_JSONLD_BIN,
+}, async () => {
+  const client = new Spider({ binary: process.env.SPIDER_JSONLD_BIN });
+  const session = client.jsonldSession();
+  try {
+    const [line, rejected] = await session.jsonldLines(["exact", "limit"]);
+    assert.ok(line.includes("1e400,1e-400,-0"));
+    assert.equal(JSON.parse(rejected).error, "limit");
+    assert.equal((await session.jsonld("after-failure")).scripts, 1);
+  } finally {
+    await session.close();
+  }
+  const single = client.jsonldSession();
+  try {
+    await assert.rejects(single.jsonld("limit"), /limit/);
+    await single.jsonld("after-failure");
+  } finally {
+    await single.close();
+  }
+  for (const method of ["jsonldMany", "jsonldLines"]) {
+    const broken = client.jsonldSession();
+    await assert.rejects(broken[method](["root", "pointer"]), /page 2/);
+    await assert.rejects(broken.jsonld("root"), /closed/);
+    await broken.close();
+  }
+  const unsafe = client.jsonldSession();
+  await assert.rejects(unsafe.jsonld("unsafe"), /Invalid jsonld reply/);
+  await assert.rejects(unsafe.jsonldLines(["root"]), /closed/);
+  await unsafe.close();
+  const wrong = client.jsonldSession();
+  await wrong.jsonldLines(["wrong-exit"]);
+  await assert.rejects(wrong.close(), /exit status/);
 });

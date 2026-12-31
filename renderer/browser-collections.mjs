@@ -7,9 +7,9 @@ export const defaultRoundMs = 3000;
 
 // Read all matches in one browser task. A framework can reuse a row or
 // replace the entire list between two sequential locator reads.
-async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, initialDocument }, take) {
+async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, rowPageAttr, initialDocument }, take) {
   const columns = fields && Object.values(fields);
-  const { values, truncated, marker } = await locator.evaluateAll((nodes, options) => {
+  const { values, truncated, marker, rowsReady } = await locator.evaluateAll((nodes, options) => {
     const { attr, keyAttr, columns, maxMatches, maxBytes, take } = options;
     // Read the application's page ID and the rows in the same DOM task.
     // A history update preserves the document handle. A reload invalidates it.
@@ -55,7 +55,11 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, in
       visit(row, 0);
       return roots;
     }
+    // A pager can advance while some rows still belong to the previous
+    // page. Check every row in this sample, including rows past the limit.
+    let rowsReady = nodes.length > 0;
     const values = nodes.map((node) => {
+      if (options.rowPageAttr && read(node, options.rowPageAttr) !== marker) rowsReady = false;
       if (!columns) return read(node, attr);
       const row = [read(node, keyAttr)];
       let roots;
@@ -92,8 +96,8 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, in
       }
       return row;
     });
-    return { values, truncated, marker };
-  }, { attr, keyAttr, columns, maxMatches, maxBytes, take, pageMarker, pageAttr, initialDocument });
+    return { values, truncated, marker, rowsReady };
+  }, { attr, keyAttr, columns, maxMatches, maxBytes, take, pageMarker, pageAttr, rowPageAttr, initialDocument });
   const cell = (value) => value === null || typeof value === "string";
   const valid = columns
     ? (row) => Array.isArray(row) && row.length === columns.length + 1 && row.every(cell)
@@ -105,7 +109,9 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, in
   // and collections budget the entire array, including its delimiters.
   const delimiters = take === undefined ? 0 : 2 + Math.max(0, values.length - 1);
   if (Buffer.byteLength(key) - delimiters > maxBytes) throw new Error();
-  if (pageMarker && !marker?.trim()) return { values, key: undefined, truncated };
+  if (pageMarker && (!marker?.trim() || (rowPageAttr && !rowsReady))) {
+    return { values, key: undefined, truncated };
+  }
   // Keep loading placeholders and ambiguous samples out of the history.
   // A required field can be absent only until the round deadline.
   if (columns && values.some(row => columns.some((field, i) =>

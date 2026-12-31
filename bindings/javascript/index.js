@@ -414,6 +414,9 @@ export class Spider {
   archiveLinks(pages) {
     return this.#batch("links", pages, undefined, { archive: true });
   }
+  jsonldSession(options) {
+    return new JsonLdSession(this.binary, this.timeoutMs, "jsonld", { args: jsonldArgs(options) });
+  }
   jsonldLines(pages, options) {
     return this.#batch("jsonld", pages, undefined, options, true);
   }
@@ -533,7 +536,7 @@ class BatchSession {
     }
   }
 
-  async exchange(pages) {
+  async exchange(pages, preserveLines = false) {
     if (this.#busy) throw new SpiderError("Spider session is busy");
     if (this.#closing || this.#reported) throw new SpiderError("Spider session is closed");
     if (this.#failure) {
@@ -558,9 +561,11 @@ class BatchSession {
       });
       if (this.#failure) throw this.#failure;
       const { chunks, bytes } = this.#pending;
-      const results = replies(this.#mode, Buffer.concat(chunks, bytes), frames.length, this.#recovery);
+      const results = replies(
+        this.#mode, Buffer.concat(chunks, bytes), frames.length, this.#recovery, preserveLines,
+      );
       this.#failedPage ||= results.some((page) => !page.ok);
-      return results;
+      return preserveLines ? results.map(page => page.line) : results;
     } catch (cause) {
       if (!this.#pending) throw cause; // Invalid input never reached Spider.
       this.#fail(cause.message, cause);
@@ -596,6 +601,18 @@ class ExtractSession extends BatchSession {
   }
   extract(html) {
     return this.extractMany([html]).then(unwrap);
+  }
+}
+
+class JsonLdSession extends BatchSession {
+  jsonldLines(pages) {
+    return this.exchange(pages, true);
+  }
+  jsonldMany(pages) {
+    return this.exchange(pages);
+  }
+  jsonld(html) {
+    return this.jsonldMany([html]).then(unwrap);
   }
 }
 

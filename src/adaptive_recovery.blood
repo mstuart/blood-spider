@@ -117,7 +117,7 @@ priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field
     if col.attr.is_empty() && inactive_text(page, node) { return .None }
     let evidence = reason.clone()
     if col.witness is .Some(witness) {
-        let proof: Vec<bsoup.Node> = if field.witness == ":scope" { [scope] } else { witness.select(page, scope) }
+        let proof: Vec<bsoup.Node> = if col.scope_witness { [css_scope(page, scope)] } else { witness.select(page, scope) }
         if !proof.any({ n => n == node }) { return .None }
         for n in proof {
             if n != node && (fp.prefix.is_empty() || !marked(fp) ||

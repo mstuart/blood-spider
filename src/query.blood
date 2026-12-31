@@ -239,7 +239,7 @@ priv fn apply_step(page: bsoup.Soup, scopes: [bsoup.Node], step: QueryStep, fina
             if css.text { set_projection(mut out, final_step, "text", "")? }
             if !css.attr.is_empty() { set_projection(mut out, final_step, "attr", css.attr)? }
             if css.selector == ":scope" {
-                for n in scopes { include_node(mut result, n)? }
+                for n in scopes { include_node(mut result, css_scope(page, n))? }
             } else {
                 let sel = compile_css(css.selector)?
                 for n in scopes {

@@ -8,7 +8,7 @@ test "segmented checkpoints bind each result digest to a completed visit" {
         queue: [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/", sha256: digest.clone() },
             Visit { url: "$origin/b", depth: 1 }] }
     let legacy = std.json.encode(state)
-    let saved = encode_manifest(mut state)
+    let saved = encode_checkpoint(mut state)
     assert std.json.encode(state) == legacy
     assert std.json.encode(decode_checkpoint(legacy, 2)?) == legacy
     assert std.json.encode(decode_checkpoint(saved, 2)?) == legacy
@@ -34,6 +34,27 @@ test "segmented checkpoints bind each result digest to a completed visit" {
     state.paginate = false
     state.queue[0].result = "https://other.test/"
     assert (try build_index(state, origin)) is .Err(.State)
+}
+
+test "single-file checkpoints seal the cursor and inline HTML together" {
+    let state = Checkpoint { seed: "https://example.test/", depth: 1, renderer: "", cursor: 1, attempts: 1,
+        queue: [Visit { url: "https://example.test/", depth: 0, attempted: true, result: "https://example.test/" },
+            Visit { url: "https://example.test/b", depth: 1 }],
+        pages: [Page { url: "https://example.test/", html: "<a href='/b'>B</a>" }] }
+    let legacy = std.json.encode(state)
+    let saved = encode_checkpoint(mut state)
+    assert std.json.encode(state) == legacy
+    assert std.json.encode(decode_checkpoint(legacy, 1)?) == legacy
+    assert std.json.encode(decode_checkpoint(saved, 1)?) == legacy
+    assert (try decode_checkpoint(saved, 2)) is .Err(.State)
+    assert (try decode_checkpoint(saved, 3)) is .Err(.State)
+    let other = std.json.decode_bytes<Checkpoint>(saved) ?? fail CrawlError.State
+    assert other.version == 5
+    other.cursor += 1
+    assert (try decode_checkpoint(std.json.encode(other), 1)) is .Err(.State)
+    other.cursor = 1
+    other.pages[0].html = "<a href='/b'>X</a>"
+    assert (try decode_checkpoint(std.json.encode(other), 1)) is .Err(.State)
 }
 
 test "only attempted child errors can carry failure metadata" {

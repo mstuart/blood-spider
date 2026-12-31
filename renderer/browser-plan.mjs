@@ -22,11 +22,17 @@ function pathOnly(raw, origin) {
   check(target(origin + raw, origin).pathname === raw);
 }
 
+function checkApiKeys(keys, max) {
+  check(Array.isArray(keys));
+  number(keys.length, max);
+  check(keys.every((key) => typeof key === "string" && new RegExp(fieldNamePattern).test(key)));
+}
+
 function checkApi(api, origin) {
   check(Array.isArray(api));
   number(api.length, 16);
   for (const item of api) {
-    fields(item, ["path", "fields", "query"]);
+    fields(item, ["path", "fields", "query", "itemsPath"]);
     pathOnly(item.path, origin);
     if (item.query !== undefined) {
       check(item.query && typeof item.query === "object" && !Array.isArray(item.query));
@@ -36,9 +42,8 @@ function checkApi(api, origin) {
         check(typeof value === "string" && value.length <= 1024);
       }
     }
-    check(Array.isArray(item.fields));
-    number(item.fields.length, 16);
-    check(item.fields.every((key) => typeof key === "string" && new RegExp(fieldNamePattern).test(key)));
+    if (item.itemsPath !== undefined) checkApiKeys(item.itemsPath, 8);
+    checkApiKeys(item.fields, 16);
     check(new Set(item.fields).size === item.fields.length);
   }
   check(new Set(api.map((item) => item.path)).size === api.length);

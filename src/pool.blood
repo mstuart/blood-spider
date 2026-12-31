@@ -105,10 +105,25 @@ priv struct PoolFrames {
     decoded_left: u64 = HTML_BYTES
 }
 
+// Called only with a partial inline body. Keep the metadata for parsing,
+// then put any read-ahead back after it for the next frame or trailing check.
+priv fn read_inline_body(mut child: std.sys.PipeChild, mut frames: PoolFrames, start: u64, len: u64)
+    -> Vec<u8> needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
+    let body = std.bytes.Bytes.with_capacity(len + std.sys.READ_CHUNK)
+    body.push_bytes(frames.bytes.view_of()[start..frames.bytes.len()])
+    frames.bytes.truncate(start)
+    read_until(mut child, mut body, len, frames.deadline)?
+    if body.len() > len {
+        frames.bytes.push_bytes(body.view_of()[len..body.len()])
+        body.truncate(len)
+    }
+    body.into_vec()
+}
+
 // A read can cross a frame boundary. Validate declared sizes before
 // requesting the body, and charge wire and decoded budgets separately.
 priv fn read_pool_frame(mut child: std.sys.PipeChild, mut frames: PoolFrames, index: u64, max: u64,
-    isolated: bool, store: Option<std.os.Fd>) -> Result<Reply, CrawlError>
+    isolated: bool, store: Option<std.os.Fd>, rolling: bool) -> Result<Reply, CrawlError>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { CrawlError } {
     read_until(mut child, mut frames.bytes, frames.at + 28, frames.deadline)?
     let header = frames.bytes.view_of()
@@ -135,8 +150,17 @@ priv fn read_pool_frame(mut child: std.sys.PipeChild, mut frames: PoolFrames, in
     if len > max || len > frames.wire_left { fail .Limit }
     frames.wire_left -= len
     let external = store.is_some() && len >= 65536
-    let end = frames.at + ct + loc + retry + enc + if external { 0u64 } else { len }
-    read_until(mut child, mut frames.bytes, end, frames.deadline)?
+    let start = frames.at + ct + loc + retry + enc
+    let end = start + if external { 0u64 } else { len }
+    // Large inline replies need only their attributes in the frame buffer.
+    // Finish the wire read before interpreting any possibly invalid field.
+    let want = if rolling && !external && len >= 262144 { start } else { end }
+    read_until(mut child, mut frames.bytes, want, frames.deadline)?
+    let owned: Vec<u8> = []
+    if frames.bytes.len() < end {
+        owned = read_inline_body(mut child, mut frames, start, len)?
+        end = start
+    }
     let data = frames.bytes.view_of()
     let parsed: Result<Reply, CrawlError> = try {
         if status == 206 { fail .Status(status) }
@@ -156,7 +180,8 @@ priv fn read_pool_frame(mut child: std.sys.PipeChild, mut frames: PoolFrames, in
                 if n == 0 { fail .Transport }
             }
             body_bytes.into_vec()
-        } else { data[frames.at + enc..end].to_vec() }
+        } else if !owned.is_empty() { move owned }
+        else { data[start..end].to_vec() }
         let body = response_body(move payload, encoding, max, status, false, false)?
         Reply { status, content_type, location, retry_after, body: move body }
     }
@@ -183,7 +208,7 @@ priv fn worker_exchange(mut child: std.sys.PipeChild, urls: [str], pending: [u64
     let frames = PoolFrames { bytes: std.bytes.Bytes.with_capacity(16384), deadline }
     let replies = Vec.with_capacity<Result<Reply, CrawlError>>(pending.len())
     for index in 0..pending.len() {
-        let reply = read_pool_frame(mut child, mut frames, index, max, isolated, store)?
+        let reply = read_pool_frame(mut child, mut frames, index, max, isolated, store, false)?
         replies.push(move reply)
     }
     if frames.at != frames.bytes.len() { fail .Transport }

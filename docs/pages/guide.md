@@ -148,6 +148,10 @@ If you started with `--journal`, [audit a schema](../audit.md) and [export the s
 
 The checkpoint contains the pending queue, attempted visits and HTML for completed pages. Spider saves each completed batch. An interruption can repeat requests from the unfinished batch. Keep the same URL, depth, renderer and cookie path. Keep the limit at least as high as the number already attempted. A new batch uses a fresh robots check on resume.
 
+Spider writes version 5 `--state` files. Each batch replaces the file atomically. A SHA-256 checksum covers the queue, cursor, crawl settings, and saved HTML. If the checksum fails, `--resume` exits with code `2` before replaying pages or making requests. Restore a trusted backup or start a new crawl in a different file.
+
+Back up version 1 and 3 files before resuming. Spider can read them, but they lack a checksum. The next saved batch upgrades the file to version 5. Older binaries can't read the upgraded copy.
+
 Use one writer per checkpoint. For a periodic job, use your scheduler's lock or concurrency limit to prevent overlapping runs. Store each new capture separately. Reusing a completed queue with `--resume` returns the old pages.
 
 ### Protect saved data

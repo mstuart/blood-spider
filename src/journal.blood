@@ -103,21 +103,12 @@ priv fn restore_index(state: Checkpoint, origin: str, opts: CrawlOptions) -> Ind
     move index
 }
 
-// The digest covers the canonical v4 manifest with the digest field omitted.
-// Keep v2 in memory. The digest and queue change together in one durable write.
-priv fn encode_manifest(mut state: Checkpoint) -> str {
-    state.version = 4
-    let digest = std.enc.hex_32(std.crypto.sha256(std.json.encode(state)))
-    state.manifest_sha256 = move digest
-    let text = std.json.encode(state)
-    state.manifest_sha256 = ""
-    state.version = 2
-    move text
-}
-
 priv fn commit_checkpoint(mut state: Checkpoint, opts: CrawlOptions) needs { std.sys.Fs } fails { CrawlError } {
     if opts.journal.is_empty() {
-        save_checkpoint(state, opts.state)?
+        if !opts.state.is_empty() {
+            let text = encode_checkpoint(mut state)
+            journal_write(opts.state, text, STATE_BYTES)?
+        }
         return
     }
     // Only the current wave lacks hashes. A failure may leave orphan segments,
@@ -133,7 +124,7 @@ priv fn commit_checkpoint(mut state: Checkpoint, opts: CrawlOptions) needs { std
         next += 1
     }
     if next != pages.len() { fail .State }
-    let manifest = encode_manifest(mut state)
+    let manifest = encode_checkpoint(mut state)
     journal_write(manifest_path(opts.journal), manifest, MANIFEST_BYTES)?
     state.pages = move pages
 }

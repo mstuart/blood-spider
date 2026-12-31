@@ -96,7 +96,7 @@ fn valid<'a>(
     true
 }
 
-fn decode(line: &str) -> Option<(JsonLdPage, bool)> {
+pub(super) fn decode(line: &str) -> Option<(JsonLdPage, bool)> {
     #[derive(Deserialize)]
     #[serde(untagged, deny_unknown_fields)]
     enum Reply {
@@ -129,7 +129,7 @@ fn decode(line: &str) -> Option<(JsonLdPage, bool)> {
 // Deserialize the envelope directly. Serde's untagged enums first buffer
 // numbers, which rejects valid exponents outside f64 even with IgnoredAny.
 // Validate object shape and script metadata without converting leaf numbers.
-fn decode_line(line: &str) -> Option<(String, bool)> {
+pub(super) fn decode_line(line: &str) -> Option<(String, bool)> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Item {
@@ -189,7 +189,7 @@ impl Spider {
         self.run(pages, "jsonld", self.jsonld_command(type_name)?, decode)
     }
 
-    fn jsonld_command(&self, type_name: Option<&str>) -> io::Result<Command> {
+    pub(super) fn jsonld_command(&self, type_name: Option<&str>) -> io::Result<Command> {
         let mut command = Command::new(&self.binary);
         command.args(["batch", "jsonld"]);
         if let Some(name) = type_name {
@@ -208,7 +208,13 @@ impl Spider {
 
     /// Read a single report, retaining any issues alongside the successful matches.
     pub fn jsonld(&self, html: &str, type_name: Option<&str>) -> io::Result<JsonLdReport> {
-        match self.jsonld_many(&[html], type_name)?.remove(0) {
+        self.jsonld_many(&[html], type_name)?.remove(0).into_report()
+    }
+}
+
+impl JsonLdPage {
+    pub(super) fn into_report(self) -> io::Result<JsonLdReport> {
+        match self {
             JsonLdPage::Ok(report) | JsonLdPage::Review(report) => Ok(report),
             JsonLdPage::Error(reason) => {
                 Err(invalid(format!("Spider rejected the page ({reason})")))

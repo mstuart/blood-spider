@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.37 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.38 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -54,6 +54,30 @@ console.log(line);
 Each string contains one validated CLI reply without its line ending. Keep the full line to preserve `9.2500` and `12345678901234567890`. Plain `JSON.parse` can round the numbers. Use a lossless parser if you need to work with the values.
 
 The lines stay in input order. Each contains `ok` and either `jsonld` or `error`. Check `jsonld.issues` on partial reports. Invalid replies and an inconsistent process exit status reject the whole call.
+
+## Reuse a JSON-LD worker
+
+When saved articles arrive in batches, choose a type once for the session. The first batch below prints `/story` for a complete report and `invalid_json` for a broken script. The next call prints `/story` again.
+
+```js
+import { Spider } from "blood-spider";
+
+const html = '<script type="application/ld+json">{"story":{"@type":"NewsArticle","headline":"Ferry returns"}}</script>';
+const partial = '<script type="application/ld+json">bad</script>' + html;
+const session = new Spider().jsonldSession({ type: "NewsArticle" });
+try {
+  for (const page of await session.jsonldMany([html, partial])) {
+    if (page.error) console.log(page.error);
+    else if (page.ok) console.log(page.value.items[0].pointer);
+    else for (const issue of page.value.issues) console.log(issue.reason);
+  }
+  console.log((await session.jsonld(html)).items[0].pointer);
+} finally {
+  await session.close();
+}
+```
+
+Await each call before starting the next. Use `await session.jsonldLines(pages)` on the same worker to preserve numeric tokens. Page rejections leave the worker available. A timeout or invalid reply ends the session. This includes unsafe numbers in typed replies. Await `close()` to check the exit status across all calls.
 
 ## Reuse a Markdown worker
 

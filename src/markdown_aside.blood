@@ -1,0 +1,80 @@
+namespace spider
+
+// Some layouts use asides for every column, including the article. Save
+// only unmarked columns outside menus, promotions and existing stories.
+priv fn md_possible_column(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..32 {
+        if cursor == page.root() { return true }
+        let tag = page.name(cursor)
+        let mark = article_marker(page,cursor)
+        if tag == "header" || tag == "form" || tag == "a" || md_secondary(mark) ||
+            md_story_module(mark) || md_story_body(page,cursor,tag,mark) { return false }
+        cursor = page.parent(cursor) ?? return false
+    }
+    false
+}
+
+// The first pass is a cheap check on disjoint, detached columns. Repeat
+// after filtering so hidden paragraphs cannot qualify a sidebar.
+priv fn md_column_story(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let heads = 0u64
+    let articles = 0u64
+    let paragraphs = 0u64
+    let bytes = 0u64
+    for child in page.descendants(node) {
+        if page.kind(child) is .Text | .CData {
+            let size = page.data(child).trim().len()
+            if size == 0 { continue }
+            let cursor = child
+            let paragraph = false
+            for _ in 0..12 {
+                cursor = page.parent(cursor) ?? break
+                if cursor == node {
+                    if paragraph { bytes += size }
+                    break
+                }
+                if page.name(cursor) == "a" { break }
+                if page.name(cursor) == "p" { paragraph = true }
+            }
+            continue
+        }
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "h1" {
+            if heads > 0 || page.text(child).trim().is_empty() { return false }
+            heads += 1
+        }
+        if tag == "article" { articles += 1 }
+        if tag == "p" { paragraphs += 1 }
+        if tag == "form" || tag == "aside" || tag == "main" { return false }
+    }
+    heads == 1 && articles <= 1 && paragraphs >= 4 && bytes >= 1200
+}
+
+// A form can supply substantial instructions of its own. Outside forms
+// and links allow only a short label, never independent paragraphs.
+priv fn md_unclaimed(page: bsoup.Soup, root: bsoup.Node) -> bool {
+    let form = false
+    let links = false
+    let bytes = 0u64
+    for child in page.descendants(root) {
+        if !(page.kind(child) is .Text | .CData) { continue }
+        let size = page.data(child).trim().len()
+        if size == 0 { continue }
+        let cursor = child
+        let paragraph = false
+        for _ in 0..12 {
+            cursor = page.parent(cursor) ?? return false
+            if cursor == root { break }
+            let tag = page.name(cursor)
+            if tag == "form" || tag == "a" { break }
+            if tag == "p" || tag == "pre" || tag == "blockquote" || tag == "table" { paragraph = true }
+        }
+        if page.name(cursor) == "form" { form = true; continue }
+        if page.name(cursor) == "a" { links = true; continue }
+        bytes += size
+        if paragraph || bytes > 48 { return false }
+    }
+    form || (links && bytes == 0)
+}

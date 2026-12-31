@@ -397,7 +397,6 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
 // descendant list once more to emit matches in document order.
 priv fn evaluate_xpath(query: PathQuery, page: bsoup.Soup, root: bsoup.Node, mut work: XPathWork)
     -> Vec<bsoup.Node> fails { ExtractError } {
-    // CSS :scope uses an empty compiled path to identify the current row.
     if query.paths.is_empty() || (query.paths.len() == 1 && query.paths[0].steps.is_empty()) { return [root] }
     let nodes = page.descendants(root)
     if query.paths.len() == 1 { return evaluate_branch(query.paths[0], page, root, nodes.view_of(), mut work)? }

@@ -60,18 +60,31 @@ priv fn options_valid(opts: CrawlOptions) -> bool {
         !opts.cookies.contains("=") && (opts.cookies.is_empty() || opts.cookies != opts.state)
 }
 
-// Both resume and offline readers must validate the header before using the
-// cursor or indexing the queue. Version 4 adds a checksum to the version 2
-// manifest. Both map to the same in-memory segmented representation.
+// The checksum covers the canonical JSON with the digest field omitted.
+// Keep the previous in-memory versions for both storage modes.
+priv fn encode_checkpoint(mut state: Checkpoint) -> str {
+    let version = state.version
+    state.version = if version == 2 { 4u64 } else { 5u64 }
+    let digest = std.enc.hex_32(std.crypto.sha256(std.json.encode(state)))
+    state.manifest_sha256 = move digest
+    let text = std.json.encode(state)
+    state.manifest_sha256 = ""
+    state.version = version
+    move text
+}
+
+// Journals use v2 or checksummed v4. Single files use v1 (unfiltered),
+// v3 (filtered) or v5, which covers the queue and inline pages together.
 priv fn decode_checkpoint(bytes: [u8], version: u64) -> Checkpoint fails { CrawlError } {
     let state = std.json.decode_bytes<Checkpoint>(bytes) ?? fail CrawlError.State
-    if version == 2 {
-        if !state.pages.is_empty() || !std.bytes.eq(bytes, std.json.encode(state)) { fail .State }
-        if state.version == 4 {
-            let expected = std.mem.replace(mut state.manifest_sha256, "")
-            if expected.len() != 64 || expected != std.enc.hex_32(std.crypto.sha256(std.json.encode(state))) { fail .State }
-            state.version = 2
-        }
+    if version == 2 && !state.pages.is_empty() { fail .State }
+    if version == 2 || state.version == 5 {
+        if !std.bytes.eq(bytes, std.json.encode(state)) { fail .State }
+    }
+    if state.version == 4 || state.version == 5 {
+        let expected = std.mem.replace(mut state.manifest_sha256, "")
+        if expected.len() != 64 || expected != std.enc.hex_32(std.crypto.sha256(std.json.encode(state))) { fail .State }
+        state.version = if state.version == 4 { 2u64 } else if state.filters is .Some(_) { 3u64 } else { 1u64 }
     }
     if !state.manifest_sha256.is_empty() || state.version != version || state.queue.is_empty() || state.queue.len() > QUEUE_LIMIT ||
         state.queue[0].url != state.seed || state.queue[0].depth != 0 ||
@@ -172,13 +185,4 @@ priv fn build_index(state: Checkpoint, origin: str) -> Index fails { CrawlError 
         if !visit.result.is_empty() { let _ = index.known.insert(visit.result.clone()) }
     }
     move index
-}
-
-priv fn save_checkpoint(state: Checkpoint, path: str) needs { std.sys.Fs } fails { CrawlError } {
-    if path.is_empty() { return }
-    let text = std.json.encode(state)
-    if text.len() > STATE_BYTES { fail .Limit }
-    let bytes: [u8] = text
-    if !private_file(path, STATE_BYTES) { fail .State }
-    std.sys.Fs.write(path, bytes.to_vec()) ?? fail CrawlError.State
 }

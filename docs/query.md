@@ -37,6 +37,16 @@ Available axes include `parent`, `ancestors`, `children`, `descendants`, `siblin
 
 Similarity requires equal tag names, depth, parent tag and grandparent tag. Each reference attribute except `href` and `src` contributes 100 points for an exact match, 25 for a shared name and zero if missing. The score is the average. A reference without scored attributes uses structure alone. Changing `similar` to zero disables attribute filtering. This is a discovery tool. Validate important results with a contract and an independent witness.
 
+### Read the page language
+
+Use `:scope::attr(lang)` to read the language declared on the page's `<html>` element.
+
+```sh
+printf '%s\n' '"<!doctype html><html lang=fr><body>Bonjour</body></html>"' | ./spider batch css ':scope::attr(lang)'
+```
+
+The values are `["fr"]`. At the start of a query, a standalone `:scope` selects `<html>` when it's the only top-level element. For a fragment such as `<p>A</p><p>B</p>`, it keeps the whole fragment in scope. After a step selects elements, `:scope` refers to each selected element. In a contract with a row selector, it refers to the current row.
+
 ## Choose values
 
 Set top-level `get` to choose a projection.
@@ -192,6 +202,10 @@ For pages with unrelated links, compare `markdown` and `markdown --main`. The la
 On a lesson page, `--main` can omit a panel of links to other lessons. It looks for at least 24 button links in two or more groups after prose. A list, an explanatory paragraph or a link to a section on the same page rules out this check. If your reading list uses groups of buttons, compare the output with `spider markdown INPUT` before indexing it.
 
 The main filter can retain a long directory when a numbered series or several titled groups account for most of the page. It still ignores navigation menus. Use the full conversion to keep unrelated lists, tiny scrolling strips or fixed boxes placed far outside the viewport.
+
+A page can put the only story in a side column. When the other columns contain links or a form, Spider checks for a single eligible `aside` with a title and substantial paragraphs. It leaves competing side columns out.
+
+Some reference pages keep table entries in labeled dialogs. The main reader can keep a long table with headings, a document in a table cell, or a code example that accounts for at least a quarter of the remaining unlinked text. It skips explicit modals and dialogs with forms or links. Check a few examples before using the output as a reference manual.
 
 ### Preserve the full document
 

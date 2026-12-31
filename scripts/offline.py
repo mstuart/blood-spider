@@ -74,6 +74,18 @@ class Offline(unittest.TestCase):
         self.assertEqual([r["data"]["value"] for r in links], ["/a", "/b"])
         self.assertEqual(self.result(*args, "--css", "h1", code=1), [])
 
+    def test_value_list(self):
+        self.write("values.html", '<a href="a">α &amp; β</a><a></a><a href="a">α &amp; β</a>')
+        args = ("extract", "values.html", "--values")
+        self.assertEqual(self.result(*args, "--css", "a"), ["α & β", "", "α & β"])
+        self.assertEqual(self.result(*args, "--css", "a", "--attr", "href"), ["a", "a"])
+        self.assertEqual(self.result(*args, "--xpath", "//a/@href"), ["a", "a"])
+        self.assertEqual(self.result(*args, "--css", "h1", code=1), [])
+        self.cli(*args, "--css", "a", "--output", "out.json")
+        self.assertEqual(json.loads((self.folder / "out.json").read_bytes()), ["α & β", "", "α & β"])
+        self.cli(*args, "--css", "a", "--format", "jsonl", code=2)
+        self.cli(*args, "--schema", "catalog.json", code=2)
+
     def test_exports(self):
         args = ("extract", "page.html", "--schema", "catalog.json", "--format")
         rows = self.result(*args, "json")

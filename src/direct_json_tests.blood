@@ -1,0 +1,36 @@
+namespace spider
+
+test "direct JSON stays identical to checked rows for escapes, blanks and multiple pages" {
+    let values: Vec<str> = ["", "café", "a\nb\\c\"d", "\t<>", "café"]
+    let spec = Contract { fields: [Field { name: "value" }] }
+    for format in [Format.Json, Format.Jsonl] {
+        let current = Writer { format }
+        let reference = Writer { format }
+        for source in ["file", "https://example.org/?name=\"x\""] {
+            append_direct_json(mut current, source, [], false)?
+            append_direct_json(mut current, source, values.view_of(), false)?
+            for i in 0..values.len() {
+                let f = Finding { name: "value", value: values[i].clone() }
+                append_row(mut reference, source, Row { key: "$i", fields: [move f] }, spec)?
+            }
+        }
+        finish_table(mut current)
+        finish_table(mut reference)
+        assert current.text == reference.text && current.count == reference.count
+    }
+    let compact = Writer { format: .Json }
+    append_direct_json(mut compact, "file", values.view_of(), true)?
+    finish_table(mut compact)
+    assert compact.text == "${std.json.encode(values)}\n"
+    let full = Writer { format: .Json, count: 99999 }
+    assert (try append_direct_json(mut full, "file", values.view_of(), false)) is .Err(InputError.Limit)
+}
+
+test "values applies only to a direct extract with default output" {
+    assert read_args(["extract", "page", "--css", "h1", "--values"])?.values
+    assert read_args(["extract", "page", "--values", "--xpath", "//a/@href"])?.values
+    assert (try read_args(["extract", "page", "--values", "--schema", "s"])) is .Err(_)
+    assert (try read_args(["extract", "page", "--values", "--baseline", "b"])) is .Err(_)
+    assert (try read_args(["crawl", "https://example.test", "--css", "p", "--values"])) is .Err(_)
+    assert (try read_args(["extract", "page", "--css", "p", "--values", "--format", "csv"])) is .Err(_)
+}

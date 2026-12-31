@@ -19,7 +19,7 @@ priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector 
   spider markdown INPUT [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
   spider fetch URL [network options]
-  spider extract INPUT (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
+  spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
                         | --schema FILE | --baseline SNAPSHOT [--recover-at 75..100]
                         | --memory MEMORY [--recover-at 75..100])
   spider crawl URL [--depth N] [--limit N] [--jobs N] [--state FILE | --journal DIR] [--resume]
@@ -38,6 +38,7 @@ priv const HELP: str = r#"spider 0.9.0 — extract web data and detect selector 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
+For extract with CSS or XPath, --values returns a JSON array of strings.
 Use --output FILE to save the result instead of writing stdout.
 Network options: --https-pool FILE or --cookies FILE, --timeout-ms N --retries N --delay-ms N.
 Use --renderer FILE.mjs for inline JavaScript on fetch, extract, record or crawl.
@@ -55,6 +56,7 @@ priv struct Options {
     xml: bool = false
     jsonld_type: str = ""
     text: bool = false
+    values: bool = false
     articles: bool = false
     discovery: bool = false
     memory: str = ""
@@ -126,6 +128,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         i += 1
         if cmd == "learn" && key == "--approve" { continue }
         if (cmd == "crawl" || offline) && key == "--discover" { cfg.discovery = true; continue }
+        if cmd == "extract" && key == "--values" { cfg.values = true; continue }
         if cmd == "article" && key == "--text" { cfg.text = true; continue }
         if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
         if cmd == "xpath" && key == "--xml" { cfg.xml = true; continue }
@@ -219,6 +222,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     if cfg.articles && cfg.discovery { fail .Select }
     if (cfg.articles || cfg.discovery) && (choices != 0 || (cfg.format != .Json && cfg.format != .Jsonl)) { fail .Select }
     if choices > 1 || (cmd == "extract" && choices != 1) { fail .Select }
+    if cfg.values && (seen.contains("--format") || (!seen.contains("--css") && !seen.contains("--xpath"))) { fail .Select }
     if seen.contains("--attr") && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
     if cmd == "crawl" && choices == 0 && cfg.format != .Json && cfg.format != .Jsonl && cfg.format != .Markdown { fail .Format }
     move cfg

@@ -111,8 +111,12 @@ priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fai
     .Direct(move field)
 }
 
-priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField) fails { Problem } {
+priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField, compact: bool = false) fails { Problem } {
     let values = try { prepared.select_values(page.html)? } catch { e => fail problem("selection failed ($e)") }
+    if writer.format == .Json || writer.format == .Jsonl {
+        append_direct_json(mut writer, page.url, values.view_of(), compact) ?? fail problem("result too large")
+        return
+    }
     for i in 0..values.len() {
         let field = Finding { name: "value", value: values[i].clone() }
         let row = Row { key: "$i", fields: [move field] }
@@ -220,7 +224,7 @@ priv fn run_cli(cfg: Options) -> u8
             if partial { writer.issues += 1 }
         } else { pages.push(one_page(cfg)?) }
         for page in pages {
-            if selection is .Direct(field) { emit_values(mut writer, page, spec, field)? }
+            if selection is .Direct(field) { emit_values(mut writer, page, spec, field, cfg.values)? }
             else if selection is .Rows(plan) {
                 // Index pages often have no product rows. Skip those pages only.
                 // A matching row with a failed contract must still fail the run.

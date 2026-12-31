@@ -1,0 +1,29 @@
+namespace spider
+
+// Direct CLI matches have no schema, witness or baseline. Encode the shared
+// diagnostics once per page. The schema exporter still handles typed rows.
+priv fn append_direct_json(mut w: Writer, source: str, values: [str], compact: bool) fails { InputError } {
+    if values.is_empty() { return }
+    if values.len() > 100000 - w.count { fail .Limit }
+    let prefix = if compact { "" } else { "{\"source\":${std.json.encode(source)},\"key\":\"" }
+    let suffix = if compact { "" } else {
+        ",\"witness_value\":\"\",\"status\":\"ok\",\"confidence\":100,\"detail\":\"\",\"fingerprint\":${std.json.encode(Fingerprint {})}}]}"
+    }
+    for i in 0..values.len() {
+        if w.format == .Json { w.text.push(if w.count == 0 { "[" } else { "," }) }
+        let encoded = std.json.encode(values[i])
+        if compact { w.text.push(encoded) }
+        else {
+            w.text.push(prefix)
+            w.text.push("$i\",\"ok\":true,\"data\":{\"value\":")
+            w.text.push(encoded)
+            w.text.push("},\"checks\":[{\"name\":\"value\",\"value\":")
+            w.text.push(encoded)
+            w.text.push(suffix)
+        }
+        if w.format == .Jsonl { w.text.push("\n") }
+        w.count += 1
+        if w.text.len() > 67108864 { fail .Limit }
+    }
+}
+

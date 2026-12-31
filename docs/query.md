@@ -188,4 +188,4 @@ This mode keeps the first occurrence of a repeated attribute. It separates direc
 
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
 
-In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, true, false)` for the first attribute only or `parse_compatible(html, false, true)` for omitted closing tags only.
+In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.

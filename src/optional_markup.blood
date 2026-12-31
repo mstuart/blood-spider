@@ -1,10 +1,15 @@
 namespace spider
 
+/// Apply both compatibility changes or select one by name.
+@derive(Copy)
+pub enum HtmlRepair { Both, Attributes, EndTags }
+
 /// Parse a saved fragment with first-attribute wins and common optional
 /// end tags. This adds no implicit container such as tbody. Existing
 /// snapshots and Document.parse keep their original parsing rules.
-pub fn Document.parse_compatible(html: str, first_attribute: bool = true, optional_ends: bool = true) -> Document fails { ExtractError } {
-    if !first_attribute && !optional_ends { return Document.parse(html)? }
+pub fn Document.parse_compatible(html: str, repair: HtmlRepair = .Both) -> Document fails { ExtractError } {
+    let first_attribute = !(repair is .EndTags)
+    let optional_ends = !(repair is .Attributes)
     if html.len() > 2097152 { fail .Limit }
     let page = parse_reader_html(html, first_attribute)?
     if optional_ends { optional_siblings(mut page)? }

@@ -13,11 +13,7 @@ pub fn Document.parse(html: str) -> Document fails { ExtractError } {
 }
 
 /// Prepare a private document with matching elements and their subtrees removed.
-pub fn Document.without(html: str, css: str) -> Document fails { ExtractError } {
-    filtered_document(html, css, false)?
-}
-
-priv fn filtered_document(html: str, css: str, repair_html: bool) -> Document fails { ExtractError } {
+pub fn Document.without(html: str, css: str, repair_html: bool = false) -> Document fails { ExtractError } {
     let selector = compile_css(css)?
     let page = if repair_html { Document.parse_compatible(html)?.page } else { parse_page(html)? }
     let remove = selector.select(page, page.root())

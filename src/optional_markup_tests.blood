@@ -5,10 +5,10 @@ test "repair HTML retains the first attribute independently of optional end tags
     let legacy = Document.parse(html)?
     assert legacy.css("li::attr(data-id)")?[0] == "B"
     assert legacy.css("li")?[0] == "All Current"
-    let attrs = Document.parse_compatible(html, true, false)?
+    let attrs = Document.parse_compatible(html, .Attributes)?
     assert attrs.xpath("//li/@data-id")?[0] == "A"
     assert attrs.xpath("//li")?[0] == "All Current"
-    let ends = Document.parse_compatible(html, false, true)?
+    let ends = Document.parse_compatible(html, .EndTags)?
     assert ends.css("li::attr(data-id)")?[0] == "B"
     assert ends.css("li")?[0] == "All"
     let both = Document.parse_compatible(html)?

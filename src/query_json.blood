@@ -59,7 +59,7 @@ priv fn query_html(html: str, query: str, repair_html: bool) -> str fails { Extr
         _ => fail ExtractError.Contract,
     }
     let doc = if remove.is_empty() { selection_document(html, repair_html)? }
-        else { filtered_document(html, remove, repair_html)? }
+        else { Document.without(html, remove, repair_html)? }
     let values = doc.query(steps.view_of(), output)?
     "{\"count\":${values.len()},\"values\":${std.json.encode(values)}}"
 }

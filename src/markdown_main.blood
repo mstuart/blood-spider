@@ -2,6 +2,7 @@ namespace spider
 
 // Keep formatting by choosing an HTML subtree before running the existing
 // Markdown writer. Track the amount of linked and independent text together.
+@derive(Copy)
 priv struct MdSpan {
     node: bsoup.Node
     bytes: u64 = 0
@@ -72,7 +73,7 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             if stack.len() >= 1024 { fail .Limit }
             let rank = md_landmark(tag,role,article_marker(page,n))
             let child = MdSpan { node: n, rank, inside: current.inside || rank > 0 }
-            stack.push(std.mem.replace(mut current, move child))
+            stack.push(std.mem.replace(mut current, child))
             cursor = page.first_child(n)
             continue
         }
@@ -99,9 +100,9 @@ priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
             parent.links += current.links
             parent.prose += current.prose
             parent.heads += current.heads
-            if current.rank > 0 && current.bytes > 0 { candidates.push(move current) }
+            if current.rank > 0 && current.bytes > 0 { candidates.push(current) }
         }
-        current = move parent
+        current = parent
     }
     let scope = page.root()
     let priority = 0u64

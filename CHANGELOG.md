@@ -1,17 +1,21 @@
-# Blood Spider 0.10.1
+# Blood Spider 0.11.0
 
-This patch includes the missing labeled train-platform results for 0.10.0 and the new results for 0.10.1. Each matched all 72 earlier decisions. Release packaging now checks field recovery and the saved answers before publishing.
+You can now extract values and resolve links from saved pages without launching a process for every page.
 
-## Changes since 0.9
+```sh
+printf '%s\n' '"<h2>Field Notes</h2>"' '"<p>Other</p>"' | spider batch css h2
+printf '%s\n' '{"url":"https://example.org/shop/","html":"<a href=sale>Sale</a>"}' | spider batch links
+```
 
-- [Extract a list](https://github.com/mstuart/blood-spider/blob/v0.10.1/docs/pages/api.md). Add `--values` to a direct CSS or XPath selection. Existing JSON and JSON Lines commands keep their diagnostic fields.
-- [Follow links in a custom attribute](https://github.com/mstuart/blood-spider/blob/v0.10.1/docs/filters.md#follow-a-custom-attribute). Use `--follow 'a.product' --follow-attr data-url`. Supply both options when resuming.
-- [Read article metadata](https://github.com/mstuart/blood-spider/blob/v0.10.1/docs/articles.md) from a single JSON-LD article when HTML omits fields.
-- [Import sitemap language alternatives](https://github.com/mstuart/blood-spider/blob/v0.10.1/examples/import/README.md) with `seeds FILE --from sitemap --alternates`.
-- [Keep Markdown tables](https://github.com/mstuart/blood-spider/blob/v0.10.1/docs/query.md) and [convert many saved pages in one process](https://github.com/mstuart/blood-spider/blob/v0.10.1/docs/pages/api.md#process-saved-pages-in-a-batch). Each line on standard input must be a JSON string.
+Use [batch CSS, XPath and links](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/pages/api.md#reuse-one-selector-across-a-batch) for JSON Lines input. You can pass one URL for the whole link stream or a URL with each page. Neither mode contacts the site.
+
+- [Article metadata](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/articles.md) now includes more Schema.org types, split author names, scholarly citations, Dublin Core and Parse.ly posts.
+- [Markdown and XPath](https://github.com/mstuart/blood-spider/blob/v0.11.0/docs/query.md) preserve link titles, literal numbered paragraphs, inline spaces and code examples. Native XPath supports `!=` and negating a single test with `not()`.
+- [Feed imports](https://github.com/mstuart/blood-spider/tree/v0.11.0/examples/import) now resolve inherited Atom bases and use RSS permalink GUIDs for items missing links.
+- Crawls handle HTML whitespace around destinations, literal robots exclusions and bounded raw deflate. A corrupt zlib checksum still fails.
 
 ## Upgrading
 
-Markdown for rectangular tables changes in this release. Refreshes on those pages can report a Markdown change even if the HTML has stayed the same. Review snapshots and downstream formatting. If you upgrade from a version before 0.9, stop older workers and back up the SQLite queue before the first open.
+Review saved Markdown and metadata before replacing snapshots. The same HTML can now yield a more complete byline or different formatting. Feed imports and page discovery can find additional destinations. Keep your URL filters and crawl limits in place.
 
-[Compare all five runs](https://github.com/mstuart/blood-spider/tree/v0.10.1/benchmarks/competition) and download `reader.json` with the release to check the Linux archive's output on 1,333 saved pages.
+[Inspect the five rounds of fixes, fixtures and measurements](https://github.com/mstuart/blood-spider/tree/v0.11.0/benchmarks/iterations). The 102 new checks cover selected regressions. Download `reader.json` for a separate check of the Linux archive's text and exit statuses on 1,333 saved pages.

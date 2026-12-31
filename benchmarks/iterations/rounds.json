@@ -1,0 +1,2424 @@
+[
+  {
+    "round": 1,
+    "pre": {
+      "commit": "f8a13499f6a292cb703be1a93a3c6e2f6e9a16fe",
+      "sha256": "b9985f1354cb6391c5bfcf4f8256eac38a13a30b5791752fc365e9de46e9fe83",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 0,
+            "trafilatura": 6
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 1,
+            "markdownify": 6
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 1,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.3044
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.3013
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.5254
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.1478
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.4542
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 4.0046
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 5.343626
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.334389
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.502597
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.417835
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.827544
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 17.155837
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.458343
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 2.130413
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 23.698,
+        "export_median_ms": 5.758,
+        "live_over_export": 4.12,
+        "record_ms": 384.093
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 43.840932,
+        "samples_ns": [
+          43840932,
+          49832984,
+          33072583,
+          37337756,
+          85459747,
+          58790361,
+          33341103
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      }
+    },
+    "post": {
+      "commit": "06fac0d364c3fe74304678e4c6a500b51074fee6",
+      "sha256": "a5ac89fd32e38883d9a39a870319b364498b33b30195dc9ea79569627e153283",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.7963
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 5.0071
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 5.3626
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.2849
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.3299
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 3.4193
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 6.815722
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.881493
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.661752
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.519397
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 6.071773
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 17.634542
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.565023
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.810666
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 19.422,
+        "export_median_ms": 4.931,
+        "live_over_export": 3.94,
+        "record_ms": 326.913
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 13.74437,
+        "samples_ns": [
+          15344430,
+          17142712,
+          13703333,
+          13242719,
+          17912505,
+          13744370,
+          12899467
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      }
+    },
+    "native": "ok listed=0 picked=192 executed=192 passed=192 failed=0 skipped=0 refused=0"
+  },
+  {
+    "round": 2,
+    "pre": {
+      "commit": "06fac0d364c3fe74304678e4c6a500b51074fee6",
+      "sha256": "a5ac89fd32e38883d9a39a870319b364498b33b30195dc9ea79569627e153283",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 0,
+            "trafilatura": 3
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 1,
+            "lxml": 8
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 1,
+            "lxml": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.2943
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.5484
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.7542
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.3813
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.2862
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 2.9073
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 6.129639
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.842614
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.336092
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.304494
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.231216
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 16.388045
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.256539
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.484856
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 17.482,
+        "export_median_ms": 5.106,
+        "live_over_export": 3.42,
+        "record_ms": 243.404
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 14.03353,
+        "samples_ns": [
+          11865596,
+          14033530,
+          14030311,
+          32935676,
+          19093384,
+          17994254,
+          12984281
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 0
+        },
+        "samples_ns": {
+          "scrapy": [
+            21689678,
+            16884402,
+            14900596,
+            21060300,
+            15800300,
+            15215160,
+            15586128
+          ]
+        },
+        "scrapy_ms": 15.8003
+      }
+    },
+    "post": {
+      "commit": "e133e7d9437f9fb04b007ba03b20cfebab970dc9",
+      "sha256": "5e9f75d9c10888aab68d6310744bad81eef9a4ffa735747fa188149413d0a24b",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 2.8971
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.1715
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.6606
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.2317
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.3222
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 2.4445
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 4.142006
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.528581
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.291189
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.588211
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.60546
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 15.674822
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.109288
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.576634
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 20.691,
+        "export_median_ms": 5.655,
+        "live_over_export": 3.66,
+        "record_ms": 234.121
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 12.314593,
+        "samples_ns": [
+          10195502,
+          12314593,
+          14224998,
+          11979037,
+          11717678,
+          14531821,
+          12881706
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            19485650,
+            17484246,
+            26497828,
+            14674627,
+            13813189,
+            14485572,
+            14299872
+          ],
+          "spider": [
+            4308277,
+            3244916,
+            4850543,
+            4871094,
+            3814363,
+            3613611,
+            3833132
+          ]
+        },
+        "scrapy_ms": 14.674627,
+        "spider_ms": 3.833132
+      }
+    },
+    "native": "ok listed=0 picked=198 executed=198 passed=198 failed=0 skipped=0 refused=0"
+  },
+  {
+    "round": 3,
+    "pre": {
+      "commit": "e133e7d9437f9fb04b007ba03b20cfebab970dc9",
+      "sha256": "5e9f75d9c10888aab68d6310744bad81eef9a4ffa735747fa188149413d0a24b",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 0,
+            "trafilatura": 12
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 1,
+            "markdownify": 5
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 1,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.2589
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.828
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 5.4719
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.5399
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.2659
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 4.5064
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 10.083782
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 4.26433
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 3.474286
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 2.532403
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 7.553753
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 28.742227
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 6.523277
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 2.182145
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 32.675,
+        "export_median_ms": 6.048,
+        "live_over_export": 5.4,
+        "record_ms": 437.899
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 16.221495,
+        "samples_ns": [
+          16221495,
+          18630537,
+          35373292,
+          14458300,
+          12722356,
+          15272451,
+          16588392
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            15034647,
+            15557413,
+            16681266,
+            16928889,
+            24162159,
+            14611740,
+            15282920
+          ],
+          "spider": [
+            2725123,
+            3815825,
+            3368451,
+            2932515,
+            2963832,
+            3984790,
+            4038620
+          ]
+        },
+        "scrapy_ms": 15.557413,
+        "spider_ms": 3.368451
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 0,
+          "spider_xpath": 0
+        },
+        "samples_ns": {
+          "scrapling": [
+            3499018,
+            2607426,
+            3005195,
+            2986377,
+            3013517,
+            3549444,
+            3084354
+          ],
+          "lxml": [
+            2583750,
+            2765645,
+            1633930,
+            2080353,
+            2245821,
+            3563736,
+            1893050
+          ]
+        },
+        "scrapling_ms": 3.013517,
+        "lxml_ms": 2.245821
+      }
+    },
+    "post": {
+      "commit": "01ffef8733c300c002df180d534a98247c4ed600",
+      "sha256": "57df0bdb56fa9336c39395c3810c8cd6e0d09e87059db8d5055adeba1eeef3f0",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 12,
+            "trafilatura": 12
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 5
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.0472
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.4977
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.7219
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.5347
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.249
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 2.7618
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 4.874129
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.493078
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.584976
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.303002
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.71159
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 13.336261
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.320335
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.69389
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 15.203,
+        "export_median_ms": 4.958,
+        "live_over_export": 3.07,
+        "record_ms": 257.046
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 10.106753,
+        "samples_ns": [
+          10106753,
+          8562002,
+          8175485,
+          26236126,
+          11278052,
+          10063664,
+          12709217
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            18954220,
+            16996432,
+            16144058,
+            20380497,
+            22243302,
+            22649894,
+            21759182
+          ],
+          "spider": [
+            3815285,
+            3878961,
+            3919392,
+            4262128,
+            7688577,
+            3729044,
+            3217554
+          ]
+        },
+        "scrapy_ms": 20.380497,
+        "spider_ms": 3.878961
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 100,
+          "spider_xpath": 100
+        },
+        "samples_ns": {
+          "scrapling": [
+            2414806,
+            2549368,
+            3329012,
+            3343344,
+            3915646,
+            2695058,
+            2273513
+          ],
+          "lxml": [
+            2203107,
+            2196858,
+            2037407,
+            1760250,
+            1479348,
+            2877342,
+            2330279
+          ],
+          "spider": [
+            11367472,
+            10581017,
+            9942171,
+            9662780,
+            8774532,
+            5831772,
+            9203909
+          ],
+          "spider_xpath": [
+            6527284,
+            28017928,
+            11720699,
+            5510367,
+            30924364,
+            89886112,
+            9571002
+          ]
+        },
+        "scrapling_ms": 2.695058,
+        "lxml_ms": 2.196858,
+        "spider_ms": 9.66278,
+        "spider_xpath_ms": 11.720699
+      }
+    },
+    "native": "ok listed=0 picked=203 executed=203 passed=203 failed=0 skipped=0 refused=0"
+  },
+  {
+    "round": 4,
+    "pre": {
+      "commit": "01ffef8733c300c002df180d534a98247c4ed600",
+      "sha256": "57df0bdb56fa9336c39395c3810c8cd6e0d09e87059db8d5055adeba1eeef3f0",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 12,
+            "trafilatura": 12
+          }
+        },
+        "reader4": {
+          "total": 9,
+          "scores": {
+            "spider": 1,
+            "trafilatura": 8
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 5
+          }
+        },
+        "markup4": {
+          "total": 7,
+          "scores": {
+            "spider": 2,
+            "markdownify": 2
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl4": {
+          "total": 6,
+          "scores": {
+            "spider": 2,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.1948
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.0808
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.3111
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.5133
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.2652
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 3.0319
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 6.373828
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.652248
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 2.82912
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.510349
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.949278
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 16.509178
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.587878
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.974593
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 15.988,
+        "export_median_ms": 5.322,
+        "live_over_export": 3.0,
+        "record_ms": 231.324
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 10.894093,
+        "samples_ns": [
+          12670418,
+          10894093,
+          9988451,
+          10490225,
+          13436602,
+          10078285,
+          11189039
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            16713726,
+            23021770,
+            21875228,
+            14776530,
+            17419389,
+            17150214,
+            16448482
+          ],
+          "spider": [
+            3218988,
+            4038270,
+            3465418,
+            3198026,
+            2749089,
+            3678219,
+            3819612
+          ]
+        },
+        "scrapy_ms": 17.150214,
+        "spider_ms": 3.465418
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 100,
+          "spider_xpath": 100
+        },
+        "samples_ns": {
+          "scrapling": [
+            2301285,
+            2270388,
+            2147563,
+            2843962,
+            2203428,
+            2201195,
+            2530220
+          ],
+          "lxml": [
+            1510234,
+            2432633,
+            1584366,
+            1907432,
+            1499087,
+            1468511,
+            1527761
+          ],
+          "spider": [
+            2252111,
+            2030919,
+            2151259,
+            1948894,
+            2074453,
+            2726906,
+            2384931
+          ],
+          "spider_xpath": [
+            2753726,
+            2401616,
+            2028254,
+            1925880,
+            2761879,
+            2673556,
+            3207500
+          ]
+        },
+        "scrapling_ms": 2.270388,
+        "lxml_ms": 1.527761,
+        "spider_ms": 2.151259,
+        "spider_xpath_ms": 2.673556
+      },
+      "many": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 1000,
+        "scores": {
+          "scrapling": 1000,
+          "lxml": 1000,
+          "spider": 1000,
+          "spider_xpath": 1000
+        },
+        "samples_ns": {
+          "scrapling": [
+            23355447,
+            23219132,
+            22079085,
+            23262286,
+            25078210,
+            24621023,
+            26494794,
+            24056843,
+            26473641
+          ],
+          "lxml": [
+            17634462,
+            18307706,
+            17538739,
+            20996845,
+            21863981,
+            16900968,
+            19602666,
+            16630731,
+            16756901
+          ],
+          "spider": [
+            14052759,
+            12679411,
+            14494791,
+            14802688,
+            14684441,
+            22211259,
+            23102948,
+            32899057,
+            41521880
+          ],
+          "spider_xpath": [
+            64488642,
+            17602925,
+            15281530,
+            15069100,
+            15100226,
+            16057058,
+            10964319,
+            10373340,
+            11353675
+          ]
+        },
+        "scrapling_ms": 24.056843,
+        "lxml_ms": 17.634462,
+        "spider_ms": 14.802688,
+        "spider_xpath_ms": 15.100226
+      }
+    },
+    "post": {
+      "commit": "8eeb6d3e5bb00c9e3145a4824616315de195c434",
+      "sha256": "5d71f36087d108946798f80376fc604487069a94772802b2afafad5344d69128",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 12,
+            "trafilatura": 12
+          }
+        },
+        "reader4": {
+          "total": 9,
+          "scores": {
+            "spider": 9,
+            "trafilatura": 8
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 5
+          }
+        },
+        "markup4": {
+          "total": 7,
+          "scores": {
+            "spider": 7,
+            "markdownify": 2
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl4": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "scrapy": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.7543
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.5446
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 5.147
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.5083
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.3009
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 2.3579
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 5.573728
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.59442
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.325907
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.264029
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.518019
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 17.491217
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.412965
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 2.005139
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 20.138,
+        "export_median_ms": 5.318,
+        "live_over_export": 3.79,
+        "record_ms": 471.402
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 8.993041,
+        "samples_ns": [
+          19609157,
+          8798398,
+          8261765,
+          8563965,
+          10108171,
+          10274691,
+          8993041
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            26593763,
+            20364693,
+            19606042,
+            18883694,
+            19354253,
+            18726587,
+            14357118
+          ],
+          "spider": [
+            3930023,
+            3447341,
+            3702379,
+            4320450,
+            5166108,
+            2674157,
+            3805541
+          ]
+        },
+        "scrapy_ms": 19.354253,
+        "spider_ms": 3.805541
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 100,
+          "spider_xpath": 100
+        },
+        "samples_ns": {
+          "scrapling": [
+            3315883,
+            3678058,
+            3854599,
+            2740756,
+            2361696,
+            2940167,
+            3990339
+          ],
+          "lxml": [
+            2043187,
+            1736354,
+            2199953,
+            1962506,
+            1774973,
+            2070768,
+            2060132
+          ],
+          "spider": [
+            1932519,
+            1871147,
+            1855093,
+            2362667,
+            2050247,
+            2061053,
+            1865139
+          ],
+          "spider_xpath": [
+            5987725,
+            3405027,
+            2416450,
+            2704597,
+            2510350,
+            2851724,
+            6762357
+          ]
+        },
+        "scrapling_ms": 3.315883,
+        "lxml_ms": 2.043187,
+        "spider_ms": 1.932519,
+        "spider_xpath_ms": 2.851724
+      },
+      "many": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 1000,
+        "scores": {
+          "scrapling": 1000,
+          "lxml": 1000,
+          "spider": 1000,
+          "spider_xpath": 1000
+        },
+        "samples_ns": {
+          "scrapling": [
+            31265337,
+            36215381,
+            25432145,
+            23691442,
+            23522870,
+            23578983,
+            24771399,
+            25430812,
+            25264001
+          ],
+          "lxml": [
+            19474744,
+            19824100,
+            18091601,
+            18351553,
+            17326148,
+            20240106,
+            18129588,
+            17053028,
+            17102682
+          ],
+          "spider": [
+            7895013,
+            14767716,
+            11322684,
+            12500874,
+            11046833,
+            10399644,
+            10216057,
+            7293413,
+            14187612
+          ],
+          "spider_xpath": [
+            16601753,
+            8461556,
+            14265359,
+            9812856,
+            10388438,
+            40921853,
+            10027804,
+            10081680,
+            8300078
+          ]
+        },
+        "scrapling_ms": 25.264001,
+        "lxml_ms": 18.129588,
+        "spider_ms": 11.046833,
+        "spider_xpath_ms": 10.08168
+      }
+    },
+    "native": "ok listed=0 picked=208 executed=208 passed=208 failed=0 skipped=0 refused=0"
+  },
+  {
+    "round": 5,
+    "pre": {
+      "commit": "8eeb6d3e5bb00c9e3145a4824616315de195c434",
+      "sha256": "5d71f36087d108946798f80376fc604487069a94772802b2afafad5344d69128",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 12,
+            "trafilatura": 12
+          }
+        },
+        "reader4": {
+          "total": 9,
+          "scores": {
+            "spider": 9,
+            "trafilatura": 8
+          }
+        },
+        "reader5": {
+          "total": 8,
+          "scores": {
+            "spider": 0,
+            "trafilatura": 6
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 5
+          }
+        },
+        "markup4": {
+          "total": 7,
+          "scores": {
+            "spider": 7,
+            "markdownify": 2
+          }
+        },
+        "markup5": {
+          "total": 11,
+          "scores": {
+            "spider": 3,
+            "markdownify": 2
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl4": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "scrapy": 5
+          }
+        },
+        "crawl5": {
+          "total": 5,
+          "scores": {
+            "spider": 2,
+            "feedparser": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 3.4402
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 4.1564
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.3942
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.4297
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.3734
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 3.3666
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 5.477438
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 2.12539
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.267609
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.482282
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.625431
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 16.845825
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 5.692291
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 3.129663
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 20.876,
+        "export_median_ms": 5.671,
+        "live_over_export": 3.68,
+        "record_ms": 241.256
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 14.924102,
+        "samples_ns": [
+          281157036,
+          30858826,
+          14924102,
+          14234263,
+          14130547,
+          11509109,
+          16233754
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            25530505,
+            24740004,
+            25695934,
+            24420472,
+            25652979,
+            25926611,
+            26924734
+          ],
+          "spider": [
+            3351928,
+            3263724,
+            3536395,
+            2961069,
+            3403586,
+            2844473,
+            2514316
+          ]
+        },
+        "scrapy_ms": 25.652979,
+        "spider_ms": 3.263724
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 100,
+          "spider_xpath": 100
+        },
+        "samples_ns": {
+          "scrapling": [
+            3132366,
+            3223243,
+            2298031,
+            2760216,
+            2444992,
+            2703781,
+            2348947
+          ],
+          "lxml": [
+            2126863,
+            2094614,
+            2099642,
+            1899019,
+            1819821,
+            1718608,
+            2640296
+          ],
+          "spider": [
+            1990642,
+            2165200,
+            1712845,
+            1704086,
+            1935415,
+            1662314,
+            1527635
+          ],
+          "spider_xpath": [
+            1677751,
+            2338312,
+            2089371,
+            1606409,
+            1800862,
+            1636043,
+            2019561
+          ]
+        },
+        "scrapling_ms": 2.703781,
+        "lxml_ms": 2.094614,
+        "spider_ms": 1.712845,
+        "spider_xpath_ms": 1.800862
+      },
+      "many": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 1000,
+        "scores": {
+          "scrapling": 1000,
+          "lxml": 1000,
+          "spider": 1000,
+          "spider_xpath": 1000
+        },
+        "samples_ns": {
+          "scrapling": [
+            41567513,
+            40938466,
+            39508523,
+            40949874,
+            42349321,
+            37959801,
+            38624311,
+            30767070,
+            152093557
+          ],
+          "lxml": [
+            28727599,
+            28705315,
+            22768956,
+            25859460,
+            18849785,
+            22280615,
+            21929472,
+            21101175,
+            25105995
+          ],
+          "spider": [
+            10362233,
+            10487100,
+            10074309,
+            8924047,
+            8333098,
+            7737821,
+            7766824,
+            7931042,
+            7552423
+          ],
+          "spider_xpath": [
+            9266944,
+            10044353,
+            9116247,
+            9205791,
+            12282223,
+            10057555,
+            7636549,
+            7389902,
+            10007144
+          ]
+        },
+        "scrapling_ms": 40.938466,
+        "lxml_ms": 22.768956,
+        "spider_ms": 8.333098,
+        "spider_xpath_ms": 9.266944
+      },
+      "mixed": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 0
+        },
+        "samples_ns": {
+          "scrapy": [
+            8238425,
+            12694774,
+            13947641,
+            13445095,
+            12951321,
+            15272056,
+            12050584
+          ]
+        },
+        "scrapy_ms": 12.951321
+      }
+    },
+    "post": {
+      "commit": "06b3cce8d8e86b12bd2ac1bc0f2eb52b5d7e8b7c",
+      "sha256": "3a6661a1f6fded14b969ec2d11aaf4e9e63f72faca6fb8df05b3ab6b3a0da8fd",
+      "cases": {
+        "reader1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "trafilatura": 6
+          }
+        },
+        "reader2": {
+          "total": 3,
+          "scores": {
+            "spider": 3,
+            "trafilatura": 3
+          }
+        },
+        "reader3": {
+          "total": 12,
+          "scores": {
+            "spider": 12,
+            "trafilatura": 12
+          }
+        },
+        "reader4": {
+          "total": 9,
+          "scores": {
+            "spider": 9,
+            "trafilatura": 8
+          }
+        },
+        "reader5": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "trafilatura": 6
+          }
+        },
+        "markup1": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 6
+          }
+        },
+        "markup2": {
+          "total": 8,
+          "scores": {
+            "spider": 8,
+            "lxml": 8
+          }
+        },
+        "markup3": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "markdownify": 5
+          }
+        },
+        "markup4": {
+          "total": 7,
+          "scores": {
+            "spider": 7,
+            "markdownify": 2
+          }
+        },
+        "markup5": {
+          "total": 11,
+          "scores": {
+            "spider": 11,
+            "markdownify": 2
+          }
+        },
+        "crawl1": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl2": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "lxml": 5
+          }
+        },
+        "crawl3": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "scrapy": 5
+          }
+        },
+        "crawl4": {
+          "total": 6,
+          "scores": {
+            "spider": 6,
+            "scrapy": 5
+          }
+        },
+        "crawl5": {
+          "total": 5,
+          "scores": {
+            "spider": 5,
+            "feedparser": 5
+          }
+        }
+      },
+      "competition": {
+        "values": {
+          "spider": {
+            "matches": 1000,
+            "median_ms": 2.9787
+          },
+          "scrapling": {
+            "matches": 1000,
+            "median_ms": 3.9047
+          },
+          "lxml": {
+            "matches": 1000,
+            "median_ms": 4.7202
+          },
+          "spider_values": {
+            "matches": 1000,
+            "median_ms": 2.3678
+          }
+        },
+        "links": {
+          "scrapy": {
+            "matches": 4,
+            "median_ms": 0.4635
+          },
+          "spider": {
+            "matches": 4,
+            "median_ms": 8.1557
+          }
+        },
+        "metadata": {
+          "spider": {
+            "matches": 16,
+            "median_ms": 7.822173
+          },
+          "trafilatura": {
+            "matches": 14,
+            "median_ms": 1.433679
+          },
+          "spider_batch": {
+            "matches": 16,
+            "median_ms": 1.443945
+          }
+        },
+        "sitemap": {
+          "spider": {
+            "matches": 7,
+            "median_ms": 1.474451
+          },
+          "scrapy": {
+            "matches": 7,
+            "median_ms": 5.085341
+          }
+        },
+        "tables": {
+          "spider": {
+            "matches": 12,
+            "median_ms": 12.838614
+          },
+          "markdownify": {
+            "matches": 8,
+            "median_ms": 4.347839
+          },
+          "spider_batch": {
+            "matches": 12,
+            "median_ms": 1.538948
+          }
+        }
+      },
+      "journal": {
+        "live_median_ms": 19.758,
+        "export_median_ms": 7.651,
+        "live_over_export": 2.58,
+        "record_ms": 355.114
+      },
+      "frames": {
+        "pages": 48,
+        "bytes": 5267030,
+        "median_ms": 11.402199,
+        "samples_ns": [
+          11185934,
+          12335615,
+          9957784,
+          11402199,
+          8947042,
+          19217177,
+          12100136
+        ],
+        "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+      },
+      "links": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            29366486,
+            37937317,
+            24829062,
+            16896756,
+            22494396,
+            16429893,
+            13122573
+          ],
+          "spider": [
+            4086864,
+            3583487,
+            4611144,
+            5868258,
+            4485736,
+            12449899,
+            3109763
+          ]
+        },
+        "scrapy_ms": 22.494396,
+        "spider_ms": 4.485736
+      },
+      "selection": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 100,
+        "scores": {
+          "scrapling": 100,
+          "lxml": 100,
+          "spider": 100,
+          "spider_xpath": 100
+        },
+        "samples_ns": {
+          "scrapling": [
+            2320174,
+            2860017,
+            2732344,
+            2681388,
+            2080213,
+            2396990,
+            2812115
+          ],
+          "lxml": [
+            1569113,
+            1660861,
+            1489213,
+            1549964,
+            1794352,
+            1773351,
+            1637075
+          ],
+          "spider": [
+            1879951,
+            1912090,
+            1649464,
+            1678478,
+            1941905,
+            1585998,
+            2300228
+          ],
+          "spider_xpath": [
+            1773000,
+            4591760,
+            1693731,
+            2450495,
+            1619514,
+            1529944,
+            1536930
+          ]
+        },
+        "scrapling_ms": 2.681388,
+        "lxml_ms": 1.637075,
+        "spider_ms": 1.879951,
+        "spider_xpath_ms": 1.693731
+      },
+      "many": {
+        "lxml": "6.2.1",
+        "scrapling": "0.5.4",
+        "total": 1000,
+        "scores": {
+          "scrapling": 1000,
+          "lxml": 1000,
+          "spider": 1000,
+          "spider_xpath": 1000
+        },
+        "samples_ns": {
+          "scrapling": [
+            31364384,
+            31670796,
+            37331451,
+            37052711,
+            27299403,
+            28560402,
+            25684431,
+            24017930,
+            22953828
+          ],
+          "lxml": [
+            19293876,
+            17001484,
+            16490955,
+            17709691,
+            18541604,
+            17771132,
+            18171456,
+            18995036,
+            19695871
+          ],
+          "spider": [
+            8115001,
+            10881558,
+            9506627,
+            8870945,
+            9317092,
+            9882993,
+            19064642,
+            10901242,
+            12135165
+          ],
+          "spider_xpath": [
+            9673042,
+            8948516,
+            8542035,
+            16857972,
+            12099133,
+            12543500,
+            9196189,
+            14491520,
+            114264094
+          ]
+        },
+        "scrapling_ms": 28.560402,
+        "lxml_ms": 18.171456,
+        "spider_ms": 9.882993,
+        "spider_xpath_ms": 12.099133
+      },
+      "mixed": {
+        "version": "2.20.0",
+        "total": 100,
+        "scores": {
+          "scrapy": 100,
+          "spider": 100
+        },
+        "samples_ns": {
+          "scrapy": [
+            12306954,
+            13423696,
+            19440456,
+            10928728,
+            10253071,
+            7330730,
+            9778026
+          ],
+          "spider": [
+            3709898,
+            2898855,
+            2805295,
+            2379764,
+            3165623,
+            2455412,
+            2532894
+          ]
+        },
+        "scrapy_ms": 10.928728,
+        "spider_ms": 2.805295
+      }
+    },
+    "native": "ok listed=0 picked=214 executed=214 passed=214 failed=0 skipped=0 refused=0"
+  }
+]

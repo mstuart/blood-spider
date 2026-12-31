@@ -36,7 +36,17 @@ Process many saved pages with [`batch article` or `batch markdown`](docs/pages/a
 
 For multilingual sites, [import language alternatives](examples/import/) from a sitemap. To follow product cards whose destination lives in `data-url`, choose a [link attribute](docs/filters.md#follow-a-custom-attribute).
 
-See the [five comparison runs](benchmarks/competition/) for the changes since 0.9, the results against Python libraries and the test inputs.
+To [reuse a selector across pages](docs/pages/api.md#reuse-one-selector-across-a-batch), send one JSON string per line. The second page has no title, so its values list is empty.
+
+```sh
+printf '%s\n' '"<h2>Field Notes</h2>"' '"<p>Other</p>"' | ./spider batch css h2
+# {"ok":true,"values":["Field Notes"]}
+# {"ok":true,"values":[]}
+```
+
+Use `batch xpath '//a/@href'` for raw attributes. To [resolve links offline](docs/pages/api.md#collect-links-from-saved-pages), pipe `{"url":"https://example.org/shop/","html":"<a href=sale>Sale</a>"}` into `spider batch links`. The result contains `https://example.org/shop/sale`. Spider makes no requests.
+
+See [the five fixes and their measurements](benchmarks/iterations/) for comparisons with Scrapy, Scrapling, lxml, Trafilatura, feedparser and markdownify. The [0.10 benchmarks](benchmarks/competition/) cover earlier versions.
 
 ## Run a crawl you can resume
 

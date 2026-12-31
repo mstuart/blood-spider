@@ -1,0 +1,21 @@
+{
+  "executable": {
+    "version": "spider 0.11.0",
+    "sha256": "90bc011d196baa8e3844a35999504453ee05ab4aefbafbc409cdbee2e4fc527c"
+  },
+  "articles": {
+    "pages": 181,
+    "output_sha256": "97a020171ce9231b3ab8a55c9ef3909046c5a3e5af467c3aa4a0a62d5efee2ec",
+    "non_ok": 0
+  },
+  "snippets": {
+    "pages": 1018,
+    "output_sha256": "039fef63aa91dcf4585156a3b708802b406384566f224440473a37d74841a3f7",
+    "non_ok": 6
+  },
+  "readability": {
+    "pages": 134,
+    "output_sha256": "3d5ed57dcf43c6bcb97ed4a95b678349ddf36795cb40c7c202457aed0dde2291",
+    "non_ok": 4
+  }
+}

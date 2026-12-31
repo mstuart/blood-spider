@@ -1,0 +1,1125 @@
+{
+  "binary_sha256": "b9985f1354cb6391c5bfcf4f8256eac38a13a30b5791752fc365e9de46e9fe83",
+  "version": "spider 0.10.1",
+  "packages": {
+    "scrapling": "0.5.4",
+    "lxml": "6.2.1",
+    "scrapy": "2.20.0",
+    "trafilatura": "2.4.0",
+    "markdownify": "1.2.4",
+    "cmarkgfm": "2025.10.22",
+    "feedparser": "6.0.12"
+  },
+  "tests": {
+    "reader1": {
+      "version": "2.4.0",
+      "fields": [
+        "title",
+        "author",
+        "published"
+      ],
+      "results": [
+        {
+          "expected": [
+            "Coastal monsoon trends",
+            "April Finch; John Lucy",
+            "2023-08-10"
+          ],
+          "spider": [
+            "Research archive",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Coastal monsoon trends",
+            "April Finch; John Lucy",
+            "2023-08-10"
+          ]
+        },
+        {
+          "expected": [
+            "Counting orchard bees",
+            "Rosa Diaz",
+            "2022-04-16"
+          ],
+          "spider": [
+            "Research archive",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Counting orchard bees",
+            "Rosa Diaz",
+            "2022-04-16"
+          ]
+        }
+      ],
+      "scores": {
+        "spider": 0,
+        "trafilatura": 6
+      },
+      "total": 6
+    },
+    "markup1": {
+      "versions": {
+        "cmarkgfm": "2025.10.22",
+        "markdownify": "1.2.4",
+        "lxml": "6.2.1"
+      },
+      "expected": [
+        "<p>New York</p>",
+        "<p>Save <strong>25%</strong> today</p>",
+        "<p>Read <a href=\"/faq\">the FAQ</a> now.</p>",
+        "<p>City <em>Guide</em></p>",
+        "<p>The <strong>Red</strong> Door</p>",
+        "<p>cooperate</p>"
+      ],
+      "spider": [
+        "<p>NewYork</p>",
+        "<p>Save**25%**today</p>",
+        "<p>Read<a href=\"/faq\">the FAQ</a>now.</p>",
+        "<p>City<em>Guide</em></p>",
+        "<p>The<strong>Red</strong>Door</p>",
+        "<p>cooperate</p>"
+      ],
+      "markdownify": [
+        "<p>New York</p>",
+        "<p>Save <strong>25%</strong> today</p>",
+        "<p>Read <a href=\"/faq\">the FAQ</a> now.</p>",
+        "<p>City <em>Guide</em></p>",
+        "<p>The <strong>Red</strong> Door</p>",
+        "<p>cooperate</p>"
+      ],
+      "scores": {
+        "spider": 1,
+        "markdownify": 6
+      },
+      "total": 6,
+      "controls": [
+        {
+          "step": {
+            "xpath": "//p/a[starts-with(@href,'/')]/@href"
+          },
+          "spider": [
+            "/faq"
+          ],
+          "lxml": [
+            "/faq"
+          ]
+        },
+        {
+          "step": {
+            "css": "p > a::attr(href)"
+          },
+          "spider": [
+            "/faq"
+          ],
+          "lxml": [
+            "/faq"
+          ]
+        }
+      ]
+    },
+    "crawl1": {
+      "scores": {
+        "spider": 1,
+        "scrapy": 5
+      },
+      "total": 5,
+      "scrapy_version": "2.20.0",
+      "cases": {
+        "links": {
+          "spider": [
+            "/home"
+          ],
+          "scrapy": [
+            "/home",
+            "/docs/a",
+            "/docs/b"
+          ]
+        },
+        "base": {
+          "spider": [],
+          "scrapy": [
+            "/docs/one",
+            "/docs/two"
+          ]
+        },
+        "cards": {
+          "spider": [],
+          "scrapy": [
+            "/list%20one"
+          ]
+        },
+        "next": {
+          "spider": [],
+          "scrapy": [
+            "/start?page=2"
+          ]
+        },
+        "plain": {
+          "spider": [
+            "/docs/x"
+          ],
+          "scrapy": [
+            "/docs/x"
+          ]
+        }
+      }
+    },
+    "reader2": {
+      "version": "2.4.0",
+      "fields": [
+        "author"
+      ],
+      "results": [
+        {
+          "kind": "NewsArticle",
+          "expected": "Elisa Crow",
+          "spider": "",
+          "trafilatura": "Elisa Crow"
+        },
+        {
+          "kind": "BlogPosting",
+          "expected": "Mira Chen; Fiona Marsh",
+          "spider": "",
+          "trafilatura": "Mira Chen; Fiona Marsh"
+        },
+        {
+          "kind": "Article",
+          "expected": "Otis Scott; Nara Singh",
+          "spider": "Otis Scott",
+          "trafilatura": "Otis Scott; Nara Singh"
+        }
+      ],
+      "scores": {
+        "spider": 0,
+        "trafilatura": 3
+      },
+      "total": 3
+    },
+    "markup2": {
+      "version": "6.2.1",
+      "results": [
+        {
+          "path": "//article[not(@hidden)]/@id",
+          "expected": [
+            "A",
+            "C",
+            "D"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "A",
+            "C",
+            "D"
+          ]
+        },
+        {
+          "path": "//article[@data-stock != 'sold']/@id",
+          "expected": [
+            "A",
+            "D"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "A",
+            "D"
+          ]
+        },
+        {
+          "path": "//article[not(@data-stock='sold')]/@id",
+          "expected": [
+            "A",
+            "C",
+            "D"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "A",
+            "C",
+            "D"
+          ]
+        },
+        {
+          "path": "//article[not(contains(@data-stock,'ead'))]/@id",
+          "expected": [
+            "B",
+            "C"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "B",
+            "C"
+          ]
+        },
+        {
+          "path": "//article[text()!='Blue ']/@id",
+          "expected": [
+            "A",
+            "B"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "path": "//article[not(text()='Blue ')]/@id",
+          "expected": [
+            "B",
+            "D"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "B",
+            "D"
+          ]
+        },
+        {
+          "path": "//article[not(text())]/@id",
+          "expected": [
+            "D"
+          ],
+          "spider": "spider: invalid query (ExtractError.XPath)",
+          "lxml": [
+            "D"
+          ]
+        },
+        {
+          "path": "//article[@data-stock='ready']/@id",
+          "expected": [
+            "A",
+            "D"
+          ],
+          "spider": [
+            "A",
+            "D"
+          ],
+          "lxml": [
+            "A",
+            "D"
+          ]
+        }
+      ],
+      "scores": {
+        "spider": 1,
+        "lxml": 8
+      },
+      "total": 8
+    },
+    "crawl2": {
+      "scores": {
+        "spider": 1,
+        "lxml": 5
+      },
+      "total": 5,
+      "lxml_version": "6.2.1",
+      "cases": {
+        "absolute": {
+          "expected": [
+            "https://shop.test/item"
+          ],
+          "spider": [
+            "https://shop.test/item"
+          ],
+          "lxml": [
+            "https://shop.test/item"
+          ]
+        },
+        "feed": {
+          "expected": [
+            "https://shop.test/catalog/item"
+          ],
+          "spider": {
+            "exit": 2
+          },
+          "lxml": [
+            "https://shop.test/catalog/item"
+          ]
+        },
+        "entry": {
+          "expected": [
+            "https://shop.test/sale/one",
+            "https://shop.test/catalog/two"
+          ],
+          "spider": {
+            "exit": 2
+          },
+          "lxml": [
+            "https://shop.test/sale/one",
+            "https://shop.test/catalog/two"
+          ]
+        },
+        "link": {
+          "expected": [
+            "https://shop.test/p?id=2"
+          ],
+          "spider": {
+            "exit": 2
+          },
+          "lxml": [
+            "https://shop.test/p?id=2"
+          ]
+        },
+        "nested": {
+          "expected": [
+            "https://shop.test/en/de/one"
+          ],
+          "spider": {
+            "exit": 2
+          },
+          "lxml": [
+            "https://shop.test/en/de/one"
+          ]
+        }
+      }
+    },
+    "reader3": {
+      "version": "2.4.0",
+      "fields": [
+        "title",
+        "author",
+        "published"
+      ],
+      "results": [
+        {
+          "kind": "ScholarlyArticle",
+          "expected": [
+            "Long term changes in coastal rainfall",
+            "Amelia Scott",
+            "2022-04-07"
+          ],
+          "spider": [
+            "Weather Bureau",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Long term changes in coastal rainfall",
+            "Amelia Scott",
+            "2022-04-07"
+          ]
+        },
+        {
+          "kind": "TechArticle",
+          "expected": [
+            "Calibrating a rain gauge",
+            "Ravi Patel",
+            "2023-07-15"
+          ],
+          "spider": [
+            "Weather Bureau",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Calibrating a rain gauge",
+            "Ravi Patel",
+            "2023-07-15"
+          ]
+        },
+        {
+          "kind": "AnalysisNewsArticle",
+          "expected": [
+            "Why the annual rainfall report matters",
+            "Lena Wells",
+            "2024-01-11"
+          ],
+          "spider": [
+            "Weather Bureau",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Why the annual rainfall report matters",
+            "Lena Wells",
+            "2024-01-11"
+          ]
+        },
+        {
+          "kind": "LiveBlogPosting",
+          "expected": [
+            "Storm updates along the coast",
+            "Sara King",
+            "2023-03-15"
+          ],
+          "spider": [
+            "Weather Bureau",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Storm updates along the coast",
+            "Sara King",
+            "2023-03-15"
+          ]
+        }
+      ],
+      "scores": {
+        "spider": 0,
+        "trafilatura": 12
+      },
+      "total": 12
+    },
+    "markup3": {
+      "versions": {
+        "cmarkgfm": "2025.10.22",
+        "markdownify": "1.2.4",
+        "lxml": "6.2.1"
+      },
+      "expected": [
+        [
+          "Guide",
+          "/guide",
+          "Field manual"
+        ],
+        [
+          "Map",
+          "#map",
+          "The \"Blue\" trail"
+        ],
+        [
+          "Prices",
+          "/price",
+          "R&D | annual"
+        ],
+        [
+          "Code",
+          "/code",
+          "A < B"
+        ],
+        [
+          "Escaping",
+          "/literal",
+          "Literal &amp; symbol"
+        ],
+        [
+          "Home",
+          "/home",
+          null
+        ]
+      ],
+      "spider": [
+        [
+          "Guide",
+          "/guide",
+          null
+        ],
+        [
+          "Map",
+          "#map",
+          null
+        ],
+        [
+          "Prices",
+          "/price",
+          null
+        ],
+        [
+          "Code",
+          "/code",
+          null
+        ],
+        [
+          "Escaping",
+          "/literal",
+          null
+        ],
+        [
+          "Home",
+          "/home",
+          null
+        ]
+      ],
+      "markdownify": [
+        [
+          "Guide",
+          "/guide",
+          "Field manual"
+        ],
+        [
+          "Map",
+          "#map",
+          "The \"Blue\" trail"
+        ],
+        [
+          "Prices",
+          "/price",
+          "R&D | annual"
+        ],
+        [
+          "Code",
+          "/code",
+          "A < B"
+        ],
+        [
+          "Escaping",
+          "/literal",
+          "Literal & symbol"
+        ],
+        [
+          "Home",
+          "/home",
+          null
+        ]
+      ],
+      "scores": {
+        "spider": 1,
+        "markdownify": 5
+      },
+      "total": 6
+    },
+    "crawl3": {
+      "scores": {
+        "spider": 1,
+        "scrapy": 5
+      },
+      "total": 5,
+      "scrapy_version": "2.20.0",
+      "cases": {
+        "star": {
+          "spider": [
+            "/literal*",
+            "/literalXYZ"
+          ],
+          "scrapy": [
+            "/literalXYZ"
+          ],
+          "expected": [
+            "/literalXYZ"
+          ]
+        },
+        "dollar": {
+          "spider": [
+            "/price$",
+            "/price"
+          ],
+          "scrapy": [
+            "/price"
+          ],
+          "expected": [
+            "/price"
+          ]
+        },
+        "query": {
+          "spider": [
+            "/list?x=*",
+            "/list?x=**"
+          ],
+          "scrapy": [
+            "/list?x=**"
+          ],
+          "expected": [
+            "/list?x=**"
+          ]
+        },
+        "wildcard": {
+          "spider": [
+            "/ad/3/cost$",
+            "/ad/3/cost"
+          ],
+          "scrapy": [
+            "/ad/3/cost"
+          ],
+          "expected": [
+            "/ad/3/cost"
+          ]
+        },
+        "encoded": {
+          "spider": [
+            "/literal"
+          ],
+          "scrapy": [
+            "/literal"
+          ],
+          "expected": [
+            "/literal"
+          ]
+        }
+      }
+    },
+    "reader4": {
+      "version": "2.4.0",
+      "fields": [
+        "title",
+        "author",
+        "published"
+      ],
+      "results": [
+        {
+          "case": "DC.Date.Issued",
+          "expected": [
+            "Survey of river habitats",
+            "Lara Young; Mark Shah",
+            "2021-09-25"
+          ],
+          "spider": [
+            "Waterways archive",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Survey of river habitats",
+            "Lara Young; Mark Shah",
+            "2021-09-25"
+          ]
+        },
+        {
+          "case": "DCTERMS.issued",
+          "expected": [
+            "Canal restoration plans",
+            "Isabel King",
+            "2022-04-16"
+          ],
+          "spider": [
+            "Waterways archive",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Canal restoration plans",
+            "Isabel King",
+            "2022-04-16"
+          ]
+        },
+        {
+          "case": "DCTERMS.modified",
+          "expected": [
+            "Walking the towpath",
+            "Lucy Field",
+            ""
+          ],
+          "spider": [
+            "Waterways archive",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Walking the towpath",
+            "Lucy Field",
+            "2024-02-02"
+          ]
+        }
+      ],
+      "scores": {
+        "spider": 1,
+        "trafilatura": 8
+      },
+      "total": 9
+    },
+    "markup4": {
+      "versions": {
+        "cmarkgfm": "2025.10.22",
+        "markdownify": "1.2.4"
+      },
+      "results": [
+        {
+          "source": "<p>2025. Field notes</p>",
+          "expected": "<p>2025. Field notes</p>",
+          "spider": "<ol start=\"2025\">\n<li>Field notes</li>\n</ol>",
+          "markdownify": "<ol start=\"2025\">\n<li>Field notes</li>\n</ol>"
+        },
+        {
+          "source": "<p>2) North entrance</p>",
+          "expected": "<p>2) North entrance</p>",
+          "spider": "<ol start=\"2\">\n<li>North entrance</li>\n</ol>",
+          "markdownify": "<ol start=\"2\">\n<li>North entrance</li>\n</ol>"
+        },
+        {
+          "source": "<p>1.<em> Revised</em></p>",
+          "expected": "<p>1. <em>Revised</em></p>",
+          "spider": "<p>1.<em>Revised</em></p>",
+          "markdownify": "<ol>\n<li><em>Revised</em></li>\n</ol>"
+        },
+        {
+          "source": "<p><span>12</span>. Platform</p>",
+          "expected": "<p>12. Platform</p>",
+          "spider": "<ol start=\"12\">\n<li>Platform</li>\n</ol>",
+          "markdownify": "<ol start=\"12\">\n<li>Platform</li>\n</ol>"
+        },
+        {
+          "source": "<p>Address<br>1. Market Street</p>",
+          "expected": "<p>Address<br />\n1. Market Street</p>",
+          "spider": "<p>Address</p>\n<ol>\n<li>Market Street</li>\n</ol>",
+          "markdownify": "<p>Address</p>\n<ol>\n<li>Market Street</li>\n</ol>"
+        },
+        {
+          "source": "<p>12.99 USD</p>",
+          "expected": "<p>12.99 USD</p>",
+          "spider": "<p>12.99 USD</p>",
+          "markdownify": "<p>12.99 USD</p>"
+        },
+        {
+          "source": "<ol><li>East</li><li>West</li></ol>",
+          "expected": "<ol>\n<li>East</li>\n<li>West</li>\n</ol>",
+          "spider": "<ol>\n<li>East</li>\n<li>West</li>\n</ol>",
+          "markdownify": "<ol>\n<li>East</li>\n<li>West</li>\n</ol>"
+        }
+      ],
+      "scores": {
+        "spider": 2,
+        "markdownify": 2
+      },
+      "total": 7
+    },
+    "crawl4": {
+      "scores": {
+        "spider": 2,
+        "scrapy": 5
+      },
+      "total": 6,
+      "scrapy_version": "2.20.0",
+      "cases": {
+        "raw": {
+          "spider": "invalid",
+          "scrapy": "<p>Sale</p>",
+          "expected": "<p>Sale</p>"
+        },
+        "stored": {
+          "spider": "invalid",
+          "scrapy": "<p>Sale</p>",
+          "expected": "<p>Sale</p>"
+        },
+        "wrapped": {
+          "spider": "<p>Sale</p>",
+          "scrapy": "<p>Sale</p>",
+          "expected": "<p>Sale</p>"
+        },
+        "bad-checksum": {
+          "spider": "invalid",
+          "scrapy": "invalid",
+          "expected": "invalid"
+        },
+        "one-byte-over": {
+          "spider": "invalid",
+          "scrapy": "returned 2097152 bytes",
+          "expected": "limit"
+        },
+        "oversize": {
+          "spider": "invalid",
+          "scrapy": "limit",
+          "expected": "limit"
+        }
+      }
+    },
+    "reader5": {
+      "version": "2.4.0",
+      "fields": [
+        "title",
+        "author",
+        "published_day",
+        "canonical"
+      ],
+      "results": [
+        {
+          "expected": [
+            "East pier reopens",
+            "Ken Adams",
+            "2023-08-01",
+            "https://example.org/news/pier"
+          ],
+          "spider": [
+            "Daily Bulletin",
+            "",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "East pier reopens",
+            "Ken Adams",
+            "2023-08-01",
+            ""
+          ]
+        },
+        {
+          "expected": [
+            "Rail & ferry link approved",
+            "Sam Lin; Rina Shah",
+            "2024-01-17",
+            "https://example.org/news/rail"
+          ],
+          "spider": [
+            "Daily Bulletin",
+            "",
+            "",
+            ""
+          ],
+          "trafilatura": [
+            "Rail & ferry link approved",
+            "Sam Lin; Rina Shah",
+            "2024-01-17",
+            ""
+          ]
+        }
+      ],
+      "scores": {
+        "spider": 0,
+        "trafilatura": 6
+      },
+      "total": 8
+    },
+    "markup5": {
+      "versions": {
+        "cmarkgfm": "2025.10.22",
+        "markdownify": "1.2.4"
+      },
+      "results": [
+        {
+          "source": "<p>---</p>",
+          "expected": "<p>---</p>",
+          "spider": "<hr />",
+          "markdownify": "<hr />"
+        },
+        {
+          "source": "<p>-</p>",
+          "expected": "<p>-</p>",
+          "spider": "<ul>\n<li></li>\n</ul>",
+          "markdownify": "<ul>\n<li></li>\n</ul>"
+        },
+        {
+          "source": "<p>+</p>",
+          "expected": "<p>+</p>",
+          "spider": "<ul>\n<li></li>\n</ul>",
+          "markdownify": "<ul>\n<li></li>\n</ul>"
+        },
+        {
+          "source": "<p>Out of stock<br>---</p>",
+          "expected": "<p>Out of stock<br />\n---</p>",
+          "spider": "<h2>Out of stock</h2>",
+          "markdownify": "<h2>Out of stock</h2>"
+        },
+        {
+          "source": "<p>Pending<br>===</p>",
+          "expected": "<p>Pending<br />\n===</p>",
+          "spider": "<h1>Pending</h1>",
+          "markdownify": "<h1>Pending</h1>"
+        },
+        {
+          "source": "<p>-20%</p>",
+          "expected": "<p>-20%</p>",
+          "spider": "<p>-20%</p>",
+          "markdownify": "<p>-20%</p>"
+        },
+        {
+          "source": "<hr>",
+          "expected": "<hr />",
+          "spider": "<hr />",
+          "markdownify": "<hr />"
+        },
+        {
+          "source": "<p>Type <code> a </code> exactly</p>",
+          "expected": "<p>Type <code> a </code> exactly</p>",
+          "spider": "<p>Type <code>a</code> exactly</p>",
+          "markdownify": "<p>Type  <code>a</code>  exactly</p>"
+        },
+        {
+          "source": "<p>Copy <code>  x  </code>.</p>",
+          "expected": "<p>Copy <code>  x  </code>.</p>",
+          "spider": "<p>Copy <code> x </code>.</p>",
+          "markdownify": "<p>Copy  <code>x</code> .</p>"
+        },
+        {
+          "source": "<p><code>line\n\nbreak</code></p>",
+          "expected": "<p><code>line  break</code></p>",
+          "spider": "<p>`line</p>\n<p>break`</p>",
+          "markdownify": "<p><code>line break</code></p>"
+        },
+        {
+          "source": "<p><code> </code></p>",
+          "expected": "<p><code> </code></p>",
+          "spider": "<p><code> </code></p>",
+          "markdownify": ""
+        }
+      ],
+      "scores": {
+        "spider": 3,
+        "markdownify": 2
+      },
+      "total": 11
+    },
+    "crawl5": {
+      "scores": {
+        "spider": 2,
+        "feedparser": 5
+      },
+      "total": 5,
+      "feedparser_version": "6.0.12",
+      "cases": {
+        "default": {
+          "expected": [
+            "https://news.test/one"
+          ],
+          "spider": [],
+          "feedparser": [
+            "https://news.test/one"
+          ]
+        },
+        "explicit": {
+          "expected": [
+            "https://news.test/two"
+          ],
+          "spider": [],
+          "feedparser": [
+            "https://news.test/two"
+          ]
+        },
+        "opaque": {
+          "expected": [],
+          "spider": [],
+          "feedparser": []
+        },
+        "preferred-link": {
+          "expected": [
+            "https://news.test/two"
+          ],
+          "spider": [
+            "https://news.test/two"
+          ],
+          "feedparser": [
+            "https://news.test/two"
+          ]
+        },
+        "mixed": {
+          "expected": [
+            "https://news.test/one",
+            "https://news.test/two"
+          ],
+          "spider": [
+            "https://news.test/two"
+          ],
+          "feedparser": [
+            "https://news.test/one",
+            "https://news.test/two"
+          ]
+        }
+      }
+    },
+    "frames": {
+      "pages": 48,
+      "bytes": 5267030,
+      "median_ms": 19.100572,
+      "samples_ns": [
+        22532329,
+        13482913,
+        15493890,
+        22920113,
+        19100572,
+        23413526,
+        17688049
+      ],
+      "output": "7573c0e4c3b7f46682c3d60e012e8ef37be5348a94acf92a4511b68a7675241c"
+    },
+    "links": {
+      "version": "2.20.0",
+      "total": 100,
+      "scores": {
+        "scrapy": 100,
+        "spider": 0
+      },
+      "samples_ns": {
+        "scrapy": [
+          18769984,
+          19046541,
+          19309045,
+          16151942,
+          15608693,
+          17545711,
+          16859136
+        ]
+      },
+      "scrapy_ms": 17.545711
+    },
+    "mixed": {
+      "version": "2.20.0",
+      "total": 100,
+      "scores": {
+        "scrapy": 100,
+        "spider": 0
+      },
+      "samples_ns": {
+        "scrapy": [
+          8990238,
+          8515032,
+          8208561,
+          7453563,
+          7333934,
+          6469452,
+          8603204
+        ]
+      },
+      "scrapy_ms": 8.208561
+    },
+    "selection": {
+      "lxml": "6.2.1",
+      "scrapling": "0.5.4",
+      "total": 100,
+      "scores": {
+        "scrapling": 100,
+        "lxml": 100,
+        "spider": 0,
+        "spider_xpath": 0
+      },
+      "samples_ns": {
+        "scrapling": [
+          2234686,
+          3128111,
+          2936792,
+          2536169,
+          2373344,
+          2448246,
+          2155606
+        ],
+        "lxml": [
+          1804408,
+          1813471,
+          1898678,
+          1699179,
+          1677025,
+          1682313,
+          1701352
+        ]
+      },
+      "scrapling_ms": 2.448246,
+      "lxml_ms": 1.701352
+    },
+    "many": {
+      "lxml": "6.2.1",
+      "scrapling": "0.5.4",
+      "total": 1000,
+      "scores": {
+        "scrapling": 1000,
+        "lxml": 1000,
+        "spider": 0,
+        "spider_xpath": 0
+      },
+      "samples_ns": {
+        "scrapling": [
+          26531441,
+          26830662,
+          27810516,
+          26450078,
+          25550243,
+          28223609,
+          27285877,
+          28759076,
+          24254332
+        ],
+        "lxml": [
+          17315804,
+          18247688,
+          20329632,
+          17182693,
+          18780139,
+          19442857,
+          19016646,
+          18805347,
+          17622025
+        ]
+      },
+      "scrapling_ms": 26.830662,
+      "lxml_ms": 18.780139
+    }
+  }
+}

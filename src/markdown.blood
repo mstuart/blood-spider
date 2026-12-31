@@ -8,10 +8,9 @@ priv fn md_literal(text: str) -> str {
     // A dash or equals run can underline the preceding line as a heading.
     if s.starts_with("-") || s.starts_with("=") {
         let marker = s.byte(0)
-        let only_marks = true
-        for i in 1..s.len() {
-            if s.byte(i) != marker && s.byte(i) != ' ' { only_marks = false; break }
-        }
+        let only_marks = for i in 1..s.len() {
+            if s.byte(i) != marker && s.byte(i) != ' ' { break false }
+        } else { true }
         if only_marks { return "\\$s" }
     }
     if s == "+" || s.starts_with("#") || s.starts_with("- ") || s.starts_with("+ ") || s.starts_with("!") {

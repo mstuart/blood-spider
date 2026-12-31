@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.10.1 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.11.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -76,7 +76,7 @@ printf '%s\n' '"<a href=\"../report\">Read</a>"' | spider batch links https://ex
 # {"ok":true,"links":["https://example.org/report"]}
 ```
 
-For pages with different base URLs, omit `BASE_URL`. Each line must then be an object with exactly two strings, `url` and `html`. Spider resolves links independently for each line. Invalid records produce `expected_page` or `invalid_url` errors and processing continues.
+For pages with different base URLs, omit `BASE_URL`. Each line must then be an object with exactly two strings, `url` and `html`. Spider resolves links independently for each line. A missing, duplicate or unexpected field produces `expected_page`. An unusable URL produces `invalid_url`. Encoding and size checks still apply.
 
 ```sh
 printf '%s\n' '{"url":"https://example.org/docs/","html":"<a href=faq>FAQ</a>"}' | spider batch links
@@ -161,7 +161,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.10.1`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.11.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                               |
 | ------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |

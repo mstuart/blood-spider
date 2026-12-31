@@ -41,8 +41,8 @@ try {
     "LICENSE",
     ...files.filter((file) => file.startsWith("examples/")),
   ]);
-  await copyFile(source, "dist/blood-spider-0.10.1.zip");
-  await copyFile(examples, "dist/blood-spider-examples-0.10.1.zip");
+  await copyFile(source, "dist/blood-spider-0.11.0.zip");
+  await copyFile(examples, "dist/blood-spider-examples-0.11.0.zip");
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

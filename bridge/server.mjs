@@ -20,7 +20,7 @@ import { parseArgs, promisify } from "node:util";
 
 import { sessionOptions } from "../renderer/session-options.mjs";
 
-const identity = { name: "blood-spider-bridge", version: "0.17.0" };
+const identity = { name: "blood-spider-bridge", version: "0.17.1" };
 const options = {
   ...sessionOptions,
   http: { type: "string" },

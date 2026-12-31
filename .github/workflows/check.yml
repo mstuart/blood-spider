@@ -93,6 +93,8 @@ jobs:
       - run: python3 -I -B benchmarks/wcxb/run.py --verify
       - run: python3 -I -B benchmarks/reserved/run.py --verify
       - run: python3 -I -B benchmarks/slots/run.py --verify
+      - run: python3 -I -B benchmarks/figures/run.py --verify
+      - run: python3 -I -B benchmarks/figures/check.py ./spider
       - name: Check saved associations, field recovery and reader limits
         run: |
           python3 -I -B benchmarks/associations/test.py

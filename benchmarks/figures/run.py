@@ -1,0 +1,108 @@
+"""Compare article extraction on the two previously scored WCXB splits."""
+
+import argparse
+import json
+import sys
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+PIN = "c580dadafd4f877d11e6141935cde1cbf210ee501f371f0dbafbdd1338e11370"
+
+
+def baseline():
+    # Use the original verifiers to reconstruct their last approved rows.
+    with redirect_stdout(StringIO()):
+        test = cards.expected()
+        dev_rows = reserved.manifest()
+        dev = slots.expected(dev_rows)["readers"]["candidate"]["rows"]
+    return {
+        "dev": (dict(zip(dev_rows, dev, strict=True)), [v[-2:] for v in dev_rows.values()], slots.PIN),
+        "test": (test, wcxb.archived()["snippet_totals"], cards.PIN),
+    }
+
+
+def compare(binary, repo, prior):
+    info = wcxb.articles.binary_info(binary)
+    report = {"reader": info, "splits": {}}
+    with TemporaryDirectory() as work:
+        page = Path(work) / "page.html"
+        for split, (before, labels, pin) in prior.items():
+            if split == "dev":
+                documents = reserved.selected(repo, reserved.manifest())
+            else:
+                documents = ((key, item, raw) for key, _, item, raw in wcxb.inputs(repo))
+            changes = {}
+            rows = []
+            for (key, item, raw), expected in zip(documents, before, strict=True):
+                wcxb.require(key == expected, "input order")
+                page.write_bytes(raw)
+                row = wcxb.count(item, *wcxb.articles.extract(binary, page))
+                rows.append(row)
+                if row != before[key]:
+                    changes[key] = row
+            report["splits"][split] = dict(previous=pin, changes=changes, scores=wcxb.summary(rows, labels))
+    wcxb.require(wcxb.articles.binary_info(binary) == info, "executable changed")
+    return report
+
+
+def verify(report, prior):
+    wcxb.require(report["splits"].keys() == prior.keys(), "wrong split")
+    for split, (before, labels, pin) in prior.items():
+        record = report["splits"][split]
+        wcxb.require(record["previous"] == pin, "wrong prior report")
+        after = before.copy()
+        print(split, "previous", wcxb.summary(list(before.values()), labels))
+        for key, row in record["changes"].items():
+            old = before[key]
+            wcxb.require(old[0] + old[2] == row[0] + row[2] and old[3] + old[5] == row[3] + row[5],
+                         "reference length changed")
+            wcxb.require(old[-1] != row[-1], "unchanged output hash")
+            after[key] = row
+            print(split, key, "F1", wcxb.word_scores(old)[2], "to", wcxb.word_scores(row)[2],
+                  "word counts", old[:3], "to", row[:3])
+        scores = wcxb.summary(list(after.values()), labels)
+        wcxb.require(scores == record["scores"], "score drift")
+        print(split, "new", scores)
+        print(split, len(record["changes"]), "changed pages of", len(before))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--measure", type=Path)
+    mode.add_argument("--replay", type=Path)
+    mode.add_argument("--verify", action="store_true")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--wcxb", type=Path)
+    parser.add_argument("--benchmarks", type=Path, default=HERE.parent)
+    args = parser.parse_args()
+    if not args.verify and not args.wcxb:
+        parser.error("provide --wcxb for a live run")
+    if bool(args.measure) != bool(args.output) or (args.output and args.output.exists()):
+        parser.error("use --measure with a new --output file")
+    sys.path.insert(0, str(args.benchmarks.resolve()))
+    from cards import run as cards
+    from reserved import run as reserved
+    from slots import run as slots
+
+    wcxb = cards.depth.wcxb
+    slots.wcxb = reserved.wcxb = wcxb
+    slots.reserved = reserved
+    prior = baseline()
+    if args.measure:
+        report = compare(args.measure.resolve(strict=True), args.wcxb, prior)
+        with args.output.open("x") as output:
+            json.dump(report, output, indent=2)
+            output.write("\n")
+    else:
+        raw = (HERE / "results.json").read_bytes()
+        wcxb.require(wcxb.digest(raw) == PIN, "archived results changed")
+        report = json.loads(raw)
+    verify(report, prior)
+    if args.replay:
+        live = compare(args.replay.resolve(strict=True), args.wcxb, prior)
+        wcxb.require(live["splits"] == report["splits"], "page outputs, statuses or scores changed")
+        print(live["reader"], "480 pages matched")

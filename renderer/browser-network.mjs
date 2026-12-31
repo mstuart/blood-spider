@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { apiRecord } from "./browser-api.mjs";
 import { robots } from "./browser-robots.mjs";
 
-const agent = "BloodSpider/0.17.0";
+const agent = "BloodSpider/0.17.1";
 const MiB = 1024 * 1024;
 const redirectCodes = [301, 302, 303, 307, 308];
 export const resources = ["script", "stylesheet", "font", "image", "media", "xhr", "fetch"];
@@ -178,9 +178,12 @@ export async function network(plan, signal) {
     });
     await devtools.send("Network.enable");
 
-    async function serve({ requestId, networkId, request, resourceType, frameId }) {
-      const sequence = ++requests;
-      if (sequence > 256) return stop("request limit reached");
+    const redirectStarts = new Map();
+    async function serve({ requestId, redirectedRequestId, networkId, request, resourceType, frameId }) {
+      if (++requests > 256) return stop("request limit reached");
+      // Count and authorize every hop, but a redirect still belongs to the
+      // original fetch or XHR when deciding which interaction started it.
+      const sequence = redirectStarts.get(redirectedRequestId) ?? requests;
       // The Network event may arrive just after the interception event.
       // Never accept a misclassified API request if a filter could be bypassed.
       if (networkId && ["XHR", "Fetch"].includes(resourceType) && !types.has(networkId)) {
@@ -222,6 +225,7 @@ export async function network(plan, signal) {
       const { response, body } = reply;
       const { status } = response;
       if (main && !reply.location) result.status = status;
+      if (reply.location && plan.capture === "api") redirectStarts.set(requestId, sequence);
 
       // Node decoded the entity. Preserve origin policy and cookie headers,
       // omitting wire encodings, speculative preloads and reporting endpoints.

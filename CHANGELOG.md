@@ -1,23 +1,19 @@
-# Blood Spider 0.17.0
+# Blood Spider 0.17.1
 
-Use the same approved layouts for an entire stream of saved pages. The article reader also checks a small set of populated layout containers when its usual passes find no story.
+This patch fixes three cases where an extraction could look successful and still return stale or incomplete data.
 
-## Check more than one approved layout
+## Wait for a fresh API response
 
-Record two to eight trusted examples and combine them with `spider learn`. Then run the following command from the repository root with the `layouts.json` file from the [worked example](https://github.com/mstuart/blood-spider/blob/v0.17.0/docs/memory.md).
+A request that starts before a click can finish redirecting after the click. Previously, the final response could satisfy `waitApi`. Spider now tracks the original request through the redirect chain. A fresh request can still follow redirects and satisfy the wait. Use a [field condition](https://github.com/mstuart/blood-spider/blob/v0.17.1/docs/browser.md) to distinguish responses that start after the same interaction.
 
-```sh
-python3 -c 'from pathlib import Path
-import json
-for name in ("second", "changed"):
-    print(json.dumps(Path(f"examples/memory/{name}.html").read_text(encoding="utf-8")))' |
-  ./spider batch extract --memory layouts.json --recover-at 88
-```
+## Keep tables in articles
 
-The second reply contains price 14 for product A. Omit the threshold to review candidates first. Every page uses the same approved layouts, even if an earlier frame fails. The [client examples](https://github.com/mstuart/blood-spider/blob/v0.17.0/docs/integrations.md#use-several-approved-layouts) show the equivalent Python, JavaScript and Rust options. Use matching client and CLI versions.
+The article reader now includes regular data tables directly inside a figure in an article. It skips mixed photo and table figures and tables marked for presentation.
 
-## Review the article results
+On [480 previously scored articles](https://github.com/mstuart/blood-spider/tree/v0.17.1/benchmarks/figures), the change improved word F1 on nine pages and left the other 471 unchanged. The reader recovered 3,677 reference words and added 78 extra words. These pages informed development. The release workflow now checks the Linux archive on 2,305 saved pages.
 
-On [330 articles from 320 previously unscored domains](https://github.com/mstuart/blood-spider/tree/v0.17.0/benchmarks/reserved), Spider 0.16 and 0.15 scored 0.9225 mean word F1. Trafilatura 2.4 scored 0.9413. Both Spider builds missed ten articles.
+## Keep Word identifiers and quantities separate
 
-After reviewing the misses, we added a bounded pass for pages where a container still carries a placeholder marker after the story loads. The [regression replay](https://github.com/mstuart/blood-spider/tree/v0.17.0/benchmarks/slots) recovered two stories. It scored 0.9284 with eight misses. The other 328 outputs stayed the same. These pages informed the change. The result cannot establish accuracy on new domains.
+The optional [document reader](https://github.com/mstuart/blood-spider/blob/v0.17.1/docs/documents.md) now converts Word’s nonbreaking hyphens and positioned tabs to plain hyphens and tabs. A lot identifier like `AC-12` and the adjacent quantity `19 cartons` stay separate.
+
+Use the renderer and document reader from this tag with the matching CLI. The previous release introduced [batch checks against several approved layouts](https://github.com/mstuart/blood-spider/releases/tag/v0.17.0).

@@ -251,6 +251,22 @@ def office(tmp):
     text_box = "<txbxContent><p><r><t>Caption</t></r></p></txbxContent>"
     archive(doc, main, {main: body.replace("</r>", text_box + "</r>")})
     assert run("read", doc)["text"] == "Field Notes\n\nCaption"
+    # Word can store punctuation and spacing as run elements. Dropping them
+    # silently merges the lot ID with the quantity in the same table cell.
+    manifest = f"""<w:document xmlns:w="{W}"><w:body><w:tbl>
+      <w:tr><w:tc><w:p><w:r><w:t>Lot AC</w:t><w:noBreakHyphen/><w:t>12</w:t>
+        <w:ptab w:alignment="right" w:relativeTo="margin" w:leader="dot"/>
+        <w:t>19 cartons</w:t></w:r></w:p></w:tc></w:tr>
+      <w:tr><w:tc><w:p><w:r><w:t>Lot AC</w:t></w:r><w:r><w:noBreakHyphen/></w:r>
+        <w:r><w:t>13</w:t><w:tab/><w:t>8 cartons</w:t><w:br/><w:t>Fragile</w:t></w:r>
+        </w:p></w:tc></w:tr>
+    </w:tbl></w:body></w:document>"""
+    archive(doc, main, {main: manifest})
+    result = run("read", doc)
+    assert [(b["location"], b["text"]) for b in result["blocks"]] == [
+        (main + "#w:p[1]", "Lot AC-12\t19 cartons"),
+        (main + "#w:p[2]", "Lot AC-13\t8 cartons\nFragile"),
+    ]
     for parts in [
         {main: "<!DOCTYPE document>" + body},
         {main: body, "../escape": "unsafe"},

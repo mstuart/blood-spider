@@ -7,6 +7,9 @@ export async function reserved(repo) {
   const replay = JSON.parse(
     await readFile("../benchmarks/slots/results.json", "utf8")
   );
+  const { splits } = JSON.parse(
+    await readFile("../benchmarks/figures/results.json", "utf8")
+  );
   const { bootstrap, ids, readers } = report;
   const { delta, low, high } = bootstrap.word_f1_differences.trafilatura;
   const rows = [
@@ -30,5 +33,6 @@ export async function reserved(repo) {
 <p>The mean difference for Spider 0.16 minus Trafilatura was ${delta.toFixed(4)}. The 95% interval from resampling whole domains ran from ${low.toFixed(4)} to ${high.toFixed(4)}. <a href="${repo}/tree/main/benchmarks/reserved">Check the sample, outputs and scoring rules</a>.</p>
 <h3>What changed after review?</h3>
 <p>A later reader recovered ${Object.keys(replay.changes).length} of the missed articles after checking for stories within populated layout placeholders. It scored ${replay.scores.word.f1.toFixed(4)} mean word F1 and still missed ${replay.scores.abstentions} articles. These pages informed the change, so the second result measures a regression test. <a href="${repo}/tree/main/benchmarks/slots">Compare both recovered articles</a>.</p>
+<p>Reading tables inside figures improved ${Object.keys(splits.dev.changes).length} of these articles. Mean word F1 rose to ${splits.dev.scores.word.f1.toFixed(4)}. Spider still missed ${splits.dev.scores.abstentions} articles. On a separate 150-page replay, F1 reached ${splits.test.scores.word.f1.toFixed(4)} with a small drop in precision. <a href="${repo}/tree/main/benchmarks/figures">Inspect every change on both sets</a>.</p>
 </section>`;
 }

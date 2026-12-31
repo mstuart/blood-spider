@@ -96,8 +96,28 @@ class Fixture(BaseHTTPRequestHandler):
                 return send('{"ready":true,"price":0}', "application/json", status=503)
             price = 20 if self.path.endswith("?initial") else 22
             return send(json.dumps({"ready": True, "price": price}), "application/json")
+        if path == "/redirect-refresh":
+            # A click releases an older fetch. Both redirect hops and the
+            # final JSON arrive after the click, with no fresh price request.
+            return send("""<button>Release</button><script>
+              const earlier = fetch('/pending-quote').then(r => r.json());
+              fetch('/gate');
+              document.querySelector('button').onclick = async function () {
+                await fetch('/release');
+                await earlier;
+                this.textContent = 'Done';
+              };
+              </script>""")
+        if path == "/pending-quote":
+            self.server.pending.set()
+            if not self.server.release.wait(5):
+                return send(status=503)
+            return send(status=302, Location="/quote-hop")
+        if path == "/quote-hop":
+            return send(status=307, Location="/price?secret")
         if path == "/refresh":
             # The first matching request is still pending at click time.
+            # The fresh XHR follows a redirect and must satisfy the wait.
             return send("""<button>Refresh</button><script>
               const earlier = fetch('/price?old').then(r => r.json());
               fetch('/gate');
@@ -106,7 +126,7 @@ class Fixture(BaseHTTPRequestHandler):
                 await earlier;
                 setTimeout(() => {
                   const xhr = new XMLHttpRequest();
-                  xhr.open('GET', '/price?secret');
+                  xhr.open('GET', '/quote-hop');
                   xhr.send();
                 }, 300);
               };
@@ -207,6 +227,23 @@ def check_api_waits(run, site, saved, native):
     prices = [r for r in result["pages"][0]["network"] if r["url"].endswith("/price")]
     assert [(r["type"], r["json"]["price"]) for r in prices] == [("fetch", 10), ("xhr", 12)], result
     assert "secret" not in json.dumps(result)
+
+    # A redirect continues the original fetch. The completed projection
+    # stays available for capture, but belongs to the pre-click request.
+    site.pending = threading.Event()
+    site.release = threading.Event()
+    redirected = {"url": site.origin + "/redirect-refresh", "htmlPath": str(saved), "actions": [
+        {"waitApi": "/gate", "timeoutMs": 3000}, {"click": "button"},
+        {"wait": "button", "text": "Done"},
+        {"waitApi": "/price", "timeoutMs": 300},
+    ]}
+    before = len(site.log)
+    error = run([redirected], capture="api", api=[
+        {"path": "/price", "fields": ["price"]}, {"path": "/gate", "fields": ["id"]},
+    ], success=False)
+    assert "page 1 action 4 failed" in error and not saved.exists(), error
+    paths = [path for path, *_ in site.log[before:] if path in ("/release", "/quote-hop", "/price?secret")]
+    assert paths == ["/release", "/quote-hop", "/price?secret"], paths
 
     # A failed action before waitApi stops the plan immediately. Neither
     # a previous page's projection nor its pending output can survive it.

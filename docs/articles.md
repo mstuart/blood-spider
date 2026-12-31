@@ -79,6 +79,20 @@ Without `--stream`, the default is a JSON array. Pass `--format jsonl` for a buf
 
 The reader joins inline fragments, scores the amount of prose relative to links, and favors semantic containers. It filters common page furniture such as navigation, cookie banners, sidebars and sharing controls. It can withhold an index with two similarly sized stories. If a group of recommendation cards competes with a longer section of prose outside those cards, the reader can select that separate section. Short announcements, dense lists, quoted posts, captions, tables and pages that depend on JavaScript still need review. To investigate, [inspect the saved page](inspect.md) or use [Chromium](browser.md) to capture the rendered HTML.
 
+## Read a table in a story
+
+Some publishers put a data table inside a `figure` element. Inside an `article`, Spider can read one such table directly inside the figure. A two-column timetable with rows for North Pier and West Pier produces text like this.
+
+```text
+Stop Time
+
+North Pier 8
+
+West Pier 9
+```
+
+The table needs at least two rows and two columns, with the same number of cells in every row. A photograph alongside the table, a nested table, spanning cells or a presentation role can cause Spider to skip the figure. The reader omits the figure caption. Use [a schema](pages/guide.md) if you need a separate value for each cell. See the [measured changes on nine articles](../benchmarks/figures/README.md).
+
 ## Use the Blood API
 
 ```blood

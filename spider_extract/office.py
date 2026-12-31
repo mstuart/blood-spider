@@ -172,7 +172,12 @@ def properties(doc, package):
 
 
 def paragraphs(doc, root, part, prefix, **extra):
-    paragraph, text, br, tab = (tag(prefix + ":" + key) for key in ("p", "t", "br", "tab"))
+    paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
+    controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
+    if prefix == "w":
+        # Match python-docx plain text. Keep a visible hyphen and a separator
+        # for a positioned tab without guessing its width or leader pattern.
+        controls.update({tag("w:noBreakHyphen"): "-", tag("w:ptab"): "\t", tag("w:cr"): "\n"})
     for i, p in enumerate(root.iter(paragraph), 1):
         pieces = []
         walker = etree.iterwalk(p, events=("start",))
@@ -183,10 +188,10 @@ def paragraphs(doc, root, part, prefix, **extra):
                 walker.skip_subtree()
             elif node.tag == text:
                 pieces.append(node.text or "")
-            elif node.tag in (br, tag("w:cr")):
-                pieces.append("\n")
-            elif node.tag == tab:
-                pieces.append("\t")
+            elif node.tag in controls:
+                # Word also uses w:tab in paragraph properties to define tab stops.
+                if prefix != "w" or node.getparent().tag == run:
+                    pieces.append(controls[node.tag])
         doc.block(
             "".join(pieces),
             evidence(f"{part}#{prefix}:p[{i}]", "paragraph", 85, "Text runs in XML order"),

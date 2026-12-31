@@ -559,3 +559,53 @@ test "article keeps an earlier layout recovery ahead of unrelated placeholder te
     assert article("<div class='entry-placeholder' role='form'>$title<div class='main-content'>$p$p$p</div></div>")?.text.is_empty()
     assert article("<div class='layout-with-footer'>$slot</div>")?.blocks == 3
 }
+
+test "article keeps data rows wrapped in a figure and omits its caption" {
+    let lead = "The revised ferry timetable takes effect on the first day of next month."
+    let tail = "The pier will reopen after repairs are complete."
+    let header = "<thead><tr><th>Stop</th><th>Time</th></tr></thead>"
+    let rows = "<tbody><tr><td>North <em>Pier</em></td><td>8</td></tr><tr><td>West</td><td>9</td></tr></tbody>"
+    let grid = "<table>$header$rows</table>"
+    let caption = "<figcaption>Photo of the canal crossing taken on Monday morning.</figcaption>"
+    let expected = "$lead\n\nStop Time\n\nNorth Pier 8\n\nWest 9\n\n$tail"
+    for body in [grid.clone(), "<figure> $grid </figure>", "<figure role='figure'>$caption$grid</figure>",
+        "<figure>$grid$caption</figure>"] {
+        let doc = Document.parse("<article><h1>Timetable</h1><p>$lead</p>$body<p>$tail</p></article>")?
+        let story = doc.article()?
+        assert story.title == "Timetable" && story.blocks == 5 && story.text == expected
+    }
+    let plain = article("<article><p>$lead</p><figure><table>$rows</table></figure></article>")?
+    assert plain.text == "$lead\n\nNorth Pier 8\n\nWest 9"
+}
+
+test "article excludes mixed figures, layout tables and unstructured cells" {
+    let lead = "The harbor market will reopen early tomorrow morning."
+    let row = "<tr><td>Item</td><td>Price</td></tr>"
+    let grid = "<table>$row$row</table>"
+    for content in ["<img src='x'>$grid", "$grid$grid", "Photo $grid", "$grid<p>Picture credit.</p>",
+        "<table role='presentation'>$row$row</table>", "<table role='none'>$row$row</table>",
+        "<table>$row</table>", "<table><tr><td>Only</td></tr><tr><td>One</td></tr></table>",
+        "<table>$row<tr><td colspan='2'>One cell</td></tr></table>",
+        "<table>$row<tr><td>One</td><td>$grid</td></tr></table>"] {
+        let story = article("<article><p>$lead</p><figure>$content</figure></article>")?
+        assert story.text == lead
+    }
+    assert article("<main><p>$lead</p><figure>$grid</figure></main>")?.text == lead
+}
+
+test "article applies visibility and control rules to data figures" {
+    let lead = "The station will run additional services in the evenings."
+    let visible = "<tr><td>Station</td><td>Hours</td></tr>"
+    let masked = "<tr aria-hidden='true'><td>Private</td><td>Note</td></tr>"
+    let row = "<tr><td>North<span hidden>Secret</span></td><td>Evening</td></tr>"
+    let grid = "<table>$visible$masked$row</table>"
+    assert article("<article><p>$lead</p><figure>$grid</figure></article>")?.text == "$lead\n\nStation Hours\n\nNorth Evening"
+    for attrs in ["hidden", "inert", "aria-hidden='true'", "style='display:none'", "role='navigation'",
+        "role='img'", "class='comments'", "class='related'", "class='newsletter'"] {
+        assert article("<article><p>$lead</p><figure $attrs>$grid</figure></article>")?.text == lead
+    }
+    for attrs in ["hidden", "role='presentation'", "class='advertisement'", "aria-hidden='true'"] {
+        let block = "<figure><table $attrs>$visible$row</table></figure>"
+        assert article("<article><p>$lead</p>$block</article>")?.text == lead
+    }
+}

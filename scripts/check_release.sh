@@ -24,5 +24,6 @@ module=codeberg.org/readeck/go-readability/v2@v2.1.3
 go mod download "$module"
 "$py" -I -B benchmarks/replay_reader.py --spider "$work/spider" --articles "$work/articles" \
   --snippets "$work/snippets" --readability "$(go env GOMODCACHE)/$module/test-pages" > "$work/report.json"
+bash scripts/check_layouts.sh "$work/spider"
 cp "$work/report.json" "$output"
 cat "$output"

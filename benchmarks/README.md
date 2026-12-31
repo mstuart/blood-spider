@@ -1,6 +1,8 @@
 # Benchmark Blood Spider
 
-The latest [reserved domain comparison](reserved/) checks both 0.16 and 0.15 against Trafilatura on 330 articles across 320 domains. Spider returned more exact articles but missed ten. All ten contribute zero to the primary score. A [subsequent replay](slots/) measured how many the revised reader recovered.
+For 0.17.1, [check how the article reader handles tables inside figures](figures/). The reader matched 3,677 more reference words and included 78 extra words across nine changed pages. All nine improved on word F1. These pages helped us develop the change.
+
+The [reserved domain comparison](reserved/) checks both 0.16 and 0.15 against Trafilatura on 330 articles across 320 domains. Spider returned more exact articles but missed ten. All ten contribute zero to the primary score. A [subsequent replay](slots/) measured how many the revised reader recovered.
 
 For 0.16, compare [one command per page with a persistent batch](checked/), [incremental and full queue exports](changes/), [memory and speed on sustained HTTP and HTTPS crawls](sustained/) and [article precision on repeated preview cards](cards/).
 

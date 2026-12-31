@@ -11,12 +11,25 @@ export type Page<T> =
   | { ok: boolean; value: T; error?: never }
   | { ok: false; error: string; value?: never };
 
+export interface Row {
+  key: string;
+  ok: boolean;
+  data: Record<string, string | number | boolean | null>;
+  status: Record<string, string>;
+}
+
+export type ExtractOptions =
+  | { schema: string; baseline?: never; recoverAt?: never }
+  | { baseline: string; schema?: never; recoverAt?: number };
+
 export class SpiderError extends Error {}
 
 export class Spider {
   constructor(options?: { binary?: string; timeoutMs?: number });
   binary: string;
   timeoutMs: number;
+  extract(html: string, options: ExtractOptions): Promise<Row[]>;
+  extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;
   css(html: string, selector: string): Promise<string[]>;
   xpath(html: string, expression: string): Promise<string[]>;
   links(html: string, baseUrl: string): Promise<string[]>;

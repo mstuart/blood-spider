@@ -21,3 +21,29 @@ test "batch distinguishes absent text from invalid records" {
     let bad: Vec<u8> = [255]
     assert batch_record("markdown", bad.view_of()).line.contains("invalid_utf8")
 }
+
+test "batch fields keep types, optional absence and rejected values separate" {
+    let json = r#"{"rows":"section","fields":[{"name":"fare","css":"b","type":"integer"},{"name":"note","css":"i","required":false}]}"#
+    let rule = BatchExtraction { plan: parse_prepared(json)? }
+    let first = batch_fields("<section><b>42</b></section>",rule)
+    assert first.ok
+    assert first.line == "{\"ok\":true,\"rows\":[{\"key\":\"0\",\"ok\":true,\"data\":{\"fare\":42,\"note\":null},\"status\":{\"fare\":\"ok\",\"note\":\"absent\"}}]}\n"
+    assert batch_fields("<p>no section</p>",rule).line.contains("no_rows")
+    let mixed = batch_fields("<section><b>private</b></section><section><b>84</b><i>Hello</i></section>",rule)
+    assert !mixed.ok && !mixed.line.contains("private") && !mixed.line.contains("fingerprint")
+    assert mixed.line.contains("\"fare\":null") && mixed.line.contains("\"fare\":84")
+    assert batch_fields("<section><b>42</b></section>",rule).line == first.line
+}
+
+test "batch recovery compares every page to the trusted baseline" {
+    let plan = parse_prepared(r#"{"fields":[{"name":"fare","css":"b.price","type":"integer","witness":"[aria-labelledby]"}]}"#)?
+    let html = "<b class=price aria-labelledby='x y'>28</b><span id=x>Day</span><span id=y>Fare</span>"
+    let prior = plan.extract(html,[])?
+    let rule = BatchExtraction { plan: move plan, prior: move prior, minimum: 75 }
+    let revised = html.replace("28","38").replace("id=x","id=h").replace("x y","h y")
+    let wrong = batch_fields(revised.replace("Fare","Tax"),rule)
+    assert !wrong.ok && wrong.line.contains("\"fare\":null") && !wrong.line.contains("38")
+    let accepted = batch_fields(revised,rule)
+    assert accepted.ok && accepted.line.contains("\"fare\":38") && accepted.line.contains("recovered")
+    assert batch_fields(html,rule).ok
+}

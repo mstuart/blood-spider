@@ -225,9 +225,14 @@ priv fn export_snapshot(path: str) -> bsqlite.Database needs { std.sys.Fs, std.s
 
 // Serialize last-reader WAL cleanup with the next database open, even if
 // the stream failed. Do not hold the lock while stdout is blocked.
-priv fn frontier_export(path: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { bsqlite.Error } {
+priv fn frontier_export(path: str, cfg: FrontierConfig) needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { bsqlite.Error } {
+    let changes = cfg.action == "changes"
+    if changes { enable_changes(path,cfg.after_id)? }
     let db = export_snapshot(path)?
-    let streamed = try stream_export(mut db)
+    let streamed: Result<(), bsqlite.Error> = try {
+        if changes { stream_changes(mut db,cfg.after_id,cfg.limit)? }
+        else { stream_export(mut db)? }
+    }
     let guard = frontier_guard(path) ?? {
         bsqlite.Database.close(move db)
         fail bsqlite.Error.Busy

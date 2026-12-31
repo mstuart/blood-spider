@@ -29,8 +29,68 @@ function encode(pages) {
   return frames;
 }
 
+function extractArgs(options) {
+  if (!options || typeof options !== "object" || Array.isArray(options) ||
+      Object.keys(options).some((k) => !["schema", "baseline", "recoverAt"].includes(k))) {
+    throw new TypeError("Expected extraction options");
+  }
+  const { schema, baseline, recoverAt } = options;
+  const path = schema ?? baseline;
+  if ((schema === undefined) === (baseline === undefined) ||
+      typeof path !== "string" || !path || path.includes("\0")) {
+    throw new TypeError("Provide one schema or baseline path");
+  }
+  const args = [schema === undefined ? "--baseline" : "--schema", path];
+  if (recoverAt !== undefined) {
+    if (baseline === undefined || !Number.isInteger(recoverAt) || recoverAt < 75 || recoverAt > 100) {
+      throw new RangeError("Recovery needs a baseline and an integer from 75 to 100");
+    }
+    args.push("--recover-at", String(recoverAt));
+  }
+  return args;
+}
+
+const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function checkRows(rows, ok) {
+  if (!Array.isArray(rows) || !rows.length) throw new Error("Expected rows");
+  const keys = new Set();
+  for (const row of rows) {
+    const { key, data, status } = row;
+    if (typeof key !== "string" || !key || !object(status) || !object(data) ||
+        !Object.keys(status).length || Object.keys(status).length !== Object.keys(data).length) {
+      throw new Error("Invalid row");
+    }
+    if (keys.has(key) || Object.keys(data).length !== Object.keys(rows[0].data).length ||
+        Object.keys(data).some((field) => !Object.hasOwn(rows[0].data, field))) {
+      throw new Error("Inconsistent record identity");
+    }
+    keys.add(key);
+    let valid = true;
+    for (const [field, state] of Object.entries(status)) {
+      if (!field || typeof state !== "string" || !state || !Object.hasOwn(data, field)) {
+        throw new Error("Invalid field status");
+      }
+      const value = data[field];
+      if (state === "ok" || state === "recovered") {
+        if (typeof value === "number") {
+          if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
+            throw new Error("Unsafe numeric value. Use a text field for large IDs.");
+          }
+        } else if (!["string", "boolean"].includes(typeof value)) {
+          throw new Error("Expected a scalar");
+        }
+      } else if (value !== null) {
+        throw new Error("Unverified value");
+      } else if (state !== "absent") valid = false;
+    }
+    if (row.ok !== valid) throw new Error("Inconsistent row status");
+  }
+  if (ok !== rows.every((row) => row.ok)) throw new Error("Inconsistent page status");
+}
+
 function decode(mode, raw) {
-  const key = ["css", "xpath"].includes(mode) ? "values" : mode;
+  const key = ["css", "xpath"].includes(mode) ? "values" : mode === "extract" ? "rows" : mode;
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
   if ("error" in row) {
@@ -40,7 +100,9 @@ function decode(mode, raw) {
     return { ok: false, error: row.error };
   }
   const value = row[key];
-  if (mode === "article") {
+  if (mode === "extract") {
+    checkRows(value, row.ok);
+  } else if (mode === "article") {
     if (
       !Number.isSafeInteger(value?.blocks) ||
       value.blocks < 0 ||
@@ -92,6 +154,7 @@ export class Spider {
 
   async #batch(mode, pages, arg) {
     const args = ["batch", mode];
+    if (mode === "extract") args.push(...extractArgs(arg));
     if (["css", "xpath", "links"].includes(mode)) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
         throw new TypeError("Expected a nonempty selector or URL without NUL");
@@ -168,6 +231,12 @@ export class Spider {
     return results;
   }
 
+  extractMany(pages, options) {
+    return this.#batch("extract", pages, options);
+  }
+  extract(html, options) {
+    return this.extractMany([html], options).then(unwrap);
+  }
   cssMany(pages, selector) {
     return this.#batch("css", pages, selector);
   }

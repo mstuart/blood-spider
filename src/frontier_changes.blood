@@ -1,0 +1,47 @@
+namespace spider
+
+// Opt in on first read. Backfill and start tracking in the same transaction.
+// The trigger runs inside each completion or requeue, including rollbacks.
+// Keep only the latest sequence for each task and never duplicate result data.
+priv fn enable_changes(path: str, after: u64) needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+    let guard = frontier_guard(path)?
+    defer unlock_journal(move guard)
+    let db = bsqlite.Database.open_rw_trusted(path)?
+    defer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let existing = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='frontier_changes'")?
+    if !existing.rows.is_empty() { return }
+    if after != 0 { fail .Usage }
+    let _ = db.exec(r#"BEGIN IMMEDIATE;
+        CREATE TABLE frontier_changes(seq INTEGER PRIMARY KEY AUTOINCREMENT CHECK(seq<=9007199254740991),task INTEGER NOT NULL UNIQUE);
+        INSERT INTO frontier_changes(task) SELECT id FROM queue WHERE state!=0 ORDER BY id;
+        CREATE TRIGGER record_frontier_change AFTER UPDATE OF state ON queue WHEN OLD.state!=NEW.state
+        BEGIN
+            INSERT OR REPLACE INTO frontier_changes(task) VALUES(NEW.id);
+        END;
+        COMMIT;"#)?
+}
+
+priv fn stream_changes(mut db: bsqlite.Database, after: u64, limit: u64)
+    needs { std.sys.Fs, std.sys.Stdio } fails { bsqlite.Error } {
+    let cursor = after.to_i64()
+    if cursor > 0 {
+        let last = db.query_params("SELECT seq FROM frontier_changes WHERE seq>=? LIMIT 1", [.Int(cursor)])?
+        if last.rows.is_empty() { fail .Usage }
+    }
+    let batch = db.query_params("SELECT seq,task FROM frontier_changes WHERE seq>? ORDER BY seq LIMIT ?",
+        [.Int(cursor),.Int(limit.to_i64())])?
+    for row in batch.rows {
+        let seq = row.vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+        let id = row.vals[1].as_i64() ?? fail bsqlite.Error.Corrupt
+        if seq <= cursor || id <= 0 { fail .Corrupt }
+        cursor = seq
+        // Fetch at most one full result per lookup, even for a 1,000-row page.
+        let item = db.query_params("SELECT state,result FROM queue WHERE id=?", [.Int(id)])?
+        if item.rows.len() != 1 { fail .Corrupt }
+        let state = item.rows[0].vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
+        if state < 0 || state > 2 { fail .Corrupt }
+        let line = if state == 0 { "null" } else { item.rows[0].vals[1].as_str() ?? fail bsqlite.Error.Corrupt }
+        std.sys.Stdio.write_out_no_sigpipe("{\"seq\":$seq,\"id\":$id,\"result\":$line}\n") ?? fail bsqlite.Error.Usage
+    }
+}

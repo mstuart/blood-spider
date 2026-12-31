@@ -40,6 +40,7 @@ jobs:
       - run: python3 scripts/jsonld.py ./spider
       - run: python3 scripts/article.py ./spider
       - run: python3 scripts/batch.py ./spider
+      - run: python3 -I -B scripts/batch_extract.py ./spider
       - run: python3 -I -B benchmarks/competition/run.py --verify
       - name: Check the current binary against five extraction tasks
         run: |
@@ -97,6 +98,13 @@ jobs:
           python3 -I -B benchmarks/associations/run.py --check ./spider
           python3 -I -B benchmarks/depth/run.py --verify
           python3 -I -B benchmarks/depth/scripts/depth.py ./spider
+          python3 -I -B benchmarks/cards/run.py --verify
+          python3 -I -B benchmarks/cards/check.py ./spider
+          python3 -I -B benchmarks/changes/run.py --verify
+          python3 -I -B benchmarks/changes/run.py --spider ./spider --size 100
+          python3 -I -B benchmarks/checked/run.py --verify
+          python3 -I -B benchmarks/checked/test.py
+          python3 -I -B benchmarks/checked/run.py --check ./spider
       - run: python3 -I -B benchmarks/quality/run.py --verify
       - run: python3 -I -B benchmarks/readability/run.py --verify
       - run: python3 benchmarks/articles/throughput.py --current --verify
@@ -132,7 +140,10 @@ jobs:
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -B scripts/compact_frames.py ./spider
+          python3 -B scripts/response_encodings.py ./spider
           python3 -I -B benchmarks/bodies/run.py --verify
+          python3 -I -B benchmarks/sustained/run.py --verify
+          python3 -I -B benchmarks/sustained/run.py --verify benchmarks/sustained/guarded.json
           python3 -I -B benchmarks/ingest/run.py --verify
           python3 -I -B benchmarks/windows/run.py --verify
           python3 -I -B pool/throughput.py ./spider-pool --rounds 2 > "$RUNNER_TEMP/pool.json"

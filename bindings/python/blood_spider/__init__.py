@@ -7,11 +7,54 @@ import math
 import os
 import subprocess
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Generic, TypeVar
 
-__all__ = ["Article", "Page", "Spider", "SpiderError"]
+__all__ = ["Article", "Row", "Page", "Spider", "SpiderError"]
 T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class Row:
+    """Only accepted or recovered fields carry values. Inspect status for the rest."""
+
+    key: str
+    ok: bool
+    data: dict[str, str | int | float | bool | None]
+    status: dict[str, str]
+
+
+def _rows(value: object) -> list[Row]:
+    if not isinstance(value, list) or not value:
+        raise ValueError("expected extraction rows")
+    rows = []
+    keys = set()
+    for row in value:
+        if not isinstance(row, dict) or not _string(row["key"]) or type(row["ok"]) is not bool:
+            raise ValueError("invalid row")
+        data, status = row["data"], row["status"]
+        if not isinstance(data, dict) or not isinstance(status, dict) or not status or data.keys() != status.keys():
+            raise ValueError("mismatched fields")
+        if row["key"] in keys or (rows and data.keys() != rows[0].data.keys()):
+            raise ValueError("inconsistent record identity")
+        keys.add(row["key"])
+        ok = True
+        for name, state in status.items():
+            item = data[name]
+            if not name or not _string(state):
+                raise ValueError("missing field or status")
+            if state in ("ok", "recovered"):
+                if type(item) not in (str, int, bool, float) or (isinstance(item, float) and not math.isfinite(item)):
+                    raise ValueError("expected a scalar")
+            elif item is not None:
+                raise ValueError("unverified value")
+            elif state != "absent":
+                ok = False
+        if ok != row["ok"]:
+            raise ValueError("inconsistent row status")
+        rows.append(Row(row["key"], ok, data, status))
+    return rows
 
 
 class SpiderError(RuntimeError):
@@ -71,8 +114,15 @@ def _article(value: object) -> Article:
     )
 
 
+def _unique(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate JSON member")
+    return fields
+
+
 def _decode(raw: bytes, key: str, parse: Callable[[object], T]) -> Page[T]:
-    row = json.loads(raw.decode("utf-8"))
+    row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
     if not isinstance(row, dict) or type(row.get("ok")) is not bool:
         raise ValueError("invalid status")
     ok = row["ok"]
@@ -81,13 +131,53 @@ def _decode(raw: bytes, key: str, parse: Callable[[object], T]) -> Page[T]:
             raise ValueError("invalid error")
         return Page(False, error=row["error"])
     value = parse(row[key])
-    if key in ("values", "links"):
+    if key == "rows":
+        expected = all(item.ok for item in value)
+    elif key in ("values", "links"):
         expected = True
     else:
         expected = bool(value.text if isinstance(value, Article) else value)
     if ok != expected:
         raise ValueError("inconsistent status")
     return Page(ok, value)
+
+
+_MAX_OUTPUT = 64 * 1024**2
+
+
+def _execute(args: list[str], data: bytearray, timeout: float) -> subprocess.CompletedProcess:
+    """Drain both pipes while writing. Stop oversized replies before buffering them."""
+    with subprocess.Popen(
+        args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    ) as proc:
+        assert proc.stdout is not None and proc.stderr is not None and proc.stdin is not None
+
+        def read(stream, limit: int) -> bytes:
+            output = stream.read(limit + 1)
+            if len(output) > limit:
+                proc.kill()
+                raise SpiderError("Spider exceeded the client output limit")
+            return output
+
+        def send() -> None:
+            try:
+                with proc.stdin:
+                    proc.stdin.write(data)
+            except BrokenPipeError:
+                # An invalid schema can be rejected before any input is read.
+                pass
+
+        with ThreadPoolExecutor(max_workers=3) as io:
+            try:
+                stdout = io.submit(read, proc.stdout, _MAX_OUTPUT)
+                stderr = io.submit(read, proc.stderr, 1024**2)
+                sent = io.submit(send)
+                proc.wait(timeout=timeout)
+            except BaseException:
+                proc.kill()
+                raise
+            sent.result()
+            return subprocess.CompletedProcess(args, proc.returncode, stdout.result(), stderr.result())
 
 
 class Spider:
@@ -114,8 +204,9 @@ class Spider:
         pages: Iterable[str],
         key: str,
         parse: Callable[[object], T],
+        options: tuple[str, ...] = (),
     ) -> list[Page[T]]:
-        args = [self.binary, "batch", mode]
+        args = [self.binary, "batch", mode, *options]
         if mode in ("css", "xpath", "links"):
             arg = _string(arg)
             if not arg.strip() or "\0" in arg:
@@ -134,13 +225,7 @@ class Spider:
             if count > 1000 or len(data) > 16 * 1024**2:
                 raise ValueError("split batches larger than 1000 pages or 16 MiB")
         try:
-            proc = subprocess.run(
-                args,
-                check=False,
-                input=bytes(data),
-                capture_output=True,
-                timeout=self.timeout,
-            )
+            proc = _execute(args, data, self.timeout)
         except subprocess.TimeoutExpired as error:
             raise SpiderError(
                 f"Spider {mode} timed out after {self.timeout}s"
@@ -164,6 +249,40 @@ class Spider:
         if bool(proc.returncode) != any(not row.ok for row in results):
             raise SpiderError("Spider exit status disagrees with its replies")
         return results
+
+    def extract_many(
+        self,
+        pages: Iterable[str],
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ) -> list[Page[list[Row]]]:
+        """Check pages against one local schema or snapshot in a single process."""
+        if (schema is None) == (baseline is None):
+            raise ValueError("provide exactly one schema or baseline path")
+        source = schema if schema is not None else baseline
+        assert source is not None
+        path = _string(os.fspath(source))
+        if not path or "\0" in path:
+            raise ValueError("invalid path")
+        options: tuple[str, ...] = ("--schema" if schema is not None else "--baseline", path)
+        if recover_at is not None:
+            if baseline is None or type(recover_at) is not int or not 75 <= recover_at <= 100:
+                raise ValueError("recovery requires a baseline and an integer from 75 to 100")
+            options += ("--recover-at", str(recover_at))
+        return self._batch("extract", None, pages, "rows", _rows, options)
+
+    def extract(
+        self,
+        html: str,
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ) -> list[Row]:
+        """Return checked rows, including rows with fields that need review."""
+        return self.extract_many([html], schema=schema, baseline=baseline, recover_at=recover_at)[0].unwrap()
 
     def css_many(self, pages: Iterable[str], selector: str) -> list[Page[list[str]]]:
         return self._batch("css", selector, pages, "values", _strings)

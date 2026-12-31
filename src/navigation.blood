@@ -123,11 +123,51 @@ priv fn decode_page(reply: Reply, url: str, depth: u64, opts: CrawlOptions) -> P
     needs { std.sys.Process } fails { CrawlError } {
     if reply.status < 200 || reply.status >= 300 { fail .Status(reply.status) }
     let decoded = bsoup.decode_markup(reply.body.view_of(), charset_hint(reply.content_type)?, []) ?? fail CrawlError.Content
-    let html = move decoded.text
+    finish_page(move decoded.text, reply.status, url, depth, opts)?
+}
+
+// A declaration can change how even valid UTF-8 bytes decode. Let bsoup
+// handle XML, possible meta tags, ambiguous whitespace and dense markup.
+// Bound the extra scan even for a body consisting entirely of '<'.
+priv fn no_declaration(body: [u8]) -> bool {
+    let at = 0u64
+    for _ in 0..128 {
+        at = std.bytes.find_byte(body, at, body.len(), '<')
+        if at + 1 >= body.len() { return true }
+        let c = body[at + 1]
+        if c == '?' || c == 'm' || c == 'M' || c <= 32 { return false }
+        at += 1
+    }
+    false
+}
+
+// Reuse large, unambiguous UTF-8 buffers. Validate before moving because
+// into_str consumes invalid input too and bsoup must still try other codecs.
+priv fn decode_owned(move reply: Reply, url: str, depth: u64, opts: CrawlOptions) -> Page
+    needs { std.sys.Process } fails { CrawlError } {
+    if reply.body.len() < 16384 { return decode_page(reply, url, depth, opts)? }
+    let status = reply.status
+    if status < 200 || status >= 300 { fail .Status(status) }
+    let hint = charset_hint(reply.content_type)?
+    let body = reply.body.view_of()
+    let utf8 = match hint {
+        .Some(name) => name.eq_ignore_ascii_case("utf-8"),
+        .None => no_declaration(body),
+    }
+    if utf8 && !std.bytes.starts_with(body, b"\xef\xbb\xbf") && std.bytes.is_valid_utf8(body) {
+        let html = std.bytes.Bytes.from_vec(move reply.body).into_str() ?? fail CrawlError.Content
+        return finish_page(move html, status, url, depth, opts)?
+    }
+    let decoded = bsoup.decode_markup(body, hint, []) ?? fail CrawlError.Content
+    finish_page(move decoded.text, status, url, depth, opts)?
+}
+
+priv fn finish_page(move html: str, status: u64, url: str, depth: u64, opts: CrawlOptions) -> Page
+    needs { std.sys.Process } fails { CrawlError } {
     if html.len() > PAGE_BYTES { fail .Limit }
     if !opts.renderer.is_empty() {
         html = render_page(html, url, opts)?
         if html.len() > PAGE_BYTES { fail .Limit }
     }
-    Page { url: url.clone(), html, depth, status: reply.status }
+    Page { url: url.clone(), html: move html, depth, status }
 }

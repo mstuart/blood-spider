@@ -81,3 +81,91 @@ fn malformed_output_and_timeout() {
         assert_eq!(spider.article("x").unwrap_err().kind(), ErrorKind::TimedOut);
     }
 }
+
+#[test]
+fn checked_records() -> Result<()> {
+    use blood_spider::{ExtractError, Extraction, FieldStatus, Rule};
+    use std::{fs, process::Command};
+    let spider = Spider::default();
+    let dir = env::temp_dir().join(format!("spider client {}", std::process::id()));
+    fs::create_dir(&dir)?;
+    let schema = dir.join("fields.json");
+    let baseline = dir.join("baseline.json");
+    let source = dir.join("original.html");
+    fs::write(
+        &schema,
+        r#"{"rows":"article","key":"sku","fields":[
+        {"name":"sku","css":":scope","attr":"data-sku"},
+        {"name":"title","css":"h1"},
+        {"name":"price","css":".price","witness":"[itemprop=price]","type":"number"},
+        {"name":"sale","css":".sale","type":"boolean","required":false}
+    ]}"#,
+    )?;
+    let original = r#"<article data-sku="FN-01"><h1>Field Notes</h1><span class="price" itemprop="price">29.00</span></article>"#;
+    let moved = r#"<article data-sku="FN-01"><h1>Field Notes</h1><div><strong class="total" itemprop="price">31.50</strong></div></article>"#;
+    let duplicate = original.repeat(2);
+    let invalid = original
+        .replace("29.00", "unknown")
+        .replace("FN-01", "FN-02");
+    let mixed = format!("{original}{invalid}");
+    let results =
+        spider.extract_many(&[original, "", &duplicate, &mixed], Rule::Schema(&schema))?;
+    let Extraction::Ok(rows) = &results[0] else {
+        panic!("{results:?}")
+    };
+    assert_eq!(rows[0].key, "FN-01");
+    assert_eq!(rows[0].data["price"], 29.0);
+    assert_eq!(rows[0].status["sale"], FieldStatus::Absent);
+    assert!(rows[0].data["sale"].is_null());
+    assert_eq!(results[1], Extraction::Error(ExtractError::NoRows));
+    assert_eq!(results[2], Extraction::Error(ExtractError::InvalidKey));
+    let Extraction::Review(rows) = &results[3] else {
+        panic!("{results:?}")
+    };
+    assert!(rows[0].ok && !rows[1].ok);
+    assert_eq!(rows[1].data["title"], "Field Notes");
+    assert!(rows[1].data["price"].is_null());
+    assert!(matches!(rows[1].status["price"], FieldStatus::Review(_)));
+    fs::write(&source, original)?;
+    assert!(Command::new(&spider.binary)
+        .arg("record")
+        .arg(&source)
+        .arg("--schema")
+        .arg(&schema)
+        .arg("--output")
+        .arg(&baseline)
+        .status()?
+        .success());
+    let before = fs::read(&baseline)?;
+    let strict = spider.extract(moved, Rule::Baseline(&baseline))?;
+    let Extraction::Review(rows) = strict else {
+        panic!("{strict:?}")
+    };
+    assert!(rows[0].data["price"].is_null());
+    let recovered = spider.extract(moved, Rule::Recover(&baseline, 75))?;
+    let Extraction::Ok(rows) = recovered else {
+        panic!("{recovered:?}")
+    };
+    assert_eq!(rows[0].data["price"], 31.5);
+    assert_eq!(rows[0].status["price"], FieldStatus::Recovered);
+    assert_eq!(before, fs::read(&baseline)?);
+    fs::remove_dir_all(dir)?;
+    Ok(())
+}
+
+#[test]
+fn invalid_rules() {
+    use blood_spider::Rule;
+    let spider = Spider::new("/missing/spider");
+    for rule in [
+        Rule::Schema(""),
+        Rule::Baseline("x\0"),
+        Rule::Recover("x", 74),
+        Rule::Recover("x", 101),
+    ] {
+        assert_eq!(
+            spider.extract("", rule).unwrap_err().kind(),
+            ErrorKind::InvalidInput
+        );
+    }
+}

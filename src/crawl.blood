@@ -117,7 +117,7 @@ priv fn finish_request(urls: [str], at: u64, move first: Reply, depth: u64, orig
         slot_failure(.Status(response.status), mut visit, opts)?
         return .None
     }
-    .Some(decode_page(response, url, depth, opts)?)
+    .Some(decode_owned(move response, url, depth, opts)?)
 }
 
 priv fn skippable(error: CrawlError) -> bool {
@@ -296,6 +296,11 @@ priv fn pull_page(mut stream: CrawlStream, mut pool: Option<std.sys.PipeChild>) 
         stream.failed = false
     }
     stream.offset += 1
+    // Only a state file needs each page again. Journal pages are already
+    // committed, and the cursor never revisits a drained slot.
+    if stream.opts.state.is_empty() {
+        return .Some(std.mem.replace(mut stream.state.pages[stream.offset - 1], Page { url: "", html: "" }))
+    }
     .Some(stream.state.pages[stream.offset - 1].clone())
 }
 

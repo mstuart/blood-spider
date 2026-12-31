@@ -1,5 +1,7 @@
 import os
 import subprocess
+import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
@@ -49,6 +51,30 @@ class ClientTest(unittest.TestCase):
             [Page(True, text.rstrip() + "\n")] * 2,
         )
 
+    def test_extract(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            schema = Path(tmp) / "typed price.json"
+            schema.write_text('{"rows":"div","fields":[{"name":"fare","css":"b","type":"integer"}]}')
+            pages = ["<div><b>43</b></div>", "", "<div><b>no</b></div>"]
+            good, rejected, review = self.spider.extract_many(pages, schema=schema)
+            self.assertEqual(good.unwrap()[0].data, {"fare": 43})
+            self.assertEqual(self.spider.extract(pages[0], schema=schema), good.unwrap())
+            self.assertEqual(rejected.error, "no_rows")
+            self.assertFalse(review.ok)
+            self.assertFalse(review.unwrap()[0].ok)
+            self.assertEqual(review.unwrap()[0].data, {"fare": None})
+            self.assertEqual(review.unwrap()[0].status, {"fare": "invalid"})
+        for options in [{}, dict(schema="s", baseline="b"), dict(schema="s", recover_at=75),
+                        dict(baseline="b", recover_at=101), dict(baseline="b", recover_at=75.0)]:
+            with self.assertRaises(ValueError):
+                self.spider.extract("x", **options)
+
+    def test_unverified_data_never_published(self):
+        frame = b'{"ok":false,"rows":[{"key":"0","ok":false,"data":{"a":42},"status":{"a":"drift"}}]}\\n'
+        with patch("blood_spider._execute", return_value=subprocess.CompletedProcess([], 1, frame)):
+            with self.assertRaises(SpiderError):
+                self.spider.extract("x", schema="s")
+
     def test_invalid_inputs(self):
         with self.assertRaises(TypeError):
             self.spider.markdown_many("page")
@@ -63,6 +89,10 @@ class ClientTest(unittest.TestCase):
         with self.assertRaises(SpiderError):
             Spider("/missing/spider").markdown("x")
 
+    def test_bounded_output(self):
+        with patch("blood_spider._MAX_OUTPUT", 4096), self.assertRaisesRegex(SpiderError, "output limit"):
+            self.spider.markdown_many(["x" * 200000] * 4)
+
     def test_bad_protocol(self):
         for body in (
             b"",
@@ -73,7 +103,7 @@ class ClientTest(unittest.TestCase):
         ):
             with (
                 patch(
-                    "subprocess.run",
+                    "blood_spider._execute",
                     return_value=subprocess.CompletedProcess([], 0, body),
                 ),
                 self.assertRaises(SpiderError),

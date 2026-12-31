@@ -50,6 +50,7 @@ priv struct Writer {
     count: u64 = 0
     text: str = ""
     issues: u64 = 0
+    compact: bool = false
 }
 
 priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails { InputError } {
@@ -76,13 +77,24 @@ priv fn append_row(mut w: Writer, source: str, row: Row, schema: Contract) fails
         w.text.push("</row>\n")
     } else if w.format == .Json || w.format == .Jsonl {
         if w.format == .Json { w.text.push(if w.count == 0 { "[" } else { "," }) }
-        w.text.push("{\"source\":${std.json.encode(source)},\"key\":${std.json.encode(row.key)},\"ok\":$ok,\"data\":{")
+        if w.compact { w.text.push("{") }
+        else { w.text.push("{\"source\":${std.json.encode(source)},") }
+        w.text.push("\"key\":${std.json.encode(row.key)},\"ok\":$ok,\"data\":{")
         for j in 0..row.fields.len() {
             if j != 0 { w.text.push(",") }
             let val = typed_text(schema.fields[j], row.fields[j])
             w.text.push("${std.json.encode(row.fields[j].name)}:$val")
         }
-        w.text.push("},\"checks\":${std.json.encode(row.fields)}}")
+        if w.compact {
+            // Do not return unverified observations or baseline diagnostics to batch clients.
+            w.text.push("},\"status\":{")
+            for j in 0..row.fields.len() {
+                if j != 0 { w.text.push(",") }
+                let f = row.fields[j]
+                w.text.push("${std.json.encode(f.name)}:${std.json.encode(f.status)}")
+            }
+            w.text.push("}}")
+        } else { w.text.push("},\"checks\":${std.json.encode(row.fields)}}") }
         if w.format == .Jsonl { w.text.push("\n") }
     } else {
         if w.count == 0 {

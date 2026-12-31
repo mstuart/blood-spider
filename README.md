@@ -258,6 +258,25 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.16
+
+**Check an archive with one process.** Use [`batch extract`](docs/pages/api.md#check-multiple-fields-on-each-page) to read typed rows, compare every page to a saved baseline and keep field statuses. The [Python, Node.js and Rust clients](docs/integrations.md#check-typed-rows-against-a-saved-page) support the same checks.
+
+```sh
+python3 -c 'import json, pathlib
+for name in ("original", "changed"):
+    print(json.dumps(pathlib.Path(f"examples/{name}.html").read_text(encoding="utf-8")))' |
+  ./spider batch extract --schema examples/product.json
+```
+
+The first reply includes a price of 29. In the second, the selector and the witness disagree. The price is `null` and its status is `conflict`. Expect exit code 1. To check whether a value still belongs to its original label, use a [saved baseline](docs/adaptive.md). In [seven timed rounds on 32 saved pages](benchmarks/checked/), baseline recovery took a median of 5.98 ms in two batches and 56.96 ms in separate CLI calls. A custom lxml reader running inside Python took 3.03 ms. Both returned the same 222 valid prices.
+
+**Keep a local copy of crawl results.** A later task can finish first. [`frontier changes`](docs/frontier.md#sync-results-while-workers-continue) gives you a cursor that follows completed writes. Save it in the same transaction as the rows you apply. The [late completion comparison](benchmarks/changes/) checks the copy against a complete export.
+
+**Keep less HTML in memory.** Streaming crawls can release consumed pages when no checkpoint needs them. On [large local pages](benchmarks/sustained/), the 0.16 build reduced peak memory in all 72 paired comparisons. On a 129-page crawl, HTTP finished faster and HTTPS took longer in both runs.
+
+**Read past repeated previews.** The reader can now skip groups of preview cards embedded in prose. [One previously scored article changed](benchmarks/cards/). It contained 1,282 fewer extra words and lost 27 matching words. The reader still included unrelated text.
+
 ## What changed in 0.15
 
 - **Check which price you collected.** Spider compares [grouped headers and linked labels](docs/adaptive.md#check-a-table-with-grouped-headers) with the saved page. On [294 generated field checks](benchmarks/associations/), `--recover-at 75` returned all 222 valid prices and withheld all 72 ambiguous or missing ones. Version 0.14 published 210 incorrect prices. Test recovery against your own layouts before enabling it.

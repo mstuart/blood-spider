@@ -13,6 +13,7 @@ pub struct Article {
 }
 
 priv struct Passage {
+    card: bool = false
     text: str
     links: u64
     tag: str
@@ -473,7 +474,71 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
     }
 }
 
+// Some layouts render the same short title twice, once for each screen
+// size. A duplicated line alone could just be intentional repetition.
+priv fn paired_title(lines: [Passage], i: u64) -> bool {
+    let first = lines[i]
+    let second = lines[i+1]
+    first.text.len() <= 80 && first.text == second.text &&
+        (first.tag == "p" || first.tag == "div") && first.tag == second.tag
+}
+
+// Require three adjacent records with different titles, short descriptions
+// and the same terminal label. Bound the lookahead per record and never
+// consume a list, quotation, section heading or long paragraph.
+priv fn card_run(lines: [Passage]) -> u64 {
+    if lines.len() < 12 || !paired_title(lines, 0) { return 0 }
+    let next = 2u64
+    while next+1 < lines.len() && next < 10 && !paired_title(lines, next) { next += 1 }
+    if next < 4 || next >= 10 || next+1 >= lines.len() { return 0 }
+    let label = lines[next-1]
+    if label.text.len() > 80 || (label.tag != "p" && label.tag != "div") { return 0 }
+    let i = 0u64
+    let count = 0u64
+    while i+3 < lines.len() && paired_title(lines, i) {
+        if i > 0 && lines[i].text == lines[0].text { break }
+        let j = i+2
+        let description = false
+        while j < lines.len() && j-i < 10 {
+            let line = lines[j]
+            if (line.tag != "p" && line.tag != "div") || line.text.len() >= 240 { break }
+            if line.tag == label.tag && line.text == label.text { break }
+            if j+1 < lines.len() && paired_title(lines, j) { break }
+            if line.text.len() >= 40 { description = true }
+            j += 1
+        }
+        if !description || j >= lines.len() || j-i >= 10 ||
+            lines[j].tag != label.tag || lines[j].text != label.text { break }
+        i = j+1
+        count += 1
+    }
+    if count >= 3 { i } else { 0 }
+}
+
+priv fn exclude_cards(mut lines: Vec<Passage>, span: Region) {
+    if span.end - span.start < 14 { return }
+    // Keep collections that are the page's main content. Two substantial
+    // paragraphs must survive independently of any candidate records.
+    let prose = 0u64
+    for i in span.start..span.end {
+        let line = lines[i]
+        if line.tag == "p" && line.text.len() >= 240 && line.links * 4 <= line.text.len() {
+            prose += 1
+            if prose == 2 { break }
+        }
+    }
+    if prose < 2 { return }
+    let i = span.start
+    while i+12 <= span.end {
+        let run = card_run(lines.view_of()[i..span.end])
+        if run == 0 { i += 1; continue }
+        for j in i..i+run { lines[j].card = true }
+        i += run
+    }
+}
+
 priv fn useful_passage(line: Passage) -> bool {
+    if line.card { return false }
     let n = line.text.len()
     if n < 2 { return false }
     if line.links * 4 > n * 3 { return false }
@@ -598,6 +663,7 @@ priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { 
         if span.start < state.primary.start || span.end > state.primary.end { span = state.primary }
     }
     if span.rank == 0 && state.mass > 0 { span.end = state.lines.len() }
+    exclude_cards(mut state.lines, span)
     let end = span.end
     while end > span.start {
         let last = state.lines[end-1]

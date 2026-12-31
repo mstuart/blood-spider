@@ -1,0 +1,9 @@
+{
+  "completed_before": 25000,
+  "late_id": 1,
+  "export_bytes": 3052911,
+  "changes_bytes": 145,
+  "export_sha256": "977d0db1a9155bfc7cc1c102112b80894b8898a1f3cc71c8ea23917acac4e40e",
+  "changes_sha256": "71abe1ce0a6421c0159a9060c649678ff96dfefcde674ec3a8de98008d5a020b",
+  "index_growth_bytes": 528384
+}

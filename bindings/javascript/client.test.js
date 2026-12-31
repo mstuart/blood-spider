@@ -1,4 +1,7 @@
 import { strict as assert } from "node:assert";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { Spider, SpiderError } from "./index.js";
 
@@ -80,4 +83,27 @@ test("the deadline kills a stalled command", {
     timeoutMs: 50,
   });
   await assert.rejects(slow.article("x"), /timed out/);
+});
+
+test("typed rows distinguish missing rows from review", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "spider client "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const schema = join(dir, "fares.json");
+  await writeFile(schema, JSON.stringify({
+    rows: "div", fields: [{ name: "fare", css: "b", type: "integer" }],
+  }));
+  const pages = ["<div><b>42</b></div>", "", "<div><b>wrong</b></div>"];
+  const [good, rejected, review] = await spider.extractMany(pages, { schema });
+  assert.equal(good.ok, true);
+  assert.deepEqual(good.value[0].data, { fare: 42 });
+  assert.deepEqual(await spider.extract(pages[0], { schema }), good.value);
+  assert.deepEqual(rejected, { ok: false, error: "no_rows" });
+  assert.equal(review.ok, false);
+  assert.deepEqual(review.value[0].data, { fare: null });
+  assert.deepEqual(review.value[0].status, { fare: "invalid" });
+  await assert.rejects(spider.extract("<div><b>9007199254740993</b></div>", { schema }), SpiderError);
+  for (const options of [{}, { schema, baseline: "b" }, { schema, recoverAt: 75 },
+    { baseline: "b", recoverAt: 110 }, { schema, recover: true }]) {
+    await assert.rejects(spider.extract("x", options), /Expected|Provide|Recovery/);
+  }
 });

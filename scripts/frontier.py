@@ -261,7 +261,62 @@ def contention(folder):
     assert [row["id"] for row in rows] == list(range(1, len(urls)+1))
 
 
-def slow_export(folder):
+def change_feed(folder):
+    a, b = "https://a.invalid", "https://b.invalid"
+    invoke("enqueue", folder=folder, data=f"{a}/1\n{b}/2\n{a}/3\n")
+
+    def read(after=0, limit=100):
+        data = invoke("changes", "--after", str(after), "--limit", str(limit), folder=folder)
+        return [json.loads(line) for line in data.splitlines()]
+
+    def reply(lease):
+        pages = [dict(id=i["id"], url=i["url"], status=200) for i in lease["items"]]
+        return dict(lease=lease, elapsed_ms=1, delay_ms=0, pages=pages)
+
+    for flags in (("--limit", "0"), ("--limit", "1001"), ("--after", "9007199254740992"),
+                  ("--after", "1"), ("--after-id", "1"), ("--delay-ms", "0"), ("--after", "0", "--after", "0")):
+        invoke("changes", *flags, folder=folder, code=2)
+    invoke("export", "--after", "0", folder=folder, code=2)
+    first, second = [reply(call("claim", folder=folder)) for _ in range(2)]
+    second["pages"][0].update(status=0, error="CrawlError.Timeout")
+    invoke("complete", folder=folder, data=json.dumps(second))
+    with closing(sqlite3.connect(folder / "frontier.db")) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='frontier_changes'").fetchall()
+    # Concurrent opt-in backfills a completed item while the lower ID is still leased.
+    saved = call("export", folder=folder)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        snapshots = list(pool.map(read, [0]*4))
+    assert all(rows == [dict(id=2, seq=1, result=saved)] for rows in snapshots)
+    assert not read(1)
+    late = dict(first, pages=[first["pages"][0], dict(first["pages"][1], status=700)])
+    invoke("complete", folder=folder, data=json.dumps(late), code=2)
+    assert not read(1)
+    invoke("complete", folder=folder, data=json.dumps(first))
+    invoke("complete", folder=folder, data=json.dumps(first), code=2)
+    delta = read(1)
+    assert [(item["seq"], item["id"]) for item in delta] == [(2, 1), (3, 3)], delta
+    assert read(1, 1) == delta[:1] and read(2, 1) == delta[1:]
+    assert not read(3)
+    invoke("changes", "--after", "4", folder=folder, code=2)
+    rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+    assert rows == [delta[0]["result"], saved, delta[1]["result"]]
+    # Requeue retracts the old result. The newer completion supersedes that retraction.
+    assert call("requeue", "--delay-ms", "0", folder=folder)["requeued"] == 1
+    assert read(3) == [dict(seq=4, id=2, result=None)]
+    fresh = reply(call("claim", folder=folder))
+    assert read(3) == [dict(seq=4, id=2, result=None)]
+    invoke("complete", folder=folder, data=json.dumps(fresh))
+    update, = read(4)
+    assert update["seq"] == 5 and update["id"] == 2 and update["result"]["status"] == 200
+    assert read(3) == [update] and read(1) == read() == delta + [update]
+    assert not read(5)
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=3, failed=0)
+    with closing(sqlite3.connect(folder / "frontier.db")) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("SELECT count(*) FROM frontier_changes").fetchone() == (3,)
+
+
+def slow_export(folder, action="export"):
     invoke("enqueue", folder=folder, data="https://example.invalid/first\n")
 
     def finish(value):
@@ -274,7 +329,7 @@ def slow_export(folder):
     # Keep stdout blocked while a second result commits. The reader must retain
     # its original snapshot without monopolizing the coordinator lock.
     finish("x" * 500_000)
-    with subprocess.Popen([binary, "frontier", "export", folder], stdout=subprocess.PIPE,
+    with subprocess.Popen([binary, "frontier", action, folder], stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, env=local_env) as reader:
         try:
             assert select.select([reader.stdout], [], [], 5)[0]
@@ -289,8 +344,12 @@ def slow_export(folder):
             if reader.poll() is None:
                 reader.kill()
     first, = data.splitlines()
-    first_again, second = invoke("export", folder=folder).encode().splitlines()
-    assert first == first_again and json.loads(second)["values"] == ["second"]
+    first_again, second = invoke(action, folder=folder).encode().splitlines()
+    latest = json.loads(second)
+    if action == "changes":
+        assert call("changes", "--after", "1", folder=folder) == latest
+        latest = latest["result"]
+    assert first == first_again and latest["values"] == ["second"]
 
 
 def kill_worker(folder, origin):
@@ -565,8 +624,10 @@ def retry_pages(folder):
         db.execute("UPDATE origins SET ready=0")
         db.executemany("UPDATE queue SET state=2,result=? WHERE id=?", rows)
         db.execute("UPDATE queue SET result='broken' WHERE id=1002")
-    # An invalid tail rolls back both the first retry and the counters migration.
+    # An invalid tail rolls back the first retry, the counts migration and its retraction.
+    assert len(invoke("changes", folder=folder).splitlines()) == 100
     invoke("requeue", "--after-id", "1000", folder=folder, code=2)
+    assert not invoke("changes", "--after", "1002", folder=folder)
     assert checked_status(folder, legacy=True)["failed"] == 1002
     with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
         assert db.execute("SELECT ready FROM origins").fetchone() == (0,)
@@ -576,6 +637,10 @@ def retry_pages(folder):
     page = call("requeue", "--after-id", str(page["next_after_id"]), folder=folder)
     assert page == dict(requeued=2, skipped_active=0, next_after_id=0)
     assert checked_status(folder) == dict(pending=2, leased=0, succeeded=0, failed=1000)
+    updates = invoke("changes", "--after", "1000", folder=folder)
+    assert [json.loads(row) for row in updates.splitlines()] == [
+        dict(seq=1003, id=1001, result=None), dict(seq=1004, id=1002, result=None),
+    ]
 
 
 with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),Site) as http:
@@ -588,10 +653,11 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     assert call("status") == {"pending":2,"succeeded":0,"failed":0,"leased":0}
     invoke("enqueue",data=origin+"/good\nfile:///tmp/oops\n",code=2)
     assert checked_status(queue)["pending"] == 2
-    old = call("claim","--jobs","2","--lease-ms","300")
+    # Keep the lease valid across two subprocess launches, even on a busy runner.
+    old = call("claim","--jobs","2","--lease-ms","2000")
     assert len(old["items"]) == 2 and lease_jobs(2) is None
     assert call("status")["leased"] == 2
-    time.sleep(.32)
+    time.sleep(max(0, old["expires"] / 1000 - time.time() + 0.02))
     invoke("execute",folder="-",data=json.dumps(old),code=2)
     claim = lease_jobs(2)
     assert claim["items"] == old["items"] and claim["ticket"] != old["ticket"]
@@ -638,6 +704,8 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
         queue.chmod(0o755)
         invoke("status",code=2)
         slow_export(Path(tmp) / "slow-export")
+        slow_export(Path(tmp) / "slow-changes", "changes")
+    change_feed(Path(tmp) / "changes")
     kill_writer(Path(tmp) / "writer")
     kill_worker(Path(tmp) / "worker", origin)
     mixed_results(Path(tmp) / "mixed", origin)

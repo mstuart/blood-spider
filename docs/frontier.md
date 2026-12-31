@@ -70,6 +70,48 @@ A permitted redirect stores its destination in `redirect` and counts as a succes
 
 Workers serialize short database operations and wait up to 15 seconds for a busy coordinator. A lease starts after the worker acquires the lock. A worker checks the remaining lease before waiting for a retry or a scheduled request. An interrupted batch can leave an active lease until it expires.
 
+## Sync results while workers continue
+
+Use `frontier changes` to update a local copy of the export. For example, task 2 can finish before task 1. Saving the largest task ID from `export` would skip task 1 when it finishes. Instead, save the last change sequence, `seq`.
+
+```sh
+./spider frontier changes sample-queue --limit 10
+```
+
+On the first call, Spider indexes existing results in discovery order. This requires write access and can hold up other workers during the initial scan. Enable tracking before starting a large crawl to avoid a long scan. After that, Spider assigns a sequence to each completion and requeue in the same transaction as the change. The index keeps one entry per affected task and stores no result payloads.
+
+Each JSON line contains `seq`, task `id` and `result`. Replace that ID's saved row with `result`, or remove it when `result` is `null` because the visit returned to pending. Each call takes a fresh snapshot. If a retry finishes between calls, the newer result supersedes the retraction. You can see gaps in the sequence. Use the full export before a retry if you need the earlier errors.
+
+Pass the last saved sequence as `--after N`, starting at zero. A sequence ahead of the queue fails. Each call returns up to 100 changes by default. Set `--limit` from 1 to 1,000. Empty output means you're caught up for this snapshot. Poll again as workers finish more tasks.
+
+This Python example applies up to 16 changes per run. Run it again to resume. It saves the data and checkpoint together in a separate database so an interrupted update can safely repeat. Use a private directory and a separate destination for each queue. If you restore or replace the queue, start over with an empty destination.
+
+```python
+import json
+import sqlite3
+import subprocess
+
+with sqlite3.connect("results.db") as db:
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("CREATE TABLE IF NOT EXISTS pages(id INTEGER PRIMARY KEY, result TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS checkpoint(seq INTEGER)")
+    (after,) = db.execute("SELECT coalesce(max(seq), 0) FROM checkpoint").fetchone()
+    rows = subprocess.check_output([
+        "./spider", "frontier", "changes", "sample-queue",
+        "--after", str(after), "--limit", "16",
+    ])
+    for line in rows.splitlines():
+        item = json.loads(line)
+        if item["result"] is None:
+            db.execute("DELETE FROM pages WHERE id=?", (item["id"],))
+        else:
+            db.execute("INSERT OR REPLACE INTO pages VALUES(?,?)",
+                       (item["id"], json.dumps(item["result"])))
+        after = item["seq"]
+    db.execute("DELETE FROM checkpoint")
+    db.execute("INSERT INTO checkpoint VALUES(?)", (after,))
+```
+
 ## Distribute work
 
 Keep the database on the coordinator. Use trusted workers, synchronized clocks and an authenticated channel such as SSH. The worker fetches the URLs specified by its input. Use network isolation appropriate to the sites you allow. Do not accept claims or replies from untrusted sources.

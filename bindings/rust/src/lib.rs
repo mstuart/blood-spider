@@ -10,9 +10,10 @@
 use serde::{de::DeserializeOwned, Deserialize};
 use serde_json::Value;
 use std::{
+    collections::{BTreeMap, BTreeSet},
     env,
     io::{self, Error, ErrorKind, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
@@ -47,6 +48,155 @@ impl<T> Page<T> {
             Self::Error(reason) => Err(invalid(format!("Spider rejected the page ({reason})"))),
         }
     }
+}
+
+/// A trusted local file used for every input page. Recovery accepts 75 through 100.
+#[derive(Debug, Clone, Copy)]
+pub enum Rule<P> {
+    Schema(P),
+    Baseline(P),
+    Recover(P, u8),
+}
+
+/// Whether Spider could publish a field. Review retains the original reason.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
+pub enum FieldStatus {
+    Ok,
+    Recovered,
+    Absent,
+    Review(String),
+}
+
+impl From<String> for FieldStatus {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "ok" => Self::Ok,
+            "recovered" => Self::Recovered,
+            "absent" => Self::Absent,
+            _ => Self::Review(value),
+        }
+    }
+}
+
+// A duplicate field could silently replace a rejection with a different value or status.
+fn unique_fields<'de, D, T>(deserializer: D) -> Result<BTreeMap<String, T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    struct Fields<T>(std::marker::PhantomData<T>);
+    impl<'de, T: Deserialize<'de>> serde::de::Visitor<'de> for Fields<T> {
+        type Value = BTreeMap<String, T>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("an object with unique field names")
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut fields = BTreeMap::new();
+            while let Some((key, value)) = map.next_entry()? {
+                if fields.insert(key, value).is_some() {
+                    return Err(serde::de::Error::custom("duplicate field"));
+                }
+            }
+            Ok(fields)
+        }
+    }
+    deserializer.deserialize_map(Fields(std::marker::PhantomData))
+}
+
+/// A checked record. Unverified and absent fields have JSON null values.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub key: String,
+    pub ok: bool,
+    #[serde(deserialize_with = "unique_fields")]
+    pub data: BTreeMap<String, Value>,
+    #[serde(deserialize_with = "unique_fields")]
+    pub status: BTreeMap<String, FieldStatus>,
+}
+
+/// One page could not produce rows. Other pages in the batch remain available.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtractError {
+    NoRows,
+    InvalidKey,
+    InvalidHtml,
+    Limit,
+    InvalidUtf8,
+    InvalidJson,
+    ExpectedString,
+}
+
+/// Each page has one outcome. Review retains all rows, including verified fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Extraction {
+    Ok(Vec<Row>),
+    Review(Vec<Row>),
+    Error(ExtractError),
+}
+
+fn decode_extraction(line: &str, recovery: bool) -> Option<(Extraction, bool)> {
+    #[derive(Deserialize)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum Reply {
+        Rows { ok: bool, rows: Vec<Row> },
+        Error { ok: bool, error: ExtractError },
+    }
+    let (ok, rows) = match serde_json::from_str(line).ok()? {
+        Reply::Error { ok: false, error } => return Some((Extraction::Error(error), false)),
+        Reply::Error { ok: true, .. } => return None,
+        Reply::Rows { ok, rows } => (ok, rows),
+    };
+    let fields = &rows.first()?.data;
+    let mut keys = BTreeSet::new();
+    if fields.is_empty() || ok != rows.iter().all(|row| row.ok) {
+        return None;
+    }
+    for row in &rows {
+        if row.key.is_empty()
+            || !keys.insert(&row.key)
+            || !row.data.keys().eq(fields.keys())
+            || row.data.len() != row.status.len()
+        {
+            return None;
+        }
+        let mut accepted = true;
+        for (name, status) in &row.status {
+            let value = row.data.get(name)?;
+            let valid = match status {
+                FieldStatus::Ok | FieldStatus::Recovered => {
+                    (recovery || *status == FieldStatus::Ok)
+                        && matches!(value, Value::Bool(_) | Value::Number(_) | Value::String(_))
+                }
+                FieldStatus::Absent => value.is_null(),
+                FieldStatus::Review(reason) => {
+                    accepted = false;
+                    !reason.is_empty() && value.is_null()
+                }
+            };
+            if !valid || name.is_empty() {
+                return None;
+            }
+        }
+        if row.ok != accepted {
+            return None;
+        }
+    }
+    Some((
+        if ok {
+            Extraction::Ok(rows)
+        } else {
+            Extraction::Review(rows)
+        },
+        ok,
+    ))
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -176,6 +326,20 @@ impl Spider {
             }
             command.arg(value);
         }
+        self.run(pages, mode, command, |line| {
+            let page = decode(line, key)?;
+            let ok = matches!(page, Page::Ok(_));
+            Some((page, ok))
+        })
+    }
+
+    fn run<T>(
+        &self,
+        pages: &[&str],
+        mode: &str,
+        mut command: Command,
+        decode_line: impl Fn(&str) -> Option<(T, bool)>,
+    ) -> io::Result<Vec<T>> {
         if self.timeout.is_zero() || pages.len() > 1000 {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
@@ -207,18 +371,57 @@ impl Spider {
                 pages.len()
             )));
         }
-        let rows: Vec<_> = body
-            .lines()
-            .enumerate()
-            .map(|(i, line)| {
-                decode(line, key)
-                    .ok_or_else(|| invalid(format!("invalid {mode} reply for page {}", i + 1)))
-            })
-            .collect::<io::Result<_>>()?;
-        if failed != rows.iter().any(|row| !matches!(row, Page::Ok(_))) {
+        let mut rows = Vec::with_capacity(pages.len());
+        let mut all_ok = true;
+        for (index, line) in body.lines().enumerate() {
+            let (page, ok) = decode_line(line)
+                .ok_or_else(|| invalid(format!("invalid {mode} reply for page {}", index + 1)))?;
+            all_ok &= ok;
+            rows.push(page);
+        }
+        if failed == all_ok {
             return Err(invalid("Spider exit status disagrees with its replies"));
         }
         Ok(rows)
+    }
+
+    /// Extract checked records in page order, using one subprocess for the batch.
+    pub fn extract_many<P: AsRef<Path>>(
+        &self,
+        pages: &[&str],
+        rule: Rule<P>,
+    ) -> io::Result<Vec<Extraction>> {
+        let (flag, path, minimum) = match rule {
+            Rule::Schema(path) => ("--schema", path, None),
+            Rule::Baseline(path) => ("--baseline", path, None),
+            Rule::Recover(path, n @ 75..=100) => ("--baseline", path, Some(n)),
+            Rule::Recover(..) => {
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    "expected recovery threshold 75..100",
+                ))
+            }
+        };
+        let path = path.as_ref().as_os_str();
+        if path.is_empty() || path.as_encoded_bytes().contains(&0) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "expected a nonempty path without NUL",
+            ));
+        }
+        let mut command = Command::new(&self.binary);
+        command.args(["batch", "extract", flag]).arg(path);
+        if let Some(n) = minimum {
+            command.arg("--recover-at").arg(n.to_string());
+        }
+        self.run(pages, "extract", command, |line| {
+            decode_extraction(line, minimum.is_some())
+        })
+    }
+
+    /// Extract a single page, retaining the same review and error outcomes as a batch.
+    pub fn extract<P: AsRef<Path>>(&self, html: &str, rule: Rule<P>) -> io::Result<Extraction> {
+        Ok(self.extract_many(&[html], rule)?.remove(0))
     }
 
     pub fn css_many(&self, pages: &[&str], selector: &str) -> io::Result<Vec<Page<Vec<String>>>> {
@@ -263,5 +466,47 @@ impl Spider {
 
     pub fn markdown(&self, html: &str) -> io::Result<String> {
         self.markdown_many(&[html])?.remove(0).into_value()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_extraction_protocol() {
+        let review = r#"{"ok":false,"rows":[{"key":"A","ok":false,"data":{"x":null},"status":{"x":"drift"}}]}"#;
+        let confirmed = review
+            .replace("false", "true")
+            .replace("drift", "recovered")
+            .replace("null", "false");
+        assert!(matches!(
+            decode_extraction(review, false),
+            Some((Extraction::Review(_), false))
+        ));
+        assert!(matches!(
+            decode_extraction(&confirmed, true),
+            Some((Extraction::Ok(_), true))
+        ));
+        assert!(decode_extraction(&confirmed, false).is_none());
+        assert_eq!(
+            decode_extraction(r#"{"ok":false,"error":"invalid_key"}"#, false),
+            Some((Extraction::Error(ExtractError::InvalidKey), false))
+        );
+        for malformed in [
+            review.replace("null", "42"),
+            review.replace("null", r#"42,"x":null"#),
+            review.replace(r#""drift""#, r#""ok","x":"drift""#),
+            review.replace("drift", "absent"),
+            review.replacen("false", "true", 1),
+            review.replace("\"x\":null", "\"y\":null"),
+            confirmed.replace(":false", ":null"),
+            confirmed.replace(":false", ":[1]"),
+            r#"{"ok":true,"rows":[]}"#.into(),
+            r#"{"ok":true,"error":"no_rows"}"#.into(),
+            r#"{"ok":false,"error":"no_rows","rows":[]}"#.into(),
+        ] {
+            assert!(decode_extraction(&malformed, true).is_none(), "{malformed}");
+        }
     }
 }

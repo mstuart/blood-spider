@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.15.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.16.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -20,6 +20,8 @@ priv const HELP: str = r#"spider 0.15.0 — extract web data and detect selector
   spider frontier complete DIR
   spider frontier requeue DIR [--limit N] [--delay-ms N] [--after-id N]
   spider frontier status|export DIR
+  spider frontier changes DIR [--after SEQ] [--limit N]
+  spider batch extract (--schema FILE | --baseline SNAPSHOT [--recover-at 75..100])
   spider batch article|markdown
   spider batch links [BASE_URL]
   spider batch css SELECTOR

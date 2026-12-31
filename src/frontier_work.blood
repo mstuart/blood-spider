@@ -186,8 +186,8 @@ priv fn frontier_command(args: [str]) -> u8
         let text = frontier_summary(path) ?? fail problem("queue read failed")
         return write_result("",text,0)?
     }
-    if cfg.action == "export" {
-        frontier_export(path) ?? fail problem("cannot export queue")
+    if cfg.action == "export" || cfg.action == "changes" {
+        frontier_export(path,cfg) ?? fail problem("cannot export queue")
         return 0
     }
     if cfg.action == "complete" {

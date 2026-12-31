@@ -423,3 +423,71 @@ test "article passage limit remains separate from depth and parser limits" {
     assert (try article_from_document(over, false)) is .Err(ArticleLimit.Passages)
     assert (try over.article()) is .Err(ExtractError.Limit)
 }
+
+priv fn corridor_text() -> str {
+    let first = "The south entrance at the station closed in February when inspectors found broken tiles under the stairs."
+    let second = "The crew replaced those tiles and finished a new handrail last week. Staff will reopen that entrance on Monday morning in time for the first departure."
+    "$first $second"
+}
+
+priv fn preview_card(title: str, label: str) -> str {
+    let summary = "Our guide gives departure times and connection details for all the stops on this line."
+    "<div><div><p>$title</p></div><p>$title</p><p>$summary</p><p>$label</p></div>"
+}
+
+test "article removes repeated preview cards between deeply nested prose sections" {
+    let lead = corridor_text()
+    let tail = "In other news, $lead"
+    let a = preview_card("North", "Open details")
+    let b = preview_card("South", "Open details")
+    let c = preview_card("East", "Open details")
+    let start = ""
+    let end = ""
+    for _ in 0..170 { start.push("<div>"); end.push("</div>") }
+    let intro = "<section><p>$lead</p></section>"
+    let body = "<section><p>$tail</p></section>"
+    let group = "<section>$a$b$c</section>"
+    for contents in ["$group$intro$body", "$intro$group$body", "$intro$body$group"] {
+        let story = article("$start<article><h1>Roads</h1>$contents</article>$end")?
+        assert story.title == "Roads" && story.blocks == 2 && story.text == "$lead\n\n$tail"
+    }
+}
+
+test "article preserves standalone collections and incomplete preview patterns" {
+    let a = preview_card("North", "Open details")
+    let b = preview_card("South", "Open details")
+    let c = preview_card("East", "Open details")
+    let other = preview_card("West", "Change details")
+    assert article("<main>$a$b$c</main>")?.text.contains("South")
+    let lead = corridor_text()
+    for contents in ["$a$b", "$a$b$other", "$a$a$a", "$a<p>$lead</p>$b$c"] {
+        let story = article("<article><p>$lead</p>$contents<p>$lead</p></article>")?
+        assert story.text.contains("Open details")
+    }
+}
+
+test "article preserves repeated headings lists tables and quoted prose" {
+    let lead = corridor_text()
+    let answer = "The last ferry crosses the river twenty minutes after sunset."
+    let pair = "<p>Question</p><p>$answer</p><p>Next question</p>"
+    let table = "<table><tr><td>Open</td><td>Town</td></tr></table>"
+    for body in ["<h2>Timetable</h2>$pair", "<ul><li>$answer</li></ul>", table, "<blockquote>$answer</blockquote>", "<p>$lead</p>"] {
+        let a = "<p>West</p><p>West</p>$body<p>Next</p>"
+        let b = "<p>South</p><p>South</p>$body<p>Next</p>"
+        let c = "<p>North</p><p>North</p>$body<p>Next</p>"
+        let story = article("<article><p>$lead</p>$a$b$c<p>$lead</p></article>")?
+        assert story.text.contains("South") && story.text.contains("Next")
+    }
+}
+
+test "article keeps repeated closing headings and quoted lines" {
+    let lead = corridor_text()
+    let description = "The conductor read the last announcement before we left the platform."
+    for heading in ["<h2>Evening</h2>", "<blockquote>Keep going.</blockquote>", "<ul><li>March</li></ul>"] {
+        let a = "<p>West</p><p>West</p><p>$description</p>$heading"
+        let b = "<p>South</p><p>South</p><p>$description</p>$heading"
+        let c = "<p>North</p><p>North</p><p>$description</p>$heading"
+        let story = article("<article><p>$lead</p>$a$b$c<p>$lead</p></article>")?
+        assert story.blocks == 14 && story.text.contains("South")
+    }
+}

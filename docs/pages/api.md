@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.15.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.16.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -11,6 +11,9 @@ Blood Spider 0.15.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `frontier enqueue DIR [--depth N]`                                   | Add one URL per line from stdin to a [persistent queue](../frontier.md).                                                                                           |
 | `frontier work DIR [--limit N] [--css SELECTOR] [--robots-ttl-ms N]` | Fetch and store values. Use `--adaptive` and `--pressure FILE` to [bound concurrency](../operations.md).                                                           |
 | `frontier claim DIR`, `frontier execute -`, `frontier complete DIR`  | [Distribute a batch](../frontier.md#distribute-work) to a trusted worker.                                                                                          |
+| `frontier requeue DIR [--limit N]`                                   | [Retry transient failures](../frontier.md#retry-failed-visits) without losing earlier work                                                                         |
+| `frontier changes DIR [--after SEQ]`                                 | [Sync updated results](../frontier.md#sync-results-while-workers-continue) in commit order                                                                         |
+| `batch extract --schema FILE` or `batch extract --baseline FILE`     | [Check typed rows](#check-multiple-fields-on-each-page) across HTML strings on standard input                                                                      |
 | `frontier status DIR`, `frontier export DIR`                         | Print queue counts as JSON or stream one JSON record per completed URL.                                                                                            |
 | `discover INPUT`                                                     | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
 | `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
@@ -58,6 +61,31 @@ for name in sys.argv[1:]:
 Each complete line produces one JSON object in order. Read `article` for the same object as `spider article` or `markdown` for a string. Check `ok` before importing. An empty body keeps the payload and sets `ok` to `false`. If Spider cannot decode or process a record, it returns `ok: false` with an `error` and continues with the next line.
 
 Limit each HTML page to 2 MiB and each encoded line to 4 MiB, excluding the required LF or CRLF. The process exits with code 1 if any record failed or returned no text. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
+
+### Check multiple fields on each page
+
+Use `batch extract --schema FILE` to compile a [contract](#extraction-contracts) once. To detect a moved field or a changed label, use `--baseline SNAPSHOT` instead. A schema alone can’t tell when a valid number now represents a different price.
+
+Run this example from the repository root. It records a trusted product page and checks two later layouts in one process.
+
+```sh
+dir=$(mktemp -d)
+./spider record examples/original.html --schema examples/product.json \
+  --output "$dir/product.json"
+python3 - <<'PY' | ./spider batch extract --baseline "$dir/product.json" --recover-at 75
+from pathlib import Path
+import json
+for name in ("moved", "changed"):
+    print(json.dumps(Path(f"examples/{name}.html").read_text(encoding="utf-8")))
+PY
+```
+
+The first reply has `data.price` of 29 and `status.price` of `recovered`. In the second reply, the price and its witness disagree. Spider returns `null` for the price and `conflict` for its status. The SKU and title stay available. The command exits with code 1 after writing both replies.
+
+- Each JSON string on stdin represents a page. Only the command line can name a local schema or snapshot. Each page uses the same original evidence. Frames can’t change the baseline.
+- Each reply has `ok` and either a nonempty `rows` array or an `error` string. A row gives the `key`, `ok`, typed `data` and a [status](#field-status) for every field. Only `ok` and `recovered` populate values. An optional `absent` field returns `null` and leaves the row valid.
+- A page with no matching rows returns `no_rows`. Invalid or duplicate keys return `invalid_key`. An oversized reply returns `limit`. The compact reply must fit 4 MiB. Invalid frames keep their place in the stream. A framing error, invalid command or unreadable plan stops the process with code 2.
+- Recovery requires a baseline and a threshold of 75 to 100. Omit `--recover-at` for strict matching. Use single-page `extract` if you also need fingerprints, witness values or suggestions.
 
 ### Reuse one selector across a batch
 
@@ -165,7 +193,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.15.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.16.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

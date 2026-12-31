@@ -50,6 +50,10 @@ Use `frontier requeue` to give transient failures another attempt after a crawl.
 
 The coordinator only changes the local queue. It selects Spider's timeout and transport failures and HTTP statuses 408, 429, 500, 502, 503, and 504. Robots denials, invalid URLs, content errors, limits, and unknown failures stay in the export. A retry batch checks `robots.txt` again even when the local worker uses a policy cache. Use the original selector when you resume. The worker's `--retries` setting controls additional requests within each visit.
 
+If the final request for `robots.txt` times out while the lease is valid, Spider records `CrawlError.Timeout` for every visit in the batch. It skips the page requests and continues with other ready work. Use `requeue` to retry those visits.
+
+If the lease expires or there's too little time to wait for a retry or redirect, the worker stops without committing the batch. The visits stay pending. Run `work` again after the lease expires.
+
 The command processes failed rows in ascending task ID order. It returns JSON such as `{"requeued":25,"skipped_active":2,"next_after_id":83}`. It moves up to 100 visits by default. Set `--limit` from 1 to 1,000. Each call examines up to 1,000 failures. If `next_after_id` is positive, pass it as `--after-id` on the next call to continue the scan. Zero marks the end. To revisit failures skipped because another worker held their origin, run another pass from the beginning after that worker finishes.
 
 The default delay is 1,000 ms from the start of the requeue transaction. Set `--delay-ms` from 0 to 60,000. The delay applies to all pending visits on the affected origin and never shortens an existing deadline. When a final transient response includes `Retry-After`, Spider 0.15 carries a valid delay of up to 60 seconds into the origin deadline. This applies to page and robots responses, even with `--retries 0`. A malformed or longer hint makes that visit ineligible for automatic requeue. Earlier workers didn't record these hints. Respect any longer wait before resubmitting a URL or retrying an older failure.

@@ -16,6 +16,17 @@ const tasks = [
 
 async function firstComparison(repo) {
   const { readers, ids, bootstrap } = await load("prospective/results");
+  const { summary } = await load("prospective/development");
+  const revised = summary.scores;
+  if (
+    summary.improved.length !== 10 ||
+    summary.worse.length ||
+    summary.tied.length ||
+    revised.empty ||
+    revised.without_rate <= readers.candidate.scores.without_rate
+  ) {
+    throw new Error("Review the revised article scores");
+  }
   const interval = bootstrap.word_f1_differences.trafilatura;
   if (
     ids.length !== 295 ||
@@ -40,7 +51,12 @@ ${row("Spider 0.21", readers.previous)}
 ${row("Trafilatura 2.4", readers.trafilatura)}
 </tbody></table>
 <p>We fixed the reader builds and scoring rules before the first run. The 95% paired interval for Spider minus Trafilatura runs from ${interval.low.toFixed(4)} to +${interval.high.toFixed(4)}. It includes zero, so this sample leaves the ranking on other domains uncertain.</p>
-<p><a href="${repo}/blob/main/benchmarks/prospective/RESULTS.md">Check the first results and the preregistered protocol</a></p></section>`;
+<p><a href="${repo}/blob/main/benchmarks/prospective/RESULTS.md">Check the first results and the preregistered protocol</a></p></section>
+<section id="revised-295" aria-label="Development results on 295 known articles">
+<h2>What changed after we reviewed the misses?</h2>
+<p>Spider 0.23 recovered six empty articles and improved four partial results. The other ${ids.length - summary.improved.length} outputs stayed the same. Mean word F1 reached ${revised.word.f1.toFixed(4)}. We used these pages during development, so the change measures progress on known articles.</p>
+<p>The reader included more unwanted snippets, up from ${(100 * readers.candidate.scores.without_rate).toFixed(2)}% to ${(100 * revised.without_rate).toFixed(2)}%. Check where each story starts and ends before using the text.</p>
+<p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
 export async function replay(repo) {

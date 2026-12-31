@@ -87,6 +87,18 @@ Older HTML can also hide the start of a story inside a malformed conditional for
 
 [Replay these two cases on saved articles](../benchmarks/unseen/body.md). If your page still has an empty body, inspect the rendered HTML for an explicit article container or [extract a known field with a selector](pages/guide.md).
 
+### Check for missing sections
+
+A short result can be a list of references from a longer article. Check the first and last paragraphs against the source. Spider can now use the surrounding document when the strongest region contains only list items and the page has several long paragraphs and section headings.
+
+Some publishers put the story in the target of a share button or a table of contents. Spider looks for a section heading and at least three substantial paragraphs before including these regions. A guide can also use one `article` per section. Spider checks for an introduction, a single page heading and at least three sections with unlinked headings and prose.
+
+If the page has no visible story, Spider checks two more layouts. An unclosed banner can contain the main story and a footer. A server can also send the story as a hidden fragment for a template placeholder. Spider requires a matching headline, substantial prose and a single strong story. For a fragment, it also verifies two pairs of template and segment IDs. It never runs the scripts that assemble the page.
+
+Review these results if you need only text visible in a browser. A saved fragment can contain text the browser would replace. Use [the browser renderer](browser.md) to read the page after scripts run.
+
+[Check which pages changed](../benchmarks/prospective/DEVELOPMENT.md) after the first comparison. These are development results on previously scored pages.
+
 ## Read a table in a story
 
 Some publishers put a data table inside a `figure` element. Inside an `article`, Spider can read one such table directly inside the figure. A two-column timetable with rows for North Pier and West Pier produces text like this.

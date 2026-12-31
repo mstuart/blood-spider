@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.23, [check the changes on the same 295 articles](prospective/DEVELOPMENT.md). The first scores stay separate from this development replay.
+
 For 0.22, [check the first comparison on 295 reserved articles](prospective/RESULTS.md). Trafilatura had higher mean word F1. Spider matched more articles exactly and left six empty.
 
 For 0.22, [replay the 23 missing articles](unseen/body.md) and [compare extraction sessions with 0.21](indexing/) on grouped prices and a large saved layout.

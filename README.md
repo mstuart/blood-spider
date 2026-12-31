@@ -262,6 +262,12 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.23
+
+When one site times out on `robots.txt`, [the local queue worker](docs/frontier.md) records the failed visits and continues with other sites. Retry them with `frontier requeue`. An expired lease still leaves work pending.
+
+The article reader recognizes more [sectioned stories and older layouts](docs/articles.md#check-for-missing-sections). [Compare the revised outputs](benchmarks/prospective/DEVELOPMENT.md) with the first score on the same pages.
+
 ## What changed in 0.22
 
 On [295 previously unscored articles](benchmarks/prospective/RESULTS.md), Spider matched 57 exactly and returned six empty results. Trafilatura matched 39 exactly and had higher mean word F1. Both Spider versions returned the same text on every page.

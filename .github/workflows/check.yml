@@ -99,6 +99,7 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/body.py --verify
       - run: python3 -I -B benchmarks/prospective/test.py
       - run: python3 -I -B benchmarks/prospective/run.py --verify
+      - run: python3 -I -B benchmarks/prospective/development.py --verify
       - run: python3 -I -B benchmarks/indexing/run.py --verify
       - run: python3 -I -B benchmarks/wcxb/run.py --verify
       - run: python3 -I -B benchmarks/reserved/run.py --verify

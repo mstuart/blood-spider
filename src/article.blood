@@ -57,6 +57,11 @@ priv struct Reading {
     external: Region = Region {}
     external_mass: u64 = 0
     article_count: u64 = 0
+    body: Option<bsoup.Node> = .None
+    page_headings: u64 = 0
+    guide_parts: u64 = 0
+    guide_start: u64 = 0
+    main_span: Region = Region {}
     prose_blocks: u64 = 0
     breaks: u64 = 0
     story_depth: u64 = 0
@@ -401,7 +406,14 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
         state.messages += 1
         if state.messages == 1 { state.opener = Region { start, end: state.lines.len(), rank } }
     }
+    if tag == "main" && articles == 0 && state.article_count >= 3 {
+        state.main_span = Region { start, end: state.lines.len(), rank }
+    }
     if tag == "article" && state.story_depth == 0 {
+        if guide_section(state.lines.view_of()[start..state.lines.len()]) {
+            if state.guide_parts == 0 { state.guide_start = start }
+            state.guide_parts += 1
+        }
         if state.headlines > headlines {
             state.headed_mass = mass
             state.headed_count += 1
@@ -468,9 +480,17 @@ priv fn sharing_body(page: bsoup.Soup, wrapper: bsoup.Node, gallery: bool) -> bo
     false
 }
 
-priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
+priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.Node> = .None) fails { ArticleLimit } {
     let stack: Vec<ReadingFrame> = []
-    let frame = ReadingFrame { node: page.root(), tag: "body" }
+    let frame = ReadingFrame { node: scope ?? page.root(), tag: "body" }
+    // Count omitted ancestors against the original document depth ceiling.
+    let depth = 0u64
+    let ancestor = frame.node
+    while ancestor != page.root() {
+        depth += 1
+        if depth > 1024 { fail .Depth }
+        ancestor = page.parent(ancestor) ?? fail ArticleLimit.Depth
+    }
     let cursor = page.first_child(frame.node)
     loop {
         let .Some(child) = cursor else {
@@ -489,8 +509,11 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
             state.buffer.push(raw)
             continue
         }
-        if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
+        if !(page.kind(child) is .Tag) { continue }
+        if inactive_markup(page, child) && (state.story_depth != 1 || !article_spacer(page, child)) { continue }
         let tag = tag_name(page, child)
+        if tag == "body" { state.body = .Some(child) }
+        if tag == "h1" { state.page_headings += 1 }
         // A sharing wrapper may own both the headline and the story.
         // Never collect its other children, including controls and prompts.
         if frame.sharing && tag != "h1" {
@@ -519,7 +542,8 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
             if state.retry_slots && (tag == "form" || tag == "input" || tag == "textarea" || role == "form") { continue }
             let data = tag == "figure" && !photos && state.story_depth > 0 &&
                 article_data_figure(page, child, mark, role)
-            if !data && reading_skip(tag, mark, role, photos) {
+            if !data && reading_skip(tag, mark, role, photos) &&
+                (state.story_depth != 1 || !story_target(page, child, tag, mark, role, photos)) {
                 if !reading_layout(tag, mark, role, photos) {
                     if state.story_depth != 1 || (tag != "div" && tag != "section") ||
                         !mark.contains("sharing-controls") ||
@@ -563,7 +587,7 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit }
                 entry.tag = frame.tag.clone()
             }
         }
-        if stack.len() >= 1024 { fail .Depth }
+        if depth + stack.len() >= 1024 { fail .Depth }
         stack.push(std.mem.replace(mut frame, move entry))
         cursor = page.first_child(child)
     }
@@ -783,7 +807,13 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     // Keep a successful layout recovery even when an unrelated slot has
     // its own heading. Only an unresolved page gets the final bounded walk.
     if state.skipped_slot && state.mass == 0 && state.best.rank == 0 { recover_layout(page, mut state, true)? }
+    if flat_story(state) { state.best = Region { end: state.lines.len() } }
+    if state.prose_blocks == 0 && state.heading.is_empty() && state.best.rank == 0 {
+        recover_detached(page, mut state)?
+    }
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }
+    let guide = state.runner_up != 0 && state.runner_up * 2 >= state.largest &&
+        state.external_mass <= state.largest && article_guide(state)
     // Suppress repeated headings using only the original HTML signals.
     // A headline supplied in a script must never drop a paragraph.
     let lead_title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
@@ -806,6 +836,8 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         // Some CMSs emit an article element per paragraph of one story.
         // Keep the winning parent when its sections are marked as fragments.
         span = state.best
+    } else if guide {
+        span = state.main_span
     } else if state.runner_up != 0 && state.external_mass > state.largest {
         span = state.external
     } else if state.runner_up != 0 {

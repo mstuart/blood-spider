@@ -1,0 +1,52 @@
+namespace spider
+
+test "article reads sectioned prose under contents and sharing targets" {
+    let first = "A new footbridge has opened along the western shore after two years of planning by the local residents and engineers."
+    let next = "The walking route takes visitors past the restored mill and through the nature reserve before joining the riverside trail."
+    let last = "Starting in October the first section will close each evening while the volunteers replace the original timber handrails."
+    let body = "<p>$first</p><h2>Route</h2><p>$next</p><nav>Skip the first chapter</nav><p>$last</p>"
+    let widget = "<aside>To send the story to a friend, enter their address below.</aside>"
+    for wrapper in [
+        "<section class='table-of-contents'>$body</section>",
+        "<div class='share-container'>$widget<section class='entry-content'>$body</section></div>",
+        "<div class='post-content' id='share-button'><div>$body</div></div>"
+    ] {
+        let result = article("<article><h1>The footbridge</h1>$wrapper</article>")?
+        assert result.text == "$first\n\nRoute\n\n$next\n\n$last"
+    }
+}
+
+test "article keeps actual sharing controls and contents lists out of prose" {
+    let lead = "The ferry crosses the bay every fifteen minutes."
+    let text = "Select a destination from this list to learn more about the route, then choose which of your friends you would like to invite."
+    let p = "<p>$text</p>"
+    let links = "<p><a href='#next'>$text</a></p>"
+    let section = "<h2>Locations</h2>$p$p$p"
+    let body = "<div class='entry-content'>$section</div>"
+    for wrapper in [
+        "<section class='table-of-contents'><h2>Locations</h2>$links$links$links</section>",
+        "<section class='table-of-contents'><h2>Locations</h2>$p$p<p hidden>$text</p></section>",
+        "<section class='table-of-contents' role='navigation'>$section</section>",
+        "<section class='table-of-contents comments'>$section</section>",
+        "<div class='share-container'>$section</div>",
+        "<div class='share-container'>$p$body</div>",
+        "<div class='share-container'>$body$body</div>",
+        "<div class='share-container' role='toolbar'>$body</div>",
+        "<div class='post-content share-btn newsletter'>$section</div>"
+    ] {
+        assert article("<article><p>$lead</p>$wrapper</article>")?.text == lead
+    }
+}
+
+test "article loose paragraphs and section headings outweigh a list of references" {
+    let first = "Early maps of this stretch of coast show a series of settlements close to a river that has since changed its course."
+    let next = "More recent surveys of the estuary have revealed that two large storms displaced the sandbanks at the river mouth."
+    let last = "These observations have allowed historians to reconstruct how people travelled between the islands in the summer."
+    let body = "<h2>Maps</h2><p>$first</p><p>$next</p><h2>Travel</h2><p>$last</p>"
+    let ref = "For a discussion of coastal settlements see the regional history series."
+    let list = "<ul><li>$ref</li></ul>"
+    let page = "<body><h1>Coast</h1>$body$list</body>"
+    assert article(page)?.text == "$first\n\n$next\n\nTravel\n\n$last\n\n$ref"
+    assert article("<body><h1>Coast</h1>$body<article>$list</article></body>")?.text == ref
+    assert article("<body><h1>Coast</h1><p>$first</p>$list</body>")?.text == ref
+}

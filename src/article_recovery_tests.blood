@@ -1,0 +1,65 @@
+namespace spider
+
+test "article ends an empty hidden paragraph before a new paragraph" {
+    let words = "The guide describes where to catch the evening ferry from the new quay."
+    let text = "<p>$words</p>"
+    assert article("<article><p style='display: none;'>&nbsp;$text</article>")?.text == words
+    for attrs in ["hidden", "inert", "aria-hidden='true'", "style='display:none' hidden",
+        "style='display:none' class='comments'", "style='visibility:hidden'"] {
+        assert article("<article><p $attrs>$text</article>")?.text.is_empty()
+    }
+    for prefix in ["Secret", "<span>Secret</span>", "<div>Secret</div>"] {
+        assert article("<article><p style='display:none'>$prefix$text</article>")?.text.is_empty()
+    }
+}
+
+test "article recovers a main captured by a banner only with the matching headline and footer" {
+    let title = "A ferry returns to the bay"
+    let head = "<head><title>$title</title></head><body>"
+    let p = "<p>The guide describes where residents can board the evening ferry from the new quay this winter.</p>"
+    let story = "<main><article><h1>$title</h1>$p$p$p$p</article></main>"
+    let banner = "<aside class='announcement-banner'><p>Unrelated message for our readers.</p>"
+    let footer = "<footer>Other things to read</footer>"
+    let result = article("$head$banner$story$footer</body>")?
+    assert result.blocks == 4 && !result.text.contains("Unrelated") && !result.text.contains("Other things")
+    for aside in ["<aside>", "<aside hidden class='banner'>", "<aside role='navigation' class='banner'>"] {
+        assert article("$head$aside$story$footer</aside></body>")?.text.is_empty()
+    }
+    assert article("$head$banner$story</aside></body>")?.text.is_empty()
+    assert article("$head$banner$story$footer</aside><main></main></body>")?.text.is_empty()
+}
+
+test "article requires paired streaming boundaries with a single matching headline" {
+    let title = "A ferry returns to the bay"
+    let head = "<head><title>$title - Local news</title></head><body><template id='B:7'></template>"
+    let p = "<p>The guide describes where residents can board the evening ferry from the new quay this winter.</p>"
+    let content = "<main><h1>$title</h1>$p$p$p$p<p hidden>Never print this</p><nav>Skip menu<template id='B:8'></template></nav></main>"
+    let segment = "<div hidden id='S:7'>$content</div>"
+    let tail = "<div hidden id='S:8'>$p</div></body>"
+    let result = article("$head$segment$tail")?
+    assert result.blocks == 4 && !result.text.contains("Never print")
+    assert article("$head$segment</body>")?.text.is_empty()
+    let nested = "<div>".repeat(1023)
+    let close = "</div>".repeat(1023)
+    let deep = "$head<div hidden id='S:7'>$content$nested$close</div>$tail"
+    assert (try article(deep)) is .Err(ExtractError.Limit)
+    assert article("$head<div hidden id='S:5'>$content</div>$tail")?.text.is_empty()
+    assert article("$head$segment$segment$tail")?.text.is_empty()
+    assert article("<title>Unrelated headline about a ship</title><body><template id='B:7'></template>$segment$tail")?.text.is_empty()
+    for attrs in ["inert", "aria-hidden='true'", "role='navigation'", "style='display:none'", "class='teaser'"] {
+        assert article("$head<div hidden id='S:7' $attrs>$content</div>$tail")?.text.is_empty()
+    }
+}
+
+test "article keeps a guide with substantial prose and rejects linked indexes" {
+    let title = "<h1>Getting around the bay</h1>"
+    let words = "The guide describes where residents can board the evening ferry from the new quay this winter. "
+    let intro = "<p>$words$words$words</p>"
+    let part = "<article><h2>Ferry crossings</h2><p>$words$words</p></article>"
+    let link = "<article><h2><a href='/routes'>More routes</a></h2><p>$words$words</p></article>"
+    let guide = article("<main>$title$intro$part$part$part</main>")?
+    assert guide.blocks == 7 && guide.text.contains("Ferry crossings")
+    assert article("<main>$title$intro$link$link$link</main>")?.text.is_empty()
+    assert article("<main>$title$part$part$part</main>")?.text.is_empty()
+    assert article("<main>$intro$part$part$part</main>")?.text.is_empty()
+}

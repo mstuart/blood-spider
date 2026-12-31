@@ -87,7 +87,7 @@ priv struct WorkerPolicy {
 }
 
 priv fn work_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>,
-    expires: u64, ttl: u64, mut cache: Vec<WorkerPolicy>, mut wait: u64) -> Policy
+    expires: u64, ttl: u64, mut cache: Vec<WorkerPolicy>, mut wait: u64) -> Result<Policy, CrawlError>
     needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { CrawlError } {
     if ttl == 0 { return read_policy(origin,opts,mut pool,expires,mut wait)? }
     let now = std.sys.Clock.now()
@@ -96,21 +96,21 @@ priv fn work_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.Pi
     for i in 0..cache.len() {
         if cache[i].origin == origin {
             if now >= cache[i].at && now-cache[i].at < ttl*1000000 {
-                return cache[i].rules.clone()
+                return .Ok(cache[i].rules.clone())
             }
             slot = i
             break
         }
         if cache[i].at < cache[oldest].at { oldest = i }
     }
-    let rules = read_policy(origin,opts,mut pool,expires,mut wait)?
-    if rules.fetched {
+    let result = read_policy(origin,opts,mut pool,expires,mut wait)?
+    if result is .Ok(rules) && rules.fetched {
         let record = WorkerPolicy { origin: origin.clone(), at: now, rules: rules.clone() }
         if slot == 8 { slot = oldest }
         if slot < cache.len() { cache[slot] = move record }
         else { cache.push(move record) }
     }
-    move rules
+    move result
 }
 
 priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>) -> WorkResult
@@ -124,14 +124,14 @@ priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<Worke
     let start = std.sys.Clock.now()
     let wait = 0u64
     let pages: Vec<WorkPage> = []
-    let policy = try work_policy(lease.origin,opts,mut pool,lease.expires,cfg.robots_ttl_ms,mut cache,mut wait)
+    let policy = work_policy(lease.origin,opts,mut pool,lease.expires,cfg.robots_ttl_ms,mut cache,mut wait)
+        ?? fail problem("robots request interrupted or lease too short")
     match policy {
         .Ok(rules) => {
             wait = rules.delay_ms
             pages = frontier_wave(lease,rules,opts,plan,mut pool,mut wait) ?? fail problem("batch interrupted or lease too short")
         },
         .Err(e) => {
-            if e is .Timeout { fail problem("robots timeout or lease too short") }
             for item in lease.items { pages.push(frontier_error(item,e)) }
         },
     }

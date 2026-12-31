@@ -1,0 +1,157 @@
+namespace spider
+
+// A new P implicitly closes the previous P. Some editors omit the closing
+// tag of an empty hidden spacer. Reject any other hidden text or content.
+priv fn article_spacer(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if page.name(node) != "p" || page.has_attr(node, "hidden") || page.has_attr(node, "inert") ||
+        page.has_attr(node, "aria-hidden") { return false }
+    let css = std.text.join(signal(page, node, "style", "").split_whitespace(), "")
+    if css != "display:none;" && css != "display:none" { return false }
+    let cursor = page.first_child(node)
+    while cursor is .Some(child) {
+        if page.kind(child) is .Tag { return page.name(child) == "p" }
+        if !(page.kind(child) is .Text) || !clean_spaces(page.data(child).to_owned()).is_empty() { return false }
+        cursor = page.next_sibling(child)
+    }
+    false
+}
+
+// An unclosed banner can capture MAIN and the page footer. Re-enter MAIN
+// alone, never the announcement or other content inside the aside.
+priv fn banner_main(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
+    if inactive_markup(page, node) || page.has_attr(node, "role") { return .None }
+    let mark = article_marker(page, node)
+    if !mark.contains("banner") || reading_skip("div", mark, "", false) { return .None }
+    let main: Option<bsoup.Node> = .None
+    let footer = false
+    let cursor = page.first_child(node)
+    while cursor is .Some(child) {
+        cursor = page.next_sibling(child)
+        if !(page.kind(child) is .Tag) { continue }
+        if page.name(child) == "footer" && main is .Some(_) { footer = true }
+        if page.name(child) != "main" { continue }
+        if main is .Some(_) || inactive_markup(page, child) ||
+            reading_skip("div", article_marker(page, child), signal(page, child, "role", ""), false) { return .None }
+        main = .Some(child)
+    }
+    if footer { main } else { .None }
+}
+
+// React streams an empty B: boundary followed by an S: segment. A second
+// boundary inside the segment must map to a separate sibling segment.
+// Treat these identifiers strictly as data. Never interpret scripts.
+priv fn stream_target(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let id = signal(page, node, "id", "")
+    if !id.starts_with("B:") || id.len() <= 2 || id.len() > 12 ||
+        page.first_child(node) is .Some(_) { return "" }
+    for i in 2..id.len() {
+        if !std.text.is_ascii_digit(id.byte(i)) { return "" }
+    }
+    let suffix = id[2..id.len()]
+    "S:$suffix"
+}
+
+priv fn stream_segment(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if page.name(node) != "div" || !page.has_attr(node, "hidden") { return false }
+    for attr in ["role", "class", "aria-hidden", "inert", "style"] {
+        if page.has_attr(node, attr) { return false }
+    }
+    true
+}
+
+// Check the second pair before reading any fragment text. A boundary can
+// be inside navigation even though that navigation must never be extracted.
+priv fn paired_stream(page: bsoup.Soup, root: bsoup.Node, target: str) -> bool {
+    let stop = page.next_sibling(root) ?? return false
+    let cursor = root
+    let expected = ""
+    while page.next_element(cursor) is .Some(node) {
+        if node == stop { break }
+        cursor = node
+        if !(page.kind(node) is .Tag) || page.name(node) != "template" { continue }
+        expected = stream_target(page, node)
+        if !expected.is_empty() { break }
+    }
+    if expected.is_empty() || expected == target { return false }
+    let found = false
+    let next = page.next_sibling(root)
+    while next is .Some(child) {
+        next = page.next_sibling(child)
+        if !(page.kind(child) is .Tag) || signal(page, child, "id", "") != expected { continue }
+        if found || !stream_segment(page, child) { return false }
+        found = true
+    }
+    found
+}
+
+// Only consider direct children of a visible BODY on a page without
+// ordinary prose. Require one source and a headline matching the head.
+priv fn recover_detached(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
+    let .Some(body) = state.body else { return }
+    let title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
+    if title.len() < 15 { return }
+    let target = ""
+    let segment: Option<bsoup.Node> = .None
+    let main: Option<bsoup.Node> = .None
+    let cursor = page.first_child(body)
+    while cursor is .Some(child) {
+        cursor = page.next_sibling(child)
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "main" || tag == "article" { return }
+        if tag == "aside" && banner_main(page, child) is .Some(found) {
+            if main is .Some(_) { return }
+            main = .Some(found)
+        }
+        if tag == "template" {
+            let id = stream_target(page, child)
+            if id.is_empty() { continue }
+            if !target.is_empty() { return }
+            target = move id
+        } else if !target.is_empty() && signal(page, child, "id", "") == target {
+            if segment is .Some(_) || !stream_segment(page, child) { return }
+            segment = .Some(child)
+        }
+    }
+    if segment is .Some(_) && main is .Some(_) { return }
+    let root = if segment is .Some(node) { node } else { main ?? return }
+    if segment is .Some(_) && !paired_stream(page, root, target) { return }
+    let retry = Reading {}
+    read_blocks(page, mut retry, .Some(root))?
+    finish_passage(mut retry, "body")?
+    if retry.prose_blocks < 4 || retry.best.rank == 0 || retry.heading.len() < 15 ||
+        !title.starts_with(retry.heading) || retry.runner_up * 2 > retry.largest { return }
+    if segment is .Some(_) && retry.page_headings != 1 { return }
+    if main is .Some(_) && retry.headed_count == 0 { return }
+    state.lines = move retry.lines
+    state.best = retry.best
+    state.heading = move retry.heading
+}
+
+// A guide can use ARTICLE per section. Require a substantial introduction
+// before the first section, one page heading, and unlinked section titles
+// followed by prose. Ordinary linked indexes and short teasers stay out.
+priv fn guide_section(lines: [Passage]) -> bool {
+    let heading = false
+    for line in lines {
+        if line.tag == "h2" || line.tag == "h3" {
+            if line.links != 0 { return false }
+            heading = true
+        }
+        if heading && line.tag == "p" && line.text.len() >= 180 && line.links * 4 <= line.text.len() &&
+            useful_passage(line) && !reading_notice(line) { return true }
+    }
+    false
+}
+
+priv fn article_guide(state: Reading) -> bool {
+    if state.guide_parts < 3 || state.guide_parts != state.article_count ||
+        state.page_headings != 1 || state.headlines != 0 || state.main_span.rank == 0 ||
+        state.main_span.start >= state.guide_start || state.main_span.end < state.primary.end { return false }
+    for i in state.main_span.start..state.guide_start {
+        let line = state.lines[i]
+        if line.tag == "p" && line.text.len() >= 240 && line.links * 4 <= line.text.len() &&
+            useful_passage(line) && !reading_notice(line) { return true }
+    }
+    false
+}

@@ -12,6 +12,10 @@ for (const route of ["report", "benchmarks"]) {
     await expect(first).toContainText("0.9287");
     await expect(first).toContainText("0.9442");
     await expect(first).toContainText("includes zero");
+    const revised = page.locator("#revised-295");
+    await expect(revised).toContainText("0.9605");
+    await expect(revised).toContainText("5.99%");
+    await expect(revised).toContainText("known articles");
     const reader = page.locator("#body-replay");
     await expect(reader).toContainText("0.9356");
     await expect(reader).toContainText("0.9239");
@@ -31,10 +35,10 @@ for (const route of ["report", "benchmarks"]) {
     });
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
-      [first, reader, section].map((node) =>
+      [first, revised, reader, section].map((node) =>
         node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       )
     );
-    expect(fit).toEqual([true, true, true]);
+    expect(fit).toEqual([true, true, true, true]);
   });
 }

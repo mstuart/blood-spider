@@ -46,3 +46,24 @@ test "frontier rejects misplaced and duplicate options" {
     assert (try frontier_config(["frontier","work","data","--pressure","input"])) is .Err(_)
     assert (try frontier_config(["frontier","claim","data","--jobs","1","--jobs","2"])) is .Err(_)
 }
+
+test "frontier distinguishes a robots request timeout from insufficient time for a retry" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.Fs.Empty, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        http.ClientStubCtrl.on_error(.Get, .Exact { path: "/robots.txt" }, .Timeout { phase: .Total })
+        let cfg = frontier_config(["frontier","work","data","--timeout-ms","100","--retries","1"])?
+        let lease = WorkLease { origin: "http://example.test", ticket: 1, expires: frontier_now()+10000,
+            items: [WorkItem { id: 1, url: "http://example.test/private", remaining: 0 }] }
+        let cache: Vec<WorkerPolicy> = []
+        let result = execute_work(cfg,lease,mut cache)?
+        assert result.pages.len() == 1 && result.pages[0].error == "${CrawlError.Timeout}"
+        assert retry_failure(result.pages[0])
+        assert http.ClientStubCtrl.requests().len() == 2
+
+        // The 500 ms retry wait would overrun a still-live lease.
+        lease.expires = frontier_now()+400
+        assert (try execute_work(cfg,lease,mut cache)) is .Err(_)
+        let requests = http.ClientStubCtrl.requests()
+        assert requests.len() == 3
+        for req in requests { assert req.url == "http://example.test/robots.txt" }
+    }
+}

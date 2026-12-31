@@ -482,6 +482,56 @@ def fair_schedule(folder):
             b.shutdown()
 
 
+def robots_timeout(folder):
+    recovered = threading.Event()
+    requests = []
+
+    class TimedSite(Site):
+        def do_GET(self):
+            requests.append((self.server.server_port, self.path))
+            if self.server is slow and self.path == "/robots.txt" and not recovered.is_set():
+                self.close_connection = True
+                recovered.wait(timeout=5)
+                return
+            super().do_GET()
+
+    bind = ("127.0.0.1", 0)
+    with ThreadingHTTPServer(bind, TimedSite) as a, ThreadingHTTPServer(bind, TimedSite) as b:
+        slow, fast = sorted((a, b), key=lambda site: str(site.server_port))
+        for site in (a, b):
+            threading.Thread(target=site.serve_forever, daemon=True).start()
+        stalled = f"http://127.0.0.1:{slow.server_port}"
+        healthy = f"http://127.0.0.1:{fast.server_port}"
+        try:
+            invoke("enqueue", folder=folder, data=f"{stalled}/private\n{stalled}/recoverable\n{healthy}/ready\n")
+            result = call("work", "--jobs", "2", "--delay-ms", "0", "--timeout-ms", "250",
+                          "--retries", "0", "--lease-ms", "10000", "--robots-ttl-ms", "60000",
+                          folder=folder, code=1)
+            assert result == dict(processed=3, failed=2)
+            assert requests == [(slow.server_port, "/robots.txt"), (fast.server_port, "/robots.txt"),
+                                (fast.server_port, "/ready")], requests
+            assert checked_status(folder) == dict(pending=0, leased=0, succeeded=1, failed=2)
+            rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+            assert all(row["status"] == 0 and row["error"] == "CrawlError.Timeout" for row in rows[:2])
+            assert rows[2]["values"] == ["Page /ready"]
+
+            recovered.set()
+            assert call("requeue", "--delay-ms", "0", folder=folder)["requeued"] == 2
+            claim = call("claim", folder=folder)
+            assert [item["id"] for item in claim["items"]] == [row["id"] for row in rows[:2]]
+            reply = run_claim(claim)
+            invoke("complete", folder=folder, data=json.dumps(reply))
+            assert requests[3:] == [(slow.server_port, "/robots.txt"), (slow.server_port, "/recoverable")]
+            assert reply["pages"][0]["error"] == "CrawlError.Robots"
+            assert reply["pages"][1]["values"] == ["Page /recoverable"]
+            assert checked_status(folder) == dict(pending=0, leased=0, succeeded=2, failed=1)
+            assert call("requeue", folder=folder)["requeued"] == 0
+        finally:
+            recovered.set()
+            a.shutdown()
+            b.shutdown()
+
+
 def retry_hints(root):
     class Limited(Site):
         def do_GET(self):
@@ -716,6 +766,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     for action in ("enqueue", "claim", "complete"):
         upgrade(Path(tmp) / ("legacy-" + action), action)
     reply_limits(Path(tmp) / "reply-limits")
+    robots_timeout(Path(tmp) / "robots-timeout")
     retry_hints(Path(tmp))
     retry_http(Path(tmp) / "retry-http")
     retry_leases(Path(tmp) / "retry-leases")

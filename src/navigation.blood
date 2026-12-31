@@ -70,34 +70,41 @@ priv fn site_policy(origin: str, opts: CrawlOptions) -> Policy
 priv fn policy_with_pool(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64 = 0) -> Policy
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let wait = 0u64
-    read_policy(origin,opts,mut pool,expires,mut wait)?
+    let result = read_policy(origin,opts,mut pool,expires,mut wait)?
+    result?
 }
 
-priv fn read_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64, mut wait: u64) -> Policy
+// Like transfer_results, return a completed request's error in the slot.
+// A failed exchange or a wait beyond the lease interrupts the worker instead.
+priv fn read_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.PipeChild>, expires: u64, mut wait: u64)
+    -> Result<Policy, CrawlError>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
     let url = "$origin/robots.txt"
     let hops = 0u64
     loop {
-        let outputs = transfer_wave([url.clone()], opts, opts.delay_ms, true, .None, mut pool, expires)?
-        let reply = outputs[0]
+        let outputs = transfer_results([url.clone()], opts, opts.delay_ms, true, .None, mut pool, expires)?
+        let reply = match outputs[0] {
+            .Ok(response) => response,
+            .Err(e) => return .Err(e),
+        }
         if redirect_status(reply.status) {
-            url = redirect_to(url, reply.location, origin, hops)?
+            url = redirect_to(url, reply.location, origin, hops) ?? return .Err(.Redirect)
             hops += 1
             if expires > 0 && frontier_now()+opts.delay_ms >= expires { fail .Timeout }
             sleep_ms(opts.delay_ms)
             continue
         }
-        if reply.status >= 200 && reply.status < 300 {
-            let rules = policy_for(std.text.from_utf8_lossy(reply.body.view_of()))?
-            rules.fetched = true
-            return move rules
+        return try {
+            if reply.status >= 200 && reply.status < 300 {
+                let rules = policy_for(std.text.from_utf8_lossy(reply.body.view_of()))?
+                rules.fetched = true
+                move rules
+            } else if reply.status == 404 || reply.status == 410 { Policy {} }
+            else if retryable(reply.status) {
+                if expires > 0 { frontier_cooldown(reply,mut wait)? }
+                fail .Status(reply.status)
+            } else { fail .Robots }
         }
-        if reply.status == 404 || reply.status == 410 { return Policy {} }
-        if retryable(reply.status) {
-            if expires > 0 { frontier_cooldown(reply,mut wait)? }
-            fail .Status(reply.status)
-        }
-        fail .Robots
     }
 }
 

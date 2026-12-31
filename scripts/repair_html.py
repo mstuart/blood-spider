@@ -1,0 +1,79 @@
+"""Exercise opt-in parsing and legacy behavior on local synthetic pages."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+BINARY = Path(sys.argv[1]).resolve(strict=True)
+REPAIR = "--repair-html"
+CASES = [
+    ("<ol><li>A<li>B</ol>", "li", "//li", ["A B", "B"], ["A", "B"]),
+    ("<p>One<p>Two", "p", "//p", ["One Two", "Two"], ["One", "Two"]),
+    ("<select><option>A<option>B</select>", "select > option", "//select/option", ["A B"], ["A", "B"]),
+    ("<dl><dt>Wood<dd>Oak<dt>Cost<dd>Ten</dl>", "dd", "//dd", ["Oak Cost Ten", "Ten"], ["Oak", "Ten"]),
+    ("<table><tr><td>A<td>B<tr><td>C<td>D</table>", "tr > td", "//tr/td",
+     ["A B C D", "C D"], ["A", "B", "C", "D"]),
+    ("<input value=first VALUE=second>", "input::attr(value)", "//input/@value", ["second"], ["first"]),
+    ("<a href='x&region' HREF='x®ion'>A</a>", "a::attr(href)", "//a/@href", ["x®ion"], ["x&region"]),
+    ("<a href='x®ion' href='x&region'>A</a>", "a::attr(href)", "//a/@href", ["x&region"], ["x®ion"]),
+    ("<ul><li>Outer<ul><li>A</li><li>B</li></ul></li></ul>", "li li", "//li//li", ["A", "B"], ["A", "B"]),
+]
+
+
+def run(*args, data=b"", status=0):
+    p = subprocess.run([BINARY, *args], input=data, capture_output=True, timeout=15)
+    if p.returncode != status or (status == 2 and p.stdout):
+        raise AssertionError((args, p.returncode, p.stdout[:200], p.stderr[:200]))
+    return p.stdout
+
+
+def frame(page):
+    return json.dumps(page).encode() + b"\n"
+
+
+def check(work):
+    page, plan = work / "input.html", work / "plan.json"
+    output = work / "rows.json"
+    for source, css, xpath, old, new in CASES:
+        page.write_text(source, encoding="utf-8")
+        for mode, selector in [("css", css), ("xpath", xpath)]:
+            plan.write_text(json.dumps({"steps": [{mode: selector}]}), encoding="utf-8")
+            for options, expected in [([], old), ([REPAIR], new)]:
+                direct = run("extract", page, f"--{mode}", selector, "--values", *options)
+                assert json.loads(direct) == expected, (source, mode, options, direct)
+                result = run("query", page, "--query", plan, *options)
+                assert json.loads(result) == {"count": len(expected), "values": expected}
+                rows = run("batch", mode, selector, *options, data=frame(source) + frame(""))
+                assert [json.loads(row) for row in rows.splitlines()] == [
+                    {"ok": True, "values": expected}, {"ok": True, "values": []}]
+    page.write_text("<ul><li id='a' id='b'>A<li id='c' class='ad'>C</ul>", encoding="utf-8")
+    plan.write_text('{"remove":".ad","steps":[{"css":"ul"},{"xpath":"./li/@id"}]}', encoding="utf-8")
+    assert json.loads(run("query", page, REPAIR, "--query", plan)) == {"count": 1, "values": ["a"]}
+    assert run("extract", page, REPAIR, "--css", "li", "--attr", "id", "--output", output) == b""
+    rows = json.loads(output.read_bytes())
+    assert [row["data"]["value"] for row in rows] == ["a", "c"]
+    assert json.loads(run("extract", page, "--css", ".absent", REPAIR, "--values", status=1)) == []
+    for mode, selector in [("css", "li"), ("xpath", "//li")]:
+        split = frame(" " * 16384 + "<ul><li>A<li>B</ul>")
+        data = split + b"invalid\n" + frame("x" * 2097153) + frame("<ul><li>C</ul>")
+        out = run("batch", mode, selector, REPAIR, data=data, status=1)
+        assert [json.loads(row) for row in out.splitlines()] == [
+            {"ok": True, "values": ["A", "B"]}, {"ok": False, "error": "invalid_json"},
+            {"ok": False, "error": "limit"}, {"ok": True, "values": ["C"]}]
+    for args in [
+        ["batch", "css"], ["batch", "xpath", "//li", REPAIR], ["batch", "css", "["],
+        ["batch", "links"], ["batch", "collection"], ["batch", "extract", "--schema", plan],
+        ["query", page, "--query", plan, REPAIR], ["extract", page, "--css", "li", REPAIR],
+        ["query", page, "--query", plan, "--renderer", plan], ["extract", page, "--baseline", plan],
+        ["extract", page, "--schema", plan], ["extract", page, "--memory", plan],
+        ["extract", "https://example.invalid", "--css", "li"], ["query", "-", "--query", plan],
+        ["xpath", page, "--xpath", "//li"], ["record", page, "--schema", plan],
+    ]:
+        run(*args, REPAIR, status=2)
+
+
+with TemporaryDirectory() as tmp:
+    check(Path(tmp))
+print("Verified default and repaired direct, plan and batch selections, limits and invalid flags")

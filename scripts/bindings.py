@@ -18,6 +18,13 @@ BAD_REPLIES = r"""
 import json
 import sys
 
+if sys.argv[1:3] == ["batch", "extract"]:
+    for line in sys.stdin:
+        state = "recovered" if json.loads(line) == "changed" else "ok"
+        row = dict(key="A", ok=True, data={"fare": 42}, status={"fare": state})
+        print(json.dumps(dict(ok=True, rows=[row])), flush=True)
+    sys.exit(0)
+
 if sys.argv[1:] in (["batch", "collection"], ["batch", "collection", "--filter-controls"]):
     cases = {
         "overcount": (True, "North", 2, "main"),

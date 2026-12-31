@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import partial
 from typing import Generic, Literal, TypeVar
 
 __all__ = ["Article", "Collection", "Row", "Page", "Spider", "SpiderError", "ExtractionSession"]
@@ -29,7 +30,7 @@ class Row:
     status: dict[str, str]
 
 
-def _rows(value: object) -> list[Row]:
+def _rows(value: object, *, recovery: bool) -> list[Row]:
     if not isinstance(value, list) or not value:
         raise ValueError("expected extraction rows")
     rows = []
@@ -48,6 +49,8 @@ def _rows(value: object) -> list[Row]:
             item = data[name]
             if not name or not _string(state):
                 raise ValueError("missing field or status")
+            if state == "recovered" and not recovery:
+                raise ValueError("unexpected recovery without a threshold")
             if state in ("ok", "recovered"):
                 if type(item) not in (str, int, bool, float) or (isinstance(item, float) and not math.isfinite(item)):
                     raise ValueError("expected a scalar")
@@ -349,7 +352,8 @@ class Spider:
     ) -> list[Page[list[Row]]]:
         """Check pages against a local schema, baseline or approved memory file."""
         options = _extract_options(schema, baseline, memory, recover_at)
-        return self._batch("extract", None, pages, "rows", _rows, options)
+        parse = partial(_rows, recovery=recover_at is not None)
+        return self._batch("extract", None, pages, "rows", parse, options)
 
     def extract(
         self,
@@ -409,6 +413,21 @@ class Spider:
         return self.markdown_many([html])[0].unwrap()
 
 
+_workers: weakref.WeakSet[_Pipes] = weakref.WeakSet()
+
+
+def _after_fork() -> None:
+    # The child has descriptors but no pump threads. Even an idle copy of
+    # stdin prevents the parent from delivering EOF to its worker.
+    for worker in _workers:
+        worker.inherited = True
+        worker.close_streams()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_after_fork)
+
+
 class _Pipes:
     """Each thread owns one unbuffered pipe. No pipe I/O holds the condition."""
 
@@ -422,10 +441,12 @@ class _Pipes:
         self.output = bytearray()
         self.stderr = bytearray()
         self.threads: list[threading.Thread] = []
+        self.inherited = False
         self.proc = subprocess.Popen(
             args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0
         )
         try:
+            _workers.add(self)
             for task in (self._send, self._receive, self._errors):
                 thread = threading.Thread(target=self._run, args=(task,), daemon=True)
                 thread.start()
@@ -501,16 +522,21 @@ class _Pipes:
             self.closing = True
             self.changed.notify_all()
 
+    def close_streams(self) -> None:
+        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
+            if stream is not None:
+                stream.close()
+
     def abort(self) -> None:
+        if self.inherited:
+            return  # The finalizer must never signal the parent's worker.
         self._stop()
         self.proc.kill()
         self.proc.wait()
         deadline = time.monotonic() + min(1, self.timeout)
         for thread in self.threads:
             thread.join(timeout=max(0, deadline - time.monotonic()))
-        for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
-            if stream is not None:
-                stream.close()
+        self.close_streams()
         self.request = None
         self.output.clear()
 
@@ -575,6 +601,7 @@ class ExtractionSession:
         recover_at: int | None = None,
     ):
         options = _extract_options(schema, baseline, memory, recover_at)
+        self._parse = partial(_rows, recovery=recover_at is not None)
         self._lock = threading.Lock()
         self._entered = self._issues = False
         try:
@@ -585,6 +612,8 @@ class ExtractionSession:
 
     @contextmanager
     def _operation(self, *, closing: bool = False) -> Iterator[None]:
+        if self._pipes.inherited:
+            raise SpiderError("Spider extract session belongs to another process")
         if not self._lock.acquire(blocking=False):
             raise SpiderError("Spider extract session is busy")
         try:
@@ -602,6 +631,8 @@ class ExtractionSession:
             return self
 
     def __exit__(self, exc_type, exc, traceback) -> None:
+        if self._pipes.inherited:
+            return
         if exc_type is None:
             self.close()
         else:
@@ -614,7 +645,7 @@ class ExtractionSession:
             data, count = _frames(pages)
             try:
                 raw = self._pipes.exchange(data, count)
-                results = _replies(raw, count, "extract", "rows", _rows)
+                results = _replies(raw, count, "extract", "rows", self._parse)
                 self._issues |= any(not result.ok for result in results)
                 return results
             except BaseException:
@@ -627,6 +658,8 @@ class ExtractionSession:
 
     def close(self) -> None:
         """Finish the stream and verify the exit status over every call."""
+        if self._pipes.inherited:
+            return
         with self._operation(closing=True):
             if not self._abort.alive:
                 return

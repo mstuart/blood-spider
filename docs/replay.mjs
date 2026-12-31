@@ -59,6 +59,48 @@ ${row("Trafilatura 2.4", readers.trafilatura)}
 <p><a href="${repo}/blob/main/benchmarks/prospective/DEVELOPMENT.md">Compare the ten changed articles</a></p></section>`;
 }
 
+async function mixedPages(repo) {
+  const [baseline, followup] = await Promise.all([
+    load("webmain/results"),
+    load("webmain/development"),
+  ]);
+  const first = baseline.scores;
+  const later = followup.scores;
+  const pages = Object.keys(baseline.rows).length;
+  if (
+    pages !== 176 ||
+    followup.version !== "spider 0.25.0" ||
+    later.markdown.changed ||
+    later.main.f1 <= first.markdown.f1
+  ) {
+    throw new Error("Review the mixed page comparison");
+  }
+  const row = (name, score) =>
+    `<tr><th scope="row">${name}</th><td>${score.f1.toFixed(4)}</td><td>${score.four.toFixed(4)}</td><td>${score.errors}</td></tr>`;
+  const labels = `<thead><tr><th scope="col">Reader</th><th scope="col">Word F1</th><th scope="col">4-token F1</th><th scope="col">Errors</th></tr></thead>`;
+  return `<section id="mixed-first" aria-label="First run on mixed pages">
+<h2>How much of the page should you keep?</h2>
+<p>We measured text overlap on ${pages} mixed pages from 158 sites. Trafilatura led on both tasks. For articles, the paired interval includes zero. For Markdown, Spider kept more navigation and sidebars, and the gap was larger.</p>
+<table class="spider-runs" aria-label="First scores on mixed pages">${labels}<tbody>
+${row("Spider 0.23 article", first.article)}
+${row("Trafilatura 2.4 text", first.text)}
+${row("Spider 0.23 Markdown", first.markdown)}
+${row("Trafilatura 2.4 Markdown", first.trafilatura_md)}
+</tbody></table>
+<p><a href="${repo}/blob/main/benchmarks/webmain/RESULTS.md">Read the first measurements and uncertainty intervals</a></p></section>
+<section id="mixed-later" aria-label="Development on the same mixed pages">
+<h2>When to use the main content filter</h2>
+<p>Use <code>markdown --main</code> to remove common menus and footers. On the same pages, word F1 rose on ${later.main.better} and fell on ${later.main.worse} compared with the full conversion. Keep the default when navigation or sidebars hold useful links.</p>
+<table class="spider-runs" aria-label="Spider 0.25 development scores">${labels}<tbody>
+${row("Article", later.article)}
+${row("Markdown", later.markdown)}
+${row("Main content", later.main)}
+${row("Main, larger file", later.main_large)}
+</tbody></table>
+<p>We used these pages during development. Another 212 pages remain reserved. The larger input limit applies to one saved file. Neither score tests whether a code block still runs or whether the columns in a table line up.</p>
+<p><a href="${repo}/blob/main/benchmarks/webmain/DEVELOPMENT.md">Check each mode and replay the comparison</a></p></section>`;
+}
+
 async function fieldsAndWindows(repo) {
   const [comparison, windows] = await Promise.all([
     load("attributes/comparison"),
@@ -109,7 +151,7 @@ export async function replay(repo) {
     const ms = (key) => (row.median_ns[key] / 1e6).toFixed(2);
     return `<tr><th scope="row">${label}</th><td>${ms("0.21.0")}</td><td>${ms("0.22.0")}</td><td>${row.wins}/36</td></tr>`;
   });
-  return `${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
+  return `${await mixedPages(repo)}${await fieldsAndWindows(repo)}${await firstComparison(repo)}<section id="body-replay" aria-label="Reader replay on known articles">
 <h2>What happened to the 23 missing articles?</h2>
 <p>Spider 0.22 recovered all 23 on two sites. A sharing panel hid 13 articles. A malformed browser conditional hid the start of the other ten. The table shows all 292 evaluation pages. The remaining 269 pages and the 200 development outputs stayed the same.</p>
 <table class="spider-runs" aria-label="Dragnet article replay"><thead><tr><th scope="col">Reader</th><th scope="col">F1</th><th scope="col">Recall</th><th scope="col">Exact</th><th scope="col">Empty</th></tr></thead><tbody>

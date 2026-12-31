@@ -1,8 +1,11 @@
+import os
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import unittest
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
@@ -91,6 +94,40 @@ class SessionTest(unittest.TestCase):
             with self.assertRaisesRegex(SpiderError, "already entered"):
                 with session:
                     pass
+
+    @unittest.skipUnless(hasattr(os, "register_at_fork"), "requires POSIX fork")
+    def test_forked_child_releases_pipes_without_stopping_parent_worker(self):
+        with self.spider.extract_session(schema=self.schema) as session:
+            expected = session.extract(HTML)
+            parent, child = socket.socketpair()
+            with parent, child, warnings.catch_warnings():
+                # Python 3.12 warns about forking a multithreaded process.
+                warnings.filterwarnings("ignore", ".*multi-threaded.*fork", DeprecationWarning)
+                parent.settimeout(10)
+                child.settimeout(10)
+                pid = os.fork()
+                if pid == 0:
+                    try:
+                        parent.close()
+                        with self.assertRaisesRegex(SpiderError, "another process"):
+                            session.extract_many([])
+                        session.close()
+                        child.sendall(b"R")
+                        # Stay alive until the parent has verified shutdown.
+                        if child.recv(1) == b"C":
+                            os._exit(0)
+                    finally:
+                        os._exit(1)
+                child.close()
+                try:
+                    self.assertEqual(parent.recv(1), b"R")
+                    self.assertEqual(session.extract(HTML), expected)
+                    session.close()
+                    parent.sendall(b"C")
+                finally:
+                    parent.close()
+                    _, status = os.waitpid(pid, 0)
+                self.assertEqual(status, 0)
 
 
 # Run real pipes with a portable test child, including on systems without shebang support.

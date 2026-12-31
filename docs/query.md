@@ -118,6 +118,29 @@ Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HT
 ./spider markdown examples/original.html
 ```
 
+### Keep the main content
+
+Use `--main` when you need the story or reference material without the site menu, sidebars and footer. For example, this page contains a link in the main section and a catalog menu.
+
+```sh
+printf '%s\n' '<nav>Catalog</nav><main><h1>Sunday service</h1><p>Take the <a href="/lines/n">north line</a>.</p></main>' > service.html
+./spider markdown service.html --main
+```
+
+Expect this Markdown.
+
+```md
+# Sunday service
+
+Take the [north line](/lines/n).
+```
+
+Spider first removes common navigation and controls. It favors a main region, article or content wrapper that holds more than half the remaining text by weight. It counts linked text at one fifth the weight of other text. If no region qualifies, it converts the remaining page. Inspect a sample before processing an archive. An aside can contain useful information, and a page can have several stories.
+
+Use `spider.main_markdown(html)?` in Blood or `spider batch markdown --main` for one JSON string per line. For a saved file over 2 MiB, add `--large-file` to the single-page command. It accepts a regular UTF-8 file up to 4 MiB. The DOM, nesting and output limits still apply.
+
+### Preserve the full document
+
 The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
 Spider escapes ordered list markers in ordinary text so a Markdown reader displays `2025. Field notes` as a paragraph. The Markdown source reads `2025\. Field notes`. HTML ordered lists still use numbered markers. Spider also escapes placeholders such as `---` so Markdown readers keep them as text.
@@ -139,3 +162,30 @@ For example, a row with the product name `A|B` and an empty price cell keeps bot
 ```
 
 Spider replaces line breaks inside cells with spaces and leaves hidden cells blank. If rows have different widths or the table contains `rowspan`, `colspan`, a nested table, or a `pre` block, Spider writes the visible content as prose. Use a [query plan](#choose-values) to extract individual values from those tables.
+
+## Repair common HTML omissions in saved pages
+
+Add `--repair-html` when an export repeats an attribute or leaves out closing tags. For example, the following list has two items and the first item has two IDs.
+
+```sh
+printf '%s\n' '<ul><li id="oak" id="old">Oak<li id="pine">Pine</ul>' > trees.html
+./spider extract trees.html --css li --values --repair-html
+./spider extract trees.html --xpath '//li/@id' --values --repair-html
+```
+
+The first command that reads the file returns `["Oak","Pine"]`. The second returns `["oak","pine"]`. Without the flag, Spider keeps its usual parsing rules and returns `["Oak Pine","Pine"]` and `["old","pine"]`.
+
+The same flag works on query plans and batches of JSON strings. In a query plan, repair runs before `remove` and before any selection. In batch mode, put the flag after the selector.
+
+```sh
+printf '%s\n' '{"steps":[{"css":"ul > li"}]}' > trees.json
+./spider query trees.html --query trees.json --repair-html
+printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch css li --repair-html
+printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch xpath '//li' --repair-html
+```
+
+This mode keeps the first occurrence of a repeated attribute. It separates directly nested list items, definition terms and descriptions, paragraphs, options, table rows and cells when they share the expected container. Explicitly nested lists and tables stay nested. The repair covers these local patterns only. It does not insert implicit elements such as `tbody` or implement the full HTML5 parsing algorithm.
+
+Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
+
+In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, true, false)` for the first attribute only or `parse_compatible(html, false, true)` for omitted closing tags only.

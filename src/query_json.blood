@@ -49,12 +49,17 @@ priv fn parse_plan(query: str) -> (Vec<QueryStep>, Projection, str) fails { Inpu
 
 /// Evaluate a strict JSON plan locally. The result is a count and a string array.
 pub fn query_json(html: str, query: str) -> str fails { ExtractError } {
+    query_html(html, query, false)?
+}
+
+priv fn query_html(html: str, query: str, repair_html: bool) -> str fails { ExtractError } {
     if query.len() > 131072 { fail .Limit }
     let (steps, output, remove) = try { parse_plan(query)? } catch {
         InputError.Limit => fail ExtractError.Limit,
         _ => fail ExtractError.Contract,
     }
-    let doc = if remove.is_empty() { Document.parse(html)? } else { Document.without(html, remove)? }
+    let doc = if remove.is_empty() { selection_document(html, repair_html)? }
+        else { filtered_document(html, remove, repair_html)? }
     let values = doc.query(steps.view_of(), output)?
     "{\"count\":${values.len()},\"values\":${std.json.encode(values)}}"
 }

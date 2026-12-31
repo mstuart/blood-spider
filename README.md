@@ -262,6 +262,15 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.25
+
+- Run [`markdown --main`](docs/query.md#keep-the-main-content) to keep headings, links, tables and code while removing common navigation. Use `--large-file` for one saved file up to 4 MiB.
+- Try [`--repair-html`](docs/query.md#repair-common-html-omissions-in-saved-pages) if a saved list merges two entries or a repeated attribute gives you a different value from the browser.
+- [Queue workers](docs/frontier.md) now return unstarted work when the local HTTPS helper fails to launch. Other workers can claim those visits immediately.
+- [Client sessions](docs/integrations.md#reuse-a-worker-across-batches) reject unexpected recovery in strict mode. Python releases inherited pipes after a fork and Rust reports early worker exit.
+
+See [the first comparison with Trafilatura on 176 mixed pages](benchmarks/webmain/RESULTS.md) and [the follow-up measurements](benchmarks/webmain/DEVELOPMENT.md).
+
 ## What changed in 0.24
 
 - [Preserve URL parameters](docs/query.md#preserve-query-parameters) such as `&region=US` in links and attribute queries. Generated CSS paths also distinguish top-level elements from nested copies.

@@ -1,0 +1,50 @@
+# HTML repair for saved selectors
+
+The [saved query option](../../docs/query.md#repair-common-html-omissions-in-saved-pages) keeps the first copy of a repeated attribute and separates elements whose closing tags are commonly omitted. For example, a saved list can omit the first closing tag in `<ul><li>Oak<li>Pine</ul>`. With the default parser the first item contains both names. With `--repair-html` each item contains one name.
+
+```sh
+printf '%s\n' '<ul><li id="A" id="B">Oak<li id="C">Pine</ul>' > list.html
+./spider extract list.html --css li --values --repair-html
+./spider extract list.html --xpath '//li/@id' --values --repair-html
+printf '%s\n' '{"steps":[{"css":"ul > li"}]}' > list.json
+./spider query list.html --query list.json --repair-html
+printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch css li --repair-html
+printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch xpath '//li' --repair-html
+```
+
+The two direct extractions return `["Oak","Pine"]` and `["A","C"]`. Without the flag the default parser keeps the last copy of the attribute and returns `["Oak Pine","Pine"]` and `["B","C"]`. Recording and replay use the default parser. This option is for saved direct selectors, query plans and selector batches. It cannot be combined with URLs, renderers, schemas, baseline snapshots or memory.
+
+## What the checks measure
+
+[The generator](run.py) produces 64 synthetic inputs, including 26 with omitted closing tags, 24 with duplicate attributes and 14 controls with explicit end tags or correctly nested structures. Both native CSS and native XPath must return the same ordered array on each input. The table gives exact array matches out of 64 **per selector engine**.
+
+| Parsing mode | Cheerio 1.2.0 with parse5 7.3.0 | lxml 6.2.1 with libxml2 2.14.6 |
+| --- | ---: | ---: |
+| Default | 14 | 14 |
+| Keep first attribute only | 38 | 38 |
+| Separate elements only | 40 | 38 |
+| Both changes with `--repair-html` | 64 | 62 |
+
+The two references disagree on `<dl><dt>A<dt>B<dt>C</dl>` and the equivalent sequence of three `dd` elements. Cheerio and the repaired reader treat the three elements as siblings. This version of lxml nests them, returning `["ABC","BC","C"]` for text content. The check keeps both cases in the denominator and flags any change to the reference disagreements.
+
+These fixtures helped develop the option. They cover directly nested list items, definition terms and descriptions, paragraphs, options, rows and cells in their expected containers. The reader does not implement general browser error recovery, add implied table sections or repair arbitrary missing wrappers. It retains the 2 MiB input and 100,000 descendant limits. Reparenting stops with a limit error above a million estimated ancestor visits.
+
+## Reproduce
+
+From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.
+
+```sh
+npm ci --prefix benchmarks
+python3 -I -B benchmarks/optional_markup/cli.py /path/to/previous/spider ./spider
+python3 -I -B scripts/repair_html.py ./spider
+```
+
+[The batch comparison](cli.py) checks every default result against the previous binary, requires all repaired values to match Cheerio and verifies the exact lxml disagreements. [The CLI test](../../scripts/repair_html.py) checks direct extraction, plans with subtree removal, both batch selectors, mixed valid and invalid frames, input limits and rejected flag combinations. It also tests duplicate attributes whose raw values can decode to identical text.
+
+To test each parser option independently, install the project toolchain and fetch the locked dependencies. The second command below checks the saved snapshot behavior. The last creates a temporary copy of the Blood sources, generates a native test using both references and checks all four parsing modes. It leaves the working tree untouched.
+
+```sh
+blood pkg fetch
+blood test --engine native --frozen -k 'repair HTML' -k 'duplicate attribute'
+python3 -I -B benchmarks/optional_markup/run.py
+```

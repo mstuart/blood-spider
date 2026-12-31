@@ -1,0 +1,76 @@
+namespace spider
+
+test "repair HTML retains the first attribute independently of optional end tags" {
+    let html = "<ul><li data-id=A DATA-ID=B>All<li data-id=C>Current</ul>"
+    let legacy = Document.parse(html)?
+    assert legacy.css("li::attr(data-id)")?[0] == "B"
+    assert legacy.css("li")?[0] == "All Current"
+    let attrs = Document.parse_compatible(html, true, false)?
+    assert attrs.xpath("//li/@data-id")?[0] == "A"
+    assert attrs.xpath("//li")?[0] == "All Current"
+    let ends = Document.parse_compatible(html, false, true)?
+    assert ends.css("li::attr(data-id)")?[0] == "B"
+    assert ends.css("li")?[0] == "All"
+    let both = Document.parse_compatible(html)?
+    assert both.xpath("//ul/li[1]/@data-id")?[0] == "A"
+    assert both.xpath("//li[last()]")?[0] == "Current"
+}
+
+test "repair HTML treats adjacent cells options and definition items as siblings" {
+    let tables = "<table><tr><th>Type<th>Net<tr><td>Oak<td>10<tr><td>Pine<td>15</table>"
+    let doc = Document.parse_compatible(tables)?
+    assert doc.css("tr")?.len() == 3
+    assert doc.xpath("//tr/td[2]")?[0] == "10"
+    assert doc.css("tr:last-child td:first-child")?[0] == "Pine"
+    let terms = "<dl><dt>Wood<dd>Oak<dt>Cost<dd>10</dl>"
+    let choices = "<select><option>A<option>B</select>"
+    let page = Document.parse_compatible("$terms$choices<p>North<p>South")?
+    assert page.css("dl > dt")?.len() == 2
+    assert page.css("dd")?[0] == "Oak"
+    assert page.xpath("//select/option")?[0] == "A"
+    assert page.css("p")?[0] == "North"
+}
+
+test "repair HTML leaves explicitly nested structures and legacy parser intact" {
+    let lists = "<ul><li>Parent<ul><li>A</li><li>B</li></ul></li><li>After</li></ul>"
+    let table = "<table><tr><td>Parent<table><tr><td>Cell</td></tr></table></td><td>End</td></tr></table>"
+    let page = Document.parse_compatible("$lists$table")?
+    assert page.xpath("//ul/li/ul/li")?.len() == 2
+    assert page.css("table > tr > td > table td")?[0] == "Cell"
+    assert page.css("tr > td:nth-child(2)")?[0] == "End"
+    assert Document.parse("<ol><li>First<li>Second</ol>")?.css("li")?[0] == "First Second"
+}
+
+test "repair HTML does not reinterpret saved baselines" {
+    let schema = r#"{"fields":[{"name":"sku","css":"li:first-child","attr":"data-id"},{"name":"description","css":"li:first-child"}]}"#
+    let source = "<ul><li data-id='A' data-id='B'>Oak<li>Pine</ul>"
+    let legacy = schema.replace("li:first-child", "ul > li")
+    let snap = record(source, legacy)?
+    let restored = read_snapshot(std.json.encode(snap))?
+    let prepared = parse_prepared(legacy)?
+    assert prepared.extract(source, [])? == restored.expected
+    assert restored.expected[0].fields[0].value == "B"
+    assert restored.expected[0].fields[1].value == "Oak Pine"
+    let alternative = Document.parse_compatible(source)?
+    let changed = alternative.extract(parse_prepared(schema)?, [])?
+    assert changed[0].fields[0].value == "A" && changed[0].fields[1].value == "Oak"
+    assert prepared.extract(source, [])? == restored.expected
+}
+
+test "duplicate attribute source order survives identical decoded values" {
+    let text = "?q=1®ion=us"
+    let link = "?q=1&region=us"
+    let old = "<a href='$link' HREF='$text'>Go</a>"
+    let reversed = "<a href='$text' href='$link'>Go</a>"
+    assert Document.parse(old)?.css("a::attr(href)")?[0] == text
+    assert Document.parse(reversed)?.xpath("//a/@href")?[0] == link
+    assert Document.parse_compatible(old)?.xpath("//a/@href")?[0] == link
+    assert Document.parse_compatible(reversed)?.css("a::attr(href)")?[0] == text
+    let triple = "<a href='$text' href='$link' href='$text'>Go</a>"
+    assert Document.parse(triple)?.css("a::attr(href)")?[0] == text
+    assert Document.parse_compatible(triple)?.xpath("//a/@href")?[0] == text
+    let schema = r#"{"fields":[{"name":"target","css":"a","attr":"href"}]}"#
+    let recorded = record(old, schema)?
+    let restored = read_snapshot(std.json.encode(recorded))?
+    assert restored.expected[0].fields[0].value == text
+}

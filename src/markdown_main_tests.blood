@@ -1,0 +1,31 @@
+namespace spider
+
+test "main markdown preserves headings code tables and links and leaves the default alone" {
+    let html = "<header>Site</header><nav>Trips</nav><main><header><h1>Routes</h1></header><p>Try <a href='/r'>the route</a>.</p><pre><code>if a &lt; b</code></pre><table><tr><th>Port</th></tr><tr><td>Bay</td></tr></table><aside>Promo</aside><footer>Related</footer></main><footer>Legal</footer>"
+    let md = main_markdown(html)?
+    assert md.contains("# Routes") && md.contains("[the route](/r)") && md.contains("if a < b")
+    assert md.contains("| Port |") && md.contains("| Bay |")
+    for text in ["Site", "Trips", "Promo", "Related", "Legal"] {
+        assert !md.contains(text)
+        assert markdown(html)?.contains(text)
+    }
+}
+
+test "main markdown keeps a story inside an unexpected wrapper" {
+    let section = "<p>Keep this substantial paragraph in the published story, even though the publisher uses a misleading name for the enclosing region.</p>"
+    let html = "<form><div class='sidebar'>${section.repeat(4)}</div></form><main><p>Small secondary note.</p></main>"
+    assert main_markdown(html)?.contains("substantial paragraph")
+    assert main_markdown("<main hidden><h1>Secret</h1></main><nav>A</nav>")?.is_empty()
+    assert main_markdown("<section><p>Keep me.</p><span hidden>Secret</span></section>")? == "Keep me.\n"
+    let pair = main_markdown("<article><p>First.</p></article><article><p>Other.</p></article>")?
+    assert pair.contains("First.") && pair.contains("Other.")
+}
+
+test "main markdown honors the existing nesting guard and limits modes to markdown" {
+    assert (try main_markdown("<div>".repeat(1100))) is .Err(ExtractError.Limit)
+    assert (try read_args(["article", "a", "--main"])) is .Err(_)
+    assert (try read_args(["markdown", "a", "--main", "--main"])) is .Err(_)
+    let cfg = read_args(["markdown", "a", "--main"])?
+    assert cfg.main_only
+    assert !read_args(["markdown", "a"])?.main_only
+}

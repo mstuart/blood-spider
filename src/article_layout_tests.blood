@@ -1,5 +1,35 @@
 namespace spider
 
+test "article reads paragraphs grouped by subheading without restoring decks" {
+    let first = "Residents can use the eastern footpath while the road is closed."
+    let second = "Buses will stop on the other side of the bridge until June."
+    let deck = "Read our full guide to planning a visit to the wooded valley this autumn."
+    let group = "<div class='sub-heading-content'><p>$first</p><p>$second</p></div>"
+    let nested = "<section class='sub_headings_area'><h3>Roads</h3>$group</section>"
+    let page = "<div class='entry-content'><div class='page-sub-heading'>$deck</div>$nested</div>"
+    assert article(page)?.text == "$first\n\n$second"
+    for attrs in ["hidden", "role='navigation'", "aria-hidden='true'", "class='newsletter'"] {
+        assert article("<article><p>$first</p><div $attrs>$nested</div></article>")?.text == first
+    }
+    for name in ["sub-header", "sub-headings-area comments", "newsletter sub-heading-container"] {
+        assert article("<article><p>$first</p><div class='$name'>$group</div></article>")?.text == first
+    }
+}
+
+test "article prefers sustained bare paragraphs over an isolated widget" {
+    let text = "The trains share a single track through the tunnel, so each must wait until the last carriage has cleared the crossing."
+    let p = "<p>$text</p>"
+    let body = "$p$p$p$p$p$p"
+    let note = "Check the map for nearby stations and parking."
+    let box = "<div>$note</div>"
+    let page = "<body>$box$body<footer>Leave us a message</footer></body>"
+    assert article(page)?.text == "$text\n\n$text\n\n$text\n\n$text\n\n$text\n\n$text"
+    for other in ["$p$p$p", "$p$p$p<p hidden>$text</p>$p$p", "$p$p$p<p><a href='x'>$text</a></p>$p$p$p"] {
+        assert article("<body>$box$other</body>")?.text == note
+    }
+    assert article("<body><article>$note</article>$body</body>")?.text == note
+}
+
 test "article reads sectioned prose under contents and sharing targets" {
     let first = "A new footbridge has opened along the western shore after two years of planning by the local residents and engineers."
     let next = "The walking route takes visitors past the restored mill and through the nature reserve before joining the riverside trail."

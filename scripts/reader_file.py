@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory() as folder:
                 assert json.loads(invoke(command, 0, "--large-file"))["text"] == line
             if size <= 2097152:
                 assert default == extended
+        for flags in [[], ["--main"]]:
+            body = invoke("markdown", 0 if size <= 4194304 else 2, "--large-file", *flags)
+            if size <= 4194304:
+                assert body == (line + "\n").encode()
         if size > 2097152:
             invoke("markdown", 2)
             invoke("extract", 2, "--css", "p")

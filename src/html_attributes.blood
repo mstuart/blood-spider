@@ -102,14 +102,24 @@ priv fn repair_attribute(mut page: bsoup.Soup, node: bsoup.Node, key: str, raw: 
     else { page.set_attr(node, key, fixed) }
 }
 
+priv struct AttributeRepair {
+    name: str
+    position: u64
+    first: u64
+    end: u64
+    amp: u64
+}
+
 // Inspect only a parsed start tag. Quoted values may contain both angle
 // brackets. Never scan for markup in comments, content, or raw scripts.
-priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64) fails { ExtractError } {
+priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64,
+    first_attribute: bool) fails { ExtractError } {
     let bytes: [u8] = html
     if std.bytes.find_byte(bytes, start, stop, '&') == stop { return }
     let i = start+1
     while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
-    let changes = 0u64
+    let repairs: Vec<AttributeRepair> = []
+    let selected = Map.new<str, u64>()
     while i < stop {
         while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
         let name = i
@@ -117,6 +127,11 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
             bytes[i] != '>' && bytes[i] != '=' && bytes[i] != '/' { i += 1 }
         if i == name { break }
         let end = i
+        // Two distinct raw values can decode to the same string (for
+        // example, &region and ®ion). Equality alone cannot establish
+        // which source occurrence belongs to the parsed attribute.
+        let key = std.text.ascii_lower_str(html[name..end].clone())
+        if !first_attribute || selected.get_cloned(key) is .None { selected.insert(key.clone(), name) }
         while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
         if i == stop || bytes[i] != '=' { continue }
         i += 1
@@ -136,15 +151,19 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         let amp = ambiguous_reference(raw, 0)
         if amp == raw.len() { continue }
         // A lookup in bsoup is linear in the attributes on this tag.
-        if changes == 128 { fail .Limit }
-        changes += 1
-        repair_attribute(mut page, node, std.text.ascii_lower_str(html[name..end].clone()), raw, amp)
+        if repairs.len() == 128 { fail .Limit }
+        repairs.push(AttributeRepair { name: move key, position: name, first, end: first + raw.len(), amp })
+    }
+    for fix in repairs {
+        if selected.get_cloned(fix.name) == .Some(fix.position) {
+            repair_attribute(mut page, node, fix.name, html[fix.first..fix.end], fix.amp)
+        }
     }
 }
 
 // Source positions count Unicode scalars. Follow them in document order,
 // without a line table or another parse of the input.
-priv fn repair_attributes(mut page: bsoup.Soup, html: str) fails { ExtractError } {
+priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool) fails { ExtractError } {
     if ambiguous_reference(html, 0) == html.len() { return }
     let bytes: [u8] = html
     let ascii = std.text.char_count(html) == html.len()
@@ -175,10 +194,10 @@ priv fn repair_attributes(mut page: bsoup.Soup, html: str) fails { ExtractError 
             }
         }
         if i < html.len() && html.byte(i) == '<' && line == pos.line && column == pos.column {
-            if previous != page.root() { repair_tag(mut page, previous, html, start, i)? }
+            if previous != page.root() { repair_tag(mut page, previous, html, start, i, first_attribute)? }
             previous = node
             start = i
         }
     }
-    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len())? }
+    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len(), first_attribute)? }
 }

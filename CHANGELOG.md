@@ -1,19 +1,19 @@
-# Blood Spider 0.24.0
+# Blood Spider 0.25.0
 
-## Keep links and form values accurate
+## Convert the main content to Markdown
 
-Spider now preserves query parameters such as `&region=US` when reading URLs from HTML attributes. The [attribute comparison](https://github.com/mstuart/blood-spider/tree/v0.24.0/benchmarks/attributes) matched lxml on all 3,195 values for both CSS and XPath. Generated CSS paths selected only the original element in 39 of 39 cases, up from 28 of 39.
+Use `spider markdown page.html --main` to skip navigation and sidebars while keeping headings, links, tables and code. The same filter works with `batch markdown --main`. Omit `--main` to keep the rest of the page. For one saved file up to 4 MiB, add `--large-file`.
 
-If a field changes from an adult fare to a child fare, [saved layouts](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/adaptive.md#check-a-form-field-against-its-label) now check the associated `label for` even if the input ID stays the same. You can keep your existing snapshots.
+The article reader now recognizes paragraphs grouped under a subheading. It also gives more weight to a run of paragraphs directly under the page body when a smaller container competes with them.
 
-## Read lists that reuse the same rows
+[Compare both readers with Trafilatura](https://github.com/mstuart/blood-spider/blob/v0.25.0/benchmarks/webmain/DEVELOPMENT.md) on the same 176 pages. The comparison separates the first measurements from the results after development.
 
-Use `scrollBy` to [collect a list](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/browser.md#collect-a-changing-list) in smaller steps. Add `scrollContainer` when the list has its own scrollbar. If values arrive later than row IDs, wait for a readiness marker before collecting them.
+## Separate entries with missing end tags
 
-## Preserve document structure
+Try [`--repair-html`](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when adjacent list items merge or a repeated attribute gives you the wrong value. In [64 cases](https://github.com/mstuart/blood-spider/tree/v0.25.0/benchmarks/optional_markup), both CSS and XPath matched Cheerio on every repaired page. Existing commands keep their original behavior unless you add the flag.
 
-The [document readers](https://github.com/mstuart/blood-spider/blob/v0.24.0/docs/documents.md) keep table positions across blank cells, read PowerPoint chart data, infer omitted spreadsheet addresses and resolve namespaced XML attributes. PDF pages with form fields now carry a review warning.
+## Recover unstarted work and detect worker failures
 
-## Use the Linux transfer store with a smaller window
+If the local HTTPS helper fails to start, another [frontier worker](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/frontier.md) can claim the batch immediately. A worker that already dispatched a request keeps its lease.
 
-With `SPIDER_POOL_MEMFD=1`, Spider can now read large responses from the memory-backed file when the window size equals the number of jobs. A [loopback comparison](https://github.com/mstuart/blood-spider/tree/v0.24.0/benchmarks/poolstore) measured 336 ms for the prototype and 541 ms for 0.22 with four jobs and a four-page window. Memory use at that window size barely changed. The option remains off by default.
+[Client sessions](https://github.com/mstuart/blood-spider/blob/v0.25.0/docs/integrations.md#reuse-a-worker-across-batches) now reject unexpected recovery in strict mode. Python closes inherited pipes after a fork. Rust reports an early worker exit even if the process returned success.

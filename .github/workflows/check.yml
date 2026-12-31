@@ -41,6 +41,8 @@ jobs:
       - run: python3 scripts/article.py ./spider
       - run: python3 scripts/collection.py ./spider
       - run: python3 scripts/batch.py ./spider
+      - run: python3 -I -B scripts/main_markdown.py ./spider
+      - run: python3 -I -B scripts/repair_html.py ./spider
       - run: python3 -I -B scripts/batch_extract.py ./spider
       - run: python3 -I -B benchmarks/competition/run.py --verify
       - name: Check the current binary against five extraction tasks
@@ -99,6 +101,8 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/layouts.py
       - run: python3 -I -B benchmarks/unseen/body.py --verify
       - run: python3 -I -B benchmarks/webmain/test.py
+      - run: python3 -I -B benchmarks/webmain/run.py --verify benchmarks/webmain/results.json
+      - run: python3 -I -B benchmarks/webmain/development.py --verify
       - run: python3 -I -B benchmarks/prospective/test.py
       - run: python3 -I -B benchmarks/prospective/run.py --verify
       - run: python3 -I -B benchmarks/prospective/development.py --verify

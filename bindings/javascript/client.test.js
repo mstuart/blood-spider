@@ -115,6 +115,23 @@ test("malformed child output is rejected", {
   await assert.rejects(bad.collection("overcount", { filterControls: true }), /Invalid collection reply/);
 });
 
+test("unrequested recovery ends the session", {
+  skip: !process.env.SPIDER_BAD_BIN,
+}, async () => {
+  const bad = new Spider({ binary: process.env.SPIDER_BAD_BIN });
+  for (const rule of [{ schema: "s" }, { baseline: "b" }, { memory: "--recover-at" }]) {
+    await assert.rejects(bad.extract("changed", rule), /Invalid extract reply/);
+    const session = bad.extractSession(rule);
+    try {
+      assert.equal((await session.extract("old"))[0].data.fare, 42);
+      await assert.rejects(session.extract("changed"), /Invalid extract reply/);
+      await assert.rejects(session.extract("old"), /closed/);
+    } finally {
+      await session.close();
+    }
+  }
+});
+
 test("the deadline kills a stalled command", {
   skip: !process.env.SPIDER_SLOW_BIN,
 }, async () => {

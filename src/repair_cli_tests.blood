@@ -1,0 +1,38 @@
+namespace spider
+
+test "repair HTML is opt-in for saved queries and direct selectors" {
+    assert !read_args(["extract", "page.html", "--css", "li"])?.repair_html
+    assert read_args(["extract", "page.html", "--repair-html", "--xpath", "//li", "--values"])?.repair_html
+    assert read_args(["extract", "page.html", "--css", "li", "--format", "csv", "--repair-html"])?.repair_html
+    assert read_args(["query", "page.html", "--query", "plan.json", "--repair-html"])?.repair_html
+    for file in ["https://example.org/", "HTTP://example.org/", "file:///page.html", "-"] {
+        assert (try read_args(["extract", file.clone(), "--css", "li", "--repair-html"])) is .Err(_)
+        assert (try read_args(["query", file.clone(), "--query", "x", "--repair-html"])) is .Err(_)
+    }
+    for flag in ["--schema", "--memory", "--baseline"] {
+        assert (try read_args(["extract", "page", flag.clone(), "p", "--repair-html"])) is .Err(_)
+    }
+    assert (try read_args(["query", "page", "--query", "p", "--renderer", "r", "--repair-html"])) is .Err(_)
+    assert (try read_args(["extract", "page", "--css", "li", "--repair-html", "--renderer", "r"])) is .Err(_)
+    assert (try read_args(["extract", "page", "--css", "li", "--repair-html", "--repair-html"])) is .Err(Usage.Duplicate)
+    assert (try read_args(["record", "page", "--schema", "x", "--repair-html"])) is .Err(_)
+    assert (try read_args(["xpath", "page", "--xpath", "//li", "--repair-html"])) is .Err(_)
+}
+
+test "repair HTML uses the same prepared selector and removes subtrees after repair" {
+    let html = "<ul><li data-id=A data-id=B>Oak<li>Pine<li class=ad>Ad</ul>"
+    let plan = r#"{"remove":".ad","steps":[{"css":"ul"},{"xpath":"./li"}]}"#
+    assert query_html(html,plan,true)? == r#"{"count":2,"values":["Oak","Pine"]}"#
+    assert query_html(html,plan,false)? == query_json(html,plan)?
+    let field = prepare_field(Field { name: "value", css: "ul > li" })?
+    let input = std.json.encode(html)
+    let response = batch_record("css",input,"",.Some(field),.None,false,true)
+    assert response.ok && response.line == "{\"ok\":true,\"values\":[\"Oak\",\"Pine\",\"Ad\"]}\n"
+    let ids = prepare_field(Field { name: "value", xpath: "//li/@data-id" })?
+    assert select_html(ids,html,true)?[0] == "A" && select_html(ids,html,false)?[0] == "B"
+}
+
+test "repair HTML preserves input and tree limits" {
+    assert (try Document.parse_compatible("x".repeat(2097153))) is .Err(ExtractError.Limit)
+    assert (try Document.parse_compatible("<br>".repeat(100001))) is .Err(ExtractError.Limit)
+}

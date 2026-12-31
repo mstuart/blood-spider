@@ -54,6 +54,9 @@ priv struct Reading {
     parsely_nonpost: bool = false
     lines: Vec<Passage> = []
     best: Region = Region {}
+    loose_run: Region = Region {}
+    loose_paragraphs: u64 = 0
+    loose_story: Region = Region {}
     external: Region = Region {}
     external_mass: u64 = 0
     article_count: u64 = 0
@@ -230,6 +233,9 @@ priv fn reading_skip(tag: str, mark: str, role: str, gallery: bool) -> bool {
         // Layout modifiers ("sidebar-right") and taxonomy ("tag-...") can
         // decorate an entire article and must not suppress its descendants.
         if token.starts_with("tag-") || token.starts_with("category-") { continue }
+        // A section can group paragraphs under a subheading. Keep the
+        // container, but continue filtering decks and navigation inside it.
+        if token.contains("sub-head") && !(container && subheading_group(token)) { return true }
         if token.starts_with("related") || token.starts_with("newsletter") ||
             token.ends_with("-related") || token.ends_with("-social") ||
             token.ends_with("-newsletter") || token == "navigation" { return true }
@@ -270,7 +276,7 @@ priv fn reading_skip(tag: str, mark: str, role: str, gallery: bool) -> bool {
         "breadcrumb", "copyright", "author-bio", "author-box", "suggested-",
         "read-next", "recirculat", "most-read", "promo-", "post-meta", "article-meta",
         "translation-banner", "news-ticker", "rollover-block", "tooltip",
-        "ad-slot", "sub-head", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
+        "ad-slot", "sharethis", "commentform", "author-card", "link-list", "author-info"] {
         if mark.contains(key) { return true }
     }
     false
@@ -371,6 +377,10 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let cost = frame.cost
     finish_passage(mut state, tag)?
     if tag == "article" { state.story_depth -= 1 }
+    if tag == "p" && state.article_count == 0 && state.body is .Some(body) &&
+        page.parent(child) is .Some(parent) && parent == body {
+        loose_paragraph(mut state, start, state.mass - before)
+    }
     if tag == "p" || tag == "li" || tag == "tr" { return }
     let mass = state.mass - before
     if mass == 0 { return }
@@ -808,6 +818,10 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     // its own heading. Only an unresolved page gets the final bounded walk.
     if state.skipped_slot && state.mass == 0 && state.best.rank == 0 { recover_layout(page, mut state, true)? }
     if flat_story(state) { state.best = Region { end: state.lines.len() } }
+    if state.article_count == 0 && state.best.rank > 0 && state.best.rank < 20000 &&
+        state.loose_story.rank * 4 >= state.mass * 3 {
+        state.best = state.loose_story
+    }
     if state.prose_blocks == 0 && state.heading.is_empty() && state.best.rank == 0 {
         recover_detached(page, mut state)?
     }

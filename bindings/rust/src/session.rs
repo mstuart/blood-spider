@@ -86,7 +86,13 @@ impl ExtractSession {
     /// Close stdin and check the entire stream, including replies to earlier calls.
     pub fn close(mut self) -> io::Result<()> {
         let worker = self.worker.as_mut().ok_or_else(closed)?;
-        verify_status(worker.finish(Instant::now())?, self.all_ok)
+        let premature = worker.eof || worker.child.try_wait()?.is_some();
+        // Drain diagnostics first so a rejected rule keeps its CLI error.
+        let failed = worker.finish(Instant::now())?;
+        if premature {
+            return Err(invalid("Spider extract exited before the session ended"));
+        }
+        verify_status(failed, self.all_ok)
     }
 }
 
@@ -278,4 +284,15 @@ impl Drop for Worker {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn clean_exit_before_shutdown_is_an_error() -> io::Result<()> {
+    // Synchronize on the child's exit so the test needs no scheduling delay.
+    let mut session = Spider::new("true").extract_session(Rule::Schema("unused"))?;
+    let status = session.worker.as_mut().unwrap().child.wait()?;
+    assert!(status.success());
+    assert_eq!(session.close().unwrap_err().kind(), ErrorKind::InvalidData);
+    Ok(())
 }

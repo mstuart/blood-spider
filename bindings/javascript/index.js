@@ -49,12 +49,12 @@ function extractArgs(options) {
     }
     args.push("--recover-at", String(recoverAt));
   }
-  return args;
+  return { args, recovery: recoverAt !== undefined };
 }
 
 const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
-function checkRows(rows, ok) {
+function checkRows(rows, ok, recovery) {
   if (!Array.isArray(rows) || !rows.length) throw new Error("Expected rows");
   const keys = new Set();
   for (const row of rows) {
@@ -74,6 +74,9 @@ function checkRows(rows, ok) {
         throw new Error("Invalid field status");
       }
       const value = data[field];
+      if (state === "recovered" && !recovery) {
+        throw new Error("Unexpected recovery without a threshold");
+      }
       if (state === "ok" || state === "recovered") {
         if (typeof value === "number") {
           if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
@@ -91,7 +94,7 @@ function checkRows(rows, ok) {
   if (ok !== rows.every((row) => row.ok)) throw new Error("Inconsistent page status");
 }
 
-function decode(mode, raw) {
+function decode(mode, raw, recovery) {
   const key = ["css", "xpath"].includes(mode) ? "values" : mode === "extract" ? "rows" : mode;
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
@@ -103,7 +106,7 @@ function decode(mode, raw) {
   }
   const value = row[key];
   if (mode === "extract") {
-    checkRows(value, row.ok);
+    checkRows(value, row.ok, recovery);
   } else if (mode === "article") {
     if (
       !Number.isSafeInteger(value?.blocks) ||
@@ -143,7 +146,7 @@ function decode(mode, raw) {
   return { ok: row.ok, value };
 }
 
-function replies(mode, output, count) {
+function replies(mode, output, count, recovery) {
   let lines;
   try {
     lines = new TextDecoder("utf-8", { fatal: true })
@@ -159,7 +162,7 @@ function replies(mode, output, count) {
   }
   return lines.map((line, i) => {
     try {
-      return decode(mode, line);
+      return decode(mode, line, recovery);
     } catch (cause) {
       throw new SpiderError(`Invalid ${mode} reply for page ${i + 1}`, {
         cause,
@@ -199,7 +202,8 @@ export class Spider {
 
   async #batch(mode, pages, arg) {
     const args = ["batch", mode];
-    if (mode === "extract") args.push(...extractArgs(arg));
+    const rule = mode === "extract" ? extractArgs(arg) : undefined;
+    if (rule) args.push(...rule.args);
     if (mode === "collection" && arg !== undefined) {
       if (!object(arg) || Object.keys(arg).some((key) => key !== "filterControls")) {
         throw new TypeError("Expected collection options with filterControls");
@@ -258,7 +262,7 @@ export class Spider {
       });
       child.stdin?.end(frames.join(""));
     });
-    const results = replies(mode, output, frames.length);
+    const results = replies(mode, output, frames.length, rule?.recovery);
     if (failed !== results.some((row) => !row.ok)) {
       throw new SpiderError("Spider exit status disagrees with its replies");
     }
@@ -318,6 +322,7 @@ export class Spider {
 // only at EOF. Keep one set of listeners, even for long-lived sessions.
 class ExtractSession {
   #child;
+  #recovery;
   #timeout;
   #done;
   #pending;
@@ -327,8 +332,9 @@ class ExtractSession {
   #failure;
   #reported = false;
 
-  constructor(binary, timeout, args) {
+  constructor(binary, timeout, { args, recovery }) {
     this.#timeout = timeout;
+    this.#recovery = recovery;
     const child = this.#child = spawn(binary, ["batch", "extract", ...args], {
       windowsHide: true,
     });
@@ -412,7 +418,7 @@ class ExtractSession {
       });
       if (this.#failure) throw this.#failure;
       const { chunks, bytes } = this.#pending;
-      const results = replies("extract", Buffer.concat(chunks, bytes), frames.length);
+      const results = replies("extract", Buffer.concat(chunks, bytes), frames.length, this.#recovery);
       this.#failedPage ||= results.some((page) => !page.ok);
       return results;
     } catch (cause) {

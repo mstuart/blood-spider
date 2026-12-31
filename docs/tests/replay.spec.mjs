@@ -8,6 +8,15 @@ for (const route of ["report", "benchmarks"]) {
     page,
   }) => {
     await page.goto(`/${route}.html#body-replay`);
+    const mixed = page.locator("#mixed-first");
+    await expect(mixed).toContainText("0.7267");
+    await expect(mixed).toContainText("0.8532");
+    await expect(mixed).toContainText("0.8528");
+    const later = page.locator("#mixed-later");
+    await expect(later).toContainText("0.8617");
+    await expect(later).toContainText("0.8257");
+    await expect(later).toContainText("0.8313");
+    await expect(later).toContainText("212 pages remain reserved");
     const fields = page.locator("#attribute-coverage");
     await expect(fields).toContainText("3,195");
     await expect(fields).toContainText("428");
@@ -41,10 +50,10 @@ for (const route of ["report", "benchmarks"]) {
     });
     await expect(rows.locator("td:nth-of-type(2)")).toHaveText(expected);
     const fit = await Promise.all(
-      [fields, windows, first, revised, reader, section].map((node) =>
-        node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
+      [mixed, later, fields, windows, first, revised, reader, section].map(
+        (node) => node.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)
       )
     );
-    expect(fit).toEqual([true, true, true, true, true, true]);
+    expect(fit).toEqual([true, true, true, true, true, true, true, true]);
   });
 }

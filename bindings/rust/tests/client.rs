@@ -160,6 +160,30 @@ fn malformed_output_and_timeout() {
 }
 
 #[test]
+fn unrequested_recovery_ends_session() -> Result<()> {
+    use blood_spider::{Extraction, Rule};
+    let Some(path) = env::var_os("SPIDER_BAD_BIN") else {
+        return Ok(());
+    };
+    let bad = Spider::new(path);
+    for rule in [
+        Rule::Schema("s"),
+        Rule::Baseline("b"),
+        Rule::Memory("--recover-at"),
+    ] {
+        let error = bad.extract("changed", rule).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+        let mut session = bad.extract_session(rule)?;
+        assert!(matches!(session.extract("old")?, Extraction::Ok(_)));
+        let error = session.extract("changed").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidData);
+        let error = session.extract("old").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe);
+    }
+    Ok(())
+}
+
+#[test]
 fn checked_records() -> Result<()> {
     use blood_spider::{ExtractError, Extraction, FieldStatus, Rule};
     use std::{fs, process::Command};

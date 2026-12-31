@@ -33,6 +33,10 @@ By default, Spider reads `robots.txt` before every batch. To reduce repeat reque
 
 This command reuses a parsed policy for up to 30 seconds. A site can change its rules during that interval. Leave the option at zero when you need a fresh check for each batch. The maximum is 3,600,000 ms. Each worker keeps up to eight origins in memory and only reuses successful 2xx responses. Missing files, errors and expired policies trigger another lookup on the next batch. Restarting a worker clears its cache. Remote `execute` always checks the policy.
 
+If `frontier work` reports `cannot open HTTPS pool`, it releases the unstarted batch and exits with code 2. Check the path and execute permissions for `--https-pool`, then run `work` again. Earlier batches stay committed. If the worker also reports a release failure, or the helper starts and the exchange fails, check `status` and wait for any active lease to expire.
+
+A remote `execute` cannot change the queue. The coordinator can [release its claim](#release-an-abandoned-claim) once the remote worker has stopped.
+
 A local worker can visit another ready origin while the first waits for its crawl delay. If every available origin has a future deadline, `work` waits until the earliest one without holding the database lock. It exits if all remaining tasks belong to active leases. A separate `claim` always returns immediately when no work is ready.
 
 A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.

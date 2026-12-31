@@ -1,0 +1,5503 @@
+{
+  "binary": "c6ac96c2deae397fa6e052de54166fa7dd8118ce23e8b797d0b7d1ca41961a71",
+  "membership": "d2e812e393ddff129bbc865930f89f482aa13b3094ab5f1992b9433238a17604",
+  "packages": {
+    "lxml": "6.2.1",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "trafilatura": "2.4.0"
+  },
+  "reader": "spider 0.23.0",
+  "rows": {
+    "01eb3b2f2ae7b9bd0f3c8fbbcb870bf4b1da04373c955b479bf648cd1d171143": {
+      "article": [
+        0,
+        0,
+        0,
+        "empty",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "markdown": [
+        424,
+        19,
+        13,
+        "ok",
+        "4d82ff936a39ebd15aec255fdd2ddec094324066d78983a0726a7f09135321fd"
+      ],
+      "text": [
+        239,
+        19,
+        13,
+        "ok",
+        "e3c0c14536a46e03a38024ae6ad6248db84b3229fa9462296a06378cfa7a3979"
+      ],
+      "trafilatura_md": [
+        239,
+        19,
+        13,
+        "ok",
+        "53bed21882ee722df77a3910d39d6cc4826295aa05d944a5744914694bd194e5"
+      ],
+      "words": 19
+    },
+    "02070d83647a3b3ba87611d5c73e9c67503d42ae21f07e5418c2d1f6ea266bf8": {
+      "article": [
+        1082,
+        1082,
+        1079,
+        "ok",
+        "9c987fd0a09f257b2cb7a4c1859904a1837dcb2302b3334e5e97e54bde035593"
+      ],
+      "markdown": [
+        1118,
+        1082,
+        1079,
+        "ok",
+        "a156ea43d529ab0ecffec5a29daa3cc15200b1f6a34de7997ade9fa3a16f8743"
+      ],
+      "text": [
+        1111,
+        1082,
+        1079,
+        "ok",
+        "4f64a5ca5a9317c9f48de77eae8474fdc7631a34e4cd83ceb5c7d13a60f45ed1"
+      ],
+      "trafilatura_md": [
+        1111,
+        1082,
+        1079,
+        "ok",
+        "d6fa966ce498a0287587b8e92ae3e912e28f65daf23d839c23a1fa472c6449af"
+      ],
+      "words": 1082
+    },
+    "0253ef4a9f77b5bcc25bcb23519cfe71fc434361581ac86061deae0d475407da": {
+      "article": [
+        441,
+        441,
+        438,
+        "ok",
+        "0c66ec2543d3c4f8d7c0b85eba3b85b2a7150604b3f7c3bbcafd5f40a34f2ae4"
+      ],
+      "markdown": [
+        800,
+        477,
+        464,
+        "ok",
+        "d58d38d7643c6b7a0e1ce54c6aac6a3b874ebe8b26d6225eb5f43450bb47dc6b"
+      ],
+      "text": [
+        441,
+        441,
+        438,
+        "ok",
+        "f76957f434dce77a11a37d114de1cdd0e1835c39498e57f9b2435214e3fe4079"
+      ],
+      "trafilatura_md": [
+        441,
+        441,
+        438,
+        "ok",
+        "c8f2c936ffeb7b81d314fccb959d3b0c2364ca87d65ca408ffa9db7f07da75a8"
+      ],
+      "words": 477
+    },
+    "030aad6588b59a8d6486c761ad76b938ff751f8f9102077c9134b33051f96197": {
+      "article": [
+        1500,
+        1376,
+        1193,
+        "ok",
+        "b6c348854cda314d7ad817ba77c1436f71f0bae4caced8c743de8803c007da04"
+      ],
+      "markdown": [
+        1784,
+        1381,
+        1198,
+        "ok",
+        "f43c6dc7993a98af756cf02497c6b182d020ee99b98608d21050c3b79c477109"
+      ],
+      "text": [
+        1477,
+        1441,
+        1435,
+        "ok",
+        "52883a43c3c130bf505d58658f2b50b2df76e66be2e6db711aac06d1c2d34f0c"
+      ],
+      "trafilatura_md": [
+        1500,
+        1430,
+        1391,
+        "ok",
+        "c35bbadd2cacca9b1925b1736450e9247269c3af3c649d3ab441161b6af90282"
+      ],
+      "words": 1443
+    },
+    "0316640385312b92dcc62e66e2b9bbaf816b92e9aa2dca483423b8b647087898": {
+      "article": [
+        102,
+        84,
+        81,
+        "ok",
+        "579b8bdf8413174b6c979cba3fc57a35ed1b86ec04a594f3fe619bcca25606dd"
+      ],
+      "markdown": [
+        408,
+        89,
+        83,
+        "ok",
+        "c112acfdcd38d17a8e9c196eeabf285b90555cb2e6bedc9f3f93fa03b899d899"
+      ],
+      "text": [
+        102,
+        84,
+        81,
+        "ok",
+        "19f2e958d6f6b77fc20d97e651c3341365bc9a36b3b08c08d56663b2a4d5f6e3"
+      ],
+      "trafilatura_md": [
+        102,
+        84,
+        81,
+        "ok",
+        "df3cc003a4a3b6b12ce532c81b13340df424df209e9340b6c99a24c8ad2429cf"
+      ],
+      "words": 89
+    },
+    "0365d60822823f628b1705a6ee26d230c800eb5f2fd2372f5aeccce768317d1e": {
+      "article": [
+        831,
+        831,
+        810,
+        "ok",
+        "8483c5302ffde52320ed8823eef7d32491b8a45551aa5a5c58a659c5c144dacf"
+      ],
+      "markdown": [
+        903,
+        882,
+        879,
+        "ok",
+        "b6ce3f47df4d4bc59e3bb969effe8d98abbceebe7bc48ee5241c9415093910c6"
+      ],
+      "text": [
+        835,
+        835,
+        814,
+        "ok",
+        "55c5837687a2d446e03c3d7b1b0cb0d52e5d971dd6a621c94e097ca6f831a617"
+      ],
+      "trafilatura_md": [
+        835,
+        835,
+        814,
+        "ok",
+        "8603d4108f2d52ea891dcfdcb714782bfa389a0edd8ad9c098e1ba138a61074a"
+      ],
+      "words": 882
+    },
+    "037a6f314cb28286bb355ae7b31a6b3b15b5ad81f65805100f6884495eda7ca8": {
+      "article": [
+        175,
+        175,
+        172,
+        "ok",
+        "4b7064a0c7ac39956949aca6f0a3a47c0800e9e968f5359c601169455b2cb9ba"
+      ],
+      "markdown": [
+        299,
+        184,
+        178,
+        "ok",
+        "f9e9c3466cfe95455a6cf0d408d4b0a6bf7fed1e815433f597a4c2f7052e2d42"
+      ],
+      "text": [
+        192,
+        182,
+        176,
+        "ok",
+        "280544b965844a60b9deb22bf56c6861f801755b66fbc70ade78c1130f0709ba"
+      ],
+      "trafilatura_md": [
+        192,
+        182,
+        176,
+        "ok",
+        "6f4a6759235a6da923cb6accce464f30bec189f102575f5431639f27f0e03ec2"
+      ],
+      "words": 185
+    },
+    "0426bbf55bfe0cffc51734290b6f7f701aa02f3f4dd4c7e7f7ee67d64cb8706b": {
+      "article": [
+        291,
+        290,
+        281,
+        "ok",
+        "33aecb18306d0588415c854438f34c46246c85c415954c3691f603480f9d3553"
+      ],
+      "markdown": [
+        3479,
+        348,
+        318,
+        "ok",
+        "6b642767c785460c83e317d6707aad037df1cd0e2f0bfa0b3f1a1049ebaa6aef"
+      ],
+      "text": [
+        285,
+        263,
+        250,
+        "ok",
+        "70db7984d9209db7f44a51ebf0c7cf844bc56629539cbbc372b1ce9901e5eef7"
+      ],
+      "trafilatura_md": [
+        285,
+        263,
+        250,
+        "ok",
+        "aa9262f5d17008bdf3cd5428c5a6f9bc4c76ee3d09d03e1c7d151bac2a7d1d14"
+      ],
+      "words": 349
+    },
+    "04b9487247900ce3f2aa50ef8de51c67fb809ca2f7eb831039bab8d5f5156870": {
+      "article": [
+        674,
+        660,
+        657,
+        "ok",
+        "f87930a6a1a123ecdf337accd16aa943089dfce247f03d4f97b9bf4a59b74612"
+      ],
+      "markdown": [
+        685,
+        670,
+        664,
+        "ok",
+        "1f8a18c1f31a2dcb575a5a5bf31e3400536d381ac4ab86929302ee9dc2933a6e"
+      ],
+      "text": [
+        660,
+        660,
+        657,
+        "ok",
+        "bdb2495fcf1d72bd170a36fd4be57872a3bc4ea8af29866980a10fe2315a0268"
+      ],
+      "trafilatura_md": [
+        660,
+        660,
+        657,
+        "ok",
+        "7ef989ba89dd1bd907f9f4587fb3a338962096a36d1751a277037920d0ebde7f"
+      ],
+      "words": 670
+    },
+    "054536615e8983b18f84f93ea034eb2ae6c68eaea8025e18b59c8c395cc15770": {
+      "article": [
+        7571,
+        7532,
+        7448,
+        "ok",
+        "b2ecafd29c8c2ff314b2d597d758715d856adec9fb634dd6c32099663e7ae52d"
+      ],
+      "markdown": [
+        8260,
+        7546,
+        7413,
+        "ok",
+        "4cf32ec95bc72e3c596fd72f4e3d6ce2b7f94382d14bb91139f0b2c8a2fb86fd"
+      ],
+      "text": [
+        7591,
+        7542,
+        7449,
+        "ok",
+        "f7212c2edaecc66cc528f2cbf663de0cbe17c0c07b8bf91004df862c4dbead46"
+      ],
+      "trafilatura_md": [
+        7597,
+        7554,
+        7479,
+        "ok",
+        "ce973d9ce258bc469bb7cd8acf069532d9dea9720f14ec62cc4d762cc1995f46"
+      ],
+      "words": 7558
+    },
+    "059e6aeab1a9c36bb252fb096b49169e616158faad7dac5d8e83f1f2944f0fb7": {
+      "article": [
+        5341,
+        5311,
+        5205,
+        "ok",
+        "34d489184de48664f767213dfe90a3aab87f8627b8bb7498b6f1aedc9e67e138"
+      ],
+      "markdown": [
+        9302,
+        8009,
+        7909,
+        "ok",
+        "92c5eb63afe75dbec644be3e58c763c1387ac9986ba8a7476ed3d901620e047e"
+      ],
+      "text": [
+        5257,
+        5242,
+        5200,
+        "ok",
+        "dbcd0f049cc45e032790033734809d7594946b15a8c41ff349e04d514455dda0"
+      ],
+      "trafilatura_md": [
+        5257,
+        5242,
+        5200,
+        "ok",
+        "ccfc10aa423e0277a5fde618303922b699706fcb5b924060c971b9d64fa00ede"
+      ],
+      "words": 8020
+    },
+    "076e29203c547039c8ba41e2269d5f692a8ff74a32be0b01db22761a43b6bf16": {
+      "article": [
+        0,
+        0,
+        0,
+        "empty",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "markdown": [
+        252,
+        174,
+        156,
+        "ok",
+        "f038d71847538410b095e38640f77d3e7beef5f753e74b6b4be5c7014e792765"
+      ],
+      "text": [
+        60,
+        58,
+        55,
+        "ok",
+        "344e8fc64792201a7964eb67b27a5a492e39da5931ab818ada55e54e5ad61de3"
+      ],
+      "trafilatura_md": [
+        60,
+        58,
+        55,
+        "ok",
+        "916d3952eeae0526e0f6854e7c635523abc85f72aa4ca7bae862592dc9b4446c"
+      ],
+      "words": 174
+    },
+    "0776ae25738452026a89c2b8231afd29d93bb93e1a4de27e0166b3c5d076269a": {
+      "article": [
+        11576,
+        11557,
+        11543,
+        "ok",
+        "2e3d4d1c7fc3205f474cfa51f7f1f90382e4ca89f396f1657c9dc5ff35c605da"
+      ],
+      "markdown": [
+        11666,
+        11563,
+        11536,
+        "ok",
+        "34495a4fe0db3a586d6a27bc235bdf08356c05baa12f4d843cfe467aec4000f2"
+      ],
+      "text": [
+        9720,
+        9709,
+        9647,
+        "ok",
+        "0fac80ea5719ad08beabe90c52a16510eb2ded49f79bda745078ebc91d0d7e3c"
+      ],
+      "trafilatura_md": [
+        9720,
+        9709,
+        9647,
+        "ok",
+        "a43c6bbedc8f6a9f6e3adb553d8c63a9f06616de8616b8257ec83ed93e96c8a3"
+      ],
+      "words": 11566
+    },
+    "08e23af9a58d8d568d7d65a13e3f3f15bdfce3f82b3ae881e26ff0b6ab80cacf": {
+      "article": [
+        223,
+        208,
+        199,
+        "ok",
+        "9c12198b1b98c0f8f092290d734c8d2d7f16907ae91fe88c31c69c1c0b946888"
+      ],
+      "markdown": [
+        558,
+        260,
+        242,
+        "ok",
+        "a2796bdcaf4904fef8bf56ecb85c2e027599f4257a634f98017d4491120e1bac"
+      ],
+      "text": [
+        184,
+        178,
+        172,
+        "ok",
+        "b5183f0f7907e426972d2f2412e238ce41fdbf6ad97fdfe39b54c605bca970aa"
+      ],
+      "trafilatura_md": [
+        184,
+        178,
+        172,
+        "ok",
+        "f38bae544da40775c05fb03a4bef07efaa772fe126bca2e41d084dc464c32b61"
+      ],
+      "words": 260
+    },
+    "08f85f354a30195da923a29b67181cdf3f5dd49771186b34bd07120a7a651def": {
+      "article": [
+        264,
+        264,
+        258,
+        "ok",
+        "44584ba0c13b97a6f653604f6d8c3b62f082e104f2c1205c71a5ebb0215cc322"
+      ],
+      "markdown": [
+        745,
+        293,
+        287,
+        "ok",
+        "1cc29d17e30e1cc3caa5edb07c3fefbf1aacd1d84b4b09f77c5fac32acdbbff3"
+      ],
+      "text": [
+        264,
+        264,
+        258,
+        "ok",
+        "278af2778d3506da10c476f7f936b7f229b7801ff8e38f1e5f29f764253a4321"
+      ],
+      "trafilatura_md": [
+        264,
+        264,
+        258,
+        "ok",
+        "69c25274581937673338557689d3c0388577ac31c9ad5df9865c7c1a9f80cf72"
+      ],
+      "words": 293
+    },
+    "0952fb83f7c029394fe08e418b354e38ce8effd83914e2a04f86c47473558342": {
+      "article": [
+        11840,
+        11824,
+        11818,
+        "ok",
+        "fcc582fc6b0b3ae92cb20ed0b271391a646499a0d3afe00d7471da8a6d88c110"
+      ],
+      "markdown": [
+        11886,
+        11824,
+        11818,
+        "ok",
+        "342473aa5d39d9ee00447503c96771497422ca59bb3f3f9a3f06e9f5408c5660"
+      ],
+      "text": [
+        11846,
+        11824,
+        11818,
+        "ok",
+        "a931fe86e9cd723cbe2782466c39ae2c42fb7cff01c5d376577b4820eb5a0b56"
+      ],
+      "trafilatura_md": [
+        11846,
+        11824,
+        11818,
+        "ok",
+        "ebb673e78aee6881d0bf2cfb40a4f05b38162afb685c02e34d47a2decfcb1716"
+      ],
+      "words": 11824
+    },
+    "095efc4d40029bf98b1a398f902d2b79cee5ed3981f5f192acbc57aedac277d0": {
+      "article": [
+        170,
+        170,
+        167,
+        "ok",
+        "8ae2e529bbd167849f1ccf7bcf8f6413381c5faab7917d96e6277fef7805bd21"
+      ],
+      "markdown": [
+        234,
+        174,
+        168,
+        "ok",
+        "450479a7ab226bb07c2b6447f27079de588fcf8bcea84407fa9958593d973c27"
+      ],
+      "text": [
+        196,
+        174,
+        168,
+        "ok",
+        "f37d873ddf96babfca3e59551a35c8a0e2464f60bedec13da95ea1934a44cdbc"
+      ],
+      "trafilatura_md": [
+        196,
+        174,
+        168,
+        "ok",
+        "c1c428dd14e33acd292c0cb90405e4e8f9ae1007d27487af23a8a03b74e67e35"
+      ],
+      "words": 174
+    },
+    "099b8a452008273cc48ff7162431987ba2d2a2a155f7c98ffc9ce13f4b266bf4": {
+      "article": [
+        96,
+        96,
+        93,
+        "ok",
+        "4f93e6ec1895cc5472e98fcfebfd62537677d875dc6bd301389195477bfbc7e3"
+      ],
+      "markdown": [
+        515,
+        285,
+        282,
+        "ok",
+        "2b6fdbe02143cd2fc6916ba4719dd5a9f227f0867b9dc8954ac52c25b1b762f3"
+      ],
+      "text": [
+        101,
+        101,
+        98,
+        "ok",
+        "61f3c7d094d5738c8b2fba5772b3f3ca0a871980b60f22e439f1fa7d83e719fe"
+      ],
+      "trafilatura_md": [
+        101,
+        101,
+        98,
+        "ok",
+        "d4434ecac8b9774381d17d62aa9e6418883b1cfb1aaf12b4e72b28d6a7b4d1e9"
+      ],
+      "words": 285
+    },
+    "09b2817187100c627f112af17d83c58e5d1216b62df9def1fd1a85d2f85972d4": {
+      "article": [
+        60,
+        58,
+        55,
+        "ok",
+        "d87c5be451d5d532b7ed8fdd5c305da08885ecc14062c9193ce55ea248419a0b"
+      ],
+      "markdown": [
+        307,
+        89,
+        85,
+        "ok",
+        "1dcc7899ed21cf1689c5083f40ea5f048d03989bcd11d33a026c61bf90d9f2a9"
+      ],
+      "text": [
+        68,
+        66,
+        60,
+        "ok",
+        "805b141dcfd9e3e7cae4ec6020f11856b58abacb7b0f60c7d5954079ad6f0b70"
+      ],
+      "trafilatura_md": [
+        68,
+        66,
+        60,
+        "ok",
+        "9f7426c959de64f510e0f539781887275bede935715b5905ccf02dc77fb29c29"
+      ],
+      "words": 89
+    },
+    "09f62bae27b117b2e378615083853439098c2c90ffbcebb60a2d10f7259a08f0": {
+      "article": [
+        27320,
+        27320,
+        27317,
+        "ok",
+        "6c2b5e79d7b8678433cfcbc30372c24d961dab70315a7da2569b637fac14f536"
+      ],
+      "markdown": [
+        27600,
+        27324,
+        27318,
+        "ok",
+        "5802c8f94024c4a2497c5ab8ce1a9d2c6be365a6cab28b84274d0a5da24e12e7"
+      ],
+      "text": [
+        27320,
+        27320,
+        27317,
+        "ok",
+        "20bb12da66b11e1fe23a4176ba2690d3352e13e953f375343bc2409ad26575b9"
+      ],
+      "trafilatura_md": [
+        27297,
+        27297,
+        27225,
+        "ok",
+        "4e45f0587c7bb84ab90da5d6d0b15c94fdebdb521163aa8a45525ce496159b91"
+      ],
+      "words": 27324
+    },
+    "0ae0a11579747901f7237de297d7173a0e7e159f1d61246750ae6e6ae2cf05b1": {
+      "article": [
+        180,
+        148,
+        145,
+        "ok",
+        "f18c1baedf068906a0c87de54ff5e57890909f8719e9d11a2699547bd8a56590"
+      ],
+      "markdown": [
+        200,
+        149,
+        145,
+        "ok",
+        "5dfcb968357a194464b3f065e1b4207e9704cbb834e1af83d70a8e37227c5e27"
+      ],
+      "text": [
+        148,
+        148,
+        145,
+        "ok",
+        "32779c0daee611f37a8b3c84c13cbec1a7092331c636199a7a9d80ffaa51d9ad"
+      ],
+      "trafilatura_md": [
+        148,
+        148,
+        145,
+        "ok",
+        "4708a96a451a795de548694b0067488f46094f29e07eea4d273d3420a06f2385"
+      ],
+      "words": 149
+    },
+    "0cd1ca4307a571b0c421fee39701432f2b60d593abb8c40a242a933846ccdca7": {
+      "article": [
+        17397,
+        17397,
+        17394,
+        "ok",
+        "318e3b51a95f08323da5fd6057d5f19e8ea3c103e675b58c5431f28d8e37439c"
+      ],
+      "markdown": [
+        18033,
+        17405,
+        17402,
+        "ok",
+        "be73c0fe02c5e0381d072677c2b42f58b109b35ae1b617f44a0b9b0dc664916a"
+      ],
+      "text": [
+        17397,
+        17397,
+        17394,
+        "ok",
+        "322707efb0df66b059c4fd740b17c63ec38cc1c88eecc21ae1659dede9dc8497"
+      ],
+      "trafilatura_md": [
+        17397,
+        17397,
+        17394,
+        "ok",
+        "6d97f7c10824772684f0cfbcc969f439c2ae91fe5023bef2e59bcda271214b2f"
+      ],
+      "words": 17405
+    },
+    "0df9844df8b8d51050f151ef62d527f4962d509fcb738bb6c79ddb6c0b2b5a9b": {
+      "article": [
+        18564,
+        18564,
+        18561,
+        "ok",
+        "da51dcd4431f03e4bd68f851e87d30e1087efc9956c5609872dab32533b456a5"
+      ],
+      "markdown": [
+        18634,
+        18564,
+        18561,
+        "ok",
+        "cb3baea3bc895e25e49c3b5219665ab89c940d92eb56745861aa45d8a0a6b888"
+      ],
+      "text": [
+        18564,
+        18564,
+        18561,
+        "ok",
+        "d571b212c32894eaba3f5d089e95959d2bb26c5967e37e73d5a42f32565c34c2"
+      ],
+      "trafilatura_md": [
+        18552,
+        18552,
+        18522,
+        "ok",
+        "3195cf1e41c939f750b9906b07f050eb4bbc2bb6865895b10e947e5211030b94"
+      ],
+      "words": 18564
+    },
+    "0e10c0900f74a988d681ff8a04d9d29d133c6505948fe842ff09317f6f41230b": {
+      "article": [
+        37,
+        0,
+        0,
+        "ok",
+        "f378345b609ceb4aa13249c1ebcc72f0967f428d981a4d07d262a963a1128efc"
+      ],
+      "markdown": [
+        119,
+        26,
+        17,
+        "ok",
+        "b4712946e1c0900780e28e2a0dcddaae8f07aa925e736db317544c3a785ac123"
+      ],
+      "text": [
+        44,
+        0,
+        0,
+        "ok",
+        "7c459924d5db0ff8b532c3929077b693c9129cb42e246ff0e333c0515aa76aa4"
+      ],
+      "trafilatura_md": [
+        44,
+        0,
+        0,
+        "ok",
+        "f82fb4a940a7bee2e1ba483274044ee35e9edfdaab6c64412040065ed9bc3be3"
+      ],
+      "words": 26
+    },
+    "0eeb18ba356540cd95206d41cc71baef8411155f0fa81a54eff973b62b7e6238": {
+      "article": [
+        267,
+        265,
+        262,
+        "ok",
+        "3955ef2ee1feaadc3b9d7e4de3848d93192b973507881bd62a62623017ff2516"
+      ],
+      "markdown": [
+        1321,
+        323,
+        299,
+        "ok",
+        "a3f57798b7bf1c3490ceceec30162876743691d0fe0e1c8be2faee50dc35ffa4"
+      ],
+      "text": [
+        267,
+        265,
+        262,
+        "ok",
+        "fdb11eb7ffb9d74abacbe410b4f6a83cef28d7798e0931c9a49a34eafc4bbd43"
+      ],
+      "trafilatura_md": [
+        267,
+        265,
+        262,
+        "ok",
+        "b62bf51d52b5ab17e982c0513b32f185ad66f6bdf1673dd0e08e30dbbb8619ef"
+      ],
+      "words": 323
+    },
+    "11823ab6c672108fe8741ff01dcc5099f556d491c2a396390ce4d503cd848349": {
+      "article": [
+        0,
+        0,
+        0,
+        "error",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "markdown": [
+        0,
+        0,
+        0,
+        "error",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "text": [
+        129090,
+        129090,
+        129087,
+        "ok",
+        "dc508c99c84f069def6ddc58b59b9287e3fa6e29c87f0673c71b5914c2257c42"
+      ],
+      "trafilatura_md": [
+        129090,
+        129090,
+        129087,
+        "ok",
+        "26e7e91976d737589f48b047ccdf71ed510d9a9439d95d47b30329cba784320f"
+      ],
+      "words": 129114
+    },
+    "139c51796bca56150847adcdcf4347ad7d7b081e6de08763b374850dcba2fe10": {
+      "article": [
+        135,
+        135,
+        132,
+        "ok",
+        "ce9e1054eab5a286223673ea7f83507cfd7cd1afefd00d7b6894581cd3c68c90"
+      ],
+      "markdown": [
+        1570,
+        539,
+        476,
+        "ok",
+        "86d02314aaa7c1b57f34a586677c305373910a98c83af93448800c0c9edca61d"
+      ],
+      "text": [
+        137,
+        137,
+        132,
+        "ok",
+        "e7dffac08d9f45c4718ae6af49151f9d09ece310e2b023220d1a6fa96ced6ebd"
+      ],
+      "trafilatura_md": [
+        137,
+        137,
+        132,
+        "ok",
+        "e7dffac08d9f45c4718ae6af49151f9d09ece310e2b023220d1a6fa96ced6ebd"
+      ],
+      "words": 539
+    },
+    "15634048751e4282e75d2225e60fc51981368eb4484cbac4c0f857b2b7b3a7bb": {
+      "article": [
+        4797,
+        4797,
+        4794,
+        "ok",
+        "23aaecf553394a0618a353592a3540ab6addaf199f8b8a40a19ed0754e1f8e7c"
+      ],
+      "markdown": [
+        0,
+        0,
+        0,
+        "error",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "text": [
+        4939,
+        4798,
+        4794,
+        "ok",
+        "7351467ee80e6f587f84d5be8c33553d878672526b71c3ba6d0a5ccc6d83f964"
+      ],
+      "trafilatura_md": [
+        4939,
+        4798,
+        4776,
+        "ok",
+        "ed4454f098f632ffc5754cad59c43b35fe6928b4b349297e16518307ca56adc0"
+      ],
+      "words": 4812
+    },
+    "17d12bf954a995f842c926eaabc7cce045fc7b816d3a2fe5037cf08af257ac39": {
+      "article": [
+        6713,
+        6629,
+        6590,
+        "ok",
+        "92694daaee12a2219b0488407b647772363c742504c98a4fab96536483fd6427"
+      ],
+      "markdown": [
+        8331,
+        6645,
+        6628,
+        "ok",
+        "06fce1e07e000cb3d73f196a3d28d73e16be5958d3106c31c33c0c75f0af38d7"
+      ],
+      "text": [
+        6734,
+        6633,
+        6612,
+        "ok",
+        "92e7ada4fc27bf85f99eb0357095bdb5ec4c91ff99319d4840ec75996b01d735"
+      ],
+      "trafilatura_md": [
+        6738,
+        6641,
+        6632,
+        "ok",
+        "7ff2a7aca355c66fecd69a738fc873157ee708c58e80173fa9d3ef44f953d73f"
+      ],
+      "words": 6645
+    },
+    "1801f4984cf19e72f48b9428782c65a22bfb70fc47e37e2c0c5eb14d616e834b": {
+      "article": [
+        179,
+        179,
+        176,
+        "ok",
+        "200aee7bdb84a685ee8058685701e1daf2a33a467466e591eb7711bf04b2ee65"
+      ],
+      "markdown": [
+        236,
+        187,
+        181,
+        "ok",
+        "f7220655ee03ef77e0556be451eff197c38e0ebdbcefa45bf85437c159a7f5a3"
+      ],
+      "text": [
+        179,
+        179,
+        176,
+        "ok",
+        "dc97ca3274aac67710cd0736c8e10602cff5d26d7544a2cd0317c5bbd1f0a5e4"
+      ],
+      "trafilatura_md": [
+        179,
+        179,
+        176,
+        "ok",
+        "43e4aadafa50a98acddc1ea63bcc0792f32f5fe0e78d093af003d28ed46b2b08"
+      ],
+      "words": 187
+    },
+    "1863258fa0b8517a6a752d7a1755f35001230033178067182072c3f247570e67": {
+      "article": [
+        729,
+        729,
+        723,
+        "ok",
+        "410b8b08455702b43348990f041d88ee383dc0e84fccb75546cff04b2d368ebf"
+      ],
+      "markdown": [
+        2418,
+        749,
+        722,
+        "ok",
+        "e6364783e9e5fffe779efa13a896a80b7ced5e420d24b5b5625a9760f431aaa1"
+      ],
+      "text": [
+        717,
+        717,
+        684,
+        "ok",
+        "b5b5a766216bf2fb9e1a22b4582625d342e0e12d55fc1c1502d1624b5e4f1791"
+      ],
+      "trafilatura_md": [
+        717,
+        717,
+        684,
+        "ok",
+        "1f0bd9a905b3f3647ee26e317d6d44a8b2bbaf2190c55dba2a65bf3871107648"
+      ],
+      "words": 749
+    },
+    "1b5c3466b9af14be358658c515ea454261353e3759947df0b01035cee3fcba33": {
+      "article": [
+        764,
+        764,
+        758,
+        "ok",
+        "43a67cfa8172f89bd2c645a9c8723edbe75118cfd3c98dcc0da379b45b6c4e65"
+      ],
+      "markdown": [
+        1318,
+        783,
+        774,
+        "ok",
+        "a36bfb06cc01c95d265fd68ab5206b5de1b6de6994acca2cf86d1b1be011dd05"
+      ],
+      "text": [
+        595,
+        595,
+        586,
+        "ok",
+        "1ff9e23714473af66ada1952ee461e245a9b263b6e018c17b1cc2ec77d13a063"
+      ],
+      "trafilatura_md": [
+        595,
+        595,
+        586,
+        "ok",
+        "5703c41d2720567d9113eba03db6dfba3a87daf4663b5e7a8a88126535435f8e"
+      ],
+      "words": 783
+    },
+    "1d4a0c2cc7935a2043cf768c6c7b0e98784cc4f13e098487e8505479e49f4fa0": {
+      "article": [
+        4224,
+        4224,
+        4221,
+        "ok",
+        "98787823a45b98a21eba0c3f942510c40dfccf4892e8452970528c9cfab534f1"
+      ],
+      "markdown": [
+        6913,
+        4233,
+        4160,
+        "ok",
+        "ce0ee9a8972714a8566f3c95480ec3c746519e1381003073dfeed8f1687b36d5"
+      ],
+      "text": [
+        4036,
+        4036,
+        4021,
+        "ok",
+        "d3e4c0a8c5101a7de1da963744ad96285a0a693a3ff1e5b44ef79daaa366b1d4"
+      ],
+      "trafilatura_md": [
+        4036,
+        4036,
+        4021,
+        "ok",
+        "97e4f62dd6a85eaed79a419324adb1a277aa6f0743654780b29c97839f7bc507"
+      ],
+      "words": 4233
+    },
+    "1df40c31c527d2e1f443720ff9024dd50e9efc415a85a0ae930de61ef5ed7dbd": {
+      "article": [
+        946,
+        819,
+        808,
+        "ok",
+        "28069c20c7310b45c569b9eb957d72204d6826a5dbefb8a450e0141d8a033242"
+      ],
+      "markdown": [
+        1234,
+        826,
+        814,
+        "ok",
+        "93f691713aa84a3b33db1c0b48d3dd98ff1342b64aef72e060ead177f2a13d7b"
+      ],
+      "text": [
+        895,
+        820,
+        811,
+        "ok",
+        "a87af1a2bd1554ce423186f630a1e9525fe14f1d0a24c1777ae638ac7221b309"
+      ],
+      "trafilatura_md": [
+        895,
+        820,
+        811,
+        "ok",
+        "440822635255a4826ea4593f13846506a284a2c99fc2a95cf1148368a13b4b2f"
+      ],
+      "words": 826
+    },
+    "1f9f0c2bbc09e851900228b68917cd1376f97567eb487c2fa31ff97ad29b7aa0": {
+      "article": [
+        288,
+        247,
+        227,
+        "ok",
+        "a97951c4209c887dde54e30b5b5feaf7d1093b9de3af51d0124669fb1a687f78"
+      ],
+      "markdown": [
+        858,
+        255,
+        232,
+        "ok",
+        "e7cc266f26c131a115ebcb0e35aa10cb6dd29bee6f0b55eda1b566080e377b64"
+      ],
+      "text": [
+        167,
+        158,
+        149,
+        "ok",
+        "f3e1bdc49faaf5dba42dbb043fcd960a874b1232686d947ec6bb520d71eb4842"
+      ],
+      "trafilatura_md": [
+        165,
+        156,
+        147,
+        "ok",
+        "5a4f293fcb1fbaa8b08c7498d9e8e141a5eb65a9e99d0b7fcf04646cac298b1b"
+      ],
+      "words": 255
+    },
+    "1fa7def0a3ee5200ad9a68da37d0dabd6d8cf8c61067fa2027dd43849d99c581": {
+      "article": [
+        221,
+        190,
+        181,
+        "ok",
+        "37bd26f1e6af0098701b7a1637add1366c24d2f50b832e2fce4b037b0cbf8c4b"
+      ],
+      "markdown": [
+        251,
+        202,
+        196,
+        "ok",
+        "51d2d3c915f877cfbba3ad2959879e30b28b6425e4041ad99c564f7983dad674"
+      ],
+      "text": [
+        184,
+        184,
+        181,
+        "ok",
+        "5e55b954febd2724ffa3f077af48b1149a6613f1a65cfc6fb72e9b8c50fdfc27"
+      ],
+      "trafilatura_md": [
+        184,
+        184,
+        181,
+        "ok",
+        "c538704479ecab6fcf59ea75a94090521083cdb0ba57730b5c26105a62e0be52"
+      ],
+      "words": 202
+    },
+    "2174b5b84985d5f393f8f2dece7e6c132a8a1bce528366e032b37d94d902dce3": {
+      "article": [
+        2293,
+        2292,
+        2283,
+        "ok",
+        "14702eaef8bbf2fc1c2a126607eb02f7c9ba61c99f759232c2ba2dc92993f60e"
+      ],
+      "markdown": [
+        3433,
+        2378,
+        2366,
+        "ok",
+        "980eaa5e7ab9c1497af0ce1d7d5fb3c4c244202206e8e5cb2053d6e5196ef088"
+      ],
+      "text": [
+        2354,
+        2351,
+        2335,
+        "ok",
+        "0d6e88b42b47d4487f7210456ab8e62d25cea99d289f0da7edf26fe170d2d3ef"
+      ],
+      "trafilatura_md": [
+        2354,
+        2351,
+        2335,
+        "ok",
+        "1d7e684785e0f3919c2ee4195ccea442327b36cc2293206bf7e917b001e54765"
+      ],
+      "words": 2378
+    },
+    "220e8e21c642d00c2f7064ea5ad3fea1d841287492ace0bc8129df85f1bc645a": {
+      "article": [
+        1842,
+        1842,
+        1839,
+        "ok",
+        "549961863c370e2d34b539077e5c20c7299406040794c31649b2aa4960811c49"
+      ],
+      "markdown": [
+        2162,
+        1853,
+        1841,
+        "ok",
+        "22f4442f74a079e504cee1a9bbb4b7798e0cb64025bf36ee1b0c35f19d7cd676"
+      ],
+      "text": [
+        1844,
+        1844,
+        1841,
+        "ok",
+        "9893db7350bc6a01d2d3b467b275dc00d3b1895d24a20d06ca7cf3592e80af73"
+      ],
+      "trafilatura_md": [
+        1829,
+        1829,
+        1781,
+        "ok",
+        "60e81ee616ac254e8a0b3c3877152742d91e09d736be99c550ec730a7abe6b7d"
+      ],
+      "words": 1853
+    },
+    "2336beb533118ecd45af2bab58510ae6c1ac1912a6bc6d33901b8256bb99ceed": {
+      "article": [
+        4347,
+        4335,
+        4291,
+        "ok",
+        "b2df393b381eac665ff7ed781f113a4537c10b14a0e9f09b31eda4474eefd1df"
+      ],
+      "markdown": [
+        7636,
+        6554,
+        6511,
+        "ok",
+        "fde3112c17729277a345a6729453811c0c76862821f0e5c5e19175d627fe3e92"
+      ],
+      "text": [
+        4784,
+        4773,
+        4703,
+        "ok",
+        "5faf740ed8d91cf18b85b9877a36c197120eeb896d6b8daa0832e5bb0a91cdf4"
+      ],
+      "trafilatura_md": [
+        4797,
+        4797,
+        4757,
+        "ok",
+        "72bb717829a350dd7c659bdb5bef31585fee755cd9f2d4ab0dc8d395cbf2cdd4"
+      ],
+      "words": 6562
+    },
+    "23ab39533f350b3a11508d2cb5a80c6e8973d55e61772c112493076bfb89c032": {
+      "article": [
+        1342,
+        1342,
+        1339,
+        "ok",
+        "9792c6a978440a9b045c73ef1244c56a945cf880f4af38b712066cc8c9e4f256"
+      ],
+      "markdown": [
+        1684,
+        1361,
+        1352,
+        "ok",
+        "bf07e85b33ebde1c11940bc198debf752ce6b4525313d2f12ea42adb6149066b"
+      ],
+      "text": [
+        1384,
+        1348,
+        1344,
+        "ok",
+        "e3d2b0ae6fe2efae72f44273469e6d0879588af29ddb0afd7e107254d2ff56c9"
+      ],
+      "trafilatura_md": [
+        1384,
+        1348,
+        1344,
+        "ok",
+        "9c6bc2f6270508fb7940faf0a735134599a0997a34ee27fcccb3cf117f597853"
+      ],
+      "words": 1361
+    },
+    "24a0a0587e21aa8806ed8dc554be0c78dd0903b6570326ac7ed801d4bf2d0be6": {
+      "article": [
+        595,
+        555,
+        549,
+        "ok",
+        "9ee67642084da67ab60c91bf24a5d9db00e4d1c3cd49575677ed434df098a8ef"
+      ],
+      "markdown": [
+        788,
+        559,
+        550,
+        "ok",
+        "9cb2590b14de8e8fce90c5a52ee5a418a1622bcc6e6a41e1e20c94ac59153d2b"
+      ],
+      "text": [
+        599,
+        559,
+        553,
+        "ok",
+        "3f511baa25334ca48ec8bbbd234fbf8c2bf5b5b2d5641ccae95063ec04facf3a"
+      ],
+      "trafilatura_md": [
+        599,
+        559,
+        553,
+        "ok",
+        "26483f84f7715ee4d57d065966431b0f73f17a3c62e7135bb653994e284b91ef"
+      ],
+      "words": 559
+    },
+    "252a983598778cc9c129372db213c0b7ec495cc5625d247f443209e9a774728a": {
+      "article": [
+        2402,
+        2402,
+        2396,
+        "ok",
+        "3aff759a867e2457984d2a41e194cf934bf797edbfb69af3c841a47986843613"
+      ],
+      "markdown": [
+        2559,
+        2412,
+        2409,
+        "ok",
+        "87784b7b9038c7692d45e758989021559446173c87e2866c15b6cc046a5d925b"
+      ],
+      "text": [
+        2314,
+        2314,
+        2308,
+        "ok",
+        "dcc39c964cb0e9bac7dddfbfd82b2b3d7f920e2bbc425b9e74406bda1451b5cd"
+      ],
+      "trafilatura_md": [
+        2314,
+        2314,
+        2308,
+        "ok",
+        "5ca6c4b526e0050ba33856f79bffd331801436145b3ef57fb80bb04f59feef3c"
+      ],
+      "words": 2412
+    },
+    "261200d1988d61904bb5e53196e4288db26f972400c94a833b9bc4737cb9d040": {
+      "article": [
+        561,
+        504,
+        439,
+        "ok",
+        "7730f96030cdde94ff83cc2de44353de72b71ef145b639233e9d3a1768461ce4"
+      ],
+      "markdown": [
+        668,
+        521,
+        512,
+        "ok",
+        "00a2b54db79ad4da9306d65d8cd6cac7bbbbd3543d677245fb67d0b44034d2ca"
+      ],
+      "text": [
+        510,
+        507,
+        500,
+        "ok",
+        "03fcbccf1ea6f623e5369fce4a2e3f1a4706cae5add5b468b3e7553ab0ae9ab0"
+      ],
+      "trafilatura_md": [
+        510,
+        507,
+        500,
+        "ok",
+        "21330f67e8b7c0ca58d3b31b4e1a9423fb670b19d7b1e5ba93b9a2ea83c91f97"
+      ],
+      "words": 521
+    },
+    "278869b187f98719c2eb2802fa5a49a186dccf3c6ca838b0801cf3e689e013b7": {
+      "article": [
+        254,
+        254,
+        251,
+        "ok",
+        "51fde09f844fd4af6aaa641569c103edf05df11f55c19edc7e87256d816b8980"
+      ],
+      "markdown": [
+        325,
+        258,
+        255,
+        "ok",
+        "382a7c31dbce3980dbe63d6be38bfddab335e553a8caba1a8f01ff1cdd421fda"
+      ],
+      "text": [
+        258,
+        258,
+        255,
+        "ok",
+        "e9ebb044508a6ede798f651e002da38c5669fb879048f03fadb0eba1070b0fef"
+      ],
+      "trafilatura_md": [
+        258,
+        258,
+        255,
+        "ok",
+        "289680ec1475add6f5f7dbff3e24e327a21f2e78e147327ccd7068c83c94b93e"
+      ],
+      "words": 258
+    },
+    "28a8cd512f7c04b5f3d7054a401c418d442a027b4e8051f3f7867ea3a50014be": {
+      "article": [
+        178,
+        151,
+        138,
+        "ok",
+        "48c3f422844e63c9807f9888cd935af626fb616ac9897cb015645261a806ce17"
+      ],
+      "markdown": [
+        346,
+        172,
+        152,
+        "ok",
+        "a892c5d50891c97d3165886d2f2141659f6423d7bf863e8bbcd1e58df179704b"
+      ],
+      "text": [
+        232,
+        168,
+        156,
+        "ok",
+        "981318140ebc71b2aedf2ed98c610b4124cc3f1dde166eeba5f2957c2e558482"
+      ],
+      "trafilatura_md": [
+        232,
+        168,
+        156,
+        "ok",
+        "55f99fcd48b96d38dabf30be99147a7a55bdf581e7a3f55c1f8bdcceca3ea70a"
+      ],
+      "words": 172
+    },
+    "291e991eca52f67a1062aef910cf757670ec2ddf0669723361484126a26a6c12": {
+      "article": [
+        49,
+        49,
+        46,
+        "ok",
+        "b74582098ec3ed3fc68180ecd27e897b6f119ae9f8aa491ee10a432f1f36c0f6"
+      ],
+      "markdown": [
+        315,
+        207,
+        201,
+        "ok",
+        "f45968976b9add10a2999d43be183db2cab0a78cd4ba4e1cba01c8ab47cb4395"
+      ],
+      "text": [
+        53,
+        53,
+        50,
+        "ok",
+        "be89902c7c9472aeb625ee277ca76ff20c659115f338755ed82563dbfd76a532"
+      ],
+      "trafilatura_md": [
+        53,
+        53,
+        50,
+        "ok",
+        "629e63ceaf0620bd048e95499d3dd2a08e46f2bc689b748bd542250f2f8ccefb"
+      ],
+      "words": 207
+    },
+    "2a2e455c5d64537c1754a410d0a35428d407dfb85123c8048f8051f80a15e2ea": {
+      "article": [
+        545,
+        511,
+        505,
+        "ok",
+        "c9f61e0b87fbfeb6b08e3c570adb40f9d5217c2aa10321440acbe0a8b5bedd74"
+      ],
+      "markdown": [
+        881,
+        511,
+        505,
+        "ok",
+        "72cd6644b7aae99d5ee129e4ec563a90b25ba32e695f48f9edc4031d7688c6cd"
+      ],
+      "text": [
+        514,
+        499,
+        496,
+        "ok",
+        "268988560691dc002ee573575545a5515b5b3dcd0bd5069fe4a5d7c0ede943aa"
+      ],
+      "trafilatura_md": [
+        514,
+        499,
+        496,
+        "ok",
+        "331c43e6328c5499117858f980ff23b250b3fe94341f65ae75a368bc3889ec78"
+      ],
+      "words": 511
+    },
+    "2f0bab14b43604a174fc20d0bfb0c28e0e64fa6c2f46bae30892e76e5cd4d951": {
+      "article": [
+        937,
+        925,
+        916,
+        "ok",
+        "5ab949677e42442dca6089655a3c40a75d68e3fe7ff6b0be632e00bf0782a65a"
+      ],
+      "markdown": [
+        1124,
+        936,
+        930,
+        "ok",
+        "e3724710184872293fd0ad94cc12eb47312ca91fa3ec52e2ae32d0db2ae84414"
+      ],
+      "text": [
+        937,
+        925,
+        916,
+        "ok",
+        "cd80e0d48fb6b275f770dc8c205ba844e7e6f20178a3241e7943e515486f5ed5"
+      ],
+      "trafilatura_md": [
+        938,
+        927,
+        921,
+        "ok",
+        "c845839bbe8515bbf83026d82ac2affb21c9a47dc6dfd89fe72a4fba9339a96a"
+      ],
+      "words": 936
+    },
+    "31e6dd68a18fb888b05ae725d2596d2e29a6dd3e44221d4adcf4599f0597d973": {
+      "article": [
+        197,
+        196,
+        187,
+        "ok",
+        "477e804c2d4e6250267c7af70d8d99f7a5fdab374528aaaa0701a6f1cb00a5b9"
+      ],
+      "markdown": [
+        1922,
+        202,
+        188,
+        "ok",
+        "fa7c0f3e2818d111aee14522f704f5d842216bdbed5773870939a4e969ba6674"
+      ],
+      "text": [
+        199,
+        198,
+        189,
+        "ok",
+        "cb55017a3d6bc9fb61075b7fc7b70ddd587528420ace1929acb49b2866c4a274"
+      ],
+      "trafilatura_md": [
+        199,
+        198,
+        189,
+        "ok",
+        "34dc5b5c389a78cafbe409cdc9549a32667f6a61e9992bd0da743d9c75f3710b"
+      ],
+      "words": 207
+    },
+    "360cff1b5d16e880646ac7bb94b9b26edfa461b54497bea822e82f81a7d398b0": {
+      "article": [
+        13407,
+        13389,
+        13373,
+        "ok",
+        "1a2663aee49758253d75221e7abe1a4160d6af2be2c26d35a747daee54fa4327"
+      ],
+      "markdown": [
+        13596,
+        13502,
+        13487,
+        "ok",
+        "4509db1e2aa8a40388c067ac1a77e7943decda27e7e0b87b415dc44f13dc55a1"
+      ],
+      "text": [
+        13206,
+        13189,
+        13130,
+        "ok",
+        "3fef2273c996b7dd3297e243ad642364c5d4d6853e9bcb13bb2d85adcf927d34"
+      ],
+      "trafilatura_md": [
+        13206,
+        13189,
+        13130,
+        "ok",
+        "399f2f389922a9fa12eee07ee3a70a1a40588c2935246fde1f60d6fe5c7fc9be"
+      ],
+      "words": 13502
+    },
+    "36c5fbd9c245bf00cfee67660f233ce51e9e3113dde0d5e7c2df1f876eaec24e": {
+      "article": [
+        210,
+        184,
+        153,
+        "ok",
+        "bd15bca5af4ae48aad9c8996e980752d8f9cbed785f9cc47ecccdb4d0fa1fc21"
+      ],
+      "markdown": [
+        3269,
+        1510,
+        1386,
+        "ok",
+        "2099f761f535f057d51b717fad694fb6ac511f95450ff57bf342ad4410b3200a"
+      ],
+      "text": [
+        135,
+        135,
+        132,
+        "ok",
+        "0e8e88c91b8acdf3e0b7e6d216be7c022305e3abc78e2dd2a5d6bd3d54ab6ab3"
+      ],
+      "trafilatura_md": [
+        135,
+        135,
+        132,
+        "ok",
+        "b929e736de4a1d221794c11795404867347b1e99d1eea9856311d38d304ea309"
+      ],
+      "words": 1510
+    },
+    "38a5a9fac3927c1f6bc2e46c66c21244b5aca068b2ccf7eb2600e498f4c5616f": {
+      "article": [
+        999,
+        999,
+        996,
+        "ok",
+        "783d91797cb87bd76777ad7d6e9acfae0484cd400c0894f67b9632f952d0ed69"
+      ],
+      "markdown": [
+        1379,
+        999,
+        981,
+        "ok",
+        "b0ecfaad53239c4287b8a06346bbf07df4633acf692a17857e906399e157e3f5"
+      ],
+      "text": [
+        1006,
+        974,
+        957,
+        "ok",
+        "978dcf921b7bbb979a33bf7162410ea820132865bd295b6df62eb17d77afd7fe"
+      ],
+      "trafilatura_md": [
+        1006,
+        974,
+        957,
+        "ok",
+        "c59297a3e6303c2940565e37e25360840382d5482850495a527bbebdf1393015"
+      ],
+      "words": 999
+    },
+    "39228bdb73765a7323ba93aec7cec089428fe68fbe4e49edf82d637285a97d26": {
+      "article": [
+        13899,
+        13899,
+        13896,
+        "ok",
+        "6275fd8919c3ada1575bb647a0b92a7b1ac2ef644276c8d9840bd3c068f352f4"
+      ],
+      "markdown": [
+        13947,
+        13907,
+        13904,
+        "ok",
+        "e6c37599569926cc4c24be64d2e290134d22450c4f791dcc5bb07604e43f3318"
+      ],
+      "text": [
+        13907,
+        13907,
+        13904,
+        "ok",
+        "277d088ae7d31025012cc3f711b4e990b8a550562a9ffce3d1f3389a3bd2e4f6"
+      ],
+      "trafilatura_md": [
+        13907,
+        13907,
+        13904,
+        "ok",
+        "42ce31439616acd596bd0d996f74030c8c90fbb811e3f93581cb724a642750d9"
+      ],
+      "words": 13907
+    },
+    "3a41add83522980dd0cbfb2c2f34fc0af23a0b45ff6a1c148c587929ad5f10a9": {
+      "article": [
+        1009,
+        781,
+        770,
+        "ok",
+        "d0f62fd14ec52d6485df99a4c03c06418d2d8d5201bb43ccfffa62c8004f97a4"
+      ],
+      "markdown": [
+        1976,
+        789,
+        786,
+        "ok",
+        "453beba85c0f008842907be3ddd8c2c5b877488d46437d2b5227cecd77e9a308"
+      ],
+      "text": [
+        603,
+        424,
+        337,
+        "ok",
+        "8ca1f29566e281ca96330e3eda8f22cd080e22b45e9b277d0f718f8f24a631e4"
+      ],
+      "trafilatura_md": [
+        603,
+        424,
+        337,
+        "ok",
+        "86e01b616b5c941af3f355fd57b536dc1c36e03f9ac140efee50ec4f4648b436"
+      ],
+      "words": 789
+    },
+    "3a5e4030e85abd302992e93ace52ce4c070f8d756bbcc8835de2035c56d6e575": {
+      "article": [
+        347,
+        347,
+        344,
+        "ok",
+        "398e7e80ab4aa2f9a43c8be8c331a6f9436c76445f8773129da6ea0a170b3b21"
+      ],
+      "markdown": [
+        359,
+        349,
+        346,
+        "ok",
+        "aba9aec96d9c2693dbb51ca7da89086accc91ae12a399493c20c09ad7e97a62d"
+      ],
+      "text": [
+        347,
+        347,
+        344,
+        "ok",
+        "2968eba3dafe6f77da967ab501b7298967c2657f75ddaceb7f67acb854c31f89"
+      ],
+      "trafilatura_md": [
+        347,
+        347,
+        344,
+        "ok",
+        "fd3527cb132f964a5556d88c159ded3ef3c0633e033a564451dc51f669465797"
+      ],
+      "words": 349
+    },
+    "3aa8c16d7ff9b7279d5d38aedb31f90a7fde2964ece148ee049f7a00a33944c0": {
+      "article": [
+        108,
+        90,
+        86,
+        "ok",
+        "2a7855f15860457a0a69aed35505c3cb2a28b04974865cbba102697094f86d8f"
+      ],
+      "markdown": [
+        313,
+        127,
+        121,
+        "ok",
+        "4cdb68f5b56faa35f2b7c0395d402b125ec57c0dcc6521fdc761d03a4d608270"
+      ],
+      "text": [
+        180,
+        120,
+        114,
+        "ok",
+        "bd4a8698afce93a7ffbaf11ee339193348ff199c0f76322b1dbb4a98a3299f44"
+      ],
+      "trafilatura_md": [
+        180,
+        120,
+        114,
+        "ok",
+        "6c8c3756d0ada0d94d863dff7083e65a0a576058e397c15ed0beadd2fea353f6"
+      ],
+      "words": 127
+    },
+    "3aeb1e48039ebc4104861bb33ea91bc4f8afa748fb053ac563a6ba38aa363e45": {
+      "article": [
+        133,
+        124,
+        118,
+        "ok",
+        "e3d4211186e010722eeca11e5a2ccb84bfe81e98d017331dca0944ac22e2bffc"
+      ],
+      "markdown": [
+        189,
+        130,
+        124,
+        "ok",
+        "3a24ff609308bcc12d83fc432545072260859fb26447350199242e6099029543"
+      ],
+      "text": [
+        126,
+        117,
+        107,
+        "ok",
+        "15b1b5d521da2509cedac2fe37a59e4aff1b8e458ef1e871903cf3e074e0119b"
+      ],
+      "trafilatura_md": [
+        126,
+        117,
+        107,
+        "ok",
+        "0b60acdd7b9d384372f3225da180754b4ece8c3031db987467487937e3a21518"
+      ],
+      "words": 130
+    },
+    "402e4fee7909949b3fdc7d126bbd1a62a4ca819250f8bbd98be786a8e9281d08": {
+      "article": [
+        24,
+        6,
+        0,
+        "ok",
+        "7b66fe97c869bec638656bac3261103015c0b330f1ca401b535b93f82e0b794a"
+      ],
+      "markdown": [
+        1065,
+        938,
+        932,
+        "ok",
+        "71e8bee1c0f44d4c683b19013de58c2c603223a830ba5559c044994fa1ec4f21"
+      ],
+      "text": [
+        949,
+        931,
+        928,
+        "ok",
+        "232ecfe9dc5ed888965f8ebb90ba79581b119fbe05e5de04d86536ec87775cb5"
+      ],
+      "trafilatura_md": [
+        949,
+        931,
+        928,
+        "ok",
+        "cd28e7ff28c1788c5676dbeef63723757809bf6c62fd4022d73ddd8f4b77f8c5"
+      ],
+      "words": 938
+    },
+    "409b1d31735d29c00d2e131b9e7ae1e54e85385e04d06a939d37f868e5e511ed": {
+      "article": [
+        1178,
+        1152,
+        1149,
+        "ok",
+        "2e2e3b6d5e323364633c6f0a4d11a47260517e7f5f5b691277ca37aa7d64fa13"
+      ],
+      "markdown": [
+        1290,
+        1161,
+        1158,
+        "ok",
+        "eb722ec95529adb9a63ef6633d6ae27fefea1a54f20060b5ced7df3b9e0018c6"
+      ],
+      "text": [
+        1187,
+        1161,
+        1158,
+        "ok",
+        "34ddfd22935101cf7850752129f2820205212a414f9e22fb350a0bbf129a5ee8"
+      ],
+      "trafilatura_md": [
+        1187,
+        1161,
+        1158,
+        "ok",
+        "4bb92fa6f882a9ed03947a9f4b12c01eb2ef295c6a76cec58fab1bb752a9a99f"
+      ],
+      "words": 1161
+    },
+    "40ad21494a1e7a3c90ffeff2cd541e6aa7dc77ca56f5708648a768e008d81a32": {
+      "article": [
+        218,
+        218,
+        215,
+        "ok",
+        "c14155b4552ad3082d4671de661b78f26f1e1a5bb02b6006dcee03bb52d2d1dc"
+      ],
+      "markdown": [
+        1066,
+        286,
+        274,
+        "ok",
+        "4a361c9155721e5b2c2e16b494e6a24edf37a6823ed95fc817d5f0073d606a04"
+      ],
+      "text": [
+        218,
+        218,
+        215,
+        "ok",
+        "cd12f37bdad6d4195fe2307843f8ee68d341213936c18facec424381410ebdd2"
+      ],
+      "trafilatura_md": [
+        218,
+        218,
+        215,
+        "ok",
+        "23505882fb4ea128ee25cca0f8611ff0750778efb9b4b4c2e5dc61ad2d3c0073"
+      ],
+      "words": 286
+    },
+    "4134cc456f11741baf7b3a09dd80ac88dc65b6933d38e75a99947429d10a4037": {
+      "article": [
+        18430,
+        18430,
+        18427,
+        "ok",
+        "53b025f1e873ea46177e80531d968232a6a7713b4a6a0a794ee0e2317069775e"
+      ],
+      "markdown": [
+        18626,
+        18440,
+        18434,
+        "ok",
+        "79d62f85f19f19515247c52b06fd73896aae4f8050a6352ad5ab99b3923361aa"
+      ],
+      "text": [
+        18430,
+        18430,
+        18427,
+        "ok",
+        "4f4f9825d27e5ff8376fbb87cdf77a015187797e15e3fee1138c6b4b5c619e84"
+      ],
+      "trafilatura_md": [
+        18430,
+        18430,
+        18427,
+        "ok",
+        "248c0992deec537df0b332c749e25591fdf6be8db6ad3a8499e6149fab85fecb"
+      ],
+      "words": 18440
+    },
+    "41704edc1ee750aecb5777f90a9c795eef15c095ca3ccc3014d46958482c6a31": {
+      "article": [
+        66,
+        66,
+        63,
+        "ok",
+        "e45557d696658b2e0b3d7f247cbd73021868b406fa446012154c290d847448dd"
+      ],
+      "markdown": [
+        298,
+        100,
+        94,
+        "ok",
+        "bd46411364e34875290b5c232793eda3c7a96412895ce08d3e5c14c4ba4876af"
+      ],
+      "text": [
+        53,
+        53,
+        50,
+        "ok",
+        "8954c99006954d21b463a33df133127e5f6665ae46775e07bbd56552a74eb160"
+      ],
+      "trafilatura_md": [
+        53,
+        53,
+        50,
+        "ok",
+        "2750e43bf7143dda25510e31460e5c8b0bff437f501e9a371ebce7fd929ff2a8"
+      ],
+      "words": 100
+    },
+    "42157d6e88cd22c7b0edbe36d143db90056e628cbad45ce2aaa0992371e413e3": {
+      "article": [
+        2295,
+        1183,
+        1173,
+        "ok",
+        "f0f2e194a12b98cfea0d62af24aafa12bcf2179c015a4b554500d13b2067325c"
+      ],
+      "markdown": [
+        2440,
+        1215,
+        1212,
+        "ok",
+        "2dbb54dac4dd29a46690d58c5e97f2a6b3ccd1b9519fa97e9aef57366d5fb7ed"
+      ],
+      "text": [
+        2363,
+        1204,
+        1197,
+        "ok",
+        "4d774fd68491a3baebcb5e1b4911a7c6cb67160f7db017ef1172458f2b5e3975"
+      ],
+      "trafilatura_md": [
+        2363,
+        1204,
+        1197,
+        "ok",
+        "69a2900db3d9ee63ce7100581f0c562d26d208050cb6f45879075812ccfbb256"
+      ],
+      "words": 1215
+    },
+    "44141d6bf46466e3067ffc1bb811ac5f996c995cac815f7393797fe3e9f16580": {
+      "article": [
+        269,
+        269,
+        264,
+        "ok",
+        "5d8ea6a24c20d0404693d49c14daff5ba7e77049a7a963e94f69dc8b282a123c"
+      ],
+      "markdown": [
+        410,
+        282,
+        276,
+        "ok",
+        "899bf87c876cacd2b7be101205b478327b8c188e29b84c2d5a63744c48f6dd74"
+      ],
+      "text": [
+        269,
+        269,
+        264,
+        "ok",
+        "ae8d78aef1293d089b8a06e420aafffbceee7be5df545f3670c9fbd9abf84d92"
+      ],
+      "trafilatura_md": [
+        269,
+        269,
+        264,
+        "ok",
+        "813343472d2af52429798cc254048502b07f0c77d83c8c8f36bba9dcbe745e2a"
+      ],
+      "words": 282
+    },
+    "4443496c1b270ba1c9d82dd7de6acce68c681a8a2c014a81d1c71e47b825d39a": {
+      "article": [
+        1482,
+        484,
+        474,
+        "ok",
+        "d17d819804b65115df04c1280f5ca20d3f30b9d6fdaa039a10fb81011747a2db"
+      ],
+      "markdown": [
+        4321,
+        485,
+        446,
+        "ok",
+        "e5cc6a96c44122eacb45bae001b48c0c7798c9e094d953e563bbbef966788cb4"
+      ],
+      "text": [
+        1380,
+        349,
+        306,
+        "ok",
+        "479cf8932b7874c1e7245bf19217b226b079ef282cae1b38e345cc998a9ad31f"
+      ],
+      "trafilatura_md": [
+        1380,
+        349,
+        306,
+        "ok",
+        "ee56a3b97088769bf9d76d81980bb3ae0a1fdae15eddc1ca9061d2a085183231"
+      ],
+      "words": 485
+    },
+    "47718357dc3ba0a53511c5490a10423742b4af0b338486eb124a0dd887be9711": {
+      "article": [
+        561,
+        554,
+        549,
+        "ok",
+        "e686f44e314bfe35eacf4de569351f749989d97e1084664b9c7762596d5cbfc8"
+      ],
+      "markdown": [
+        748,
+        555,
+        549,
+        "ok",
+        "16925cf404993e35fc74d9e40d2cf8274ca6e7eeed4a51b6b0def01cf626e439"
+      ],
+      "text": [
+        574,
+        555,
+        549,
+        "ok",
+        "adfd6554ecc7fad6f69b49ec93bb8fdb0b7b70cab68838cb79108195c3312388"
+      ],
+      "trafilatura_md": [
+        574,
+        555,
+        549,
+        "ok",
+        "6a6ae770e7f4ef5898aafc79ff4c005cea339d1f0ea83483f30ed4ce79c4568a"
+      ],
+      "words": 555
+    },
+    "478b6f6fd3969df8215de7c333750361be50060aadbf7ae962a4022c949eec9e": {
+      "article": [
+        854,
+        854,
+        821,
+        "ok",
+        "9321c809ee7f8706bc8b347063c8b711e1a21ed01609deb81f2a431af90c1431"
+      ],
+      "markdown": [
+        2173,
+        880,
+        824,
+        "ok",
+        "25cba395f5c99ce7e004c9fa89fd6083049d8c16a98b4c4634d62fa399d2ef53"
+      ],
+      "text": [
+        852,
+        852,
+        813,
+        "ok",
+        "9ee42e35669993ced58c2df0d4848e4adea9ea4ae98fa57741fb54fd75b712d8"
+      ],
+      "trafilatura_md": [
+        846,
+        844,
+        783,
+        "ok",
+        "f1dbcaf6877adc352dabbef9382bd160ee011e6a96e1e63129fd7ff62abc9b1c"
+      ],
+      "words": 880
+    },
+    "4a6cd528c52eececed939bed5120efd0f6cc90071ddc56154bfca7f0b913d06d": {
+      "article": [
+        32785,
+        32782,
+        32776,
+        "ok",
+        "e7961ec1e4059b5e0100df7f44facf1628d2855b4cc26f3d6219f8862c4bd65e"
+      ],
+      "markdown": [
+        33502,
+        32793,
+        32788,
+        "ok",
+        "758e32998b266d604725dc63290294687ca40376a6269338e05e9231543cb468"
+      ],
+      "text": [
+        32803,
+        32793,
+        32787,
+        "ok",
+        "5f9cae1f3df0a1436d5bae82ab2b3b83dce4d7b658e9fccec025ad7e0317e03d"
+      ],
+      "trafilatura_md": [
+        32803,
+        32793,
+        32787,
+        "ok",
+        "fa64385567b5b70a9d97193cf45370ac43eb494696bfa8ddb3b3e7ae6760abbf"
+      ],
+      "words": 32793
+    },
+    "4a796e32191899f450e29773d300bcb23f4e51e710cc81522916056379e72250": {
+      "article": [
+        2286,
+        2286,
+        2283,
+        "ok",
+        "980871b4a97fa83d3ec3981382bbe40c1d5a436e7691ae8e75590a23a1e99a01"
+      ],
+      "markdown": [
+        2985,
+        2325,
+        2301,
+        "ok",
+        "6dd2b618d1017f28ae5995b526a49ad57dbf9529634b813a47c743874d2e0081"
+      ],
+      "text": [
+        2261,
+        2261,
+        2234,
+        "ok",
+        "25a7f98ade8b71231255f4d1d65754af15fd50a042511a19da6190d45326fd05"
+      ],
+      "trafilatura_md": [
+        2261,
+        2261,
+        2234,
+        "ok",
+        "e41fe469f75223ffff4e75fadf6dbad6d66d584a0c561fe7f834e399d28bfcd2"
+      ],
+      "words": 2325
+    },
+    "4b6adb0d8d85ef2dfe574e571b89bd4d78f37398f884eadc274840d45b8d1386": {
+      "article": [
+        77,
+        77,
+        74,
+        "ok",
+        "8b284bba53cab88f595b9d462966d7932cabfc3cad4b0048163711238d0ff7d6"
+      ],
+      "markdown": [
+        293,
+        82,
+        79,
+        "ok",
+        "cc29b340f373a6009f7a22e2e210e5c4a98f784a991c58b65a8e6137cb1339b0"
+      ],
+      "text": [
+        77,
+        77,
+        74,
+        "ok",
+        "e5a5b3adc7c71a23348310f904bb6dd8c44b6ba6f0bbe3fef3fbde2eee037978"
+      ],
+      "trafilatura_md": [
+        77,
+        77,
+        74,
+        "ok",
+        "cddf9c283dcb7ee9475e1a2f7981c55a2900d05d75ab812bf3ba55e1eb53c186"
+      ],
+      "words": 82
+    },
+    "4cb9dba8759eb6db77a4a1c1b6fa26f1cbacea840c141665f75cf5bf249f5a50": {
+      "article": [
+        5469,
+        5428,
+        5422,
+        "ok",
+        "caa2c5cc1d9fa5588ffb3b3be9f70bf288e66ea7cc21a8a3dc5b2cc4f568d788"
+      ],
+      "markdown": [
+        6033,
+        5435,
+        5378,
+        "ok",
+        "52f56cd5e57363e1c7fbac63bdf7b41ac7fd19fa8e3796a8ef6c269eac57900e"
+      ],
+      "text": [
+        5130,
+        5094,
+        5050,
+        "ok",
+        "f22e5d671d722f38772e8cbcbba6d0c20b896c9e03ea233ce6de08e1e96193c9"
+      ],
+      "trafilatura_md": [
+        5135,
+        5104,
+        5075,
+        "ok",
+        "64bc289fa4211b8bfa167c9cdfcbf01a4f9fa04adf63b1fc7e73e6401a6bcddf"
+      ],
+      "words": 5435
+    },
+    "4d266c4b1521514ff4a68096f365da4fed173a85d6b36f6f17a4d73a7cc153da": {
+      "article": [
+        341,
+        341,
+        338,
+        "ok",
+        "6680bfc3545b747f820526d7f066792256fbc6cfd9df5eb82339a9ab9f8d5069"
+      ],
+      "markdown": [
+        525,
+        345,
+        336,
+        "ok",
+        "e12e1929454f979ecb38dd0ed629239697014c1f56b0b1b69781ee51ee762d39"
+      ],
+      "text": [
+        290,
+        290,
+        272,
+        "ok",
+        "1789999c3dcd75ed9077d2bfcbf9d0c3467cd963a231cbce8ffd50a1cfaceccf"
+      ],
+      "trafilatura_md": [
+        290,
+        290,
+        272,
+        "ok",
+        "f52396f5620ebeb49e18ee18a653ae3a92af772fdcd91782bceba59de398f06b"
+      ],
+      "words": 345
+    },
+    "4f6a3d68c96e78cd5310a86816d9342211de1a7ab2faaba2d339fe95368bcd1b": {
+      "article": [
+        125,
+        22,
+        0,
+        "ok",
+        "f237e768ecc97861d7c2f9f63b6834e690246f28495d9c6ff3bbad2f7d155ec5"
+      ],
+      "markdown": [
+        2092,
+        290,
+        287,
+        "ok",
+        "830c3240da5fb256b08c5573a6cf43501770c02e48eea55efb2e58fefd4dd140"
+      ],
+      "text": [
+        2080,
+        290,
+        287,
+        "ok",
+        "67e47641a4f4678aab80a2818529a9a287e5602e7be034a409b9a991e2f83913"
+      ],
+      "trafilatura_md": [
+        2080,
+        290,
+        287,
+        "ok",
+        "7efc8f2d5eec1389976ff2b65ae761970883de6b32e743bf88604848644876f5"
+      ],
+      "words": 290
+    },
+    "4fff52b39efef4abe231a05138e0d17a6b63e45ce6a4d930e71bb5471d1ee6a8": {
+      "article": [
+        527,
+        527,
+        524,
+        "ok",
+        "b6205c0516af39d50d392c5e75c118a674eb4a09d00f3c037025803d071fdb2b"
+      ],
+      "markdown": [
+        538,
+        533,
+        527,
+        "ok",
+        "e6e9feaee4d53a3fd3845f227150eedea87c04752e5e6815486eaedf51f0a5a0"
+      ],
+      "text": [
+        527,
+        527,
+        524,
+        "ok",
+        "1518015826c800b8a539b963bd8e817e1e31730cd4d10f7c7dcc954af2c8271f"
+      ],
+      "trafilatura_md": [
+        527,
+        527,
+        524,
+        "ok",
+        "4115ef7895cf01b1756e089320a4d330fccb2adf9c34d33176a1760d3c9c78d4"
+      ],
+      "words": 533
+    },
+    "50b548727e791f35cc3f5e476ad80398456a755a3a0c550e7f7683a1f44a724d": {
+      "article": [
+        366,
+        366,
+        363,
+        "ok",
+        "5b0bb703f6e87d0843857371779a84d8244b5361e1f077d52d8bf6033c6eb1d2"
+      ],
+      "markdown": [
+        840,
+        379,
+        373,
+        "ok",
+        "cdb289736c5bf30a151df9323e14ce4d2810f24a27bc15daf1b1f37bfa41850c"
+      ],
+      "text": [
+        496,
+        358,
+        339,
+        "ok",
+        "0398d99cde099bcd33172338218fbb552758abbffb7b05dd313acd503d69d50e"
+      ],
+      "trafilatura_md": [
+        496,
+        358,
+        339,
+        "ok",
+        "a60d671fc1e1b67a4d175668bb780bcdefcefb2795b7bb5f96c8d707bac350f6"
+      ],
+      "words": 379
+    },
+    "514a4a60fb3a5c49f1c05b5238f238e6b24cce350cfdcf385435661da71b10b6": {
+      "article": [
+        8169,
+        8138,
+        8099,
+        "ok",
+        "50637cb8b251e94c4e12e6702e32d61c7000c6dd7f467af4e09c1fc87e4e51d3"
+      ],
+      "markdown": [
+        10369,
+        8196,
+        8184,
+        "ok",
+        "29a8887020d6711716dedb6e7c501920dc15e3b127dd1beee159440f7a989d1b"
+      ],
+      "text": [
+        8222,
+        8167,
+        8151,
+        "ok",
+        "74d139c004d58a5519b647fca5066ec8be76d39efccab7fc0f0992f982a8468c"
+      ],
+      "trafilatura_md": [
+        8222,
+        8167,
+        8151,
+        "ok",
+        "16a13f8bcecd1bd126e3cda44bed4f364fbb6bc61bab38487ff4f5d5d2c07098"
+      ],
+      "words": 8196
+    },
+    "51578f9eac62ea3c2815b5c9a4be07a8f9f90d9a1576772b9f2c097ff7236c86": {
+      "article": [
+        376,
+        115,
+        105,
+        "ok",
+        "3a321f08a3f70e9a66bff2ddb19b074aac975bcc5768585b58ee6809be371c09"
+      ],
+      "markdown": [
+        1344,
+        118,
+        109,
+        "ok",
+        "6491f6efc8ec83963d6cbf7bb6162f932cb1f11082aca6ea4408a118dae84efd"
+      ],
+      "text": [
+        258,
+        31,
+        1,
+        "ok",
+        "759038a1a7a096b12d580bc99ef94a9a9e66234ea4b07eeb12cc0d22f8f00150"
+      ],
+      "trafilatura_md": [
+        249,
+        35,
+        4,
+        "ok",
+        "8af35232cc9eb3362229bd64e7b2686bf96f5350358bae6400f9cd728a9da5c2"
+      ],
+      "words": 118
+    },
+    "52af3910d9fb8b5bcb33da314852fb612d6784eb61b014ef220f7b0bfd03a749": {
+      "article": [
+        51,
+        28,
+        23,
+        "ok",
+        "eaa58517fafad19b040516a454ffa21fb927b1c7feebd3785a074d23d623b821"
+      ],
+      "markdown": [
+        1013,
+        71,
+        65,
+        "ok",
+        "6f144c7c14f3fb55e78fdc0f37e5f626bbeab14fa44c2aad99247e626daf945d"
+      ],
+      "text": [
+        51,
+        28,
+        23,
+        "ok",
+        "a62945bd496d834892bfba3a8ee9608cd874dc3ce52f0ef5410a542cd0596c3e"
+      ],
+      "trafilatura_md": [
+        51,
+        28,
+        23,
+        "ok",
+        "945c09046c71532b72b67a6968f88000742ea4128ca7c2d21ab1dadf6a96ab23"
+      ],
+      "words": 71
+    },
+    "530580c40413c1da9cac073891f8c9d54e3a82b13d8447a8f8f8b545fbd45b89": {
+      "article": [
+        2292,
+        2286,
+        2249,
+        "ok",
+        "646932b287fdabf0c2f75d5400f8f571b4f2f49c317eb1973769093c619eefe1"
+      ],
+      "markdown": [
+        3325,
+        2649,
+        2591,
+        "ok",
+        "b1a4f0d2d06c8e403063a7da386fffa097dc1a4a928a4a7969878754f8c16187"
+      ],
+      "text": [
+        2299,
+        2293,
+        2256,
+        "ok",
+        "c273f03e6a47359d48da32cb01e976ff97c12c0b6b951700176243e282e03738"
+      ],
+      "trafilatura_md": [
+        2300,
+        2294,
+        2257,
+        "ok",
+        "8eca27c65a5ab026cbb220111177b4f9e4af61f6ec61dbfc68c7ea636d8cf8c5"
+      ],
+      "words": 2655
+    },
+    "548cf4be67e26970cede03925cdf754bdffbca9891b9458af15887a7f343f4b1": {
+      "article": [
+        598,
+        173,
+        157,
+        "ok",
+        "444dabf19bbf5b1e49e524789c965cd2b69809abb119ad1f23bf5a289ec7c4ee"
+      ],
+      "markdown": [
+        2926,
+        178,
+        163,
+        "ok",
+        "4f0940665821acca70c54f56564bdf1b1a8fffd0a1a9d6434db69caf57d13193"
+      ],
+      "text": [
+        626,
+        170,
+        148,
+        "ok",
+        "1fd3aabc1e1a776a6f1a0338b4e95746f489d12141c2f4bb3e69eefca7f17b7f"
+      ],
+      "trafilatura_md": [
+        533,
+        135,
+        81,
+        "ok",
+        "18f5391f091f7abd3dc4d887d44eaa4cfb3c38990b924f141d0dcb0c8da690df"
+      ],
+      "words": 179
+    },
+    "54d901325191f54366935007f42d267d72ad1513c0d83b9ae830021e69d38d08": {
+      "article": [
+        136,
+        131,
+        125,
+        "ok",
+        "e0e2746dc0673021f0a6fb3846c46d988dc0445488b5ab1c10a01e476e31fdfd"
+      ],
+      "markdown": [
+        1860,
+        143,
+        137,
+        "ok",
+        "44564107e12d5d1a31d4ba716f2c3b4ff4a86c9773591a68de72649131d69115"
+      ],
+      "text": [
+        491,
+        135,
+        127,
+        "ok",
+        "1fbae7de232bdcd7abb96dad6fdf0f1190c4f8e013cdf41b12a9c8972daa67be"
+      ],
+      "trafilatura_md": [
+        491,
+        135,
+        127,
+        "ok",
+        "1199844ba659de3de7621dc2ad6259504e5f6fbabd3e68296963362e9960c2d0"
+      ],
+      "words": 143
+    },
+    "5639942456d64b615eac87bdef16de5cb004589c0a7dcf3369cf0386eb82a264": {
+      "article": [
+        308,
+        308,
+        299,
+        "ok",
+        "37200a7bc2dfa1fe5f1cad096ed5ee239c57f6261d61b9cec2910bbf888113c9"
+      ],
+      "markdown": [
+        399,
+        334,
+        328,
+        "ok",
+        "2f2f25302edeb2caa16b99bea7f39858a64543644296bcd0d622fe2153d34d91"
+      ],
+      "text": [
+        315,
+        306,
+        291,
+        "ok",
+        "c91abd21d41946017cc7faf3e277b18ffa26f87e20101c3a4c336a468ee4a8d0"
+      ],
+      "trafilatura_md": [
+        315,
+        306,
+        291,
+        "ok",
+        "e4cc7b9f682e652b7bb2e2015f73cee8c131030b0d570ed1bf59925060bafd1a"
+      ],
+      "words": 334
+    },
+    "58ee2fb62a8dc17f56a33514a8a3715b0bb16c9951a0b99f094fece397dbe706": {
+      "article": [
+        1347,
+        1347,
+        1254,
+        "ok",
+        "b3f642ab08a9396708719f5d39dc0cea6f6a89c823dfac79c819ce58088e0018"
+      ],
+      "markdown": [
+        1719,
+        1551,
+        1453,
+        "ok",
+        "1f2587f482c6fc54585818a44280911d7f4455452d203959325cec23512225d6"
+      ],
+      "text": [
+        1351,
+        1350,
+        1257,
+        "ok",
+        "1a6249ecf95ea36cc2df4168b094e9c42291d4d0e6b35a25be95f1d30828face"
+      ],
+      "trafilatura_md": [
+        1354,
+        1353,
+        1257,
+        "ok",
+        "fbcb1d70238015eb5e4c535f858e52a1f46dfe30990d006c840bb9df1d1a37f7"
+      ],
+      "words": 1602
+    },
+    "5a019cef1ae168f8e8fa7d9d4bf5fc062cff8142dfd78e589b46663c91928c9c": {
+      "article": [
+        587,
+        541,
+        531,
+        "ok",
+        "272e7d07624b93a04fb56d151877bc956d8310acfc635ba5b80e08568d72006e"
+      ],
+      "markdown": [
+        619,
+        547,
+        544,
+        "ok",
+        "0cc05ae3896818e2e18a9e03f9e5caaddf05d9fb408129106a7b1aabb18d8524"
+      ],
+      "text": [
+        534,
+        484,
+        452,
+        "ok",
+        "b7e77aba29dec47f706d650bffbd71a860a44abd08ab0c0386e443bf9cc50971"
+      ],
+      "trafilatura_md": [
+        536,
+        486,
+        459,
+        "ok",
+        "9510d23572fd4b49d88dd5f2de6167e6fbcbe493812d8dd4b6aecc6e01ac3a14"
+      ],
+      "words": 547
+    },
+    "5abac329340854142e9d423c27353b38e063496e12b5f769407f8cbdeaba2a5e": {
+      "article": [
+        14062,
+        14015,
+        14007,
+        "ok",
+        "e98ac81d45ae9c90c72f187d9b6288c72582327e80cd32a49f621d5ed6b2587b"
+      ],
+      "markdown": [
+        14227,
+        14017,
+        14011,
+        "ok",
+        "44dc2eeccbe02f74163e27fff9cff4a5f16be6ea9a8cdb158a3d381947fc6ef0"
+      ],
+      "text": [
+        14058,
+        14010,
+        13991,
+        "ok",
+        "dd69c4a8fc4e0c03cb03f6eda032cbba0c7dcb94520202f560fb0dc7f7ba90ab"
+      ],
+      "trafilatura_md": [
+        14058,
+        14010,
+        13991,
+        "ok",
+        "76db928f15618614b015d17fa5a3419aee9690e839c1da15c28784e40f0567ae"
+      ],
+      "words": 14017
+    },
+    "5f453581a7464fcbe09c01291ea1da6e07512f92c437e22b9d16bca64a181ee4": {
+      "article": [
+        4918,
+        4805,
+        4771,
+        "ok",
+        "45c11ef0defd320b3140446147d4af74bad099f1b47afefb4b25fe4fc9cffe4d"
+      ],
+      "markdown": [
+        8430,
+        4876,
+        4643,
+        "ok",
+        "8cccbba51a2a32cc7b9cf4676aaf34701079a142c2e592a072eee15fa27a2403"
+      ],
+      "text": [
+        5961,
+        4647,
+        4410,
+        "ok",
+        "719a5681f39a99995d4fc53eb8ce273a0d6ce40050450046c700d139579b24c6"
+      ],
+      "trafilatura_md": [
+        5961,
+        4647,
+        4410,
+        "ok",
+        "01180af2d4b687defdda1eca403e3ac9c6a2d663cdb7c0ee247ef56050158469"
+      ],
+      "words": 4876
+    },
+    "619bc1df3a02338e49a6a11d8b5ab0a9d1a5deff275683b2f750a956583bdfa0": {
+      "article": [
+        2190,
+        2177,
+        2157,
+        "ok",
+        "2e27e3407df1b72bcd26322bd05ae737eb6dc3381644a8038784c30b809ffdc2"
+      ],
+      "markdown": [
+        2556,
+        2227,
+        2221,
+        "ok",
+        "317bfd0555abfbc30bea0b33031c352439e5ae6aa7f8f8b6795a56549cd432f4"
+      ],
+      "text": [
+        1109,
+        1096,
+        659,
+        "ok",
+        "341a4865e1f36c5353dd3d784ba71859cae807b03e02c39f13d26175a27c61d6"
+      ],
+      "trafilatura_md": [
+        1111,
+        1086,
+        651,
+        "ok",
+        "c50b467fcb8f32731bc4dc7f0c1179d679495b8a6b9322a727698e57f346b083"
+      ],
+      "words": 2227
+    },
+    "6294a7f8bde5dc1522b346cfd2574c59d9543e5b4d105362bd2f66c603267783": {
+      "article": [
+        518,
+        89,
+        0,
+        "ok",
+        "719c1caf8d1d117217adc992a0488acb96b0f78232281a8b6dd71659e65dab4e"
+      ],
+      "markdown": [
+        1371,
+        233,
+        226,
+        "ok",
+        "1a6ea90305227c7d75ef46bc35636b2437d826dfb11ebdce2ea8a962c8c40009"
+      ],
+      "text": [
+        741,
+        233,
+        225,
+        "ok",
+        "37ca883c8023b5b466c90ad9f320d4d96d2451f693a98751916f8c5de149309d"
+      ],
+      "trafilatura_md": [
+        741,
+        233,
+        225,
+        "ok",
+        "8d9dd33472916b856e850e04cc77c2b5ed37864b61a5707e27b7ea87ddb1b9bb"
+      ],
+      "words": 234
+    },
+    "67ee82315789c3dd0f89393546b79d166d4f70eb510db9d5bfe296fd75467588": {
+      "article": [
+        24,
+        8,
+        0,
+        "ok",
+        "8d6cc44ee69a2cc0520ac3b820a69b99927681f324e7f5fac10b8333a2fa6bb8"
+      ],
+      "markdown": [
+        676,
+        465,
+        462,
+        "ok",
+        "93dffbb738dcae602eccbc02e992a26beb49e04f0cd38d06b8d2440b82714462"
+      ],
+      "text": [
+        474,
+        450,
+        441,
+        "ok",
+        "a6ea74adecf9046bdb862dd5481aee1a95e1e5a502ecc3e62302c0ea4b4463f9"
+      ],
+      "trafilatura_md": [
+        474,
+        450,
+        441,
+        "ok",
+        "c4052924dba1359137afd4481262b5d2b03d479960170ecfe889f1c2a6caabac"
+      ],
+      "words": 465
+    },
+    "6a871b12ee09f463444e3e0d428986a8799dbb8ddf5dec0a937c7e0e6a06323b": {
+      "article": [
+        395,
+        395,
+        392,
+        "ok",
+        "d6eeb2e0b7cc5893dc0a6cdb86818dede438db1bea7e02445babf523bbab8175"
+      ],
+      "markdown": [
+        1328,
+        407,
+        390,
+        "ok",
+        "bf630a1adc6cb6602191b7352c877b4475dce77d5300ca26ab95812b0b95e214"
+      ],
+      "text": [
+        417,
+        398,
+        392,
+        "ok",
+        "d877476268feaf5113e8fe42efe24fe10e9b66a0a1f8c05bc7ee16ed246099a0"
+      ],
+      "trafilatura_md": [
+        426,
+        401,
+        392,
+        "ok",
+        "02910896f59fe9e8b5fb56c28b190d699d524b0403e3886c074c1d43a7af331a"
+      ],
+      "words": 407
+    },
+    "6b718c7d6ce4bb8723cc263e142ad5958001328453d55e5d0e5773c1e3e7b723": {
+      "article": [
+        2090,
+        1959,
+        1763,
+        "ok",
+        "d9c59af21bc5dcd7e75d9c598e007d858be54117746e655df08fd7e9ee17d0e5"
+      ],
+      "markdown": [
+        2998,
+        2619,
+        2442,
+        "ok",
+        "64b61f32b2a32b4caa5020a1683c0d9463439049dc38e7f382156c8c5dc1b31a"
+      ],
+      "text": [
+        2700,
+        2545,
+        2366,
+        "ok",
+        "ceeb712d942a5043980cbdfd032d36b71584ecf62c6b1d0163ad0fbad4eaad91"
+      ],
+      "trafilatura_md": [
+        2725,
+        2568,
+        2384,
+        "ok",
+        "d2aebf29394432ecb9456efabe60820bb38448d60ee3716f9c48cdcc2b9e9e62"
+      ],
+      "words": 2619
+    },
+    "6c2400c2913bf47ff566725390e0c6802c5455021fb72f45ccc141271456867e": {
+      "article": [
+        239,
+        232,
+        224,
+        "ok",
+        "13876506d26705fe3fe211aecc86680a53a39abe4ecb03bf985483966eba0934"
+      ],
+      "markdown": [
+        1594,
+        688,
+        667,
+        "ok",
+        "a072b1e76bbe34d72f9f3eefd5d6410ba89fb253a346bfc49600f31a1030ec50"
+      ],
+      "text": [
+        267,
+        248,
+        224,
+        "ok",
+        "461c67b5fedb2d25ffcd82f14104474e59669004592fc4797a0328e757aaaf2e"
+      ],
+      "trafilatura_md": [
+        267,
+        248,
+        224,
+        "ok",
+        "28f5175235048a9644035359d9efd723d115571b2443e998ec8f3dd3807b5715"
+      ],
+      "words": 688
+    },
+    "6d092fab167cc1e77274e6b8ba1f82a236fd626ba09532e222322147320510dd": {
+      "article": [
+        759,
+        700,
+        672,
+        "ok",
+        "fe8dd4d9800302d8e2e6027d571dd3e413724385672181286cd9f4a7d25e1377"
+      ],
+      "markdown": [
+        1275,
+        715,
+        698,
+        "ok",
+        "7abdd3c4e8f293815a318892203c798dee2a3784a58e9dc00b84805fe9614a5c"
+      ],
+      "text": [
+        744,
+        684,
+        659,
+        "ok",
+        "c6c7f9c6aa0f6766341587d8eb568a5109a1bcf24610af65456e7abc79e27f5c"
+      ],
+      "trafilatura_md": [
+        746,
+        688,
+        669,
+        "ok",
+        "bfbc90310d513d91e6a97a7151b4a11a88a0ad29088becea589d7ea387e32cc6"
+      ],
+      "words": 715
+    },
+    "71efab2463c35e84aa230e76ad98928e60957c092bf23c41b41c7546662ccbe7": {
+      "article": [
+        1643,
+        1603,
+        1594,
+        "ok",
+        "f1a1c7a928e6b7ae13a373d54d40a4510db9c0196b0273c0a8ffc3f8cb3a68c9"
+      ],
+      "markdown": [
+        1696,
+        1611,
+        1593,
+        "ok",
+        "6156dadb4a956ccc19fb6660d7b0ee35909b0d3cc8c4f24a004fd954bf699156"
+      ],
+      "text": [
+        1643,
+        1603,
+        1594,
+        "ok",
+        "5d148be1b0725273ed88be0ebf0de186daf82cdf2927b77740562ff875f53206"
+      ],
+      "trafilatura_md": [
+        1643,
+        1603,
+        1594,
+        "ok",
+        "48e86f803455b3fd9ea5c16cd37fb2cd9f5a1fc0588335af2635e4dc3f7e0632"
+      ],
+      "words": 1611
+    },
+    "745ae44fe01967f22489c296b3f759143fa69037988e325a6e5f2574ed833525": {
+      "article": [
+        1854,
+        1802,
+        1753,
+        "ok",
+        "8c6ee96483e5926386d062b814913800093ebfc9491cc19264a448fd032c240c"
+      ],
+      "markdown": [
+        2185,
+        2085,
+        2079,
+        "ok",
+        "0552ebb49ec72371199a5caa9a7c9624a0d007124df899947df8f3cafaa3912b"
+      ],
+      "text": [
+        2171,
+        2085,
+        2079,
+        "ok",
+        "f6d006774765764bb278c87eb34372f003d8af76256b8e7fb6a0862c3e5dc907"
+      ],
+      "trafilatura_md": [
+        2171,
+        2085,
+        2079,
+        "ok",
+        "0ce8818956bb02ce42c1fdb39557f0b189f64874de0cec3ddaf86ce2d6957efe"
+      ],
+      "words": 2085
+    },
+    "74967f8fdc723fe0cfbc5cc3b2fab841d0a06e7c16716611f1c02aa9c20726a0": {
+      "article": [
+        939,
+        939,
+        927,
+        "ok",
+        "adaed70230423b48f91aab1abe41078767f52fedd236bfb1e97d4f4fde81d621"
+      ],
+      "markdown": [
+        1276,
+        1016,
+        989,
+        "ok",
+        "efba8cf35fb79e03440a420c7ee1739921cf49d58cadd71e2228df8a2c2153ca"
+      ],
+      "text": [
+        986,
+        983,
+        971,
+        "ok",
+        "d9ef6c1e3f69f43661263fe066e7b6df0a2413b97bb4868d3aee5249bd7ba27d"
+      ],
+      "trafilatura_md": [
+        988,
+        987,
+        981,
+        "ok",
+        "37b09527b8d1c4acd07d17f51b6ee6191a8de1ca802fbb7178660c53eebaabee"
+      ],
+      "words": 1017
+    },
+    "7653b32299d53abd73902be8549ce697c0355555687f97dd59b0891346af177b": {
+      "article": [
+        2358,
+        2358,
+        2355,
+        "ok",
+        "40ff174bd46378159fe0bc8d1f176fa6b2734d1aea855a5335f550173970fe04"
+      ],
+      "markdown": [
+        3104,
+        2373,
+        2370,
+        "ok",
+        "215f08631d69dca94c91710aed391aa8431aa0b1ca961777907e83a60176118b"
+      ],
+      "text": [
+        2365,
+        2365,
+        2362,
+        "ok",
+        "95d57df22330d0be18409bbbece43df78cc45cc6f100733728a11b31966f2c8b"
+      ],
+      "trafilatura_md": [
+        2365,
+        2365,
+        2362,
+        "ok",
+        "b5d91edb26e1a2c201088f36a36376d47fdc1a058470a3c102561940139391d4"
+      ],
+      "words": 2373
+    },
+    "7b43cdf2946d554598acc6ca390c8fdd48b69bb5ba7c23ff19fcaae7f72111a6": {
+      "article": [
+        1430,
+        1416,
+        1407,
+        "ok",
+        "842db6a18413ab622f45f3dd4be1385fe71cf88f654acf0af626fcb1b1be8c6a"
+      ],
+      "markdown": [
+        2541,
+        1433,
+        1424,
+        "ok",
+        "1a1f7c17fdd9803c103c2fa28eb07f9793121a0f3a99171998c7ac7d104ed238"
+      ],
+      "text": [
+        1478,
+        1433,
+        1424,
+        "ok",
+        "8cbcf746264530732383e239b2eb1051b67a7232ec531e6e2be79b6ffe185f3e"
+      ],
+      "trafilatura_md": [
+        1478,
+        1433,
+        1424,
+        "ok",
+        "7b9f3e9e4fc8858c07152a229e492d14af91f3f952634ba8bf3818754ddce0f7"
+      ],
+      "words": 1433
+    },
+    "7d43feceb2eea5887807393d68f0fd2aaa728e67ff0cfbb2a5928f756f4e1bfe": {
+      "article": [
+        419,
+        414,
+        411,
+        "ok",
+        "63d1dadde5f4ae59da600488a187a64e945d3c6354e8179d69df0e0ef362b272"
+      ],
+      "markdown": [
+        627,
+        418,
+        415,
+        "ok",
+        "b696f2a12c42b530a2f68e0064be072d1fd6844f945c6ffce0eab3c94b6cbdc7"
+      ],
+      "text": [
+        354,
+        349,
+        337,
+        "ok",
+        "2cb6b56221f2c2d4cac5e266d71e9dc54b868ed296fd7b93cd2efb27df7e90b5"
+      ],
+      "trafilatura_md": [
+        354,
+        349,
+        337,
+        "ok",
+        "806a9ff97118c441cb5f442761bb081fa7d76c5f01b99342b65c7abb90b257aa"
+      ],
+      "words": 418
+    },
+    "7dea1bdb52574124a6f13c0bbe633549af496c201e34289304b731a924d77649": {
+      "article": [
+        1069,
+        1069,
+        1066,
+        "ok",
+        "16511471dd614419c566ff20f2387b1e6c999e64c8f8f2d399ed4f30e1bff66f"
+      ],
+      "markdown": [
+        1414,
+        1089,
+        1083,
+        "ok",
+        "f01dd78c762a308d9b4472011f3923a7b61461b4f890f8135f479a524445999f"
+      ],
+      "text": [
+        1069,
+        1069,
+        1066,
+        "ok",
+        "c47598b69d50641d0b5d45f41f0f2a8b1a5b66ffb37524582f02a09fcd06975b"
+      ],
+      "trafilatura_md": [
+        1069,
+        1069,
+        1066,
+        "ok",
+        "86bc56180c6c87018ce00a5a818885c141d4479042cf1b0d7825e4f9ed7900a2"
+      ],
+      "words": 1089
+    },
+    "7f3f7e2e4e095317d18f20299aad143ecc1a0c8e4570235c004ee9b6d36f641c": {
+      "article": [
+        4,
+        3,
+        0,
+        "ok",
+        "232ab0f136e0d9353ee70666bb66532eb0c44463ccc78793084fbe9e22108d60"
+      ],
+      "markdown": [
+        3877,
+        195,
+        186,
+        "ok",
+        "98d5b84953a8e97b2005742c3a0498f70ac0630b2e6c43d789be12d6c1890463"
+      ],
+      "text": [
+        192,
+        181,
+        163,
+        "ok",
+        "c10de97a8e1e4dc062ef71118b06b50c3228bdf5759dac7b4f6ebdedeacfb7c4"
+      ],
+      "trafilatura_md": [
+        192,
+        181,
+        163,
+        "ok",
+        "b0dd5436dffad41655a59c67bad1f546a94d6c87782d1f4a006b9b600c8fa9c8"
+      ],
+      "words": 195
+    },
+    "7f62951a31a9c03f3068d47a16de5569f3eeda3614efed712592d8ac8890ee39": {
+      "article": [
+        15157,
+        14906,
+        14804,
+        "ok",
+        "aed175e09962532a50d94978cb2b9b52e27bc90932237bd269bfb9736cbacdb9"
+      ],
+      "markdown": [
+        15929,
+        15177,
+        15115,
+        "ok",
+        "b7d2ae0d32b3ec393e6a0454acefa9a84efe4f738f4d00c79e7987f342added7"
+      ],
+      "text": [
+        14668,
+        14606,
+        14440,
+        "ok",
+        "ee70cfbb97c792175849191fb0dc346e068ec0f87c43ee17f48fa51d4cd34cd8"
+      ],
+      "trafilatura_md": [
+        14658,
+        14605,
+        14470,
+        "ok",
+        "66b6100523a7aa823504696197d0883c418ef15bab9740cf00ad5ae56ff616cb"
+      ],
+      "words": 15178
+    },
+    "83bd655cf9819c854b398e9480a97bdfea1444d53c52c892bb34c36d232c0e67": {
+      "article": [
+        5100,
+        4832,
+        4739,
+        "ok",
+        "8e27c7fa03b4023e33f5bd0e4701cc084c7e73da049817b92edd843b022926af"
+      ],
+      "markdown": [
+        5941,
+        4832,
+        4741,
+        "ok",
+        "1683afa4b1025d1c50fd50536e6a2231c4513f821a33d000f167ac55258a691e"
+      ],
+      "text": [
+        3408,
+        3346,
+        3277,
+        "ok",
+        "918063f2788cb8421a68e83443dcab8fb128df7adbdedc38b6a29f3364e8aa90"
+      ],
+      "trafilatura_md": [
+        3412,
+        3347,
+        3277,
+        "ok",
+        "dd0903291ae3a69a9111bc0a0a5f66aa4d6430e664b83c894ba1c07a5d375b6b"
+      ],
+      "words": 4832
+    },
+    "858e66a0b3388c506abd2b780773b3b460c5e2d2e8a6ab540b47c2bef8281a0e": {
+      "article": [
+        411,
+        411,
+        408,
+        "ok",
+        "3f8e09399eb54fb2f9faee29f5691898fd5925523e86005d86f034c3e8ce428c"
+      ],
+      "markdown": [
+        568,
+        420,
+        417,
+        "ok",
+        "ec23be172b24c6872c7105ce4c59820252978003bf04c600e80dc2dbb60ff77a"
+      ],
+      "text": [
+        465,
+        420,
+        414,
+        "ok",
+        "88794b05206c0cb609f0f9095a0f91cc8eee0df1449175cb36c562412db82d79"
+      ],
+      "trafilatura_md": [
+        465,
+        420,
+        414,
+        "ok",
+        "50d56df7fb90a06afb9c0ad63ad998a3998c0eba494df230a70e81425a070311"
+      ],
+      "words": 420
+    },
+    "86334b74f70e7b4039fbb60875c2dabcbbe9c427b40b5d557f0de3ff3f47488b": {
+      "article": [
+        4552,
+        4529,
+        4472,
+        "ok",
+        "41fd42e10326e23db80c2ca6305916b55694be65a3366b9f0c8a45a38c73fe51"
+      ],
+      "markdown": [
+        4625,
+        4557,
+        4517,
+        "ok",
+        "9077e3e8c0ee09129f15d43796efbda42c7ed9943d86f05385475ee1272597c5"
+      ],
+      "text": [
+        4561,
+        4549,
+        4505,
+        "ok",
+        "e4b7c39e2e378a76a1fec52f962cc76bc6274cd2f968ecf3f6593cef6ee72dfc"
+      ],
+      "trafilatura_md": [
+        4567,
+        4561,
+        4534,
+        "ok",
+        "74185f3737f57e1c951bde52ab28de20611012dd7f38bac369cae49fc558c299"
+      ],
+      "words": 4567
+    },
+    "8cfa1429be3524b4199bcdd5ede947e05e0c961e39b5782a9dd741e9d62cc1d0": {
+      "article": [
+        132,
+        132,
+        129,
+        "ok",
+        "4665b254ee799c25112dbbb2c692e7fb0fdd0b3b750afb5dff61618f74a38e83"
+      ],
+      "markdown": [
+        418,
+        138,
+        132,
+        "ok",
+        "4c79e32a1be1d83a1b514d3fbfcf3f79341f522f695b65e420c7ba0e02040d6c"
+      ],
+      "text": [
+        133,
+        132,
+        129,
+        "ok",
+        "57851fac7a0c5a507036f7107509ef27bfedf3fae874657a5d30f2e8f7dba082"
+      ],
+      "trafilatura_md": [
+        133,
+        132,
+        129,
+        "ok",
+        "0ace501ae02d9f6739424c52f00d38bacacfdf8f4195662b28329898a90d62d6"
+      ],
+      "words": 138
+    },
+    "8d1d062136fc46d6ba9ca3642f46923a36ee6fce3878d3c10d2fcd5be274f822": {
+      "article": [
+        742,
+        539,
+        532,
+        "ok",
+        "0e3a4d7118b4b2d33f5ebc4b0e4211de92f655bf04d00afb621b7838f1a93088"
+      ],
+      "markdown": [
+        1808,
+        545,
+        539,
+        "ok",
+        "51d003d939ecec29a9dd9afd43146fc3c85c0a64dacab07adc51e0d6be878fb2"
+      ],
+      "text": [
+        1652,
+        545,
+        542,
+        "ok",
+        "ef658fce7c3600875a4104d0c04c049d2055bd3188135381860a037d5a38ddb7"
+      ],
+      "trafilatura_md": [
+        1652,
+        545,
+        542,
+        "ok",
+        "df4d16064fccf7248eba8dad574ed2c78b1d1dbca45c378469b03a0464415ffa"
+      ],
+      "words": 545
+    },
+    "8ef0623e8587877f210553451f5a1e9c0180ce96246f3e52316f6f5786545d4f": {
+      "article": [
+        671,
+        478,
+        465,
+        "ok",
+        "9c94ec6d932e503ec65bbb40a0015452f6026c0b00f3a860ad84574cefa3c7d3"
+      ],
+      "markdown": [
+        1262,
+        499,
+        490,
+        "ok",
+        "6237a3537af7d86e5432562c2f87029a211fe2edb25a25026b4fc6eb1b13764a"
+      ],
+      "text": [
+        342,
+        342,
+        339,
+        "ok",
+        "54305fafa9b8efdcbaafd3a61ac6666c664f96a7aef29ea3a8e2c267ac8b417b"
+      ],
+      "trafilatura_md": [
+        342,
+        342,
+        339,
+        "ok",
+        "abd7acdbef311a6afda9506a4fe13943416f279bfe94ccb364566be456a21baf"
+      ],
+      "words": 499
+    },
+    "9054b3e01aba9db3c25e6dcbc7e3e8f3b09b5aab04e384768333d839a243eda6": {
+      "article": [
+        1135,
+        732,
+        664,
+        "ok",
+        "0b814e75864710d2af0d6455206af1d42419fa9c16e46b64088d159a869dd204"
+      ],
+      "markdown": [
+        2101,
+        760,
+        640,
+        "ok",
+        "1cf7e7b0ea3911db0baeeb3f0271be0656ce9235558797cb012ff659d2d84475"
+      ],
+      "text": [
+        888,
+        719,
+        634,
+        "ok",
+        "f448f6b236987af11b34555c21264710cb7247886b6e7c1ca27986100e3f1908"
+      ],
+      "trafilatura_md": [
+        913,
+        734,
+        660,
+        "ok",
+        "14b46cb9fc4245c0574be1b73b20bcea84e37a5b10aa3bb5225e26113c0d879d"
+      ],
+      "words": 762
+    },
+    "90aa1f70b1c686e51d51109b6125f927192212b47ed2e8d9e898c5e8da4b2ad6": {
+      "article": [
+        229,
+        226,
+        214,
+        "ok",
+        "aa657bc0a7d16360d5c3f6399bb772b6df530dc4bf4b60b1c62c3099cbc27584"
+      ],
+      "markdown": [
+        477,
+        226,
+        214,
+        "ok",
+        "2b6a454b06de00fc9caf56b7f3f947dd8af3e57c78dcc003d12a26e8b2ac3d39"
+      ],
+      "text": [
+        229,
+        226,
+        214,
+        "ok",
+        "33729760827a3c5c7c3c3bae3a967db4741adee9cada167a0ecf60c785826daa"
+      ],
+      "trafilatura_md": [
+        229,
+        226,
+        214,
+        "ok",
+        "33729760827a3c5c7c3c3bae3a967db4741adee9cada167a0ecf60c785826daa"
+      ],
+      "words": 226
+    },
+    "916ec471c5f08f462a5073f0405f2557aa3bb04f95e5109a5c44f3596aa1e84f": {
+      "article": [
+        1223,
+        1216,
+        1212,
+        "ok",
+        "c9c48a5b90402ffa931e6978d05d75cb2f9a44d14d54a26f97fa98f197ef5a18"
+      ],
+      "markdown": [
+        1796,
+        1227,
+        1200,
+        "ok",
+        "9b4bfb8b89945cc6566c854073808f51e0eb5c74e73bbe32751ae5c9df5650d8"
+      ],
+      "text": [
+        1246,
+        1220,
+        1215,
+        "ok",
+        "71656aad3161a6cd6779a8a6b74bda981a1c41fafe994a522659c9e7ff7ea7b1"
+      ],
+      "trafilatura_md": [
+        1246,
+        1220,
+        1215,
+        "ok",
+        "8b4fa8271991a57e13aacf3b02d617174217667c7c94778cc342d7b8d5f8114b"
+      ],
+      "words": 1227
+    },
+    "928b96a2b192666c9ad906f5da4f4501df6baa1cd5bc27323a9a1c94a7e95b3c": {
+      "article": [
+        1726,
+        1639,
+        1633,
+        "ok",
+        "82e9fbc936dfd980f301676818871f0e52b9a689dc17cbf51c3ba2fb0544ed73"
+      ],
+      "markdown": [
+        2084,
+        1639,
+        1633,
+        "ok",
+        "0791a68f089db24ee6126cf79641389f6afebc2aa8b0de9ed64fe78b186dc424"
+      ],
+      "text": [
+        1638,
+        1638,
+        1632,
+        "ok",
+        "7600816852d486c7d435cbe5b0377b48bdc6cc71a983fb42e47c9e8be7c7511c"
+      ],
+      "trafilatura_md": [
+        1638,
+        1638,
+        1632,
+        "ok",
+        "b58373bd201964e6298ffd97bbc5eb6278a52256bdb6ccff5b3cdc0c8ec63ab0"
+      ],
+      "words": 1639
+    },
+    "92ee443d419b436d9052ad3d4a7a3b9efc1eb29f34cacd7d9345666308ada881": {
+      "article": [
+        4170,
+        4170,
+        4167,
+        "ok",
+        "cfb7458126dfd8af57d52075ad30450627ac54ea5b5f50ee20f6b508aa419c22"
+      ],
+      "markdown": [
+        4313,
+        4186,
+        4180,
+        "ok",
+        "8203fab4d4c37dd22b2e7d9cfedd1b7292b90a3830cc9fbfaab0ff9b8a278ae1"
+      ],
+      "text": [
+        4186,
+        4186,
+        4183,
+        "ok",
+        "b9a5c35a4df351cf062cf736cfd97fd5bf71c459a0b6690afd50bd8373364cf2"
+      ],
+      "trafilatura_md": [
+        4186,
+        4186,
+        4183,
+        "ok",
+        "9ebc38b915bc90861476607ed40aff795ea93d7d38485b0b576a3757508c310c"
+      ],
+      "words": 4186
+    },
+    "93380144c2a7ffd0354b1d168d2eb857f03331e8746ba64a6b75ccd080461a70": {
+      "article": [
+        1324,
+        1234,
+        1225,
+        "ok",
+        "d20add701f0751fdbe9684e4ec5879aa432efe17653e4f3673e34472a6f78f93"
+      ],
+      "markdown": [
+        1824,
+        1237,
+        1231,
+        "ok",
+        "467cde39975916f3f72b1a5db00eea813248d80986c315301bbc43ddeb19e669"
+      ],
+      "text": [
+        1101,
+        1033,
+        1004,
+        "ok",
+        "2baa0d9373c74f7983f9a053a038c0ee70938efb3c28cc8d958c91f66e3e172f"
+      ],
+      "trafilatura_md": [
+        1137,
+        1054,
+        1020,
+        "ok",
+        "89939b11f50a8ff002b4353a6909e5a1b6b435fe26ab1a71ea402e2f5672ec84"
+      ],
+      "words": 1237
+    },
+    "942a9450f8b53029dff72c9a08320eb83ccd3c7ff3035752bb8338eecbe1066e": {
+      "article": [
+        11779,
+        17,
+        0,
+        "ok",
+        "fb48270e2703a80e113b9761e4f6ecab50a502433334f8af9bdb79ae3b0f3fb9"
+      ],
+      "markdown": [
+        12021,
+        31,
+        25,
+        "ok",
+        "43a825686d6fd254fe513cec57d00ef51a646fea942433d22a0fe6e5dc413c1c"
+      ],
+      "text": [
+        11669,
+        17,
+        0,
+        "ok",
+        "9a0f0cc82cddc8c309fa6bd8d59e5e434120fc8605677729ce0964233344cafe"
+      ],
+      "trafilatura_md": [
+        11831,
+        17,
+        0,
+        "ok",
+        "555fca0b20bc77e2afad9038a5d38911d6aebdf76312318e5cebff8d624dcae0"
+      ],
+      "words": 31
+    },
+    "961cc61e94801f020703dd2c5294a24664c1f69b7972315cb7e0ef6ee76408a5": {
+      "article": [
+        85,
+        85,
+        82,
+        "ok",
+        "1cb2ad23926a8a4ac1e349bd7134e7326b1e404c0aa6b5085543b48b105211b9"
+      ],
+      "markdown": [
+        649,
+        247,
+        200,
+        "ok",
+        "efb4cca73edb9b2924ed2e878f8f5c28d4d3870b1c52d9ac141444fba6f2508b"
+      ],
+      "text": [
+        55,
+        55,
+        52,
+        "ok",
+        "c40ca0134e3f4fc158c0315d9e85e491ec3808c9de904e73256185813ebbf724"
+      ],
+      "trafilatura_md": [
+        55,
+        55,
+        52,
+        "ok",
+        "c40ca0134e3f4fc158c0315d9e85e491ec3808c9de904e73256185813ebbf724"
+      ],
+      "words": 247
+    },
+    "9825d51993c26db2bee363dceafba7777b6925655c342f4d926a9210787f1226": {
+      "article": [
+        1168,
+        482,
+        417,
+        "ok",
+        "4f570dcfb241830204703ec5af56743cdee6952face995d6921f0f1814f20268"
+      ],
+      "markdown": [
+        14614,
+        11484,
+        11093,
+        "ok",
+        "b968d08b9b1b252fe6cf64d5646d042e884c8636d6d4fee11622784dfad83875"
+      ],
+      "text": [
+        528,
+        177,
+        27,
+        "ok",
+        "a451bd90b59ad459f9812eb959c722aa029fcaf063f15297fafb55554f9f576a"
+      ],
+      "trafilatura_md": [
+        528,
+        177,
+        27,
+        "ok",
+        "acc3383fd3f8309c033a1e28c4bd98a1ada5bbc3d4b7893b8ba7129595d5886d"
+      ],
+      "words": 11486
+    },
+    "9865b69f040bba8bd6d272caa7ad5d961d0fcef3f13125b08c353f8d67517eb8": {
+      "article": [
+        161,
+        152,
+        145,
+        "ok",
+        "2b3d443661929d2ed3ddc2477d56e3e7a5748498145cf5270245b6e17632e8f9"
+      ],
+      "markdown": [
+        682,
+        152,
+        142,
+        "ok",
+        "94ef379a0ee58681d0b4c490d950fe70851b514aac4f0d99dd383c9b8dcbbfb7"
+      ],
+      "text": [
+        213,
+        22,
+        0,
+        "ok",
+        "53fc3545293c12b728a4779627ab21bdf1aab59b6ef8ef27e95e5b8020e3d51b"
+      ],
+      "trafilatura_md": [
+        213,
+        22,
+        0,
+        "ok",
+        "7cdb8a337586d3407034320d39470190046c045248a39f50ec7737893f4e49be"
+      ],
+      "words": 152
+    },
+    "9ad63cf0f09db59e11ca004c7cdd1884ecf3abd8eafd2957445a5ab4a7c76173": {
+      "article": [
+        365,
+        365,
+        356,
+        "ok",
+        "1e098bf566412e26bce1a506055211d2073cc6e0215921c394e76936b7b2258b"
+      ],
+      "markdown": [
+        0,
+        0,
+        0,
+        "error",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "text": [
+        512,
+        512,
+        503,
+        "ok",
+        "c4d51021e74feb556704b05d201946aafeb9d602fe88578d2e8ffd0991456fc0"
+      ],
+      "trafilatura_md": [
+        504,
+        504,
+        496,
+        "ok",
+        "49581a133f8aec897502da52c64305d4c311ed28321f3c6ca097432442b98de4"
+      ],
+      "words": 659
+    },
+    "9b5bd55b89e3d7888d7c565dde3a06eabb2373db197f72145944ede00a246a1e": {
+      "article": [
+        846,
+        803,
+        796,
+        "ok",
+        "d1f6092352fe988a1b8974e6566db77d3e2b58126e63facd8ba39f0f3467bf4e"
+      ],
+      "markdown": [
+        4085,
+        815,
+        806,
+        "ok",
+        "fc22325c3fa64c6a41e1aa6a455e9926b34a28bcbaf8c4cfedc1829d6d0c1e87"
+      ],
+      "text": [
+        846,
+        803,
+        796,
+        "ok",
+        "3be130712553fbf8b43fad31588adb88c885bf9ad71df77e6b90a3e64ecf21ab"
+      ],
+      "trafilatura_md": [
+        846,
+        803,
+        796,
+        "ok",
+        "987e9d8202a7d2f9624202e76d7574b0d71a36027861d4d05d06c1cebd5dd636"
+      ],
+      "words": 815
+    },
+    "9bc22af4506c7b4d79746f9ce21c9bbb3fed3d9f64b466b8224a665debeb8713": {
+      "article": [
+        12197,
+        12192,
+        12186,
+        "ok",
+        "32dfc2c9a376e709a4cd1475e6cd8f42dbf9ae2e987bf691942b4dd91667debb"
+      ],
+      "markdown": [
+        12871,
+        12203,
+        12193,
+        "ok",
+        "161acb93fcabc546799e94566c4a02774702c0961b7f32fe870e172587126584"
+      ],
+      "text": [
+        11880,
+        11879,
+        11872,
+        "ok",
+        "6103970d15e58b51b85dcba98168821dc34746b652d21de29513242a77cb2431"
+      ],
+      "trafilatura_md": [
+        11880,
+        11879,
+        11872,
+        "ok",
+        "10d377a2bcf8f1517ef0baa3acee9e022d1ff96264c5d27d083f2006f9be75a5"
+      ],
+      "words": 12203
+    },
+    "9c97f06605b71390c32449d6b3820feba62faf5f9fe0e184081e9226cf9b20d1": {
+      "article": [
+        559,
+        543,
+        534,
+        "ok",
+        "4033c66149b30556a1582d9324a73a90e22e6d5e6339add1d4caec802534090f"
+      ],
+      "markdown": [
+        1579,
+        555,
+        546,
+        "ok",
+        "1ebc238d8d56d38f10baf9d813e3700c630990582c4b5a3dc4a458cbca7d4df0"
+      ],
+      "text": [
+        539,
+        539,
+        533,
+        "ok",
+        "97e5f1f856d5573fb305b879656e9f82fa485000350f881cb6798d0e8dfc3fd4"
+      ],
+      "trafilatura_md": [
+        539,
+        539,
+        533,
+        "ok",
+        "5f0b4bf0cf463140ac4ad9f11f54b0c3271e6c156d647bcd39894a7edf6568f6"
+      ],
+      "words": 555
+    },
+    "9cf3fc1bb22093c06fc817fe1d8d121589bd7909d2fc5db159121233da19d6ec": {
+      "article": [
+        278,
+        241,
+        223,
+        "ok",
+        "630344943b239ae6445411d24be0bd371d089fe2f18e5faa10c39c4bd18cfcfc"
+      ],
+      "markdown": [
+        574,
+        270,
+        253,
+        "ok",
+        "fb67416a6d758b95d7eb1b2d1faa89bfe891ab28851b6071af6850751004d2ea"
+      ],
+      "text": [
+        259,
+        249,
+        217,
+        "ok",
+        "623cdbac7e733f5a12ed1f44dd202ca186158ff2d9a61463496de3db0dadb9c8"
+      ],
+      "trafilatura_md": [
+        261,
+        251,
+        222,
+        "ok",
+        "7732a54a71a32637f71e222c338795f8fcc1cdb15ab9a0e8174de7a236f94245"
+      ],
+      "words": 270
+    },
+    "9f37688d2d25fedb9dbe3e149d93a0fcb0182c5682db66714c2e7b3dc76a33a9": {
+      "article": [
+        46,
+        46,
+        43,
+        "ok",
+        "031ce47021cb8725d2fad02aa68cad10eb930bcb2c6530767489101cfccfc539"
+      ],
+      "markdown": [
+        157,
+        49,
+        46,
+        "ok",
+        "dc52da57d3c734c43159c31ca757fdfa79ece5fdf67bb23ad6f6d7f31c116583"
+      ],
+      "text": [
+        46,
+        46,
+        43,
+        "ok",
+        "e543eb0c5ed5a29259916935e6a82de3b9533a0f4bed8fed687719dc74314631"
+      ],
+      "trafilatura_md": [
+        46,
+        46,
+        43,
+        "ok",
+        "e87f5eaa03b7a5a6115e23321fa4e2608ae7035d5d28aa8fe933776b8f4afa5f"
+      ],
+      "words": 49
+    },
+    "a0d8493a10d618bb5c9038aa81d6721a2604c980c85ce1f17e7ac5334069343b": {
+      "article": [
+        1622,
+        1616,
+        1591,
+        "ok",
+        "20f4098643c45cdad0f62e892d1b2737d9a4466643900d5f5c2fb1ba67b22492"
+      ],
+      "markdown": [
+        3766,
+        1653,
+        1650,
+        "ok",
+        "087d2530fc2126d59e7110ef8396272b3cf29e5af806a97cd315fc24ca01ea2d"
+      ],
+      "text": [
+        1639,
+        1614,
+        1574,
+        "ok",
+        "cfe5981ece7d3d49b50e400e69b8fd7aa74a323e3ec8fc7e7b79172708263713"
+      ],
+      "trafilatura_md": [
+        1648,
+        1629,
+        1602,
+        "ok",
+        "006f96d69dcd6367b2b6e4f0e6ecc1727bcef42d2c48cdc758a1afb2f2d26295"
+      ],
+      "words": 1653
+    },
+    "a405f3dd26d9b5106b6eebb3345d3ac71472467f43ed47c5f3aed3ed813357d1": {
+      "article": [
+        89,
+        78,
+        72,
+        "ok",
+        "c4ba70466eb958216069bca8f634e186565388bc20d3dff7b6d9fbf7fcba45de"
+      ],
+      "markdown": [
+        269,
+        89,
+        80,
+        "ok",
+        "0f391433d21a9a876abc28334abeb74c99eb4ca6ebb8cfd6839b825bd9887870"
+      ],
+      "text": [
+        121,
+        89,
+        80,
+        "ok",
+        "fcdd503ab3b4d5aea92a8a9ffab2fdff06d4216afa2d4b31171fd276e1df284f"
+      ],
+      "trafilatura_md": [
+        121,
+        89,
+        80,
+        "ok",
+        "e8c07982d2c268bd99d7f820f16b8ae0740cc2a566977914081dcae5c77b636f"
+      ],
+      "words": 90
+    },
+    "a409e8f138aedae8851554daecf9b6b257ce7e416a35294b6b8cd32611e0b8d7": {
+      "article": [
+        5720,
+        5720,
+        5717,
+        "ok",
+        "08e7cd1bb31816ff8d6a9e24ab39980e86853e3ee412ce631301b1429690628b"
+      ],
+      "markdown": [
+        5800,
+        5729,
+        5726,
+        "ok",
+        "b69b06926606442704dd4ae9ba83dce07cad030ed712050e7ec62f4b654ae747"
+      ],
+      "text": [
+        5720,
+        5720,
+        5717,
+        "ok",
+        "b691588516895e1d17ed006bb525874083635fc7e981f91802941f50614d659d"
+      ],
+      "trafilatura_md": [
+        5720,
+        5720,
+        5717,
+        "ok",
+        "9c5cb9145cdd81ab94bf40ef5f1a8c9b68e5f30eb61dc35b1177a1e8170d18c9"
+      ],
+      "words": 5729
+    },
+    "a5111ab20bcce3205b1daf8b531f1c36a79439962073f571ca7bfaa0fb529021": {
+      "article": [
+        170,
+        170,
+        167,
+        "ok",
+        "8c1143a091506ca6323768d26237cfc5a8ab850329eb4e7ba5a0dc9e4c6f5183"
+      ],
+      "markdown": [
+        485,
+        201,
+        186,
+        "ok",
+        "cbc2c476597f9a4ea349faed23ebef80ab6f6771b7ba15125ac528b6e6376633"
+      ],
+      "text": [
+        272,
+        201,
+        186,
+        "ok",
+        "2b9f94a18ee7c5366bc8848cbec5f0cd2223413b5e960c00945320cf4f3ed9c1"
+      ],
+      "trafilatura_md": [
+        273,
+        201,
+        186,
+        "ok",
+        "23fe0184b2cf36f293b0a17e0dcacc7d30d64d4649ba84e1b5ae858578d191cf"
+      ],
+      "words": 201
+    },
+    "a5b064ac9982f45b615268be31b164892495a726943f960b3ca4fa6f04b8708f": {
+      "article": [
+        760,
+        750,
+        743,
+        "ok",
+        "7092280bbf628bb2665431b4abba7fab4d9fe798181edd63f974894246b05094"
+      ],
+      "markdown": [
+        928,
+        756,
+        738,
+        "ok",
+        "1fa533dfa83fcadf3aa3c4b47339ce1513f044f9c0978a8bca6786d1ba3bc38a"
+      ],
+      "text": [
+        725,
+        725,
+        716,
+        "ok",
+        "5041bae10899d8b31f35341e07606a3679dd235e7fc1dc3918ead078e06343ed"
+      ],
+      "trafilatura_md": [
+        725,
+        725,
+        716,
+        "ok",
+        "ac847b8734b1134bdde7a852932538108b40f936954a45d4cbf3ba8a0e73cacc"
+      ],
+      "words": 756
+    },
+    "a5e5c73d8d7afbe2467a5997ec110b002ed6aa7faae1beb83c3306dfb1907582": {
+      "article": [
+        2055,
+        2035,
+        2000,
+        "ok",
+        "e438d37c5ea520308935ab32bfcf37d50b22cbeae2ab6c0bb94b0dcfc7b1fd4d"
+      ],
+      "markdown": [
+        2273,
+        2044,
+        2016,
+        "ok",
+        "b30a4bb6a8d624acbf701cb625843963cdf4f7217da52304340d510f311cae9b"
+      ],
+      "text": [
+        2058,
+        2042,
+        2010,
+        "ok",
+        "cce2217e276f2650fbe73d356b3eebd7dbfb2f25ea8f51d286f1eef439f903df"
+      ],
+      "trafilatura_md": [
+        2052,
+        2045,
+        2039,
+        "ok",
+        "76a0932a12da2ecb2c161090ea6f078d73687d57b2e76cf3d7877b708087dee7"
+      ],
+      "words": 2045
+    },
+    "a7e8decf76a8885a89bced3eb179a8b09a3ee7e4b3c6a225f4425a52d2c24ca8": {
+      "article": [
+        910,
+        907,
+        887,
+        "ok",
+        "addd8b22b3545406e13f0267f7e0b37738dbd1f123349f415f8bdc3ed2f1879e"
+      ],
+      "markdown": [
+        1172,
+        913,
+        892,
+        "ok",
+        "a5b1d0835c655ea009d445f017ab044fcd0c9f99382edccefccb5538063ab6ad"
+      ],
+      "text": [
+        910,
+        907,
+        887,
+        "ok",
+        "58ee4b558b62717d426bdbd53f33c0cf6c741b0372880b798c11267e60500294"
+      ],
+      "trafilatura_md": [
+        910,
+        907,
+        887,
+        "ok",
+        "21662e556a5e2fd48f6fd91bfdc717f6fd67beb948bb025b39ac2ad0d6ffe468"
+      ],
+      "words": 913
+    },
+    "a889ab5425fceaf82e87fd418013c046de028072ee5328e35ed0067410305bc0": {
+      "article": [
+        298,
+        298,
+        295,
+        "ok",
+        "bae03188d24b310d34aa79ba5de69ed3e05b269e1eedd34733fd2f71f51547c1"
+      ],
+      "markdown": [
+        370,
+        309,
+        303,
+        "ok",
+        "aa9be0a1264f9dca19db2521db73a0a20a4af3d584a01189d9dbbb10066f3e9e"
+      ],
+      "text": [
+        298,
+        298,
+        295,
+        "ok",
+        "8d77991a69d44978711871f0ab9a0ca7d4d4d2b8525333ca0147c81c6b4e1307"
+      ],
+      "trafilatura_md": [
+        298,
+        298,
+        295,
+        "ok",
+        "4427112eaf30d8bf4f6dd00e2d7038c28d992e6cde70e0f01a9d89c3b8682c6f"
+      ],
+      "words": 309
+    },
+    "a90ed7dd65944bbdde549fe749d484b1dee43aed464e673352b56d0540f19dce": {
+      "article": [
+        375,
+        372,
+        363,
+        "ok",
+        "3e04523d7fa6653f746f81f687784749a1dcd5919b385a0807c43f77d33dadc1"
+      ],
+      "markdown": [
+        1031,
+        429,
+        417,
+        "ok",
+        "622bd6e5544ca709878019713176dea3eee47d05dc77085036d1d2eff58226be"
+      ],
+      "text": [
+        347,
+        347,
+        338,
+        "ok",
+        "de1bafd3d3296b8aca1edd155bc6566df671920b2f75edb0b6a00e0432cec9c6"
+      ],
+      "trafilatura_md": [
+        347,
+        347,
+        338,
+        "ok",
+        "d028d2f1bbb6025f18aa667a3410d3b603f80a95b53968054d66cad1321cf01d"
+      ],
+      "words": 429
+    },
+    "ad54afcd3bbfd63706b83370f8849b162a835b5fd5b0d765bd201d5274992911": {
+      "article": [
+        266,
+        266,
+        263,
+        "ok",
+        "65f21ee306d32a93f1f0624ecb2e5eb819f135121ac6670b782cc74115b54698"
+      ],
+      "markdown": [
+        1542,
+        1383,
+        1341,
+        "ok",
+        "541ad6909d1a1e8e4d06a4b811f79d96f4d575622ae81c26a4d88b0ca86e8829"
+      ],
+      "text": [
+        1373,
+        1346,
+        1318,
+        "ok",
+        "41739528174a0792c462fa4c507de6469ef3d1764df56189600e91c69791f5fd"
+      ],
+      "trafilatura_md": [
+        1373,
+        1346,
+        1318,
+        "ok",
+        "6716ed673bd09571789f4a048b3731a44c72f398081e77660fb0a5238d69e3cd"
+      ],
+      "words": 1383
+    },
+    "b0c504ca4aef16ec0d2a894d9dfc76a7a5231710f6ce254a9be3230ccae1e12d": {
+      "article": [
+        263,
+        263,
+        260,
+        "ok",
+        "da98bb0ddeaaaa77447d7b376981192a8b086dadb27c30e83408c84fce940ecc"
+      ],
+      "markdown": [
+        637,
+        276,
+        267,
+        "ok",
+        "51fc6d62d20b90ccd15057e3d259651d062afbc20e7d4e74ff6451fdb91418c6"
+      ],
+      "text": [
+        273,
+        263,
+        254,
+        "ok",
+        "01dc88cebb7b9e645b932c864def8ba0703c5ff2a038b912fd836365d0f00ce7"
+      ],
+      "trafilatura_md": [
+        286,
+        276,
+        270,
+        "ok",
+        "d9f6b356da00ae9c258da7462240a7ed40f1465cfcbb9044f84a22f30db68dc9"
+      ],
+      "words": 276
+    },
+    "b1acfc5715d76c3adedc1b6219380b95aa6baef6bd4a03b4c8bd33df4d78050b": {
+      "article": [
+        4853,
+        4836,
+        4779,
+        "ok",
+        "f41527c933fd30550ff318888a7620e44f1bb2634dc90790f6ac9a77164cde1a"
+      ],
+      "markdown": [
+        9087,
+        8886,
+        8880,
+        "ok",
+        "d0578759a1ea417e1ff1a5ae8e8c9943d8e26df3cc635bc979772064aaa5f504"
+      ],
+      "text": [
+        6255,
+        6235,
+        6170,
+        "ok",
+        "8196583f5d6690bfc35bc7354186d37645493030b0ba8597d7532da8911845ca"
+      ],
+      "trafilatura_md": [
+        6255,
+        6235,
+        6170,
+        "ok",
+        "20576d9edabe564488c8a0065f93668f4e998c1cea45f69b24eaaa2f61bf6e70"
+      ],
+      "words": 8886
+    },
+    "b3cb8e21b1d8c0079a73415f46dab7e8fde136b07264a5fe4328639c9bd6706a": {
+      "article": [
+        4309,
+        4297,
+        4251,
+        "ok",
+        "20b6136cfb4cb06ef8833cf86f0a70524c7b3055bfb80dcf33ad352a1cdde980"
+      ],
+      "markdown": [
+        4625,
+        4442,
+        4397,
+        "ok",
+        "c509d828963dcebdc856fc76c6f11b1960fb128e14b06b991d96611b5326d20e"
+      ],
+      "text": [
+        4192,
+        4183,
+        4116,
+        "ok",
+        "c605fa875bb518a250bbbe73590d1ca44c86b3d3c49a4675fabdde5ea4e5fcd8"
+      ],
+      "trafilatura_md": [
+        4195,
+        4189,
+        4131,
+        "ok",
+        "f81cabf1c496a6f70becebfe715ec41f8e714da42dba281fc8ce57db05624407"
+      ],
+      "words": 4447
+    },
+    "b52eb20b7370e2426df41a18366ba1b15bb08dc5349ee51301c701427a56cd44": {
+      "article": [
+        843,
+        828,
+        790,
+        "ok",
+        "580dd89d72b8779f19278e48ff1b7e3018437ad01c67f83da743bfaaf5ddf809"
+      ],
+      "markdown": [
+        1235,
+        853,
+        841,
+        "ok",
+        "5cd914dc851974b518baa4b16cc1e7b62633344e8753bcf758e6ba3940bd128c"
+      ],
+      "text": [
+        710,
+        693,
+        676,
+        "ok",
+        "feb527a9155d8191517ab931c4975ecb1557e244082f96cec19568080d459df9"
+      ],
+      "trafilatura_md": [
+        710,
+        693,
+        676,
+        "ok",
+        "17c97c52378de48c160cef2e6cc5510181d65083572fb36428aae3d1766bcb31"
+      ],
+      "words": 853
+    },
+    "baee588e0a8d54fcc63020dc6ba412ecadb4cbb0484f48828d1199c7c28c15b0": {
+      "article": [
+        2559,
+        2521,
+        2517,
+        "ok",
+        "e5d757da1ab582f23c279839f03d28cd40affd850cd8bdb429b74ba89b3f6dd7"
+      ],
+      "markdown": [
+        2871,
+        2535,
+        2529,
+        "ok",
+        "a48ab62cb03f80ba04a3db871d9bf767fb2d6fbea2e85b9b159e055a53b12c3f"
+      ],
+      "text": [
+        2325,
+        2325,
+        2300,
+        "ok",
+        "0d76f81cabb10c970dd6ede781067db3f72ad51adcb23bed86d04100982ef6a5"
+      ],
+      "trafilatura_md": [
+        2325,
+        2325,
+        2300,
+        "ok",
+        "0fa6476fe58fec30df60130f917dc497287513725d7ddfcd6d97bbb84dac1b7d"
+      ],
+      "words": 2535
+    },
+    "baf8337af3f25748da73423f999302af5b7cf83868849889b0399f5b9e4d415e": {
+      "article": [
+        1442,
+        1442,
+        1439,
+        "ok",
+        "36fb1b97afe0f5d7c714e1cfa3ea0d2bcf68b34c992c5be74246a6801272dbe8"
+      ],
+      "markdown": [
+        1544,
+        1467,
+        1459,
+        "ok",
+        "c3c5a3e9d5b98f9602c4a47af33ca283c8d79f903a4dc6baa77aec4313051591"
+      ],
+      "text": [
+        1444,
+        1442,
+        1439,
+        "ok",
+        "ea965ef4f928b1107869915d1ebfd745136722d8ee5997af472f1b9fefbcb671"
+      ],
+      "trafilatura_md": [
+        1444,
+        1442,
+        1439,
+        "ok",
+        "97c2abc6a13fbc4fabb9b34113d0a3a848d47dfb00ab7c41e7df3ea9a1bd8c83"
+      ],
+      "words": 1469
+    },
+    "be9f7443db043da693a334b19a23ec07417823f4c05e128b5e68c26fd91cf071": {
+      "article": [
+        656,
+        357,
+        333,
+        "ok",
+        "bbb0f59af372c76ce5bb9bb5189f1d77603997d4baf53f8f0a782cca7e0920f3"
+      ],
+      "markdown": [
+        1356,
+        394,
+        384,
+        "ok",
+        "103c906fb467fdcbd245a0912cb5e1c7b021fe434ef9763db2d252c4bf7e941a"
+      ],
+      "text": [
+        671,
+        378,
+        366,
+        "ok",
+        "e99c1e9497a3efe62c04e30bb2206bbecdc4c60e7ef69937a4ead360c228114c"
+      ],
+      "trafilatura_md": [
+        671,
+        378,
+        366,
+        "ok",
+        "62bf1eba2e06782cb4b61d77e2a5f619e83341abd8acfb410f9625b2f9b4699a"
+      ],
+      "words": 394
+    },
+    "c0ab959ff14eca3e068d008622c7aacfc60e34288092ee1a98c9592b4d861d26": {
+      "article": [
+        195,
+        195,
+        192,
+        "ok",
+        "b4fcdaf085da5d92e2e5ba5b0016aecfd8b744b8be9841761995b13b9dae8a55"
+      ],
+      "markdown": [
+        917,
+        255,
+        214,
+        "ok",
+        "4678fefc16b6bb876c706a169f4f5bccfeade357e7a73f82545d11c151cb6fee"
+      ],
+      "text": [
+        212,
+        199,
+        193,
+        "ok",
+        "f27c465b1e0aea268332fe62852c83d5c852b67c883a49ce72368592f601a767"
+      ],
+      "trafilatura_md": [
+        212,
+        199,
+        193,
+        "ok",
+        "f27c465b1e0aea268332fe62852c83d5c852b67c883a49ce72368592f601a767"
+      ],
+      "words": 255
+    },
+    "c0ba2cf8c25f5f81b9aa04af3240014a85ae7170f74fac575b515da9163e1166": {
+      "article": [
+        2416,
+        2416,
+        2413,
+        "ok",
+        "961dbc78dc426672b21123f7ff82dbf80dc2ef2d765c645d12a72dd0569644f9"
+      ],
+      "markdown": [
+        2882,
+        2416,
+        2413,
+        "ok",
+        "a0ab4a32d9ae1852332420e94a0efd89a3f160041b622d5ba426ce6641d55280"
+      ],
+      "text": [
+        2800,
+        2416,
+        2413,
+        "ok",
+        "2d48906117e0c08d5922908efa066a5fbe5a4cadadc2b90a9e116486bbbc46b6"
+      ],
+      "trafilatura_md": [
+        2800,
+        2416,
+        2413,
+        "ok",
+        "5460b0e2970794b02453bb50621bff56e211fbf732d248f849c3bc472e15e571"
+      ],
+      "words": 2416
+    },
+    "c2ab22df283120bc8f40ec09430a4e2937b3d73c259f1d9c259b501286777b4e": {
+      "article": [
+        3873,
+        3815,
+        3698,
+        "ok",
+        "972343d85d051d739483e1cc7a90cb07f9c9dfae59d72f76ce1bce437f14fbed"
+      ],
+      "markdown": [
+        4203,
+        3979,
+        3807,
+        "ok",
+        "7ba82500c50f68d7fd10c4bb14467bcc5275c3a0ff12d03586b701cd1a356370"
+      ],
+      "text": [
+        860,
+        855,
+        581,
+        "ok",
+        "72c393caa69cfd32ff0b773cec48b79ce6832298f81992a954bdedb151120dc2"
+      ],
+      "trafilatura_md": [
+        878,
+        867,
+        593,
+        "ok",
+        "5f389a861305841c55e5464d6e42a6100113a07b3d6ca2e5e3b44fcfa74a0dea"
+      ],
+      "words": 3979
+    },
+    "c3af26eac3f50e1b71bf50531817c67a671316e2e93e1f0822b4dbedafb657c3": {
+      "article": [
+        113,
+        113,
+        110,
+        "ok",
+        "637c49b8e2ed99c2b3fc4fd4887b8c5d8b839bd6847a52c8a59e42e9c3d43252"
+      ],
+      "markdown": [
+        487,
+        113,
+        107,
+        "ok",
+        "30d3e431306cdd7489c24fc5fbed3e8d39d65e05d75722da39b11bb5151c02b1"
+      ],
+      "text": [
+        130,
+        113,
+        110,
+        "ok",
+        "6edb46134fed2f6da7c476200d80bb0c215477f4d2804ecf95b660ecd9657317"
+      ],
+      "trafilatura_md": [
+        130,
+        113,
+        110,
+        "ok",
+        "ce677b2815f3a8e8f46b842086037fe576a65a1586297a8e020c355efb28e320"
+      ],
+      "words": 113
+    },
+    "c5315c060995a793d4021e5c998e932f557384efcbb0ae5b6347e06096a9c882": {
+      "article": [
+        362,
+        326,
+        309,
+        "ok",
+        "c0881494ff4578abf6b1cc8a44df263043bd191320ce242a5727c67895a344ab"
+      ],
+      "markdown": [
+        17805,
+        369,
+        345,
+        "ok",
+        "a75d5a785c6dc3a8f93251503fddada890e73248087e90539465436b95191952"
+      ],
+      "text": [
+        338,
+        325,
+        310,
+        "ok",
+        "ff48edeb39b38e6b6c425d730d36bb6f65673bfd761627dd060757499bcfdf73"
+      ],
+      "trafilatura_md": [
+        338,
+        325,
+        310,
+        "ok",
+        "fc69e50811702277d505b597a84562d808475178d43413b910b940bfcce6077d"
+      ],
+      "words": 369
+    },
+    "c674112fdf674afe7d22dd6f866cce0e67c56d98b40906d97e34ffca85d3385c": {
+      "article": [
+        201,
+        201,
+        198,
+        "ok",
+        "eab917a168c0f0093b8497feb6e40d52ae6bce31e79c63bbc0b8295b18a3bbb3"
+      ],
+      "markdown": [
+        255,
+        203,
+        198,
+        "ok",
+        "fd68fab3bc1024e45bc159e05f8dd7e08b11843e4bdac72ee82b101b6a151d21"
+      ],
+      "text": [
+        227,
+        203,
+        198,
+        "ok",
+        "736a50b72acfd46964c9e05ee09687cb7949c80df0535f087ed5a2478900df5b"
+      ],
+      "trafilatura_md": [
+        227,
+        203,
+        198,
+        "ok",
+        "b848a03f65edd20738418854bbbdd7da7208f8e64bf3ea59a4f200894625bda1"
+      ],
+      "words": 203
+    },
+    "c73bba6317620ccce3c3c3725902962e24d376fa7e843474e3637090223121d3": {
+      "article": [
+        448,
+        445,
+        435,
+        "ok",
+        "1c46436ec8458e6e1bcd876f7648893f48a02f64a85ec138b41e18527a958a7f"
+      ],
+      "markdown": [
+        1205,
+        557,
+        545,
+        "ok",
+        "efbfc0fa5c7fc85e01598e689e950ed5269ede9ec6a084f154d92cf84140a3a7"
+      ],
+      "text": [
+        308,
+        308,
+        305,
+        "ok",
+        "af2a216e78ee9740b71bf5bbc3d412208fb9b5f71c48f07fbb1be369bd44a763"
+      ],
+      "trafilatura_md": [
+        308,
+        308,
+        305,
+        "ok",
+        "167a7b225fd9ffc701ace52b3dcb43c5cd243ec2719ce2858f13fb019ba4aa7c"
+      ],
+      "words": 557
+    },
+    "c9aa7ab389fad8c6e25f72895440f9158dc443ac8cbb9dac148da8b81c50213c": {
+      "article": [
+        311,
+        189,
+        160,
+        "ok",
+        "e32cb24d36bfe51ddd906e8fef92d5f0ed3743b8efcf4072862c9876a5dd90d0"
+      ],
+      "markdown": [
+        793,
+        192,
+        168,
+        "ok",
+        "2638718b81c9ca8285c1461267509f8657a064c6e66de33dcc59685c4d94c014"
+      ],
+      "text": [
+        267,
+        188,
+        160,
+        "ok",
+        "bfb6c5650eda286bd48101ed4acb02963b0e81ca196d736e06efb648218522c3"
+      ],
+      "trafilatura_md": [
+        267,
+        188,
+        160,
+        "ok",
+        "6bdb41f4730a6580b4eda0d37baa0a6201b862e383cc965ed854e80a6445be56"
+      ],
+      "words": 208
+    },
+    "ca83a1910dfcc263ba6a8cecf75c40a7e245dad6e34362901a1b95fbb43d3aad": {
+      "article": [
+        1402,
+        1260,
+        1249,
+        "ok",
+        "88d03fdac8031bd7eeedf51a710bd65672ff865509f79a5feaf80a304fea66da"
+      ],
+      "markdown": [
+        1580,
+        1268,
+        1262,
+        "ok",
+        "ecb7a0c0714b766cde1c540e0b6efda7426fd408392c4e806a4f08ba8c3e2dce"
+      ],
+      "text": [
+        1402,
+        1260,
+        1249,
+        "ok",
+        "441229018f704e2799b02b48ebcaaf2b7a908672a6a8f6271669e00ca0727bf7"
+      ],
+      "trafilatura_md": [
+        1402,
+        1260,
+        1249,
+        "ok",
+        "4bd4b01d751571b606e06a52fdc58762241cba4555d1eceb3ad97887b4b4d21c"
+      ],
+      "words": 1268
+    },
+    "cf2a78390ff2fe74ee6a5ece0768434bd7b4b027871a5398e7c4e35539d1470b": {
+      "article": [
+        3207,
+        3152,
+        3135,
+        "ok",
+        "0642e64b538a1676f6406a4a4837a1c952236eaff27ced1892884f6720873e0c"
+      ],
+      "markdown": [
+        4070,
+        3175,
+        3163,
+        "ok",
+        "7c8ded459a0c42de77156b2b602c61653b2f3ec31c59034ed3e01e2d1fed1569"
+      ],
+      "text": [
+        3207,
+        3152,
+        3135,
+        "ok",
+        "14d4119ffa38775d9812d62ec125d2ce2809ea06dc150689c10340c40fe73c41"
+      ],
+      "trafilatura_md": [
+        3207,
+        3152,
+        3135,
+        "ok",
+        "3d2af06de218f929cffc4c10db6ed601729fb18a3c5a1855dd371915d12d038f"
+      ],
+      "words": 3175
+    },
+    "cfb4aff18eb1fd37100e1d3b82409721f8e68f31e8d7efd33f784867f0aa7924": {
+      "article": [
+        994,
+        989,
+        971,
+        "ok",
+        "4b9bf65a32d8560ad1cf0008782386887f8a67d91502202adfe72bbb30b98856"
+      ],
+      "markdown": [
+        1134,
+        1011,
+        1005,
+        "ok",
+        "16327f4024b8602b29b4cdea324eb518f540b32a7fb400d1743965cd2039b120"
+      ],
+      "text": [
+        819,
+        814,
+        793,
+        "ok",
+        "d9310606dc28717ba186ce6937f0939437db375e5bb5d0ae3a14067e267ddf48"
+      ],
+      "trafilatura_md": [
+        824,
+        824,
+        818,
+        "ok",
+        "b1f86f90efd866ae6dbb4a1ca9294524c7cd71afa653273964b233c0fdc794ce"
+      ],
+      "words": 1011
+    },
+    "d0284d2fd56098de8c95cdc420152203af850c35cad293dbcddd72b74de79c68": {
+      "article": [
+        1356,
+        1335,
+        1320,
+        "ok",
+        "ff567d8271bc90dd935ca5a2b859d0419c36ec4374c7c5c9a22cb757000c158f"
+      ],
+      "markdown": [
+        2789,
+        1344,
+        1325,
+        "ok",
+        "57eb3d86dd43ff934f1f62c82c3b91979d59a0f5d78b9f0e5823008e924721e6"
+      ],
+      "text": [
+        1375,
+        1336,
+        1317,
+        "ok",
+        "f32bbbc99b2c2e614a2e22c42ab0b38e4f1e373aa8878982d4e73b4000d6d7b1"
+      ],
+      "trafilatura_md": [
+        1375,
+        1336,
+        1317,
+        "ok",
+        "d96cfa026ebd7ff94dc34da783631aa20e4c5e09179ab3e715b60141792cb92e"
+      ],
+      "words": 1346
+    },
+    "d313943169e46a3a365d0b5b9f0f8ff9bc7612e77f4f992ca13ac69e5d1e73f4": {
+      "article": [
+        4172,
+        4165,
+        4159,
+        "ok",
+        "6bbf04aa7c1cf4ec85f3d7db19d388f2ef69f89f543f20d5fbab02805514384d"
+      ],
+      "markdown": [
+        5571,
+        4218,
+        4212,
+        "ok",
+        "da6a6492c6867896ed65b82b4e5e12696f54c0b8880ddf7b01a917e3dd632a42"
+      ],
+      "text": [
+        4195,
+        4187,
+        4184,
+        "ok",
+        "1cc1886c696869e9b46eff90b01ad8bcb79778147267b7945f7ce3aee7ec007b"
+      ],
+      "trafilatura_md": [
+        4195,
+        4187,
+        4184,
+        "ok",
+        "322b7db624eecf304729e082f182f9d383fdf3e34161de1a8e968c23ae6e1784"
+      ],
+      "words": 4218
+    },
+    "d5129bdf85a8ae3c7b37c0ab02a8a6fa95c23296e0c0c6a388de5d4180ce10a8": {
+      "article": [
+        902,
+        876,
+        873,
+        "ok",
+        "eae741d71184f0665c5349aef67bedc1dec477ceb8db86659c4118a0d7e067d3"
+      ],
+      "markdown": [
+        1191,
+        886,
+        880,
+        "ok",
+        "473db9af40f16947d8ea224b348c6f90711c11f80283037e098a890c2d701499"
+      ],
+      "text": [
+        902,
+        876,
+        873,
+        "ok",
+        "9fbdb1204c691b22eb4f6a98bd0c3ac1060e5b7c100982ee02d1d6013ebedd42"
+      ],
+      "trafilatura_md": [
+        902,
+        876,
+        873,
+        "ok",
+        "701864104fc3578b24e2b64ccfecb904549c630901ee8390d76d1be8c7f0e6e0"
+      ],
+      "words": 886
+    },
+    "d7053efd93680d649607aac3f1a2935fede1f460141a446fa485754b7b1e4fb2": {
+      "article": [
+        11,
+        3,
+        0,
+        "ok",
+        "f56ee695bb907234f909e0bc7473376f06a5349d9631ca4711960be802a5621b"
+      ],
+      "markdown": [
+        1643,
+        1213,
+        1207,
+        "ok",
+        "d4c842c865d5a4ff2861e048dee34b5ab7d4412f0212587533bf26d9f48e92f0"
+      ],
+      "text": [
+        1173,
+        1164,
+        1161,
+        "ok",
+        "083369cf7a5fdaf0a55b8ab0107dbfba3159515cbfb57bbb401744b0eb815367"
+      ],
+      "trafilatura_md": [
+        1173,
+        1164,
+        1161,
+        "ok",
+        "eb33fc1c1df6df15319e089c008022464b940a0fde179e7a0c6c76f414579be6"
+      ],
+      "words": 1213
+    },
+    "da13c1a548fe859a877c341bd46798977928e4b9050825ce43b447d340731b12": {
+      "article": [
+        29135,
+        29118,
+        29113,
+        "ok",
+        "93906ffde501acb19c9e95be11fb3bc84a55c86b49b3f2de6c425906db5e1e96"
+      ],
+      "markdown": [
+        29412,
+        29122,
+        29116,
+        "ok",
+        "82087c8d27ed7844a5fde4d89aa0fe261d8d8f550eee444ff3326f62b7ec1f38"
+      ],
+      "text": [
+        29145,
+        29118,
+        29113,
+        "ok",
+        "10bc9b36673650aed0dec5c51430139ce385077f5a9125d84e626bc2f9272fec"
+      ],
+      "trafilatura_md": [
+        29145,
+        29118,
+        29113,
+        "ok",
+        "86346a84f5339af0faa8a735d1c73052cefa8fd358cae1156b1dcb44327bfbf8"
+      ],
+      "words": 29122
+    },
+    "dad535a7f52ecd49cf0c138d038befcc72848f5d06ed1053c227ba54496e1a39": {
+      "article": [
+        1508,
+        1508,
+        1505,
+        "ok",
+        "79a59bab2e61bf29dc93db090bb9d255173e0986a26ad1e235c0a3cc468779b9"
+      ],
+      "markdown": [
+        1789,
+        1520,
+        1499,
+        "ok",
+        "adf2edf888867dc7679b21ef944693994598cd56a7d5855a7c4828580729ee0f"
+      ],
+      "text": [
+        1504,
+        1493,
+        1482,
+        "ok",
+        "f8e03ad664248d76d0baabe56f7789054ec9846468b509f2b0b166a167d77040"
+      ],
+      "trafilatura_md": [
+        1504,
+        1493,
+        1482,
+        "ok",
+        "1e072261c8056bbaaae49f43897952c7fc8fb4f52399158de95e8f749d8e0de0"
+      ],
+      "words": 1520
+    },
+    "db7a01d7f9def555cf20e714b2abf5dd339be024f03dc583ae8fa65f3d808144": {
+      "article": [
+        1695,
+        1661,
+        1606,
+        "ok",
+        "0e53b5825dcc114dd85f6a4deef7ca23846f544b86ffda3bcb95351b1380970b"
+      ],
+      "markdown": [
+        2233,
+        1766,
+        1721,
+        "ok",
+        "6c5eec3e8da2a5495e09717ebaae559c692ca258edb40ed585dd7eff091822e0"
+      ],
+      "text": [
+        586,
+        552,
+        485,
+        "ok",
+        "a2878884a3d4480b3e41b0a671dd51061a9fec52c54b26ad3c277290f8b751f9"
+      ],
+      "trafilatura_md": [
+        600,
+        559,
+        478,
+        "ok",
+        "8c80effccbca38261de7d19647282e88d40f962d1bd432a0ea5f82b88fd0e92d"
+      ],
+      "words": 1766
+    },
+    "dba70c48a84a8327cb4368e2468c51a6be33c22a44f75c18faecb91fea4b9489": {
+      "article": [
+        151,
+        151,
+        148,
+        "ok",
+        "ebd05943a27ae22a0d7611a4b2383625e166466a417b08da6df70a2143211c7c"
+      ],
+      "markdown": [
+        754,
+        199,
+        193,
+        "ok",
+        "0b573c2d736d393ce4ba3f443826fcaf966c5e2e39ebdacff40c60061d9b327e"
+      ],
+      "text": [
+        151,
+        151,
+        148,
+        "ok",
+        "edd9d74732ab7157cfc6d27de8887eab3bf0b29563a20f34f4cfd70412e8d9c6"
+      ],
+      "trafilatura_md": [
+        151,
+        151,
+        148,
+        "ok",
+        "17de906ae6dd6019918511789fdfac63812ee12eb3a099b59061a458a718daa9"
+      ],
+      "words": 199
+    },
+    "e0f709911436a7879efe28af12af82e2a4391b490ebda5c07655a12b749289d6": {
+      "article": [
+        1080,
+        943,
+        910,
+        "ok",
+        "ee3c30eebe4d455a0fde07f6336770c76252220d1f57aa81719950dd43b8f412"
+      ],
+      "markdown": [
+        1089,
+        943,
+        898,
+        "ok",
+        "9a2ae501ba66e5642a0a55e3f36ba8001e114bc77faff682b55f1bf29f94d85b"
+      ],
+      "text": [
+        1038,
+        943,
+        910,
+        "ok",
+        "7e6cf3c8392d96051384cacc750b813f85da85d98b91052448336f3c8808f3c0"
+      ],
+      "trafilatura_md": [
+        1038,
+        943,
+        910,
+        "ok",
+        "8b555ff23a23c8dd65b28e402d138a694c8308a76975d87fa428a8f9f0099fc1"
+      ],
+      "words": 943
+    },
+    "e2ae2a0039497d31db71a492481d31b4d812c64fe4734695943ba1870c8a1757": {
+      "article": [
+        272,
+        176,
+        158,
+        "ok",
+        "75a221bb23eb8ad2a2e02528755113f7e91e2975dc28d649561ed4d43ff67834"
+      ],
+      "markdown": [
+        914,
+        187,
+        166,
+        "ok",
+        "f6b86f6c784a79925ff5cf70c5e7f2c521c94f6575344d47f6a084cc7ba373e4"
+      ],
+      "text": [
+        200,
+        187,
+        184,
+        "ok",
+        "b76b63fd73dfe7da1cfabd4de256b7d6aadff4dea23af83014e4c82afb41bf08"
+      ],
+      "trafilatura_md": [
+        200,
+        187,
+        184,
+        "ok",
+        "1291f9eafbdd9526e5b5a88582a73c81034e3ad42968be063bd2ae7c057a89e6"
+      ],
+      "words": 187
+    },
+    "e96c04e87a6c9b36a26936acda2b46618757daaced20c7e8e31ab9e2b42feda5": {
+      "article": [
+        4494,
+        4478,
+        4465,
+        "ok",
+        "fbca87f69f5ae9a3a6da3d6a03c84c9271aba0f6179ce159fa5e17b5c403487d"
+      ],
+      "markdown": [
+        5728,
+        4485,
+        4482,
+        "ok",
+        "49e7ab9aa2cde78b7138013e3ac18c2daf42552ad5101a88d535bebe23b25e72"
+      ],
+      "text": [
+        3097,
+        3073,
+        2903,
+        "ok",
+        "3ee57f5f816579bbb5596d9c4a94a543be2f0cb3d09e9434bb15c224df5a24db"
+      ],
+      "trafilatura_md": [
+        3108,
+        3090,
+        2929,
+        "ok",
+        "521cd997110c4bbaa52e98722c1dc7bb1545078181edd1d8a74543b16698bb8e"
+      ],
+      "words": 4485
+    },
+    "eb7ddc321c3b4f1431fe1bf80df5b6da8a7fbdae33df3311b65bc9a69903352b": {
+      "article": [
+        8520,
+        8504,
+        8434,
+        "ok",
+        "9471ff67dcc7bde2b97f1ea61c6297a6a407edf6e7bff4556ca1d8a730a7eda1"
+      ],
+      "markdown": [
+        8843,
+        8540,
+        8299,
+        "ok",
+        "9abdbdeae402d523bfe4062609b1e320ebbf8c2b84769109fa0f5137c44013ff"
+      ],
+      "text": [
+        8329,
+        8317,
+        7972,
+        "ok",
+        "cd48493c000d91894b65ffa614ec4403fa6eac32946051a4ab43f4682d2c48ee"
+      ],
+      "trafilatura_md": [
+        8343,
+        8341,
+        8015,
+        "ok",
+        "a3bfd88d7baa09f480ebd31c4981a115fb530b0e94609db6105dc6d2f975ef79"
+      ],
+      "words": 8582
+    },
+    "ee4f86480c9007a75f3bd3ab16430a3e3c264df5a6af7f029d96e947a671ab55": {
+      "article": [
+        40327,
+        40327,
+        40324,
+        "ok",
+        "83a137586bee7dd6bed6af245418666c108e68cd40c987c6282f526d20cf2fda"
+      ],
+      "markdown": [
+        40455,
+        40331,
+        40324,
+        "ok",
+        "7eac84a4b98f9f06559507b65470303289a38dbea29f97d9e6db2cbc0bd4f6c4"
+      ],
+      "text": [
+        40263,
+        40242,
+        40176,
+        "ok",
+        "5f07362de53ab3b406c6c39b20f43a0d5c5ba775a1102767d3acbb68a2568338"
+      ],
+      "trafilatura_md": [
+        40263,
+        40242,
+        40176,
+        "ok",
+        "2a69c4cb098b55234d1cba5523760ca5b0367004925cb1c7821cda05395e6dc5"
+      ],
+      "words": 40331
+    },
+    "ee9e8c863ad04cb2f20513569a44e26f8c2f64eed4048cef5495c919e897b445": {
+      "article": [
+        256,
+        256,
+        168,
+        "ok",
+        "c3f635a47ff6744b6c3bb33d525435b489bc63c891b2b57e36a788178b27b4cb"
+      ],
+      "markdown": [
+        582,
+        538,
+        530,
+        "ok",
+        "97ccaa80c9115a3cb81484be072013e75247174a0d97d776c45dea3e0493d5b2"
+      ],
+      "text": [
+        446,
+        446,
+        443,
+        "ok",
+        "2f982604d8208610b2c8842928f004607b213570d1da77267ac68dfc6776b61a"
+      ],
+      "trafilatura_md": [
+        446,
+        446,
+        443,
+        "ok",
+        "97b7d32369d8fe3fd8a68cf7b24d09a6ea3d8abd486b43a2feb9d9c220fb3990"
+      ],
+      "words": 540
+    },
+    "f08fef0465df11bcf771f71241da5815d48bce2d917aa0a9c046ea6f822384c5": {
+      "article": [
+        447,
+        440,
+        433,
+        "ok",
+        "0209c6c4d71d4c1fd2f42f6470b2ac6936bcbd6279680c2e9fdd68718e7a0f77"
+      ],
+      "markdown": [
+        11102,
+        8349,
+        7776,
+        "ok",
+        "cbb64dd2ac181140f7d6a8cde9d9eada39f0df474caed44b85fd6e9fc625288e"
+      ],
+      "text": [
+        439,
+        437,
+        433,
+        "ok",
+        "9ca10ec8a4eea56d34a7abe7fae702f0c961950c3e40a45a19f0b376c7f2ba7e"
+      ],
+      "trafilatura_md": [
+        439,
+        437,
+        433,
+        "ok",
+        "134758cf2a21d7a592206f66451b22a7bd157f4a67a28669c757b0d58db2a95f"
+      ],
+      "words": 8349
+    },
+    "f445dc92a8181884a3c430937542e1fd6f22f2c52c42e439edfe2ac0125824ee": {
+      "article": [
+        1982,
+        1934,
+        1929,
+        "ok",
+        "9f44df4acc77bdbcf1eff33d95076dc06dab4b3be3ce6a685e059624532e80ea"
+      ],
+      "markdown": [
+        2007,
+        1940,
+        1934,
+        "ok",
+        "4b786c0513d8988b611c71f778a9c9b682634f516b606a6e76d70156287c37ce"
+      ],
+      "text": [
+        1852,
+        1803,
+        1771,
+        "ok",
+        "0e6c95b8ef79597ee709b929259caedfbd70c467b3546adcc4c7777fa63d9765"
+      ],
+      "trafilatura_md": [
+        1852,
+        1803,
+        1771,
+        "ok",
+        "a398de53513f04f52b45415448c76ae2eb485b6e14d5aa8863ee1ae2462cf512"
+      ],
+      "words": 1940
+    },
+    "f5e7401002ca7c87ca1d5c4c1405543614907893c17039df177e1ab358f3eb87": {
+      "article": [
+        7522,
+        7327,
+        7247,
+        "ok",
+        "3073dd6329ff9873570696a1d87d240cad0cd7fa69727c8a33b3afad12f7d03f"
+      ],
+      "markdown": [
+        8048,
+        7435,
+        7420,
+        "ok",
+        "8aa275c4a69dd1be3fc97068ecee04eebb61b79024901cb0834b40d25fb31a92"
+      ],
+      "text": [
+        7025,
+        6833,
+        6735,
+        "ok",
+        "349378d32bc33dcde7a7d75e000bd59cf33cdf5f5ee1d7191383488e7361a764"
+      ],
+      "trafilatura_md": [
+        7261,
+        7077,
+        6992,
+        "ok",
+        "b5c6f39386112a2c32f4b020d5328bd7486f4177162b1d7e9d38bad5ff82081d"
+      ],
+      "words": 7435
+    },
+    "f894dd9d819d5a3b7140bdaba0050adc53577ad9b93be3964ed7da944bae0941": {
+      "article": [
+        2894,
+        2848,
+        2710,
+        "ok",
+        "6df1562035165a05f9a4b4804aa5622894214985c2d6493bc211f9cb54a64a62"
+      ],
+      "markdown": [
+        3365,
+        2857,
+        2716,
+        "ok",
+        "5f7b8b531e02a7e119e7fb68f22da2226f5d2a74879755a39314f832b6ba3f51"
+      ],
+      "text": [
+        2894,
+        2848,
+        2710,
+        "ok",
+        "7572296b79a482bc25c0af2404e71fccda10edf1c9489b112e1aad7fd03eb2d9"
+      ],
+      "trafilatura_md": [
+        2894,
+        2848,
+        2710,
+        "ok",
+        "d30470eb4719930ec9ce08924acf3b4e9644b6888e397d58bb48fccf468610ef"
+      ],
+      "words": 2857
+    },
+    "f8bafacf389b964d7b3e93fd4b4fa58fc4e324e67b870c012df051cc6e6965e7": {
+      "article": [
+        313,
+        313,
+        310,
+        "ok",
+        "85c966d7c2c5a85c256438280844fcb199fbc94411c8c99327d48faec7f198bf"
+      ],
+      "markdown": [
+        656,
+        318,
+        306,
+        "ok",
+        "5e61d3031c26d7fc8d49bd0393ad6441e34a9d586afb43e2aa96fd9eaf24289e"
+      ],
+      "text": [
+        314,
+        314,
+        311,
+        "ok",
+        "d0ee38ccbc4cd2871d16d80ca42550a225ffabc946f5d8870f2d9b3e6d2c05db"
+      ],
+      "trafilatura_md": [
+        314,
+        314,
+        311,
+        "ok",
+        "53bdd47557706b6763d3534e8ffadd28fcd6b5c74984dc1a5428ec53781b186c"
+      ],
+      "words": 318
+    },
+    "fb721ef9b9ab1864847a1eb6e1efa6b4fd1821a2c75abaffb292f6d5543d0920": {
+      "article": [
+        557,
+        432,
+        418,
+        "ok",
+        "f8ab21940a7467e0504e1c9b15309b8a1efdbdd2b35d659c0427b3cca1dcf04b"
+      ],
+      "markdown": [
+        1475,
+        469,
+        466,
+        "ok",
+        "afec4cd3b8bd45cb55c9b2db2dc3abc6528532ed2d72a3ba3508a9912ca4ec38"
+      ],
+      "text": [
+        462,
+        393,
+        373,
+        "ok",
+        "3d8960f02211ba346de8f95ad49305bf082ea771086444db62b5853abd4bab57"
+      ],
+      "trafilatura_md": [
+        529,
+        437,
+        424,
+        "ok",
+        "a2b0c60c9a61be6099ceee830ef4b975b2807a46681c86089d2133d7292777f9"
+      ],
+      "words": 469
+    },
+    "fcbb9f1d49740b02f13daf6a369e2d716dbb9a2c719275597662542e12825f3e": {
+      "article": [
+        372,
+        343,
+        334,
+        "ok",
+        "3b14767c41385be82dd529b489f3fca1b0a9df314a24f0a6b7c3e669e15f168d"
+      ],
+      "markdown": [
+        467,
+        378,
+        369,
+        "ok",
+        "ae606e982a741bc346783a18010c32aaa1fa44151fb57633935edd285c0aadda"
+      ],
+      "text": [
+        387,
+        355,
+        349,
+        "ok",
+        "0f7611f7d2ecde688ec88c194b677c140ae8c8242b216c8c811b9f1aa61b46a1"
+      ],
+      "trafilatura_md": [
+        387,
+        355,
+        349,
+        "ok",
+        "3f520816e89481b7920e35c1980cc4686ba5120031c899e58a17e0a3c7e7141a"
+      ],
+      "words": 378
+    },
+    "fd7ece3315457f14804890bf9fbac95d9e6c59f96cc4771aaab37456ab8941ed": {
+      "article": [
+        2647,
+        2581,
+        2578,
+        "ok",
+        "074686d6d1f3bd3484d73fb1d4efa5bde8bd5d8a75c3dc4f64c6b6d2ea885e24"
+      ],
+      "markdown": [
+        2654,
+        2581,
+        2578,
+        "ok",
+        "64d1061d9fd040b257f57b4a941168430c77970776977e6554d1978b433c007a"
+      ],
+      "text": [
+        2620,
+        2563,
+        2536,
+        "ok",
+        "ecfc9d0d276dd04e864d379e398620f8914340b36c649861586cd706b7ce659b"
+      ],
+      "trafilatura_md": [
+        2620,
+        2563,
+        2536,
+        "ok",
+        "3f0c04c0bc46485b8edfc3129b93b0b17a2d1c001aae873ee389e79ba8767c93"
+      ],
+      "words": 2581
+    },
+    "ff19c75ab2cbeae44c54ebf3b5db6134c3b0ebf0e0250f6eca366dc286c6b3bf": {
+      "article": [
+        6794,
+        6794,
+        6791,
+        "ok",
+        "7fc27efefc44e32eaf0bffe15e603f81dacc2fadde2268ef0b85c1fe05aa97e2"
+      ],
+      "markdown": [
+        7376,
+        6805,
+        6799,
+        "ok",
+        "667dcb02d04b0f6254eb5135cde7a76d8e3ac689c67225ef01449bcf9cbb1b48"
+      ],
+      "text": [
+        6794,
+        6794,
+        6791,
+        "ok",
+        "ae4b69fd0d9a935d65775d490f43fe3c842d6857ee42fc6b8b36e5f262a42050"
+      ],
+      "trafilatura_md": [
+        6794,
+        6794,
+        6791,
+        "ok",
+        "c46fc215378af397268bf5178f4e44084821a4b798fde3ac979252482ae685fd"
+      ],
+      "words": 6805
+    },
+    "ff653cf59a9d6222ae2a60761a74d72e585e7a907acaf06e84c86d7a3c164b99": {
+      "article": [
+        312,
+        279,
+        246,
+        "ok",
+        "8fc42d79834082daab048615ede3e49e2d0c5f312326047871499d30ee33d221"
+      ],
+      "markdown": [
+        314,
+        279,
+        246,
+        "ok",
+        "a16f97e23cebc4af2c8140e125f75396b43f351ae545458e07955a4905879c1a"
+      ],
+      "text": [
+        256,
+        235,
+        194,
+        "ok",
+        "b1f77e5b8d8caf7d3b1c001aeb01d2c09b98af9bb207e959a046f91ecc694913"
+      ],
+      "trafilatura_md": [
+        256,
+        235,
+        194,
+        "ok",
+        "5360d9e977e1982b1e6cba9976d0191add4c355505b463bd585faf40b1f0af32"
+      ],
+      "words": 359
+    }
+  },
+  "scores": {
+    "article": {
+      "empty": 3,
+      "errors": 1,
+      "f1": 0.8453653904493142,
+      "four": 0.8284854112431524,
+      "paired95": [
+        -0.044551677053830736,
+        0.02524831054132437
+      ]
+    },
+    "markdown": {
+      "empty": 3,
+      "errors": 3,
+      "f1": 0.7267157972464556,
+      "four": 0.7112953184923769,
+      "paired95": [
+        -0.16565570188235318,
+        -0.08701286433431087
+      ]
+    },
+    "text": {
+      "empty": 0,
+      "errors": 0,
+      "f1": 0.8527948124420334,
+      "four": 0.8322984009589757
+    },
+    "trafilatura_md": {
+      "empty": 0,
+      "errors": 0,
+      "f1": 0.8532187719770815,
+      "four": 0.8323566132421558
+    }
+  }
+}

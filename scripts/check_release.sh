@@ -18,6 +18,8 @@ python3 -I -B scripts/form_labels.py "$work/spider"
 python3 -I -B scripts/batch_extract.py "$work/spider"
 python3 -I -B scripts/frontier_release.py "$work/spider"
 python3 -I -B scripts/reader_file.py "$work/spider"
+python3 -I -B scripts/main_markdown.py "$work/spider"
+python3 -I -B scripts/repair_html.py "$work/spider"
 python3 -I -B scripts/filter_controls.py "$work/spider"
 python3.12 -m venv "$work/python"
 py=$work/python/bin/python

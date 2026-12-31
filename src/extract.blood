@@ -26,9 +26,11 @@ priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
 // saved-file reader. Keep its absolute byte ceiling and tree checks here.
 priv const READER_FILE_BYTES: u64 = 4194304
 
-priv fn parse_reader_html(html: str) -> bsoup.Soup fails { ExtractError } {
+priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Soup fails { ExtractError } {
     if html.len() > READER_FILE_BYTES { fail .Limit }
-    let page = try { bsoup.Soup.parse(html)? } catch { _ => fail ExtractError.Html }
+    let options = bsoup.ParseOptions {}
+    if first_attribute { options.duplicate_attr = .Ignore }
+    let page = try { bsoup.Soup.parse_with(html, move options)? } catch { _ => fail ExtractError.Html }
     // Bound traversal without allocating a second vector for the entire tree.
     let cursor = page.root()
     let nodes = 0u64
@@ -37,7 +39,7 @@ priv fn parse_reader_html(html: str) -> bsoup.Soup fails { ExtractError } {
         if nodes > 100000 { fail .Limit }
         cursor = next
     }
-    repair_attributes(mut page, html)?
+    repair_attributes(mut page, html, first_attribute)?
     move page
 }
 

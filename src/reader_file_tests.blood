@@ -11,7 +11,10 @@ test "saved reader file opt-in rejects network, renderers and unrelated commands
         assert (try read_args([cmd.clone(), "f", "--large-file", "--renderer", "r"])) is .Err(_)
         assert (try read_args([cmd.clone(), "f", "--large-file", "--large-file"])) is .Err(_)
     }
-    for cmd in ["markdown", "discover", "extract", "inspect", "record", "export", "fetch", "crawl"] {
+    assert read_args(["markdown", "f", "--large-file", "--main"])?.main_only
+    assert (try read_args(["markdown", "https://example.org/", "--large-file"])) is .Err(_)
+    assert (try read_args(["markdown", "f", "--renderer", "r", "--large-file"])) is .Err(_)
+    for cmd in ["discover", "extract", "inspect", "record", "export", "fetch", "crawl"] {
         assert (try read_args([cmd.clone(), "f", "--large-file"])) is .Err(_)
     }
 }

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.25, [compare the two Markdown modes and article text](webmain/DEVELOPMENT.md), [check the original measurements](webmain/RESULTS.md), and [compare optional HTML repair with Cheerio and lxml](optional_markup/).
+
 For 0.24, [check attribute decoding and generated paths](attributes/), [compare small HTTPS windows with aiohttp and lxml](poolstore/), and [review the mixed-page evaluation protocol](webmain/MEASUREMENT.md).
 
 For 0.23, [check the changes on the same 295 articles](prospective/DEVELOPMENT.md). The first scores stay separate from this development replay.

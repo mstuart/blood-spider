@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.24 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.25 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -40,7 +40,7 @@ page, = Spider().extract_many([html], memory="layouts.json", recover_at=88)
 assert [row.data["price"] for row in page.unwrap()] == [14, 19]
 ```
 
-Use `extract(html, memory="layouts.json")` to review a single page. Without `recover_at`, the first price stays `None` with status `candidate`. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.
+Use `extract(html, memory="layouts.json")` to review a single page. Without `recover_at`, the first price stays `None` with status `candidate`. The client rejects any reply marked `recovered` unless you set a threshold. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.
 
 ## Reuse one extraction worker
 
@@ -61,6 +61,8 @@ with spider.extract_session(schema="examples/product.json") as session:
 Choose exactly one of `schema`, `baseline` or `memory`. A baseline or memory also accepts `recover_at` from 75 to 100. The worker starts immediately and loads the trusted file once. Keep it unchanged until the first reply confirms startup. To load a changed file, open a new session. An invalid file can surface on the first extraction or when closing an unused session.
 
 Call one method at a time. A rejected page leaves the worker usable. `extract_many` preserves page order and returns each rejection in `page.error`. `extract` raises `SpiderError` for a rejected page. Both keep rows with fields that need review. Check their status before using the data.
+
+Open a separate session in each process. If Python forks while a session is open, the child releases its copies of the pipes. Using the inherited session raises `SpiderError` in the child. Closing it there leaves the parent's worker running.
 
 Each call accepts up to 1,000 pages and 16 MiB of encoded input including line endings. The limit per JSON string is 4 MiB and Spider accepts up to 2 MiB of HTML per page. Replies are capped at 64 MiB per call. The worker's diagnostic stream is limited to 1 MiB for the entire session. Invalid input is rejected before sending the batch. The timeout applies separately to each batch exchange and to closing the worker. Idle time between calls is unrestricted.
 

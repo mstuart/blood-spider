@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.24.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.25.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -8,7 +8,7 @@ priv const HELP: str = r#"spider 0.24.0 — extract web data and detect selector
   spider seeds FILE --from feed|csv
   spider catalog URL
   spider browser PLAN.json
-  spider query INPUT --query PLAN.json
+  spider query INPUT --query PLAN.json [--repair-html]
   spider xpath INPUT --xpath EXPRESSION [--xml] [--output FILE]
   spider shell INPUT
   spider inspect FILE [--schema FILE | --baseline FILE [--recover-at N]] --output REPORT.html
@@ -23,17 +23,18 @@ priv const HELP: str = r#"spider 0.24.0 — extract web data and detect selector
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
-  spider batch article|markdown
+  spider batch article
+  spider batch markdown [--main]
   spider batch collection [--filter-controls]
   spider batch links [BASE_URL]
-  spider batch css SELECTOR
-  spider batch xpath PATH
+  spider batch css SELECTOR [--repair-html]
+  spider batch xpath PATH [--repair-html]
   spider jsonld INPUT [--type NAME] [--output FILE]
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]
   spider collection INPUT [--text] [--filter-controls] [--large-file] [--output FILE]
   spider article INPUT [--text] [--large-file] [--output FILE]
-  spider markdown INPUT [--output FILE]
+  spider markdown INPUT [--main] [--large-file] [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
   spider fetch URL [network options]
   spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
@@ -54,10 +55,12 @@ priv const HELP: str = r#"spider 0.24.0 — extract web data and detect selector
 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 With --collections, add --filter-controls to omit likely menus, sorting and filters.
-For article and collection, --large-file accepts saved HTML up to 4 MiB without a renderer.
+For article, collection and markdown, --large-file accepts saved HTML up to 4 MiB without a renderer.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
 For extract with CSS or XPath, --values returns a JSON array of strings.
+Use --repair-html on saved HTML queries, direct extract or batch css/xpath
+to keep first duplicate attributes and repair common omitted closing tags.
 Use --output FILE to save the result instead of writing stdout.
 Network options: --https-pool FILE or --cookies FILE, --timeout-ms N --retries N --delay-ms N.
 Use --renderer FILE.mjs for inline JavaScript on fetch, extract, record or crawl.
@@ -78,6 +81,8 @@ priv struct Options {
     text: bool = false
     filter_controls: bool = false
     large_file: bool = false
+    main_only: bool = false
+    repair_html: bool = false
     values: bool = false
     articles: bool = false
     collections: bool = false
@@ -153,12 +158,19 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         i += 1
         if cmd == "learn" && key == "--approve" { continue }
         if (cmd == "crawl" || offline) && key == "--discover" { cfg.discovery = true; continue }
+        if key == "--repair-html" {
+            if cmd != "extract" && cmd != "query" { fail .Option }
+            if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
+            cfg.repair_html = true
+            continue
+        }
         if cmd == "extract" && key == "--values" { cfg.values = true; continue }
         if (cmd == "collection" || cmd == "crawl" || offline) && key == "--filter-controls" {
             cfg.filter_controls = true
             continue
         }
-        if (cmd == "article" || cmd == "collection") && key == "--large-file" {
+        if cmd == "markdown" && key == "--main" { cfg.main_only = true; continue }
+        if (cmd == "article" || cmd == "collection" || cmd == "markdown") && key == "--large-file" {
             if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
             cfg.large_file = true
             continue
@@ -232,7 +244,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         } else { fail .Option }
     }
     if cfg.filter_controls && cmd != "collection" && !cfg.collections { fail .Option }
-    if cfg.large_file && !cfg.net.renderer.is_empty() { fail .Option }
+    if (cfg.large_file || cfg.repair_html) && !cfg.net.renderer.is_empty() { fail .Option }
+    if cfg.repair_html && cmd == "extract" && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
     if cmd == "refresh" && (!web_url(cfg.input) || cfg.cache.is_empty() || seen.contains("--cookies") ||
         seen.contains("--https-pool") || seen.contains("--renderer") || cfg.cache == "-" || cfg.output == "-" ||
         cfg.output.contains("://") || cfg.cache.contains("://")) { fail .Value }

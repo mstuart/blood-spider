@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.24 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.25 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -45,7 +45,7 @@ const [page] = await new Spider().extractMany([html], {
 if (page.value) console.log(page.value.map((row) => row.data.price)); // [14, 19]
 ```
 
-Use `extract(html, { memory: "layouts.json" })` to review a single page. Without `recoverAt`, the first price stays `null` with status `candidate`. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.
+Use `extract(html, { memory: "layouts.json" })` to review a single page. Without `recoverAt`, the first price stays `null` with status `candidate`. The client rejects any reply marked `recovered` unless you set a threshold. A baseline or memory file accepts an integer threshold from 75 to 100. Extraction leaves the file unchanged.
 
 ## Reuse the extractor across batches
 

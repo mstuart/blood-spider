@@ -111,8 +111,9 @@ priv fn prepare_selection(cfg: Options) -> CliSelection needs { std.sys.Fs } fai
     .Direct(move field)
 }
 
-priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField, compact: bool = false) fails { Problem } {
-    let values = try { prepared.select_values(page.html)? } catch { e => fail problem("selection failed ($e)") }
+priv fn emit_values(mut writer: Writer, page: Page, spec: Contract, prepared: PreparedField, compact: bool = false,
+    repair_html: bool = false) fails { Problem } {
+    let values = try { select_html(prepared, page.html, repair_html)? } catch { e => fail problem("selection failed ($e)") }
     if writer.format == .Json || writer.format == .Jsonl {
         append_direct_json(mut writer, page.url, values.view_of(), compact) ?? fail problem("result too large")
         return
@@ -173,14 +174,17 @@ priv fn run_cli(cfg: Options) -> u8
         return write_result("", result, 0)?
     }
     if cfg.command == "markdown" {
-        let result = markdown(one_page(cfg)?.html) ?? fail problem("cannot convert document")
+        let doc = reader_document(cfg)?
+        let result = try {
+            if cfg.main_only { write_main_markdown(mut doc.page)? } else { doc.markdown()? }
+        } catch { e => fail problem("cannot convert document ($e)") }
         return write_result(cfg.output, result, if result.is_empty() { 1 } else { 0 })?
     }
     if cfg.command == "shell" { return query_shell(one_page(cfg)?.html)? }
     if cfg.command == "query" {
         let plan = read_file(cfg.extra, 131072)?
         let page = one_page(cfg)?
-        let result = try { query_json(page.html, plan)? } catch { e => fail problem("invalid query ($e)") }
+        let result = try { query_html(page.html, plan, cfg.repair_html)? } catch { e => fail problem("invalid query ($e)") }
         return write_result(cfg.output, "$result\n", 0)?
     }
     if cfg.command == "browser" { return live_browser(cfg.input)? }
@@ -227,7 +231,7 @@ priv fn run_cli(cfg: Options) -> u8
             if partial { writer.issues += 1 }
         } else { pages.push(one_page(cfg)?) }
         for page in pages {
-            if selection is .Direct(field) { emit_values(mut writer, page, spec, field, cfg.values)? }
+            if selection is .Direct(field) { emit_values(mut writer, page, spec, field, cfg.values, cfg.repair_html)? }
             else if selection is .Rows(plan) {
                 // Index pages often have no product rows. Skip those pages only.
                 // A matching row with a failed contract must still fail the run.
@@ -277,7 +281,14 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
             Problem { message, code } => { std.sys.Stdio.eprintln("spider: $message"); code },
         }
     }
+    if args.len() == 4 && args[0] == "batch" {
+        if (args[1] != "css" && args[1] != "xpath") || args[3] != "--repair-html" ||
+            args[2].is_empty() || args[2].starts_with("--") { return 2 }
+        return serve_batch(args[1], args[2], .None, true)
+    }
     if args.len() == 3 && args[0] == "batch" {
+        if args[2] == "--repair-html" { return 2 }
+        if args[1] == "markdown" && args[2] == "--main" { return serve_batch("markdown", args[2]) }
         if args[1] == "collection" && args[2] == "--filter-controls" { return serve_batch("collection", args[2]) }
         if args[2].is_empty() || (args[1] != "links" && args[1] != "css" && args[1] != "xpath") { return 2 }
         return serve_batch(args[1], args[2])
@@ -286,7 +297,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.24.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.25.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

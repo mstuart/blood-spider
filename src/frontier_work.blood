@@ -113,13 +113,20 @@ priv fn work_policy(origin: str, opts: CrawlOptions, mut pool: Option<std.sys.Pi
     move result
 }
 
-priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>) -> WorkResult
-    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
+priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>, local_path: str = "")
+    -> WorkResult needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
     if !valid_lease(lease,frontier_now()) { fail problem("invalid or expired lease") }
     let opts = cfg.net.clone()
     if lease.origin.starts_with("http://") { opts.https_pool = "" }
     let plan = prepare_field(Field { name: "value", css: cfg.selector.clone() }) ?? fail problem("invalid selector")
-    let pool = start_pool(lease.items[0].url,opts) ?? fail problem("cannot open HTTPS pool")
+    let pool = start_pool(lease.items[0].url,opts) ?? {
+        // A local worker owns its claim and hasn't sent any requests yet.
+        // After dispatch only expiry or an explicit release can return it.
+        if !local_path.is_empty() {
+            release_work(local_path,lease,0) ?? fail problem("cannot open HTTPS pool or release local claim")
+        }
+        fail problem("cannot open HTTPS pool")
+    }
     defer close_pool(move pool)
     let start = std.sys.Clock.now()
     let wait = 0u64
@@ -220,7 +227,7 @@ priv fn frontier_command(args: [str]) -> u8
         }
         // A retry must fetch the current robots policy even in a long-lived worker.
         if refresh { cache.clear() }
-        let result = execute_work(cfg,lease,mut cache)?
+        let result = execute_work(cfg,lease,mut cache,path)?
         commit_work(path,result) ?? fail problem("work lease expired or queue unavailable")
         processed += result.pages.len()
         for page in result.pages {

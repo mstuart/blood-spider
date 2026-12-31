@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.24.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.25.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -33,7 +33,7 @@ Blood Spider 0.24.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `query INPUT --query PLAN.json`                                      | [Chain selectors and projections](../query.md)                                                                                                                     |
 | `xpath INPUT --xpath EXPRESSION [--xml]`                             | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
-| `markdown INPUT`                                                     | Convert the body of a document to Markdown                                                                                                                         |
+| `markdown INPUT [--main] [--large-file]`                             | [Convert a document or its main content](../query.md#keep-the-main-content) to Markdown                                                                            |
 | `fetch URL`                                                          | Decoded page HTML, with optional rendering                                                                                                                         |
 | `extract INPUT`                                                      | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
 | `record INPUT --schema FILE`                                         | A verified snapshot containing HTML, schema, fingerprints and expected values                                                                                      |
@@ -45,13 +45,15 @@ Blood Spider 0.24.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `crawl URL`                                                          | Pages in breadth-first order, stories with `--articles` or extracted rows with `--css`, `--xpath` or `--schema`                                                    |
 | `mcp [--origin URL]`                                                 | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                                                         |
 
+For saved HTML with duplicate attributes or omitted closing tags, [try `--repair-html`](../query.md#repair-common-html-omissions-in-saved-pages) on a query, a direct selector or a CSS or XPath batch.
+
 Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of strings in document order, including duplicates. For example, `./spider extract examples/original.html --css h1 --values` prints `["Field Notes"]`. An empty result prints `[]` and exits with code 1. Omit `--format` when using `--values`.
 
 A direct selector returns one row per match by default. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
 ### Process saved pages in a batch
 
-Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. The `--large-file` option applies only to a single saved file.
+Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. The `--large-file` option applies only to a single saved file.
 
 Run `spider batch article`, `spider batch collection` or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
@@ -197,7 +199,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.24.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.25.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -274,7 +276,7 @@ test "read a heading" {
 | `catalog(url)`                                                     | Return a JSON array of public storefront variants                                                                       |
 | `Document.parse(html)`                                             | Parse once for repeated `css`, `xpath` and `query` calls                                                                |
 | `query_json(html, plan)`                                           | Execute a query plan and return a JSON count and values                                                                 |
-| `markdown(html)`                                                   | Convert an HTML document to Markdown                                                                                    |
+| `markdown(html)` or `main_markdown(html)`                          | Convert an HTML document to Markdown                                                                                    |
 | `sitemap_urls(input, alternates)`                                  | Read sitemap locations and optionally their XHTML language alternatives                                                 |
 | `seed_urls(input, kind)`                                           | Read a list of starting URLs from saved content                                                                         |
 | `open_session(url, options)` and `session.next_page()`             | Pull pages with an optional HTTPS worker. Always `defer spider.CrawlSession.close(move session)`                        |

@@ -1,0 +1,134 @@
+namespace spider
+
+// Keep formatting by choosing an HTML subtree before running the existing
+// Markdown writer. Track the amount of linked and independent text together.
+priv struct MdSpan {
+    node: bsoup.Node
+    bytes: u64 = 0
+    links: u64 = 0
+    prose: u64 = 0
+    heads: u64 = 0
+    inside: bool = false
+    rank: u64 = 0
+}
+
+priv fn md_landmark(tag: str, role: str, mark: str) -> u64 {
+    if tag == "main" || role == "main" { return 3 }
+    if tag == "article" || role == "article" { return 2 }
+    if tag != "div" && tag != "section" { return 0 }
+    for token in mark.split_whitespace() {
+        if token == "main" || token == "content" || token == "main-content" ||
+            token == "main-content-area" || token == "page-content" || token == "maincontent" ||
+            token == "article-content" || token == "post-content" || token == "entry-content" ||
+            token == "article-body" || token == "post-body" || token == "story-body" { return 1 }
+    }
+    0
+}
+
+priv fn md_secondary(mark: str) -> bool {
+    for word in mark.split_whitespace() {
+        if word == "nav" || word == "menu" || word == "menus" || word == "navigation" ||
+            word == "topbar" || word == "sidebar" || word == "toolbar" || word == "breadcrumb" ||
+            word == "breadcrumbs" || word == "footer" || word == "masthead" || word == "page-footer" ||
+            word == "site-header" || word == "site-footer" || word == "copyright" || word == "pagination" ||
+            word == "comments" || word == "comment-list" || word == "comments-area" ||
+            word == "sharing" || word == "share" || word == "share-buttons" || word == "social" ||
+            word == "cookie-banner" || word == "subscribe" || word == "newsletter" ||
+            word == "related" || word == "related-posts" || word == "recommendations" ||
+            word == "advertisement" || word == "feedback" || word == "sponsored" { return true }
+    }
+    false
+}
+
+priv fn md_omit(tag: str, role: str) -> bool {
+    tag == "nav" || tag == "footer" || tag == "aside" || tag == "iframe" || tag == "button" ||
+        tag == "dialog" || tag == "select" || tag == "canvas" || tag == "svg" ||
+        role == "navigation" || role == "complementary" || role == "contentinfo" ||
+        role == "search" || role == "dialog" || role == "menu" || role == "toolbar"
+}
+
+// Defer pruning until each subtree is measured. A form can wrap the whole
+// document and a layout class can enclose a complete article.
+priv fn md_scope(mut page: bsoup.Soup) -> bsoup.Node fails { ExtractError } {
+    let candidates: Vec<MdSpan> = []
+    let stack: Vec<MdSpan> = []
+    let current = MdSpan { node: page.root() }
+    let cursor = page.first_child(current.node)
+    loop {
+        if cursor is .Some(n) {
+            cursor = page.next_sibling(n)
+            if page.kind(n) is .Text | .CData {
+                current.bytes += page.data(n).trim().len()
+                continue
+            }
+            if !(page.kind(n) is .Tag) { continue }
+            let tag = tag_name(page, n)
+            let role = std.text.ascii_lower_str(signal(page,n,"role",""))
+            if md_skip(page,n) || md_omit(tag, role) || page.has_attr(n, "inert") ||
+                (tag != "s" && tag != "del" && tag != "strike" && inactive_markup(page,n)) {
+                page.decompose(n)
+                continue
+            }
+            if stack.len() >= 1024 { fail .Limit }
+            let rank = md_landmark(tag,role,article_marker(page,n))
+            let child = MdSpan { node: n, rank, inside: current.inside || rank > 0 }
+            stack.push(std.mem.replace(mut current, move child))
+            cursor = page.first_child(n)
+            continue
+        }
+        if stack.is_empty() { break }
+        let node = current.node
+        cursor = page.next_sibling(node)
+        let tag = tag_name(page, node)
+        if tag == "a" { current.links = current.bytes }
+        if tag == "h1" && current.bytes > 0 { current.heads += 1 }
+        if (tag == "p" || tag == "pre") && current.bytes >= 80 && current.links * 3 <= current.bytes {
+            current.prose += 1
+        }
+        let parent = stack.pop() ?? fail ExtractError.Limit
+        let controls = current.rank == 0 && tag != "html" && tag != "body" && current.prose < 3 &&
+            current.heads == 0 && (md_secondary(article_marker(page,node)) ||
+                (tag == "header" && !parent.inside) ||
+                (tag == "form" && current.prose == 0 && current.bytes < 300) ||
+                ((tag == "ul" || tag == "ol") && current.links > 0 && !parent.inside &&
+                    current.links * 10 > current.bytes * 9 && current.bytes > 200))
+        if controls {
+            page.decompose(node)
+        } else {
+            parent.bytes += current.bytes
+            parent.links += current.links
+            parent.prose += current.prose
+            parent.heads += current.heads
+            if current.rank > 0 && current.bytes > 0 { candidates.push(move current) }
+        }
+        current = move parent
+    }
+    let scope = page.root()
+    let priority = 0u64
+    let weight = current.bytes * 5 - current.links * 4
+    for part in candidates {
+        if page.is_decomposed(part.node) { continue }
+        let mass = part.bytes * 5 - part.links * 4
+        if mass * 2 <= weight || (current.prose >= 4 && part.prose * 2 < current.prose) { continue }
+        if part.rank > priority {
+            scope = part.node
+            priority = part.rank
+        }
+    }
+    scope
+}
+
+priv fn write_main_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
+    let root = md_scope(mut page)?
+    let work = 0u64
+    let out = md_join(page, root, 0, .Page, mut work)?
+    if !out.is_empty() { out.push("\n") }
+    move out
+}
+
+/// Convert the main page content to Markdown, preserving code and table
+/// formatting. Use markdown() for an unfiltered conversion.
+pub fn main_markdown(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    write_main_markdown(mut page)?
+}

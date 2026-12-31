@@ -1,5 +1,31 @@
 namespace spider
 
+priv fn subheading_group(token: str) -> bool {
+    if !token.contains("sub-heading-") && !token.contains("sub-headings-") { return false }
+    for suffix in ["-area", "-body", "-content", "-container", "-sections", "-wrapper"] {
+        if token.ends_with(suffix) { return true }
+    }
+    false
+}
+
+// Older pages can place all the prose directly under BODY. Track a
+// consecutive run so a small sidebar cannot become the entire story.
+priv fn loose_paragraph(mut state: Reading, start: u64, mass: u64) {
+    if state.lines.len() != start + 1 { return }
+    let line = state.lines[start]
+    if line.links * 4 > line.text.len() { return }
+    if start != state.loose_run.end {
+        state.loose_run = Region { start }
+        state.loose_paragraphs = 0
+    }
+    if line.text.len() - line.links >= 80 { state.loose_paragraphs += 1 }
+    state.loose_run.end = start + 1
+    state.loose_run.rank += mass
+    if state.loose_paragraphs >= 6 && state.loose_run.rank > state.loose_story.rank {
+        state.loose_story = state.loose_run
+    }
+}
+
 // Some themes use the complete story as the target of sharing or
 // navigation controls. Look for sectioned prose, not just a high word
 // count. Count only visible direct text, never links or nested widgets.

@@ -440,6 +440,66 @@ def redirects(folder, origin):
     assert checked_status(folder) == dict(pending=0, leased=0, succeeded=5, failed=1)
 
 
+def pool_startup(folder, origin):
+    # A missing local executable cannot have received a request. The CLI must
+    # return the unstarted batch even if earlier work already committed.
+    helper = folder.parent / "missing-pool"
+    secure = "https://worker.invalid"
+    invoke("enqueue", "--depth", "1", folder=folder, data=f"{secure}/retry\n{secure}/next\n")
+    initial = call("claim", "--jobs", "1", folder=folder)
+    failed = dict(id=1, url=secure + "/retry", status=0, error="CrawlError.Timeout")
+    reply = dict(lease=initial, elapsed_ms=1, delay_ms=0, pages=[failed])
+    invoke("complete", folder=folder, data=json.dumps(reply))
+    assert call("requeue", "--delay-ms", "0", folder=folder)["requeued"] == 1
+    invoke("enqueue", folder=folder, data=origin + "/before-pool\n")
+    assert not invoke("changes", folder=folder)
+    flags = ("--https-pool", helper, "--delay-ms", "0", "--retries", "0")
+    assert not invoke("work", *flags, folder=folder, code=2)
+    assert checked_status(folder) == dict(pending=2, leased=0, succeeded=1, failed=0)
+    assert call("changes", folder=folder)["result"]["values"] == ["Page /before-pool"]
+    with closing(sqlite3.connect(folder / "frontier.db")) as db:
+        rows = db.execute("SELECT ticket,result FROM queue WHERE state=0 ORDER BY id").fetchall()
+        assert rows[0][0] == 0 and json.loads(rows[0][1])["error"] == failed["error"]
+        assert rows[1] == (0, None)
+
+    # A remote worker owns no queue. The coordinator can still use the original
+    # claim after remote setup fails, and must reject the earlier stale reply.
+    claim = call("claim", folder=folder)
+    assert claim["ticket"] > initial["ticket"] + 1 and claim["items"][0] == initial["items"][0]
+    assert [item["id"] for item in claim["items"]] == [1, 2]
+    invoke("execute", *flags, folder="-", data=json.dumps(claim), code=2)
+    invoke("complete", folder=folder, data=json.dumps(reply), code=2)
+    assert checked_status(folder)["leased"] == 2
+    assert call("release", "--delay-ms", "0", folder=folder, data=json.dumps(claim)) == {"released": 2}
+
+    helper.write_text(f"#!{sys.executable}\n" + r"""
+import struct
+import sys
+
+for line in sys.stdin:
+    protocol, count, _, _ = line.split()
+    assert protocol == "BSP1"
+    for _ in range(int(count)):
+        url = sys.stdin.readline().strip()
+        if url.endswith("/broken"):
+            sys.exit(1)
+        body = b"User-agent: *\nAllow: /\n" if url.endswith("/robots.txt") else b"<title>Resumed</title>"
+        sys.stdout.buffer.write(struct.pack("<7I", 0, 200, 0, 0, 0, 0, len(body)) + body)
+    sys.stdout.buffer.flush()
+""")
+    helper.chmod(0o700)
+    assert call("work", *flags, folder=folder) == dict(processed=2, failed=0)
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=3, failed=0)
+    rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+    assert [row["values"] for row in rows] == [["Resumed"], ["Resumed"], ["Page /before-pool"]]
+
+    # Once the helper has accepted a URL, a failed exchange must retain its lease.
+    invoke("enqueue", folder=folder, data=secure + "/broken\n")
+    invoke("work", *flags, folder=folder, code=2)
+    assert checked_status(folder) == dict(pending=1, leased=1, succeeded=3, failed=0)
+    assert call("claim", folder=folder) is None
+
+
 def expired_delay(folder, origin):
     invoke("enqueue", folder=folder, data=origin + "/late\n")
     invoke("work", "--lease-ms", "100", "--delay-ms", "350", folder=folder, code=2)
@@ -753,6 +813,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     if os.name=="posix":
         queue.chmod(0o755)
         invoke("status",code=2)
+        pool_startup(Path(tmp) / "pool-startup", origin)
         slow_export(Path(tmp) / "slow-export")
         slow_export(Path(tmp) / "slow-changes", "changes")
     change_feed(Path(tmp) / "changes")

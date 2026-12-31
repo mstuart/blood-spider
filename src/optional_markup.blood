@@ -1,0 +1,73 @@
+namespace spider
+
+/// Parse a saved fragment with first-attribute wins and common optional
+/// end tags. This adds no implicit container such as tbody. Existing
+/// snapshots and Document.parse keep their original parsing rules.
+pub fn Document.parse_compatible(html: str, first_attribute: bool = true, optional_ends: bool = true) -> Document fails { ExtractError } {
+    if !first_attribute && !optional_ends { return Document.parse(html)? }
+    if html.len() > 2097152 { fail .Limit }
+    let page = parse_reader_html(html, first_attribute)?
+    if optional_ends { optional_siblings(mut page)? }
+    Document { page: move page }
+}
+
+// Only direct nesting with an unambiguous local boundary. A nested list
+// or table has its own container and must never escape its outer item.
+priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
+    let tag = page.name(node)
+    let parent = page.parent(node) ?? return .None
+    let outer = page.name(parent)
+    if tag == "p" && outer == "p" { return .Some(parent) }
+    let grand = page.parent(parent) ?? return .None
+    let container = page.name(grand)
+    if tag == "li" && outer == "li" && (container == "ol" || container == "ul" || container == "menu") {
+        return .Some(parent)
+    }
+    if (tag == "dd" || tag == "dt") && (outer == "dd" || outer == "dt") && container == "dl" { return .Some(parent) }
+    if tag == "option" && outer == "option" && (container == "select" || container == "optgroup" || container == "datalist") {
+        return .Some(parent)
+    }
+    let cell = outer == "td" || outer == "th"
+    if (tag == "td" || tag == "th") && cell && container == "tr" { return .Some(parent) }
+    if tag == "tr" {
+        let row = if cell { grand } else { parent }
+        if page.name(row) != "tr" { return .None }
+        let group = page.parent(row) ?? return .None
+        let kind = page.name(group)
+        if kind == "table" || kind == "thead" || kind == "tbody" || kind == "tfoot" { return .Some(row) }
+    }
+    .None
+}
+
+priv fn optional_siblings(mut page: bsoup.Soup) fails { ExtractError } {
+    let cursor = page.root()
+    let work = 0u64
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if !(page.kind(node) is .Tag) { continue }
+        let anchor = close_optional(page, node) ?? continue
+        let tail: Vec<bsoup.Node> = [node]
+        let next = page.next_sibling(node)
+        while next is .Some(item) {
+            tail.push(item)
+            next = page.next_sibling(item)
+        }
+        // Each bsoup insertion may climb the parent chain to reject
+        // cycles. Count a conservative upper bound across the whole walk.
+        let up = page.parent(anchor)
+        while up is .Some(item) {
+            work += tail.len()
+            if work > 1000000 { fail .Limit }
+            up = page.parent(item)
+        }
+        try { page.insert_after(anchor, tail)? } catch { _ => fail ExtractError.Html }
+    }
+}
+
+priv fn selection_document(html: str, repair_html: bool) -> Document fails { ExtractError } {
+    if repair_html { Document.parse_compatible(html)? } else { Document.parse(html)? }
+}
+
+priv fn select_html(plan: PreparedField, html: str, repair_html: bool) -> Vec<str> fails { ExtractError } {
+    selection_document(html, repair_html)?.select(plan)?
+}

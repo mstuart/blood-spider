@@ -159,6 +159,20 @@ class ClientTest(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.spider.extract("x", **options)
 
+    @unittest.skipUnless(os.getenv("SPIDER_BAD_BIN"), "requires malformed reply fixture")
+    def test_unrequested_recovery_ends_session(self):
+        bad = Spider(os.environ["SPIDER_BAD_BIN"])
+        for rule in [{"schema": "s"}, {"baseline": "b"}, {"memory": "--recover-at"}]:
+            with self.subTest(rule=rule):
+                with self.assertRaisesRegex(SpiderError, "invalid extract reply"):
+                    bad.extract("changed", **rule)
+                with bad.extract_session(**rule) as session:
+                    self.assertEqual(session.extract("old")[0].data, {"fare": 42})
+                    with self.assertRaisesRegex(SpiderError, "invalid extract reply"):
+                        session.extract("changed")
+                    with self.assertRaisesRegex(SpiderError, "closed"):
+                        session.extract("old")
+
     def test_unverified_data_never_published(self):
         frame = b'{"ok":false,"rows":[{"key":"0","ok":false,"data":{"a":42},"status":{"a":"drift"}}]}\\n'
         with patch("blood_spider._execute", return_value=subprocess.CompletedProcess([], 1, frame)):

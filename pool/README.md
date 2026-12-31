@@ -11,10 +11,13 @@ On Linux or macOS, use a C11 compiler and the headers and library for libcurl 7.
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
 python3 pool/test.py ./spider-pool
+python3 -I -B pool/reuse.py ./spider-pool
 python3 scripts/https.py ./spider ./spider-pool
 ```
 
-Both tests use a loopback server and a temporary certificate authority. Expect `HTTPS pool checks passed` and `HTTPS CLI checks passed`. The tests check that requests share a socket, the worker returns responses in input order, and untrusted certificates fail.
+These tests use a loopback server and a temporary certificate authority. Expect `HTTPS pool checks passed` and `HTTPS CLI checks passed` from the first and last checks. They cover connection reuse, ordered responses and rejection of untrusted certificates.
+
+The worker keeps room in libcurl's cache for all 16 connections between batches. The reuse test requires four successive HTTP/1.1 windows to use the same 16 TLS connections. A server can still close idle connections.
 
 If your libcurl build supports HTTP/2 and you have Node.js 18 or later, run this additional check.
 

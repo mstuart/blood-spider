@@ -428,8 +428,11 @@ int main(void) {
         if (!p.multi) {
             store = body_store();
             p.multi = curl_multi_init();
-            if (!p.multi || curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS,
-                                               (long)MAX_BATCH)) goto done;
+            // The default idle cache scales with the attached easy handles.
+            // Keep room for a full batch even as we remove handles between waves.
+            if (!p.multi ||
+                curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, (long)MAX_BATCH) ||
+                curl_multi_setopt(p.multi, CURLMOPT_MAXCONNECTS, (long)MAX_BATCH)) goto done;
         }
         // Fixed batches share the 16-slot store. BSR1 always uses the pipe.
         if (!batch(&p, slots, count, timeout, limit, jobs, store, shared)) break;

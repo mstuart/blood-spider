@@ -120,3 +120,39 @@ test "collection excludes private form control values and hidden descendants" {
     for _ in 0..2050 { padding.push(" ") }
     assert collection("<div style='${padding}display:none'>Old</div>")?.text.is_empty()
 }
+
+test "filtered collection is optional and leaves repeated entries intact" {
+    let html = r#"<main><div class="filter-options">Sizes</div>
+    <ul><li><a>North</a></li><li><a>North</a></li></ul><a class="btn">Buy</a></main>"#
+    let doc = Document.parse(html)?
+    let original = doc.collection()?
+    assert original.text == "Sizes\n\nNorth\n\nNorth\n\nBuy"
+    let result = doc.collection_filtered()?
+    assert result.r#region == "main" && result.blocks == 2 && result.text == "North\n\nNorth"
+    assert doc.collection()?.text == original.text
+    assert collection_filtered(html)?.text == result.text
+}
+
+test "filtered collection preserves wrappers and falls back on ambiguous control hints" {
+    let layout = r#"<div class="content-sidebar-wrap"><p class="top-pagination-hidden">North</p>
+    <p class="d-none d-md-block">East</p><div class="toolbar">Edit</div></div>"#
+    let list = collection_filtered(layout)?
+    assert list.r#region == "document" && list.text == "North\n\nEast"
+    let empty = "<main><a class='button'>Open</a></main><p>Other</p>"
+    assert collection_filtered(empty)?.text == "Open"
+    let sparse = "<main><div class='filter'>North Pier</div><p>A</p></main>"
+    assert collection_filtered(sparse)?.text == "North Pier\n\nA"
+    let competing = "<main>Alpha</main><div class='filters'><main>Beta</main></div>"
+    assert collection_filtered(competing)?.text == "Alpha\n\nBeta"
+    assert collection_filtered("<nav>Only</nav>")?.blocks == 0
+}
+
+test "filtered collection measures nonspace characters and respects traversal limits" {
+    let exact = "<main><div class='filters'>北南西</div><p>A B</p></main>"
+    assert collection_filtered(exact)?.text == "A B"
+    let below = "<main><div class='filters'>Four</div><p>北 南</p></main>"
+    assert collection_filtered(below)?.text == "Four\n\n北 南"
+    let deep = ""
+    for _ in 0..1025 { deep.push("<div>") }
+    assert (try collection_filtered(deep)) is .Err(ExtractError.Limit)
+}

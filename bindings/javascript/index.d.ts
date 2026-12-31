@@ -13,6 +13,10 @@ export interface Collection {
   region: "main" | "document";
 }
 
+export interface CollectionOptions {
+  filterControls?: boolean;
+}
+
 export type Page<T> =
   | { ok: boolean; value: T; error?: never }
   | { ok: false; error: string; value?: never };
@@ -41,7 +45,7 @@ export class Spider {
   xpath(html: string, expression: string): Promise<string[]>;
   links(html: string, baseUrl: string): Promise<string[]>;
   article(html: string): Promise<Article>;
-  collection(html: string): Promise<Collection>;
+  collection(html: string, options?: CollectionOptions): Promise<Collection>;
   markdown(html: string): Promise<string>;
   cssMany(pages: Iterable<string>, selector: string): Promise<Page<string[]>[]>;
   xpathMany(
@@ -53,6 +57,6 @@ export class Spider {
     baseUrl: string,
   ): Promise<Page<string[]>[]>;
   articleMany(pages: Iterable<string>): Promise<Page<Article>[]>;
-  collectionMany(pages: Iterable<string>): Promise<Page<Collection>[]>;
+  collectionMany(pages: Iterable<string>, options?: CollectionOptions): Promise<Page<Collection>[]>;
   markdownMany(pages: Iterable<string>): Promise<Page<string>[]>;
 }

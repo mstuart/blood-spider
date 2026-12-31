@@ -26,6 +26,24 @@ test("collections include short links and keep empty page positions", async () =
   ]);
 });
 
+test("filterControls is opt-in for single pages and batches", async () => {
+  const html = "<main><div class='filter-options'>Sizes</div><ul><li>North</li><li>North</li></ul></main>";
+  const full = { text: "Sizes\n\nNorth\n\nNorth", blocks: 3, region: "main" };
+  const kept = { text: "North\n\nNorth", blocks: 2, region: "main" };
+  assert.deepEqual(await spider.collection(html), full);
+  assert.deepEqual(await spider.collection(html, { filterControls: true }), kept);
+  assert.deepEqual(await spider.collectionMany(["", html], { filterControls: true }), [
+    { ok: false, value: { text: "", blocks: 0, region: "document" } },
+    { ok: true, value: kept },
+  ]);
+  assert.deepEqual(await spider.collectionMany([html], { filterControls: false }), [
+    { ok: true, value: full },
+  ]);
+  for (const options of [true, null, [], { filter_controls: true }, { filterControls: "false" }]) {
+    await assert.rejects(spider.collectionMany([], options), TypeError);
+  }
+});
+
 test("selectors preserve duplicates and continue after errors", async () => {
   const expected = [
     { ok: true, value: ["a", "a"] },
@@ -94,6 +112,7 @@ test("malformed child output is rejected", {
   ]) {
     await assert.rejects(bad.collection(page), /Invalid collection reply/, page);
   }
+  await assert.rejects(bad.collection("overcount", { filterControls: true }), /Invalid collection reply/);
 });
 
 test("the deadline kills a stalled command", {

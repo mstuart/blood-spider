@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "benchmarks/collections/**", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
+    paths: ["src/**", "pool/**", "scripts/package.py", "scripts/check_release.sh", "scripts/check_layouts.sh", "benchmarks/figures/**", "benchmarks/collections/**", "benchmarks/controls/**", "scripts/formula.py", "scripts/package_clients.py", "scripts/bindings.py", "bindings/**", "editors/vscode/**", "package.*", ".github/workflows/release.yml"]
     tags: ["v*"]
 permissions:
   contents: read

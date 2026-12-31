@@ -1,12 +1,14 @@
 namespace spider
 
-priv fn page_collection(page: Page) -> Collection fails { Problem } {
-    try { collection(page.html)? } catch { e => fail problem("cannot read collection ($e)") }
+priv fn page_collection(doc: Document, filtered: bool) -> Collection fails { Problem } {
+    try {
+        if filtered { doc.collection_filtered()? } else { doc.collection()? }
+    } catch { e => fail problem("cannot read collection ($e)") }
 }
 
 priv fn read_collection(cfg: Options) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    let list = page_collection(one_page(cfg)?)?
+    let list = page_collection(reader_document(cfg)?, cfg.filter_controls)?
     let empty = list.text.is_empty()
     let output = if !cfg.text { "${std.json.encode(list)}\n" } else if empty { "" } else { "${list.text}\n" }
     write_result(cfg.output, output, if empty { 1 } else { 0 })?

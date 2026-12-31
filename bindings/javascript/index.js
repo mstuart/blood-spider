@@ -173,6 +173,16 @@ export class Spider {
   async #batch(mode, pages, arg) {
     const args = ["batch", mode];
     if (mode === "extract") args.push(...extractArgs(arg));
+    if (mode === "collection" && arg !== undefined) {
+      if (!object(arg) || Object.keys(arg).some((key) => key !== "filterControls")) {
+        throw new TypeError("Expected collection options with filterControls");
+      }
+      const filter = Object.hasOwn(arg, "filterControls") ? arg.filterControls : undefined;
+      if (filter !== undefined && typeof filter !== "boolean") {
+        throw new TypeError("filterControls must be a boolean");
+      }
+      if (filter) args.push("--filter-controls");
+    }
     if (["css", "xpath", "links"].includes(mode)) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
         throw new TypeError("Expected a nonempty selector or URL without NUL");
@@ -267,8 +277,8 @@ export class Spider {
   articleMany(pages) {
     return this.#batch("article", pages);
   }
-  collectionMany(pages) {
-    return this.#batch("collection", pages);
+  collectionMany(pages, options) {
+    return this.#batch("collection", pages, options);
   }
   markdownMany(pages) {
     return this.#batch("markdown", pages);
@@ -286,8 +296,8 @@ export class Spider {
   article(html) {
     return this.articleMany([html]).then(unwrap);
   }
-  collection(html) {
-    return this.collectionMany([html]).then(unwrap);
+  collection(html, options) {
+    return this.collectionMany([html], options).then(unwrap);
   }
   markdown(html) {
     return this.markdownMany([html]).then(unwrap);

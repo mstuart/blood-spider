@@ -494,6 +494,10 @@ impl Spider {
         self.batch(pages, "collection", None, "collection")
     }
 
+    pub fn collection_filtered_many(&self, pages: &[&str]) -> io::Result<Vec<Page<Collection>>> {
+        self.batch(pages, "collection", Some("--filter-controls"), "collection")
+    }
+
     pub fn markdown_many(&self, pages: &[&str]) -> io::Result<Vec<Page<String>>> {
         self.batch(pages, "markdown", None, "markdown")
     }
@@ -516,6 +520,12 @@ impl Spider {
 
     pub fn collection(&self, html: &str) -> io::Result<Collection> {
         self.collection_many(&[html])?.remove(0).into_value()
+    }
+
+    pub fn collection_filtered(&self, html: &str) -> io::Result<Collection> {
+        self.collection_filtered_many(&[html])?
+            .remove(0)
+            .into_value()
     }
 
     pub fn markdown(&self, html: &str) -> io::Result<String> {

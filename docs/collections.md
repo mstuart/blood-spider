@@ -74,6 +74,25 @@ test "read departures" {
 
 Use `spider.collection(html)?` for a single operation. Blood reserves `region`, so the field is spelled `r#region` in Blood and `region` in JSON.
 
+## Omit menus and filters
+
+If the list includes filter labels, sorting links or a second menu inside the content, compare these two runs.
+
+```sh
+./spider collection examples/catalog-controls.html --text
+./spider collection examples/catalog-controls.html --text --filter-controls
+```
+
+In [a replay of 90 previously measured pages](../benchmarks/controls/README.md), filtering raised mean precision from 0.6838 to 0.7284 and lowered recall from 0.8924 to 0.8823. Seven pages had a lower F1 score.
+
+The first run includes “Sort by price” and “Next”. The second keeps the heading and both titles. Spider looks for roles, element names and markers in classes and IDs. It can mistake a useful link styled as a button for a control. It falls back to the full text if filtering leaves no text, changes the selected region or removes more than 60% of the nonspace characters.
+
+Add `--filter-controls` to `batch collection`, `crawl URL --collections` or `export DIR --collections` to apply it to every page. The option affects the text you receive. Spider still follows links from the unfiltered document. Blood callers can use `spider.collection_filtered(html)?` or `page.collection_filtered()?`.
+
+## Read larger saved pages
+
+Use `spider collection FILE --large-file` for a trusted local UTF-8 file up to 4 MiB. This also works with `article`. Spider builds the document tree before checking the node count, so a densely marked up file can use substantially more memory than its size on disk. Network requests, rendered pages, client libraries and batch records keep the 2 MiB HTML limit.
+
 ## Handle empty pages and limits
 
-The single-page command exits with `0` for nonempty text and `1` for an empty result. An empty result has zero blocks. With `--text` it writes no bytes. Exit `2` signals a command, input or processing failure. Spider accepts up to 2 MiB of UTF-8 HTML, 100,000 descendants, 1,024 levels of visited elements and 20,000 nonempty text blocks.
+The single-page command exits with `0` for nonempty text and `1` for an empty result. An empty result has zero blocks. With `--text` it writes no bytes. Exit `2` signals a command, input or processing failure. By default, Spider accepts up to 2 MiB of UTF-8 HTML, 100,000 descendants, 1,024 levels of visited elements and 20,000 nonempty text blocks.

@@ -278,6 +278,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         }
     }
     if args.len() == 3 && args[0] == "batch" {
+        if args[1] == "collection" && args[2] == "--filter-controls" { return serve_batch("collection", args[2]) }
         if args[2].is_empty() || (args[1] != "links" && args[1] != "css" && args[1] != "xpath") { return 2 }
         return serve_batch(args[1], args[2])
     }
@@ -285,7 +286,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     if args.len() == 1 {
         if args[0] == "worker" { return provide { http.Client.Reactor(pool_config()) } { serve_worker() } }
         if args[0] == "mcp" { return serve_mcp() }
-        if args[0] == "--version" { return write_result("", "spider 0.18.0\n", 0) ?? 2 }
+        if args[0] == "--version" { return write_result("", "spider 0.19.0\n", 0) ?? 2 }
         if args[0] == "--help" || args[0] == "-h" { return write_result("", HELP, 0) ?? 2 }
     }
     let cfg = try { read_args(args.view_of())? } catch {

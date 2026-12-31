@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.18.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.19.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -18,8 +18,8 @@ Blood Spider 0.18.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `discover INPUT`                                                     | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
 | `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
 | `extract INPUT --memory FILE`                                        | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
-| `collection INPUT [--text]`                                          | [Read a list or directory](../collections.md) with headings and linked text.                                                                                       |
-| `article INPUT [--text]`                                             | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
+| `collection INPUT [--text] [--filter-controls] [--large-file]`       | [Read a list or directory](../collections.md) with headings and linked text.                                                                                       |
+| `article INPUT [--text] [--large-file]`                              | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
 | `jsonld INPUT [--type NAME]`                                         | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                                                      |
 | `inspect FILE --output REPORT.html`                                  | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                                                          |
 | `worker`                                                             | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes.                                |
@@ -49,6 +49,8 @@ Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of st
 A direct selector returns one row per match by default. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
 ### Process saved pages in a batch
+
+Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. The `--large-file` option applies only to a single saved file.
 
 Run `spider batch article`, `spider batch collection` or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
@@ -194,7 +196,7 @@ By default, only `ok` populates a data field. With [automatic recovery](guide.md
 
 ## Network and crawl options
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.18.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.19.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                | Default | Behavior                                                                                                                                                                      |
 | ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

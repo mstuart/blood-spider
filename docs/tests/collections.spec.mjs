@@ -22,6 +22,8 @@ for (const route of ["benchmarks", "report"]) {
     await expect(section).toContainText("90 pages on 88 domains");
     await expect(section).toContainText("0.0395 to 0.1703");
     await expect(section).toContainText("over 2 MiB");
+    await expect(section).toContainText("improved word F1 on 55 pages");
+    await expect(section).toContainText("0.7749 mean word F1");
     expect(
       await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
     ).toBe(true);

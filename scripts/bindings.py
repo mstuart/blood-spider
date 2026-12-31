@@ -18,7 +18,7 @@ BAD_REPLIES = r"""
 import json
 import sys
 
-if sys.argv[1:] == ["batch", "collection"]:
+if sys.argv[1:] in (["batch", "collection"], ["batch", "collection", "--filter-controls"]):
     cases = {
         "overcount": (True, "North", 2, "main"),
         "undercount": (True, "North\n\nWest", 1, "document"),

@@ -336,8 +336,13 @@ class Spider:
     def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
         return self._batch("article", None, pages, "article", _article)
 
-    def collection_many(self, pages: Iterable[str]) -> list[Page[Collection]]:
-        return self._batch("collection", None, pages, "collection", _collection)
+    def collection_many(
+        self, pages: Iterable[str], *, filter_controls: bool = False
+    ) -> list[Page[Collection]]:
+        if type(filter_controls) is not bool:
+            raise TypeError("filter_controls must be a boolean")
+        options = ("--filter-controls",) if filter_controls else ()
+        return self._batch("collection", None, pages, "collection", _collection, options)
 
     def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
         return self._batch("markdown", None, pages, "markdown", _string)
@@ -354,8 +359,8 @@ class Spider:
     def article(self, html: str) -> Article:
         return self.article_many([html])[0].unwrap()
 
-    def collection(self, html: str) -> Collection:
-        return self.collection_many([html])[0].unwrap()
+    def collection(self, html: str, *, filter_controls: bool = False) -> Collection:
+        return self.collection_many([html], filter_controls=filter_controls)[0].unwrap()
 
     def markdown(self, html: str) -> str:
         return self.markdown_many([html])[0].unwrap()

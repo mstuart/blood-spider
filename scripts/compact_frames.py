@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import os
 import random
 from pathlib import Path
 import shlex
@@ -48,22 +49,49 @@ def request(protocol, paths, limit, jobs=None):
         assert sys.stdin.buffer.readline() == f"{ORIGIN}{path}\n".encode()
 
 
+def offer_store(mode):
+    # A trusted substitute helper exercises the client's negotiation. A
+    # matching name alone must never cause an external read.
+    name = "unrelated" if mode == "wrong-name" else "spider-bsm1"
+    fd = os.memfd_create(name)
+    if fd != 3:
+        os.dup2(fd, 3)
+        os.close(fd)
+    os.ftruncate(3, PAGE * 16 - int(mode == "short-store"))
+    return 3
+
+
+def handoff(frames, fd):
+    # Use the on-wire (possibly compressed) size, not decompressed size.
+    packets = []
+    for index, packet in enumerate(frames):
+        *_, length = FRAME.unpack(packet[:FRAME.size])
+        if length >= 65536:
+            assert os.pwrite(fd, packet[-length:], index * PAGE) == length
+            packet = packet[:-length]
+        packets.append(packet)
+    return packets
+
+
 def worker(mode):
     """Return one robots response, the index, and a single window of pages."""
     output = sys.stdout.buffer
     request("BSP1", ["/robots.txt"], ROBOTS)
+    shared = mode.startswith("store-")
+    if shared or mode in ("short-store", "wrong-name"):
+        fd = offer_store(mode)
     output.write(frame("User-agent: *\nAllow: /\n", b"text/plain"))
     output.flush()
     request("BSP1", ["/"], PAGE)
     output.write(frame(INDEX))
     output.flush()
-    request("BSW1", CHILDREN, PAGE, jobs=4)
+    request("BSM1" if shared else "BSW1", CHILDREN, PAGE, jobs=4)
     frames = [frame(page(path)) for path in CHILDREN]
     compressed = gzip.compress(page("/10").encode(), mtime=0)
     assert LARGE < len(compressed) < PAGE
     headers = CONTENT_TYPE.ljust(8192) + b"/" * 8192 + b"0" * 8192 + b"gzip"
     frames[9] = FRAME.pack(0, 200, 8192, 8192, 8192, 4, len(compressed)) + headers + compressed
-    if mode == "mixed":
+    if mode in ("mixed", "store-mixed"):
         frames[1] = FRAME.pack(1, 0, 0, 0, 0, 0, 0)
         frames[12] = FRAME.pack(2, 0, 0, 0, 0, 0, 0)
     elif mode == "long-body":
@@ -78,6 +106,13 @@ def worker(mode):
         frames[-1] = frames[-1][:FRAME.size - 1]
     elif mode == "short-body":
         frames[-1] = frames[-1][:-1]
+    if shared:
+        frames = handoff(frames, fd)
+        if mode == "store-cut-header":
+            frames[-1] = frames[-1][:FRAME.size - 1]
+        if mode == "store-cut-file":
+            # Simulate a broken helper. The bundled worker seals its store.
+            os.ftruncate(fd, PAGE * 16 - 1)
     # Split a header across writes and include the next frame's prefix in
     # the previous write. Readers must also handle coalesced pipe writes.
     wire = b"".join(frames)
@@ -91,7 +126,7 @@ def check(binary, helper, mode):
     command = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--worker", mode]
     helper.write_text(f"#!/bin/sh\nexec {shlex.join(command)}\n")
     helper.chmod(0o700)
-    extra = ["--keep-going"] if mode == "mixed" else []
+    extra = ["--keep-going"] if mode in ("mixed", "store-mixed") else []
     run = subprocess.run(
         [binary, "crawl", ORIGIN + "/", "--https-pool", helper, "--jobs", "4",
          "--window", "16", "--depth", "1", "--limit", "17", "--stream",
@@ -99,7 +134,8 @@ def check(binary, helper, mode):
         cwd=helper.parent, capture_output=True, timeout=15,
     )
     expected = [("/", INDEX)]
-    if mode in ("complete", "mixed"):
+    if mode in ("complete", "mixed", "store-complete", "store-mixed", "short-store", "wrong-name"):
+        mode = mode.removeprefix("store-")
         assert run.returncode == int(mode == "mixed"), run.stderr
         expected.extend((path, page(path)) for path in CHILDREN if mode != "mixed" or path not in ("/2", "/13"))
     else:
@@ -123,4 +159,8 @@ if __name__ == "__main__":
             for scenario in ("complete", "mixed", "bad-field", "bad-error",
                              "long-field", "long-body", "short-header", "short-body"):
                 check(executable, Path(directory) / "worker", scenario)
+            if sys.platform == "linux" and hasattr(os, "memfd_create") and Path("/proc/self/fd").is_dir():
+                for scenario in ("store-complete", "store-mixed", "store-cut-header", "store-cut-file",
+                                 "wrong-name", "short-store"):
+                    check(executable, Path(directory) / "worker", scenario)
         print("Verified HTTPS frame sizes, mixed failures, compression and truncated windows")

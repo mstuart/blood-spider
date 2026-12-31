@@ -71,7 +71,7 @@ priv fn collection_block(page: bsoup.Soup, node: bsoup.Node) -> bool {
 // Search and read the first outer landmark in the same walk. A second
 // independent landmark invalidates the choice, even if it contains no text.
 // With no clear choice, repeat once over the page with furniture filtering.
-priv fn collection_pass(page: bsoup.Soup, document: bool) -> Collection fails { ExtractError } {
+priv fn collection_pass(page: bsoup.Soup, document: bool, filtered: bool = false) -> Collection fails { ExtractError } {
     let result = Collection {}
     let buffer = ""
     let main: Option<bsoup.Node> = .None
@@ -102,6 +102,7 @@ priv fn collection_pass(page: bsoup.Soup, document: bool) -> Collection fails { 
         let tag = page.name(node)
         let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
         if collection_skip(page, node, tag, role, document) { continue }
+        if filtered && collection_control(page, node, tag, role) { continue }
         if tag == "form" {
             if form is .Some(_) || (role != "main" && !collection_form(page, node)) { continue }
             form = .Some(node)
@@ -133,4 +134,88 @@ pub fn Document.collection(doc: Document) -> Collection fails { ExtractError } {
     let primary = collection_pass(doc.page, false)?
     if primary.blocks > 0 { return move primary }
     collection_pass(doc.page, true)?
+}
+
+// Match class and id components only at the edges of a marker. Classes
+// such as "content-sidebar-wrap" often surround the useful list itself.
+priv fn collection_control_name(part: str) -> bool {
+    match part {
+        "nav" | "navbar" | "subnav" | "submenu" | "menu" | "navigation" | "dropdown" |
+        "sidebar" | "offcanvas" | "breadcrumb" | "breadcrumbs" | "pagination" | "pager" |
+        "toolbar" | "popup" | "modal" | "cookie" | "cookies" | "newsletter" | "advertisement" |
+        "footer" | "filters" | "filter" | "sort" | "sorting" | "facet" | "facets" | "faceted" |
+        "refine" | "refinement" | "refinements" => true,
+        _ => false,
+    }
+}
+
+priv fn collection_control(page: bsoup.Soup, node: bsoup.Node, tag: str, role: str) -> bool {
+    if tag == "body" || tag == "html" || tag == "main" || role == "main" { return false }
+    if tag == "footer" || tag == "aside" || tag == "menu" || role == "menu" || role == "menubar" ||
+        role == "menuitem" || role == "menuitemradio" || role == "menuitemcheckbox" || role == "toolbar" ||
+        role == "dialog" || role == "alertdialog" || role == "banner" || role == "complementary" ||
+        role == "contentinfo" { return true }
+    let mark = article_marker(page, node)
+    let display_none = false
+    let responsive = false
+    for token in mark.split_whitespace() {
+        if token == "d-none" { display_none = true }
+        if token.starts_with("d-xs-") || token.starts_with("d-sm-") || token.starts_with("d-md-") ||
+            token.starts_with("d-lg-") || token.starts_with("d-xl-") || token.starts_with("d-xxl-") {
+            responsive = true
+        }
+        if token == "banner" || token == "banners" { return true }
+        let parts = token.split("-")
+        if parts.is_empty() { continue }
+        let first = parts[0]
+        let last = parts[parts.len()-1]
+        if first == "has" || first == "no" || first == "with" || first == "above" || first == "below" ||
+            first == "after" || first == "before" || first == "without" || first == "is" || first == "layout" ||
+            first == "show" || first == "hide" || last == "hidden" || last == "enabled" ||
+            last == "disabled" || last == "layout" { continue }
+        if collection_control_name(first) || collection_control_name(last) { return true }
+        if last == "hide" && (tag == "span" || tag == "div" || tag == "a" || tag == "p" ||
+            tag == "dt" || tag == "dd") { return true }
+        if tag == "a" || tag == "span" {
+            for part in parts {
+                if part == "button" || part == "btn" || part == "action" || part == "actions" || part == "cta" {
+                    return true
+                }
+            }
+        }
+    }
+    display_none && !responsive
+}
+
+// Count Unicode scalar values rather than bytes so a translated label
+// carries the same weight. Whitespace was collapsed by collection_flush.
+priv fn collection_mass(text: str) -> u64 {
+    let bytes: [u8] = text
+    let size = 0u64
+    for b in bytes {
+        if b >= 192 || (b < 128 && !std.text.is_ascii_space(b)) { size += 1 }
+    }
+    size
+}
+
+/// Try to omit likely navigation, filters and action links. Keep the
+/// original collection when filtering changes region or removes over 60%
+/// of the nonspace text. This can still omit a useful link styled as a button.
+pub fn collection_filtered(html: str) -> Collection fails { ExtractError } {
+    let doc = Document.parse(html)?
+    doc.collection_filtered()?
+}
+
+/// Read a filtered collection without modifying the parsed document.
+pub fn Document.collection_filtered(doc: Document) -> Collection fails { ExtractError } {
+    let original = doc.collection()?
+    if original.blocks == 0 { return move original }
+    let filtered = collection_pass(doc.page, false, true)?
+    if filtered.blocks == 0 {
+        if original.r#region == "main" { return move original }
+        filtered = collection_pass(doc.page, true, true)?
+    }
+    if filtered.blocks == 0 || filtered.r#region != original.r#region ||
+        collection_mass(filtered.text) * 5 < collection_mass(original.text) * 2 { return move original }
+    move filtered
 }

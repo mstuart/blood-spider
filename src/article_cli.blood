@@ -1,13 +1,28 @@
 namespace spider
 
-priv fn page_article(page: Page, metadata: bool = true) -> Article fails { Problem } {
-    let doc = try { Document.parse(page.html)? } catch {
-        ExtractError.Limit => {
-            if page.html.len() > 2097152 { fail problem("cannot parse article (ExtractError.Limit): input exceeds 2 MiB") }
-            fail problem("cannot parse article (ExtractError.Limit): more than 100000 descendants")
-        },
-        e => fail problem("cannot parse article ($e)"),
+// Large inputs never enter the shared fetch, renderer or Page paths.
+priv fn reader_document(cfg: Options) -> Document
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { Problem } {
+    if !cfg.large_file { return page_document(one_page(cfg)?, cfg.command)? }
+    let html = read_file(cfg.input, READER_FILE_BYTES)?
+    let tree = try { parse_reader_html(html)? } catch {
+        ExtractError.Limit => fail problem("cannot parse ${cfg.command} (ExtractError.Limit): more than 100000 descendants"),
+        e => fail problem("cannot parse ${cfg.command} ($e)"),
     }
+    Document { page: move tree }
+}
+
+priv fn page_document(page: Page, reader: str) -> Document fails { Problem } {
+    try { Document.parse(page.html)? } catch {
+        ExtractError.Limit => {
+            if page.html.len() > 2097152 { fail problem("cannot parse $reader (ExtractError.Limit): input exceeds 2 MiB") }
+            fail problem("cannot parse $reader (ExtractError.Limit): more than 100000 descendants")
+        },
+        e => fail problem("cannot parse $reader ($e)"),
+    }
+}
+
+priv fn page_article(doc: Document, metadata: bool = true) -> Article fails { Problem } {
     try { article_from_document(doc, metadata)? } catch {
         ArticleLimit.Depth => fail problem("cannot read article (ExtractError.Limit): nesting exceeds 1024 levels"),
         ArticleLimit.Passages => fail problem("cannot read article (ExtractError.Limit): more than 20000 nonempty passages"),
@@ -16,7 +31,7 @@ priv fn page_article(page: Page, metadata: bool = true) -> Article fails { Probl
 
 priv fn read_article(cfg: Options) -> u8
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    let story = page_article(one_page(cfg)?, !cfg.text)?
+    let story = page_article(reader_document(cfg)?, !cfg.text)?
     let empty = story.text.is_empty()
     let output = if !cfg.text { "${std.json.encode(story)}\n" } else if empty { "" } else { "${story.text}\n" }
     write_result(cfg.output, output, if empty { 1 } else { 0 })?
@@ -24,7 +39,7 @@ priv fn read_article(cfg: Options) -> u8
 
 priv fn reader_record(page: Page, cfg: Options, mut found: bool, mut review: bool) -> str fails { Problem } {
     if cfg.collections {
-        let list = page_collection(page)?
+        let list = page_collection(page_document(page, "collection")?, cfg.filter_controls)?
         if list.text.is_empty() { return "" }
         found = true
         return "{\"source\":${std.json.encode(page.url)},\"collection\":${std.json.encode(list)}}"
@@ -35,7 +50,7 @@ priv fn reader_record(page: Page, cfg: Options, mut found: bool, mut review: boo
         if !report.issues.is_empty() { review = true }
         return "{\"source\":${std.json.encode(page.url)},\"discovery\":${std.json.encode(report)}}"
     } else {
-        let story = page_article(page)?
+        let story = page_article(page_document(page, "article")?)?
         if story.text.is_empty() { return "" }
         found = true
         return "{\"source\":${std.json.encode(page.url)},\"article\":${std.json.encode(story)}}"

@@ -262,6 +262,14 @@ blood pkg lock
 blood test --engine native --frozen
 ```
 
+## What changed in 0.19
+
+**Reduce noise on directories.** Compare `spider collection examples/catalog-controls.html --text` with the same command plus `--filter-controls`. On [90 previously measured pages](benchmarks/controls/), filtering improved word F1 on 55 pages and reduced it on seven. Compare your results before turning it on for a full crawl.
+
+**Read a larger saved file.** Add `--large-file` to `article FILE` or `collection FILE` to read trusted local HTML up to 4 MiB. Network and batch limits stay unchanged.
+
+**Transfer large HTTPS responses on Linux.** An optional [memory-backed transfer](docs/https.md#transfer-large-responses-on-linux) can reduce copying. Read the access and memory warnings before enabling it.
+
 ## What changed in 0.17
 
 If your site serves several versions of the same page, [approve the layouts](docs/memory.md) and check an archive in one process with `batch extract --memory`. Each frame starts with the same approvals. Reading a page never adds a new layout. The [Python, JavaScript and Rust clients](docs/integrations.md#use-several-approved-layouts) expose the same rule.

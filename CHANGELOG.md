@@ -1,15 +1,17 @@
-# Blood Spider 0.18.0
+# Blood Spider 0.19.0
 
-## Keep short links in lists and directories
+## Omit controls from lists
 
-Run `spider collection examples/collection.html` to read a saved ferry schedule. Use `--text` for plain text, or keep the JSON output to see the block count and whether Spider found a main region. The [guide](https://github.com/mstuart/blood-spider/blob/v0.18.0/docs/collections.md) covers saved files, batches, crawls and offline exports.
+Add `--filter-controls` to `collection`, `batch collection`, `crawl --collections` or `export --collections` to skip likely menus, filters and action links. The option affects returned text. Crawls still follow links in the original document. [Try the examples](https://github.com/mstuart/blood-spider/blob/v0.19.0/docs/collections.md) or use the Blood, Python, JavaScript, TypeScript and Rust clients.
 
-Choose `crawl --collections` to follow links even through pages with no readable text. If you already saved a crawl, use `export DIR --collections` to read it again offline. Use field selectors when you need the URL of each link.
+On [90 previously measured pages](https://github.com/mstuart/blood-spider/tree/v0.19.0/benchmarks/controls), filtering improved mean word F1 from 0.7438 to 0.7683. Seven pages lost accuracy. Check your own pages before turning it on.
 
-Blood callers can reuse a parsed document with `Document.collection()`. Python, JavaScript, TypeScript and Rust clients support single pages and batches. They check the region, block count and response status before returning a result.
+## Read larger saved pages
 
-## Compare the readers
+Add `--large-file` to `article FILE` or `collection FILE` to read trusted local UTF-8 HTML up to 4 MiB. Network, batch and renderer limits stay unchanged. This recovered the one page that exceeded the default 2 MiB limit.
 
-On [90 WCXB listings and collections from 88 domains](https://github.com/mstuart/blood-spider/tree/v0.18.0/benchmarks/collections), Spider collection scored 0.7438 mean word F1, Trafilatura 2.4.0 scored 0.6410 and Spider article scored 0.5333. Spider collection kept more reference text. Trafilatura had higher precision and returned text on every page. Both Spider readers rejected one page over 2 MiB. That page counts as zero.
+## Transfer large HTTPS responses on Linux
 
-We froze the readers and scoring rules before measuring this group and kept the 72 development pages separate. The release workflow now replays both commands on all 162 directory pages in addition to its article checks.
+On a trusted Linux host, set `SPIDER_POOL_MEMFD=1` to try [memory-backed transfers](https://github.com/mstuart/blood-spider/blob/v0.19.0/docs/https.md) with `--https-pool` and `--window`. The setting defaults off. Any process with access to worker descriptors can read and retain response data. Leave it off for sensitive data or on a shared host.
+
+On [129 large pages over loopback HTTPS](https://github.com/mstuart/blood-spider/tree/v0.19.0/benchmarks/poolstore), median elapsed time fell from 650 ms to 373 ms. A custom aiohttp and lxml crawler took 1,123 ms. These timings include startup and output. Network latency and response sizes can change the result.

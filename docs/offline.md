@@ -26,6 +26,8 @@ Choose one output per run. Spider writes JSON Lines to standard output.
 
 Add `--stats FILE` to inspect [request counts](journal.md#inspect-missing-pages) from the original crawl. A positive `pending` count means Spider still has work queued. Only [resuming the crawl](journal.md#save-and-replay-pages) can fetch those pages.
 
+For lists with menus or filter links, try `spider export collection --collections --filter-controls`. [Compare the output](collections.md#omit-menus-and-filters) before applying this to a large archive.
+
 To check how often a schema works across the saved pages, run [an audit](audit.md) with `spider audit collection --schema fields.json --min-coverage 80`. Replace `fields.json` with your schema path.
 
 ## Check the result

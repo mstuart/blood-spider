@@ -22,6 +22,8 @@ test "reuse a parsed directory for linked text and destinations" {
     assert list.r#region == "main"
     assert list.text == "North\n\nWest" && list.blocks == 2
     assert spider.collection(html)?.text == list.text
+    assert doc.collection_filtered()?.text == list.text
+    assert spider.collection_filtered(html)?.text == list.text
     let links = spider.prepare_field(spider.Field { name: "link", css: "a::attr(href)" })?
     let targets = doc.select(links)?
     assert targets[0] == "/north"

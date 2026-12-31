@@ -65,6 +65,33 @@ fn collections() -> Result<()> {
 }
 
 #[test]
+fn filtered_collections() -> Result<()> {
+    use blood_spider::{Collection, CollectionRegion};
+    let spider = Spider::default();
+    let html =
+        "<main><div class='filter-options'>Sizes</div><ul><li>North</li><li>North</li></ul></main>";
+    let kept = Collection {
+        text: "North\n\nNorth".into(),
+        blocks: 2,
+        region: CollectionRegion::Main,
+    };
+    assert_eq!(spider.collection(html)?.text, "Sizes\n\nNorth\n\nNorth");
+    assert_eq!(spider.collection_filtered(html)?, kept);
+    assert_eq!(
+        spider.collection_filtered_many(&["", html])?,
+        vec![
+            Page::Empty(Collection {
+                text: String::new(),
+                blocks: 0,
+                region: CollectionRegion::Document,
+            }),
+            Page::Ok(kept),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
 fn readers() -> Result<()> {
     let spider = Spider::default();
     let story = spider.article(STORY)?;
@@ -122,6 +149,8 @@ fn malformed_output_and_timeout() {
                 "{page}"
             );
         }
+        let err = bad.collection_filtered("overcount").unwrap_err();
+        assert!(err.to_string().contains("invalid collection reply"));
     }
     if let Some(path) = env::var_os("SPIDER_SLOW_BIN") {
         let mut spider = Spider::new(path);

@@ -1,4 +1,14 @@
 // Private one-origin GET transport. Blood owns crawl policy.
+#ifdef __linux__
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <curl/curl.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -9,6 +19,34 @@
 #include <strings.h>
 
 enum { MAX_BATCH = 16, MAX_URL = 8192, MAX_VALUE = 8192 };
+enum { SLOT_BYTES = 2097152, STORE_BYTES = MAX_BATCH * SLOT_BYTES, EXTERNAL = 65536 };
+
+// A private fixed-size anonymous store advertises BSM1 to a Linux parent.
+// Leave fd 3 untouched if it was inherited. A failed setup simply disables
+// the offer and the client sends the ordinary BSW1 window.
+static char *body_store(void) {
+#if defined(__linux__) && defined(MFD_ALLOW_SEALING) && defined(F_SEAL_FUTURE_WRITE)
+    const char *enabled = getenv("SPIDER_POOL_MEMFD");
+    if (!enabled || strcmp(enabled, "1")) return NULL;
+    // Extending a file beyond this limit raises SIGXFSZ before ftruncate
+    // can report its failure. Fall back without changing signal handling.
+    struct rlimit limit;
+    if (getrlimit(RLIMIT_FSIZE, &limit) || limit.rlim_cur < STORE_BYTES) return NULL;
+    int fd = memfd_create("spider-bsm1", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    if (fd < 0) return NULL;
+    if (fd == 3 && !fchmod(fd, 0400) && !ftruncate(fd, STORE_BYTES)) {
+        void *map = mmap(NULL, STORE_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        if (map != MAP_FAILED) {
+            int seals = F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_FUTURE_WRITE | F_SEAL_SEAL;
+            if (fcntl(fd, F_ADD_SEALS, seals) == 0) return map;
+            munmap(map, STORE_BYTES);
+        }
+    }
+    close(fd);
+#endif
+    return NULL;
+}
+
 enum { OK, TRANSIENT, TIMEOUT, TOO_LARGE, TRANSPORT, CONTENT };
 static const char *const names[] = {
     "Content-Type", "Location", "Retry-After", "Content-Encoding"
@@ -26,7 +64,7 @@ typedef struct {
 typedef struct {
     CURLU *url;
     CURL *easy;
-    bool added, trailers;
+    bool added, trailers, mapped;
     unsigned seen;
     uint32_t code, status, lengths[FIELDS];
     char values[FIELDS][MAX_VALUE];
@@ -50,7 +88,7 @@ static int line(char *buf, size_t limit) {
 }
 
 static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs) {
-    bool window = !strncmp(s, "BSW1 ", 5);
+    bool window = !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
     if (!window && strncmp(s, "BSP1 ", 5)) return false;
     s += 5;
     long *fields[] = {count, timeout, limit, jobs};
@@ -163,7 +201,7 @@ static bool configure(Pool *p, Slot *s) {
     SET(CURLOPT_NOSIGNAL, 1L);
     // Wait for ALPN before opening competing connections to a cold origin.
     if (p->version == CURL_HTTP_VERSION_2TLS) SET(CURLOPT_PIPEWAIT, 1L);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.18.0");
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.19.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);
@@ -174,7 +212,7 @@ static bool configure(Pool *p, Slot *s) {
     return true;
 }
 
-static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit) {
+static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit, char *store) {
     s->code = s->status = s->seen = 0;
     s->used = 0;
     s->trailers = false;
@@ -189,7 +227,8 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit)
     if (curl_easy_setopt(s->easy, CURLOPT_TIMEOUT_MS, timeout) ||
         curl_easy_setopt(s->easy, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit)) return false;
     s->limit = (size_t)limit;
-    s->body = malloc(s->limit);
+    s->mapped = store != NULL;
+    s->body = store ? store : malloc(s->limit);
     return s->body != NULL;
 }
 
@@ -272,7 +311,7 @@ static bool word(uint32_t v) {
     return fwrite(b, 1, sizeof(b), stdout) == sizeof(b);
 }
 
-static bool reply(const Slot *s) {
+static bool reply(const Slot *s, bool shared) {
     if (!s->status && !s->code) return false;
     if (!word(s->code) || !word(s->status)) return false;
     for (size_t i = 0; i < FIELDS; i++) {
@@ -284,22 +323,25 @@ static bool reply(const Slot *s) {
         size_t n = s->lengths[i];
         if (fwrite(s->values[i], 1, n, stdout) != n) return false;
     }
+    if (shared && s->used >= EXTERNAL) return true;
     return fwrite(s->body, 1, s->used, stdout) == s->used;
 }
 
-static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, long jobs) {
+static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, long jobs,
+                  char *store, bool shared) {
     // Validate every input line before issuing the first GET.
     for (long i = 0; i < count; i++) {
         char raw[MAX_URL + 1];
-        if (line(raw, MAX_URL) != 1 || !prepare(p, slots + i, raw, timeout, limit)) return false;
+        char *buffer = store ? store + i * SLOT_BYTES : NULL;
+        if (line(raw, MAX_URL) != 1 || !prepare(p, slots + i, raw, timeout, limit, buffer)) return false;
     }
     if (!perform(p->multi, slots, count, jobs)) return false;
     for (long i = 0; i < count; i++) {
         Slot *s = slots + i;
         if (s->added && curl_multi_remove_handle(p->multi, s->easy)) return false;
         s->added = false;
-        if (!reply(s)) return false;
-        free(s->body);
+        if (!reply(s, shared)) return false;
+        if (!s->mapped) free(s->body);
         s->body = NULL;
     }
     return fflush(stdout) == 0;
@@ -309,6 +351,7 @@ int main(void) {
     signal(SIGPIPE, SIG_IGN);
     if (curl_global_init(CURL_GLOBAL_DEFAULT)) return 1;
     int rc = 1;
+    char *store = NULL;
     Pool p = {0};
     Slot *slots = calloc(MAX_BATCH, sizeof(Slot));
     if (!slots) goto done;
@@ -319,9 +362,7 @@ int main(void) {
     if (!p.ca || !*p.ca) p.ca = getenv("SSL_CERT_FILE");
     if (p.ca && !*p.ca) p.ca = NULL;
     p.headers = curl_slist_append(NULL, "Accept-Encoding: gzip, deflate");
-    p.multi = curl_multi_init();
-    if (!p.headers || !p.multi ||
-        curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, (long)MAX_BATCH)) goto done;
+    if (!p.headers) goto done;
 
     for (;;) {
         char buf[65];
@@ -331,8 +372,21 @@ int main(void) {
             break;
         }
         long count, timeout, limit, jobs;
-        if (read < 0 || !batch_header(buf, &count, &timeout, &limit, &jobs) ||
-            !batch(&p, slots, count, timeout, limit, jobs)) break;
+        if (read < 0 || !batch_header(buf, &count, &timeout, &limit, &jobs)) break;
+        bool shared = !strncmp(buf, "BSM1 ", 5);
+        if (shared && !store) break;
+        // The first request always uses the standard pipe protocol.
+        // Publish an offer only after it arrives. The parent cannot
+        // probe a partially constructed store at the next request.
+        if (!p.multi) {
+            store = body_store();
+            p.multi = curl_multi_init();
+            if (!p.multi || curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS,
+                                               (long)MAX_BATCH)) goto done;
+        }
+        // Use the same allocation for all three protocols to avoid a
+        // second set of live body buffers when the last wave is smaller.
+        if (!batch(&p, slots, count, timeout, limit, jobs, store, shared)) break;
     }
 done:
     if (slots) {
@@ -341,7 +395,7 @@ done:
             if (s->added) curl_multi_remove_handle(p.multi, s->easy);
             curl_easy_cleanup(s->easy);
             curl_url_cleanup(s->url);
-            free(s->body);
+            if (!s->mapped) free(s->body);
         }
         free(slots);
     }
@@ -349,6 +403,12 @@ done:
     curl_slist_free_all(p.headers);
     curl_free(p.host);
     curl_free(p.port);
+#ifdef __linux__
+    if (store) {
+        munmap(store, STORE_BYTES);
+        close(3);
+    }
+#endif
     curl_global_cleanup();
     return rc;
 }

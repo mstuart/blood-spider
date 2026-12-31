@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.19, [compare memory-backed HTTPS transfers with pipes and aiohttp](poolstore/) and [measure the precision and recall of optional control filtering](controls/). The directory scores use previously measured pages.
+
 For 0.18, [compare the collection and article readers with Trafilatura](collections/) on 90 listings and collections from 88 separate domains. The collection reader recovered the most reference words and had lower precision than Trafilatura. The report includes the oversized input that Spider rejected.
 
 For 0.17.1, [compare 288 HTTP and HTTPS crawls](sustained/) and [check how the article reader handles tables inside figures](figures/). The reader matched 3,677 more reference words and included 78 extra words across nine changed pages. All nine improved on word F1. These pages helped us develop the change.

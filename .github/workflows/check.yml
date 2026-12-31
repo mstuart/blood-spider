@@ -94,6 +94,7 @@ jobs:
       - run: python3 -I -B benchmarks/wcxb/run.py --verify
       - run: python3 -I -B benchmarks/reserved/run.py --verify
       - run: python3 -I -B benchmarks/slots/run.py --verify
+      - run: python3 -I -B benchmarks/controls/run.py --verify
       - run: python3 -I -B benchmarks/collections/test.py
       - run: python3 -I -B benchmarks/collections/run.py --verify --frozen
       - run: python3 -I -B benchmarks/figures/run.py --verify
@@ -136,6 +137,8 @@ jobs:
           python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider
       - run: python3 scripts/interactive.py ./spider
+      - run: python3 -I -B scripts/reader_file.py ./spider
+      - run: python3 -I -B scripts/filter_controls.py ./spider
       - run: python3 scripts/network.py ./spider
       - run: python3 scripts/stream_limits.py ./spider
       - name: Verify HTTPS, TLS validation and compressed responses on loopback
@@ -143,6 +146,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
           cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
           python3 pool/test.py ./spider-pool
+          python3 -I -B pool/store.py ./spider-pool
+          python3 -I -B benchmarks/poolstore/peer.py --verify benchmarks/poolstore/peer.json
+          python3 -I -B benchmarks/poolstore/peer.py --verify benchmarks/poolstore/peer-development.json
+          python3 -I -B benchmarks/poolstore/check.py --smoke ./spider ./spider-pool
+          SPIDER_POOL_MEMFD=1 python3 -B scripts/window.py ./spider ./spider-pool
           python3 pool/http2.py ./spider-pool
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool

@@ -2,6 +2,18 @@
 
 For a crawl that reads many pages from one HTTPS site, pass `--https-pool` and the path to a trusted `spider-pool` executable. Spider starts one helper and shares its connections across the robots check, page batches, redirects and retries.
 
+## Transfer large responses on Linux
+
+For a windowed HTTPS crawl on a trusted Linux machine, try the following setting and compare it with the same command without the setting.
+
+```sh
+SPIDER_POOL_MEMFD=1 ./spider crawl https://example.com/ --https-pool ./spider-pool --jobs 4 --window 16 --stream
+```
+
+The worker stages responses in a 32 MiB memory-backed file. Spider can read window bodies of at least 65,536 bytes directly from it. The option defaults off. It can reduce copying, but it can also retain response data for the worker's lifetime. Other processes that can inspect the worker's descriptors can open the file, read response bytes and retain access after the worker exits. Leave this off on shared hosts and for sensitive data.
+
+Read the [requirements and fallback behavior](../pool/README.md#opt-in-to-memory-backed-window-transfers-on-linux) and [compare HTTPS measurements](../benchmarks/poolstore/README.md). Small responses still use the pipe.
+
 ## Choose a transport
 
 | Workload                                              | How to run it                                                                                      |

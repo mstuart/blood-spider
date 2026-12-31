@@ -1,0 +1,53 @@
+namespace spider
+
+test "saved reader file opt-in rejects network, renderers and unrelated commands" {
+    for cmd in ["article", "collection"] {
+        assert !read_args([cmd.clone(), "index.html"])?.large_file
+        assert read_args([cmd.clone(), "index.html", "--large-file", "--text"])?.large_file
+        for path in ["http://example.test", "HTTPS://example.test", "file:///tmp/x", "-"] {
+            assert (try read_args([cmd.clone(), path.clone(), "--large-file"])) is .Err(_)
+        }
+        assert (try read_args([cmd.clone(), "f", "--renderer", "r", "--large-file"])) is .Err(_)
+        assert (try read_args([cmd.clone(), "f", "--large-file", "--renderer", "r"])) is .Err(_)
+        assert (try read_args([cmd.clone(), "f", "--large-file", "--large-file"])) is .Err(_)
+    }
+    for cmd in ["markdown", "discover", "extract", "inspect", "record", "export", "fetch", "crawl"] {
+        assert (try read_args([cmd.clone(), "f", "--large-file"])) is .Err(_)
+    }
+}
+
+test "saved reader file opt-in preserves default document and reader bounds" {
+    let plain = "<main><p>Evening ferries now depart from the north pier every Friday.</p></main>"
+    let prefix = "<script>"
+    let suffix = "</script>$plain"
+    let filler = "a".repeat(READER_FILE_BYTES - prefix.len() - suffix.len())
+    let padded = "$prefix$filler$suffix"
+    assert padded.len() == 4194304
+    assert (try Document.parse(padded)) is .Err(ExtractError.Limit)
+    assert (try article(padded)) is .Err(ExtractError.Limit)
+    assert (try collection(padded)) is .Err(ExtractError.Limit)
+    let doc = Document { page: parse_reader_html(padded)? }
+    assert doc.article()?.text == article(plain)?.text
+    assert doc.collection()?.text == collection(plain)?.text
+    assert (try parse_reader_html("${padded}x")) is .Err(ExtractError.Limit)
+}
+
+test "saved reader file opt-in still enforces the descendant limit" {
+    assert (try parse_reader_html("<br>".repeat(100001))) is .Err(ExtractError.Limit)
+}
+
+test "saved reader file opt-in bounds regular files before parsing" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.MemFs, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        let padding = "x".repeat(2400000)
+        let html = "<script>$padding</script><main><a>Dock</a></main>"
+        std.sys.write_text("saved.html", html)?
+        let ordinary = read_args(["collection", "saved.html"])?
+        assert (try reader_document(ordinary)) is .Err(_)
+        let extended = read_args(["collection", "saved.html", "--large-file"])?
+        let doc = reader_document(extended)?
+        assert doc.collection()?.text == "Dock"
+        std.sys.write_text("saved.html", "x".repeat(READER_FILE_BYTES+1))?
+        assert (try reader_document(extended)) is .Err(_)
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}

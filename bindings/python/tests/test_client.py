@@ -46,6 +46,23 @@ class ClientTest(unittest.TestCase):
             ],
         )
 
+    def test_filtered_collections(self):
+        html = "<main><div class='filter-options'>Sizes</div><ul><li>North</li><li>North</li></ul></main>"
+        full = Collection("Sizes\n\nNorth\n\nNorth", 3, "main")
+        kept = Collection("North\n\nNorth", 2, "main")
+        self.assertEqual(self.spider.collection(html), full)
+        self.assertEqual(self.spider.collection(html, filter_controls=True), kept)
+        self.assertEqual(
+            self.spider.collection_many(iter(["", html]), filter_controls=True),
+            [Page(False, Collection("", 0, "document")), Page(True, kept)],
+        )
+        self.assertEqual(self.spider.collection_many([html], filter_controls=False), [Page(True, full)])
+        with self.assertRaises(TypeError):
+            self.spider.collection(html, True)
+        for value in (1, "false", None):
+            with self.subTest(value=value), self.assertRaises(TypeError):
+                self.spider.collection_many([], filter_controls=value)
+
     @unittest.skipUnless(os.getenv("SPIDER_BAD_BIN"), "requires malformed reply fixture")
     def test_malformed_collections(self):
         bad = Spider(os.environ["SPIDER_BAD_BIN"])
@@ -55,6 +72,8 @@ class ClientTest(unittest.TestCase):
         ):
             with self.subTest(case=case), self.assertRaisesRegex(SpiderError, "invalid collection reply"):
                 bad.collection(case)
+        with self.assertRaisesRegex(SpiderError, "invalid collection reply"):
+            bad.collection("overcount", filter_controls=True)
 
     def test_readers(self):
         story = self.spider.article(STORY)

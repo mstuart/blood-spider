@@ -1,6 +1,6 @@
 namespace spider
 
-priv const HELP: str = r#"spider 0.18.0 — extract web data and detect selector drift
+priv const HELP: str = r#"spider 0.19.0 — extract web data and detect selector drift
 
   spider request PLAN.json
   spider run PLAN.json
@@ -22,15 +22,16 @@ priv const HELP: str = r#"spider 0.18.0 — extract web data and detect selector
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
-  spider batch article|collection|markdown
+  spider batch article|markdown
+  spider batch collection [--filter-controls]
   spider batch links [BASE_URL]
   spider batch css SELECTOR
   spider batch xpath PATH
   spider jsonld INPUT [--type NAME] [--output FILE]
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]
-  spider collection INPUT [--text] [--output FILE]
-  spider article INPUT [--text] [--output FILE]
+  spider collection INPUT [--text] [--filter-controls] [--large-file] [--output FILE]
+  spider article INPUT [--text] [--large-file] [--output FILE]
   spider markdown INPUT [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
   spider fetch URL [network options]
@@ -51,6 +52,8 @@ priv const HELP: str = r#"spider 0.18.0 — extract web data and detect selector
   spider mcp [--origin URL]
 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
+With --collections, add --filter-controls to omit likely menus, sorting and filters.
+For article and collection, --large-file accepts saved HTML up to 4 MiB without a renderer.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
 Extract, crawl and replay support --format json|jsonl|csv|markdown|xml.
 For extract with CSS or XPath, --values returns a JSON array of strings.
@@ -72,6 +75,8 @@ priv struct Options {
     xml: bool = false
     jsonld_type: str = ""
     text: bool = false
+    filter_controls: bool = false
+    large_file: bool = false
     values: bool = false
     articles: bool = false
     collections: bool = false
@@ -148,6 +153,15 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         if cmd == "learn" && key == "--approve" { continue }
         if (cmd == "crawl" || offline) && key == "--discover" { cfg.discovery = true; continue }
         if cmd == "extract" && key == "--values" { cfg.values = true; continue }
+        if (cmd == "collection" || cmd == "crawl" || offline) && key == "--filter-controls" {
+            cfg.filter_controls = true
+            continue
+        }
+        if (cmd == "article" || cmd == "collection") && key == "--large-file" {
+            if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
+            cfg.large_file = true
+            continue
+        }
         if (cmd == "article" || cmd == "collection") && key == "--text" { cfg.text = true; continue }
         if (cmd == "crawl" || offline) && key == "--collections" { cfg.collections = true; continue }
         if (cmd == "crawl" || offline) && key == "--articles" { cfg.articles = true; continue }
@@ -216,6 +230,8 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             else { fail .Option }
         } else { fail .Option }
     }
+    if cfg.filter_controls && cmd != "collection" && !cfg.collections { fail .Option }
+    if cfg.large_file && !cfg.net.renderer.is_empty() { fail .Option }
     if cmd == "refresh" && (!web_url(cfg.input) || cfg.cache.is_empty() || seen.contains("--cookies") ||
         seen.contains("--https-pool") || seen.contains("--renderer") || cfg.cache == "-" || cfg.output == "-" ||
         cfg.output.contains("://") || cfg.cache.contains("://")) { fail .Value }

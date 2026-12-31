@@ -36,7 +36,7 @@ priv fn archive_links(node: std.json.DocNode) -> BatchReply {
 // Never interpret the HTML as a path or URL. Drop the parsed page before
 // reading another record.
 priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<PreparedField> = .None,
-    extraction: Option<BatchExtraction> = .None) -> BatchReply {
+    extraction: Option<BatchExtraction> = .None, filtered: bool = false) -> BatchReply {
     let text = std.bytes.to_str(raw) ?? return batch_error("invalid_utf8")
     let opts = std.json.ParseOptions { max_depth: 2, surrogates: .Reject }
     let doc = std.json.Doc.parse_with(text, opts) ?? return batch_error("invalid_json")
@@ -49,7 +49,9 @@ priv fn batch_record(mode: str, raw: [u8], base: str = "", field: Option<Prepare
     }
     if mode == "links" { return batch_links(html, base) }
     if mode == "collection" {
-        let list = try { collection(html)? } catch { e => return batch_failure(e) }
+        let list = try {
+            if filtered { collection_filtered(html)? } else { collection(html)? }
+        } catch { e => return batch_failure(e) }
         let ok = !list.text.is_empty()
         return BatchReply { ok, line: "{\"ok\":$ok,\"collection\":${std.json.encode(list)}}\n" }
     }
@@ -74,7 +76,10 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
         field = .Some(prepare_field(spec) ?? return 2)
     } else if mode == "extract" {
         if extraction is .None { return 2 }
-    } else if mode != "links" && ((mode != "article" && mode != "collection" && mode != "markdown") || !arg.is_empty()) { return 2 }
+    } else if mode == "collection" {
+        if !arg.is_empty() && arg != "--filter-controls" { return 2 }
+    } else if mode != "links" && ((mode != "article" && mode != "markdown") || !arg.is_empty()) { return 2 }
+    let filtered = mode == "collection" && arg == "--filter-controls"
     let line = std.bytes.Bytes.new()
     let status = 0u8
     loop {
@@ -98,9 +103,9 @@ priv fn serve_batch(mode: str, arg: str = "", extraction: Option<BatchExtraction
                 line.push_bytes(bytes[start..end])
                 break
             }
-            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], base, field, extraction) } else {
+            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end], base, field, extraction, filtered) } else {
                 line.push_bytes(bytes[start..end])
-                batch_record(mode, line.view_of(), base, field, extraction)
+                batch_record(mode, line.view_of(), base, field, extraction, filtered)
             }
             line.clear()
             if !reply.ok { status = 1 }

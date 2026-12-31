@@ -19,6 +19,15 @@ priv struct CompiledContract {
 
 priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
     if html.len() > 2097152 { fail .Limit }
+    parse_reader_html(html)?
+}
+
+// The only caller that can cross the normal page cap is the explicit
+// saved-file reader. Keep its absolute byte ceiling and tree checks here.
+priv const READER_FILE_BYTES: u64 = 4194304
+
+priv fn parse_reader_html(html: str) -> bsoup.Soup fails { ExtractError } {
+    if html.len() > READER_FILE_BYTES { fail .Limit }
     let page = try { bsoup.Soup.parse(html)? } catch { _ => fail ExtractError.Html }
     // Bound traversal without allocating a second vector for the entire tree.
     let cursor = page.root()

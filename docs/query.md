@@ -99,6 +99,8 @@ Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HT
 
 The library equivalent is `spider.markdown(html)?`. It formats headings, paragraphs, emphasis, blockquotes, lists, inline code and fenced code blocks. It writes image alt text. Links retain relative references, HTTP(S) or mailto destinations. Unsupported schemes and protocol-relative links keep their visible labels. Head content, scripts, styles, templates, noscript elements and elements carrying the HTML `hidden` attribute are omitted. The converter works on the parsed DOM without evaluating CSS layout. It limits nesting to 96 levels and output content to 4 MiB.
 
+Spider keeps nonempty link titles and collapses whitespace in them. For example, `<a href="/guide" title="Field manual">Guide</a>` becomes `[Guide](/guide "Field manual")`. If Spider drops the destination, it also drops the title.
+
 Spider preserves word boundaries across inline elements. For example, `Save<strong> 25% </strong>today` becomes `Save **25%** today`. Adjacent spans without spaces, such as `<span>co</span><span>operate</span>`, stay joined.
 
 Spider converts rectangular HTML tables to GitHub Flavored Markdown. It puts the caption above the table and uses the first visible row as the header if it belongs to `thead` or contains only `th` cells. Otherwise, Spider inserts a blank header so the first data row stays in the body.

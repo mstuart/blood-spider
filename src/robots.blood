@@ -72,11 +72,21 @@ priv fn rule_matches(pattern: [u8], target: [u8]) -> bool {
 priv fn permits(p: Policy, path_query: str) -> bool {
     if path_query == "/robots.txt" { return true }
     let key = robots_key(path_query)
+    // RFC 9309 §2.2.3 permits %2A and %24 to express literal symbols.
+    // Check the escaped spelling for exclusions without broadening Allow
+    // or changing URL serialization, path filters or wildcard syntax.
+    let escaped = if key.contains("*") || key.contains("$$") {
+        key.replace("*", "%2A").replace("$$", "%24")
+    } else { "" }
     let longest = 0u64
     let allow = true
     for rule in p.rules {
         let n = rule.pattern.len()
-        if n >= longest && rule_matches(rule.pattern, key) {
+        if n < longest { continue }
+        if rule_matches(rule.pattern, key) ||
+            (!rule.allow && !escaped.is_empty() &&
+                (rule.pattern.contains("%2A") || rule.pattern.contains("%24")) &&
+                rule_matches(rule.pattern, escaped)) {
             if n > longest || rule.allow { allow = rule.allow }
             longest = n
         }

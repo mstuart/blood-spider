@@ -45,6 +45,16 @@ priv fn article_ld_url(node: std.json.Value) -> str {
     ""
 }
 
+// Match explicit Schema.org types, never an arbitrary suffix or another vocabulary.
+priv fn article_kind(token: str) -> str {
+    for kind in ["Article", "NewsArticle", "BlogPosting", "LiveBlogPosting", "ScholarlyArticle",
+        "MedicalScholarlyArticle", "TechArticle", "AnalysisNewsArticle", "BackgroundNewsArticle",
+        "OpinionNewsArticle", "ReportageNewsArticle", "ReviewNewsArticle", "AskPublicNewsArticle"] {
+        if ld_type_name(token, kind) { return kind.clone() }
+    }
+    ""
+}
+
 // Keep fields from one unambiguous article. A list of related stories
 // cannot establish which byline, date or URL belongs to the selected body.
 priv fn article_jsonld(doc: Document, mut story: Article) {
@@ -53,9 +63,7 @@ priv fn article_jsonld(doc: Document, mut story: Article) {
     let .Ok(report) = try doc.jsonld("") else { return }
     let index = report.items.len()
     for i in 0..report.items.len() {
-        let node = report.items[i].value
-        if !ld_value_is(node, "Article") && !ld_value_is(node, "NewsArticle") &&
-            !ld_value_is(node, "BlogPosting") { continue }
+        if discovery_type(report.items[i].value, true).is_empty() { continue }
         if index < report.items.len() { return }
         index = i
     }

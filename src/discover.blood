@@ -124,11 +124,11 @@ priv fn discovery_price(raw: str, marked: bool) -> bool {
 }
 
 priv fn discovery_kind(token: str) -> str {
-    for kind in ["Product", "Article", "NewsArticle", "BlogPosting", "Event", "JobPosting",
+    for kind in ["Product", "Event", "JobPosting",
         "Recipe", "Book", "Course", "Movie", "SoftwareApplication", "Restaurant", "LocalBusiness"] {
         if ld_type_name(token, kind) { return kind.clone() }
     }
-    ""
+    article_kind(token)
 }
 
 priv fn discovery_valid(field: str, value: str) -> bool {

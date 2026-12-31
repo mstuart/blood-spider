@@ -52,7 +52,7 @@ Each item has a `kind`, a required `name`, and string fields for `url`, `image`,
 | `document`  | A page-level name and price when no more specific record was found. The location is `/`.                                                                                                                           |
 | `opengraph` | Product or article metadata with `og:type` and `og:title` in the head.                                                                                                                                             |
 
-Spider recognizes `Product`, `Article`, `NewsArticle`, `BlogPosting`, `Event`, `JobPosting`, `Recipe`, `Book`, `Course`, `Movie`, `SoftwareApplication`, `Restaurant`, and `LocalBusiness` in JSON-LD and microdata. Use [the JSON-LD reader](jsonld.md) for the full objects or other types.
+Spider recognizes the [supported article types](articles.md#check-the-metadata), `Product`, `Event`, `JobPosting`, `Recipe`, `Book`, `Course`, `Movie`, `SoftwareApplication`, `Restaurant`, and `LocalBusiness` in JSON-LD and microdata. Use [the JSON-LD reader](jsonld.md) for the full objects or other types.
 
 Spider keeps separate records when multiple sources describe the same item. Compare them before importing. Within an HTML record, explicit properties, data attributes, and column headings take precedence over visual cues such as heading tags and class names. If two equally strong signals disagree, Spider leaves the field empty and marks its evidence `ambiguous`. A record without a resolved name is omitted. Discovery can miss records or group unrelated fields. For recurring checks, use a schema with [independent witnesses](adaptive.md).
 

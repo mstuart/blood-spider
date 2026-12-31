@@ -83,3 +83,14 @@ for bad_url in ("file:///tmp/", "http://name:secret@sample.invalid/", "relative"
 large = "".join(f"<a href='/{n}'></a>" for n in range(1000))
 assert links(base, frame(large) + frame(""), 1) == [
     {"ok": False, "error": "limit"}, {"ok": True, "links": []}]
+
+for mode, selector in (("css", "a::attr(href)"), ("xpath", "//a/@href")):
+    data = frame("<a href='a'>α</a><a href='a'>b</a><a>skip</a>") + frame("no match")
+    data += frame("<a href='x'></a>" * 1001) + frame("<a href='b'>c</a>")
+    result = subprocess.run([BINARY, "batch", mode, selector], input=data, capture_output=True, timeout=10)
+    assert result.returncode == 1
+    assert [json.loads(row) for row in result.stdout.splitlines()] == [
+        {"ok": True, "values": ["a", "a"]}, {"ok": True, "values": []},
+        {"ok": False, "error": "limit"}, {"ok": True, "values": ["b"]}]
+    bad = subprocess.run([BINARY, "batch", mode, "["], input=data, capture_output=True, timeout=10)
+    assert bad.returncode == 2 and not bad.stdout

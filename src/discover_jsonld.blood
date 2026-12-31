@@ -1,12 +1,15 @@
 namespace spider
 
-priv fn discovery_type(node: std.json.Value) -> str {
+priv fn discovery_type(node: std.json.Value, articles_only: bool) -> str {
     let .Some(t) = node.get_view("@type") else { return "" }
-    if t.as_str() is .Some(token) { return discovery_kind(token) }
+    if t.as_str() is .Some(token) {
+        if articles_only { return article_kind(token) }
+        return discovery_kind(token)
+    }
     if t is .List { items } {
         for i in 0..items.len() {
             let .Some(token) = items.get(i).as_str() else { continue }
-            let kind = discovery_kind(token)
+            let kind = if articles_only { article_kind(token) } else { discovery_kind(token) }
             if !kind.is_empty() { return move kind }
         }
     }
@@ -68,7 +71,7 @@ priv fn discovery_nested(node: std.json.Value, path: str, entry: bool, mut scan:
     if path.len() > 4096 { fail .Limit }
     match node {
         .Object { keys, values } => {
-            let kind = discovery_type(node)
+            let kind = discovery_type(node, false)
             if !kind.is_empty() { discovery_entity(node, path, kind, mut scan)? }
             // Only give an untyped member a record boundary inside an
             // explicit ItemList. BreadcrumbList uses ListItem as well.

@@ -267,7 +267,15 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
             } else if tag == "a" && page.attr(child, "href") is .Some(raw) {
                 let href = md_link(raw)
                 if mode is .Cell { href = href.replace("|", "%7C") }
-                if !href.is_empty() { item = "[$item]($href)" }
+                if !href.is_empty() {
+                    let suffix = ""
+                    if page.attr(child, "title") is .Some(title) {
+                        // Keep titles on one line, including in GFM table cells.
+                        let value = md_literal(clean_spaces(title)).replace("\"", "\\\"")
+                        if !value.is_empty() { suffix = " \"$value\"" }
+                    }
+                    item = "[$item]($href$suffix)"
+                }
             } else if tag == "li" {
                 let prefix = if ordered { "$ordinal. " } else { "- " }
                 ordinal += 1

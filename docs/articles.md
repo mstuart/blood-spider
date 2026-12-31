@@ -30,7 +30,13 @@ The second command prints the two paragraphs as plain text. Use `--output story.
 
 ## Check the metadata
 
-Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when it finds exactly one `Article`, `NewsArticle`, or `BlogPosting` among the root objects and `@graph` members. It skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata. For journal articles, Spider also checks Highwire citation tags in the document head. Each tag fills a field left empty by the higher-priority sources.
+Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when exactly one root object or `@graph` member has a supported article type. An object with multiple matching types counts once.
+
+- General articles and blogs include `Article`, `BlogPosting`, and `LiveBlogPosting`.
+- Research and technical publications include `ScholarlyArticle`, `MedicalScholarlyArticle`, and `TechArticle`.
+- News coverage includes `NewsArticle`, `AnalysisNewsArticle`, `BackgroundNewsArticle`, `OpinionNewsArticle`, `ReportageNewsArticle`, `ReviewNewsArticle`, and `AskPublicNewsArticle`.
+
+Spider skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata. For journal articles, Spider also checks Highwire citation tags in the document head. Each tag fills a field left empty by the higher-priority sources.
 
 | Field       | Sources in order of preference                                                                                                                 |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

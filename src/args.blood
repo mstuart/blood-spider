@@ -15,6 +15,8 @@ priv const HELP: str = r#"spider 0.10.1 — extract web data and detect selector
   spider worker
   spider batch article|markdown
   spider batch links BASE_URL
+  spider batch css SELECTOR
+  spider batch xpath PATH
   spider jsonld INPUT [--type NAME] [--output FILE]
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]

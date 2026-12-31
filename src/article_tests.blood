@@ -222,3 +222,16 @@ test "JSON-LD split names respect the byline limit and HTML priority" {
     assert article("$prefix$first$suffix")?.author.is_empty()
     assert article("<meta name='author' content='Editor'>$prefix Ana $suffix")?.author == "Editor"
 }
+
+test "article recognizes specialized types once per object and rejects ambiguous graphs" {
+    let specialized = r#"<script type="application/ld+json">{"@graph":[
+        {"@type":"https://other.example/TechArticle","author":"Wrong"},
+        {"@type":"CustomArticle","author":"Wrong"},
+        {"@type":["Book","https://schema.org/MedicalScholarlyArticle","ScholarlyArticle"],
+         "headline":"River monitoring","author":"Elena March","datePublished":"2021-08-02"}
+    ]}</script>"#
+    let other = r#"<script type="application/ld+json">{"@type":"NewsArticle","author":"Other"}</script>"#
+    let story = article(specialized)?
+    assert story.title == "River monitoring" && story.author == "Elena March" && story.published == "2021-08-02"
+    assert article("$specialized$other")?.author.is_empty()
+}

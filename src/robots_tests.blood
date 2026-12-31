@@ -19,3 +19,16 @@ test "longest robots prefix, ties, escapes, wildcard and final anchor" {
     assert permits(rules, "/no/way")
     assert !permits(rules, "/no%2Fway")
 }
+
+test "robots escaped metacharacters exclude literal symbols without widening allows" {
+    let rules = policy_for("User-agent: *\nDisallow: /ad/*/cost%24\nDisallow: /list?x=%2a$$\nDisallow: /private\nAllow: /private%2A")?
+    assert !permits(rules, "/ad/3/cost$$")
+    assert !permits(rules, "/ad/3/cost%24")
+    assert permits(rules, "/ad/3/cost")
+    assert !permits(rules, "/list?x=*")
+    assert !permits(rules, "/list?x=%2A")
+    assert permits(rules, "/list?x=**")
+    assert permits(rules, "/list?x=abc")
+    assert !permits(rules, "/private*")
+    assert permits(rules, "/private%2A")
+}

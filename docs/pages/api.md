@@ -55,6 +55,18 @@ Each complete line produces one JSON object in order. Read `article` for the sam
 
 Limit each HTML page to 2 MiB and each encoded line to 4 MiB, excluding the required LF or CRLF. The process exits with code 1 if any record failed or returned no text. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
 
+### Reuse one selector across a batch
+
+Run `spider batch css SELECTOR` or `spider batch xpath PATH` to compile one selector before Spider reads the first line. These modes use the same selectors as `extract --values`, including attribute projections. They return one `values` array per page. An empty array means the selector matched no values. Invalid selectors stop the command with code 2.
+
+```sh
+printf '%s\n' '"<h2>Lake</h2>"' '"<p>None</p>"' | spider batch css h2
+# {"ok":true,"values":["Lake"]}
+# {"ok":true,"values":[]}
+```
+
+Use `spider batch xpath '//a/@href'` to read raw link attributes. To resolve relative paths and filter destinations, use `batch links`.
+
 ### Collect links from saved pages
 
 Use `spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream. Group pages by base URL if their relative paths differ.

@@ -24,3 +24,16 @@ test "Markdown trims paragraph edges and keeps hard breaks next to inline spaces
     let html = "<p><span> New </span> York<br><span> USA </span></p><p><em> End </em></p>"
     assert markdown(html)? == "New York  \nUSA\n\n*End*\n"
 }
+
+test "Markdown retains escaped link titles on a single line" {
+    let html = "<a href='/map' title='  The &quot;Blue&quot;\n  trail &amp; river '>Map</a>"
+    assert markdown(html)? == "[Map](/map \"The \\\"Blue\\\" trail &amp; river\")\n"
+    assert markdown("<a href='/x' title='Literal &amp;amp; symbol'>X</a>")? == "[X](/x \"Literal &amp;amp; symbol\")\n"
+    assert markdown("<a href='/x' title='  '>X</a>")? == "[X](/x)\n"
+    assert markdown("<a href='javascript:void(0)' title='Ignored'>X</a>")? == "X\n"
+}
+
+test "Markdown keeps punctuation in link titles inside their original cells" {
+    let html = "<table><tr><th><a href='/a' title='R&amp;D | annual'>Report</a></th><th>Total</th></tr></table>"
+    assert markdown(html)? == "| [Report](/a \"R&amp;D \\| annual\") | Total |\n| --- | --- |\n"
+}

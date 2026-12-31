@@ -35,6 +35,10 @@ Spider trims surrounding HTML whitespace from the first base URL and from link a
 
 The [usual crawl rules](pages/guide.md#crawl-one-origin) still apply. Spider resolves relative links, enforces the original scheme, host, and port, and honors robots exclusions. Filters do not change which link wins a pagination tie. Spider compares next links after removing the requested query keys. Two controls that differ only in those keys can select the same next page. Different destinations at the same priority still stop pagination.
 
+## Check literal symbols in robots rules
+
+In `robots.txt`, `Disallow: /price%24` excludes both `/price$` and `/price%24`. A rule such as `Disallow: /list?x=%2A$` matches the literal value `*` or `%2A` at the end of the query. An unescaped `*` in the rule remains a wildcard. Spider checks this additional spelling for exclusions only. It sends the original URL spelling unless you remove query keys.
+
 ## Remove query keys
 
 Each `--drop-query` value matches a whole, case-sensitive key before the first `=` in an `&`-separated field. Spider removes every occurrence, including bare keys. It preserves the order, empty fields, duplicate keys, plus signs, and escapes of the remaining fields. A key like `%72ef` stays distinct from `ref`.

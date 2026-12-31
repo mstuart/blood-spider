@@ -132,3 +132,12 @@ test "discovery reads ItemList entries without mistaking breadcrumbs for listing
     assert report.items.len() == 3 && report.items[0].url == "/a" && report.items[1].name == "B"
     assert report.items[2].kind == "Product"
 }
+
+test "discovery preserves article subtypes from JSON-LD and microdata" {
+    let html = r#"<script type="application/ld+json">{"@type":"AnalysisNewsArticle","headline":"New routes"}</script>
+        <div itemscope itemtype="https://schema.org/TechArticle"><span itemprop="name">Gauge setup</span></div>"#
+    let rows = discover(html)?.items
+    assert rows.len() == 2
+    assert rows[0].kind == "AnalysisNewsArticle" && rows[0].name == "New routes"
+    assert rows[1].kind == "TechArticle" && rows[1].name == "Gauge setup"
+}

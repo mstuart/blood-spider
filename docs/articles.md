@@ -30,16 +30,16 @@ The second command prints the two paragraphs as plain text. Use `--output story.
 
 ## Check the metadata
 
-Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when it finds exactly one `Article`, `NewsArticle`, or `BlogPosting` among the root objects and `@graph` members. It skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata.
+Spider reads [embedded JSON-LD](jsonld.md#choose-objects) when it finds exactly one `Article`, `NewsArticle`, or `BlogPosting` among the root objects and `@graph` members. It skips malformed or external scripts. If the page exceeds a JSON-LD limit or contains several matching articles, Spider uses only the HTML metadata. For journal articles, Spider also checks Highwire citation tags in the document head. Each tag fills a field left empty by the higher-priority sources.
 
-| Field       | Sources in order of preference                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `title`     | Open Graph title, Twitter card title, first visible `h1`, JSON-LD `headline` or `name`, document title       |
-| `author`    | First `author` or `byl` meta value, then JSON-LD `author`                                                    |
-| `published` | `article:published_time` or `datePublished` meta value, then JSON-LD `datePublished`                         |
-| `canonical` | Canonical link, `og:url`, JSON-LD `url`, then JSON-LD `mainEntityOfPage` as a string or an object with `@id` |
+| Field       | Sources in order of preference                                                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`     | Open Graph title, Twitter card title, first visible `h1`, JSON-LD `headline` or `name`, `citation_title`, document title                       |
+| `author`    | First `author` or `byl` meta value, JSON-LD `author`, then `citation_author`                                                                   |
+| `published` | `article:published_time` or `datePublished` meta value, JSON-LD `datePublished`, then the first `citation_publication_date` or `citation_date` |
+| `canonical` | Canonical link, `og:url`, JSON-LD `url`, then JSON-LD `mainEntityOfPage` as a string or an object with `@id`                                   |
 
-JSON-LD authors can be strings or objects with a `name`. Spider joins names in an array with `; `. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
+JSON-LD authors can be strings or objects with a `name`. Spider joins names from a JSON-LD array or repeated `citation_author` tags with `; ` in source order. It skips JSON-LD values longer than 2,048 bytes and omits a combined byline over that limit. It leaves date strings in the publisher's format. URLs can be relative or inaccurate and never change which URL Spider fetches.
 
 ## Stream a collection
 

@@ -41,16 +41,25 @@ priv fn serve_batch(mode: str) -> u8 needs { std.sys.Stdio } {
         let chunk = std.bytes.Bytes.new()
         let n = std.sys.Stdio.read_in_max(mut chunk, 16384) ?? return 2
         if n == 0 { return if line.len() == 0 { status } else { 2 } }
-        for b in chunk.view_of() {
-            if b != 10 {
-                if line.len() > 4194304 || (line.len() == 4194304 && b != 13) { return 2 }
-                line.push_byte(b)
-                continue
+        let bytes = chunk.view_of()
+        let start = 0u64
+        while start < bytes.len() {
+            let end = std.bytes.find_byte(bytes, start, bytes.len(), '\n')
+            let size = line.len() + (end - start)
+            // Permit a terminal CR even if the matching LF arrives in the next chunk.
+            if size > 4194305 || (size == 4194305 && end > start && bytes[end-1] != 13) { return 2 }
+            if end == bytes.len() {
+                line.push_bytes(bytes[start..end])
+                break
             }
-            let reply = batch_record(mode, line.view_of())
+            let reply = if line.len() == 0 { batch_record(mode, bytes[start..end]) } else {
+                line.push_bytes(bytes[start..end])
+                batch_record(mode, line.view_of())
+            }
             line.clear()
             if !reply.ok { status = 1 }
             std.sys.Stdio.write_out_no_sigpipe(reply.line) ?? return 2
+            start = end + 1
         }
     }
 }

@@ -7,6 +7,21 @@ priv fn nofollow(value: str) -> bool {
     false
 }
 
+priv fn link_space(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == 12
+}
+
+// Trim only HTML whitespace around attribute values. Raw seeds, Location
+// headers and interior control characters still use the strict URL checks.
+priv fn html_reference(raw: str) -> str fails { CrawlError } {
+    if raw.len() > 8192 { fail .Url }
+    let start = 0u64
+    let end = raw.len()
+    while start < end && link_space(raw.byte(start)) { start += 1 }
+    while end > start && link_space(raw.byte(end - 1)) { end -= 1 }
+    raw[start..end].clone()
+}
+
 priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, paginate: bool, mut queue: Vec<Visit>, mut index: Index,
     filters: UrlFilters = UrlFilters {})
     fails { CrawlError } {
@@ -20,7 +35,7 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
     }
     let first = soup.query_one("base[href]") ?? fail CrawlError.Content
     if first is .Some(node) {
-        let href = soup.attr(node, "href") ?? ""
+        let href = html_reference(soup.attr(node, "href") ?? "") ?? return
         if !href.is_empty() {
             if !acceptable_url(href) { return }
             base = base.resolve(href) ?? return
@@ -41,7 +56,7 @@ priv fn discover_links(page: Page, origin: str, policy: Policy, follow: str, pag
         if queue.len() >= QUEUE_LIMIT { break }
         if nofollow(soup.attr(node, "rel") ?? "") { continue }
         let href = soup.attr(node, attribute) ?? continue
-        let url = link_to(base, href, origin) ?? continue
+        let url = link_to(base, html_reference(href) ?? continue, origin) ?? continue
         enqueue_link(url, page.depth + 1, origin, policy, filters, mut queue, mut index)
     }
 }

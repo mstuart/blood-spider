@@ -11,3 +11,16 @@ test "Markdown drops unsafe destinations and escapes literal markup" {
     assert markdown("<p>&lt;script&gt; [x] *a*</p>")? == "&lt;script&gt; \\[x\\] \\*a\\*\n"
     assert markdown("")?.is_empty()
 }
+
+test "Markdown keeps inline spaces outside formatting without separating adjacent fragments" {
+    assert markdown("<p>Save<strong> 25% </strong>today</p>")? == "Save **25%** today\n"
+    assert markdown("<p>Read<a href='/faq'> the FAQ </a>now.</p>")? == "Read [the FAQ](/faq) now.\n"
+    assert markdown("<p>The<span><b> Red </b></span>Door</p>")? == "The **Red** Door\n"
+    assert markdown("<p><span>City</span><span> </span><em>Guide</em></p>")? == "City *Guide*\n"
+    assert markdown("<p><span>co</span><span>operate</span></p>")? == "cooperate\n"
+}
+
+test "Markdown trims paragraph edges and keeps hard breaks next to inline spaces" {
+    let html = "<p><span> New </span> York<br><span> USA </span></p><p><em> End </em></p>"
+    assert markdown(html)? == "New York  \nUSA\n\n*End*\n"
+}

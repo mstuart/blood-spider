@@ -54,6 +54,13 @@ with tempfile.TemporaryDirectory() as tmp:
 # Neither a URL nor a local name is interpreted as a source.
 for literal in ("examples/article.html", "https://example.invalid/"):
     assert run("markdown", frame(literal)) == [{"ok": True, "markdown": literal + "\n"}]
+# A blank frame, CR and LF across a read boundary, then a complete frame.
+split = b'\n' + b' ' * (16384 - 5) + b'"a"\r\n' + frame("b")
+assert run("markdown", split, 1) == [
+    {"ok": False, "error": "invalid_json"},
+    {"ok": True, "markdown": "a\n"},
+    {"ok": True, "markdown": "b\n"},
+]
 wire = b' ' * (4194304 - 3) + b'"x"'
 assert run("markdown", wire + b"\r\n") == [{"ok": True, "markdown": "x\n"}]
 assert run("markdown", wire + b" \n", 2) == []

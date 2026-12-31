@@ -31,6 +31,8 @@ Path prefixes are case-sensitive. With no allow list, every path is eligible. Ot
 
 Use canonical URL paths beginning with a single `/`. Omit query strings, fragments, spaces, wildcards, and dot segments. For non-ASCII characters or spaces, use uppercase percent escapes. As with robots rules, Spider compares escaped unreserved characters as literals, so `/docs/%70rivate/` matches `/docs/private/`. An escaped slash stays distinct from a literal slash.
 
+Spider trims surrounding HTML whitespace from the first base URL and from link attributes, including custom attributes and pagination links. A line break around a URL is fine. A line break inside the URL makes the link invalid.
+
 The [usual crawl rules](pages/guide.md#crawl-one-origin) still apply. Spider resolves relative links, enforces the original scheme, host, and port, and honors robots exclusions. Filters do not change which link wins a pagination tie. Spider compares next links after removing the requested query keys. Two controls that differ only in those keys can select the same next page. Different destinations at the same priority still stop pagination.
 
 ## Remove query keys

@@ -58,6 +58,15 @@ with tempfile.TemporaryDirectory() as tmp:
         title="Evening crossings", author="Ada Lane", published="2024-05-10",
         canonical="https://example.org/crossings", text="The boats run until midnight on Fridays.", blocks=1)
     assert run("article", file, "--text") == "The boats run until midnight on Fridays.\n"
+    file.write_text("""<html><head><title>Journal archive</title>
+        <meta name="citation_title" content="Estuary tides">
+        <meta name="citation_author" content="Jo Li">
+        <meta name="citation_author" content="Sam Bell">
+        <meta name="citation_date" content="2023/08/10"></head>
+        <body><article><p>Researchers recorded the tides every day.</p></article></body></html>""")
+    assert json.loads(run("article", file)) == dict(
+        title="Estuary tides", author="Jo Li; Sam Bell", published="2023/08/10",
+        canonical="", text="Researchers recorded the tides every day.", blocks=1)
     file.write_text("<nav>Menu</nav>")
     assert run("article", file, "--text", status=1) == ""
     run("article", file, "--output", file, status=2)

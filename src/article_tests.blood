@@ -174,3 +174,29 @@ test "article ignores invalid or ambiguous JSON-LD without failing the body" {
     let limited = article("$many$body")?
     assert limited.author.is_empty() && limited.text == one.text && limited.blocks == 1
 }
+
+test "journal citation tags supply missing fields without dropping matching prose" {
+    let html = r#"<head><title>University archives</title>
+    <meta name="Citation_Title" content="A survey of river life">
+    <meta name="citation_author" content=" Ada   Hart ">
+    <meta name="citation_author" content=" ">
+    <meta name="citation_author" content="Nina Bell">
+    <meta name="citation_publication_date" content="2023/11/12"></head>
+    <article><p>A survey of river life</p><p>Sampling began in March.</p></article>"#
+    let story = article(html)?
+    assert story.title == "A survey of river life" && story.author == "Ada Hart; Nina Bell"
+    assert story.published == "2023/11/12" && story.text == "A survey of river life\n\nSampling began in March."
+}
+
+test "citation fallbacks respect existing metadata and omit oversized bylines" {
+    let tags = r#"<meta name="citation_title" content="Draft"><meta name="citation_date" content="2021">
+    <meta name="citation_author" content="Ana Hill">"#
+    let primary = r#"<meta name="author" content="Lee Stone">
+    <script type="application/ld+json">{"@type":"Article","headline":"Published study"}</script>"#
+    let story = article("<head>$tags$primary</head>")?
+    assert story.title == "Published study" && story.author == "Lee Stone" && story.published == "2021"
+    let many = ""
+    for _ in 0..210 { many.push("<meta name='citation_author' content='Leo Frost'>") }
+    assert article("<head>$tags$many</head>")?.author.is_empty()
+    assert article("<body><aside>$tags</aside></body>")?.author.is_empty()
+}

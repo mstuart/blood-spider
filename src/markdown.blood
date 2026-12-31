@@ -185,8 +185,9 @@ priv fn md_charge(size: u64, mut work: u64) fails { ExtractError } {
     if size > 4194304 || work > 33554432 { fail .Limit }
 }
 
-priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64) -> str fails { ExtractError } {
+priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64, inline_edges: bool = false) -> str fails { ExtractError } {
     if depth > 96 { fail .Limit }
+    let edges = inline_edges || mode is .Cell
     let context = mode
     if mode is .Page && page.name(node) == "table" {
         let table = md_table(page, node, depth, mut work)?
@@ -211,7 +212,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
             if mode is .Verbatim { out.push(raw); continue }
             if raw.is_empty() { continue }
             let value = clean_spaces(raw)
-            if (mode is .Cell || !out.is_empty()) && gap.is_empty() &&
+            if (edges || !out.is_empty()) && gap.is_empty() &&
                 (value.is_empty() || std.text.is_ascii_space(raw.byte(0)) || raw.starts_with(" ")) {
                 gap = " "
             }
@@ -246,11 +247,13 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         } else if tag == "img" {
             if page.attr(child, "alt") is .Some(alt) { item = md_literal(clean_spaces(alt)) }
         } else {
-            item = md_join(page, child, depth+1, context, mut work)?
+            let inline_child = !md_block(tag) && tag != "li" && tag != "td" && tag != "th" &&
+                tag != "html" && tag != "body" && tag != "thead" && tag != "tbody" && tag != "tfoot"
+            item = md_join(page, child, depth+1, context, mut work, inline_child)?
             // Collapse whitespace across inline boundaries, keeping any
             // separating space outside the link or emphasis delimiters.
-            if mode is .Cell {
-                if item.starts_with(" ") { gap = " " }
+            if inline_child || mode is .Cell {
+                if item.starts_with(" ") && (edges || !out.is_empty()) && gap.is_empty() { gap = " " }
                 trailing = item.ends_with(" ")
                 if trailing || item.starts_with(" ") { item = item.trim() }
             }
@@ -287,10 +290,10 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         out.push(gap)
         out.push(item)
         if out.len() > 4194304 { fail .Limit }
-        gap = if mode is .Cell && (block || trailing) { " " }
+        gap = if trailing || (mode is .Cell && block) { " " }
             else if block { "\n\n" } else if cell { " \\| " } else { "" }
     }
-    if mode is .Cell && !gap.is_empty() { out.push(" ") }
+    if (edges && gap == " ") || (mode is .Cell && !gap.is_empty()) { out.push(" ") }
     md_charge(out.len(), mut work)?
     move out
 }

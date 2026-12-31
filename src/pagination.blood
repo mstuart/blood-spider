@@ -38,7 +38,7 @@ priv fn pagination_target(soup: bsoup.Soup, base: std.url.Url, origin: str, poli
         let weight = page_turn(soup, node)
         if weight == 0 || weight < top { continue }
         let href = soup.attr(node, "href") ?? continue
-        let url = link_to(base, href, origin) ?? continue
+        let url = link_to(base, html_reference(href) ?? continue, origin) ?? continue
         // Compare the URL we would actually request. Preserve an allowed
         // original spelling for a fresh robots check on checkpoint replay.
         // A blocked higher-priority link still prevents a weaker fallback.

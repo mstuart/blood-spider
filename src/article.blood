@@ -29,6 +29,10 @@ priv struct Reading {
     story: Article = Article {}
     title: str = ""
     heading: str = ""
+    citation_title: str = ""
+    citation_author: str = ""
+    citation_date: str = ""
+    citation_overflow: bool = false
     lines: Vec<Passage> = []
     best: Region = Region {}
     external: Region = Region {}
@@ -61,19 +65,36 @@ priv fn reading_attr(page: bsoup.Soup, node: bsoup.Node, key: str) -> str {
     clean_spaces(value.to_owned())
 }
 
-priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, mut state: Reading) {
+priv fn story_meta(page: bsoup.Soup, node: bsoup.Node, in_head: bool, mut state: Reading) {
     let tag = page.name(node)
     if tag == "meta" {
         let name = reading_attr(page, node, "property")
         if name.is_empty() { name = reading_attr(page, node, "name") }
-        let value = reading_attr(page, node, "content")
-        if value.is_empty() { return }
         let key = std.text.ascii_lower_str(name)
+        let value = reading_attr(page, node, "content")
+        // A journal can repeat citation_author once per contributor. Avoid
+        // reporting a partial byline if the combined value exceeds the cap.
+        if in_head && key == "citation_author" {
+            if state.citation_overflow { return }
+            if value.is_empty() {
+                if page.attr(node, "content") is .Some(raw) && raw.len() > 2048 { state.citation_overflow = true }
+                return
+            }
+            if !state.citation_author.is_empty() { state.citation_author.push("; ") }
+            if state.citation_author.len() + value.len() > 2048 { state.citation_overflow = true; return }
+            state.citation_author.push(value)
+            return
+        }
+        if value.is_empty() { return }
         if key == "og:title" { state.story.title = move value }
         else if key == "twitter:title" && state.story.title.is_empty() { state.story.title = move value }
         else if (key == "author" || key == "byl") && state.story.author.is_empty() { state.story.author = move value }
         else if key == "article:published_time" || key == "datepublished" { state.story.published = move value }
         else if key == "og:url" && state.story.canonical.is_empty() { state.story.canonical = move value }
+        else if in_head && key == "citation_title" && state.citation_title.is_empty() { state.citation_title = move value }
+        else if in_head && (key == "citation_publication_date" || key == "citation_date") && state.citation_date.is_empty() {
+            state.citation_date = move value
+        }
     } else if tag == "link" && reading_attr(page, node, "rel").eq_ignore_ascii_case("canonical") {
         state.story.canonical = reading_attr(page, node, "href")
     } else if tag == "title" && state.title.is_empty() {
@@ -210,7 +231,7 @@ priv fn read_blocks(page: bsoup.Soup, node: bsoup.Node, depth: u64, parent: str,
         let tag = tag_name(page, child)
         if tag == "meta" || tag == "link" || tag == "title" || tag == "h1" {
             if tag == "h1" && state.story_depth == 1 && !page.text(child).trim().is_empty() { state.headlines += 1 }
-            story_meta(page, child, mut state)
+            story_meta(page, child, parent == "head", mut state)
             continue
         }
         if tag == "head" {
@@ -369,7 +390,12 @@ priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { 
     // Suppress repeated headings using only the original HTML signals.
     // A headline supplied in a script must never drop a paragraph.
     let lead_title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
-    if metadata { article_jsonld(doc, mut state.story) }
+    if metadata {
+        article_jsonld(doc, mut state.story)
+        if state.story.title.is_empty() { state.story.title = move state.citation_title }
+        if state.story.author.is_empty() && !state.citation_overflow { state.story.author = move state.citation_author }
+        if state.story.published.is_empty() { state.story.published = move state.citation_date }
+    }
     if state.story.title.is_empty() { state.story.title = state.title.clone() }
     let span = state.best
     if state.messages >= 2 && state.runner_up > 0 && state.opener.rank > 0 && state.headed_count == 0 {

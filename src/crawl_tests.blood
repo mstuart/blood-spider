@@ -36,6 +36,29 @@ test "base, rel and robots filter document links before enqueue" {
     assert queue.len() == 2
 }
 
+test "only surrounding HTML whitespace is stripped before resolving links" {
+    let origin = "https://example.test"
+    let page = Page { url: "$origin/start", html: r#"<base href="&#10;/docs/&#9;">
+        <a href="&#9;a b&#13;">one</a><area href="&#12;two&#10;">
+        <a href="&#9;//outside.test/page&#10;">external</a>
+        <a href="&#10;/private&#9;">excluded</a>
+        <a href="mid&#10;dle">invalid</a>
+        <a class="card" data-url="&#9;three&#10;">three</a>
+        <link rel="next" href="&#9;four&#10;">"# }
+    let policy = policy_for("User-agent: *\nDisallow: /private")?
+    let queue: Vec<Visit> = []
+    let index = Index {}
+    discover_links(page, origin, policy, "", false, mut queue, mut index)?
+    assert queue.len() == 2
+    assert queue[0].url == "$origin/docs/a%20b" && queue[1].url == "$origin/docs/two"
+    discover_links(page, origin, policy, ".card", false, mut queue, mut index, UrlFilters { follow_attr: "data-url" })?
+    discover_links(page, origin, policy, "", true, mut queue, mut index)?
+    assert queue.len() == 4
+    assert queue[2].url == "$origin/docs/three" && queue[3].url == "$origin/docs/four"
+    assert (try redirect_to(page.url, "\n/docs", origin, 0)) is .Err(.Redirect)
+    assert (try html_reference(" ".repeat(8193))) is .Err(.Url)
+}
+
 test "state roundtrip keeps BFS order and skips a newly disallowed link" {
     let origin = "https://example.test"
     let state = Checkpoint { seed: "$origin/", depth: 2, renderer: "", cursor: 1, attempts: 1,

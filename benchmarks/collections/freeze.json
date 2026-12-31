@@ -1,0 +1,17 @@
+{
+  "spider": {
+    "version": "spider 0.18.0",
+    "sha256": "eac372866a1cff3c3a23e0a71d31ede7fceea2aa2d62e972749560931c363139"
+  },
+  "trafilatura": "2.4.0",
+  "python": "3.12",
+  "files": {
+    "run.py": "aea6e7d9983bbd4ec1942398962225b9a5d642b1bc289208c9f69977c41e6178",
+    "prepare_sample.py": "3f645d6a757ff2c2c813298245e5a32c1c827d26c6a856dce8dead0206eb3905",
+    "PROTOCOL.md": "3458ae8528b9ff190807531941b81e7d34ced4fe60526f17a44dfff411a682ae",
+    "manifest.json": "3aa1d755c36bbaf0b50dc6cf12bed131d1b04cea8892e5424798c1d8c808cc76",
+    "../wcxb/run.py": "a561203cc8390936fb77783ff00961177e518d7f11a6333b51ccfac1ec3fa8cc",
+    "../articles/run.py": "a785d5d9840cec458e61f3f96d250ae67fbdd3bb839ac0b0727f336180648392",
+    "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02"
+  }
+}

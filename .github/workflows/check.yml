@@ -63,6 +63,7 @@ jobs:
       - name: Verify concurrent claims, lease recovery and the disk queue
         run: |
           python3 scripts/frontier.py ./spider
+          python3 -B benchmarks/field/work.py --spider ./spider --per-origin 40
           python3 benchmarks/field/frontier.py --spider ./spider --urls 10000
           python3 -I -B benchmarks/field/verify.py
           python3 -I -B benchmarks/field/multilingual.py --verify benchmarks/field/results/languages.json

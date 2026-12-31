@@ -83,6 +83,16 @@ The first command adds a million distinct URLs across 100 origins and 100,000 fr
 
 The second command uses loopback HTTP and separate processes. It checks simultaneous readers, writers and completions, expired leases, killed workers, interrupted imports, redirect deduplication, overlapping links and a batch containing a success, a blocked URL and a partial response.
 
+## Crawl from a shared queue
+
+```sh
+python3 -B benchmarks/field/work.py --spider ./spider
+```
+
+This additional [integration run](results/work.json) launched four native workers against a single coordinator. Four loopback sites each linked to 249 other pages, a duplicate and a blocked path. The test polled status during the crawl and checked each requested path and exported heading. All 1,000 pages appeared once. Peak concurrency reached four on every origin. Spider fetched robots rules for each batch, 64 times per origin.
+
+This single run took 5.10 seconds for worker startup, fetching, database commits and status polling. Seed import, export and validation fall outside the timer. It uses the durable frontier and a different workload from the single-origin `crawl` timing table.
+
 ## Check for silent errors
 
 ```sh

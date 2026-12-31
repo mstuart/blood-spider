@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
@@ -332,13 +333,31 @@ test("downloadable examples and source contain the documented files", async ({
       expect(response.ok()).toBe(true);
       const archive = await response.body();
       expect(archive.subarray(0, 4).toString("hex")).toBe("504b0304");
-      expect(archive.includes("LICENSE")).toBe(true);
-      expect(archive.includes("examples/changed.html")).toBe(true);
-      expect(archive.includes("examples/product.json")).toBe(true);
-      expect(archive.includes("node_modules/")).toBe(false);
-      expect(archive.includes("docs/build.mjs")).toBe(
-        label === "Download source"
+      const path = `dist/${route}`;
+      expect(archive.equals(await readFile(path))).toBe(true);
+      // A .gitignore can mention node_modules even when the directory is absent.
+      const entries = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" })
+        .trim()
+        .split("\n");
+      expect(entries).toEqual(
+        expect.arrayContaining([
+          "LICENSE",
+          "examples/changed.html",
+          "examples/product.json",
+        ])
       );
+      expect(
+        entries.some((entry) => entry.split("/").includes("node_modules"))
+      ).toBe(false);
+      for (const name of [
+        "docs/build.mjs",
+        "docs/files.json",
+        "src/frontier.blood",
+        "spider_ops/monitor.py",
+        "benchmarks/field/results/field.json",
+      ]) {
+        expect(entries.includes(name)).toBe(label === "Download source");
+      }
     })
   );
 });

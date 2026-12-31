@@ -4,7 +4,9 @@ The [selection and scoring plan](PROTOCOL.md) fixes the article collection, excl
 
 ## Which articles qualified?
 
-Two offline selections produced [identical manifests](manifest.json). The screen kept **191 articles from 97 registrable sites**, with 199,529 reference tokens. Ninety-four sites contribute two articles each. Three sites contribute one each. We give every site equal weight.
+Two offline selections produced [identical manifests](manifest.json). The screen kept **191 articles from 97 registrable sites**, with 199,529 reference tokens. Ninety-four sites contribute two articles each. Three sites contribute one each. We give every site equal weight. For the interval, order the site means by the SHA-256 digest of the site. Wins, losses and ties count pages.
+
+The retained HTML totals 68,928,908 bytes. The largest file has 2,342,963 bytes. All 191 fit Spider's 4 MiB saved-file limit. Other parser limits can still reject a page. Every rejection counts toward the result.
 
 We excluded 233 records. Of those, 223 shared a site with earlier material, 13 had missing or conflicting site evidence and six had too little reference text in the saved page. Nine records failed two checks. The earlier pool includes all screened records, even if no reader ran on them.
 

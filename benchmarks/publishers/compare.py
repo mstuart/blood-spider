@@ -47,6 +47,8 @@ INPUTS = (
     "../articles/run.py",
     "../snippets/run.py",
     "../readability/run.py",
+    "../readability/previous.json",
+    "../readability/results.json",
     "../articles/requirements.txt",
 )
 

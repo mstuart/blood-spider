@@ -43,8 +43,12 @@ with tempfile.TemporaryDirectory() as tmp:
         assert run(mode, b"") == []
         assert run(mode, frame(pages[0]) * 100) == expected[:1] * 100
         assert run(mode, b"".join(map(frame, pages)), 1) == expected
+        if mode == "article":
+            nested = "<div>" * 140 + pages[0] + "</div>" * 140
+            assert run(mode, frame(nested)) == [reference(mode, nested, path)]
+        depth = 1025 if mode == "article" else 140
         bad = [b'"\xff"\n', b'{}\n', b'\n', b'bad\n', b'"a" "b"\n', b'"\\uD800"\n',
-               frame("<div>" * 140), frame("x" * (2097152 + 1))]
+               frame("<div>" * depth), frame("x" * (2097152 + 1))]
         reasons = ["invalid_utf8", "expected_string", "invalid_json", "invalid_json",
                    "invalid_json", "invalid_json", "limit", "limit"]
         records = run(mode, b"".join(bad) + frame(pages[1]).replace(b"\n", b"\r\n"), 1)

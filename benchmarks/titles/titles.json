@@ -1,0 +1,260 @@
+{
+  "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "input_sha256": "1c9eaf0c973023f69edb851f5a800e35ae4c79451bca32289f1282b4dcd66ca6",
+  "version": "spider 0.20.0",
+  "binary": "8da93dff8da85b0ded37445ddf05718f6d300cd9e0b8611c53d59ff3a9a96501",
+  "summary": {
+    "spider": {
+      "exact": 10000,
+      "median_ms": 667.103,
+      "max_kib": 13440
+    },
+    "baseline": {
+      "exact": 10000,
+      "median_ms": 718.852,
+      "max_kib": 13440
+    },
+    "scrapling": {
+      "exact": 10000,
+      "median_ms": 4354.967,
+      "max_kib": 39220
+    },
+    "lxml": {
+      "exact": 10000,
+      "median_ms": 3944.637,
+      "max_kib": 29604
+    },
+    "scrapy": {
+      "exact": 10000,
+      "median_ms": 5439.735,
+      "max_kib": 61840
+    },
+    "selectolax": {
+      "exact": 10000,
+      "median_ms": 2532.01,
+      "max_kib": 22172
+    },
+    "cheerio": {
+      "exact": 10000,
+      "median_ms": 12951.875,
+      "max_kib": 288608
+    },
+    "goquery": {
+      "exact": 10000,
+      "median_ms": 4361.614,
+      "max_kib": 18980
+    },
+    "colly": {
+      "exact": 10000,
+      "median_ms": 7070.991,
+      "max_kib": 26784
+    },
+    "rust": {
+      "exact": 10000,
+      "median_ms": 3897.519,
+      "max_kib": 13440
+    }
+  },
+  "samples": {
+    "spider": [
+      {
+        "ns": 667102548,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 571190365,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 669175834,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "baseline": [
+      {
+        "ns": 516234473,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 987565965,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 718851961,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "scrapling": [
+      {
+        "ns": 3930971135,
+        "peak_kib": 37308,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 4354966670,
+        "peak_kib": 37564,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 5355707469,
+        "peak_kib": 39220,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "lxml": [
+      {
+        "ns": 3529272464,
+        "peak_kib": 29604,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 3944636935,
+        "peak_kib": 27396,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 5125880751,
+        "peak_kib": 27316,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "scrapy": [
+      {
+        "ns": 5439734585,
+        "peak_kib": 61840,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 4986811188,
+        "peak_kib": 61608,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 5703925068,
+        "peak_kib": 61692,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "selectolax": [
+      {
+        "ns": 3017129126,
+        "peak_kib": 22096,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 2532010356,
+        "peak_kib": 22128,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 2482096043,
+        "peak_kib": 22172,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "cheerio": [
+      {
+        "ns": 11970641339,
+        "peak_kib": 281244,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 14283665413,
+        "peak_kib": 285620,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 12951875244,
+        "peak_kib": 288608,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "goquery": [
+      {
+        "ns": 4524929744,
+        "peak_kib": 18980,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 4361613959,
+        "peak_kib": 18220,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 3913118433,
+        "peak_kib": 16240,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "colly": [
+      {
+        "ns": 5208743891,
+        "peak_kib": 26784,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 7070991428,
+        "peak_kib": 25248,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 8620699098,
+        "peak_kib": 25004,
+        "mismatches": [],
+        "exit": 0
+      }
+    ],
+    "rust": [
+      {
+        "ns": 3897518755,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 3057982116,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      },
+      {
+        "ns": 4374548203,
+        "peak_kib": 13440,
+        "mismatches": [],
+        "exit": 0
+      }
+    ]
+  }
+}

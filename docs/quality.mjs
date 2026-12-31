@@ -9,6 +9,7 @@ import { predicateOrder } from "./predicate-report.mjs";
 import { latestReaders } from "./readers.mjs";
 import { reserved } from "./reserved.mjs";
 import { streaming } from "./streaming.mjs";
+import { titles } from "./title-report.mjs";
 import { unseen } from "./unseen.mjs";
 import { windows } from "./windows.mjs";
 
@@ -91,7 +92,7 @@ export async function qualityOverview(repo) {
   const live = fresh.readers.spider.scores;
   const alternative = fresh.readers.trafilatura.scores;
   const link = `${repo}/tree/v0.9.0/benchmarks`;
-  return `${await directories(repo)}${await transfer(repo)}${await predicateOrder(repo)}${await reserved(repo)}${await streaming(repo)}${await associations(repo)}${await latestReaders(repo)}${await unseen(repo)}${await windows(repo)}${await field(repo)}${await iterations(repo)}${await competition(repo)}<section id="paired" aria-label="Reader comparison for version 0.6">
+  return `${await titles(repo)}${await directories(repo)}${await transfer(repo)}${await predicateOrder(repo)}${await reserved(repo)}${await streaming(repo)}${await associations(repo)}${await latestReaders(repo)}${await unseen(repo)}${await windows(repo)}${await field(repo)}${await iterations(repo)}${await competition(repo)}<section id="paired" aria-label="Reader comparison for version 0.6">
 <h2>Article extraction in 0.6</h2>
 <p>Spider 0.7, 0.8 and 0.9 reproduced the complete 0.6 text and status on all 1,333 pages. The scores below come from the frozen 0.6 comparison. We timed both readers again for 0.9.</p>
 <p>We froze Spider before testing it on 134 new Readability pages. Spider kept less unrelated text. Trafilatura 2.4 retained more of the reference and returned text on every page. The difference in F1 on these pages is too small to call a winner.</p>

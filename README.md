@@ -264,6 +264,8 @@ blood test --engine native --frozen
 
 ## What changed in 0.20
 
+[Compare the latest saved-page measurements](benchmarks/titles/). Ten readers extracted 10,000 titles each. A separate test checks prices after a layout change.
+
 - [Check text for drift](docs/memory.md#check-the-text-inside-a-matched-element) when an unchanged wrapper contains deleted or hidden values.
 - [Use a predicate after a position](docs/query.md) to test the first or last sibling. Predicate order matters.
 - [Check API identifiers](docs/browser.md#wait-for-an-api-response) before relying on numeric browser waits. Spider rejects integers that JavaScript cannot represent safely.

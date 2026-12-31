@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.20, [compare ten readers on 10,000 titles and check the cost of price recovery](titles/). Spider had the lowest median on the title task. The custom in-process lxml reader was faster on the price task.
+
 For 0.20, [check sibling positions against lxml](positions/). The comparison counts unsupported expressions separately from wrong matches. To reproduce the stale-value regression, run `python3 -I -B scripts/projected_text.py ./spider` on a locally built CLI.
 
 For 0.19, [compare memory-backed HTTPS transfers with pipes and aiohttp](poolstore/) and [measure the precision and recall of optional control filtering](controls/). The directory scores use previously measured pages.

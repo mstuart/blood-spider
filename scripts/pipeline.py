@@ -44,6 +44,10 @@ class Fixture(BaseHTTPRequestHandler):
             text = f'<article data-sku="{sku}"><h1>{title}</h1><div itemprop="price">{price}</div></article>'
             if path == "/a":
                 text += '<a href="/blocked">No</a><a href="/drop">Skip</a>'
+            if path == "/custom":
+                text += ('<a class="page" href="/wrong" data-url="/chosen">Next</a>'
+                         '<a class="page" href="/fallback">Missing</a>'
+                         '<a data-url="/ignored">Other</a>')
             if path == "/partial":
                 text += '<article data-sku="missing-price"><h1>Field Notes</h1></article>'
         self.send_response(200)
@@ -82,6 +86,13 @@ def protocol(exe, env, plan, server):
     assert frames[4]["error"] and frames[4]["summary"]["rejected"] == 1
     assert frames[1]["summary"] == frames[-1]["summary"] and not frames[-1]["error"]
     assert frames[0]["row"] == frames[-2]["row"] and server.counts["/safe"] == 2
+    invalid_seed = dict(seed, follow=".page", follow_attr="bad name")
+    request = json.dumps(dict(id=5, seed=invalid_seed)).encode() + b"\n"
+    result = subprocess.run([exe, "worker"], env=env, input=request, capture_output=True,
+                            check=True, timeout=5)
+    rejected = json.loads(result.stdout)
+    assert rejected["id"] == 5 and rejected["error"] and rejected["summary"]["pages"] == 0
+    assert server.counts["/safe"] == 2
     for invalid in (b"\xff\n", b" " * 131073 + b"\n", wire[:15],
                     b'{"id":1,"id":2}\n', b'{"id":1,"sessions":[]}\n'):
         result = subprocess.run([exe, "worker"], env=env, input=invalid,
@@ -316,6 +327,14 @@ def main(binary):
 
         init(left.url, "file:///dev/null", code=2)
         assert not db.exists()
+        crawl = plan["crawl"]
+        for invalid in [dict(follow_attr="data-url"), dict(follow=" ", follow_attr="data-url"),
+                        *(dict(follow=".page", follow_attr=name)
+                          for name in ("", "bad name", "1href", "x" * 129, 1))]:
+            plan["crawl"] = dict(crawl, **invalid)
+            init(left.url + "/custom", code=2)
+            assert not db.exists()
+        plan["crawl"] = crawl
         hooks = Path(directory, "hook.py")
         hooks.write_text('''import asyncio
 async def process(data, source, key):
@@ -390,6 +409,19 @@ async def process(data, source, key):
             coordinator.stdout.close()
         run(*worker, db, code=1)
         assert local == (status(), run("export", db, code=1), run("conflicts", db, code=1))
+
+        # One-shot and persistent workers must honor the same attribute.
+        # Missing data-url never falls back to href.
+        plan["crawl"] = dict(crawl, follow=".page", follow_attr="data-url")
+        for mode in ([], ["--persistent"]):
+            db = Path(directory, "custom-persistent.db" if mode else "custom.db")
+            before = left.counts.copy()
+            init(left.url + "/custom")
+            run("work", db, "--spider", exe, "--workers", "1", *mode)
+            records = [json.loads(line) for line in run("export", db).splitlines()]
+            assert [r["key"] for r in records] == ["CHOSEN", "CUSTOM"], records
+            assert left.counts - before == Counter({"/robots.txt": 1, "/custom": 1, "/chosen": 1})
+        plan["crawl"] = crawl
 
         db = Path(directory, "transactions.db")
         init(left.url + "/a", left.url + "/b")

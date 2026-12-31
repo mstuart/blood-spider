@@ -32,7 +32,7 @@ class Handler(BaseHTTPRequestHandler):
                 return send("Retry", 503)
             send(f"""<article><b>A</b><i>yes</i></article>
                 <article><b>B</b><i>no</i></article>
-                <a href=/ignored>Ignored</a><a rel=next href=/next>More</a>
+                <a href=/ignored>Ignored</a><a rel=next href=/next data-url=/more>More</a>
                 <a rel=next href=/blocked>Blocked</a>
                 <a rel=next href={self.server.other}/trap>Other</a>""", cookie=True)
         elif self.path == "/next":
@@ -76,6 +76,14 @@ def main(binary):
                     sessions=[dict(name="reader", origin=left, cookies="reader.jar")],
                     deduplicate=True, seeds=[second, first, dict(url=left + "/more", delay_ms=0,
                                                               session="reader", priority=1)])
+        # Reject the whole plan before scheduling even the valid seeds.
+        for name in ("", "bad name", "1href", "x" * 129, 1):
+            first["follow_attr"] = name
+            run(2)
+        del first["follow_attr"]
+        second["follow_attr"] = "data-url"
+        run(2)
+        del second["follow_attr"]
         second["session"] = "reader"
         run(2)
         del second["session"]
@@ -89,6 +97,15 @@ def main(binary):
         assert a.calls == [("/robots.txt", None), ("/first", None), ("/first", None),
                            ("/next", "color=blue"), ("/robots.txt", None), ("/more", "color=blue")], a.calls
         assert b.calls == [("/robots.txt", None), ("/second", None)], b.calls
+        # The same selector now uses data-url, even when href is present.
+        a.calls.clear()
+        b.calls.clear()
+        plan["seeds"] = [dict(first, follow_attr="DATA-URL")]
+        rows, summary = run()
+        assert [row["data"]["id"] for row in rows] == ["A", "C"], rows
+        assert summary["pages"] == 2 and summary["filtered"] == 1
+        assert [path for path, _ in a.calls] == ["/robots.txt", "/first", "/first", "/more"], a.calls
+        assert not b.calls
         plan["seeds"] = [dict(url=left + "/bad", delay_ms=0)]
         rows, summary = run(1)
         assert not rows and summary["rejected"] == 1

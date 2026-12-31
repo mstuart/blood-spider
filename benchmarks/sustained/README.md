@@ -1,5 +1,32 @@
 # Compare sustained crawls with large responses
 
+## Compare 0.17.1 and 0.15 on the same machine
+
+Spider 0.17.1 used less peak memory than 0.15 in all 72 paired runs with 1.46 MB pages. It finished the 129-page HTTP crawl faster on the first six rounds and the twelve-round repeat. **HTTPS was slower in both comparisons of the 129-page workload.** The two versions split those 18 HTTPS races evenly. Their median paired elapsed time ratio was 1.019 for 0.17.1 divided by 0.15.
+
+The table shows median **milliseconds / peak KiB** across six rounds. Lower is better. The clock starts before each CLI or Python process launches.
+
+| Pages | Protocol | Spider 0.15 | Spider 0.17.1 | aiohttp + lxml |
+| --- | --- | ---: | ---: | ---: |
+| 1,000 | HTTP | 55.5 / 7,566 | 64.8 / 7,552 | 779.3 / 35,288 |
+| 1,000 | HTTPS | 108.8 / 8,960 | 111.6 / 8,960 | 702.0 / 37,312 |
+| 65 | HTTP | 67.0 / 18,122 | 66.9 / 16,662 | 445.9 / 37,902 |
+| 65 | HTTPS | 116.7 / 16,896 | 142.7 / 16,896 | 412.8 / 41,510 |
+| 17 | HTTP | 75.9 / 43,098 | 51.7 / 35,636 | 345.5 / 43,788 |
+| 17 | HTTPS | 138.8 / 39,220 | 152.2 / 31,616 | 445.0 / 47,772 |
+| 129 | HTTP | 392.4 / 51,000 | 308.0 / 46,160 | 1,050.8 / 44,754 |
+| 129 | HTTPS | 725.5 / 39,344 | 858.4 / 31,616 | 1,235.4 / 48,230 |
+
+In the 129-page repeat, HTTP took 269.4 ms on 0.15 and 239.2 ms on 0.17.1. HTTPS took 461.9 and 521.5 ms respectively. The 17-page medians reversed direction on both protocols in the repeat. Timing varies on this shared host. The 288 trials recorded no CPU quota throttling.
+
+Both local release builds used the same 0.17.1 HTTPS helper. The [Python client](../field/peer_client.py) used aiohttp 3.14.5 and lxml 6.2.1. Spider returned the same URLs, headings and success flags as the Python client and finished faster on all eight median comparisons. The Python client emitted smaller records in completion order and used less peak memory on the 129-page HTTP run. This loopback comparison covers only these workloads and these clients.
+
+[Download all samples](recheck-0.17.1.json) or verify the archive from the source checkout with Python 3.12. The verifier checks the fixture digests, build identifiers, counters, trial order, output hashes and medians. Use `--summary` to print the initial and repeat measurements.
+
+```sh
+python3 -I -B benchmarks/sustained/run.py --verify benchmarks/sustained/recheck-0.17.1.json --summary
+```
+
 ## Check the integrated build
 
 We compared local release builds of Spider 0.15 and 0.16 with a custom aiohttp and lxml client. Both Spider builds used the 0.16 HTTPS helper. The [288 samples](guarded.json) include six paired rounds across three readers and another 12 paired rounds across both Spider builds for medium and large pages. The run recorded no CPU quota throttling. We checked every URL, heading and success flag before reporting speed.

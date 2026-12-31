@@ -226,6 +226,9 @@ def main():
         if (args.verify.resolve() == HERE / "guarded.json" and
                 network.sha(raw) != "3edf7f907d7d26924016544a9e0032d1cedee5e310b669be9ffc6cf5edb0872f"):
             raise ValueError("integrated samples changed")
+        if (args.verify.resolve() == HERE / "recheck-0.17.1.json" and
+                network.sha(raw) != "ef52b22cbc68ded7b34f7617b481e08f3b0d857d2dd0a67984a4db42c004b5e2"):
+            raise ValueError("0.17.1 samples changed")
         if args.verify.resolve() == ARCHIVE and network.sha(raw) != ORIGINAL:
             raise ValueError("development samples changed")
         if args.summary:

@@ -1,0 +1,70 @@
+{
+  "protocol": {
+    "prior": {
+      "manifest.json": "d2e812e393ddff129bbc865930f89f482aa13b3094ab5f1992b9433238a17604",
+      "development.py": "cac8b74c852c6c4699714a016bea04622d307b1158013782b331c4110130453f",
+      "MEASUREMENT.md": "2076be281e4d57882993ee8c14b5849063295391e800409e3642c560731ce891",
+      "run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+      "select_pages.py": "e782b1e1b56bea25c1b6e31cff28cc69198766a8626b2c773558f01b905c127d",
+      "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02"
+    },
+    "sources": {
+      "PROSPECTIVE.md": "3d02b9c30ec8bf725fabd5a570530e94ffefb38631192dca0a6f791fed1db953",
+      "prospective.py": "ced077c0075c7b5895055be4f4ac18378e29803f92a41ba69d7cb40020adf4b8",
+      "test_prospective.py": "14c3574acc0b9f3ffa9755b523f8fa347472fba0e7162acbee61f078194f0546"
+    },
+    "reserve": "d3da15ae69ffc0c0b94fb0a9ac12406b5d0206c2f03c0c65b71a8692a3d01f4e",
+    "pages": 212,
+    "sites": 147,
+    "versions": {
+      "candidate": "0.26.0",
+      "previous": "0.25.0"
+    },
+    "flags": {
+      "md": [
+        "markdown",
+        "--main",
+        "--large-file"
+      ],
+      "text": [
+        "article",
+        "--text",
+        "--large-file"
+      ]
+    },
+    "primary": "md",
+    "bootstrap_seed": 230545,
+    "draws": 10000,
+    "python": "3.12",
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2"
+    },
+    "target": "linux-x86_64"
+  },
+  "sha256": {
+    "candidate": {
+      "archive": "668cfb736786d19292219693f8e314d3bbab4fcee485a5f52dc3ed4764a2d9bf",
+      "binary": "2409f2ca7ea0852d86f4078b479e709c13870364615d53a26d60db7ee38722ee",
+      "checksums": "432c6fcb8fc81df760118b459f9beffe2c4aa4b0f0d62168e5ba7ad2a1e1ebea"
+    },
+    "previous": {
+      "archive": "cb064707c4482e5556fac777242bb7067c8f38c529cb4791e22f18f5c44ecf08",
+      "binary": "37bc3f7d5c26838ffffbb7363a7a0074eeaeb1b410b745523454f1438c92fa28",
+      "checksums": "43145f0a14acfb45c0a0a0f3c336511f8d318051e5ca6a56a10273ebea586bdd"
+    }
+  }
+}

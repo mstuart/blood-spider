@@ -1,0 +1,63 @@
+{
+  "protocol": {
+    "files": {
+      "manifest.json": "7ad0ebc88154561969162273a1d0b693c9543d509a177985e019397aa57270c7",
+      "SELECTION.md": "dc43e90170310310dab7fbe5c53d8b063d8488d2340c2f8f5d71c8f39156a4f5",
+      "PROPOSAL.md": "d1f0d234c28d5087104ba42dbd228c950e08c6dabe33cb24177ef1cf142b8ae3",
+      "audit_sites.py": "e0d2307b77e9cd68bf352aab06660bddc9f62202819703302187f5913abb43b3",
+      "verify.py": "dee90d5b4ab85834df3555dc7565ab2a03d6f9672d6085c08f96a0b60598bc2e",
+      "test.py": "f6412477e1552147e8027738d11648456148c4522614f4ae2004b5975089b353",
+      "../webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+      "../webmain/prospective.py": "ced077c0075c7b5895055be4f4ac18378e29803f92a41ba69d7cb40020adf4b8",
+      "../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02",
+      "EXPERIMENT.md": "6299472dcf144c9eb838b8d9b01a011ca6f8730ad81e900ef4b4803976fdeb04",
+      "experiment.py": "3c78736878c186037117c0a482b3a084699e07554a660419373ff14326f21263",
+      "test_experiment.py": "c87fb07b90305ff8e4b014df0940ba7eb25931ea931e1a2058449b6e748464e8"
+    },
+    "cohort": "8d56f17025f1c52074aeb1008b9738232bf414a2a33cdb9adb65f382299a2fa2",
+    "pages": 1171,
+    "sites": 385,
+    "versions": {
+      "candidate": "0.28.0",
+      "previous": "0.27.0"
+    },
+    "article_flags": [
+      "--text",
+      "--large-file"
+    ],
+    "python": "3.12.14",
+    "implementation": "CPython",
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1"
+    },
+    "target": "linux-x86_64",
+    "timeout_seconds": 30,
+    "primary": "site_mean_word_f1_candidate_minus_trafilatura",
+    "bootstrap_seed": 3201,
+    "bootstrap_draws": 10000
+  },
+  "sha256": {
+    "candidate": {
+      "archive": "956d8a9e77229af312da486255f57a066ff8148875f837e9437853953b444d55",
+      "binary": "b12faee646cd5f2501535116eca98e52e32948811ebe0a5ad68898ba4f96c11b",
+      "checksums": "362fa9574220098536fb0190960207e6545417d304043de84042d85fd707ac29"
+    },
+    "previous": {
+      "archive": "3c33fa43d24e1d5cc26cabb4a3cef005345c2378720e9963daa5b30c3b83b6ef",
+      "binary": "7c86efe45a4b8b5d57d4d307c2666a44adaa2b2cb74bf5a5218579257a04e96d",
+      "checksums": "6bf9ee64c94948b254cbbf7e994c95472fa84e90367bd814622c32677b165ade"
+    }
+  }
+}

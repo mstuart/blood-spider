@@ -24,8 +24,8 @@ from typing import IO, Generic, Literal, TypedDict, TypeVar
 from urllib.parse import unquote, urlsplit
 
 __all__ = [
-    "ArchivePage", "ArchiveSession", "Article", "ArticleStream", "Collection", "CollectionStream",
-    "CrawlArticle", "CrawlCollection", "CrawlPage", "CrawlStream",
+    "ArchivePage", "ArchiveSession", "Article", "ArticleSession", "ArticleStream",
+    "Collection", "CollectionStream", "CrawlArticle", "CrawlCollection", "CrawlPage", "CrawlStream",
     "ExtractionSession", "JsonLdIssue", "JsonLdItem", "JsonLdReport", "JsonLdSession",
     "MarkdownSession", "Page", "ProseSession", "Row", "Spider", "SpiderError",
 ]
@@ -416,6 +416,10 @@ def _flag(name: str, enabled: bool) -> tuple[str, ...]:
     return ("--" + name.replace("_", "-"),) if enabled else ()
 
 
+def _article_options(resolve_streams: bool, large_file: bool) -> tuple[str, ...]:
+    return _flag("resolve_streams", resolve_streams) + _flag("large_file", large_file)
+
+
 def _markdown_options(main: bool, focus: bool, large_file: bool) -> tuple[str, ...]:
     options = _flag("main", main) + _flag("focus", focus) + _flag("large_file", large_file)
     if main and focus:
@@ -673,10 +677,17 @@ class Spider:
         """Read inline JSON-LD. Inspect issues before importing partial results."""
         return self.jsonld_many([html], type_name=type_name)[0].unwrap()
 
+    def article_session(
+        self, *, resolve_streams: bool = False, large_file: bool = False
+    ) -> ArticleSession:
+        """Reuse one offline article worker with fixed options across batches."""
+        return ArticleSession(self, resolve_streams=resolve_streams, large_file=large_file)
+
     def article_many(
-        self, pages: Iterable[str], *, large_file: bool = False
+        self, pages: Iterable[str], *, resolve_streams: bool = False, large_file: bool = False
     ) -> list[Page[Article]]:
-        options = _flag("large_file", large_file)
+        """Keep articles, empty bodies and page errors in input order."""
+        options = _article_options(resolve_streams, large_file)
         return self._batch("article", None, pages, _typed("article", _article), options)
 
     def collection_many(
@@ -725,8 +736,13 @@ class Spider:
     def links(self, html: str, base_url: str) -> list[str]:
         return self.links_many([html], base_url)[0].unwrap()
 
-    def article(self, html: str, *, large_file: bool = False) -> Article:
-        return self.article_many([html], large_file=large_file)[0].unwrap()
+    def article(
+        self, html: str, *, resolve_streams: bool = False, large_file: bool = False
+    ) -> Article:
+        """Use resolve_streams=True to retry empty bodies from fragments in saved HTML."""
+        return self.article_many(
+            [html], resolve_streams=resolve_streams, large_file=large_file
+        )[0].unwrap()
 
     def collection(
         self, html: str, *, filter_controls: bool = False, large_file: bool = False
@@ -1204,6 +1220,23 @@ class JsonLdSession(_BatchSession):
     def jsonld(self, html: str) -> JsonLdReport:
         """Return a report with any issues or raise SpiderError for a rejected page."""
         return self.jsonld_many([html])[0].unwrap()
+
+
+class ArticleSession(_BatchSession):
+    """Read stories and metadata with options fixed when opening Spider.article_session()."""
+
+    def __init__(
+        self, client: Spider, *, resolve_streams: bool = False, large_file: bool = False
+    ):
+        super().__init__(client, "article", _article_options(resolve_streams, large_file))
+
+    def article_many(self, pages: Iterable[str]) -> list[Page[Article]]:
+        """Keep articles, empty bodies and page errors in input order."""
+        return self._exchange(pages, _typed("article", _article))
+
+    def article(self, html: str) -> Article:
+        """Return an article even if its body is empty, or raise for a rejected page."""
+        return self.article_many([html])[0].unwrap()
 
 
 class ProseSession(_BatchSession):

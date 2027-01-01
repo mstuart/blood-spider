@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.69 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider executable from the same release or checkout. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -38,6 +38,30 @@ When a single-page call or `page.unwrap()` raises `SpiderError`, check `error.pa
 For saved pages with different base URLs, call `spider.archive_links(pages)` with dictionaries with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `python3 -m unittest discover -s tests` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
+
+## Reuse an article worker
+
+Use `article_many` for one group of saved pages. If you have several groups, open `article_session` once. Run this example from the repository root with the Python client and CLI from this checkout.
+
+```python
+from pathlib import Path
+from blood_spider import Spider
+
+html = Path("examples/marsh-update.html").read_text(encoding="utf-8")
+with Spider().article_session(resolve_streams=True) as reader:
+    print(reader.article(html).author)
+    for page in reader.article_many(["", html]):
+        if page.error:
+            print("Rejected", page.error)
+        elif page.ok:
+            print(page.unwrap().blocks)
+        else:
+            print("No story")
+```
+
+Expect `Rowan Reed`, `No story` and `4` on separate lines. The first item in the batch has an empty body. The second has four paragraphs.
+
+`resolve_streams=True` retries empty bodies using fragments in the saved HTML. It runs no JavaScript. You can use the same option on `Spider().article` and `Spider().article_many`. The default is off. Choose options when you open the session. The `with` block closes the worker.
 
 ## Stream live pages
 

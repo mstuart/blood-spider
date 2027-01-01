@@ -1,9 +1,10 @@
 import json
 import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from blood_spider import Page, ProseSession, Spider, SpiderError
+from blood_spider import Article, ArticleSession, Page, ProseSession, Spider, SpiderError
 
 
 STORY = (
@@ -31,6 +32,12 @@ class ReaderTests(unittest.TestCase):
             with self.subTest(fields=fields), patch("blood_spider._execute", return_value=proc):
                 with self.assertRaisesRegex(SpiderError, "invalid article reply"):
                     self.spider.article("x")
+                with self.spider.article_session() as session:
+                    with patch.object(session._pipes, "exchange", return_value=frame):
+                        with self.assertRaisesRegex(SpiderError, "invalid article reply"):
+                            session.article("x")
+                    with self.assertRaisesRegex(SpiderError, "closed"):
+                        session.article("x")
         frame = b'{"ok":true,"text":"first","markdown":"another"}\n'
         proc = subprocess.CompletedProcess([], 0, frame)
         for markdown in (True, False):
@@ -43,6 +50,53 @@ class ReaderTests(unittest.TestCase):
                         session.prose("x")
                 with self.assertRaisesRegex(SpiderError, "closed"):
                     session.prose("x")
+
+    def test_article_session_reuses_worker_after_empty_and_rejected_pages(self):
+        deep = "<div>" * 1025
+        pages = [STORY, "", deep]
+        story = self.spider.article(STORY)
+        empty = Article("", "", "", "", "", 0)
+        expected = self.spider.article_many(pages)
+        self.assertEqual(expected, [Page(True, story), Page(False, empty), Page(False, error="limit")])
+        with patch("subprocess.Popen", wraps=subprocess.Popen) as spawn:
+            with self.spider.article_session() as session:
+                self.assertIsInstance(session, ArticleSession)
+                self.assertEqual(session.article_many([]), [])
+                self.assertEqual(session.article_many(iter(pages)), expected)
+                self.assertEqual(session.article(""), empty)
+                with self.assertRaises(SpiderError) as rejected:
+                    session.article(deep)
+                self.assertEqual(rejected.exception.page_error, "limit")
+                with self.assertRaises(TypeError):
+                    session.article_many([STORY, None])
+                self.assertEqual(session.article(STORY), story)
+            spawn.assert_called_once()
+            self.assertEqual(spawn.call_args.args[0][1:], ["batch", "article"])
+        session.close()
+        with self.assertRaisesRegex(SpiderError, "closed"):
+            session.article_many([])
+
+    def test_article_retry_and_large_file_are_pinned_across_calls(self):
+        example = Path(__file__).resolve().parents[3] / "examples" / "marsh-update.html"
+        fragments = example.read_text(encoding="utf-8")
+        empty = self.spider.article(fragments)
+        self.assertEqual((empty.author, empty.text, empty.blocks), ("Rowan Reed", "", 0))
+        recovered = self.spider.article(fragments, resolve_streams=True)
+        self.assertEqual((recovered.author, recovered.blocks), (empty.author, 4))
+        self.assertIn("more than eighty wading birds", recovered.text)
+        large = "<!--" + "x" * (2 * 1024**2) + "-->" + fragments
+        options = dict(resolve_streams=True, large_file=True)
+        pages = [STORY, large]
+        expected = self.spider.article_many(pages, **options)
+        self.assertEqual(expected, [Page(True, self.spider.article(STORY)), Page(True, recovered)])
+        with patch("subprocess.Popen", wraps=subprocess.Popen) as spawn:
+            with self.spider.article_session(**options) as session:
+                self.assertEqual(session.article_many(pages), expected)
+                self.assertEqual(session.article(fragments), recovered)
+            spawn.assert_called_once()
+            self.assertEqual(
+                spawn.call_args.args[0][1:], ["batch", "article", "--resolve-streams", "--large-file"]
+            )
 
     def test_prose_keeps_empty_and_rejected_results_distinct(self):
         self.assertEqual(self.spider.prose(STORY), BODY)
@@ -89,8 +143,16 @@ class ReaderTests(unittest.TestCase):
 
     def test_flags_must_be_boolean(self):
         with patch("subprocess.Popen") as spawn:
-            for reader in (self.spider.article_many, self.spider.collection_many,
-                           self.spider.prose_many, self.spider.markdown_many):
+            for method, args in (
+                (self.spider.article, (STORY,)),
+                (self.spider.article_many, ([],)),
+                (self.spider.article_session, ()),
+            ):
+                with self.assertRaisesRegex(TypeError, "resolve_streams"):
+                    method(*args, resolve_streams=1)
+                with self.assertRaisesRegex(TypeError, "large_file"):
+                    method(*args, large_file="false")
+            for reader in (self.spider.collection_many, self.spider.prose_many, self.spider.markdown_many):
                 with self.assertRaisesRegex(TypeError, "large_file"):
                     reader([], large_file="false")
             with self.assertRaisesRegex(TypeError, "markdown"):

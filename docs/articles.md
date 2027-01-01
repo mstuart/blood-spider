@@ -89,6 +89,8 @@ A retry needs one substantial headline that agrees with the page title, at least
 | One JSON string of HTML per line | `spider batch article --resolve-streams` |
 | Blood string                     | `spider.stream_article(html)?`           |
 
+In Python, [open an article session](integrations.md#reuse-an-article-worker-in-python) with `resolve_streams=True` to read multiple groups of files.
+
 The CLI accepts a file up to 2 MiB. Add `--large-file` for up to 4 MiB, including the encoded JSON line in batch mode. The flag cannot be combined with a URL or renderer. Crawls and MCP requests use the default reader.
 
 ## Read a guide with a table

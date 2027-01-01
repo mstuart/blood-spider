@@ -1,0 +1,36 @@
+namespace spider
+
+test "prose keeps a dominant titled postback column separate from search and poll widgets" {
+    let search = "<div class='siteSearch'><fieldset><input type='text'><button>Find</button></fieldset></div>"
+    let poll = "<div id='cityPoll'><input type='radio'><label>Vote</label></div>"
+    let heading = "<h3>Bridge inspection</h3><div><label>Print</label></div>"
+    let parts = "<p>$POSTBACK_LEAD $POSTBACK_BODY</p>".repeat(5)
+    let story = "<div class='main_content'>$heading$parts</div>"
+    let html = "$POSTBACK_START$search$story$poll</form>"
+    let text = prose_text(html)?
+    let markdown = prose_markdown(html)?
+    for result in [text, markdown] {
+        assert result.contains("Bridge inspection")
+        assert result.contains(POSTBACK_LEAD)
+        assert !result.contains("Find") && !result.contains("Vote") && !result.contains("Print")
+    }
+}
+
+test "prose requires an isolated main column and rejects other interactive postbacks" {
+    let poll = "<div class='poll'><input type='radio'></div>"
+    let heading = "<h2>Bridge inspection</h2>"
+    let paragraph = "<p>$POSTBACK_LEAD $POSTBACK_BODY</p>"
+    let parts = paragraph.repeat(5)
+    let short = paragraph.repeat(4)
+    let story = "<div class='main-content'>$heading$parts</div>"
+    for inside in ["$story$story", "<div>$heading$parts</div>", "<div class='main-content'>$parts</div>",
+        "<div class='main-content'>$heading$short</div>", "<div class='main-content'>$heading$parts$poll</div>",
+        "$story<input type='radio'>", "$story<div class='login'><input type='text'></div>",
+        "$story<div contenteditable>Draft</div>", "$story<input type='password'>", "$story<input type='file'>",
+        "$story<textarea>Draft</textarea>", "$story<select></select>", "$story<span role='textbox'>Draft</span>"] {
+        let html = "$POSTBACK_START$poll$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+    assert prose_text("<form method='post'>$poll$story</form>")?.is_empty()
+}

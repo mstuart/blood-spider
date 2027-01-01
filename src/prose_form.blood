@@ -208,7 +208,9 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
     let story = prose_form_story(page, form, mut prune) ?? return []
     if story == form {
         if forms != 1 { return [] }
-        return prose_postback(mut page, form)?
+        let blocks = prose_postback(mut page, form)?
+        if !blocks.is_empty() { return move blocks }
+        return prose_postback_main(mut page, form)?
     }
     for node in prune { page.decompose(node) }
     let tail: Vec<bsoup.Node> = [story]

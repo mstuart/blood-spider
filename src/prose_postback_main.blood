@@ -1,0 +1,80 @@
+namespace spider
+
+// Permit separate search and poll widgets on an otherwise unambiguous
+// postback page. A free-standing input or login panel still vetoes it.
+priv fn prose_postback_widget(page: bsoup.Soup, node: bsoup.Node, form: bsoup.Node, wanted: str) -> bool {
+    let cursor = node
+    let found = false
+    for _ in 0..32 {
+        cursor = page.parent(cursor) ?? return false
+        if cursor == form { return found }
+        for key in ["id", "class"] {
+            let raw = signal(page, cursor, key, "")
+            let i = 0u64
+            while i < raw.len() {
+                let word = prose_marker_word(raw, mut i)
+                if word == wanted { found = true }
+                if word == "login" || word == "signin" || word == "password" { return false }
+            }
+        }
+    }
+    false
+}
+
+// The normal postback path rejects fieldsets and radio groups. Retry
+// only for a dominant, titled main column with no interactive descendants.
+// Keep the direct paragraphs and heading, leaving sibling labels behind.
+priv fn prose_postback_main(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node> fails { ExtractError } {
+    if !prose_postback_marker(page, form) { return [] }
+    let scan = PostbackScan {}
+    let run = PostbackRun {}
+    if !prose_postback_scan(page, form, 0, mut run, mut scan) { return [] }
+    let story = scan.root ?? return []
+    if scan.story.passages < 5 || scan.story.words < 150 || scan.story.words * 4 < scan.total * 3 ||
+        !article_marker(page, story).split_whitespace().any({ word => word == "main-content" }) { return [] }
+    let separate_widget = false
+    for node in page.descendants(form) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "select" || page.has_attr(node, "contenteditable") ||
+            (page.has_attr(node, "role") && prose_form_control(page, node)) { return [] }
+        if tag == "input" {
+            let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+            if kind == "hidden" || kind == "submit" { continue }
+            let widget = if kind == "radio" { "poll" } else { "search" }
+            if !prose_postback_widget(page, node, form, widget) { return [] }
+            separate_widget = true
+        } else if tag == "fieldset" || tag == "button" {
+            if !prose_postback_widget(page, node, form, "search") { return [] }
+            separate_widget = true
+        }
+    }
+    if !separate_widget { return [] }
+    for node in page.descendants(story) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "label" {
+            let parent = page.parent(node) ?? return []
+            if page.name(parent) != "div" || page.parent(parent) != .Some(story) { return [] }
+        } else if tag == "button" || prose_form_control(page, node) { return [] }
+    }
+    let blocks: Vec<bsoup.Node> = []
+    for node in page.children(story) {
+        if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "p" && blocks.is_empty() { return [] }
+        if tag != "h2" && tag != "h3" { continue }
+        let plain = 0u64
+        let links = 0u64
+        if !blocks.is_empty() || !prose_postback_text(page, node, 0, false, mut plain, mut links) ||
+            plain == 0 || links > 0 { return [] }
+        blocks.push(node)
+    }
+    if blocks.is_empty() { return [] }
+    for node in scan.story.blocks {
+        if page.parent(node) != .Some(story) || page.name(node) != "p" { return [] }
+        blocks.push(node)
+    }
+    try { page.insert_after(form, blocks)? } catch { _ => fail ExtractError.Html }
+    move blocks
+}

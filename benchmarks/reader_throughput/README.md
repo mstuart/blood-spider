@@ -24,6 +24,19 @@ Yes. In the [0.39 repeat with `--large-file`](large.json), both readers returned
 
 Spider finished sooner in each of six pairs. The median paired time ratio was 12.02. Trafilatura still led on both mean text scores. Spider took 305 to 663 ms per round, so the absolute rates varied considerably. These are separate experiments on a shared host with different workloads on the largest page. Use the within-run comparison when choosing a reader.
 
+## Should I use the article reader for mixed pages?
+
+Use `markdown_session(main=True, large_file=True)` when you need a result from a mix of layouts. If you want just the paragraphs in a story, try `prose_session(markdown=True, large_file=True)` and check for empty or rejected pages.
+
+Here is the [0.45 article run](prose.json) on the same 97 inputs. Both Python readers stayed open. Spider completed all six rounds faster, with a median paired time ratio of 9.03. The timings include four empty replies and one `limit` response on every pass. Trafilatura returned text on those five pages and had higher average overlap.
+
+| Warm Python reader | Median attempts/s | Returned Markdown | Word F1 | Four-word F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.45, article Markdown | 266.25 | 92 of 97 | 0.7619 | 0.7382 |
+| Trafilatura 2.4.0, Markdown | 27.56 | 97 of 97 | 0.8275 | 0.8091 |
+
+A single page with deeply repeated emphasis hit the Markdown depth limit despite containing only 87,975 bytes of HTML. On that page the text reader returned a body. Main Markdown returned output on all five problem pages in a separate check. No fallback ran in the timed loops. The shared host hit its CPU quota during this run. Compare each pair within a run and include the cost of any retries in your own workload.
+
 ## Repeat or check a run
 
 Start at the repository root. Use a local copy of the [pinned WebMainBench JSONL](../webmain/), a release build of Spider and Python 3.12 with the [existing dependencies](../articles/requirements.txt), markdown-it-py 4.0.0 and mdurl 0.1.2. Set `py` to that interpreter's path. Keep network access disabled. The runner reads local files and passes HTML strings without URLs, JavaScript or browser rendering.
@@ -46,6 +59,14 @@ To replay the complete comparison with Spider 0.39, run the following commands. 
 python3 -IB "$r/protocol.py" --verify "$r/large.json"
 "$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
   --large-file --replay "$r/large.json"
+```
+
+Use `--prose` for the article reader. Keep the flag for verification and replay. Both commands check the recorded reader mode.
+
+```sh
+python3 -IB "$r/protocol.py" --prose --verify "$r/prose.json"
+"$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
+  --prose --large-file --replay "$r/prose.json"
 ```
 
 ## Sample by input size

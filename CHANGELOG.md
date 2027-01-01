@@ -1,21 +1,17 @@
-# Blood Spider 0.44.0
+# Blood Spider 0.45.0
 
-## Cancel a pending crawl from Node.js
+## Stop helpers when a batch times out
 
-Pass an [`AbortSignal`](https://github.com/mstuart/blood-spider/blob/v0.44.0/docs/integrations.md#finish-or-cancel-a-crawl) to `crawlPages`, `crawlArticles` or `crawlCollections`. A cancelled read ends the iterator. Call `signal.throwIfAborted()` after the loop to distinguish cancellation from completion.
+The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.45.0/docs/integrations.md) start each worker in its own POSIX process group. If a wrapper leaves a helper holding the output pipes, the client can stop both while the wrapper is alive. Run Spider directly or replace your wrapper with `exec` to avoid holding a pipe open.
 
-## Wait for the current frame
+A helper can outlive the timeout if it starts a new session or the client already collected the wrapper's exit status. On Windows the client stops only its direct child.
 
-If an [iframe reloads during a list wait](https://github.com/mstuart/blood-spider/blob/v0.44.0/docs/browser.md#authorize-assets-and-frames), Spider restarts the stability timer even when the URL and rows look the same. A history update in the same document preserves the timer.
+## Skip links padded with nonbreaking spaces
 
-## Recognize when a window is too large
+The prose reader now treats a group of links surrounded only by spacing like an ordinary link-only block. Across 1,987 development pages, both modes improved word F1 on 27 pages, lost ground on one and tied on 1,959. Plain text removed 519 extra words and Markdown removed 529. Both lost 13 matching words across two pages. Neither lost any matching two-, three- or four-word sequences on the [20 changed older stories](https://github.com/mstuart/blood-spider/blob/v0.45.0/benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045).
 
-Use the [matching HTTPS helper](https://github.com/mstuart/blood-spider/blob/v0.44.0/docs/rolling.md#read-https-pages-as-they-arrive) to get `CrawlError.Limit` when queued replies exceed the 32 MiB wire allowance. A lost connection to the helper still reports `CrawlError.Transport`. Check the exit status even if the crawl has already printed rows.
+Check linked passages before choosing a reader. The [technical article pilot](https://github.com/mstuart/blood-spider/tree/v0.45.0/benchmarks/technical) found gaps in linked lists, headings and tables. Spider 0.45 reproduced the 13 earlier outputs exactly. Trafilatura and Readability recovered more reference text on average.
 
-The [loopback comparison](https://github.com/mstuart/blood-spider/tree/v0.44.0/benchmarks/small_rolling) reproduced the limit after 17 and 18 ordered rows in two runs with a window of 64. A window of 16 completed both runs. Reduce the window first, then check that each page fits the 2 MiB limit.
+## Choose a Python reader
 
-## Recover short reports and quoted passages
-
-Both prose modes improved on two of [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/v0.44.0/benchmarks/ispras/RESULTS.md#what-changed-in-044). Spider kept all 52 matching words on one brief while removing 520 extra words. Recovering text around a quotation gained 121 matches and 28 extra words on the other page.
-
-Results on the remaining 623 pages, [1,171 older stories](https://github.com/mstuart/blood-spider/blob/v0.44.0/benchmarks/daniel/LAYOUTS.md) and [191 newer articles](https://github.com/mstuart/blood-spider/blob/v0.44.0/benchmarks/publishers/PROSE.md#check-for-regressions-in-044) matched 0.43. These are development results. Check both ends of a story before applying the reader to a new layout.
+On [97 mixed pages](https://github.com/mstuart/blood-spider/tree/v0.45.0/benchmarks/reader_throughput), the prose worker finished first in six paired rounds against Trafilatura. Four replies were empty and one reached the Markdown depth limit. All five counted toward the measured rate of 266 attempts per second. Trafilatura returned text for all 97 at 28 attempts per second. Try `markdown_session(main=True, large_file=True)` if you need to keep a wider range of content.

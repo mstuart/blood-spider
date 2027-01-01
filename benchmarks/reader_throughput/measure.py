@@ -30,18 +30,22 @@ def interpret(name, reply):
     return reply, "ok" if reply.strip() else "empty"
 
 
-def start(binary, stack, source, large_file=False):
+def start(binary, stack, source, large_file=False, prose=False):
     require("blood_spider" not in sys.modules and "trafilatura" not in sys.modules, "reader preloaded")
     before = perf_counter_ns()
     import blood_spider
 
     client = blood_spider.Spider(binary)
-    worker = (client.markdown_session(main=True, large_file=True) if large_file
-              else client.markdown_session(main=True))
-    session = stack.enter_context(worker)
+    if prose:
+        session = stack.enter_context(client.prose_session(markdown=True, large_file=large_file))
+        read_batch = session.prose_many
+    else:
+        worker = (client.markdown_session(main=True, large_file=True) if large_file
+                  else client.markdown_session(main=True))
+        read_batch = stack.enter_context(worker).markdown_many
 
     def spider(html):
-        result, = session.markdown_many([html])
+        result, = read_batch([html])
         return result
 
     first = spider(source)
@@ -82,7 +86,7 @@ def timed(name, reader, order, pages, expected):
     return [name, elapsed, p.fingerprint(stamps)]
 
 
-def measure(binary, corpus, smoke, replay=None, large_file=False):
+def measure(binary, corpus, smoke, replay=None, large_file=False, prose=False):
     require(sys.version_info[:2] == (3, 12), "use Python 3.12")
     for package, pin in p.prospective.protocol()["packages"].items():
         require(version(package) == pin, f"expected {package}=={pin}")
@@ -102,11 +106,14 @@ def measure(binary, corpus, smoke, replay=None, large_file=False):
     if replay:
         require(large_file == replay["environment"].get("large_file", False),
                 "use the recorded --large-file setting")
+        p.check_reader(replay, prose)
+    if prose:
+        env["prose"] = True
     if large_file:
         env["large_file"] = True
     startup, rounds, outputs = {}, [], {}
     with ExitStack() as stack:
-        readers, first = start(binary, stack, pages[keys[0]][0], large_file)
+        readers, first = start(binary, stack, pages[keys[0]][0], large_file, prose)
         for name in p.READERS:
             elapsed, reply = first[name]
             text, status = interpret(name, reply)
@@ -137,6 +144,8 @@ if __name__ == "__main__":
     cli.add_argument("--smoke", action="store_true")
     cli.add_argument("--large-file", action="store_true",
                      help="opt into 4 MiB decoded HTML with Spider 0.39 or later")
+    cli.add_argument("--prose", action="store_true",
+                     help="read article bodies with prose --markdown")
     action = cli.add_mutually_exclusive_group(required=True)
     action.add_argument("--measure", type=Path)
     action.add_argument("--replay", type=Path)
@@ -144,7 +153,7 @@ if __name__ == "__main__":
     if args.measure and args.measure.exists():
         cli.error("use a new report path")
     saved = p.read(args.replay, args.smoke) if args.replay else None
-    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved, args.large_file)
+    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved, args.large_file, args.prose)
     if args.measure:
         p.prospective.save(args.measure, result)
         print(json.dumps(result["summary"], indent=2))

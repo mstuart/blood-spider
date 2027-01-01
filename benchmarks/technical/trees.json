@@ -1,0 +1,404 @@
+[
+  {
+    "deploy": {
+      "blog/Blog-Legacy.html": [
+        "60863a0eb368725e46ad1095429bd9d107bb0fca",
+        29931
+      ],
+      "blog/archive.html": [
+        "6aa2cdb8f0ed1b36d5bcf1bf415efefe74a1d10c",
+        18594
+      ],
+      "blog/are-online-pdf-converters-safe.html": [
+        "b3625dc14682f82500931630c6668eecda1c2218",
+        32387
+      ],
+      "blog/authors.html": [
+        "20ec6d121ef123b99b02dd6d4bd2657c661bb517",
+        29012
+      ],
+      "blog/brackets-editor-phoenix-code.html": [
+        "67f460d4870e77ada3c41dd54e8f8f4180c71ad1",
+        41011
+      ],
+      "blog/change-all-caps-website-text.html": [
+        "c1694ffcc0c9cd2aee164d4cf90fdce9458a4979",
+        31073
+      ],
+      "blog/change-svg-fill-and-stroke.html": [
+        "c3db1fa433b6ec20508d72f8a6f794d4d21b3a72",
+        41673
+      ],
+      "blog/clickable-pdf-preview-html.html": [
+        "cca8a4add6a75d1e6429fb5e942ea78a7632b710",
+        39997
+      ],
+      "blog/combine-photos-into-one-pdf.html": [
+        "f00bccfbc85c647e9d50c7e3a8397bf7652cc422",
+        39800
+      ],
+      "blog/compare-two-json-files.html": [
+        "fa5c99d4de42b0d47ee448f6170a57ee339a3b34",
+        36251
+      ],
+      "blog/convert-markdown-to-pdf-with-page-breaks.html": [
+        "d6d9d79a1bb1688ccd0809a0da12f4b4ea658817",
+        31279
+      ],
+      "blog/convert-webp-to-jpg-background.html": [
+        "ead785925474ccd2f425b142fdda2eebe9ae7ffa",
+        29056
+      ],
+      "blog/convert-word-to-markdown.html": [
+        "8a68f210c867042afee74ae985e300d6064b8f05",
+        30822
+      ],
+      "blog/css-anchor-positioning-tooltip.html": [
+        "f6b92933791b47e29a4bca1ec9c2f806aad64d7d",
+        38759
+      ],
+      "blog/decode-base64-text-and-images.html": [
+        "fe4da6669cbee10133186274d4c78c137f2db70c",
+        30764
+      ],
+      "blog/fix-trailing-comma-json.html": [
+        "f0b4d3bf57591d8718b5487c9f806281a652dc84",
+        29901
+      ],
+      "blog/get-hex-color-from-image.html": [
+        "e5eca3dbef954092ada9bc6caf0ae1861fa98dac",
+        31467
+      ],
+      "blog/gpui-vs-electron.html": [
+        "c7766d34685e2fea2d4dc2bc6a30f89402883c66",
+        35367
+      ],
+      "blog/how-to-add-a-favicon-in-html.html": [
+        "931131bf50f70173ae8007a1996b7fa4bdd678a9",
+        43915
+      ],
+      "blog/how-to-bold-text-in-html.html": [
+        "36e852ec70892c89931cc8da1733986f874a5b3f",
+        41197
+      ],
+      "blog/how-to-convert-png-to-pdf-free-online.html": [
+        "eaaa186ffcced4f1d0ed8b2760afebf7af92ad82",
+        37898
+      ],
+      "blog/how-to-convert-png-to-pdf-without-losing-quality.html": [
+        "729a1410e29fa7307855eb03e4465a8d727b4a81",
+        42063
+      ],
+      "blog/how-to-create-an-html-file.html": [
+        "70ec2853b794105c2549b1a5d4bb1c08ac35c142",
+        40740
+      ],
+      "blog/html-preview-missing-css-images-javascript.html": [
+        "5fd844d01bb3bc75d7a3804ac00fbe21937a4021",
+        79852
+      ],
+      "blog/index.html": [
+        "2768d0f14740e59efde2c3d0f577ef5247f17968",
+        280
+      ],
+      "blog/make-a-markdown-table.html": [
+        "b8c1c55b2b39419ba5eec5eb547edb7bf9050cc6",
+        35540
+      ],
+      "blog/open-an-html-file-in-chrome.html": [
+        "5c74e815d89245761cc5397bac9f8fa90be0acae",
+        41180
+      ],
+      "blog/prepare-documents-for-online-applications.html": [
+        "b94b65895e765451b0915ed3c2f7146c340cf57d",
+        46836
+      ],
+      "blog/release-3.10.html": [
+        "6be15b520fb3814559b04d7c052bb17c21e7caa7",
+        34459
+      ],
+      "blog/release-3.5.html": [
+        "0a05fe3d9b66927ce8b333fd88b94eac1017d137",
+        30369
+      ],
+      "blog/release-3.6.html": [
+        "fa1b95dd76d9e3fdcf792660a48b0e4525fc0335",
+        34069
+      ],
+      "blog/release-3.7.html": [
+        "c73dc32560c3c7bfcc7952ca8d26e93edbf0a0b0",
+        30121
+      ],
+      "blog/release-3.8.html": [
+        "984ecc22e09cc51f8c1951bd997fd665e6a4d841",
+        30957
+      ],
+      "blog/release-3.9.html": [
+        "741adfca1e1045289e028b5e5ab46df2abada742",
+        38488
+      ],
+      "blog/release-4.0.html": [
+        "aab55756ec836433efb1f4fac293963762427a80",
+        36886
+      ],
+      "blog/release-5.0.html": [
+        "09b09f6ee324e506452e5b5ba607da54423cf347",
+        38788
+      ],
+      "blog/release-5.1.html": [
+        "842ea60c3160e0c559c5bd6b72fd7660df8c3aff",
+        47101
+      ],
+      "blog/release-5.2.html": [
+        "1581c339acf85c3471126c5540b1b4448c0a13a8",
+        44963
+      ],
+      "blog/release-5.5.html": [
+        "d75aab5c3a744c199b616faa35ba73f4814839d5",
+        48150
+      ],
+      "blog/remove-location-data-from-photos.html": [
+        "2432b2fe21cc998b2a8aaddf48715625db3ec99d",
+        45155
+      ],
+      "blog/responsive-css-grid-sidebar.html": [
+        "64e8b46077b239d22e8cab7a002aa15d0de443bc",
+        31986
+      ],
+      "blog/tags.html": [
+        "76b1681184c49568c6e1465a04a6051bb27eb8b6",
+        30381
+      ],
+      "blog/test-website-on-different-screen-sizes.html": [
+        "e061a110aa3aa5d5a58afac16d0315663c990a86",
+        48216
+      ],
+      "blog/unix-timestamp-seconds-or-milliseconds.html": [
+        "c0c56677236eb9f43aecb068ad5552061e041824",
+        33488
+      ],
+      "blog/welcome.html": [
+        "ff35de9c9dc695740c066553847fb8e87609450e",
+        33435
+      ]
+    },
+    "source": {
+      "blog/2024-03-05-welcome/index.md": [
+        "0b997907a9db380938ae7885c9d864726855d7b4",
+        3772
+      ],
+      "blog/2024-03-26-Release-3.5/index.md": [
+        "7ba18676f5f912467ad22640f8f9367c47c6bf5d",
+        1835
+      ],
+      "blog/2024-04-27-Release-3.6/index.md": [
+        "f32bee338c540154d487bf195052a3673a80b8ba",
+        3053
+      ],
+      "blog/2024-05-26-Release-3.7/index.md": [
+        "1b54a2bd6b17611d9f74052b4b35faabf0ca7a17",
+        2371
+      ],
+      "blog/2024-06-27-Release-3.8/index.md": [
+        "c80f3a9a725cb00d842cc268ea0f74e5de5fdf2e",
+        2919
+      ],
+      "blog/2024-09-02-Release-3.9/index.md": [
+        "4e2568c118734a4660ae8c4084b39021ff15581a",
+        4605
+      ],
+      "blog/2024-11-24-Release-3.10/index.md": [
+        "ba4aa7d85fcf6f34d22ac90385f6819e93d706f2",
+        3445
+      ],
+      "blog/2025-01-30-Release-4.0/index.md": [
+        "497f706ac4e986e698c09d2a2a47c657ff1984d3",
+        4745
+      ],
+      "blog/2025-01-30-The Legacy of Brackets - Continued/index.md": [
+        "a3de2473d5077fa6419e92acce4f4a51d308c141",
+        3393
+      ],
+      "blog/2026-01-18-Release-5.0/index.md": [
+        "7b272a56a3b7c0f471cf2565e1d55aab9eee6fc7",
+        5498
+      ],
+      "blog/2026-03-04-phoenix-code-vs-brackets/index.md": [
+        "bc1d967811fc8a3dd6899dbb1e110368b0da5a55",
+        8134
+      ],
+      "blog/2026-05-08-Release-5.1/index.md": [
+        "ecfa38dfb13830eb1e775be5cba6050e275f79e9",
+        8014
+      ],
+      "blog/2026-08-05-Release-5.2/index.md": [
+        "f8b30eabfdf524eaa06c20f873e4d6d0370dfee5",
+        7608
+      ],
+      "blog/2026-10-07-Release-5.5/index.md": [
+        "1c9da93b442342f9196d5ada9eeaf4387a2d3c7e",
+        10706
+      ],
+      "blog/2026-11-08-png-to-pdf-free-online/index.md": [
+        "085b4cc381a2a3c4bc169f929e6cf65d523bb592",
+        8095
+      ],
+      "blog/2026-11-08-png-to-pdf-quality/index.md": [
+        "3311f0789f3465942bb39c5dab3a0a12a8dfbdbc",
+        10062
+      ],
+      "blog/2026-11-19-html-preview-missing-assets/index.md": [
+        "13e60d2f7e42481d5bcfc8ba653473810e2c2b45",
+        17672
+      ],
+      "blog/2026-11-20-add-favicon-html/index.md": [
+        "cb68c7b28c5f09472d89d6d1de8ce0628d7bf26d",
+        6161
+      ],
+      "blog/2026-11-20-change-svg-colors/index.md": [
+        "702f14c9fa556e2d034dfacc0c99b6ab892d193a",
+        3170
+      ],
+      "blog/2026-11-20-compare-json-files/index.md": [
+        "ca35a5dc07cc1cc0868cbba912f5615504457dbd",
+        3942
+      ],
+      "blog/2026-11-20-css-grid-sidebar/index.md": [
+        "6b30737a81973f65a261dd872c2bff22fb826fa2",
+        4612
+      ],
+      "blog/2026-11-20-decode-base64/index.md": [
+        "a8d0284633a8dcedb66a1006a5a3af11f5ecbbc2",
+        3011
+      ],
+      "blog/2026-11-20-heading-in-all-caps/index.md": [
+        "b5998cc1b892e198c49dc8954e893187ce0a44d6",
+        3023
+      ],
+      "blog/2026-11-20-image-color-to-css/index.md": [
+        "6c8595d735710f9ba5ec7fb6c4271bda5be93c75",
+        3899
+      ],
+      "blog/2026-11-20-json-trailing-comma/index.md": [
+        "61b58cdd857c2901dfa71b2e1793ffc2e0437ae9",
+        2789
+      ],
+      "blog/2026-11-20-markdown-pdf-page-breaks/index.md": [
+        "661c2cdee55cc9e1434256c4180e9e9491299517",
+        3944
+      ],
+      "blog/2026-11-20-markdown-table/index.md": [
+        "145c1db707c753c1652aff52db8f14a433470588",
+        4187
+      ],
+      "blog/2026-11-20-open-html-file-in-chrome/index.md": [
+        "0f1400195b3e1d4b6a5caa9283630664ca1723dc",
+        6691
+      ],
+      "blog/2026-11-20-responsive-screen-sizes/index.md": [
+        "d9509c2e313e76044a1f4b748d9cb5703983b852",
+        5412
+      ],
+      "blog/2026-11-20-unix-timestamp-units/index.md": [
+        "77ce2db1a8d82b6bc1222cf980c2b841d101bb2a",
+        3100
+      ],
+      "blog/2026-11-20-webp-to-jpg-background/index.md": [
+        "f95341731c8822599489390bfb9ac51050508157",
+        3447
+      ],
+      "blog/2026-11-21-clickable-pdf-preview/index.md": [
+        "04b27e548be35d598613fa7257ff79561497ce0e",
+        4792
+      ],
+      "blog/2026-11-21-word-to-markdown/index.md": [
+        "cc3c9858234af6216def5b473d27ad674fc0094c",
+        4082
+      ],
+      "blog/2026-12-02-bold-text-in-html/index.md": [
+        "00df187f227a4a6ca6694f85b36924988b3bd495",
+        5404
+      ],
+      "blog/2026-12-02-css-anchor-positioning/index.md": [
+        "4bd93c2c8788b229508182ad647bc74fba8cbb65",
+        4713
+      ],
+      "blog/2026-12-03-create-first-html-file/index.md": [
+        "a4941c08dc60db18c9d6ffe1986d91257bac03b3",
+        5152
+      ],
+      "blog/2026-12-04-gpui-vs-electron/index.md": [
+        "a0e52161a12759d12ed36f7b84ae01fe342b82b9",
+        7280
+      ],
+      "blog/2026-12-15-are-online-pdf-converters-safe/index.md": [
+        "68edc51b2ea806ce4b2b8c5f3b6732577bce63c5",
+        4947
+      ],
+      "blog/2026-12-15-combine-photos-into-one-pdf/index.md": [
+        "8dff772749b0d016b72217ac32f0aa9b72c56e02",
+        8038
+      ],
+      "blog/2026-12-15-prepare-documents-for-online-applications/index.md": [
+        "c9b3066a5388945ce411f1ab4c84d588359983ff",
+        11591
+      ],
+      "blog/2026-12-15-remove-location-data-from-photos/index.md": [
+        "5501d2827719fc34861680561df12bed7d899ffc",
+        9463
+      ]
+    }
+  },
+  {
+    "deploy": {
+      "notes/causal-inference-over-deep-learning/index.html": [
+        "ecbd821ca8fcee5b827b05922005fc4ff160180f",
+        40902
+      ],
+      "notes/first-principles-multi-agent-orchestration/index.html": [
+        "2382a77f45d000e64b42056800741d60b1b65edb",
+        28657
+      ],
+      "notes/hidden-technical-debt-in-ml/index.html": [
+        "557e157605d8799bdb2c12be05adac6602254800",
+        34802
+      ]
+    },
+    "source": {
+      "src/content/notes/causal-inference-over-deep-learning.mdx": [
+        "0dc42ce489a06cb3ee7815bd62c02656906f24e4",
+        4666
+      ],
+      "src/content/notes/first-principles-multi-agent-orchestration.mdx": [
+        "5e7eb970f06150d969f74fe50a9b3c58a5edbeb7",
+        6066
+      ],
+      "src/content/notes/hidden-technical-debt-in-ml.mdx": [
+        "d53cd288daeb240232fbe4bfa16dddc897aa8bba",
+        4975
+      ]
+    }
+  },
+  {
+    "deploy": {
+      "contributing/licensing/index.html": [
+        "715ced047917a56584d72c064184b430c8d3c8d5",
+        19778
+      ],
+      "contributing/multi-repo/index.html": [
+        "20e43f59c0eea4ada968925d6e9bfddf59af3e0a",
+        26854
+      ]
+    },
+    "source": {
+      "content/contributing/licensing.md": [
+        "e82647fd9c38bac23c7264f3fb0cbd6022cd79bc",
+        3671
+      ],
+      "content/contributing/multi-repo.md": [
+        "801395f629a5d138d51a2ede1ba6e847711234a4",
+        8103
+      ]
+    }
+  }
+]

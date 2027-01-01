@@ -1,0 +1,43 @@
+namespace spider
+
+priv const BLOG_POST: str = "<article itemscope itemtype='https://schema.org/BlogPosting'>"
+priv const BLOG_WIDGET: str = "<blockquote class='embed twitter-tweet'><p>Visitors shared this photo of the bridge on opening day.</p></blockquote>"
+priv const BLOG_FIRST: str = "I spent most of Saturday walking the length of the old canal with a small group of volunteers from our neighborhood."
+priv const BLOG_MIDDLE: str = "At the next bridge we stopped for lunch and listened to the students describe their plans for restoring the historic gates."
+priv const BLOG_LAST: str = "We returned to the station in time to catch the evening train and saw the new lights come on across the water."
+
+test "prose recovers a labelled blog post without embedded tweets or sibling replies" {
+    let more = "See the <a href='/route'>route</a>.<span hidden>Draft</span>"
+    let lines = "$BLOG_WIDGET<br><br><span>$BLOG_FIRST</span><br>$BLOG_MIDDLE<br>$BLOG_WIDGET<br>$BLOG_LAST $more"
+    let reply = "<article itemscope itemtype='https://schema.org/UserComments'><div itemprop='commentText'>I have a question about the date of the next trip.</div></article>"
+    let html = "$BLOG_POST<div itemprop='text'>$lines</div></article><div class='comments'>$reply$reply</div>"
+    let md = "$BLOG_FIRST  \n$BLOG_MIDDLE  \n$BLOG_LAST See the [route](/route).\n"
+    assert prose_text(html)? == "$BLOG_FIRST $BLOG_MIDDLE $BLOG_LAST See the route."
+    assert prose_markdown(html)? == md
+    let doc = large_reader_document(html.replace("https://schema.org/", "http://www.schema.org/"), "prose")?
+    assert render_prose(mut doc, true)? == md
+}
+
+test "prose requires one visible blog body with independent lines and explicit embeds" {
+    let lines = "$BLOG_WIDGET<br>$BLOG_FIRST<br>$BLOG_WIDGET<br>$BLOG_MIDDLE<br>$BLOG_LAST"
+    let body = "<div itemprop='text'>$lines</div>"
+    let post = "$BLOG_POST$body</article>"
+    for html in ["$post$post", "$BLOG_POST$body$body</article>", "<article>$body</article>",
+        post.replace("schema.org/", "example.org/"), post.replace("itemprop='text'", "itemprop='commentText'"),
+        post.replace("itemscope", ""), post.replace("twitter-tweet", "twitter-tweetish"),
+        "<div class='replies'>$post</div>", "<main aria-hidden='true'>$post</main>",
+        post.replace(BLOG_LAST, "<a href='/menu'>$BLOG_LAST</a>"),
+        post.replace(BLOG_FIRST, "<span hidden>$BLOG_FIRST</span>"),
+        post.replace(BLOG_MIDDLE, "$BLOG_MIDDLE<span itemprop='commentText'>Reply</span>"),
+        post.replace(BLOG_MIDDLE, "$BLOG_MIDDLE<em><span class='widget'>Poll</span></em>")] {
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
+test "prose leaves an existing story and ordinary quotation intact on a labelled post" {
+    let lines = "$BLOG_WIDGET<br>$BLOG_FIRST<br>$BLOG_WIDGET<br>$BLOG_MIDDLE<br>$BLOG_LAST"
+    let html = "$BLOG_POST<p>Opening.</p><div itemprop='text'>$lines</div><blockquote>Closing words.</blockquote></article>"
+    assert prose_text(html)? == "Opening.\nClosing words."
+    assert prose_markdown(html)? == "Opening.\n\n> Closing words.\n"
+}

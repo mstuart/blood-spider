@@ -192,6 +192,7 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
         if !restored.is_empty() { return move restored }
         return move nodes
     }
+    if prose_blog_lines(mut page) is .Some(body) { return [body] }
     let found: Option<bsoup.Node> = .None
     let forms = 0u64
     let cursor = page.root()

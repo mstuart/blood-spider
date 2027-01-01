@@ -170,7 +170,10 @@ jobs:
           "$py" -I -B benchmarks/markdown/test.py
           "$py" -I -B benchmarks/markdown/run.py --verify benchmarks/markdown/results.json
           "$py" -I -B benchmarks/markdown/check.py ./spider
-          "$py" -IB benchmarks/reader_examples/run.py ./spider
+          log="$RUNNER_TEMP/reader-examples.log"
+          "$py" -IB benchmarks/reader_examples/run.py ./spider > "$log"
+          python3 -IBS benchmarks/reader_examples/check.py --live "$log"
+          python3 -IBS benchmarks/reader_examples/test_check.py
           "$py" -m pip install -r benchmarks/iterations/requirements.txt
           "$py" -I -B benchmarks/iterations/run.py --spider ./spider --require-complete > "$RUNNER_TEMP/iterations.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -589,6 +592,8 @@ jobs:
           python3 -IBS benchmarks/reader_throughput/check70.py "$sha"
           sh benchmarks/wcxb/boundaries/verify.sh
           python3 -IBS benchmarks/reader_examples/review.py
+          python3 -IBS benchmarks/reader_examples/paired.py
+          python3 -IBS benchmarks/reader_examples/article_session.py --verify benchmarks/reader_examples/session.json
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

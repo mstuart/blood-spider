@@ -45,6 +45,11 @@ def baseline():
     sources = focus70.archive()
     summary = focus70.prev.summarize(data, focus70.identity(BUILD), sources)
     require(c.ex.commitment(summary) == c.ex.commitment(saved), "0.70 summary drift")
+    return compare(data, sources, summary)
+
+
+def compare(data, sources, summary):
+    """Use the same pairing and validation for any verified follow-up report."""
     result = {}
     for group, (plan, rows) in sources.items():
         patch = data["groups"][group]["changes"]

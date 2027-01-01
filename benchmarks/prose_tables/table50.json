@@ -1,0 +1,506 @@
+{
+  "runner_sha256": "8ab720263642984db1b0c1442cc56919ed67e4bb3d88056f5f7692eafa4aae38",
+  "command": [
+    "batch",
+    "prose",
+    "--markdown",
+    "--large-file"
+  ],
+  "scorer_sha256": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+  "builds": {
+    "before": {
+      "version": "spider 0.49.0",
+      "sha256": "c30999fcfe7cc60ddf9043f83d42c9afb8d68faa3a73738fb0254b89eea80f17",
+      "exit": 0
+    },
+    "after": {
+      "version": "spider 0.50.0",
+      "sha256": "a93870a57ee68804d671ffac0db364487a9a5335999cecd6f538c8189ae9db41",
+      "exit": 0
+    }
+  },
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  },
+  "options": {
+    "trafilatura": {
+      "output_format": "markdown",
+      "include_comments": false
+    },
+    "trafilatura_links": {
+      "output_format": "markdown",
+      "include_comments": false,
+      "include_links": true
+    }
+  },
+  "expected": {
+    "linked_77x2": {
+      "html_sha256": "1daab3d3b7c21bd7ce0a9365184b6719f1020cfada428cb8747f6dc860198c6d",
+      "words": 679,
+      "cells": 154,
+      "links": 76,
+      "columns": 2,
+      "data_rows": 76
+    },
+    "numeric_4843x4": {
+      "html_sha256": "4ec31e239edec9453ec30e49b77ac8b736ecfaeaf3253889fdcc5bf9d20a012d",
+      "words": 19441,
+      "cells": 19372,
+      "links": 0,
+      "columns": 4,
+      "data_rows": 4842
+    },
+    "small_3x4": {
+      "html_sha256": "ed949ca29510709136c1957a7fceded64a23dcd1a6f001693150d0353e07c5f6",
+      "words": 81,
+      "cells": 12,
+      "links": 0,
+      "columns": 4,
+      "data_rows": 2
+    },
+    "authored_3x2": {
+      "html_sha256": "730d344cb98de0d75e5d22574eb5e18d637826cf6e649651e912939887906dfd",
+      "words": 87,
+      "cells": 6,
+      "links": 2,
+      "columns": 2,
+      "data_rows": 2
+    },
+    "navigation": {
+      "html_sha256": "b231eac1f0026b0923b40169bcf0ec616fba84a0ef8e383835407640c33a3079",
+      "words": 69,
+      "cells": 0,
+      "links": 0,
+      "columns": 0,
+      "data_rows": 0
+    },
+    "roles_12x4": {
+      "html_sha256": "ccf77b66991b88425afde631ae2410c69828610d5e1962056431ba090582b11e",
+      "words": 117,
+      "cells": 48,
+      "links": 0,
+      "columns": 4,
+      "data_rows": 11
+    },
+    "preview_12x4": {
+      "html_sha256": "2e87bce8c44e6048eaad2d493309b856c31e4a0d3ba3a715a8174f5f0949dfee",
+      "words": 69,
+      "cells": 0,
+      "links": 0,
+      "columns": 0,
+      "data_rows": 0
+    }
+  },
+  "rows": {
+    "linked_77x2": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 610,
+        "extra_words": 0,
+        "missing_four": 613,
+        "extra_four": 3
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "9cc96c7139820066bf166df964c5272789076489e584f0a9d9b9d13ac3de98f4",
+        "cells": 154,
+        "links": 76,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 76,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8172bf882700e56906ed44511c15f92fd7b38598948bbc98fb2206d51d77b3d7",
+        "cells": 154,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "dece4c48b8a43a20785883a09ff354103b860c76fa43d7952baaed8f604217ea",
+        "cells": 154,
+        "links": 76,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 76,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      }
+    },
+    "numeric_4843x4": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 19372,
+        "extra_words": 0,
+        "missing_four": 19375,
+        "extra_four": 3
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "89db43d0a320c59769f62dcafe5da8b74a00bc77bd4d89883017707bb1a219b0",
+        "cells": 19372,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 4842,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "6cf1b0f4373f514123d129826c4d0fb8837aed040679cfd96d1bb98971e2b519",
+        "cells": 19372,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 4842,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "6cf1b0f4373f514123d129826c4d0fb8837aed040679cfd96d1bb98971e2b519",
+        "cells": 19372,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 4842,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      }
+    },
+    "small_3x4": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 12,
+        "extra_words": 0,
+        "missing_four": 15,
+        "extra_four": 3
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "c53767050ba01abc75319db843edc25a7a1ade5ba04d3dcbdc1d657a4a57e80c",
+        "cells": 12,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 2,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "ba33f561586f91da1ece7038e5ffdea49dfb94d8ed7dc4ff9bb66f899ba986db",
+        "cells": 12,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 2,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "ba33f561586f91da1ece7038e5ffdea49dfb94d8ed7dc4ff9bb66f899ba986db",
+        "cells": 12,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 2,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      }
+    },
+    "authored_3x2": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "18429fc686dff84a43ccd9b98fc9746615d4f64d5fc5d1e8da70c30bc47b1d14",
+        "cells": 6,
+        "links": 2,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 2,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "18429fc686dff84a43ccd9b98fc9746615d4f64d5fc5d1e8da70c30bc47b1d14",
+        "cells": 6,
+        "links": 2,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 2,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "empty",
+        "markdown_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 87,
+        "extra_words": 0,
+        "missing_four": 84,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "empty",
+        "markdown_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 87,
+        "extra_words": 0,
+        "missing_four": 84,
+        "extra_four": 0
+      }
+    },
+    "navigation": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "5a5681ffa7df1d36e3a7573aed8e836de1bbf0db8ec15b66b22f9827c47b62d9",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "5a5681ffa7df1d36e3a7573aed8e836de1bbf0db8ec15b66b22f9827c47b62d9",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      }
+    },
+    "roles_12x4": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 48,
+        "extra_words": 0,
+        "missing_four": 51,
+        "extra_four": 3
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "f44cabcfd563609e64374d5ccd71728a1ecb87c0cc69bcf7f20db6b77d2cf879",
+        "cells": 48,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 11,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "0f2fbae3e937286a94101e70e0954c2d6b9bb5631bc52521dffdf5fed7422b29",
+        "cells": 48,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 11,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "0f2fbae3e937286a94101e70e0954c2d6b9bb5631bc52521dffdf5fed7422b29",
+        "cells": 48,
+        "links": 0,
+        "table_header": true,
+        "ordered_words": true,
+        "exact_rows": 11,
+        "exact_table": true,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      }
+    },
+    "preview_12x4": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "after": {
+        "status": "ok",
+        "markdown_sha256": "f0f5b0fef9039a28a2751caf8893968f0effb6e4440590af6b23964dcc2aa039",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": true,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 0,
+        "missing_four": 0,
+        "extra_four": 0
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "0f2fbae3e937286a94101e70e0954c2d6b9bb5631bc52521dffdf5fed7422b29",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 48,
+        "missing_four": 3,
+        "extra_four": 51
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "0f2fbae3e937286a94101e70e0954c2d6b9bb5631bc52521dffdf5fed7422b29",
+        "cells": 0,
+        "links": 0,
+        "table_header": false,
+        "ordered_words": false,
+        "exact_rows": 0,
+        "exact_table": false,
+        "missing_words": 0,
+        "extra_words": 48,
+        "missing_four": 3,
+        "extra_four": 51
+      }
+    }
+  },
+  "report_sha256": "4dd03c0fbd3ee0e82630dbaf6f6bc55375170d71ccd9dc914d8dc6f065b61be5"
+}

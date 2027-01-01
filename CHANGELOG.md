@@ -1,15 +1,13 @@
-# Blood Spider 0.49.0
+# Blood Spider 0.50.0
 
-## Read the groups in a dropdown
+## Keep row labels with their values
 
-Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.49.0/docs/query.md#repair-common-html-omissions-in-saved-pages) to keep consecutive groups separate when a page omits closing tags. Select `select > optgroup::attr(label)` or `//select/optgroup/@label` to get the group labels. To include choices outside the groups, select `option`.
+Use `./spider prose examples/prose-table.html --markdown` to keep the ferry routes and their vehicle counts in the same rows. [Select the column directly](https://github.com/mstuart/blood-spider/blob/v0.50.0/docs/query.md#keep-a-table-in-a-story) if you only need the counts. The batch reader uses the same rules.
 
-Each selector language gained [13 exact results](https://github.com/mstuart/blood-spider/tree/v0.49.0/benchmarks/optional_markup) for 24 out of 24 with repair. Cheerio matched 24 and lxml matched 16 on these six generated dropdowns. Default parsing stayed the same.
+Spider recognizes flat headed data tables, including small tables between article paragraphs and tables with matching accessibility roles. A table inside a preview, a navigation panel or a control can stay out of the result. Compare the full page when the source contains merged cells or a numbered code listing.
 
-## Retrieve a story from a page with controls
+## Check coverage and cost
 
-When `spider prose page.html --markdown` finds no article on its first pass, it can now recognize more stories inside page-wide forms. A heading and substantial lines can identify a story even when they share one paragraph. Spider also recognizes a labelled blog post around embedded social posts. It leaves out reader replies.
+In [seven generated examples](https://github.com/mstuart/blood-spider/tree/v0.50.0/benchmarks/prose_tables), Spider kept the five intended tables and excluded two secondary tables. Returning the largest table took 23.40 ms per warm call, up from 7.23 ms when Spider omitted its 19,372 cells. Trafilatura 2.4.0 returned the table in 655.56 ms with its default link setting.
 
-On [388 known development pages](https://github.com/mstuart/blood-spider/tree/v0.49.0/benchmarks/reader_throughput), Spider recovered four stories and returned one empty result. Word F1 rose from 0.8335 to 0.8417. Trafilatura returned text for all 388 and scored 0.8623. Warm Python workers processed 311 attempts per second for Spider and 20 for Trafilatura on one logical CPU.
-
-If the page has several forms, inspect it before retrying. For a product description, [select the relevant tab directly](https://github.com/mstuart/blood-spider/blob/v0.49.0/docs/query.md#read-the-body-of-a-story).
+On [388 mixed development pages](https://github.com/mstuart/blood-spider/tree/v0.50.0/benchmarks/reader_throughput), two scores improved and 386 stayed the same. Mean word F1 rose from 0.8417 to 0.8445. Trafilatura scored 0.8623. Spider 0.50 took longer than 0.49 in six of ten paired runs.

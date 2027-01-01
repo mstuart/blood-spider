@@ -291,9 +291,9 @@ Between the opening and closing paragraphs, check the route names against the co
 
 ```markdown
 | Route | Cars | Buses |
-| --- | --- | --- |
-| North | 41 | 3 |
-| South | 29 | 5 |
+| ----- | ---- | ----- |
+| North | 41   | 3     |
+| South | 29   | 5     |
 ```
 
 Plain `prose` puts those cells on one line. For a calculation, select the column directly. This prints `["41","29"]` in route order.

@@ -1,0 +1,103 @@
+{
+  "runtime": {
+    "executables": {
+      "readability": "acbe4b8d9153b841ed0697cbfc4f93e767386620edb745ab9358306c0a6f31aa",
+      "spider": "0942f20f61f4f5c526a8d3309d5239b16c3fc0bbf71bab9e6ba4630bf055dba4",
+      "trafilatura": "fa67443527ed9647f760d807e2a38f26340757123e643c4639cf273ed15d5ea7"
+    },
+    "node": "v24.22.3",
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1"
+    },
+    "python": "3.12.14"
+  },
+  "spec": {
+    "bytes": 4194304,
+    "files": {
+      "../ispras/../articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02",
+      "../ispras/../articles/run.py": "a785d5d9840cec458e61f3f96d250ae67fbdd3bb839ac0b0727f336180648392",
+      "../ispras/../daniel/audit_sites.py": "e0d2307b77e9cd68bf352aab06660bddc9f62202819703302187f5913abb43b3",
+      "../ispras/../publishers/compare.py": "f923de9d5a4cc3b89bbff9ee20fe772599366cac3bde805e39fdfe23f0806d0e",
+      "../ispras/../publishers/screen.py": "67992d4cd853555a11114ea12b4d72c260b3961a68650bb147107303f128ca06",
+      "../ispras/../quality/run.py": "2ff3b5fad2970c694f21b8f80427a951338c99edf2b41c378b80266abffb8c31",
+      "../ispras/../readability/previous.json": "c1c0aff6512b05b1ea7063c7355176f9a3db46fb8049b926a8471dcc6a2d76b1",
+      "../ispras/../readability/results.json": "7d7f4b525872655cf17b12cfa74491cdcad04e85cb1bd5eda79e10492251b16d",
+      "../ispras/../readability/run.py": "a2371c3f897622307c2123d7d04637aa1963bb15f597db29f30ad9051083e6dc",
+      "../ispras/../regions/experiment.py": "9a85b4e8c1e935b05bdd46c45eab0d806e7d8393405130afe002d6f0bb09946c",
+      "../ispras/../regions/screen.py": "cec1c25882959ce08e39d7e9fc46854f6a1b6cb4f0242aa0eefc4d7015762500",
+      "../ispras/../snippets/run.py": "96a414794670f622966d5cffd70de890e8cdc9f856cf646b4ccbba9fc2d6dec6",
+      "../ispras/../unseen/prepare.py": "6cd3c20db4a3ea0479d43ce3f4409461227b7c5a3276abb9ee0574ebbe0b5678",
+      "../ispras/../wcxb/audit.py": "f5cf88579181df853f2f83605383036e9901a1e9dd93825a24b1bb431b009f5b",
+      "../ispras/../wcxb/source.py": "6710507625dc0b0cd5af0e56d7796f20b0a633f1552450f1a84a9186dbd40348",
+      "../ispras/../webmain/prospective.py": "ced077c0075c7b5895055be4f4ac18378e29803f92a41ba69d7cb40020adf4b8",
+      "../ispras/../webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+      "../ispras/../webmain/select_pages.py": "e782b1e1b56bea25c1b6e31cff28cc69198766a8626b2c773558f01b905c127d",
+      "../ispras/CLARIFICATIONS.md": "291e35551fa709040f27ac23135f6c90705f391bef2c4a0e5be1d3f7cac11f31",
+      "../ispras/EXPERIMENT.md": "a8f0a74386f5cbb288e00d682636ef697b1380a050b98fe407057228de8d3e89",
+      "../ispras/PROTOCOL.md": "e293f4fb9ec9002940feec2aafa28ca60a3a31466e6e5ab16da263d6be49a176",
+      "../ispras/compare.py": "2a06de8b9f5372172fc1ba39f781464847ffbcd597dd124a96867e9ba0592c22",
+      "../ispras/manifest.json": "1b09a2271e61d7d5d62cc4461cbf149811ae8908c4693fc51629be13496214c8",
+      "../ispras/screen.py": "bae7d8886b8d4f8b066405816a4e3a4897cb9cf1836da0fc86b3e2e9fc20fd18",
+      "../ispras/test.py": "fb8db82dc390f8c6315f47dcd6d2eddd3b50ef02c9c91f7bba53dd513d0790bf",
+      "../ispras/test_compare.py": "416a3911084ff3ea0f0262f1879525570c13f5d3659f3a7cba029e57c66bc1a1",
+      "../snippets/readers/readability-js/package-lock.json": "ae480fa2bc7575b3ee52062202ac55b73760a7b32cff3691d3cd93262a23cfb2",
+      "PROTOCOL.md": "ff5e7b05d60afdda128fb5613bfff085713e4c574bafa651497e29db9a36756c",
+      "compare.py": "0eacea48d29b07cfab6e8030d4ad88fa7186fc8709f5adac0e325f0b1896d0ae",
+      "drivers.py": "2977804757e90537475ef1649eab0925e6aaf09a0cb16596dc4f0d78973ca960",
+      "manifest.json": "80a9ede2dc7c5f4a59414134284998a89c4347b20e78ee53bfb1d4ad3da24272",
+      "overlap.py": "a381b50c716f864a3b348b75b9f47b55fe28681c879f6b8e1887171289dee3ee",
+      "prepare.py": "0059eb08cdb520129615e0e0938e94fe8cf316fca2dd2760ab92998dd8bc3631",
+      "readability.mjs": "6975167f32f483ec052f1e281c2233fc4c22acc18d1fa5aa4a863df47cd6dfe0",
+      "reference.py": "86fc37bb0b8474f06d3ea4926d9746d398654a569d30e001290459c0bd19d28b",
+      "score.py": "d4b316a71d21579b784ed1160b7a24b99ca8c25f27bd58478d67e620eaae66ee",
+      "screen.py": "b72689be7567e4cb7414a6a14557e5d0ed32c23945de19ab40e5942b3c79bb5a",
+      "sources.json": "2a16b9e8a5ada5a868376d86a4078985f98efffef32d06fc3e7db126de0390fa",
+      "trees.json": "7731f35ac3e48d5724a98e80dfbace266cf9a87ba3550e2ce388da7bbb593773"
+    },
+    "jsdom": "31.3.0",
+    "membership": "451c1470da6180ab18def7c26301f3e7c45bdce8a8d9702126df71bb5ce7d0fb",
+    "order": [
+      "6be69eda770e23da515310fc47bdf0d93cda43730101c9bd5345e348b27dc867",
+      "487a45febe1d6f3ad947d18c1240e26bc629182e9334d353dd471d82682f3916",
+      "bd453f52b9088c9508bc1dc9a6cca7eb9f8f9ccde7d69402d764f1bcbfc0887f",
+      "b5801910211596e15d491238bf3648fd6db1409337099e5e01d2d9d0b4b2b0f3",
+      "cb7f1f1ee907bef978746fed6262521435a04a5a51aa74d73ddb9d9dadd5df7d",
+      "54f73d5b80868f1b870b9b5d4f05170e6f226a73a9b44ee2fafef0e51e5404c0",
+      "5d45c63dd0db27f4fdc5de98cd85f184a22b8cd2d898dac09a0e9526fb47a288",
+      "284e0e96fef3c8a5e26b69e49adcf5639382f05a437c5f79c135ffa2a31666a9",
+      "c420ea6d732e3107c3ed86373392183637c987fabc89b36332e76b77d973f110",
+      "9a2003974e04edbd9b316ab11974ef592bdf15f2d95b13d27497087c7eb15cf9",
+      "ade6197a66a5f2b1bac2613294f9e05afdbd6c995354f65182e48aeabf0f6df9",
+      "5049facaef37a0bf514adf8e2c3ec3a31ec09fa922350f4f3ba0bed984ca6e9d",
+      "b43eed743e384cbada9db6f734e1700a3ea7d7847c187165504c985b502ccbb0"
+    ],
+    "readability": "0.6.0",
+    "readers": [
+      "spider",
+      "trafilatura",
+      "readability"
+    ],
+    "seconds": 10,
+    "spider": "0.43.0",
+    "spider_args": [
+      "prose",
+      "INPUT",
+      "--large-file"
+    ],
+    "trafilatura": "2.4.0"
+  }
+}

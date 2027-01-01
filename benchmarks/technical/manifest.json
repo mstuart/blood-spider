@@ -1,0 +1,469 @@
+{
+  "columns": [
+    "site_sha256",
+    "raw_sha256",
+    "input_sha256",
+    "text_sha256",
+    "words_sha256",
+    "tokens"
+  ],
+  "commitment": "451c1470da6180ab18def7c26301f3e7c45bdce8a8d9702126df71bb5ce7d0fb",
+  "excluded": {
+    "0640100762f3446f343af15afdc57a7635138cb225b80b58e84b4aeb9e167233": [
+      "unsupported HTML"
+    ],
+    "18fe55a41ed1eba30604905baf6a1dc02208fb4b537f677371b4afce19492796": [
+      "MDX import or export"
+    ],
+    "1f0882290cc29eda5c1a11dd9cc77d629ee658aa0924370e2a188ad122802452": [
+      "MDX import or export"
+    ],
+    "24e30a6ab7511310bb186ef9ea9e48f973d2c5f56887e9666a269d09a25fe017": [
+      "MDX import or export"
+    ],
+    "3686de04e779a241ba14a01c94eb07d7c80526b95ea330059ee29341edc03731": [
+      "MDX import or export"
+    ],
+    "38ed2200e50f86d76e76ec79e436263d6674a53fd6b031a36d7c23918d414c9c": [
+      "unsupported HTML"
+    ],
+    "3d1419af1b702dce3e97f1eecb3d08798968148879034ce10fddfa4afe0ef26e": [
+      "unsupported HTML"
+    ],
+    "4b2029af7ce9df84146c942fe83139910c6daab0da4864eae1d747408614c598": [
+      "MDX expression"
+    ],
+    "52da81780b0504e9e8a82096d1b94988241c33ad1efe3cb15d1ca81d57c445d2": [
+      "MDX import or export"
+    ],
+    "55af1908f588da43cbdf394dccdff6e998d04e649bafa4da8aa2f8d176c34a2a": [
+      "MDX import or export"
+    ],
+    "582b0308c3d2e00ef18abad9292e635b6456a9187819e0be368851ec40e15927": [
+      "unsupported HTML"
+    ],
+    "5ff0c61023f1dca7b1a6580f6fc98e30d058dedf1acccbab21bedf4020049ae4": [
+      "MDX import or export"
+    ],
+    "73242e01082d09082955c04118708c43d5a77147eba13e93bd7402121f5d728e": [
+      "MDX import or export"
+    ],
+    "764c2ca0e0a4bd01ec918fdc1eb657bb84ee2884feda35f2e6df6c5601a21680": [
+      "MDX import or export"
+    ],
+    "7758521f0ad0ad2e222ca0d147569d3cdf5fb4d0d0ab378331b9035dc1d7a60f": [
+      "unsupported HTML"
+    ],
+    "7bc112e59cb9a8e903d9fab8b481b10789c0aa61bc1c1806d1832d15bc53d7a2": [
+      "MDX import or export"
+    ],
+    "87777a36204ff32b6f3adbbf593d280e5610df55b8349da2a338b2fd9408b6d5": [
+      "MDX import or export"
+    ],
+    "88112542f0793040a65547a8c11041153b8ee625d0c3f8601fe8be351781fa52": [
+      "MDX import or export"
+    ],
+    "92f563ad6445debd709408c78b577f73860c47e640a9ea5bf44bf81226852109": [
+      "template directive"
+    ],
+    "9885453b5d6df64d6b6181120534642d53413802e40d5c0881735407d7f764cb": [
+      "MDX import or export"
+    ],
+    "9b8610dc88e9172d45f8f9fe6b68ea85fe701bb27dfe8e8297b5804149641477": [
+      "unsupported HTML"
+    ],
+    "a10d161d8f570f9ef34c97abfd2bed52025034f8ea06b03c0e9035cdaa68c3a4": [
+      "unsupported HTML"
+    ],
+    "a7665038794022aa562b64ef4c55e4170279b48f0817720ffb2f6b68c413fa64": [
+      "MDX import or export"
+    ],
+    "b56aa39602bc04d33fe21f223ca5cc1f738c5dd068c9b8a58ecf8606eea807e6": [
+      "MDX import or export"
+    ],
+    "c52cff0c960078df661ccc9dd43e86cb024377c056528e4c6efc71170ab04715": [
+      "MDX import or export"
+    ],
+    "c545e5a189fcac4d1631b354e789c4171058c42db4d2102bb1bd2b4dc9a0e346": [
+      "MDX expression"
+    ],
+    "ca8f732d431b821c267e92c86a35bd3eb17ccf3586540ee2e878ffb0fd69745c": [
+      "template directive"
+    ],
+    "d3e6d35792dce8ae7242eb14ae38f33e435e4156e3d84b0227418fbf2869d94e": [
+      "unsupported HTML"
+    ],
+    "d99e16264b0a592b5c18adba4fa68527d16cd43bfc150aa85ba723d6a4bd2e3a": [
+      "MDX import or export"
+    ],
+    "dc9169033e3c620accc2b2ba2c27df78a2f84cf87f28a15d99ceacdf2660432e": [
+      "unsupported HTML"
+    ],
+    "f1856217bd8415ba5759c72398b3d271a31ee2e9393a8dc55daf57d7ced0946b": [
+      "unsupported HTML"
+    ],
+    "f427958bdb26f09d14e79b1b6b04edf2de88231255244237d0c5b483c6c539eb": [
+      "MDX import or export"
+    ],
+    "fbaa33b517366ba4d803f2b43bea048613f9f49f6193b2adef5cd7303a32a844": [
+      "MDX import or export"
+    ]
+  },
+  "files": {
+    "PROTOCOL.md": "ff5e7b05d60afdda128fb5613bfff085713e4c574bafa651497e29db9a36756c",
+    "overlap.py": "a381b50c716f864a3b348b75b9f47b55fe28681c879f6b8e1887171289dee3ee",
+    "reference.py": "86fc37bb0b8474f06d3ea4926d9746d398654a569d30e001290459c0bd19d28b",
+    "screen.py": "b72689be7567e4cb7414a6a14557e5d0ed32c23945de19ab40e5942b3c79bb5a",
+    "sources.json": "2a16b9e8a5ada5a868376d86a4078985f98efffef32d06fc3e7db126de0390fa",
+    "trees.json": "7731f35ac3e48d5724a98e80dfbace266cf9a87ba3550e2ce388da7bbb593773"
+  },
+  "paths": {
+    "0640100762f3446f343af15afdc57a7635138cb225b80b58e84b4aeb9e167233": [
+      0,
+      "blog/2026-11-21-word-to-markdown/index.md",
+      "blog/convert-word-to-markdown.html"
+    ],
+    "18fe55a41ed1eba30604905baf6a1dc02208fb4b537f677371b4afce19492796": [
+      0,
+      "blog/2026-11-08-png-to-pdf-free-online/index.md",
+      "blog/how-to-convert-png-to-pdf-free-online.html"
+    ],
+    "1f0882290cc29eda5c1a11dd9cc77d629ee658aa0924370e2a188ad122802452": [
+      0,
+      "blog/2026-12-02-css-anchor-positioning/index.md",
+      "blog/css-anchor-positioning-tooltip.html"
+    ],
+    "24e30a6ab7511310bb186ef9ea9e48f973d2c5f56887e9666a269d09a25fe017": [
+      0,
+      "blog/2026-05-08-Release-5.1/index.md",
+      "blog/release-5.1.html"
+    ],
+    "284e0e96fef3c8a5e26b69e49adcf5639382f05a437c5f79c135ffa2a31666a9": [
+      0,
+      "blog/2025-01-30-Release-4.0/index.md",
+      "blog/release-4.0.html"
+    ],
+    "3686de04e779a241ba14a01c94eb07d7c80526b95ea330059ee29341edc03731": [
+      0,
+      "blog/2026-12-04-gpui-vs-electron/index.md",
+      "blog/gpui-vs-electron.html"
+    ],
+    "38ed2200e50f86d76e76ec79e436263d6674a53fd6b031a36d7c23918d414c9c": [
+      0,
+      "blog/2026-11-20-decode-base64/index.md",
+      "blog/decode-base64-text-and-images.html"
+    ],
+    "3d1419af1b702dce3e97f1eecb3d08798968148879034ce10fddfa4afe0ef26e": [
+      0,
+      "blog/2026-11-20-image-color-to-css/index.md",
+      "blog/get-hex-color-from-image.html"
+    ],
+    "487a45febe1d6f3ad947d18c1240e26bc629182e9334d353dd471d82682f3916": [
+      0,
+      "blog/2024-03-26-Release-3.5/index.md",
+      "blog/release-3.5.html"
+    ],
+    "4b2029af7ce9df84146c942fe83139910c6daab0da4864eae1d747408614c598": [
+      1,
+      "src/content/notes/hidden-technical-debt-in-ml.mdx",
+      "notes/hidden-technical-debt-in-ml/index.html"
+    ],
+    "5049facaef37a0bf514adf8e2c3ec3a31ec09fa922350f4f3ba0bed984ca6e9d": [
+      1,
+      "src/content/notes/first-principles-multi-agent-orchestration.mdx",
+      "notes/first-principles-multi-agent-orchestration/index.html"
+    ],
+    "52da81780b0504e9e8a82096d1b94988241c33ad1efe3cb15d1ca81d57c445d2": [
+      0,
+      "blog/2026-11-20-markdown-table/index.md",
+      "blog/make-a-markdown-table.html"
+    ],
+    "54f73d5b80868f1b870b9b5d4f05170e6f226a73a9b44ee2fafef0e51e5404c0": [
+      0,
+      "blog/2024-09-02-Release-3.9/index.md",
+      "blog/release-3.9.html"
+    ],
+    "55af1908f588da43cbdf394dccdff6e998d04e649bafa4da8aa2f8d176c34a2a": [
+      0,
+      "blog/2026-11-20-add-favicon-html/index.md",
+      "blog/how-to-add-a-favicon-in-html.html"
+    ],
+    "582b0308c3d2e00ef18abad9292e635b6456a9187819e0be368851ec40e15927": [
+      0,
+      "blog/2026-11-20-markdown-pdf-page-breaks/index.md",
+      "blog/convert-markdown-to-pdf-with-page-breaks.html"
+    ],
+    "5d45c63dd0db27f4fdc5de98cd85f184a22b8cd2d898dac09a0e9526fb47a288": [
+      0,
+      "blog/2024-11-24-Release-3.10/index.md",
+      "blog/release-3.10.html"
+    ],
+    "5ff0c61023f1dca7b1a6580f6fc98e30d058dedf1acccbab21bedf4020049ae4": [
+      0,
+      "blog/2026-11-20-open-html-file-in-chrome/index.md",
+      "blog/open-an-html-file-in-chrome.html"
+    ],
+    "6be69eda770e23da515310fc47bdf0d93cda43730101c9bd5345e348b27dc867": [
+      0,
+      "blog/2024-03-05-welcome/index.md",
+      "blog/welcome.html"
+    ],
+    "73242e01082d09082955c04118708c43d5a77147eba13e93bd7402121f5d728e": [
+      0,
+      "blog/2026-11-19-html-preview-missing-assets/index.md",
+      "blog/html-preview-missing-css-images-javascript.html"
+    ],
+    "764c2ca0e0a4bd01ec918fdc1eb657bb84ee2884feda35f2e6df6c5601a21680": [
+      0,
+      "blog/2026-11-20-css-grid-sidebar/index.md",
+      "blog/responsive-css-grid-sidebar.html"
+    ],
+    "7758521f0ad0ad2e222ca0d147569d3cdf5fb4d0d0ab378331b9035dc1d7a60f": [
+      0,
+      "blog/2026-11-20-heading-in-all-caps/index.md",
+      "blog/change-all-caps-website-text.html"
+    ],
+    "7bc112e59cb9a8e903d9fab8b481b10789c0aa61bc1c1806d1832d15bc53d7a2": [
+      0,
+      "blog/2026-12-03-create-first-html-file/index.md",
+      "blog/how-to-create-an-html-file.html"
+    ],
+    "87777a36204ff32b6f3adbbf593d280e5610df55b8349da2a338b2fd9408b6d5": [
+      0,
+      "blog/2026-12-15-are-online-pdf-converters-safe/index.md",
+      "blog/are-online-pdf-converters-safe.html"
+    ],
+    "88112542f0793040a65547a8c11041153b8ee625d0c3f8601fe8be351781fa52": [
+      0,
+      "blog/2026-12-15-remove-location-data-from-photos/index.md",
+      "blog/remove-location-data-from-photos.html"
+    ],
+    "92f563ad6445debd709408c78b577f73860c47e640a9ea5bf44bf81226852109": [
+      0,
+      "blog/2026-11-20-webp-to-jpg-background/index.md",
+      "blog/convert-webp-to-jpg-background.html"
+    ],
+    "9885453b5d6df64d6b6181120534642d53413802e40d5c0881735407d7f764cb": [
+      0,
+      "blog/2026-12-15-combine-photos-into-one-pdf/index.md",
+      "blog/combine-photos-into-one-pdf.html"
+    ],
+    "9a2003974e04edbd9b316ab11974ef592bdf15f2d95b13d27497087c7eb15cf9": [
+      0,
+      "blog/2026-03-04-phoenix-code-vs-brackets/index.md",
+      "blog/brackets-editor-phoenix-code.html"
+    ],
+    "9b8610dc88e9172d45f8f9fe6b68ea85fe701bb27dfe8e8297b5804149641477": [
+      0,
+      "blog/2026-11-20-json-trailing-comma/index.md",
+      "blog/fix-trailing-comma-json.html"
+    ],
+    "a10d161d8f570f9ef34c97abfd2bed52025034f8ea06b03c0e9035cdaa68c3a4": [
+      0,
+      "blog/2026-11-20-change-svg-colors/index.md",
+      "blog/change-svg-fill-and-stroke.html"
+    ],
+    "a7665038794022aa562b64ef4c55e4170279b48f0817720ffb2f6b68c413fa64": [
+      0,
+      "blog/2026-01-18-Release-5.0/index.md",
+      "blog/release-5.0.html"
+    ],
+    "ade6197a66a5f2b1bac2613294f9e05afdbd6c995354f65182e48aeabf0f6df9": [
+      0,
+      "blog/2026-10-07-Release-5.5/index.md",
+      "blog/release-5.5.html"
+    ],
+    "b43eed743e384cbada9db6f734e1700a3ea7d7847c187165504c985b502ccbb0": [
+      2,
+      "content/contributing/multi-repo.md",
+      "contributing/multi-repo/index.html"
+    ],
+    "b56aa39602bc04d33fe21f223ca5cc1f738c5dd068c9b8a58ecf8606eea807e6": [
+      0,
+      "blog/2026-12-15-prepare-documents-for-online-applications/index.md",
+      "blog/prepare-documents-for-online-applications.html"
+    ],
+    "b5801910211596e15d491238bf3648fd6db1409337099e5e01d2d9d0b4b2b0f3": [
+      0,
+      "blog/2024-05-26-Release-3.7/index.md",
+      "blog/release-3.7.html"
+    ],
+    "bd453f52b9088c9508bc1dc9a6cca7eb9f8f9ccde7d69402d764f1bcbfc0887f": [
+      0,
+      "blog/2024-04-27-Release-3.6/index.md",
+      "blog/release-3.6.html"
+    ],
+    "c420ea6d732e3107c3ed86373392183637c987fabc89b36332e76b77d973f110": [
+      0,
+      "blog/2025-01-30-The Legacy of Brackets - Continued/index.md",
+      "blog/Blog-Legacy.html"
+    ],
+    "c52cff0c960078df661ccc9dd43e86cb024377c056528e4c6efc71170ab04715": [
+      0,
+      "blog/2026-11-08-png-to-pdf-quality/index.md",
+      "blog/how-to-convert-png-to-pdf-without-losing-quality.html"
+    ],
+    "c545e5a189fcac4d1631b354e789c4171058c42db4d2102bb1bd2b4dc9a0e346": [
+      1,
+      "src/content/notes/causal-inference-over-deep-learning.mdx",
+      "notes/causal-inference-over-deep-learning/index.html"
+    ],
+    "ca8f732d431b821c267e92c86a35bd3eb17ccf3586540ee2e878ffb0fd69745c": [
+      2,
+      "content/contributing/licensing.md",
+      "contributing/licensing/index.html"
+    ],
+    "cb7f1f1ee907bef978746fed6262521435a04a5a51aa74d73ddb9d9dadd5df7d": [
+      0,
+      "blog/2024-06-27-Release-3.8/index.md",
+      "blog/release-3.8.html"
+    ],
+    "d3e6d35792dce8ae7242eb14ae38f33e435e4156e3d84b0227418fbf2869d94e": [
+      0,
+      "blog/2026-11-21-clickable-pdf-preview/index.md",
+      "blog/clickable-pdf-preview-html.html"
+    ],
+    "d99e16264b0a592b5c18adba4fa68527d16cd43bfc150aa85ba723d6a4bd2e3a": [
+      0,
+      "blog/2026-08-05-Release-5.2/index.md",
+      "blog/release-5.2.html"
+    ],
+    "dc9169033e3c620accc2b2ba2c27df78a2f84cf87f28a15d99ceacdf2660432e": [
+      0,
+      "blog/2026-11-20-unix-timestamp-units/index.md",
+      "blog/unix-timestamp-seconds-or-milliseconds.html"
+    ],
+    "f1856217bd8415ba5759c72398b3d271a31ee2e9393a8dc55daf57d7ced0946b": [
+      0,
+      "blog/2026-11-20-compare-json-files/index.md",
+      "blog/compare-two-json-files.html"
+    ],
+    "f427958bdb26f09d14e79b1b6b04edf2de88231255244237d0c5b483c6c539eb": [
+      0,
+      "blog/2026-12-02-bold-text-in-html/index.md",
+      "blog/how-to-bold-text-in-html.html"
+    ],
+    "fbaa33b517366ba4d803f2b43bea048613f9f49f6193b2adef5cd7303a32a844": [
+      0,
+      "blog/2026-11-20-responsive-screen-sizes/index.md",
+      "blog/test-website-on-different-screen-sizes.html"
+    ]
+  },
+  "prior": {
+    "daniel": 1689,
+    "dev": 1497,
+    "dragnet": 500,
+    "earlier": 1333,
+    "ispras": 722,
+    "publishers": 424,
+    "regions": 7809,
+    "test": 511,
+    "webmain": 545
+  },
+  "retained": {
+    "284e0e96fef3c8a5e26b69e49adcf5639382f05a437c5f79c135ffa2a31666a9": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "571f350e7375683b153b238774c73705a53ab8a05186efdf8c037925806d5720",
+      "571f350e7375683b153b238774c73705a53ab8a05186efdf8c037925806d5720",
+      "ae3318b40de8e1fceb1c448921efbe02f89ffcec2901d27b5a2a72870eade497",
+      "2673842b6ae735174fd92800e13fb43c02e87a94924b93a258e958318fdbf8a8",
+      491
+    ],
+    "487a45febe1d6f3ad947d18c1240e26bc629182e9334d353dd471d82682f3916": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "54e66db969cfe451cf38aae20f40b2c8332cb1d304f90c6418ecc892094e8f08",
+      "54e66db969cfe451cf38aae20f40b2c8332cb1d304f90c6418ecc892094e8f08",
+      "1648cbce3c52fd8c7a547488fe40477865d998506f90ae5387693cd3c2452204",
+      "310174055b9a8c3f9ded62dca6b073525458737361d19b0ad09a86672ce659b8",
+      186
+    ],
+    "5049facaef37a0bf514adf8e2c3ec3a31ec09fa922350f4f3ba0bed984ca6e9d": [
+      "726c673b4c47fd79f7220316b39819fb3421f98524abe742c9d498f6a94bcebf",
+      "c88219a62c91c8dc691a83a8bc612555b286d7c94cce2e48d45c2fe120bfa630",
+      "c88219a62c91c8dc691a83a8bc612555b286d7c94cce2e48d45c2fe120bfa630",
+      "4333a752eb107f61d19048d8d19bd12748600ee7cde31e8cb119b5880a752adc",
+      "8f3d8819c517d14fbd925906947c8650b8f7012b4a067a93234f6bfad511d6da",
+      796
+    ],
+    "54f73d5b80868f1b870b9b5d4f05170e6f226a73a9b44ee2fafef0e51e5404c0": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "7969575b6771bb0a4e51f9219b61649ff9948c6917ce5a1c0a174cc1d7f2e132",
+      "7969575b6771bb0a4e51f9219b61649ff9948c6917ce5a1c0a174cc1d7f2e132",
+      "628b0f61f8101063c7f662dac542bd05fc6dc91114beab989f94e6155a40be29",
+      "e923666fe7b37133748382c76a5f397e43de3097d50e3c498ea8cb7a13fee253",
+      477
+    ],
+    "5d45c63dd0db27f4fdc5de98cd85f184a22b8cd2d898dac09a0e9526fb47a288": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "1ab46e2d49e05d592e99faafcfaeb3797aec5f81b9945440fc8921cc7f660872",
+      "1ab46e2d49e05d592e99faafcfaeb3797aec5f81b9945440fc8921cc7f660872",
+      "5512654126c04ea3c20ad4f241beb08a08e929a0a92407acd1859c09d2d0b322",
+      "fc9e043e8e4e23228815abbaa5bf5d24906dc0b76520fb65f22de6da5abf745d",
+      317
+    ],
+    "6be69eda770e23da515310fc47bdf0d93cda43730101c9bd5345e348b27dc867": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "ca7985dd094acc56a0d7aca0c75cdc95893d4786f11dbaf7e76939db43ac0871",
+      "ca7985dd094acc56a0d7aca0c75cdc95893d4786f11dbaf7e76939db43ac0871",
+      "edb38dbeebd01211f990885116ae47c471247b9edc85efe040a5a337f0045f7b",
+      "3eb36f795d3a3f2b89d7b948a3938fb5928f3246367270b78c1cb443db4d03db",
+      470
+    ],
+    "9a2003974e04edbd9b316ab11974ef592bdf15f2d95b13d27497087c7eb15cf9": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "094891f9ca37499b7d97ee16efd0e0100ee0c52b765bf81fc05fa35c095508a6",
+      "094891f9ca37499b7d97ee16efd0e0100ee0c52b765bf81fc05fa35c095508a6",
+      "b8b28020165ff835430e1204dbd4915235be85738a34fd39d4bfd4bafc87f41b",
+      "970432bd187b6cc4bf790093f28f133f51a37fdc45a1f530100286f77e22d6f8",
+      964
+    ],
+    "ade6197a66a5f2b1bac2613294f9e05afdbd6c995354f65182e48aeabf0f6df9": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "3fddc485c88941844977c42bc9d6d5b343cdf05ab0161792b1f6b2154c08d0a9",
+      "3fddc485c88941844977c42bc9d6d5b343cdf05ab0161792b1f6b2154c08d0a9",
+      "3fbc2e0b1aa388ea5adb5797b905072fabe3bd64f8c672814d333de7798a620f",
+      "00d5ca7f03e2c5a6800af72956d35354c2167168823b1a6ee75f5fd2d2b6e036",
+      1175
+    ],
+    "b43eed743e384cbada9db6f734e1700a3ea7d7847c187165504c985b502ccbb0": [
+      "b1b8ed452acc24c1f876b3a0120b77d7757cc41b0fa30a0b453a498ad0c88d18",
+      "c15d06fb4a169f4aed259449bb322a701f27f9bf3c1af1ae996a110dd47de867",
+      "c15d06fb4a169f4aed259449bb322a701f27f9bf3c1af1ae996a110dd47de867",
+      "250430fbff3101980d8b288264f938321333d6c0ac374af52317043e884ed44c",
+      "465283e51232107749d1d0c8eb4ea182544511364df9108d7b7fee1ed39e9873",
+      1142
+    ],
+    "b5801910211596e15d491238bf3648fd6db1409337099e5e01d2d9d0b4b2b0f3": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "837ce6a8ce1336ad23d253d9b9b5fdefc550bca0315f69278a1548157edf6361",
+      "837ce6a8ce1336ad23d253d9b9b5fdefc550bca0315f69278a1548157edf6361",
+      "f7d5cd74bed66560a4dd3eda4fd54dd93ba37e8a371c114f3f6f5f016ffcf18d",
+      "656bf3b700fa23d62fb8c7e36ddb18cd5a113a054e96607486569cde63e1fcd1",
+      268
+    ],
+    "bd453f52b9088c9508bc1dc9a6cca7eb9f8f9ccde7d69402d764f1bcbfc0887f": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "735d3847cf1e5afa3a439ef694cf634a91f22eb68bdeb56c603833e5e410135c",
+      "735d3847cf1e5afa3a439ef694cf634a91f22eb68bdeb56c603833e5e410135c",
+      "95ca18eb520a6bb9f8d4ca02f2b79df87c25352e04d3a93741d804b5a6e8966e",
+      "d244a861e4d1f9990d86bbd4f01b903743378c4b5fa9c67cc97c0a6991cc40ef",
+      258
+    ],
+    "c420ea6d732e3107c3ed86373392183637c987fabc89b36332e76b77d973f110": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "75ef233de6db770a6b690d9f44cd6814c0032135994b921432305a84e4c3c10c",
+      "75ef233de6db770a6b690d9f44cd6814c0032135994b921432305a84e4c3c10c",
+      "448b93994c56cde0113fd1e5fdbe72afee3eaa22aa37aaec6ce4deef3067d27f",
+      "83883d1483443369ef154dfc7fc36fd31adf5a92d96eceed886823e3d6cf07bd",
+      510
+    ],
+    "cb7f1f1ee907bef978746fed6262521435a04a5a51aa74d73ddb9d9dadd5df7d": [
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080",
+      "a9544bc189b5ec43d08499dd46e36aef3b4a84348247ddf0dbdadb68ee408481",
+      "a9544bc189b5ec43d08499dd46e36aef3b4a84348247ddf0dbdadb68ee408481",
+      "1a442757fbe0b7e89d1354571ce7acf0a7bdbc22d14699561df737dbaded89ab",
+      "7b65fac7ca8120e40e6d4bc87b04de4bba60ce6d335c2378e2db99ca66c65e99",
+      321
+    ]
+  }
+}

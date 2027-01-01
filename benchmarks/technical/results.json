@@ -1,0 +1,720 @@
+{
+  "freeze": "fa4beb4fd7d27c20674ad83cb64469b461b6a0f674c63c0e18f0d2226231ae8c",
+  "rows": [
+    {
+      "id": "6be69eda770e23da515310fc47bdf0d93cda43730101c9bd5345e348b27dc867",
+      "scores": {
+        "readability": [
+          470,
+          470,
+          467,
+          "ok",
+          "d7ba8b68c621a5621de8f4ceef20c1b47cb12f4655f4a6891b8518fcae1ccb33"
+        ],
+        "reference_sha256": "edb38dbeebd01211f990885116ae47c471247b9edc85efe040a5a337f0045f7b",
+        "spider": [
+          460,
+          460,
+          454,
+          "ok",
+          "9468639a6b0b3a500b5dfe75b7372cd4b2eaca21fe6d907260074154acb1f648"
+        ],
+        "trafilatura": [
+          479,
+          470,
+          467,
+          "ok",
+          "0a1f5f39d5af0ffae9420452bb61d992739f3b790997551ef19a71e83391287e"
+        ],
+        "words": 470
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "487a45febe1d6f3ad947d18c1240e26bc629182e9334d353dd471d82682f3916",
+      "scores": {
+        "readability": [
+          186,
+          186,
+          183,
+          "ok",
+          "9f0c942817064029e6da96595773ec897afb7fc4b48825d7e82ccd93b61637d8"
+        ],
+        "reference_sha256": "1648cbce3c52fd8c7a547488fe40477865d998506f90ae5387693cd3c2452204",
+        "spider": [
+          176,
+          176,
+          170,
+          "ok",
+          "fcec7a9516339f88c9135dfb13fd8e7e11d355b8f9cce89f7700a3c4ef175080"
+        ],
+        "trafilatura": [
+          198,
+          186,
+          183,
+          "ok",
+          "b67f9f12d4a3da7c0d798fbe6d536243214203834ec5c6dfdb53664ae969f5d2"
+        ],
+        "words": 186
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "bd453f52b9088c9508bc1dc9a6cca7eb9f8f9ccde7d69402d764f1bcbfc0887f",
+      "scores": {
+        "readability": [
+          256,
+          256,
+          250,
+          "ok",
+          "0a22cafcd8fe918ffc4301e2f94f8357610f98d1fd383b33cf408429d99df4ca"
+        ],
+        "reference_sha256": "95ca18eb520a6bb9f8d4ca02f2b79df87c25352e04d3a93741d804b5a6e8966e",
+        "spider": [
+          248,
+          248,
+          242,
+          "ok",
+          "03c87b1c1bc26f186989d87d4221359658f3b652e5a960d2d58547417daab125"
+        ],
+        "trafilatura": [
+          267,
+          258,
+          255,
+          "ok",
+          "929ec93949a24541289265146339e276d5edfec2061360097060d285cc49ea02"
+        ],
+        "words": 258
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "b5801910211596e15d491238bf3648fd6db1409337099e5e01d2d9d0b4b2b0f3",
+      "scores": {
+        "readability": [
+          268,
+          268,
+          265,
+          "ok",
+          "31f96ea521c25bf8c6bc434663484179821a5bf34d3ec24da4ac01388395e996"
+        ],
+        "reference_sha256": "f7d5cd74bed66560a4dd3eda4fd54dd93ba37e8a371c114f3f6f5f016ffcf18d",
+        "spider": [
+          258,
+          258,
+          252,
+          "ok",
+          "f997cb3feb736ca06a48751d6d633a79c532d2bb83aab7dc348c989766497e1c"
+        ],
+        "trafilatura": [
+          279,
+          268,
+          265,
+          "ok",
+          "b5d3d8b320ccc6f2f9a9524f639cdfc870f52f42b11fa5e9fc6fec5eed4de834"
+        ],
+        "words": 268
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "cb7f1f1ee907bef978746fed6262521435a04a5a51aa74d73ddb9d9dadd5df7d",
+      "scores": {
+        "readability": [
+          321,
+          321,
+          318,
+          "ok",
+          "ab08d2786149a05663f6c5b3e5bebb54b4432e5ea5d5249af403b7066afdf157"
+        ],
+        "reference_sha256": "1a442757fbe0b7e89d1354571ce7acf0a7bdbc22d14699561df737dbaded89ab",
+        "spider": [
+          311,
+          311,
+          305,
+          "ok",
+          "0cefd4f8f1aed71e14b1921d6c9cebc477ed9afa737345a6d44f1d0380821a1a"
+        ],
+        "trafilatura": [
+          334,
+          321,
+          318,
+          "ok",
+          "0763cd41d5c2ff830254ad779c4494399103f0316167f6093ef6d8cb8b266938"
+        ],
+        "words": 321
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "54f73d5b80868f1b870b9b5d4f05170e6f226a73a9b44ee2fafef0e51e5404c0",
+      "scores": {
+        "readability": [
+          467,
+          467,
+          461,
+          "ok",
+          "183d87db0422f2cf3a2fa64e95c58a457dcabdd5de9b915ee8f70f2c5aa85fb0"
+        ],
+        "reference_sha256": "628b0f61f8101063c7f662dac542bd05fc6dc91114beab989f94e6155a40be29",
+        "spider": [
+          424,
+          424,
+          409,
+          "ok",
+          "3469d893b479d1d43ac6c2c6c0895351d9cc1103317bd142fbb12f7f62ce44bb"
+        ],
+        "trafilatura": [
+          490,
+          477,
+          474,
+          "ok",
+          "a7368e1ca62c126e69c169d7448c4f5805e9c4652bc33a584a0c14f97c689494"
+        ],
+        "words": 477
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "5d45c63dd0db27f4fdc5de98cd85f184a22b8cd2d898dac09a0e9526fb47a288",
+      "scores": {
+        "readability": [
+          317,
+          317,
+          314,
+          "ok",
+          "912d1bb0af42b684702bee386777a6db666c563316cc44e31477e58fe3eb2387"
+        ],
+        "reference_sha256": "5512654126c04ea3c20ad4f241beb08a08e929a0a92407acd1859c09d2d0b322",
+        "spider": [
+          264,
+          264,
+          250,
+          "ok",
+          "445d8fb260f44cc41881c11091e243a210d3528096cc29462039901ad409b06f"
+        ],
+        "trafilatura": [
+          328,
+          317,
+          314,
+          "ok",
+          "13163dab26261cf39af63beb9adc0ba33d087ac26b9ac727d72c1fe452b42453"
+        ],
+        "words": 317
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "284e0e96fef3c8a5e26b69e49adcf5639382f05a437c5f79c135ffa2a31666a9",
+      "scores": {
+        "readability": [
+          491,
+          491,
+          488,
+          "ok",
+          "f607536752786c41703bdf1634e2dc077631a22ab093ba2848d6eec359a78b86"
+        ],
+        "reference_sha256": "ae3318b40de8e1fceb1c448921efbe02f89ffcec2901d27b5a2a72870eade497",
+        "spider": [
+          354,
+          354,
+          339,
+          "ok",
+          "ac228e3c727c7a02b53b0f7e8fc20996b30dcd2cd7c177592525ed21ba531ddb"
+        ],
+        "trafilatura": [
+          502,
+          491,
+          488,
+          "ok",
+          "a9330510bebf103cc941065197047f50c42d20fab5e2ec1fac49232181cec10e"
+        ],
+        "words": 491
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "c420ea6d732e3107c3ed86373392183637c987fabc89b36332e76b77d973f110",
+      "scores": {
+        "readability": [
+          500,
+          500,
+          494,
+          "ok",
+          "01568d50ba4be4558c808fda7b798f9c1e86e62b996393df1cdaadd22df485b0"
+        ],
+        "reference_sha256": "448b93994c56cde0113fd1e5fdbe72afee3eaa22aa37aaec6ce4deef3067d27f",
+        "spider": [
+          510,
+          510,
+          507,
+          "ok",
+          "ec0d8d92ec2644ca34effe9c869800d79a19b50dc17892d3e6f2319d2091c8e0"
+        ],
+        "trafilatura": [
+          517,
+          510,
+          507,
+          "ok",
+          "249250f2567fbae89cd5063b0cc7e6a8a5583b01a6cf0d60f20773b53e1db358"
+        ],
+        "words": 510
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "9a2003974e04edbd9b316ab11974ef592bdf15f2d95b13d27497087c7eb15cf9",
+      "scores": {
+        "readability": [
+          964,
+          964,
+          961,
+          "ok",
+          "891d45909b49b819233a9a0eea23ab1caf58279fdce065d1a51320ce796ba8be"
+        ],
+        "reference_sha256": "b8b28020165ff835430e1204dbd4915235be85738a34fd39d4bfd4bafc87f41b",
+        "spider": [
+          861,
+          861,
+          849,
+          "ok",
+          "e1426444b0a91f9bb7cc6d14b38c13aa680b184a6c01c6c48370b7db7fc2ed98"
+        ],
+        "trafilatura": [
+          951,
+          943,
+          936,
+          "ok",
+          "25c1ce51c97890ff7de64e4bd517ed0718fe06ec126232ba96671b0ec6790c4a"
+        ],
+        "words": 964
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "ade6197a66a5f2b1bac2613294f9e05afdbd6c995354f65182e48aeabf0f6df9",
+      "scores": {
+        "readability": [
+          1175,
+          1175,
+          1172,
+          "ok",
+          "9f5f315f70bfb2eda276a7c50327497b7776d8ca8826094477707d2f23c08714"
+        ],
+        "reference_sha256": "3fbc2e0b1aa388ea5adb5797b905072fabe3bd64f8c672814d333de7798a620f",
+        "spider": [
+          1088,
+          1088,
+          1055,
+          "ok",
+          "cc3cda0b5b74f97516c1da1167c113bcb933f1deb6e8c6bf36f297ebf60f5190"
+        ],
+        "trafilatura": [
+          1185,
+          1175,
+          1172,
+          "ok",
+          "2659a24431d81382105db7e1ad6711d6df1a464103b59302f296c7ff41262f16"
+        ],
+        "words": 1175
+      },
+      "site": "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080"
+    },
+    {
+      "id": "5049facaef37a0bf514adf8e2c3ec3a31ec09fa922350f4f3ba0bed984ca6e9d",
+      "scores": {
+        "readability": [
+          796,
+          796,
+          793,
+          "ok",
+          "2b0c7a30bd1d8b9f35ac5f63535009753d7d55e34dd715163726de44430f7614"
+        ],
+        "reference_sha256": "4333a752eb107f61d19048d8d19bd12748600ee7cde31e8cb119b5880a752adc",
+        "spider": [
+          796,
+          796,
+          793,
+          "ok",
+          "d3e92b9900d4cf267885c5896ecab083ef61ebba20848111ae476e84eb27b0a1"
+        ],
+        "trafilatura": [
+          845,
+          796,
+          793,
+          "ok",
+          "81aed5593e66b269520a85bcea968ed9577be3b514adb90d3dc72c55833a8283"
+        ],
+        "words": 796
+      },
+      "site": "726c673b4c47fd79f7220316b39819fb3421f98524abe742c9d498f6a94bcebf"
+    },
+    {
+      "id": "b43eed743e384cbada9db6f734e1700a3ea7d7847c187165504c985b502ccbb0",
+      "scores": {
+        "readability": [
+          1159,
+          1142,
+          1139,
+          "ok",
+          "b8d52ae005f6958c9689fab0847b63d3c05732aab47d287ff64fb6378fd12b26"
+        ],
+        "reference_sha256": "250430fbff3101980d8b288264f938321333d6c0ac374af52317043e884ed44c",
+        "spider": [
+          1159,
+          1142,
+          1139,
+          "ok",
+          "42582306186adb40759206c8d8d92c05e0124eea7cb2104e78f09b21fb663a28"
+        ],
+        "trafilatura": [
+          1145,
+          1142,
+          1139,
+          "ok",
+          "42e58242cbe683691c45cb16536de611e98c90cdaf9cc19e81f19a976c5ba3e3"
+        ],
+        "words": 1142
+      },
+      "site": "b1b8ed452acc24c1f876b3a0120b77d7757cc41b0fa30a0b453a498ad0c88d18"
+    }
+  ],
+  "summary": {
+    "pages": {
+      "count": 13,
+      "paired": {
+        "spider_minus_readability": {
+          "f1": {
+            "difference": -0.03658826236624702,
+            "losses": 10,
+            "ties": 2,
+            "wins": 1
+          },
+          "four": {
+            "difference": -0.04937388490814179,
+            "losses": 10,
+            "ties": 2,
+            "wins": 1
+          }
+        },
+        "spider_minus_trafilatura": {
+          "f1": {
+            "difference": -0.023895639384948566,
+            "losses": 8,
+            "ties": 0,
+            "wins": 5
+          },
+          "four": {
+            "difference": -0.03810443671218774,
+            "losses": 11,
+            "ties": 0,
+            "wins": 2
+          }
+        }
+      },
+      "readers": {
+        "readability": {
+          "coverage": 1.0,
+          "f1": 0.9975558959111149,
+          "four": 0.9956808259092366,
+          "statuses": {
+            "empty": 0,
+            "error": 0,
+            "ok": 13,
+            "rejected": 0,
+            "timeout": 0
+          }
+        },
+        "spider": {
+          "coverage": 1.0,
+          "f1": 0.9609676335448679,
+          "four": 0.9463069410010947,
+          "statuses": {
+            "empty": 0,
+            "error": 0,
+            "ok": 13,
+            "rejected": 0,
+            "timeout": 0
+          }
+        },
+        "trafilatura": {
+          "coverage": 1.0,
+          "f1": 0.9848632729298166,
+          "four": 0.9844113777132825,
+          "statuses": {
+            "empty": 0,
+            "error": 0,
+            "ok": 13,
+            "rejected": 0,
+            "timeout": 0
+          }
+        }
+      }
+    },
+    "site_mean": {
+      "count": 3,
+      "paired": {
+        "spider_minus_readability": {
+          "f1": {
+            "difference": -0.014413557901854909,
+            "losses": 1,
+            "ties": 2,
+            "wins": 0
+          },
+          "four": {
+            "difference": -0.019450318297146756,
+            "losses": 1,
+            "ties": 2,
+            "wins": 0
+          }
+        },
+        "spider_minus_trafilatura": {
+          "f1": {
+            "difference": -0.0022063089819587636,
+            "losses": 2,
+            "ties": 0,
+            "wins": 1
+          },
+          "four": {
+            "difference": -0.007775316226353228,
+            "losses": 2,
+            "ties": 0,
+            "wins": 1
+          }
+        }
+      },
+      "readers": {
+        "readability": {
+          "coverage": 1.0,
+          "f1": 0.996798355318362,
+          "four": 0.9960538382650304
+        },
+        "spider": {
+          "coverage": 1.0,
+          "f1": 0.9823847974165071,
+          "four": 0.9766035199678835
+        },
+        "trafilatura": {
+          "coverage": 1.0,
+          "f1": 0.9845911063984659,
+          "four": 0.9843788361942368
+        }
+      }
+    },
+    "sites": {
+      "3b8aa7517896b42a836ea1c916eaf4b1a3caac2175912bbcc69ab1298c7e2080": {
+        "count": 11,
+        "paired": {
+          "spider_minus_readability": {
+            "f1": {
+              "difference": -0.04324067370556466,
+              "losses": 10,
+              "ties": 0,
+              "wins": 1
+            },
+            "four": {
+              "difference": -0.05835095489144029,
+              "losses": 10,
+              "ties": 0,
+              "wins": 1
+            }
+          },
+          "spider_minus_trafilatura": {
+            "f1": {
+              "difference": -0.03040243850584551,
+              "losses": 7,
+              "ties": 0,
+              "wins": 4
+            },
+            "four": {
+              "difference": -0.04720317285793809,
+              "losses": 10,
+              "ties": 0,
+              "wins": 1
+            }
+          }
+        },
+        "readers": {
+          "readability": {
+            "coverage": 1.0,
+            "f1": 0.9977831580889409,
+            "four": 0.9955689222024984,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 11,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "spider": {
+            "coverage": 1.0,
+            "f1": 0.9545424843833762,
+            "four": 0.9372179673110581,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 11,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "trafilatura": {
+            "coverage": 1.0,
+            "f1": 0.9849449228892218,
+            "four": 0.9844211401689962,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 11,
+              "rejected": 0,
+              "timeout": 0
+            }
+          }
+        }
+      },
+      "726c673b4c47fd79f7220316b39819fb3421f98524abe742c9d498f6a94bcebf": {
+        "count": 1,
+        "paired": {
+          "spider_minus_readability": {
+            "f1": {
+              "difference": 0.0,
+              "losses": 0,
+              "ties": 1,
+              "wins": 0
+            },
+            "four": {
+              "difference": 0.0,
+              "losses": 0,
+              "ties": 1,
+              "wins": 0
+            }
+          },
+          "spider_minus_trafilatura": {
+            "f1": {
+              "difference": 0.029859841560024414,
+              "losses": 0,
+              "ties": 0,
+              "wins": 1
+            },
+            "four": {
+              "difference": 0.02996941896024463,
+              "losses": 0,
+              "ties": 0,
+              "wins": 1
+            }
+          }
+        },
+        "readers": {
+          "readability": {
+            "coverage": 1.0,
+            "f1": 1.0,
+            "four": 1.0,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "spider": {
+            "coverage": 1.0,
+            "f1": 1.0,
+            "four": 1.0,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "trafilatura": {
+            "coverage": 1.0,
+            "f1": 0.9701401584399756,
+            "four": 0.9700305810397554,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          }
+        }
+      },
+      "b1b8ed452acc24c1f876b3a0120b77d7757cc41b0fa30a0b453a498ad0c88d18": {
+        "count": 1,
+        "paired": {
+          "spider_minus_readability": {
+            "f1": {
+              "difference": 0.0,
+              "losses": 0,
+              "ties": 1,
+              "wins": 0
+            },
+            "four": {
+              "difference": 0.0,
+              "losses": 0,
+              "ties": 1,
+              "wins": 0
+            }
+          },
+          "spider_minus_trafilatura": {
+            "f1": {
+              "difference": -0.006076330000055141,
+              "losses": 1,
+              "ties": 0,
+              "wins": 0
+            },
+            "four": {
+              "difference": -0.006092194781366245,
+              "losses": 1,
+              "ties": 0,
+              "wins": 0
+            }
+          }
+        },
+        "readers": {
+          "readability": {
+            "coverage": 1.0,
+            "f1": 0.9926119078661452,
+            "four": 0.9925925925925926,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "spider": {
+            "coverage": 1.0,
+            "f1": 0.9926119078661452,
+            "four": 0.9925925925925926,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          },
+          "trafilatura": {
+            "coverage": 1.0,
+            "f1": 0.9986882378662003,
+            "four": 0.9986847873739588,
+            "statuses": {
+              "empty": 0,
+              "error": 0,
+              "ok": 1,
+              "rejected": 0,
+              "timeout": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

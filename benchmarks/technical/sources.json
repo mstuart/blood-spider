@@ -1,0 +1,23 @@
+[
+  {
+    "repo": "phcode-dev/docs",
+    "source": "d6f83cec40e70ce8df215f774644beafe141313c",
+    "deploy": "b1a3c93c53918d76487e5c5e98654ca3cadee32b",
+    "domain": "docs.phcode.dev",
+    "license": "CC BY 4.0"
+  },
+  {
+    "repo": "suryaavala/suryaavala.github.io",
+    "source": "531cf571ce050afa51a4146e3d201bc90d8a03d1",
+    "deploy": "96e0e671cbac6003a1b6c1e6ff8f6ec0c81751a7",
+    "domain": "www.suryaavala.com",
+    "license": "CC BY 4.0"
+  },
+  {
+    "repo": "agstack/docs",
+    "source": "8073ebdf691ff4274db359f7216877f8caddb9ab",
+    "deploy": "05ad1403ce60e344969a99759957229771387ab4",
+    "domain": "docs.agstack.org",
+    "license": "CC BY-SA 4.0"
+  }
+]

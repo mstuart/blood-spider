@@ -404,7 +404,7 @@ function docPage(source, page) {
   const html = marked.parse(source + related, { renderer });
   const trail = topics.includes(page)
     ? `<a href="guide.html#more-guides">Guide</a> <i>/</i> ${page.title}`
-    : "Blood Spider <i>/</i> v0.44.0";
+    : "Blood Spider <i>/</i> v0.45.0";
   const toc = headings
     .map(({ id, title }) => `<a href="#${id}">${title}</a>`)
     .join("");
@@ -478,7 +478,7 @@ await Promise.all(
 ${page.id === "benchmarks" ? '<link rel="stylesheet" href="benchmarks.css"><script defer src="benchmarks.js"></script>' : ""}
 <script src="theme.js"></script><script defer src="index-data.js"></script><script defer src="app.js"></script>${page.id === "index" ? '<script defer src="demo.js"></script>' : ""}</head>
 <body><a class="skip" href="#main">Skip to content</a>
-<header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.44.0</span></a>
+<header><div class="wrap head"><a class="brand" href="index.html"><img width="30" height="30" src="logo.svg" alt="">Blood Spider<span class="version">v0.45.0</span></a>
 <nav id="site-nav">${pageLinks(page)}<a class="github-mobile" href="${repo}">GitHub ${icon("up")}</a></nav>
 <div class="utils"><button aria-label="Search docs" id="find" type="button">${icon("search")} <span>Search docs</span> <kbd>/</kbd></button><button class="tool" aria-label="Switch theme" id="theme" type="button">${icon("moon")}${icon("sun")}</button><a href="${repo}" class="tool github-link" aria-label="GitHub repository">${icon("github")}</a><button class="tool" id="menu" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">${icon("menu")}</button></div></div></header>
 <main class="wrap" id="main">${content}</main>

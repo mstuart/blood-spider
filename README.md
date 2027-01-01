@@ -70,7 +70,9 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 **Articles.** The article reader scored higher than Trafilatura across 775 known articles. The lead was small. Trafilatura won on the 150-article group and returned text on all six pages where Spider came back empty.
 
-**Mixed pages.** Spider scored higher on both WebMainBench samples and retained less memory in the timed comparisons with Trafilatura. On the smaller sample, Spider lost more pages than it won. [Compare scores, page losses, speed, and memory](benchmarks/regions/READERS66.md).
+**Mixed pages.** Spider led on both WebMainBench samples. On [240 other sites](benchmarks/wcxb/mixed_sites/), the overall result was close. Spider scored higher on forums and services. Trafilatura led on documentation and product pages. [Compare speed, memory, and accuracy](benchmarks/regions/READERS66.md).
+
+For prices, [check the offer against the displayed value](docs/agents.md#check-a-product-offer) before importing it.
 
 ## Build and run
 

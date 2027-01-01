@@ -164,6 +164,7 @@ jobs:
           "$py" -I -B benchmarks/competition/run.py --spider ./spider --require-complete > "$RUNNER_TEMP/results.json"
           "$py" -m pip install --only-binary=:all: -r benchmarks/markdown/requirements.txt
           "$py" -I -B benchmarks/ispras/test.py
+          "$py" -IB benchmarks/wcxb/mixed_sites/test_screen.py
           "$py" -I -B benchmarks/markdown/test.py
           "$py" -I -B benchmarks/markdown/run.py --verify benchmarks/markdown/results.json
           "$py" -I -B benchmarks/markdown/check.py ./spider
@@ -414,6 +415,18 @@ jobs:
           python3 -IBS "$a/peer_go/test_retention.py"
           python3 -IBS "$a/peer_go/retention.py" --reference "$a/all66.json" --verify "$a/peer_go/retention66.json"
           python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all66.json" --verify "$a/peer_go/trim66.json"
+          sites=benchmarks/wcxb/mixed_sites
+          python3 -IBS "$sites/test_compare.py"
+          python3 -IBS "$sites/compare.py" --manifest "$sites/manifest.json" --plan "$sites/freeze.json" --verify "$sites/results.json"
+          python3 -IBS "$sites/compare.py" --manifest "$sites/manifest.json" --plan "$sites/freeze.json" --verify "$sites/repeat.json"
+          python3 -IBS - <<'PYTHON'
+          import json
+          from pathlib import Path
+          root = Path("benchmarks/wcxb/mixed_sites")
+          a, b = (json.loads((root / file).read_bytes()) for file in ("results.json", "repeat.json"))
+          if a["rows"] != b["rows"]:
+              raise ValueError("Mixed-site extraction changed between runs")
+          PYTHON
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

@@ -6,6 +6,12 @@ Use [`article`](../../docs/articles.md) for a single story, [`prose --markdown`]
 
 These are development results. We combined the article groups after seeing the results. The small overall lead could reverse on new sites.
 
+## Did the mixed-page result hold up on other sites?
+
+We [screened 253 more pages from 240 sites](../wcxb/mixed_sites/) after freezing the selection rules. With equal weight per site, Spider scored 0.7846 word F1 and 0.7375 four-token F1. Trafilatura scored 0.7833 and 0.7280. The word F1 difference was inconclusive. Equal weight per page put Trafilatura ahead on word F1. Spider lost on products and documentation. Both readers used Markdown.
+
+Spider processed 486.0 pages/s against 21.6 for Trafilatura and retained 30.5 MiB against 85.0 MiB. One Spider reply was empty. Neither worker reported an error. We keep this first comparison separate from the five development workloads below.
+
 ## Where did each reader win?
 
 Word F1 penalizes missing and extra words. Four-token F1 also tests whether the words stayed together. Higher is better. Read across a row. Each group uses one Spider mode throughout.

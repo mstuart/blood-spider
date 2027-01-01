@@ -30,7 +30,11 @@ for (const route of ["benchmarks", "report"]) {
   }) => {
     await page.goto(`/${route}.html#readers`);
     const section = page.locator("#readers");
-    await expect(section.getByRole("table")).toHaveCount(6);
+    await expect(section.getByRole("table")).toHaveCount(7);
+    await expect(
+      section.getByRole("table", { name: "Other WCXB page types by site" })
+    ).toContainText("Spider focus");
+    await expect(section).toContainText("253 pages from 240 screened sites");
     const combined = section.getByRole("table", {
       name: "All previously studied WCXB articles",
     });

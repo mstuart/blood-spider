@@ -88,6 +88,19 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Check a product offer
+
+If you need a price, start with the product record. A page summary can lose the currency or mix an accessory price into the description. On the [sample product page](../examples/jsonld.html), check the structured offer and the price paragraph together.
+
+```sh
+./spider jsonld examples/jsonld.html --type Product
+./spider extract examples/jsonld.html --css 'body > p' --values
+```
+
+The first report has one item, no issues, and SKU `FN-18`. Its `offers` object gives a price of `"29.00"` and currency `"USD"`. The second command returns `["USD 29.00"]`. The two values agree.
+
+Use a selector for the specific product and variant on your own page. If the SKU differs, more than one offer matches, or the two sources disagree, leave the price unset and keep the evidence for review. [Check incomplete JSON-LD reports](jsonld.md#handle-incomplete-reports) before importing any item.
+
 ## Verify a fact in a guide
 
 How long is the walk from the station to West Pier? Read the [guide](../examples/pier-walk.html) to find the route and any exceptions. Then check the row for that pier.

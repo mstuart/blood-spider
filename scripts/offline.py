@@ -147,6 +147,15 @@ class Offline(unittest.TestCase):
         offer, = json.loads(example("jsonld examples/jsonld.html --type Offer"))["items"]
         self.assertEqual((offer["pointer"], offer["value"]["price"], offer["value"]["priceCurrency"]),
                          ("/@graph/1/offers", "29.00", "USD"))
+        report = json.loads(example("jsonld examples/jsonld.html --type Product"))
+        self.assertEqual(report["issues"], [])
+        product, = report["items"]
+        self.assertEqual(product["value"]["sku"], "FN-18")
+        self.assertEqual(product["value"]["offers"], offer["value"])
+        display_cmd = "extract examples/jsonld.html --css 'body > p' --values"
+        self.assertIn("./spider " + display_cmd, guide)
+        displayed = self.result(*shlex.split(display_cmd))
+        self.assertEqual(displayed, ["USD 29.00"])
         story = example("article examples/article.html --text")
         self.assertEqual(len(story.strip().split("\n\n")), 2)
         self.assertNotIn("Subscribe", story)

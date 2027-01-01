@@ -73,6 +73,17 @@ This command also exits with `1`, but stdout is empty. Spider reports `no rows m
 | Keep short links in a schedule | `./spider collection examples/collection.html --text` | West Pier at 08:30 and North Pier at 09:15. |
 | [Import URLs](import/README.md) without crawling them | `./spider seeds examples/import/pages.csv --from csv` | Two URLs ending in `/catalog/a` and `/catalog/b`. |
 
+## Check a product price
+
+Read the [product record](jsonld.html) and check the paragraph that displays the price.
+
+```sh
+./spider jsonld examples/jsonld.html --type Product
+./spider extract examples/jsonld.html --css 'body > p' --values
+```
+
+Find SKU `FN-18` in the first reply. Its offer lists `"price":"29.00"` and `"priceCurrency":"USD"`. The second reply is `["USD 29.00"]`. On another page, choose a selector for the same variant. Leave the price unset if you find conflicting offers.
+
 ## Compare readers on the same page
 
 The [harbor guide](harbor-guide.html) contains directions, a boarding table, and links to other trips. Run each command from the directory containing `examples/`.

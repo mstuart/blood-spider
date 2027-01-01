@@ -142,6 +142,19 @@ In [six warm pairs](all52.json) on one logical CPU, Spider 0.52 finished first s
 
 We saw no consistent speed advantage between Spider versions. In [ten alternating pairs](paired52.json), 0.52 finished first three times and processed a median 333.58 attempts/s against 395.70 for 0.50. In a [second run](cpu52.json) it finished first six times, at 417.24 against 383.02. Shared host load can change wall times. The repeat also sampled CPU time in each native worker, excluding the Python caller. Median worker time per pass was 520 ms for 0.52 and 560 ms for 0.50. Use `--worker-cpu` with `paired.py` on Linux to collect this diagnostic.
 
+## How much did table wrappers affect the score?
+
+The [0.54 comparison](mixed54.json) uses default prose Markdown without the title flag on the same 388 pages. Two outputs improved and 386 stayed unchanged. Mean word F1 rose from 0.8493 to 0.8504. Four-token F1 rose from 0.8279 to 0.8294. One page still returned no text. Trafilatura returned text on all 388 and led on both scores.
+
+| Page | Word F1 in 0.53 | Word F1 in 0.54 | Trafilatura |
+| --- | ---: | ---: | ---: |
+| `8cfa1429` | 0.6603 | 0.9063 | 0.9742 |
+| `a1c3d043` | 0.8000 | 0.9820 | 0.9288 |
+
+Interpret the second gain cautiously. A custom element in the annotated dataset surrounds the table values. Accepting a simple wrapper makes the reader more tolerant of the saved HTML. This example gives no evidence of a gain on the original site. Counting only the first change would raise the 388-page mean by 0.0006.
+
+Check [linked lists, source code and tables](../block_placement/) separately to see which links survive, where the reader puts them and how including the headline affects the score.
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.

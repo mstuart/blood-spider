@@ -1,0 +1,51 @@
+namespace spider
+
+priv const COLUMN_LEAD: str = "Ferry crews will test the new ramp at the east landing on the first morning of the month."
+priv const COLUMN_MIDDLE: str = "Passengers can still board at the other end of the pier while the engineers inspect each gate."
+priv const COLUMN_END: str = "The port will publish a new timetable when both ramps are ready for the first scheduled crossing."
+
+// Both the layout and the separate feed are small enough to be masked.
+// Keep an ordinary paragraph outside them so a missed story is observable.
+priv fn prose_columns_html(columns: str, attrs: str) -> str {
+    let line = "<p>Visitors can read the other reports in our weekly update.</p>".repeat(6)
+    "<p>Outside.</p><div $attrs>$columns</div><section class='popular'>$line</section>"
+}
+
+test "prose distinguishes a sidebar layout from its aside and nested related stories" {
+    let aside = "<aside><p>From the archives.</p></aside>"
+    let related = "<div class='relatedLinks'><p>Other crossings.</p></div>"
+    let text = "<p>$COLUMN_LEAD</p>$related<p>$COLUMN_MIDDLE</p><p>$COLUMN_END</p>"
+    let body = "<div itemprop='articleBody'>$text</div>"
+    let story = "<article><div><h1>Port news</h1>$body</div></article>"
+    let first = prose_columns_html("<section role='main'>$story</section>$aside", "class='grid sidebar-right'")
+    let last = prose_columns_html("$aside<main>$story</main>", "id='with_sidebar'")
+    for html in [first, last] {
+        assert prose_text(html)? == "$COLUMN_LEAD\n$COLUMN_MIDDLE\n$COLUMN_END"
+        assert prose_markdown(html)? == "$COLUMN_LEAD\n\n$COLUMN_MIDDLE\n\n$COLUMN_END\n"
+    }
+}
+
+test "prose keeps sidebar modules masked without independent evidence for one story" {
+    let aside = "<aside>More headlines.</aside>"
+    let text = "<p>$COLUMN_LEAD</p><p>$COLUMN_MIDDLE</p><p>$COLUMN_END</p>"
+    let body = "<div class='entry-content'>$text</div>"
+    let story = "<article>$body</article>"
+    let columns = "<main>$story</main>$aside"
+    for attrs in ["class='sidebar'", "class='left-sidebar related'", "class='sidebar-right ad-slot'",
+        "class='with-sidebar' data-component='sponsored'", "class='with-sidebar' role='navigation'"] {
+        let html = prose_columns_html(columns, attrs)
+        assert prose_text(html)? == "Outside."
+        assert prose_markdown(html)? == "Outside.\n"
+    }
+    let linked = "<p><a href='/next'>$COLUMN_END</a></p>"
+    let menu = "<article><div class='entry-content'><p>$COLUMN_LEAD</p><p>$COLUMN_MIDDLE</p>$linked</div></article>"
+    for parts in ["<main>$story</main>", "<main>$story</main><aside hidden></aside>",
+        "<section>$story</section>$aside", "<main>$body</main>$aside", "<main>$story$story</main>$aside",
+        "<main><article>$text</article></main>$aside", "<main>$menu</main>$aside",
+        "<main class='widget'>$story</main>$aside", "<main><article class='ad'>$body</article></main>$aside",
+        "<main><article><div class='recommended-ad'>$body</div></article></main>$aside"] {
+        let html = prose_columns_html(parts, "class='sidebar-left'")
+        assert prose_text(html)? == "Outside."
+        assert prose_markdown(html)? == "Outside.\n"
+    }
+}

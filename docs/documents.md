@@ -78,6 +78,10 @@ Check `issues` for stored values outside the top-left cell of a merge. The reade
 
 For PPTX, chart blocks follow the slide's paragraphs. The `chart` number starts at 1 per slide and `series` starts at 1 per chart. Use `field` to distinguish series names (`tx`), categories (`cat`), values (`val`), coordinates (`xVal`, `yVal`) and bubble sizes (`bubbleSize`). Pair categories with values by their zero-based `point` index within a series. Indexes can have gaps. Each series can repeat its categories. The reader uses classic DrawingML chart literals and caches. It never opens a linked or embedded workbook. Caches can be stale and contain points hidden in the rendered chart. Missing caches and unsupported series data can raise review issues.
 
+For a chart with grouped categories, each cached `cat` block includes a one-based `category_level`. Level 1 holds the individual labels. Higher levels hold groups, starting with the nearest parent. Each group's `point` marks its first member. For each value, find the group at each level in the same series with the highest `point` less than or equal to the value's index.
+
+For example, a chart can label points 0 and 3 as **Portland**. If level 2 has **Oregon** at 0, **Washington** at 2, and **Maine** at 3, the first Portland belongs to Oregon and the second to Maine. Spider emits each stored group label once per series. Check `issues` for missing caches or empty levels before assigning groups.
+
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
 
 ### Read scanned PDF pages

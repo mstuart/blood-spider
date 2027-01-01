@@ -58,15 +58,19 @@ export function apiRecord(url, type, response, mime, body, plans, remaining) {
 // Each path advances independently through this tab's bounded network log.
 // An omitted projection has no JSON and cannot satisfy a wait.
 export async function waitApi(page, action, origin, records, eligible, cursors) {
-  const { waitApi: path, field, equals, timeoutMs = 30000 } = action;
+  const { waitApi: path, field, equals, minResponses = 1, timeoutMs = 30000 } = action;
   const deadline = performance.now() + timeoutMs;
   let cursor = cursors.get(path) ?? 0;
+  let matched = 0;
   for (;;) {
     while (cursor < records.length) {
       const item = records[cursor++];
       if (item.url !== origin + path || item.json === undefined || !eligible(item, deadline)) continue;
       const rows = Array.isArray(item.json) ? item.json : [item.json];
       if (field !== undefined && !rows.some((row) => row[field] === equals)) continue;
+      // A response counts once, regardless of the number of matching rows.
+      // Leave later records available to the next wait on this path.
+      if (++matched < minResponses) continue;
       cursors.set(path, cursor);
       return;
     }

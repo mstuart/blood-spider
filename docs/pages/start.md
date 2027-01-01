@@ -16,7 +16,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.41.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.42.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
 
 ## Try one selector
 

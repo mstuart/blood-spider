@@ -25,3 +25,58 @@ test "prose leaves competing columns, surrounding paragraphs and ordinary data t
     assert prose_text("<table><tr><td>$note<table><tr>$cell</tr></table></td></tr></table>")?.contains(note)
     assert prose_text("<table><tr><td>$links<p>$line</p><p>$line</p><p>$line</p></td></tr></table>")?.contains("Index")
 }
+
+test "prose keeps the standfirst after a headline in a separate layout row" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let lead = "Commuters can cross the river again after repairs to the pier."
+    let links = "<a href='/'>Yesterday today tomorrow current archive letters news opinions weather travel sports schedules directory</a>"
+    let open = "<table><tr><td>$links<table><tbody>"
+    let close = "<tr><td><p>$line</p><p>$line</p><p>$line</p></td></tr></tbody></table></td></tr></table>"
+    let author = "<tr><td class='articleAuthor'>By the editor</td></tr>"
+    let title = "<h1>Ferry returns</h1>"
+    for marker in ["article-header", "story_header", "articleHeader"] {
+        let header = "<tr><td class='$marker'>$title$lead</td></tr>"
+        for middle in ["", "$author"] {
+            let html = "$open$header$middle$close"
+            assert prose_text(html)? == "$lead\n$line $line $line"
+            assert prose_markdown(html)? == "$lead\n\n$line\n\n$line\n\n$line\n"
+        }
+    }
+}
+
+test "prose ignores ambiguous, unrelated, hidden, linked and duplicate table openings" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let lead = "Commuters can cross the river again after repairs to the pier."
+    let links = "<a href='/'>Yesterday today tomorrow current archive letters news opinions weather travel sports schedules directory</a>"
+    let open = "<head><title>$lead</title></head><table><tr><td>$links<table>"
+    let close = "<tr><td><p>$line</p><p>$line</p><p>$line</p></td></tr></table></td></tr></table>"
+    let title = "<h1>Ferry returns</h1>"
+    let start = "<tr><td class='article-header'>"
+    let header = "$start$title$lead</td></tr>"
+    let navigation = "<tr><td>$links</td></tr>"
+    for rows in ["<tr><td>$title$lead</td></tr>", "<tr><td class='article-header related'>$title$lead</td></tr>",
+        "<tr hidden><td class='article-header'>$title$lead</td></tr>", "$start$title$title$lead</td></tr>",
+        "$start<h1><a href='/'>$lead</a></h1>$lead</td></tr>", "$start$title<a href='/'>$lead</a></td></tr>",
+        "$start$title$lead</td><td>Other</td></tr>", "$start$title$line</td></tr>", "$start$lead</td></tr>",
+        "$header$navigation", "$header$header", "$start$title</td></tr>"] {
+        let html = "$open$rows$close"
+        assert prose_text(html)? == "$line $line $line"
+        assert prose_markdown(html)? == "$line\n\n$line\n\n$line\n"
+    }
+}
+
+test "prose finds a marked story within a link-heavy table cell" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let story = "<p>$line</p><p><strong>$line</strong></p><p>$line</p>"
+    let links = "<a href='/'>Yesterday today tomorrow current archive letters news opinions weather travel sports schedules directory</a>".repeat(6)
+    let start = "<table><tr><td>$links<table><tr><td>"
+    let end = "$links</td></tr></table></td></tr></table>"
+    let marked = "<div class='article'>$story</div>"
+    assert prose_text("$start$marked$end")? == "$line $line $line"
+    assert prose_markdown("$start$marked$end")? == "$line\n\n**$line**\n\n$line\n"
+    for inside in ["<div>$story</div>", "<div class='article related'>$story</div>", "$marked$marked",
+        "$marked<p>$line</p>", "<div class='story'>$line<br>$line<br>$line<br></div>"] {
+        assert prose_text("$start$inside$end")?.is_empty()
+        assert prose_markdown("$start$inside$end")?.is_empty()
+    }
+}

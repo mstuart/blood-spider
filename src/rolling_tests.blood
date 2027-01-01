@@ -11,7 +11,7 @@ test "rolling HTTP streaming is explicit and incompatible options fail closed" {
         bad.push(flag.clone())
         assert (try read_args(bad.view_of())) is .Err(_)
     }
-    for flag in ["--https-pool", "--renderer", "--cookies", "--journal", "--state"] {
+    for flag in ["--https-pool", "--renderer", "--cookies", "--state"] {
         let bad = args.clone()
         bad.push(flag.clone())
         bad.push("path")

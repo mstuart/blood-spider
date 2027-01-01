@@ -189,7 +189,7 @@ if __name__ == "__main__":
             trial(site, binary, pool, delays, window=8, gate=True)
             trial(site, binary, pool, delays, jobs=3, window=16)
             if secure:
-                for flag in ("--state", "--journal", "--cookies"):
+                for flag in ("--state", "--cookies"):
                     trial(site, binary, pool, delays, window=64, extra=(flag, "unused"), invalid=True)
                 # Hold URL 1 until URL 64 has started, then verify the smaller tail batch.
                 site.env["SPIDER_POOL_MEMFD"] = "1"

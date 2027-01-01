@@ -2,9 +2,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { apiRecord } from "./browser-api.mjs";
 import { robots } from "./browser-robots.mjs";
 
-const agent = "BloodSpider/0.41.0";
+const agent = "BloodSpider/0.42.0";
 const MiB = 1024 * 1024;
 const redirectCodes = [301, 302, 303, 307, 308];
+export const maxRequests = 256;
 export const resources = ["script", "stylesheet", "font", "image", "media", "xhr", "fetch"];
 
 export function target(raw, origin) {
@@ -145,7 +146,7 @@ export async function network(plan, signal) {
   async function probe(raw, result) {
     let url = target(raw, origin);
     for (let hop = 0; hop <= 5; hop++) {
-      if (++requests > 256 || !primary.permits(url)) throw new Error();
+      if (++requests > maxRequests || !primary.permits(url)) throw new Error();
       const reply = await sendRequest(url, "document", { "user-agent": agent }, primary, signal, result);
       if (!reply) throw new Error();
       if (reply.location) {
@@ -173,14 +174,14 @@ export async function network(plan, signal) {
     const types = new Map();
     const waiting = new Map();
     devtools.on("Network.requestWillBeSent", ({ requestId, type }) => {
-      if (types.size < 256) types.set(requestId, type);
+      if (types.size < maxRequests) types.set(requestId, type);
       waiting.get(requestId)?.();
     });
     await devtools.send("Network.enable");
 
     const redirectStarts = new Map();
     async function serve({ requestId, redirectedRequestId, networkId, request, resourceType, frameId }) {
-      if (++requests > 256) return stop("request limit reached");
+      if (++requests > maxRequests) return stop("request limit reached");
       // Count and authorize every hop, but a redirect still belongs to the
       // original fetch or XHR when deciding which interaction started it.
       const sequence = redirectStarts.get(redirectedRequestId) ?? requests;

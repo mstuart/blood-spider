@@ -2,6 +2,8 @@
 
 Use `--stream --journal DIR` to resume a crawl whose saved HTML may exceed 32 MiB. Spider keeps one batch of new pages in memory and saves each page to disk. For a single checkpoint file with up to 32 MiB of HTML, use [`--state`](pages/guide.md#resume-after-interruption). Choose one storage mode per crawl.
 
+If a slow response blocks new requests, try a [request window](journal-window.md). A fixed window saves the batch before emitting its first row. Rolling mode commits one visit at a time in discovery order. On restart, both modes replay the saved prefix.
+
 ## Save and replay pages
 
 Run these commands from the repository root with a built Spider binary. Replace the example URL with a site you have permission to crawl. Choose a new directory under a trusted, writable parent. The shell redirects JSON Lines output to a separate file.

@@ -184,11 +184,12 @@ priv fn prose_size(raw: str) -> u64 {
 // A single legacy DIV may contain several long lines separated by BR
 // and a small block such as a dateline. Adopting it also renders its
 // descendants, so reject marked modules even if they produced no blocks.
-priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node> = .None) -> bool {
+priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node> = .None,
+    explicit_body: bool = false) -> bool {
     let node = root
     while node != page.root() {
         let (weight, secondary) = prose_signals(page, node, tag_name(page, node), false, true)
-        if weight > 0 || secondary { return false }
+        if secondary || (weight > 0 && !(explicit_body && node == root)) { return false }
         if outer == .Some(node) { break }
         node = page.parent(node) ?? return false
     }
@@ -196,14 +197,23 @@ priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup
         if !(page.kind(child) is .Tag) { continue }
         let tag = tag_name(page, child)
         let (weight, secondary) = prose_signals(page, child, tag, false, true)
-        if weight > 0 || secondary { return false }
+        // For an inline body, all nested containers are already known
+        // to be empty. Their body markers do not identify a second story.
+        if secondary || (weight > 0 && !(explicit_body && prose_container(tag))) { return false }
     }
     true
 }
 
 priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fails { ExtractError } {
     let tag = tag_name(page, frame.node)
-    if frame.owner || (prose_container(tag) && !frame.children) {
+    // An empty placeholder inside a marked article body can make its
+    // surrounding lines look like a wrapper. Require all words to come
+    // from direct or inline text and no child blocks to have survived.
+    let lines = frame.children && frame.start == scan.blocks.len() && frame.breaks >= 2 &&
+        frame.direct >= 40 && frame.direct == frame.words && frame.linked * 8 <= frame.words &&
+        prose_container(tag) && md_story_body(page, frame.node, tag, article_marker(page, frame.node)) &&
+        prose_mixed_safe(page, frame.node, .Some(frame.node), true)
+    if frame.owner || (prose_container(tag) && (!frame.children || lines)) {
         let plain = frame.words - frame.linked
         if plain == 0 || frame.linked > plain { return }
         let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
@@ -218,7 +228,7 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         scan.blocks.push(ProseBlock { node: frame.node, mass, paragraph, keep, linked_edge })
         scan.sums.push(total)
     }
-    if tag == "div" && frame.children && frame.breaks >= 2 && frame.direct >= 40 &&
+    if !lines && tag == "div" && frame.children && frame.breaks >= 2 && frame.direct >= 40 &&
         frame.direct * 4 >= frame.words * 3 && frame.linked * 8 <= frame.words {
         if scan.mixed is .Some(_) { scan.ambiguous = true }
         scan.mixed = .Some(ProseMixed { node: frame.node, start: frame.start, end: scan.blocks.len() })
@@ -237,7 +247,11 @@ priv fn prose_cell(page: bsoup.Soup, frame: ProseFrame, mut parent: ProseFrame) 
     if tag == "p" && plain >= 10 && frame.linked * 4 <= plain { parent.paragraphs += 1 }
     if frame.competing { parent.competing = true }
     let found = frame.column
-    if !found.is_some() && tag == "td" && plain >= 60 && frame.linked * 6 <= frame.words &&
+    // A cell can contain both the article and a much longer menu.
+    // Only consider a marked inner DIV with several real paragraphs.
+    let story = tag == "div" && frame.paragraphs >= 3 &&
+        article_marker(page, frame.node).split_whitespace().any({ word => word == "article" || word == "story" })
+    if !found.is_some() && (tag == "td" || story) && plain >= 60 && frame.linked * 6 <= frame.words &&
         (frame.paragraphs >= 3 || frame.lines + frame.breaks >= 3) {
         found = .Some(ProseColumn { node: frame.node, words: frame.words, linked: frame.linked, paragraphs: frame.paragraphs })
     }
@@ -290,8 +304,12 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         if parent.in_cell { prose_cell(page, frame, mut parent) }
         if !frame.nested {
             if frame.owner && frame.in_cell && prose_layout(page, frame) is .Some(column) {
+                if prose_table_lead(page, column.node)? is .Some(lead) {
+                    let opening = ProseFrame { node: lead.node, words: lead.words, owner: true, start: frame.start }
+                    prose_close(page, opening, mut scan)?
+                }
                 let owned = ProseFrame { node: column.node, words: column.words, linked: column.linked,
-                    owner: true, start: frame.start }
+                    owner: true, start: scan.blocks.len() }
                 prose_close(page, owned, mut scan)?
             } else { prose_close(page, frame, mut scan)? }
         }

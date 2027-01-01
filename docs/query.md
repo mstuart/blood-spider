@@ -105,7 +105,7 @@ For classes, pass one token at a time to `CSS.escape()`. In `class="fare express
 
 A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate projection. These also work in field definitions and direct CSS extraction. A projection applies to the whole selector. The text projection uses Spider's joined text.
 
-XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes, `text()` or `.`, and one positive sibling position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
+XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes, `text()` or `.`, and one positive position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
 
 For example, `//li[1][not(@hidden)]` first finds the first item under each parent and then drops it if it has `hidden`. To find the first item without that attribute, use `//li[not(@hidden)][1]`. If the first item is hidden and the second is visible, only the second expression returns a value. [Compare both forms with lxml](../benchmarks/positions/README.md).
 
@@ -116,7 +116,7 @@ let titles = doc.xpath("//h2 | //h1")?
 let ids = doc.xpath("//aside/@id | //article/@id")?
 ```
 
-A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixed attribute endpoints such as `//img/@src | //a/@href`, arbitrary XPath functions or explicit axes such as `parent::article`.
+A pipe inside a quoted value remains literal. Use [XPath 1.0](xpath.md) for mixed attribute endpoints such as `//img/@src | //a/@href`, arbitrary XPath functions or other axes such as `following-sibling::article`.
 
 Wrap a single attribute or text test in `not(...)` to exclude matching elements. For example, `//article[not(@hidden)][not(@data-stock='sold')]/@id` includes listings that lack both attributes. Use `[@data-stock!='sold']` to require a stock attribute. With multiple direct text nodes, `[text()!='Red']` matches if any node differs from `Red`, while `[not(text()='Red')]` matches if no node equals `Red`.
 
@@ -165,6 +165,24 @@ Native XPath rejects a leading `..`, `//..` and predicates attached directly to 
 
 To [compare parent selections with lxml](../scripts/xpath_parent.py), run `python3 -I -B scripts/xpath_parent.py ./spider` from the repository root with lxml installed.
 
+### Find the nearest enclosing element
+
+Use `//h1/ancestor::article[1]/@data-sku` to find the nearest article around a heading, even when the heading sits inside several wrappers. To skip articles without a SKU, put the attribute test first, as in `//h1/ancestor::article[@data-sku][1]/@data-sku`.
+
+```html
+<article id="outer" data-sku="FN-01" lang="en">
+  <article id="inner">
+    <header><h1>Field Notes</h1></header>
+  </article>
+</article>
+```
+
+For this heading, `//h1/ancestor::article[1]/@id` returns `["inner"]`. Positions on the ancestor axis count outward from each heading. Use `[last()]` to reach the outermost matching article. With `(//h1/ancestor::article)[1]/@id`, Spider combines the matches in document order before counting, so the result is `["outer"]`.
+
+Use `ancestor-or-self::` to include the starting element. For example, `//h1/ancestor-or-self::*[@lang][1]/@lang` reads the language on the heading or its closest ancestor with a `lang` attribute. Append either axis to an element step with a single `/`. Use a tag name or `*` after `::`. Each walk stops at the current query scope or contract row. Shared ancestors appear once in document order.
+
+To [compare ancestor selections with lxml](../scripts/xpath_ancestors.py), run `python3 -I -B scripts/xpath_ancestors.py ./spider` from the repository root with lxml installed.
+
 ### Match labels split across elements
 
 Use `//a[normalize-space(.)='Buy now']/@href` to find a link even if its label contains nested elements and extra spacing. In a predicate, `.` concatenates descendant text in document order. It adds no spaces between fragments, so `Bu<b>y</b> now` matches `Buy now` and `Buy<b>now</b>` matches `Buynow`. This test leaves the final projection unchanged.
@@ -186,7 +204,7 @@ When a query plan uses `remove`, adjacent text fragments become one text node fo
 
 [Compare these predicates with Chromium and lxml](../benchmarks/xpath_strings/).
 
-These string predicates can revisit nested content. Each query or field evaluation allows up to 1,000,000 additional node visits and 16 MiB of input text across string predicates, including union branches. Exceeding either bound returns `Limit` and discards partial matches.
+Ancestor steps and string predicates share a budget of 1,000,000 additional node visits per query or field evaluation, including union branches. String predicates can read up to 16 MiB of input text within that evaluation. Exceeding either bound returns `Limit` and discards partial matches.
 
 Predicate order determines which text counts toward those limits. Use `//section[last()][normalize-space(.)='Total']` to check only the last section under each parent. If its label differs, that parent contributes no match. Use `//section[normalize-space(.)='Total'][last()]` to read every section and keep the last match under each parent.
 

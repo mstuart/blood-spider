@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { check, fieldNamePattern, fields, launch, newContext, number, perform, validate } from "./browser-runtime.mjs";
 import { apiNumber, waitApi } from "./browser-api.mjs";
 import { captureHtml, shadowModes } from "./browser-html.mjs";
-import { network, resources, target } from "./browser-network.mjs";
+import { maxRequests, network, resources, target } from "./browser-network.mjs";
 import { loadState, saveState } from "./browser-session.mjs";
 import { checkValidation, validateHtml } from "./browser-validation.mjs";
 import { nativeBinary } from "./native.mjs";
@@ -50,10 +50,12 @@ function checkApi(api, origin) {
 }
 
 function checkApiWait(action, api) {
-  fields(action, ["waitApi", "field", "equals", "timeoutMs"]);
+  fields(action, ["waitApi", "field", "equals", "minResponses", "timeoutMs"]);
   const spec = api?.find((entry) => entry.path === action.waitApi);
   check(spec);
-  const { field, equals, timeoutMs } = action;
+  const { field, equals, minResponses, timeoutMs } = action;
+  // Navigation itself consumes at least one request.
+  if (minResponses !== undefined) number(minResponses, maxRequests - 1);
   if (field !== undefined || equals !== undefined) {
     check(spec.fields.includes(field));
     check(typeof equals === "boolean" || apiNumber(equals) ||

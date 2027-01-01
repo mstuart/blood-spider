@@ -560,6 +560,35 @@ def worksheet(doc, root, part, strings, name):
 CHART_FIELDS = ("tx", "cat", "val", "xVal", "yVal", "bubbleSize")
 
 
+def chart_points(doc, points, source, context, level=None):
+    """Point indices are unique within a field or one category level."""
+    used = set()
+    complete = bool(points)
+    if level is not None:
+        context = {**context, "category_level": level}
+    for point in points:
+        raw = point.get("idx", "")
+        require(re.fullmatch("[0-9]{1,10}", raw), "missing or malformed chart index")
+        number = int(raw)
+        require(number <= 4294967295 and number not in used, "invalid or duplicate chart index")
+        used.add(number)
+        value = point.findtext("c:v", namespaces=NS)
+        if not value:
+            complete = False
+            continue
+        cached = level is not None or point.getparent().tag in (tag("c:strCache"), tag("c:numCache"))
+        reason = "Cached chart point may be stale" if cached else "Literal chart point"
+        location = f"{source}/c:pt[@idx='{raw}']"
+        doc.block(
+            value,
+            evidence(location, "chart", 55 if cached else 85, reason),
+            strip=False,
+            point=number,
+            **context,
+        )
+    return complete
+
+
 def chart_series(doc, root, part, slide, chart):
     # The series can reference an embedded workbook or an external source.
     # Read only literals and caches in this part. Never resolve a formula.
@@ -577,33 +606,33 @@ def chart_series(doc, root, part, slide, chart):
             if field == "tx" and label is not None:
                 doc.block(label.text or "", evidence(source, "chart", 85, "Series label"), **context)
                 continue
+            grouped = node.findall("c:multiLvlStrRef", NS) if field == "cat" else []
+            if grouped:
+                require(
+                    len(grouped) == 1 and not node.xpath(
+                        "c:strRef | c:numRef | c:strLit | c:numLit", namespaces=NS
+                    ),
+                    "ambiguous chart category data",
+                )
+                caches = grouped[0].findall("c:multiLvlStrCache", NS)
+                require(len(caches) <= 1, "multiple chart category caches")
+                levels = grouped[0].findall("c:multiLvlStrCache/c:lvl", NS)
+                if not levels:
+                    missing = True
+                # Leaf labels come first. A parent point marks the first
+                # category in its group. Never expand sparse indexes or ptCount.
+                for level, group in enumerate(levels, 1):
+                    path = f"{source}/c:multiLvlStrRef/c:multiLvlStrCache/c:lvl[{level}]"
+                    points = group.findall("c:pt", NS)
+                    if not chart_points(doc, points, path, context, level):
+                        missing = True
+                continue
             points = node.xpath(
                 "c:strRef/c:strCache/c:pt | c:numRef/c:numCache/c:pt | c:strLit/c:pt | c:numLit/c:pt",
                 namespaces=NS,
             )
-            if not points:
+            if not chart_points(doc, points, source, context):
                 missing = True
-            used = set()
-            for point in points:
-                raw = point.get("idx", "")
-                require(re.fullmatch("[0-9]{1,10}", raw), "missing or malformed chart index")
-                number = int(raw)
-                require(number <= 4294967295 and number not in used, "invalid or duplicate chart index")
-                used.add(number)
-                value = point.findtext("c:v", namespaces=NS)
-                if not value:
-                    missing = True
-                    continue
-                cached = point.getparent().tag in (tag("c:strCache"), tag("c:numCache"))
-                reason = "Cached chart point may be stale" if cached else "Literal chart point"
-                location = f"{source}/c:pt[@idx='{raw}']"
-                doc.block(
-                    value,
-                    evidence(location, "chart", 55 if cached else 85, reason),
-                    strip=False,
-                    point=number,
-                    **context,
-                )
     if missing or len(doc.result["blocks"]) == before:
         doc.result["issues"].append(f"slide {slide} chart {chart} has missing or unsupported series data")
 

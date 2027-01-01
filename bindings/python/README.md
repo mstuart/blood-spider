@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.41 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.42 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider

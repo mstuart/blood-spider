@@ -1,0 +1,73 @@
+namespace spider
+
+// A table can put a standfirst after the headline in its own row.
+// Require a header, an optional author row, and the body in that order.
+// Never guess between columns or cross a navigation row.
+priv fn prose_single_cell(page: bsoup.Soup, row: bsoup.Node) -> Option<bsoup.Node> {
+    if page.name(row) != "tr" || inactive_markup(page, row) { return .None }
+    let cell: Option<bsoup.Node> = .None
+    for child in page.children(row) {
+        if !(page.kind(child) is .Tag) { continue }
+        if cell.is_some() || page.name(child) != "td" { return .None }
+        cell = .Some(child)
+    }
+    cell
+}
+
+priv fn prose_header_cell(page: bsoup.Soup, body: bsoup.Node) -> Option<bsoup.Node> {
+    let row = page.parent(body) ?? return .None
+    if prose_single_cell(page, row) != .Some(body) { return .None }
+    let group = page.parent(row) ?? return .None
+    if page.name(group) != "tbody" && page.name(group) != "table" { return .None }
+    let header: Option<bsoup.Node> = .None
+    let author = false
+    for sibling in page.children(group) {
+        if sibling == row { return header }
+        if !(page.kind(sibling) is .Tag) { continue }
+        let cell = prose_single_cell(page, sibling) ?? return .None
+        let mark = article_marker(page, cell).replace("-", "")
+        if !header.is_some() {
+            if !mark.split_whitespace().any({ word => word == "articleheader" || word == "storyheader" }) ||
+                !prose_mixed_safe(page, cell, .Some(sibling)) { return .None }
+            header = .Some(cell)
+        } else {
+            if author || !mark.split_whitespace().any({ word => word == "articleauthor" || word == "storyauthor" }) {
+                return .None
+            }
+            for child in page.children(cell) {
+                if page.kind(child) is .Tag { return .None }
+            }
+            author = true
+        }
+    }
+    .None
+}
+
+// Both renderers already omit h1. Only promote the cell when the
+// remaining visible text is substantial, unlinked and absent from the body.
+priv fn prose_table_lead(page: bsoup.Soup, body: bsoup.Node) -> Option<ProseColumn> fails { ExtractError } {
+    let cell = prose_header_cell(page, body) ?? return .None
+    if inactive_markup(page, cell) || md_offscreen(page, cell) { return .None }
+    let heading: Option<bsoup.Node> = .None
+    for child in page.children(cell) {
+        if page.kind(child) is .Text | .CData {
+            if !heading.is_some() && !page.data(child).trim().is_empty() { return .None }
+        } else if page.kind(child) is .Tag {
+            if heading.is_some() || page.name(child) != "h1" || inactive_markup(page, child) { return .None }
+            heading = .Some(child)
+        }
+    }
+    let title = heading ?? return .None
+    for child in page.descendants(title) {
+        if page.kind(child) is .Tag && page.name(child) == "a" { return .None }
+    }
+    let skipped: Vec<bsoup.Node> = []
+    let lead = prose_visible(page, cell, true, mut skipped)?
+    let words = prose_size(lead)
+    if words < 8 || words > 60 || lead.len() > 1024 { return .None }
+    let name = clean_spaces(page.text(title))
+    if name.is_empty() || name.eq_ignore_ascii_case(lead) { return .None }
+    let text = prose_visible(page, body, true, mut skipped)?
+    if std.text.ascii_lower_str(text).contains(std.text.ascii_lower_str(lead)) { return .None }
+    .Some(ProseColumn { node: cell, words, linked: 0, paragraphs: 0 })
+}

@@ -56,7 +56,7 @@ Both rolling options support raw pages, CSS, XPath, a schema, or one reader. To 
 
 Article and collection readers skip pages with no matching text. Discovery writes a report for every page and exits with `1` if the crawl finds no items or any report contains JSON-LD issues. Spider still follows eligible links on pages that yield no results.
 
-Both protocols require zero delay and zero retries. Omit cookies, checkpoints, journals, automatic throttling, renderers, `--detail`, and `--keep-going`. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots, and path checks.
+Both protocols require zero delay and zero retries. Use [`--journal DIR`](journal-window.md) to save each page before Spider writes its rows. Omit cookies, `--state`, automatic throttling, renderers, `--detail`, and `--keep-going`. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots, and path checks.
 
 Each timeout starts when a worker opens a request. A retryable status with a nonempty `Retry-After` header stops admission without waiting for the body. A fatal error cancels outstanding work. Previously written lines remain valid, and the command exits with an error. Treat those lines as a partial result.
 

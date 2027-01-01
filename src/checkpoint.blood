@@ -61,7 +61,7 @@ priv fn options_valid(opts: CrawlOptions) -> bool {
         (opts.window == 0 || (opts.jobs <= opts.window &&
             (opts.window <= 16 || (opts.window <= 64 && !opts.https_pool.is_empty())) &&
             opts.delay_ms == 0 && opts.retries == 0 && !opts.auto_throttle && opts.cookies.is_empty() &&
-            opts.state.is_empty() && opts.journal.is_empty())) &&
+            opts.state.is_empty())) &&
         opts.timeout_ms > 0 && opts.timeout_ms <= 120000 && opts.retries <= 5 &&
         (opts.journal.is_empty() || opts.state.is_empty()) &&
         (!opts.resume || !opts.state.is_empty() || !opts.journal.is_empty()) && opts.cookies != "-" &&

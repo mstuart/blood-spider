@@ -59,7 +59,7 @@ Use the matching `spider-pool` executable and a site that permits concurrent req
   --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 17 --stream
 ```
 
-Set `--window` to at least `--jobs`. The maximum is 16 for HTTP and 64 for HTTPS with the current helper. Keep `--jobs` at 16 or fewer. Set both `--delay-ms` and `--retries` to zero. You can't combine a window with `--auto-throttle`, `--cookies`, `--state`, or `--journal`. A positive robots crawl delay forces one request at a time.
+Set `--window` to at least `--jobs`. The maximum is 16 for HTTP and 64 for HTTPS with the current helper. Keep `--jobs` at 16 or fewer. Set both `--delay-ms` and `--retries` to zero. You can't combine a window with `--auto-throttle`, `--cookies`, or `--state`. To resume a windowed crawl, add [`--stream --journal DIR`](journal-window.md). A positive robots crawl delay forces one request at a time.
 
 Each request gets its own timeout when the helper starts it. A retryable response with a nonempty `Retry-After` header stops the crawl. If URLs are still queued in the helper, it stops before starting them and Spider reports a transport error.
 

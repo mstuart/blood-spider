@@ -59,6 +59,21 @@ RELATIVE_SELECTORS = [
     "article:nth-child(2 of :has(ul li))", "article:has(> ul)", "article:has(> h2)",
 ]
 
+FORGIVING_SELECTORS = [
+    "article:is(:has(> ul > li), #gap)", "article:where(#direct, :has(+ article > p:empty))",
+    "article:is(:has(> ul > li), :unknown, #gap)",
+    "article:where(:unknown, :has(+ article > h2 + p:empty), #direct)",
+    "article:is(:has(> ul >), #gap)", "article:is(:has(> ul, :unknown), #blank)",
+    "article:where(> ul, #nested, article::before)", "article:is(:unknown, :has(>))",
+    "article:has(> :is(:unknown, ul) > li)", "article:has(> ul > :where(li.tag, :unknown))",
+    "article:has(:is(:has(> li), p))", "article:has(:where(ul:has(li), h2))",
+    "article:is(:has(> ul:has(li)), #gap)", "article:not(:is(:unknown, :has(ul > li)))",
+    "article:nth-child(1 of :where(:unknown, :has(ul li), #blank))",
+    r"article:\69 s(:unknown, :has(> p[data-x='), > +']), /* , ) */ #nested)",
+    r"article:WHERE(:not(#direct, :unknown), :has(> p.a\>b))",
+    "article:is(:unknown, :where(:has(> ul > li), :other), #gap):not(#nested)",
+]
+
 CLASS_SEPARATORS = [
     " ", "  ", "\t", "\r\n", "\f", "&#9;", "&#13;", "&#x20;",
     "\u00a0", "&nbsp;", "&#160;", "&#xA0;", "\u2003", "&emsp;", "\u202f", "\u200b",
@@ -173,6 +188,7 @@ def main():
     for suite, pages, selectors, flags in [
         ("empty", PAGES, SELECTORS, []),
         ("relative", RELATIVE_PAGES, RELATIVE_SELECTORS, []),
+        ("forgiving", RELATIVE_PAGES, FORGIVING_SELECTORS, []),
         ("class", CLASS_PAGES, CLASS_SELECTORS, ["--repair-html"]),
         ("lists", [list_page()], LIST_SELECTORS, ["--repair-html"]),
     ]:

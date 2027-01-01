@@ -50,6 +50,16 @@ priv fn compile_css(css: str) -> bsoup.Selector fails { ExtractError } {
     if css.trim().is_empty() || css.contains("\0") { fail .Selector }
     let adjusted = css_static_pseudos(css)
     let source = if adjusted.is_empty() { css } else { adjusted }
+    let compiled = try css_strict(source)
+    let filtered = css_forgiving_lists(source, compiled is .Err(_))?
+    if !filtered.is_empty() { return css_strict(filtered)? }
+    match move compiled {
+        .Ok(selector) => move selector,
+        .Err(e) => fail e,
+    }
+}
+
+priv fn css_strict(source: str) -> bsoup.Selector fails { ExtractError } {
     if (try bsoup.Selector.compile(source)) is .Ok(selector) { return move selector }
     let relative = css_relative_chains(source)
     if relative.is_empty() { fail .Selector }

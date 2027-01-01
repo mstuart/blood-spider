@@ -76,28 +76,42 @@ priv fn wave_width(opts: CrawlOptions, policy: Policy) -> u64 {
     std.num.max<u64>(opts.window,opts.jobs)
 }
 
-// Fill from one BFS level only. Skipped URLs, including previous redirect
-// destinations, do not consume the page budget.
-priv fn select_wave(mut state: Checkpoint, index: Index, origin: str, policy: Policy, opts: CrawlOptions)
-    -> Vec<str> fails { CrawlError } {
-    let width = wave_width(opts, policy)
-    let urls = Vec.with_capacity<str>(width)
+// Planning never changes the committed prefix. A rolling request can be
+// in flight or buffered out of order when an earlier visit is published.
+priv struct WavePlan {
+    urls: Vec<str> = []
+    slots: Vec<u64> = []
+    end: u64
+}
+
+priv fn plan_wave(state: Checkpoint, index: Index, origin: str, policy: Policy, opts: CrawlOptions, width: u64)
+    -> WavePlan fails { CrawlError } {
+    let plan = WavePlan { end: state.cursor }
     let depth = state.queue[state.cursor].depth
-    while state.cursor < state.queue.len() && state.attempts < opts.limit && urls.len() < width {
-        let visit = state.queue[state.cursor]
+    while plan.end < state.queue.len() && state.attempts + plan.urls.len() < opts.limit && plan.urls.len() < width {
+        let visit = state.queue[plan.end]
         if visit.depth != depth { break }
-        state.cursor += 1
+        plan.end += 1
         if index.finished.contains_str(visit.url) { continue }
         if !allowed(policy, origin, visit.url) ||
             (!visit.original.is_empty() && !allowed(policy, origin, visit.original)) {
             if depth == 0 { fail .Robots }
             continue
         }
-        urls.push(visit.url.clone())
-        state.queue[state.cursor - 1].attempted = true
-        state.attempts += 1
+        plan.urls.push(visit.url.clone())
+        plan.slots.push(plan.end - 1)
     }
-    move urls
+    move plan
+}
+
+// Fixed windows are committed as a unit, including any skipped queue slots.
+priv fn select_wave(mut state: Checkpoint, index: Index, origin: str, policy: Policy, opts: CrawlOptions)
+    -> Vec<str> fails { CrawlError } {
+    let plan = plan_wave(state, index, origin, policy, opts, wave_width(opts, policy))?
+    for slot in plan.slots { state.queue[slot].attempted = true }
+    state.attempts += plan.urls.len()
+    state.cursor = plan.end
+    move plan.urls
 }
 
 priv fn finish_request(urls: [str], at: u64, move first: Reply, depth: u64, origin: str,

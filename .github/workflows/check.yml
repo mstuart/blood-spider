@@ -298,6 +298,7 @@ jobs:
           "$py" -I -B scripts/xpath_last.py ./spider
           "$py" -I -B scripts/xpath_parent.py ./spider
           "$py" -I -B scripts/xpath_groups.py ./spider
+          "$py" -I -B scripts/xpath_ancestors.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
           "$py" -I -B benchmarks/ispras/test.py
           "$py" -I -B benchmarks/positions/verify.py
@@ -305,6 +306,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
           "$py" scripts/documents.py ./spider --test-ocr
+          "$py" -B scripts/document_chart_levels.py
           "$py" scripts/ops.py ./spider
           python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider
@@ -335,6 +337,7 @@ jobs:
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool
           python3 -B scripts/frontier_https.py ./spider ./spider-pool
+          python3 -I -B scripts/journal_window.py ./spider ./spider-pool
           python3 -B scripts/compact_frames.py ./spider
           python3 -I -B benchmarks/inline_memory/test.py
           python3 -I -B benchmarks/inline_memory/run.py --verify benchmarks/inline_memory/results.json
@@ -407,7 +410,7 @@ jobs:
           python3 -B benchmarks/css_selectors/forms.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider
-          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs renderer/browser-count.test.mjs
+          node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs renderer/browser-count.test.mjs renderer/browser-api-count.test.mjs
           python3 scripts/browser.py ./spider
           node bridge/installed-test.mjs
           node bridge/test.mjs

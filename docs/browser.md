@@ -553,6 +553,40 @@ Expect `pages[0].network[0].json` to contain both products. The condition select
 - Responses from the same path can include background requests or requests from permitted frames. Use a [query filter](#distinguish-requests-to-the-same-path) or a distinguishing response field. If you also need the rendered DOM, follow with a [DOM wait](#wait-for-an-update). The application can update the page after capture.
 - Set `timeoutMs` from 1 to 30,000 (default 30,000). The plan deadline still applies. A timeout stops the plan and discards pending files. Use this action in `actions` or `fallbackActions` on browser plans. Interactive sessions lack API projections.
 
+### Wait for several responses from one interaction
+
+If one click loads three batches from the same endpoint, set `minResponses` to 3. A single `waitApi` action then waits for all three matching responses before Spider continues. The default is 1.
+
+For example, suppose a refresh button requests three pages of stock data under `/stock?batch=new`. Each response contains an `items` array. Replace the URL, button selector, and API rule with those for your application.
+
+```json
+{
+  "capture": "api",
+  "api": [
+    {
+      "path": "/stock",
+      "query": { "batch": "new" },
+      "itemsPath": ["items"],
+      "fields": ["id", "ready"]
+    }
+  ],
+  "pages": [
+    {
+      "url": "https://example.com/catalog",
+      "includeHtml": false,
+      "actions": [
+        { "click": "#refresh" },
+        { "waitApi": "/stock", "field": "ready", "equals": true, "minResponses": 3, "timeoutMs": 5000 }
+      ]
+    }
+  ]
+}
+```
+
+Each response must contain at least one item with `"ready":true`. Ten matching items in one response count once. Repeated successful responses with identical data count separately. To distinguish batches, include a page or item ID in `fields` and check it in `pages[0].network`. The report retains other captured responses, including those that failed the field condition.
+
+The five-second timeout covers all three responses together. A later wait on `/stock` starts after the third match. Choose an integer from 1 to 255. The plan allows 256 requests total, including navigation, assets, and other pages. If the application sends fewer matching responses than expected, the wait times out.
+
 ## Authorize assets and frames
 
 Set `"resourceOrigins":["https://static.example.org"]` only for asset hosts you trust. Each of up to eight additional origins must include the scheme and any non-default port. The plan checks that origin's robots rules and crawl delay before loading its first resource. Only script, stylesheet, image, font and media GETs are eligible. The `block` list still applies. Asset requests omit credentials, Set-Cookie is discarded, and redirects must stay on that asset origin. A third-party script runs with the page's privileges and can read its data. Use a separate plan for sensitive sites.

@@ -11,6 +11,7 @@ const topics = [
   "offline",
   "audit",
   "journal",
+  "journal-window",
   "prepared",
   "discover",
   "memory",

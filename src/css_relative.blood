@@ -79,3 +79,95 @@ priv fn css_relative_chains(css: str) -> str {
     expanded.push(css[from..css.len()])
     move expanded
 }
+
+// Keep the nesting level and the start of the current alternative in the
+// output. A list inside :not() or :nth-child() still owns its own commas.
+priv struct CssAlternative {
+    depth: u64
+    start: u64
+    invalid: bool = false
+}
+
+// An invalid selector in :is() or :where() matches nothing. Leave its slot
+// empty, which bsoup supports. Check alternatives from the inside out and
+// only retry compilation when the complete selector failed. Scan the source
+// before expanding chains so synthetic :is(:has(...)) steps stay strict.
+priv fn css_forgiving_lists(css: str, retry: bool) -> str fails { ExtractError } {
+    if !css.contains("(") { return "" }
+    let lists: Vec<CssAlternative> = []
+    let out = ""
+    let from = 0u64
+    let depth = 0u64
+    let has_depth = 0u64
+    let changed = false
+    let attribute = false
+    let quote = 0u8
+    let i = 0u64
+    while i < css.len() {
+        let b = css.byte(i)
+        if b == '\\' { let _ = css_escape_value(css, mut i); continue }
+        i += 1
+        if quote != 0 {
+            if b == quote { quote = 0 }
+            continue
+        }
+        if b == 34 || b == 39 { quote = b; continue }
+        if b == '/' && i < css.len() && css.byte(i) == '*' {
+            let end = std.text.find_sub_in(css, i+1, css.len(), "*/") ?? fail ExtractError.Selector
+            i = end + 2
+            continue
+        }
+        if b == '[' { attribute = true; continue }
+        if b == ']' { attribute = false; continue }
+        if attribute { continue }
+        if b == ':' {
+            if i < css.len() && css.byte(i) == ':' { i += 1; continue }
+            let start = css_pseudo_end(css, i, "has", true)
+            if start != 0 {
+                depth += 1
+                i = start
+                // bsoup rejects direct nesting, but accepts a second :has()
+                // behind another pseudo-class. Invalidate the nearest
+                // forgiving alternative, or the whole selector outside one.
+                if has_depth == 0 { has_depth = depth }
+                else if lists.is_empty() { fail .Selector }
+                else {
+                    let last = lists.len()-1
+                    lists[last].invalid = true
+                }
+                continue
+            }
+            start = css_pseudo_end(css, i, "is", true)
+            if start == 0 { start = css_pseudo_end(css, i, "where", true) }
+            if start == 0 { continue }
+            depth += 1
+            out.push(css[from..start])
+            lists.push(CssAlternative { depth, start: out.len() })
+            from = start
+            i = start
+            continue
+        }
+        if b == '(' { depth += 1; continue }
+        if b != ',' && b != ')' { continue }
+        if !lists.is_empty() && lists[lists.len()-1].depth == depth {
+            let part = lists.pop() ?? fail ExtractError.Selector
+            out.push(css[from..i-1])
+            if part.invalid || (retry && (try css_strict(css_trim(out[part.start..out.len()]))) is .Err(_)) {
+                out = out[0..part.start].clone()
+                changed = true
+            }
+            out.push(css[i-1..i])
+            from = i
+            if b == ',' { lists.push(CssAlternative { depth, start: out.len() }) }
+        }
+        if b == ')' {
+            if depth == 0 { fail .Selector }
+            if has_depth == depth { has_depth = 0 }
+            depth -= 1
+        }
+    }
+    if depth != 0 { fail .Selector }
+    if !changed { return "" }
+    out.push(css[from..css.len()])
+    move out
+}

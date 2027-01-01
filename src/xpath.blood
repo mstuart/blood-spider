@@ -11,9 +11,13 @@ priv struct AttributeTest {
     normalize: bool = false
 }
 
+@derive(Copy, Eq)
+priv enum XPathAxis { Child, Ancestor, AncestorOrSelf }
+
 priv struct Step {
     deep: bool
     tag: str
+    axis: XPathAxis = .Child
     attrs: Vec<AttributeTest> = []
     position: u64 = 0
     last: bool = false
@@ -177,6 +181,11 @@ priv fn group_predicates(s: str, mut i: u64, mut query: XPathBranch) fails { Ext
     query.steps.push(move part)
 }
 
+priv fn xpath_element_name(s: str, mut i: u64) -> str fails { ExtractError } {
+    if i < s.len() && s.byte(i) == '*' { i += 1; return "*" }
+    path_name(s, mut i)?
+}
+
 priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
     let query = XPathBranch {}
     if s.is_empty() || s.contains("\0") { fail .XPath }
@@ -224,8 +233,22 @@ priv fn parse_branch(s: str) -> XPathBranch fails { ExtractError } {
             skip_spaces(s, mut i)
             query.steps.push(Step { tag: "..", deep: false })
         } else {
-            let tag = if s.byte(i) == '*' { i += 1; "*" } else { path_name(s, mut i)? }
-            let part = Step { tag: move tag, deep }
+            let first = i
+            let tag = xpath_element_name(s, mut i)?
+            let end = i
+            skip_spaces(s, mut i)
+            let axis: XPathAxis = .Child
+            if s[i..s.len()].starts_with("::") {
+                // Like /.., a reverse step starts at a matched element.
+                if deep || query.steps.is_empty() { fail .XPath }
+                if s[first..end] == "ancestor" { axis = .Ancestor }
+                else if s[first..end] == "ancestor-or-self" { axis = .AncestorOrSelf }
+                else { fail .XPath }
+                i += 2
+                skip_spaces(s, mut i)
+                tag = xpath_element_name(s, mut i)?
+            }
+            let part = Step { tag: move tag, deep, axis }
             step_predicates(s, mut i, mut part)?
             query.steps.push(move part)
         }
@@ -407,17 +430,21 @@ priv fn ordered_xpath_nodes(root: bsoup.Node, nodes: [bsoup.Node], selected: Set
     }
 }
 
+priv fn filter_xpath_nodes(tests: [AttributeTest], page: bsoup.Soup, mut current: Vec<bsoup.Node>,
+    mut work: XPathWork) fails { ExtractError } {
+    if tests.is_empty() { return }
+    let filtered: Vec<bsoup.Node> = []
+    for node in current {
+        if fits_tests(page, node, tests, mut work)? { filtered.push(node) }
+    }
+    current = move filtered
+}
+
 // The previous step has already produced distinct nodes in document order.
 // A bare position uses that list directly, without rescanning the page.
 priv fn filter_group(part: Step, page: bsoup.Soup, mut current: Vec<bsoup.Node>, mut work: XPathWork)
     fails { ExtractError } {
-    if !part.attrs.is_empty() {
-        let filtered: Vec<bsoup.Node> = []
-        for node in current {
-            if fits_tests(page, node, part.attrs.view_of(), mut work)? { filtered.push(node) }
-        }
-        current = move filtered
-    }
+    filter_xpath_nodes(part.attrs.view_of(), page, mut current, mut work)?
     let position = if part.last { current.len() } else { part.position }
     if position == 0 { return }
     if position > current.len() { current.clear(); return }
@@ -426,7 +453,53 @@ priv fn filter_group(part: Step, page: bsoup.Soup, mut current: Vec<bsoup.Node>,
     if fits_tests(page, node, part.after.view_of(), mut work)? { current.push(node) }
 }
 
-// Each pass visits each element once. An active parent extends a // step
+// Positions on a reverse axis count from each source outwards. Restore
+// document order before a grouped predicate or a subsequent path step.
+priv fn ancestor_step(part: Step, page: bsoup.Soup, root: bsoup.Node, nodes: [bsoup.Node],
+    mut current: Vec<bsoup.Node>, mut work: XPathWork) fails { ExtractError } {
+    let selected = Set.new<bsoup.Node>()
+    let checked = Map.new<bsoup.Node, bool>()
+    for source in current {
+        let node = source
+        let self_first = part.axis == .AncestorOrSelf
+        let count = 0u64
+        let last: Option<bsoup.Node> = .None
+        loop {
+            if !self_first {
+                if node == root { break }
+                node = page.parent(node) ?? break
+            }
+            self_first = false
+            if !(page.kind(node) is .Tag) { break }
+            work.visits += 1
+            if work.visits > 1000000 { fail .Limit }
+            if part.tag != "*" && page.name(node) != part.tag { continue }
+            // Only the position depends on the source. Test a shared
+            // ancestor's attributes and descendant text once per step.
+            if !part.attrs.is_empty() {
+                let matches = if checked.get_cloned(node) is .Some(prior) { prior } else {
+                    let ok = fits_tests(page, node, part.attrs.view_of(), mut work)?
+                    checked.insert(node, ok)
+                    ok
+                }
+                if !matches { continue }
+            }
+            if part.last { last = .Some(node); continue }
+            count += 1
+            if part.position != 0 && part.position != count { continue }
+            let fresh = selected.insert(node)
+            // Without a position, a previous visit covered the same suffix.
+            if part.position != 0 || !fresh { break }
+        }
+        if last is .Some(outer) { let _ = selected.insert(outer) }
+    }
+    current.clear()
+    if selected.is_empty() { return }
+    ordered_xpath_nodes(root, nodes, selected, mut current)
+    filter_xpath_nodes(part.after.view_of(), page, mut current, mut work)?
+}
+
+// Each forward pass visits each element once. An active parent extends a // step
 // to its descendants, even through nested matches. [N] counts the siblings
 // passing all preceding predicates, never the Nth element on the page.
 priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, nodes: [bsoup.Node],
@@ -436,6 +509,11 @@ priv fn evaluate_branch(query: XPathBranch, page: bsoup.Soup, root: bsoup.Node, 
     for part in query.steps {
         if part.tag == "()" {
             filter_group(part, page, mut current, mut work)?
+            if current.is_empty() { break }
+            continue
+        }
+        if part.axis != .Child {
+            ancestor_step(part, page, root, nodes, mut current, mut work)?
             if current.is_empty() { break }
             continue
         }

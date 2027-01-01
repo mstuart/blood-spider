@@ -79,7 +79,7 @@ priv fn rolling_private_worker(worker: u64, timeout: u64, tasks: std.sync.Channe
     provide { http.Client.Reactor(config) } { rolling_worker(worker, timeout, tasks, done, stop) }
 }
 
-priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Contract,
+priv fn rolling_pump(plan: WavePlan, mut stream: CrawlStream, spec: Contract,
     selection: CliSelection, mut emitted: RollingOutput, tasks: [std.sync.Channel<RollingJob>],
     done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
@@ -97,7 +97,7 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
     let active = 0u64
     let submitted = 0u64
     let first = 0u64
-    let slot = start
+    let urls = plan.urls.view_of()
     while first < urls.len() {
         // Redirects use Spider's usual single-hop policy path. Drain active
         // work first so a redirect never takes an extra slot or races a 429.
@@ -106,7 +106,7 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
             if redirect_status(value.status) && active > 0 { drain = true; break }
             let reply = std.mem.replace(mut ready[first % count], .None) ?? fail problem("missing response")
             used -= reply.body.len()
-            commit_stream_reply(urls, first, move reply, mut slot, mut stream, spec,
+            commit_stream_reply(plan, first, move reply, mut stream, spec,
                 selection, mut emitted, mut pool)?
             first += 1
         }
@@ -139,22 +139,28 @@ priv fn rolling_pump(urls: [str], start: u64, mut stream: CrawlStream, spec: Con
     }
 }
 
+// Robots changes and earlier redirect targets can skip an entire group.
+// Persist that progress even when there is no reply to trigger a commit.
+priv fn rolling_plan(mut stream: CrawlStream, width: u64) -> WavePlan needs { std.sys.Fs } fails { Problem } {
+    let plan = try { plan_wave(stream.state, stream.index, stream.origin, stream.policy, stream.opts, width)? }
+        catch { e => fail problem("crawl failed ($e)") }
+    if plan.urls.is_empty() {
+        stream.state.cursor = plan.end
+        try { commit_checkpoint(mut stream.state, stream.opts)? } catch { e => fail problem("crawl failed ($e)") }
+    }
+    move plan
+}
+
 priv fn rolling_depths(mut stream: CrawlStream, spec: Contract, selection: CliSelection,
     mut emitted: RollingOutput, tasks: [std.sync.Channel<RollingJob>],
     done: std.sync.Channel<RollingResult>, stop: std.sync.Atomic<u32>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < stream.opts.limit {
-        let urls: Vec<str> = []
-        let start = stream.state.cursor
-        let depth = stream.state.queue[start].depth
-        while stream.state.cursor < stream.state.queue.len() && stream.state.attempts < stream.opts.limit &&
-            stream.state.queue[stream.state.cursor].depth == depth {
-            let group = try { select_wave(mut stream.state, stream.index, stream.origin,
-                stream.policy, stream.opts)? } catch { e => fail problem("crawl failed ($e)") }
-            for url in move group { urls.push(move url) }
-        }
-        if !urls.is_empty() {
-            rolling_pump(urls.view_of(), start, mut stream, spec, selection, mut emitted, tasks, done, stop)?
+        // Native workers refill across a whole level under the pump's byte
+        // and concurrency bounds. The plan itself holds only URLs and slots.
+        let plan = rolling_plan(mut stream, QUEUE_LIMIT)?
+        if !plan.urls.is_empty() {
+            rolling_pump(plan, mut stream, spec, selection, mut emitted, tasks, done, stop)?
         }
     }
 }
@@ -214,22 +220,27 @@ priv fn rolling_cli(cfg: Options) -> u8
     let session = try { open_session(cfg.input, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
     defer CrawlSession.close(move session)
     let emitted = RollingOutput {}
-    // Seed, robots and any origin with a crawl delay use the existing path.
-    loop {
+    // Replay only the saved prefix. next_page can cross a trailing skip
+    // and fetch a fresh fixed window, so hand off at the exact cursor.
+    while session.stream.replay < session.stream.state.cursor {
+        let item = try { replay_page(session.stream.state, cfg.net.journal, mut session.stream.replay)? }
+            catch { e => fail problem("crawl failed ($e)") }
+        let .Some(page) = item else { break }
+        emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
+    }
+    // A fresh seed and any origin with a robots delay use the serial path.
+    while session.stream.state.cursor == 0 || session.stream.policy.delay_ms > 0 {
         let item = try { session.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
         emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
-        if session.stream.policy.delay_ms == 0 { break }
     }
     session.stream.state.pages = []
     session.stream.index.bytes = 0
     if session.pool.is_some() {
         while session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {
-            let start = session.stream.state.cursor
-            let group = try { select_wave(mut session.stream.state, session.stream.index, session.stream.origin,
-                session.stream.policy, cfg.net)? } catch { e => fail problem("crawl failed ($e)") }
-            if !group.is_empty() {
-                rolling_secure(group.view_of(), start, mut session, spec, selection, mut emitted)?
+            let plan = rolling_plan(mut session.stream, cfg.net.window)?
+            if !plan.urls.is_empty() {
+                rolling_secure(plan, mut session, spec, selection, mut emitted)?
             }
         }
     } else if session.stream.state.cursor < session.stream.state.queue.len() && session.stream.state.attempts < cfg.net.limit {

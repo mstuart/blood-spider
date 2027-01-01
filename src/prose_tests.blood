@@ -124,3 +124,30 @@ test "prose narrowing uses surviving paragraphs and bypasses mixed layouts" {
     let mixed = "<div>$line<br>$line<br>$line<div></div></div>"
     assert prose_text("$story$link$mixed")? == "$line $line\n$line\n$line\nMore news\n$line $line $line"
 }
+
+test "prose keeps lines inside an explicit article body with an empty placeholder" {
+    let first = "The morning ferry returned to service after workers finished the repairs on the west pier."
+    let next = "The captain asked all riders to wait behind the gate until the boat came to a stop."
+    let last = "Three more boats will arrive before the end of the afternoon."
+    let lines = "$first<br><em>$next</em><br>$last"
+    let empty = "<div class='detail-body'><div></div><script>Not visible.</script></div>"
+    let html = "<article><div itemprop='articleBody'>$empty$lines</div></article>"
+    assert prose_text(html)? == "$first $next $last"
+    assert prose_markdown(html)? == "$first  \n*$next*  \n$last\n"
+    let hidden = "<div hidden>Hidden</div>"
+    assert prose_text("<section class='story-body'>$lines$empty$hidden</section>")? == "$first $next $last"
+}
+
+test "prose requires independent inline lines and rejects widgets in marked bodies" {
+    let line = "The main crossing stays open every day for passengers traveling between the two islands."
+    let start = "<div itemprop='articleBody'><div></div>"
+    let lines = "$line<br>$line<br>$line"
+    for content in ["Brief<br>notice<br>only", "$line $line $line", "$line<br>$line<br><a href='/'>$line</a>",
+        "$lines<span class='related'>Read more</span>", "$lines<div role='navigation'></div>"] {
+        assert prose_text("$start$content</div>")?.is_empty()
+        assert prose_markdown("$start$content</div>")?.is_empty()
+    }
+    let ordinary = "$start$lines<p>Dateline.</p></div>"
+    assert prose_text(ordinary)? == "Dateline."
+    assert prose_markdown(ordinary)? == "Dateline.\n"
+}

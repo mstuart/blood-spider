@@ -44,3 +44,31 @@ test "CSS has applies the byte limit before expanding relative selectors" {
     assert css.len() == 512 && doc.css(css)?.len() == 1
     assert (try doc.css("$css ")) is .Err(ExtractError.Limit)
 }
+
+test "CSS has keeps valid alternatives in forgiving lists" {
+    let doc = Document.parse("<article id=a><ul><li>A</li></ul></article><article id=b class=other></article><article id=c></article>")?
+    for css in ["article:is(:has(> ul > li), .other)", "article:is(:has(> ul > li), :unknown, .other)",
+        "article:where(> p, .other, :has(+ .other + article), article::before)",
+        "article:is(:unknown, :where(:has(> ul > li), :other), .other)"] {
+        let ids = doc.css("${css}::attr(id)")?
+        assert ids.len() == 2 && ids[0] == "a" && ids[1] == "b"
+    }
+    let valid = doc.css("article:is(:has(> ul >), .other)::attr(id)")?
+    assert valid.len() == 1 && valid[0] == "b"
+    assert doc.css("article:is(:unknown, :has(>))")?.is_empty()
+    assert doc.css("article:has(> :where(:unknown, ul) > li)::attr(id)")?[0] == "a"
+    assert doc.css("article:is(:has(> ul, :unknown), .other)::attr(id)")?[0] == "b"
+}
+
+test "CSS has discards nested has only inside a forgiving alternative" {
+    let doc = Document.parse("<article id=a><ul><li></li></ul></article><article id=b><p data-x='), > +'></p></article>")?
+    let ids = doc.css("article:has(:is(:has(> li), p))::attr(id)")?
+    assert ids.len() == 1 && ids[0] == "b"
+    assert doc.css("article:has(:where(ul:has(li)))")?.is_empty()
+    let escaped = doc.css(r#"article:\69 s(:unknown, :has(> p[data-x='), > +']), /* , ) */ #c)::attr(id)"#)?
+    assert escaped.len() == 1 && escaped[0] == "b"
+    for css in ["article:has(:not(:has(li)))", "article:has(> ul, :unknown)", "article:not(#a, :unknown)",
+        "article, :unknown", "article:has(> ul > :unknown)", "article:is(:unknown, #b"] {
+        assert (try doc.css(css)) is .Err(ExtractError.Selector)
+    }
+}

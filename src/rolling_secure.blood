@@ -1,32 +1,43 @@
 namespace spider
 
-// Consume complete frames while the helper is still fetching later URLs.
-// A redirect needs the same helper for the next hop. Buffer the suffix in
-// that case so no request can be sent into a partially read window.
-priv fn commit_stream_reply(urls: [str], i: u64, move reply: Reply, mut slot: u64,
+// Only the reply at the head of the plan may advance the durable cursor.
+// The last reply covers any trailing skips, which cost no attempts.
+priv fn mark_rolling_visit(plan: WavePlan, i: u64, mut state: Checkpoint) -> u64 fails { CrawlError } {
+    let slot = plan.slots[i]
+    let expected = if i == 0 { state.cursor } else { plan.slots[i - 1] + 1 }
+    if state.cursor != expected || slot < state.cursor || slot >= plan.end ||
+        plan.end > state.queue.len() || state.queue[slot].url != plan.urls[i] { fail .State }
+    state.queue[slot].attempted = true
+    state.attempts += 1
+    state.cursor = if i + 1 == plan.slots.len() { plan.end } else { slot + 1 }
+    slot
+}
+
+priv fn commit_stream_reply(plan: WavePlan, i: u64, move reply: Reply,
     mut stream: CrawlStream, spec: Contract, selection: CliSelection,
     mut emitted: RollingOutput, mut pool: Option<std.sys.PipeChild>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
-    while slot < stream.state.cursor && !stream.state.queue[slot].attempted { slot += 1 }
-    if slot >= stream.state.cursor || stream.state.queue[slot].url != urls[i] {
-        fail problem("invalid rolling order")
-    }
-    let depth = stream.state.queue[slot].depth
     try {
-        commit_reply(urls, i, move reply, depth, stream.origin, stream.policy, stream.opts,
+        let slot = mark_rolling_visit(plan, i, mut stream.state)?
+        let depth = stream.state.queue[slot].depth
+        commit_reply(plan.urls.view_of(), i, move reply, depth, stream.origin, stream.policy, stream.opts,
             slot, mut stream.state, mut stream.index, mut pool)?
+        commit_checkpoint(mut stream.state, stream.opts)?
     } catch { e => fail problem("crawl failed ($e)") }
     if (try stream.state.pages.pop()) is .Ok(page) {
         stream.index.bytes = 0
         emit_page(page, spec, selection, mut emitted.any, mut emitted.issues)?
     }
-    slot += 1
 }
 
-priv fn drain_secure(mut child: std.sys.PipeChild, urls: [str], mut slot: u64,
+// Consume complete frames while the helper is still fetching later URLs.
+// A redirect needs the same helper for the next hop. Buffer the suffix in
+// that case so no request can be sent into a partially read window.
+priv fn drain_secure(mut child: std.sys.PipeChild, plan: WavePlan,
     mut session: CrawlSession, spec: Contract, selection: CliSelection,
     mut emitted: RollingOutput) -> Vec<Reply>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
+    let urls = plan.urls.view_of()
     let pending = Vec.with_capacity<u64>(urls.len())
     for i in 0..urls.len() { pending.push(i) }
     let deadline = try {
@@ -51,27 +62,26 @@ priv fn drain_secure(mut child: std.sys.PipeChild, urls: [str], mut slot: u64,
         if i+1 == urls.len() && frames.at != frames.bytes.len() { fail problem("trailing HTTPS data") }
         if redirect_status(reply.status) || !saved.is_empty() { saved.push(move reply) }
         else {
-            commit_stream_reply(urls, i, move reply, mut slot, mut session.stream, spec,
+            commit_stream_reply(plan, i, move reply, mut session.stream, spec,
                 selection, mut emitted, mut session.pool)?
         }
     }
     move saved
 }
 
-priv fn rolling_secure(urls: [str], start: u64, mut session: CrawlSession, spec: Contract,
+priv fn rolling_secure(plan: WavePlan, mut session: CrawlSession, spec: Contract,
     selection: CliSelection, mut emitted: RollingOutput)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let child = session.pool.take() ?? fail problem("missing HTTPS helper")
-    let slot = start
-    let result = try drain_secure(mut child, urls, mut slot, mut session, spec, selection, mut emitted)
+    let result = try drain_secure(mut child, plan, mut session, spec, selection, mut emitted)
     close_pool(std.mem.replace(mut session.pool, .Some(move child)))
     let saved = match move result {
         .Ok(replies) => move replies,
         .Err(error) => fail error,
     }
-    let i = urls.len()-saved.len()
+    let i = plan.urls.len()-saved.len()
     for reply in move saved {
-        commit_stream_reply(urls, i, move reply, mut slot, mut session.stream, spec,
+        commit_stream_reply(plan, i, move reply, mut session.stream, spec,
             selection, mut emitted, mut session.pool)?
         i += 1
     }

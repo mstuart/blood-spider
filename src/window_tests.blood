@@ -20,7 +20,7 @@ test "a request window bounds the lookahead independently of concurrent jobs" {
     assert wave_width(opts, Policy {}) == 4
 }
 
-test "CLI windows require explicit stateless scheduling and a capable HTTPS transport" {
+test "CLI windows require explicit zero delay and retries and a capable HTTPS transport" {
     let args: Vec<str> = ["crawl", "http://example.org", "--css", "h1", "--jobs", "4", "--window", "12",
         "--delay-ms", "0", "--retries", "0"]
     assert read_args(args.view_of())?.net.window == 12
@@ -37,4 +37,54 @@ test "CLI windows require explicit stateless scheduling and a capable HTTPS tran
     args.push("--state")
     args.push("state.json")
     assert (try read_args(args.view_of())) is .Err(_)
+}
+
+test "window journals require streaming and preserve transport constraints" {
+    let args: Vec<str> = ["crawl", "http://example.test/", "--window", "4", "--delay-ms", "0",
+        "--retries", "0", "--journal", "saved", "--resume"]
+    assert (try read_args(args.view_of())) is .Err(_)
+    args.push("--stream")
+    let fixed = read_args(args.view_of())?
+    assert fixed.net.resume && fixed.net.journal == "saved" && !fixed.rolling
+    args.push("--rolling-per-worker")
+    assert read_args(args.view_of())?.per_worker
+    args[12] = "--rolling"
+    assert read_args(args.view_of())?.rolling
+    args[1] = "https://example.test/"
+    args[3] = "17"
+    assert (try read_args(args.view_of())) is .Err(_)
+    args.push("--https-pool")
+    args.push("spider-pool")
+    assert read_args(args.view_of())?.rolling
+    args.push("--state")
+    args.push("state.json")
+    assert (try read_args(args.view_of())) is .Err(_)
+}
+
+test "rolling plans leave buffered visits pending and only count attempted slots" {
+    let origin = "http://example.test"
+    let state = Checkpoint { version: 2, seed: "$origin/", depth: 2, renderer: "", cursor: 1, attempts: 1,
+        queue: [Visit { url: "$origin/", depth: 0, attempted: true, result: "$origin/",
+            sha256: std.enc.hex_32(std.crypto.sha256("seed")) },
+            Visit { url: "$origin/a", depth: 1 }, Visit { url: "$origin/no", depth: 1 },
+            Visit { url: "$origin/b", depth: 1 }, Visit { url: "$origin/no-more", depth: 1 }] }
+    let index = build_index(state, origin)?
+    let policy = policy_for("User-agent: *\nDisallow: /no")?
+    let opts = CrawlOptions { journal: "saved", window: 4, delay_ms: 0, retries: 0, limit: 2 }
+    let limited = plan_wave(state, index, origin, policy, opts, QUEUE_LIMIT)?
+    assert limited.urls.len() == 1 && limited.end == 2
+    opts.limit = 5
+    let plan = plan_wave(state, index, origin, policy, opts, QUEUE_LIMIT)?
+    assert plan.urls.len() == 2 && plan.end == 5
+    assert state.cursor == 1 && state.attempts == 1 && !state.queue[1].attempted
+    assert (try mark_rolling_visit(plan, 1, mut state)) is .Err(.State)
+    assert mark_rolling_visit(plan, 0, mut state)? == 1
+    let saved = decode_checkpoint(encode_checkpoint(mut state), 2)?
+    let restored = build_index(saved, origin)?
+    assert saved.cursor == 2 && saved.attempts == 2 && !saved.queue[3].attempted
+    let pending = plan_wave(saved, restored, origin, policy, opts, QUEUE_LIMIT)?
+    assert pending.urls.len() == 1 && pending.urls[0] == "$origin/b"
+    assert mark_rolling_visit(plan, 1, mut state)? == 3
+    assert state.cursor == 5 && state.attempts == 3
+    assert !state.queue[2].attempted && !state.queue[4].attempted
 }

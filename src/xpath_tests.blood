@@ -316,3 +316,68 @@ test "XPath grouped paths reject unsupported nesting and malformed continuations
         assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath ancestor positions count outwards before grouping in document order" {
+    let html = r#"<main id="m"><article id="outer" data-sku="A"><section>
+        <article id="inner" hidden><h1 id="h">Oak</h1><h1>Elm</h1></article>
+        </section><h1>Pine</h1></article></main>"#
+    let doc = Document.parse(html)?
+    let nearest = doc.xpath("//h1/ancestor::article[1]/@id")?
+    assert nearest.len() == 2 && nearest[0] == "outer" && nearest[1] == "inner"
+    let source = "//h1[.='Oak']"
+    assert doc.xpath("$source/ancestor::article[1]/@id")?[0] == "inner"
+    assert doc.xpath("$source/ancestor::article[2]/@id")?[0] == "outer"
+    assert doc.xpath("$source/ancestor::article[last()]/@id")?[0] == "outer"
+    assert doc.xpath("($source/ancestor::article)[1]/@id")?[0] == "outer"
+    assert doc.xpath("($source/ancestor::article)[last()]/@id")?[0] == "inner"
+    assert doc.xpath("$source/ancestor::article[1][not(@hidden)]")?.is_empty()
+    assert doc.xpath("$source/ancestor::article[not(@hidden)][1]/@id")?[0] == "outer"
+    assert doc.xpath("$source/ancestor-or-self::*[1]/@id")?[0] == "h"
+    assert doc.xpath("$source/ancestor :: * [3]/h1[last()]")?[0] == "Pine"
+    let sku = select_values(html, Field { name: "sku", xpath: "$source/ancestor::*[@data-sku][1]/@data-sku" })?
+    assert sku.len() == 1 && sku[0] == "A"
+}
+
+test "XPath ancestor steps deduplicate shared owners and stay within each row" {
+    let html = "<main id=m><article id=a><div><i></i><i></i></div></article><article id=b><i></i></article></main>"
+    let doc = Document.parse(html)?
+    let values = doc.xpath("//i/ancestor::article/@id | //article/ancestor-or-self::*[@id]/@id")?
+    assert values.len() == 3 && values[0] == "m" && values[1] == "a" && values[2] == "b"
+    let scoped = doc.query([.Css("article"), .XPath(".//i/ancestor::*[last()]/@id")], Projection {})?
+    assert scoped.len() == 2 && scoped[0] == "a" && scoped[1] == "b"
+    assert doc.query([.Css("article"), .XPath(".//i/ancestor::article/ancestor::*")], Projection {})?.is_empty()
+    let spec = Contract { rows: "article", fields: [
+        Field { name: "row", xpath: ".//i/ancestor::article[1]/@id" },
+        Field { name: "outside", xpath: ".//i/ancestor::main/@id", required: false },
+    ] }
+    let rows = extract(html, spec, [])?
+    assert rows.len() == 2 && rows[0].fields[0].value == "a" && rows[1].fields[0].value == "b"
+    assert rows[0].fields[1].status == "absent" && rows[1].fields[1].status == "absent"
+}
+
+test "XPath ancestor walks share limits and test a common label once per step" {
+    let page = parse_page("<div><i>o</i><i>k</i></div>")?
+    for path in ["//i/ancestor::div[normalize-space(.)='ok'][1]", "//i/ancestor::div[1][.='ok']"] {
+        let query = parse_xpath(path)?
+        let exact = XPathWork { visits: 999994, bytes: 16777214 }
+        assert evaluate_xpath(query, page, page.root(), mut exact)?.len() == 1
+        assert exact.visits == 1000000 && exact.bytes == 16777216
+        let over = XPathWork { bytes: 16777215 }
+        assert (try evaluate_xpath(query, page, page.root(), mut over)) is .Err(ExtractError.Limit)
+    }
+    let both = parse_xpath("//i/ancestor::div[1] | //i/ancestor-or-self::i[1]")?
+    let visits = XPathWork { visits: 999997 }
+    assert (try evaluate_xpath(both, page, page.root(), mut visits)) is .Err(ExtractError.Limit)
+    let path = "//i"
+    path.push("/ancestor::*".repeat(31))
+    let _ = parse_xpath(path)?
+    assert (try parse_xpath("$path/ancestor::*")) is .Err(ExtractError.Limit)
+}
+
+test "XPath ancestor steps require a source element and an element test" {
+    for path in ["ancestor::p", "./ancestor::p", "//ancestor::p", "//i//ancestor::p", "//i/Ancestor::p",
+        "//i/ancestor::", "//i/ancestor:::p", "//i/ancestor-or-self::@id", "//i/ancestor::node()",
+        "//i/ancestor::p[0]", "//i/ancestor::p[last()][1]", "//i/ancestor-or-self::p/", "//i/@id/ancestor::p"] {
+        assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
+    }
+}

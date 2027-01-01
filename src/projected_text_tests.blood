@@ -5,7 +5,11 @@ test "stale projected text cannot pass a direct selector or be recovered" {
     let before = "<p>Fare <b class=fare data-field=fare>42</b></p>"
     let saved = extract(before, spec, [])?
     for wrapper in ["del", "s", "strike", "span hidden", "i inert", "span aria-hidden=true",
-        "span style='display:none'", "i style='text-decoration:line-through'"] {
+        "span style='display:none'", "i style='text-decoration:line-through'",
+        "i style='text-decoration: red line-through'", "i style='text-decoration-line: underline line-through'",
+        "i style='DISPLAY:/**/none'", "i style='color:red; VISIBILITY /**/: collapse ! /**/ important;'",
+        "i style='content-visibility: /**/ HIDDEN!important'",
+        "i style='text-decoration: rgb(1, 2, 3)/**/LINE-THROUGH solid !important'"] {
         let tag = wrapper.split_whitespace()[0]
         let stale = "<span><$wrapper><i>42</i></$tag></span>"
         let page = "<p>Fare <b class=fare data-field=fare>$stale</b><em>54</em></p>"
@@ -19,6 +23,32 @@ test "stale projected text cannot pass a direct selector or be recovered" {
             }
         }
     }
+}
+
+test "only explicit inline style tokens can block active text" {
+    let spec = Contract { fields: [Field { name: "fare", css: ".fare", kind: "integer" }] }
+    let saved = extract("Fare <b class=fare data-field=fare>42</b>", spec, [])?
+    for css in ["text-decoration:line-throughish", "text-decoration-line:underline no-line-through",
+        "text-decoration:var(--decoration, line-through)", "text-decoration:line-through()",
+        "text-decoration:line-/**/through", "text-decoration: 'line-through'",
+        "/* ;display:none; */ color:red", "content:'x;visibility:hidden;text-decoration:line-through;'",
+        "--text-decoration:line-through", "--sample:{display:block;display:none;}",
+        "display:var(--mode, none)", "display:n one", "display:none none", "display:none !importantish"] {
+        let html = "Fare <b class=fare data-field=fare><i style=\"$css\">54</i></b>"
+        let checked = extract(html, spec, saved.view_of())?
+        assert verified(checked.view_of()) && checked[0].fields[0].value == "54"
+        let moved = recover(html.replace("class=fare", "class=moved"), spec, saved.view_of(), 75)?
+        assert moved[0].fields[0].status == "recovered" && moved[0].fields[0].value == "54"
+    }
+}
+
+test "inline styles resume after nested content and respect CSS escapes" {
+    assert inactive_style("content:'x;display:block;';text-decoration: solid line-through red")
+    assert inactive_style("--x:var(--fallback, ');');display:/**/none")
+    assert inactive_style(r#"text-decoration-line: underline l\69 ne-through"#)
+    assert !inactive_style(r#"content:"escaped \";display:none;"; visibility:visible"#)
+    assert !inactive_style("text-decoration:var(--x, var(--fallback, line-through))")
+    assert !inactive_style("display:/**/block;/* unterminated ;display:none")
 }
 
 test "stale projected text does not affect plain markup or attribute projections" {
@@ -44,7 +74,9 @@ test "stale projected text does not affect plain markup or attribute projections
 test "stale projected text cannot reenter through an approved layout" {
     let memory = read_memory(two_layouts()?)?
     for page in ["<em class=total itemprop=price><del>7</del></em>",
-        "<b data-field=due><span hidden>9</span></b>"] {
+        "<b data-field=due><span hidden>9</span></b>",
+        "<b data-field=due><span style='text-decoration:red line-through'>9</span></b>",
+        "<em class=total itemprop=price style='display:/**/none'>7</em>"] {
         let checked = extract_memory(page, memory, 75)?
         assert export_rows("file", checked.view_of(), memory_contract(memory), .Json)?.contains("\"amount\":null")
     }
@@ -56,7 +88,9 @@ test "stale projected text must not confirm an equal value through an inactive w
     let proof = "<i class=proof>42</i>"
     let saved = extract("$primary$proof", c, [])?
     for other in ["<i class=proof><del>42</del></i>", "<div hidden>$proof</div>",
-        "<i class=proof><span aria-hidden=true>42</span></i>"] {
+        "<i class=proof><span aria-hidden=true>42</span></i>",
+        "<i class=proof><span style='text-decoration-line:underline line-through'>42</span></i>",
+        "<div style='visibility:/**/hidden'>$proof</div>"] {
         let page = "$primary$other<em>54</em>"
         assert extract(page, c, saved.view_of())?[0].fields[0].status == "drift"
         let checked = recover(page, c, saved.view_of(), 75)?

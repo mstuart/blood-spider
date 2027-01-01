@@ -1,0 +1,96 @@
+namespace spider
+
+// Return the start of one top-level token and advance past it. Comments
+// separate identifiers. Quoted strings and functions can contain their own
+// semicolons, comments or keywords, none of which belong to the outer rule.
+priv fn style_token(css: str, mut i: u64) -> u64 {
+    let start = i
+    let quote = 0u8
+    let depth = 0u64
+    while i < css.len() {
+        let b = css.byte(i)
+        if b == '\\' { let _ = css_escape_value(css, mut i); continue }
+        if quote != 0 {
+            i += 1
+            if b == quote {
+                quote = 0
+                if depth == 0 { break }
+            }
+            continue
+        }
+        if b == '/' && i+1 < css.len() && css.byte(i+1) == '*' {
+            if depth == 0 && i != start { break }
+            let end = std.text.find_sub_in(css, i+2, css.len(), "*/") ?? {
+                i = css.len()
+                return i
+            }
+            i = end + 2
+            if depth == 0 { start = i }
+            continue
+        }
+        if depth == 0 {
+            if link_space(b) {
+                if i != start { break }
+                i += 1
+                start = i
+                continue
+            }
+            if b == ':' || b == ';' || b == '!' {
+                if i == start { i += 1 }
+                break
+            }
+        }
+        i += 1
+        if b == 34 || b == 39 { quote = b }
+        if b == '(' || b == '[' || b == '{' { depth += 1 }
+        if depth > 0 && (b == ')' || b == ']' || b == '}') {
+            depth -= 1
+            if depth == 0 { break }
+        }
+    }
+    start
+}
+
+// Only inspect explicit declarations. CSS keyword matching also handles
+// ASCII case and escapes. Decoration accepts multiple values in any order,
+// whereas hiding via display or visibility requires a single keyword.
+priv fn inactive_style(css: str) -> bool {
+    let i = 0u64
+    while i < css.len() {
+        let name = style_token(css, mut i)
+        if name == css.len() || css.byte(name) == ';' { continue }
+        let decoration = css_pseudo_end(css, name, "text-decoration") == i ||
+            css_pseudo_end(css, name, "text-decoration-line") == i
+        let display = css_pseudo_end(css, name, "display") == i
+        let visibility = css_pseudo_end(css, name, "visibility") == i
+        let content = css_pseudo_end(css, name, "content-visibility") == i
+        let colon = style_token(css, mut i)
+        if colon == css.len() || css.byte(colon) == ';' { continue }
+        let valid = css.byte(colon) == ':' && (decoration || display || visibility || content)
+        let inactive = false
+        let important = false
+        while i < css.len() {
+            let value = style_token(css, mut i)
+            if value == css.len() || css.byte(value) == ';' { break }
+            if !valid { continue }
+            if important { valid = false; continue }
+            if css.byte(value) == '!' {
+                let priority = style_token(css, mut i)
+                valid = css_pseudo_end(css, priority, "important") == i
+                if priority == css.len() || css.byte(priority) == ';' { break }
+                important = true
+            } else if decoration {
+                if css_pseudo_end(css, value, "line-through") == i { inactive = true }
+            } else if inactive {
+                valid = false
+            } else {
+                inactive = (display && css_pseudo_end(css, value, "none") == i) ||
+                    ((visibility || content) && css_pseudo_end(css, value, "hidden") == i) ||
+                    (visibility && css_pseudo_end(css, value, "collapse") == i)
+                valid = inactive
+            }
+        }
+        if valid && inactive { return true }
+    }
+    false
+}

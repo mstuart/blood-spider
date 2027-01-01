@@ -12,14 +12,7 @@ priv fn inactive_markup(page: bsoup.Soup, n: bsoup.Node) -> bool {
     }
     if tag == "input" && std.text.ascii_lower_str(signal(page, n, "type", "")) == "hidden" { return true }
     if page.attr(n, "style") is .Some(style) {
-        if style.len() > 2048 { return false }
-        let css = std.text.ascii_lower_str(std.text.join(style.to_owned().split_whitespace(), ""))
-        for entry in css.split(";") {
-            let rule = entry.replace("!important", "")
-            if rule == "display:none" || rule == "visibility:hidden" || rule == "visibility:collapse" ||
-                rule == "content-visibility:hidden" || rule.starts_with("text-decoration:line-through") ||
-                rule.starts_with("text-decoration-line:line-through") { return true }
-        }
+        return style.len() <= 2048 && inactive_style(style)
     }
     false
 }

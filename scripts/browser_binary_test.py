@@ -9,9 +9,14 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import browser
 import browser_smart
+import session
 
 
 class BrowserBinaryTest(unittest.TestCase):
+    def test_session_runner_finds_the_checkout(self):
+        self.assertEqual(session.ROOT, Path(__file__).resolve().parents[1])
+        self.assertTrue((session.ROOT / "renderer/session.mjs").is_file())
+
     @patch("builtins.print")
     @patch("browser.check_capture")
     @patch("browser.check_smart")

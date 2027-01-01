@@ -1,0 +1,381 @@
+{
+  "source_sha256": {
+    "numbered_code/run.py": "e3f74aa797f9da5d9420d07e0eea9f5177589f11cf546eac10502ecd68cae108",
+    "prose_tables/run.py": "8ab720263642984db1b0c1442cc56919ed67e4bb3d88056f5f7692eafa4aae38",
+    "webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4"
+  },
+  "command": [
+    "batch",
+    "prose",
+    "--markdown",
+    "--large-file"
+  ],
+  "options": {
+    "trafilatura": {
+      "output_format": "markdown",
+      "include_comments": false
+    },
+    "trafilatura_links": {
+      "output_format": "markdown",
+      "include_comments": false,
+      "include_links": true
+    }
+  },
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  },
+  "builds": {
+    "before": {
+      "version": "spider 0.52.0",
+      "sha256": "b3773781092574626e5891038672361eaf83352508f6a2fff074a7d46b9be3a1",
+      "exit": 0
+    },
+    "after": {
+      "version": "spider 0.53.0",
+      "sha256": "7ffa074bfe4d68fd12775c20c9783c186c97ac8a2e500977951d10ec86707dbb",
+      "exit": 0
+    }
+  },
+  "expected": {
+    "preview": {
+      "html_sha256": "f3fa9af63f32fa4fbb1f16de335b098c213ded1ecf661549ba70e005a8b9cb77",
+      "code": "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n",
+      "text": "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n"
+    },
+    "article": {
+      "html_sha256": "a2e825b8a29d6108ba55847800f913c9c6abf51d8d94ba077f1466c74980086a",
+      "code": "def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n",
+      "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\ndef copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n\nThe export keeps the original spacing so readers can copy the file into their projects."
+    },
+    "literal_fence": {
+      "html_sha256": "fe268bc0ba91504d91ee25c617539a1ee973af72b0a46a4fb205413e7e0b6526",
+      "code": "A paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n",
+      "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\nA paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n\nThe export keeps the original spacing so readers can copy the file into their projects."
+    },
+    "highlighted": {
+      "html_sha256": "ded93b1003e1cac869a2cb997525e6e1523e7b222c47f4332b501f18f468f976",
+      "code": "def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n",
+      "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\ndef copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n\nThe export keeps the original spacing so readers can copy the file into their projects."
+    },
+    "menu": {
+      "html_sha256": "02ae931ca8d8e7a58dab57a5fa0bdba7fcc7e28e0a65ad24a9b1971831537e94",
+      "code": null,
+      "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects."
+    },
+    "buttons": {
+      "html_sha256": "2c66ca81969bc57d327f9a16d176dbe4599143248c2858fc0ef432b6b5538866",
+      "code": null,
+      "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects."
+    }
+  },
+  "scores": {
+    "preview": {
+      "before": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      },
+      "trafilatura_links": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      }
+    },
+    "article": {
+      "before": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      },
+      "trafilatura_links": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      }
+    },
+    "literal_fence": {
+      "before": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      },
+      "trafilatura_links": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      }
+    },
+    "highlighted": {
+      "before": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": true,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      },
+      "trafilatura_links": {
+        "ordered_words": false,
+        "exact_code": false,
+        "passed": false
+      }
+    },
+    "menu": {
+      "before": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      },
+      "trafilatura_links": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      }
+    },
+    "buttons": {
+      "before": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      },
+      "after": {
+        "ordered_words": true,
+        "exact_code": null,
+        "passed": true
+      },
+      "trafilatura": {
+        "ordered_words": false,
+        "exact_code": null,
+        "passed": false
+      },
+      "trafilatura_links": {
+        "ordered_words": false,
+        "exact_code": null,
+        "passed": false
+      }
+    }
+  },
+  "evidence": {
+    "preview": {
+      "before": {
+        "status": "ok",
+        "markdown": "```\ndef labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n```\n",
+        "blocks": [
+          "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n"
+        ],
+        "text": "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "```\ndef labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n```\n",
+        "blocks": [
+          "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n"
+        ],
+        "text": "def labels(values):\n\tfor x in values:\n\t\tif x < 4:\n\t\t\tyield \"a & b\"  \n\n \n"
+      },
+      "trafilatura": {
+        "status": "empty",
+        "markdown": "",
+        "blocks": [],
+        "text": ""
+      },
+      "trafilatura_links": {
+        "status": "empty",
+        "markdown": "",
+        "blocks": [],
+        "text": ""
+      }
+    },
+    "article": {
+      "before": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n```\ndef copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n```\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [
+          "def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n"
+        ],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n```\ndef copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n```\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [
+          "def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n"
+        ],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| 1 | def copy\\_pair(out, value): | \n| 2 | out.append(value) | \n| 3 |  | \n| 4 | out.append(value) | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n def copy_pair(out, value): \n \n \n 2 \n out.append(value) \n \n \n 3 \n \n \n \n 4 \n out.append(value) \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| [1](#L1) | def copy\\_pair(out, value): | \n| [2](#L2) | out.append(value) | \n| [3](#L3) |  | \n| [4](#L4) | out.append(value) | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n def copy_pair(out, value): \n \n \n 2 \n out.append(value) \n \n \n 3 \n \n \n \n 4 \n out.append(value) \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      }
+    },
+    "literal_fence": {
+      "before": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n`````\nA paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n`````\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [
+          "A paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n"
+        ],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n A paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n`````\nA paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n`````\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [
+          "A paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n"
+        ],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n A paragraph introducing a Markdown example.\n````\n# Still part of the file\n````\nEnd of example.\n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| 1 | A paragraph introducing a Markdown example. | \n| 2 | \\`\\`\\`\\` | \n| 3 | # Still part of the file | \n| 4 | \\`\\`\\`\\` | \n| 5 | End of example. | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n A paragraph introducing a Markdown example. \n \n \n 2 \n ```` \n \n \n 3 \n # Still part of the file \n \n \n 4 \n ```` \n \n \n 5 \n End of example. \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| [1](#L1) | A paragraph introducing a Markdown example. | \n| [2](#L2) | \\`\\`\\`\\` | \n| [3](#L3) | # Still part of the file | \n| [4](#L4) | \\`\\`\\`\\` | \n| [5](#L5) | End of example. | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n A paragraph introducing a Markdown example. \n \n \n 2 \n ```` \n \n \n 3 \n # Still part of the file \n \n \n 4 \n ```` \n \n \n 5 \n End of example. \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      }
+    },
+    "highlighted": {
+      "before": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n```\ndef copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n```\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [
+          "def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n"
+        ],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n def copy_pair(out, value):\n    out.append(value)\n\n    out.append(value)\n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| 1 | def copy\\_pair(out, value): | \n| 2 | out.append(value) | \n| 3 |  | \n| 4 | out.append(value) | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n def copy_pair(out, value): \n \n \n 2 \n out.append(value) \n \n \n 3 \n \n \n \n 4 \n out.append(value) \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| [1](#L1) | def copy\\_pair(out, value): | \n| [2](#L2) | out.append(value) | \n| [3](#L3) |  | \n| [4](#L4) | out.append(value) | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n def copy_pair(out, value): \n \n \n 2 \n out.append(value) \n \n \n 3 \n \n \n \n 4 \n out.append(value) \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      }
+    },
+    "menu": {
+      "before": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      }
+    },
+    "buttons": {
+      "before": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "after": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\nThe export keeps the original spacing so readers can copy the file into their projects.\n",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| 1 |  | \n| 2 |  | \n| 3 |  | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n \n \n \n 2 \n \n \n \n 3 \n \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown": "The editor displays the original file inside a separate panel. Each line has a permanent address for review.\n\n| Line |  | \n|---|---|\n| [1](#L1) |  | \n| [2](#L2) |  | \n| [3](#L3) |  | \n\nThe export keeps the original spacing so readers can copy the file into their projects.",
+        "blocks": [],
+        "text": "The editor displays the original file inside a separate panel. Each line has a permanent address for review. \n \n \n \n Line \n \n \n \n \n \n 1 \n \n \n \n 2 \n \n \n \n 3 \n \n \n \n \n The export keeps the original spacing so readers can copy the file into their projects. \n"
+      }
+    }
+  },
+  "report_sha256": "a1058af2724b82d3645b90c6667abe6838d9dfa6d6a0364a5f0332e4d3528a59"
+}

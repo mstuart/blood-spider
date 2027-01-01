@@ -302,13 +302,15 @@ Plain `prose` puts those cells on one line. For a calculation, select the column
 ./spider extract examples/prose-table.html --css 'tbody > tr > td:nth-child(2)' --values
 ```
 
-Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A short table needs at least two data rows and enough text in the paragraphs immediately before and after it, all directly inside an `article`. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
+Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A cell can contain inline code or a single paragraph around its value. A short table needs at least two data rows and enough text in the paragraphs immediately before and after it, all directly inside an `article`. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
+
+A table can also use `<td><strong>Label</strong></td>` for every heading. Spider keeps this layout between substantial article paragraphs, directly under `article` or inside a direct `div.entry-content`. Links and mixed heading formats rule out this fallback. The Markdown table keeps an empty header row because the original cells contain data.
 
 ### Read a numbered source listing
 
 Some file viewers put each line in a separate table row with a link to the line number. For plain source, use `./spider prose file.html`. Use `./spider prose file.html --markdown` to keep the listing inside a fenced code block.
 
-Spider looks for a `table.code` with a `th.lineno` column, a blank second heading and consecutive linked labels starting at `L1`. It omits the line links and keeps empty rows. Each source cell must contain plain text. Highlighted code with nested markup, a partial file starting at a later line or a short fragment can fall back to ordinary text selection. When exact whitespace matters, compare with the original file.
+Spider looks for a `table.code` with a `th.lineno` column, a blank second heading and consecutive linked labels starting at `L1`. It omits the line links and keeps empty rows. Source cells can contain plain text or up to eight nested `span` elements with recognized syntax classes such as `kw` or `token keyword`. An empty heading may contain a nonbreaking space. Other markup, an unknown class, a partial file starting at a later line or a short fragment can fall back to ordinary text selection. When exact whitespace matters, compare with the original file.
 
 ### Process multiple stories
 

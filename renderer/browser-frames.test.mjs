@@ -149,3 +149,51 @@ test("a wait follows the active frame while a cached tab stays attached", async 
     await slot.close();
   }
 });
+
+test("a child reload restarts list stability even at the same URL", async t => {
+  const origin = "http://127.0.0.1:8765";
+  const frame = "iframe#card";
+  const slot = new BrowserSlot();
+  try {
+    const context = await newContext(await slot.acquire(15000));
+    const page = await context.newPage();
+    await page.route(origin + "/", route => route.fulfill({
+      contentType: "text/html", body: '<iframe id="card" src="/items"></iframe>',
+    }));
+    await page.route(origin + "/items", route => route.fulfill({
+      contentType: "text/html", body: "<p>Loading</p>",
+    }));
+    await page.goto(origin);
+    const child = page.frame({ url: origin + "/items" });
+    const rows = page.frameLocator(frame).locator("p");
+    // Schedule the reload and the delayed update between real DOM samples.
+    // Advance only the polling clock to avoid racing Chromium on busy hosts.
+    let now = 0;
+    t.mock.method(performance, "now", () => now);
+    t.mock.method(child, "waitForTimeout", async ms => {
+      now += ms;
+      if (now === 100) {
+        await child.goto(child.url());
+        assert.equal(await rows.textContent(), "Loading");
+      }
+      if (now === 150) await child.evaluate(() => document.querySelector("p").textContent = "Ready");
+      // A history update leaves the child document in place.
+      if (now === 200) await child.evaluate(() => history.replaceState({}, "", "#ready"));
+    });
+    const wait = timeoutMs => perform(page, { frame, wait: "p", stableMs: 100, timeoutMs }, origin, 4000);
+    await wait(500);
+    assert.equal(now, 250);
+    const result = await perform(page, { frame, extract: "p" }, origin, 4000);
+    assert.deepEqual(result.values, ["Ready"]);
+    assert.deepEqual(result.values, await rows.allTextContents());
+
+    // Reset stability on reload, but preserve the original deadline.
+    await child.goto(origin + "/items");
+    now = 0;
+    await assert.rejects(wait(175), { name: "TimeoutError" });
+    assert.equal(now, 175);
+    await context.close();
+  } finally {
+    await slot.close();
+  }
+});

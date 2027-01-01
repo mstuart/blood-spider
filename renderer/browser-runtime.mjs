@@ -216,11 +216,13 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
   const probe = () => waiting ? Math.min(100, remaining()) : defaultMs;
   for (;;) {
     const handle = await owner.elementHandle({ timeout: remaining() });
-    let frame;
+    let frame, initialDocument;
+    const stillSelected = () => owner.evaluateAll((nodes, { node, doc }) =>
+      nodes.length === 1 && nodes[0] === node &&
+      (doc === undefined || (doc !== null && node.contentDocument === doc)),
+      { node: handle, doc: initialDocument });
     const checkOwner = async () => {
-      if (!await owner.evaluateAll((nodes, node) => nodes.length === 1 && nodes[0] === node, handle)) {
-        throw changed;
-      }
+      if (!await stillSelected()) throw changed;
     };
     try {
       frame = await handle.contentFrame();
@@ -231,6 +233,10 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
       await frame.waitForURL((url) => url.origin === origin && /^https?:$/.test(url.protocol),
         { waitUntil: "domcontentloaded", timeout: probe() });
       target(frame.url(), origin);
+      // Reloads preserve both the owner and the Playwright Frame, even
+      // when the new document initially shows identical placeholder rows.
+      // Keep the reference in the parent so it survives a child reload.
+      if (list) initialDocument = await handle.evaluateHandle(node => node.contentDocument);
       if (waiting) await checkOwner();
       const result = list
         ? await waitForList(frame, frame.locator("css=" + action.wait), { ...action, timeoutMs: remaining() }, checkOwner)
@@ -242,8 +248,12 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
       return result;
     } catch (error) {
       if (!waiting || page.isClosed()) throw error;
-      if (!frame?.isDetached() && error !== changed && error?.name !== "TimeoutError") throw error;
+      if (!frame?.isDetached() && error !== changed && error?.name !== "TimeoutError") {
+        // A navigation can also interrupt the sample itself.
+        if (!initialDocument || await stillSelected()) throw error;
+      }
     } finally {
+      await initialDocument?.dispose();
       await handle.dispose();
     }
   }

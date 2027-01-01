@@ -1,6 +1,7 @@
 import { strict as assert } from "node:assert";
 import { ChildProcess, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { unwatchFile, watchFile } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -747,22 +748,50 @@ for (const scenario of ["one-shot timeout", "session timeout", "shutdown timeout
         if (${scenario === "invalid reply"}) console.log("{}");
         if (${scenario === "shutdown timeout"}) console.log(ok);
       });
-    `, 800);
+    `, 10000);
+    const path = client.binary + ".beats";
+    // Allow both Node processes to start. Fire only the operation's deadline
+    // once the helper is doing work, keeping the real timer as a backstop.
+    async function expectTimeout(start) {
+      const timers = t.mock.method(globalThis, "setTimeout");
+      const pending = start();
+      timers.mock.restore();
+      const deadline = timers.mock.calls.find(call => call.arguments[1] === client.timeoutMs);
+      assert.ok(deadline);
+      let expired = false;
+      watchFile(path, { interval: 20 }, stat => {
+        if (expired || stat.size < 2) return;
+        expired = true;
+        clearTimeout(deadline.result);
+        deadline.arguments[0]();
+      });
+      try {
+        await assert.rejects(pending, /timed out/);
+        assert.ok(expired, "helper must be active before the deadline");
+      } finally {
+        unwatchFile(path);
+      }
+    }
     const options = { schema: "stub" };
     if (scenario === "one-shot timeout") {
-      await assert.rejects(client.extract("x", options), /timed out/);
+      await expectTimeout(() => client.extract("x", options));
     } else {
       const session = client.extractSession(options);
       if (scenario === "shutdown timeout") {
         await session.extract("x");
-        await assert.rejects(session.close(), /timed out/);
+        await expectTimeout(() => session.close());
       } else {
-        await assert.rejects(session.extract("x"), scenario === "invalid reply" ? /Invalid extract reply/ : /timed out/);
+        if (scenario === "invalid reply") {
+          await assert.rejects(session.extract("x"), /Invalid extract reply/);
+        } else {
+          await expectTimeout(() => session.extract("x"));
+        }
         await session.close();
       }
     }
-    const beats = () => readFile(client.binary + ".beats", "utf8");
+    const beats = () => readFile(path, "utf8");
     const stopped = await beats();
+    assert.ok(stopped.length > 0);
     await delay(150);
     assert.equal(await beats(), stopped);
   });

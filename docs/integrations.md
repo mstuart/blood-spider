@@ -84,11 +84,11 @@ node crawl_readers.mjs articles https://example.org/news/ /usr/local/bin/spider-
 
 A crawl can visit several pages before it finds the first article. Set the request deadline separately from the time your program will wait for the next result. These examples give each native request five seconds.
 
-| Client | Read articles |
-| --- | --- |
-| Python | `spider.crawl_articles(url, request_timeout_ms=5000)` |
-| Node.js | `spider.crawlArticles(url, { requestTimeoutMs: 5000 })` |
-| Rust | `spider.with_request_timeout_ms(5000).crawl_articles(url, CrawlOptions::default())?` |
+| Client  | Read articles                                                                        |
+| ------- | ------------------------------------------------------------------------------------ |
+| Python  | `spider.crawl_articles(url, request_timeout_ms=5000)`                                |
+| Node.js | `spider.crawlArticles(url, { requestTimeoutMs: 5000 })`                              |
+| Rust    | `spider.with_request_timeout_ms(5000).crawl_articles(url, CrawlOptions::default())?` |
 
 The same setting applies to page and collection streams, including crawls that use the HTTPS helper. Choose an integer from 1 to 120,000 milliseconds. Omit the setting to use the CLI default. Allow time for retries and crawl delays when setting the client's read timeout.
 
@@ -124,11 +124,11 @@ See the complete examples in [Python](../bindings/python/README.md#schedule-conc
 
 The prices `123456789012345.68` and `123456789012345.69` can round to the same floating-point value. When a cent changes your decision, keep the native JSON replies until you can read them with a decimal parser.
 
-| Client | Extract with a schema | Read JSON-LD |
-| --- | --- | --- |
-| [Python](../bindings/python/README.md) | `spider.extract_lines(pages, schema=path)` | `spider.jsonld_lines(pages)` |
-| [Node.js](../bindings/javascript/README.md) | `await spider.extractLines(pages, { schema: path })` | `await spider.jsonldLines(pages)` |
-| [Rust](../bindings/rust/README.md) | `spider.extract_lines(&pages, rule)?` | `spider.jsonld_lines(&pages, None)?` |
+| Client                                      | Extract with a schema                                | Read JSON-LD                         |
+| ------------------------------------------- | ---------------------------------------------------- | ------------------------------------ |
+| [Python](../bindings/python/README.md)      | `spider.extract_lines(pages, schema=path)`           | `spider.jsonld_lines(pages)`         |
+| [Node.js](../bindings/javascript/README.md) | `await spider.extractLines(pages, { schema: path })` | `await spider.jsonldLines(pages)`    |
+| [Rust](../bindings/rust/README.md)          | `spider.extract_lines(&pages, rule)?`                | `spider.jsonld_lines(&pages, None)?` |
 
 Each method returns one validated JSON string per input page in order, without the trailing line feed. On a persistent worker, choose the schema or filter when opening the session and pass only the pages to the corresponding method. Check `ok` on every reply. Review the field statuses or script issues before using a partial result.
 

@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.52](CHANGELOG.md) | [Detect swapped table values](benchmarks/header_controls/), [keep old prices out of new prices](benchmarks/optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [copy a numbered listing](benchmarks/numbered_code/). |
+| [0.53](CHANGELOG.md) | [Copy highlighted source](benchmarks/numbered_code/#what-changes-with-highlighting), [recover long articles](benchmarks/reader_throughput/#which-pages-improved-in-053) and [set a request deadline in each client](docs/integrations.md#set-a-request-deadline). |
+| [0.52](https://github.com/mstuart/blood-spider/releases/tag/v0.52.0) | [Detect swapped table values](benchmarks/header_controls/), [keep old prices out of new prices](benchmarks/optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [copy a numbered listing](benchmarks/numbered_code/). |
 | [0.51](https://github.com/mstuart/blood-spider/releases/tag/v0.51.0) | [Keep successful rows when a child request fails](docs/rolling.md#continue-after-a-child-request-fails) and [plan for the first retry on an older queue](docs/frontier.md#plan-for-the-first-retry-on-an-older-queue). |
 | [0.50](https://github.com/mstuart/blood-spider/releases/tag/v0.50.0) | [Keep row labels and values together in an article](docs/query.md#keep-a-table-in-a-story) and [check table accuracy against Trafilatura](benchmarks/prose_tables/). |
 | [0.49](https://github.com/mstuart/blood-spider/releases/tag/v0.49.0) | [Separate dropdown groups](benchmarks/optional_markup/#read-a-dropdown-with-several-groups) and [recover articles beside form controls and embedded posts](benchmarks/reader_throughput/#which-forms-and-blog-posts-did-the-reader-recover). |
@@ -507,7 +508,7 @@ Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafil
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 
-For mixed layouts, [compare both Markdown readers on 388 known pages](benchmarks/reader_throughput/#did-the-listing-reader-change-ordinary-pages). On one logical CPU, Spider 0.52 processed 209.5 attempts per second and Trafilatura processed 15.5. After two passes, median retained memory was 50.8 MiB and 133.5 MiB respectively, using proportional set size. Spider returned Markdown on 387 pages and Trafilatura on all 388. Mean word F1 was 0.8445 and 0.8623. The empty reply counts toward both the rate and the score.
+For mixed layouts, [compare both Markdown readers on 388 known pages](benchmarks/reader_throughput/#which-pages-improved-in-053). On one logical CPU, Spider 0.53 processed 304.5 attempts per second and Trafilatura processed 15.9. After two passes, median retained memory was 52.1 MiB and 128.9 MiB respectively, using proportional set size. Spider returned Markdown on 387 pages and Trafilatura on all 388. Mean word F1 was 0.8493 and 0.8623. The empty reply counts toward both the rate and the score.
 
 ### Article text
 

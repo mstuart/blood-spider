@@ -352,7 +352,7 @@ Both checks require distinct labels and destinations. Fragment-only links such a
 
 Some file viewers put each line in a separate table row with a link to the line number. For plain source, use `./spider prose file.html`. Use `./spider prose file.html --markdown` to keep the listing inside a fenced code block.
 
-Spider looks for a `table.code` with a `th.lineno` column, a blank second heading and consecutive linked labels starting at `L1`. It omits the line links and keeps empty rows. Source cells can contain plain text or up to eight nested `span` elements with recognized syntax classes such as `kw` or `token keyword`. An empty heading may contain a nonbreaking space. Other markup, an unknown class, a partial file starting at a later line or a short fragment can fall back to ordinary text selection. When exact whitespace matters, compare with the original file.
+Spider looks for a `table.code` with a `th.lineno` column, a blank second heading and consecutive linked labels starting at `L1`. It omits the line links and keeps empty rows. Source cells can contain plain text or up to eight nested `span` elements with recognized syntax classes such as `kw` or `token keyword`. Tabs and spaces between these spans stay in the source, including spaces on a blank line. An empty heading may contain a nonbreaking space. Other markup, an unknown class, a partial file starting at a later line or a short fragment can fall back to ordinary text selection. When exact whitespace matters, compare with the original file.
 
 ### Process multiple stories
 

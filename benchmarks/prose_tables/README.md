@@ -43,7 +43,7 @@ python3 -IBS "$g/run.py" --verify "$g/table50.json"
 python3 -IBS "$g/timing.py" --quality "$g/table50.json" --verify "$g/timings50.json"
 ```
 
-Verification does not run the extractors. To exercise the Markdown parser and generate a fresh report, use a virtual environment with the [reader benchmark dependencies](../reader_throughput/#repeat-or-check-a-run). Set `py` to its Python executable. Use two local builds and unused output paths.
+Verification recalculates the medians and checks the published 0.50 report digest, including its original Python client and runner hashes. Fresh measurements record the current files. Verification does not run the extractors. To exercise the Markdown parser and generate a fresh report, use a virtual environment with the [reader benchmark dependencies](../reader_throughput/#repeat-or-check-a-run). Set `py` to its Python executable. Use two local builds and unused output paths.
 
 ```sh
 "$py" -IB "$g/test.py"

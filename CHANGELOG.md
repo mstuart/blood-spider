@@ -6,7 +6,13 @@ Use the [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spid
 
 With the [matching HTTPS helper](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/rolling.md#read-https-pages-as-they-arrive), you can now use `--rolling` with a window as small as the number of jobs. Spider emits replies in discovery order. All replies in a window count toward its 32 MiB limit, including rows already delivered.
 
+On [64 large child pages](https://github.com/mstuart/blood-spider/tree/v0.43.0/benchmarks/small_rolling), a 16-page window took a median 337 ms against 706 ms for a fresh aiohttp and lxml process. A 64-page window stopped at the byte limit after 17 rows. For a mix of response sizes, start at 16.
+
 The Python client keeps cancelled readers from consuming a later call's output. On POSIX, sending `SIGTERM` to a [pipeline worker](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/pipeline.md) stops its native crawlers before the worker exits. A blocking middleware hook can delay shutdown.
+
+## Reuse the queue writer across leases
+
+The local frontier keeps a SQLite connection open while it works. On [1,024 loopback HTTPS pages](https://github.com/mstuart/blood-spider/tree/v0.43.0/benchmarks/frontier_store), Spider finished sooner than 0.42 in all 16 pairs. Median paired speedups were 2.34× at four jobs and 1.77× at 16. Median peak resident memory increased by 622 KiB and 246 KiB respectively.
 
 ## Follow a moved heading across approved layouts
 

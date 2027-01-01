@@ -36,11 +36,13 @@ Both settings use the same request limits, ordering and backpressure. Choose one
 
 ## Read HTTPS pages as they arrive
 
+If response sizes vary, start with `--window 16`. In [a local comparison of three HTTPS windows](https://github.com/mstuart/blood-spider/tree/main/benchmarks/small_rolling), it processed 64 children of 1.8 MiB each in a median 337 ms. Window 64 stopped after the seed and 16 child rows. A smaller window can keep one large group from using the entire byte allowance.
+
 Use the matching [HTTPS helper](https.md#refill-a-larger-https-window) and set `--window` between `--jobs` and 64. A window of 16 leaves room for sixteen full 2 MiB pages within the 32 MiB decoded limit. Update the helper together with the CLI, including when a larger window ends with a smaller group of pages. Replace the URL with a site where you can send concurrent requests without a delay.
 
 ```sh
 ./spider crawl https://example.com/ --https-pool ./spider-pool \
-  --jobs 4 --window 64 --delay-ms 0 --retries 0 --depth 1 --limit 65 \
+  --jobs 4 --window 16 --delay-ms 0 --retries 0 --depth 1 --limit 65 \
   --stream --rolling --css h1
 ```
 

@@ -2,6 +2,8 @@
 
 Use `spider frontier` when several seeds overlap or you need to continue a large crawl after a restart. The native Blood queue uses SQLite on local disk. It stores URLs, scheduling state and selected values. To save entire pages for later extraction, use a [crawl journal](journal.md) instead.
 
+During local work Spider keeps the SQLite writer open between leases. It commits each claim before fetching and commits results before taking the next lease. On [1,024 local HTTPS pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/frontier_store/README.md), this reduced median wall time at four jobs from 2.21 seconds to 0.92 seconds. Peak resident memory rose by about 0.6 MiB. Measure on your own disk before choosing a job count.
+
 ## Try a crawl
 
 Create a fresh directory for each collection. These commands assume a local HTTP fixture at `127.0.0.1:8765`. From the repository root, run `python3 -m http.server 8765 --bind 127.0.0.1 --directory examples` in another terminal. The example reads the same page twice with different fragments. Spider schedules one visit.

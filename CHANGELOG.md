@@ -1,13 +1,11 @@
-# Blood Spider 0.53.0
+# Blood Spider 0.54.0
 
-## Copy highlighted code
+## Keep a story’s heading and links
 
-Run `spider prose file.html --markdown` to keep indentation in a [numbered listing](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/query.md#read-a-numbered-source-listing). Spider now keeps tabs, blank lines and spaces between supported syntax spans. It still skips line-number links. The reader copied [four of four listings](https://github.com/mstuart/blood-spider/tree/v0.53.0/benchmarks/numbered_code#what-changes-with-highlighting) exactly, up from three. All four use the same table structure.
+Run `spider prose page.html --include-title --markdown` to add a [visible story heading](https://github.com/mstuart/blood-spider/blob/v0.54.0/docs/query.md#include-the-story-heading). Without the flag, the output still starts with the body. Both modes keep links inside supported article blocks. On [48 paired examples](https://github.com/mstuart/blood-spider/tree/v0.54.0/benchmarks/block_placement#what-changes-with-the-headline-included), Spider kept all 72 body links and excluded the related panels. With the flag, the heading and body appeared in the expected order on all 48 pages.
 
-## Recover long articles
+Two of [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.54.0/benchmarks/reader_throughput#how-much-did-table-wrappers-affect-the-score) scored higher with the default options. An annotation in the dataset accounts for part of that improvement. Trafilatura still led on average word F1, 0.8623 to 0.8504.
 
-The reader recognizes more stories inside forms with hidden inputs, text separated by line breaks and tables with formatted labels. On [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.53.0/benchmarks/reader_throughput#which-pages-improved-in-053), three scores improved and 385 stayed the same. Word F1 rose from 0.8445 to 0.8493. Trafilatura scored 0.8623 and returned text on one more page.
+## Check measurements and formula results
 
-## Limit each request in a crawl
-
-Set [the request deadline](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/integrations.md#set-a-request-deadline) in Python, Node.js or Rust when a single slow page can block your stream. Allow more time for the next result if a crawl has retries or delays. [Read the stream to completion](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/integrations.md#finish-or-cancel-a-crawl) before treating the exported rows as a complete catalog.
+Word table cells now preserve supported superscripts, subscripts and symbols. For example, `10⁻¹ m²` used to read `10-1 m2`. Excel cells inside a saved array formula range now carry the same warning as the first cell. Spider reads the saved result without recalculating the formula. [Compare the original values and controls](https://github.com/mstuart/blood-spider/tree/v0.54.0/benchmarks/office_values).

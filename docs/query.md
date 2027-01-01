@@ -254,6 +254,10 @@ A rendered Markdown article can contain headings and lists made entirely of link
 
 Deeply nested copies of bold or italic formatting can push a short page past the Markdown depth limit. Spider removes redundant emphasis in affected prose blocks. If a page still reaches the limit, try plain text and check for missing passages.
 
+Some sites wrap a complete story in a form. If the first pass finds no prose, Spider looks for a single clearly marked story. On a page with one Web Forms postback, it can also use a dominant group of paragraphs and quotations. It checks for a direct hidden `__VIEWSTATE` field without reading its value. It never submits the form.
+
+This fallback skips competing stories and groups with controls. A page with a questionnaire or multiple forms may still return no text. If the result is empty, compare `./spider markdown page.html --main` against the original before using it. Main Markdown can include more of the surrounding page.
+
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 
 Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages. On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/ispras/RESULTS.md), Spider 0.44 returned prose on every page. On one page, recovering sentences around a quotation gained 121 matching words and 28 extra words. Check for partial stories even when the reader succeeds.

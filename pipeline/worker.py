@@ -30,6 +30,10 @@ def middleware(paths, *, load=False):
     return signature.hexdigest(), hooks
 
 
+class MiddlewareError(Exception):
+    """A hook failed independently of the native worker's transport."""
+
+
 async def transform(row, stages, hooks):
     if row["ok"] is not True or not row["key"]:
         raise ValueError("unverified row")
@@ -44,7 +48,11 @@ async def transform(row, stages, hooks):
         elif value is not None:
             data[field] = {"lower": str.lower, "strip": str.strip, "upper": str.upper}[op](value)
     for hook in hooks:
-        data = await hook(data, row["source"], row["key"])
+        try:
+            data = await hook(data, row["source"], row["key"])
+        except Exception:
+            # Hook timeouts and pipe errors must not trigger a seed retry.
+            raise MiddlewareError from None
         if data is None:
             return None
         if not isinstance(data, dict):
@@ -309,6 +317,8 @@ async def run_timed(slot, job, timeout):
         return result
     except TimeoutError:
         return dict(error="seed timeout", retry=True)
+    except MiddlewareError:
+        return dict(error="middleware failed", retry=False)
     except PrecisionError as exc:
         return dict(error=str(exc), retry=False)
     except (ProtocolError, BrokenPipeError, ConnectionResetError):

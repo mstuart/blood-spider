@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from pipeline.remote import Handler, Remote, authorization
-from pipeline.store import DDL, Queue
-from pipeline.worker import Slot, attempt, middleware, read_frame, spawn, worker as run_worker
+from pipeline.store import DDL, Queue, initialize
+from pipeline.worker import Slot, attempt, middleware, read_frame, read_records, run_timed, spawn, worker as run_worker
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -267,6 +267,71 @@ async def stalled_leases(job):
             await asyncio.gather(check(True), check(False), check(True, stale=True))
     finally:
         release.set()
+
+
+async def middleware_failures(directory):
+    url = "https://example.org/"
+    schema = dict(rows="article", key="sku", fields=[dict(name="sku", css="b")])
+    path = Path(directory, "middleware.json")
+    path.write_text(json.dumps(dict(schema=schema, seeds=[dict(url=url)], max_attempts=2)))
+    signature = middleware([])[0]
+
+    class SyntheticSlot(Slot):
+        async def run(self, job):
+            stream = asyncio.StreamReader()
+            for key in ("first", "second"):
+                row = dict(source=url, key=key, ok=True, data=dict(sku=key),
+                           checks=[dict(name="sku", value=key, status="ok")])
+                stream.feed_data(json.dumps(row).encode() + b"\n")
+            stream.feed_eof()
+            return await read_records(stream, job, self.hooks)
+
+    async def process(data, source, key):
+        visited.append(key)
+        if key == "second":
+            raise fault("private middleware details")
+        return data
+
+    for fault in (TimeoutError, BrokenPipeError, ConnectionResetError):
+        visited = []
+        db = Path(directory, f"{fault.__name__}.db")
+        initialize(db, path, signature)
+        args = SimpleNamespace(timeout=5, idle_timeout=0)
+        slot = SyntheticSlot(None, False, [process])
+        assert await run_worker(Queue(db), slot, signature, args) == (1, 0)
+        assert visited == ["first", "second"], visited
+        queue = Queue(db)
+        report = queue.status()
+        assert report["attempts"] == report["failed"] == 1 and not report["records"], report
+        assert report["errors"][0]["error"] == "middleware failed", report
+        with queue.connection() as conn:
+            assert not conn.execute("SELECT 1 FROM observations").fetchone()
+
+    # The worker's own deadline can expire inside a hook. That cancellation
+    # must still reach asyncio.timeout, and an external cancellation must
+    # still reach the caller. Both exercise the same middleware boundary.
+    entered = asyncio.Event()
+
+    async def wait_for_cancellation(data, source, key):
+        entered.set()
+        await asyncio.Event().wait()
+
+    database = Path(directory, "middleware_deadline.db")
+    initialize(database, path, signature)
+    job = Queue(database).call("claim", {"hooks": signature})
+    slot = SyntheticSlot(None, False, [wait_for_cancellation])
+    result = await run_timed(slot, job, 0)
+    assert entered.is_set() and result == {"error": "seed timeout", "retry": True}, result
+    entered.clear()
+    task = asyncio.create_task(run_timed(slot, job, 5))
+    await asyncio.wait_for(entered.wait(), 2)
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+    else:
+        raise AssertionError("a cancelled hook must propagate cancellation")
 
 
 async def interrupted_runs(exe, queue, frames):
@@ -770,6 +835,7 @@ def main(binary):
         plan.update(crawl=dict(depth=1, limit=3, retries=0, delay_ms=0), lease_seconds=3, max_attempts=2)
 
         asyncio.run(cancellation_boundaries())
+        asyncio.run(middleware_failures(directory))
         if os.name == "posix":
             terminated_workers(exe, env, plan, directory)
 

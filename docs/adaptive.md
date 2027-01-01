@@ -341,6 +341,8 @@ A baseline keeps structural information in each field's `fingerprint`. Spider ch
 - Spider combines the labels from up to four `aria-labelledby` IDs in the order listed. For example, if `billing period` resolves to **Monthly Rent**, changing the second label to **Tax** can block a match even when both IDs, the selector and the witness stay the same. Spider saves the combined text in `fingerprint.reference`. Each source can contain up to 16 inline nodes. If any ID is missing, hidden, repeated, ambiguous or self-referential, Spider ignores the entire reference.
 - Spider distinguishes inactive markup and secondary regions from the main field. It checks the element and its ancestors for `hidden`, `inert`, `aria-hidden="true"`, hidden inputs, deleted or struck text, `template`, `noscript`, `script`, `style` and common inline declarations such as `display: none`. It also tracks `aside`, `nav` and nested `article` regions within a row. A schema can intentionally select inactive content. Ordinary CSS queries still return all matches.
 
+For an inline `style` of up to 2,048 bytes, Spider looks for explicit hiding declarations and the keyword `line-through` in `text-decoration` or `text-decoration-line`. Comments, strings and function arguments can contain the same words without marking the price as stale. Spider reads the saved declarations. It does not compute the cascade, expand custom properties or load external stylesheets. A later rule that makes a hidden field visible can still require review. See [the crossed-out price example](memory.md#check-the-text-inside-a-matched-element).
+
 Structural suggestions need at least 48 points and a lead of 10 over the runner-up. Automatic structural recovery requires all saved identity markers to agree, with a unique match in both pages. Both the proposal and its structural score must meet your threshold. Classes alone cannot authorize recovery. See [field statuses](pages/api.md#field-status) for the possible results.
 
 ## What changes at a threshold of 75
@@ -361,7 +363,7 @@ If ordinary matching fails, `--recover-at 75` enables additional checks. Each ac
 
 These checks require unique evidence in the baseline. A configured witness must select the replacement itself. Spider can ignore additional witness hits in explicitly inactive markup when the field has both a label and a marker. A missing witness, another active witness, an invalid value or a changed key blocks automatic recovery. Spider never recovers a key.
 
-Saved HTML cannot establish computed visibility. Spider checks up to 64 levels of context and inline styles up to 2,048 bytes. External stylesheets, scripts, translations and reused labels can still lead to errors. Review representative pages before enabling recovery.
+Spider checks up to 64 levels of context. Translations and reused labels can still lead to errors. Review representative pages before enabling recovery.
 
 ## Use existing snapshots
 

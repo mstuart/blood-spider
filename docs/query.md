@@ -512,11 +512,27 @@ printf '%s\n' '<table><tr><td>Oak<td><b>10</b><tr><td>Pine<td><b>20</b><tfoot><t
 
 Expect `["10","20"]` for the prices, `["20"]` for the last price and `["30"]` for the total. The repair closes the open row when `tfoot` or `tbody` begins. A browser can insert a `tbody` around the direct rows. Check the tree before reusing a saved-page selector in a browser plan.
 
-This mode keeps the first occurrence of a repeated attribute. It separates directly nested list items, definition terms and descriptions, paragraphs, options, table rows and cells when they share the expected container. Explicitly nested lists and tables stay nested. The repair covers these local patterns only. It does not insert implicit elements such as `tbody` or implement the full HTML5 parsing algorithm.
+### Keep example links out of search results
+
+A form can show an HTML snippet in a text box. Without repair, the link in the snippet can appear alongside the real link.
+
+```sh
+printf '%s\n' '<textarea><a href="/sample">Tea &amp; coffee</a></textarea><a href="/order">Buy</a>' > sample.html
+./spider extract sample.html --css 'a::attr(href)' --values --repair-html
+./spider extract sample.html --xpath '//textarea' --values --repair-html
+```
+
+The first command returns only `["/order"]`. The second reads the snippet as text, including the literal `<a>` markup. Spider decodes `&amp;` once in `textarea` and `title`. Inside `iframe`, `xmp`, `noembed` and `noframes` it keeps the original entity spelling. This reads the saved body of an iframe without fetching its source.
+
+A matching end tag ends the text. Without one, the rest of the file belongs to that element. The repair skips SVG subtrees. For browser parsing or content loaded by scripts, [capture a page](browser.md).
+
+### Check the repair limits
+
+This mode keeps the first occurrence of a repeated attribute. It separates directly nested list items, definition terms and descriptions, paragraphs, options, table rows and cells when they share the expected container. For example, `<ul><li><p>Oak<li><p>Pine</ul>` produces two items even though both the paragraph and the item omit their closing tags. Explicitly nested lists and tables stay nested. The repair covers these local patterns only. It does not insert implicit elements such as `tbody` or implement the full HTML5 parsing algorithm.
 
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
 
-In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.
+In Blood, `spider.Document.parse_compatible(html)?` enables all these repairs. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.
 
 ## Keep working alternatives in a selector
 

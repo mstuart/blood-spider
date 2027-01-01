@@ -78,6 +78,8 @@ Look for product A in the second reply. The price is 14 and the field status is 
 
 A selector can keep matching while the meaning of its contents changes. Suppose you recorded `<b class="fare">42</b>` and the page now contains `<b class="fare"><del>42</del></b><em>54</em>`. The old selector still points to the fare wrapper, but it would read a deleted price.
 
+A page can also cross out a price with `<span style="text-decoration: red line-through">42</span>`. The order of the color and the line style doesn’t matter. If the baseline expected an active price, the check returns `drift` and exports `null`. It won’t substitute the adjacent `54` on proximity alone.
+
 When you check a previously active text field, Spider withholds the value if a descendant contributes nonblank inactive text. It also does this when the original wrapper already mixed active and inactive text. Review the field and narrow the selector to the current value. Spider also checks the text used to corroborate a value and optional fields that were absent from a recorded row. It ignores hidden nodes that contain only whitespace, including nonbreaking spaces. Explicit attribute reads and intentionally selected inactive targets keep their existing behavior.
 
 This check reads the markup. It cannot evaluate an external stylesheet. For pages that hide old content through JavaScript or CSS, [inspect the rendered page](browser.md) before choosing a selector.

@@ -149,3 +149,54 @@ test "column order can change beside row headers" {
     let f = recover(after, c, saved.view_of(), 75)?[0].fields[0]
     assert f.status == "recovered" && f.value == "8"
 }
+
+test "memory checks surviving table selectors even when the latest layout lacks headings" {
+    let schema = r#"{"rows":"tbody tr","key":"sku","fields":[
+        {"name":"sku","css":":scope","attr":"data-sku"},
+        {"name":"orders","xpath":"./td[1]"},
+        {"name":"stock","css":"td:nth-child(2)","witness":"td:last-child","type":"integer"}]}"#
+    let head = "<thead><tr><th>Orders</th><th>Stock</th></tr></thead>"
+    let original = "<table>$head<tbody><tr data-sku=A><td>4</td><td>22</td></tr></tbody></table>"
+    let bare = original.replace(head,"")
+    let recorded = record(original,schema)?
+    let latest = record(bare,schema)?
+    assert recorded.expected[0].fields[2].fingerprint.column == "stock"
+    assert latest.expected[0].fields[2].fingerprint.column.is_empty()
+    let memory = read_memory(learn_memory([move recorded,latest.clone()])?)?
+    let fresh = original.replace(">4<",">8<").replace(">22<",">25<")
+    let swapped = fresh.replace("Orders</th><th>Stock","Stock</th><th>Orders")
+    for minimum in [0u64,75u64,95u64] {
+        let ok = extract_memory(fresh,memory,minimum)?
+        assert verified(ok.view_of()) && ok[0].fields[2].value == "25"
+        for html in [swapped.clone(),fresh.replace(head,""),fresh.replace("Orders","Stock")] {
+            let rows = extract_memory(html,memory,minimum)?
+            assert rows[0].key == "A" && rows[0].fields[0].status == "ok"
+            for i in 1..3u64 {
+                let field = rows[0].fields[i]
+                assert field.status == "drift" && field.detail.contains("snapshot 1 table column")
+                assert field.value.is_empty() && field.witness_value.is_empty()
+            }
+        }
+    }
+    // A history without a usable heading still checks the field normally.
+    let previous = record(bare.replace(">22<",">21<"),schema)?
+    let plain = read_memory(learn_memory([move previous,move latest])?)?
+    let rows = extract_memory(fresh.replace(head,""),plain,75)?
+    assert verified(rows.view_of()) && rows[0].fields[2].value == "25"
+}
+
+test "memory checks explicit table headers on a nested projection independently of other cells" {
+    let schema = r#"{"rows":"tbody tr","fields":[
+        {"name":"cost","css":"td:first-child b","attr":"data-value"},
+        {"name":"fee","xpath":"./td[2]"}]}"#
+    let head = "<thead><tr><th scope=col id=x>Cost</th><th scope=col id=y>Fee</th></tr></thead>"
+    let html = "<table>$head<tbody><tr><td headers=x><b data-value=10></b></td><td headers=y>2</td></tr></tbody></table>"
+    let first = record(html,schema)?
+    let second = record(html.replace(head,""),schema)?
+    let memory = read_memory(learn_memory([move first,move second])?)?
+    let updated = html.replace("value=10","value=13").replace(">2<",">3<")
+    assert extract_memory(updated,memory,75)?[0].fields[0].value == "13"
+    let rows = extract_memory(updated.replace("headers=x","headers=bad"),memory,75)?
+    assert rows[0].fields[0].status == "drift"
+    assert rows[0].fields[1].status == "ok" && rows[0].fields[1].value == "3"
+}

@@ -170,8 +170,8 @@ def environment(**values):
     return env
 
 
-def request(urls, timeout=7000, limit=PAGE, jobs=None, *, incremental=False):
-    window = "BSR1" if len(urls) > 16 else ("BSI1" if incremental else "BSW1")
+def request(urls, timeout=7000, limit=PAGE, jobs=None):
+    window = "BSR1" if len(urls) > 16 else "BSW1"
     header = f"BSP1 {len(urls)} {timeout} {limit}" if jobs is None else f"{window} {len(urls)} {timeout} {limit} {jobs}"
     return (header + "\n" + "".join(url + "\n" for url in urls)).encode()
 
@@ -310,15 +310,6 @@ def check_refill(binary, site):
         paths = ["/prefix", "/barrier"] + [f"/page/{i}" for i in range(62)]
         replies = run(*(url + path for path in paths), jobs=4, after_first=site.release.set)
         assert replies == [(200, b"", b"", b"", b"", path.encode()) for path in paths]
-        # Flush even with a single slot, and even when all URLs fit in
-        # the active set. A fixed window must remain usable afterwards.
-        for width, jobs in ((2, 1), (4, 4), (16, 4)):
-            site.release.clear()
-            short = ["/prefix", "/barrier"] + [f"/short/{i}" for i in range(width - 2)]
-            replies = run(*(url + p for p in short), jobs=jobs, incremental=True,
-                          after_first=site.release.set)
-            assert replies == [(200, b"", b"", b"", b"", p.encode()) for p in short]
-            assert run(url + "/fixed", jobs=1)[0][-1] == b"/fixed"
         # A full 32 MiB fits. Even flushed bytes count against this window.
         bodies = [url + f"/sized/{PAGE}"] * 16
         results = run(*bodies, url + "/sized/1", jobs=1)
@@ -370,9 +361,7 @@ def check_framing(binary, site):
                  b"BSP1 +1 1 524288\n", b"BSP1 1 1 524288 x\n", b"BSP1 1 1 524288",
                  good + b"\n", good + b"x" * 8193 + b"\n", good + b"x\x00y\n",
                  good + b"x\r\n", good + b"x", request([site.url + "/ok", "x"])[:-1]]
-    for header in ("BSI1 1 1 2097152 1", "BSI1 17 1 2097152 1", "BSI1 2 1 2097152 3",
-                   "BSI1 2 1 524288 1", "BSI1 2 1 2097152 0", "BSI1 2 1 2097152",
-                   "BSR1 16 1 2097152 4", "BSR1 65 1 2097152 4", "BSR1 17 1 2097152 17",
+    for header in ("BSR1 16 1 2097152 4", "BSR1 65 1 2097152 4", "BSR1 17 1 2097152 17",
                    "BSR1 17 1 524288 4", "BSW1 17 1 2097152 4", "BSW1 1 1 2097152", "BSW1 1 1 2097152 0", "BSW1 1 1 2097152 17",
                    "BSW1 1 1 524288 1", "BSW1 1 1 2097152 2 x", "BSP1 1 1 2097152 1"):
         malformed.append(f"{header}\n{site.url}/invalid\n".encode())

@@ -337,6 +337,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
           cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
           python3 pool/test.py ./spider-pool
+          python3 -I -B pool/incremental.py ./spider-pool
           python3 -I -B pool/reuse.py ./spider-pool
           python3 -I -B pool/store.py ./spider-pool
           python3 -I -B benchmarks/poolstore/peer.py --verify benchmarks/poolstore/peer.json

@@ -11,6 +11,7 @@ On Linux or macOS, use a C11 compiler and the headers and library for libcurl 7.
 ```sh
 cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
 python3 pool/test.py ./spider-pool
+python3 -I -B pool/incremental.py ./spider-pool
 python3 -I -B pool/reuse.py ./spider-pool
 python3 scripts/https.py ./spider ./spider-pool
 ```

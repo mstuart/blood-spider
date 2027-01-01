@@ -1,6 +1,10 @@
 # Check a price before an agent imports it
 
-Use `extract --baseline` to check a price that can change between visits. To flag changes to the price itself, use `test --against`.
+A scraper can return a valid number from the wrong element. Choose the check before the agent writes to a database.
+
+- **Prices can change.** Run `extract PAGE --baseline SNAPSHOT`. Read the typed price only if the row passes the checks.
+- **Prices must match the reviewed page.** Run `test SNAPSHOT --against PAGE`. Report any differences.
+- **The two selectors disagree.** Withhold the row. Include the row key, field, status, and both observations in the review. Never pick the lower number just because it looks like a sale price.
 
 ## Check a saved page
 
@@ -20,6 +24,10 @@ Now try the redesigned page. This command exits with code `1`.
 ```
 
 Find the entry named `price` in `checks`. Its `status` is `conflict` because `value` is `"49.00"` and `witness_value` is `"29.00"`. Report both observations for review and leave `data.price` as `null`.
+
+For the sample page, a review message could read like this.
+
+> I skipped product FN-01. The price selector found 49.00 and the product attribute showed 29.00. I left the price unset. Review the two elements before importing this row.
 
 ## Handle the exit code
 

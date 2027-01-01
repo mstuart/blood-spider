@@ -1,6 +1,11 @@
 # Blood Spider examples
 
-See how a store redesign can give your scraper the wrong price even when the CSS selector still matches. The commands on this page read local files and work offline.
+Choose a task and run it on the saved HTML. The commands work offline.
+
+- [Catch a crossed-out price](#catch-a-crossed-out-price) when a selector still matches.
+- [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
+- [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
+- [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
 
 ## Set up the CLI
 
@@ -11,6 +16,47 @@ Run the commands from the directory that contains `examples/`.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
 In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.70.0`.
+
+## Catch a crossed-out price
+
+### 1. Try the same selector on two pages
+
+```sh
+./spider extract examples/original.html --css .price --values
+./spider extract examples/changed.html --css .price --values
+```
+
+Both commands exit with code `0`. The first prints `["29.00"]` and the second prints `["49.00"]`. In [changed.html](changed.html), the store now uses `.price` for the old price.
+
+```html
+<s class="price">49.00</s><strong itemprop="price">29.00</strong>
+```
+
+### 2. Check the price with a second selector
+
+The [product schema](product.json) uses `[itemprop=price]` as a *witness*, a second selector that should find the same price. The [saved baseline](regression.json) includes that schema, the original HTML, and the expected values. Replay it to verify the original page.
+
+```sh
+./spider test examples/regression.json
+```
+
+Expect `{"ok":true,"changes":[]}`. Now check the redesigned page against the same baseline. This command intentionally exits with code `1`.
+
+```sh
+./spider extract examples/changed.html --baseline examples/regression.json
+```
+
+Find the entry named `price` in the row's `checks` array. Its status is `conflict`. The selector found `"49.00"` in `value`, and the witness found `"29.00"` in `witness_value`. Spider sets `ok` to `false` and `data.price` to `null`. Skip this row when importing prices.
+
+### 3. Check what happens when the class disappears
+
+In [moved.html](moved.html), only the witness still matches. This command also exits with code `1`.
+
+```sh
+./spider extract examples/moved.html --baseline examples/regression.json
+```
+
+The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
 
 ## Check a list against the story
 
@@ -53,47 +99,6 @@ python3 examples/verify_story.py examples/marsh-update.html
 ```
 
 Expect `status` to be `recovered`. Compare the original empty article with the third paragraph in `retry.excerpt`. For an ordinary story, try `examples/article.html`. Its report has `status` set to `ordinary` and `retry` set to `null`.
-
-## Catch a crossed-out price
-
-### 1. Try the same selector on two pages
-
-```sh
-./spider extract examples/original.html --css .price --values
-./spider extract examples/changed.html --css .price --values
-```
-
-Both commands exit with code `0`. The first prints `["29.00"]` and the second prints `["49.00"]`. In [changed.html](changed.html), the store now uses `.price` for the old price.
-
-```html
-<s class="price">49.00</s><strong itemprop="price">29.00</strong>
-```
-
-### 2. Check the price with a second selector
-
-The [product schema](product.json) uses `[itemprop=price]` as a *witness*, a second selector that should find the same price. The [saved baseline](regression.json) includes that schema, the original HTML, and the expected values. Replay it to verify the original page.
-
-```sh
-./spider test examples/regression.json
-```
-
-Expect `{"ok":true,"changes":[]}`. Now check the redesigned page against the same baseline. This command intentionally exits with code `1`.
-
-```sh
-./spider extract examples/changed.html --baseline examples/regression.json
-```
-
-Find the entry named `price` in the row's `checks` array. Its status is `conflict`. The selector found `"49.00"` in `value`, and the witness found `"29.00"` in `witness_value`. Spider sets `ok` to `false` and `data.price` to `null`. Skip this row when importing prices.
-
-### 3. Check what happens when the class disappears
-
-In [moved.html](moved.html), only the witness still matches. This command also exits with code `1`.
-
-```sh
-./spider extract examples/moved.html --baseline examples/regression.json
-```
-
-The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
 
 ## Handle an empty result
 

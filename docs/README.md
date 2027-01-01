@@ -6,8 +6,8 @@
 
 ## Start here
 
-- [Overview](../README.md) · Extract typed fields from HTML and detect selector drift with Blood Spider.
-- [Get started](pages/start.md) · Install the CLI and check a price on two saved pages.
+- [Overview](../README.md) · Web scraping with built-in regression tests. Catch a wrong price even when the CSS selector still matches.
+- [Get started](pages/start.md) · Install the CLI and catch a wrong price offline.
 - [Guide](pages/guide.md) · Record a baseline, check for drift, and resume a crawl.
 - [Examples](../examples/README.md) · Try saved pages offline and compare your results with the expected output.
 - [Reference](pages/api.md) · Look up commands, schema fields, and the Blood API.

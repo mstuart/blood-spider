@@ -1,25 +1,36 @@
 # Catch a wrong price
 
-A store redesign leaves the `.price` class on a crossed-out price. Your selector still matches, but it returns `49.00` for a product that costs `29.00`. Use Blood Spider to catch the mismatch and turn the original page into a regression test. All three sample pages work offline.
+A notebook costs **29.00**. After a redesign, your scraper reports **49.00** and exits successfully. In this guide, you'll reproduce the mistake, inspect the conflicting prices, and turn a reviewed page into a regression test.
+
+Already have the CLI and examples? [Run the two commands](#catch-the-mismatch) to see the failure. All three sample pages work offline.
 
 ## Download the CLI
 
-If you're reading a branch ahead of the latest release, choose **Code → Download ZIP** on that branch. Extract the archive and [build the CLI](#build-the-cli) from step 2. This keeps the CLI and examples at the same revision.
+[Download the latest native archive](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify it against `SHA256SUMS.txt` on the release page. Extract the archive and open a terminal in the folder containing `spider` and `examples/`.
 
-[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+Run `./spider --version`. Use the examples packaged with that version. In PowerShell, replace `./spider` with `.\spider.exe`. If the executable is on your `PATH`, use `spider`.
 
-Open a terminal in that folder. Run `./spider --version` and expect `spider 0.70.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
+## Catch the mismatch
 
-If you already have the CLI on your `PATH`, use `spider` in place of `./spider` from the directory containing `examples/`.
+Run both commands on the same HTML file. The second command intentionally exits with code `1`.
+
+```sh
+./spider extract examples/changed.html --css .price --values
+./spider extract examples/changed.html --baseline examples/regression.json
+```
+
+The first command prints `["49.00"]`. The second finds a conflict for product `FN-01` and leaves `data.price` as `null`. Look in `checks` for the two prices. The [baseline](../../examples/regression.json) includes the original page and a second way to find the price.
+
+[Record your own baseline](#record-a-baseline) or [try a simpler selector](#try-one-selector). If you're working from source, build the CLI first.
 
 ## Build the CLI
 
 To build from source on Linux x86-64, install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or later, and Git. The first dependency fetch needs access to GitHub. For other installation options, see [Homebrew](../homebrew.md) or [Docker](../docker.md).
 
-1. Clone the repository. If you downloaded the source ZIP, open the extracted directory containing `package.blood` and skip to step 2.
+1. Clone the default branch. To use another branch, choose **Code → Download ZIP** on that branch, extract the archive, and skip to step 2 in the folder containing `package.blood`.
 
 ```sh
-git clone --branch v0.70.0 --depth 1 https://github.com/mstuart/blood-spider.git
+git clone --depth 1 https://github.com/mstuart/blood-spider.git
 cd blood-spider
 ```
 
@@ -31,7 +42,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.70.0`. Run the remaining commands from this directory.
+Check that the version matches the `version` in `package.blood`. Run the remaining commands from this directory.
 
 ## Try one selector
 
@@ -45,7 +56,7 @@ Expect `["Field Notes"]`. To read the product identifier, replace `--css h1` wit
 
 ## Record a baseline
 
-The [product schema](../../examples/product.json) selects one row per `article` and uses the SKU to identify the product. A second CSS selector called a **witness** checks the price independently. On the original page, both selectors match the same `span`.
+The [product schema](../../examples/product.json) selects one row per `article` and uses the SKU to identify the product. A second CSS selector called a **witness** checks the price independently. On the original page, both selectors match the same `span`. Choose two different clues for the same field, such as a CSS class and a product attribute. If both selectors follow the same mistake, they can agree on the wrong value.
 
 ```json
 {
@@ -118,7 +129,15 @@ This time the witness alone finds `29.00`. The price check reports `candidate`, 
 
 ## Add the test to CI
 
-Use the snapshot shipped with the project to check for changes in the extraction engine on every build. This command runs offline and should exit with `0`.
+Choose the check that matches your job.
+
+| What should fail the job? | Command |
+| --- | --- |
+| The same saved page now produces different data | `test SNAPSHOT` |
+| A fresh capture differs from the reviewed values | `test SNAPSHOT --against PAGE` |
+| A field needs review, even when a new price is allowed | `extract PAGE --baseline SNAPSHOT` |
+
+Use the snapshot shipped with the CLI to test the reader on every build. This runs offline and should exit with `0`.
 
 ```sh
 ./spider test examples/regression.json

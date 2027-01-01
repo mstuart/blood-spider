@@ -114,6 +114,7 @@ jobs:
           python3 -IBS benchmarks/frontier_retry/test.py
           python3 -IBS benchmarks/frontier_retry/run.py --verify benchmarks/frontier_retry/results.json
           python3 -IBS benchmarks/rolling_failures/test.py
+          python3 -IBS benchmarks/rolling_failures/run_failures.py --verify benchmarks/rolling_failures/results55.json
           python3 -IBS benchmarks/rolling_failures/run_failures.py --verify benchmarks/rolling_failures/results.json
           python3 -IBS benchmarks/small_rolling/test.py
           python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/results.json
@@ -299,6 +300,8 @@ jobs:
           python3 -IBS "$w/paired.py" --mixed "$w/mixed53.json" --pair 52-53 --verify "$w/paired53.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed54.json" --pair 53-54 --verify "$w/paired54.json"
           python3 -IBS "$w/check_sample.py"
+          python3 -IBS benchmarks/optional_markup/test_direct_rows.py
+          python3 -IBS benchmarks/optional_markup/direct_rows.py --verify benchmarks/optional_markup/direct_rows55.json
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
           python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
           python3 -IBS benchmarks/header_controls/test_named.py

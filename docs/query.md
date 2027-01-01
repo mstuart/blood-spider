@@ -499,6 +499,19 @@ printf '%s\n' '<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10<tr><td
 
 Both selectors return `["10","20"]`. A new `tbody` or `tfoot` can close the previous `thead` or `tbody` in the same table, including its last row and cell. If the HTML omits the opening `tbody` too, select the rows that are direct children of `table`.
 
+### Keep a footer total out of the last price
+
+The following table has two prices and a footer total. The last price cell stays open until the footer starts.
+
+```sh
+printf '%s\n' '<table><tr><td>Oak<td><b>10</b><tr><td>Pine<td><b>20</b><tfoot><tr><td>Total<td><b>30</b></table>' > direct.html
+./spider extract direct.html --css 'table > tr > td:nth-child(2) b' --values --repair-html
+./spider extract direct.html --xpath '(//table/tr/td[2]//b)[last()]' --values --repair-html
+./spider extract direct.html --xpath '//table/tfoot/tr/td[2]' --values --repair-html
+```
+
+Expect `["10","20"]` for the prices, `["20"]` for the last price and `["30"]` for the total. The repair closes the open row when `tfoot` or `tbody` begins. A browser can insert a `tbody` around the direct rows. Check the tree before reusing a saved-page selector in a browser plan.
+
 This mode keeps the first occurrence of a repeated attribute. It separates directly nested list items, definition terms and descriptions, paragraphs, options, table rows and cells when they share the expected container. Explicitly nested lists and tables stay nested. The repair covers these local patterns only. It does not insert implicit elements such as `tbody` or implement the full HTML5 parsing algorithm.
 
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.

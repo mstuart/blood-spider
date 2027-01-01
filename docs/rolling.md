@@ -82,6 +82,8 @@ Both protocols require zero delay and zero retries. Use [`--journal DIR`](journa
 
 Each timeout starts when a worker opens a request. A retryable status with a nonempty `Retry-After` header stops admission without waiting for the body. A fatal error cancels outstanding work. Previously written lines remain valid, and the command exits with an error. Treat those lines as a partial result.
 
+With `--https-pool`, complete headers can carry a backoff request even if the body ends early or times out. For example, a 429 with `Retry-After: 30` still stops the crawl when the final request in a window sends only part of its body. Spider discards that body. Wait at least 30 seconds before resuming the journal. Check the command's exit status before using an existing stats file.
+
 Run `python3 -I -B scripts/rolling.py ./spider` to check these behaviors against a local HTTP fixture. For HTTPS run `python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool`. To compare reader output, stats, and exit codes with fixed windows on both protocols, run `python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool`.
 
 On Linux, use `python3 -I -B scripts/rolling_stress.py ./spider` to check the same worker pool on one CPU, with blocked output and during cancellation. This command needs `taskset`.

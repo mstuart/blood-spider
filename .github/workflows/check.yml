@@ -176,6 +176,7 @@ jobs:
           python3 -IBS benchmarks/reader_examples/test_check.py
           python3 -IBS benchmarks/local_pages/test_score.py
           python3 -IBS benchmarks/local_pages/test_peers.py
+          python3 -IBS benchmarks/local_pages/test_diff.py
           "$py" -IB benchmarks/local_pages/test_compare.py ./spider
           "$py" -m pip install -r benchmarks/iterations/requirements.txt
           "$py" -I -B benchmarks/iterations/run.py --spider ./spider --require-complete > "$RUNNER_TEMP/iterations.json"

@@ -120,6 +120,14 @@ If you have a reviewed answer, [compare Spider and Trafilatura on the saved HTML
 
 Read the exit code first. Code `0` can include empty answers. On code `1`, keep the report and flag the failed rows. On code `2`, discard the output and fix the inputs or setup. A higher average alone doesn't tell you which reader got a particular price or date right. Check that field against the saved page.
 
+To compare two [local reports](../benchmarks/local_pages/README.md#check-what-a-retry-changes), run the following command in the source checkout. Replace both filenames with the saved reports.
+
+```sh
+python3 -IBS benchmarks/local_pages/diff.py before.json after.json
+```
+
+Read `changed` before reporting a gain. If an answer moved from `empty` to `ok`, verify the recovered passage. If both scores stayed the same, the wording could still differ. Exit `1` flags errors in either run. Exit `2` means the comparison failed. Check the two manifests and the Trafilatura results before trying again.
+
 ## Distinguish an announcement from a suggestion
 
 A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.

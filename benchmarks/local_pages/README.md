@@ -47,6 +47,39 @@ Run the next command in the same shell. Replace the manifest path with yours. Sa
 
 To check recovery on empty articles, run it again with `--resolve-streams` and a new output path. Compare the input and reference hashes before interpreting score changes. Keep the first result, including failed pages. Once you use a page to change the reader, count future runs on it as regression tests. Set aside separate sites to evaluate new behavior.
 
+## Check what a retry changes
+
+The [saved bus notice](stops.html) has an empty loading area and four paragraphs in a separate fragment. The [reference](retry.json) includes the temporary stop and omits a hidden draft headline. Run both readers on the same file twice. Change only Spider's recovery setting.
+
+```sh
+"$py" -IB "$d/compare.py" "$d/retry.json" --spider ./spider > "$work/before.json"
+"$py" -IB "$d/compare.py" "$d/retry.json" --spider ./spider --resolve-streams > "$work/after.json"
+python3.12 -IBS "$d/diff.py" "$work/before.json" "$work/after.json"
+```
+
+Look at `changed[0]`. For `stops`, Spider goes from `empty` to `ok`. Both F1 scores rise from 0 to 1. The notice says the council will **review** the route on Thursday. It gives no date for the return to the terminal.
+
+Use the same steps to compare two builds. Change `--spider` in the second command and keep the reader settings fixed. The comparison runs offline with the Python standard library.
+
+- `summary.article.delta` and `summary.mixed.delta` give the later value minus the earlier value. Positive score changes mean higher accuracy. Positive changes in `empty` or `errors` mean more failures.
+- `paired` counts pages that improved, regressed, or tied on each measure. `changed` lists IDs where a score or status changed. Equal scores can hide different wording.
+- The command matches pages by ID, so file order can differ. It checks site labels, page kinds, HTML and reference hashes, package and Python versions, and Trafilatura's scores and statuses. If a control changes or a summary disagrees with its rows, it exits with `2` and prints no report.
+- Exit `1` keeps the comparison and flags a reader error in either run. Exit `0` allows empty results.
+
+## Reuse Spider across files
+
+For a folder of short pages, add `--persistent` to either comparison command. Spider opens workers as it needs them for ordinary articles, large articles, and mixed pages. Each page keeps its own status. After a connection failure the next page starts a new worker for that mode. If a worker's final exit disagrees with its answers, the command exits with `2` and withholds the report.
+
+On 64 short pages, worker reuse cut median command time from **1,056 ms to 770 ms**. It used more memory. Median sampled peak proportional set size (PSS) rose from **31.9 to 36.8 MiB** for Python and its Spider processes together. Choose the default if memory is tight.
+
+The [measurements](timing.json) use the [guide reader](https://github.com/mstuart/blood-spider/commit/43e3ac21333e072e8ab606a307c67b353cd4a98e) with Python 3.12 on one Linux x86-64 CPU. The script generates 32 variants of each example. It alternates command order for eight timed pairs after one warmup pair, then samples memory about every 10 ms for four separate pairs. Short peaks can fall between samples. All 26 JSON reports matched byte for byte. The persistent run finished first in seven of eight pairs. Other work ran on this host. The examples measure startup and processing costs on small files. They don't establish a speedup on larger pages.
+
+To repeat the measurement on Linux, replace `0` with a CPU available to your process.
+
+```sh
+taskset -c 0 "$py" -IB "$d/timing.py" ./spider
+```
+
 ## Read the report
 
 - **Check the exit code.** Code `0` means both readers finished. They can still return empty answers. Code `1` means the report includes at least one reader error. Code `2` means setup or input failed. Discard any output from that run.
@@ -56,7 +89,7 @@ To check recovery on empty articles, run it again with `--resolve-streams` and a
 
 The [article scorer](../wcxb/run.py) compares lowercase words and case-sensitive sequences. It treats an article shorter than four words as one sequence. For mixed pages both readers produce Markdown. The [mixed scorer](../webmain/run.py) converts it to text, normalizes Unicode, folds case, and counts individual Han characters. Trafilatura excludes comments in both modes. Spider uses `article` and `markdown --focus`.
 
-Use the report for accuracy. Spider runs once per page with a 30-second timeout. Trafilatura runs inside Python without a separate timeout. For matched worker speed and memory, [run the timed comparison](../reader_examples/GUIDES.md#what-did-extraction-cost).
+Use the report for accuracy. By default Spider starts one process per page. Both modes give each Spider request 30 seconds. Trafilatura runs inside Python without a separate timeout. For matched worker speed and memory, [run the timed comparison](../reader_examples/GUIDES.md#what-did-extraction-cost).
 
 ## Check the scorer
 
@@ -65,6 +98,7 @@ Run the tests from the repository root in the same shell.
 ```sh
 python3.12 -IBS "$d/test_score.py"
 python3.12 -IBS "$d/test_peers.py"
+python3.12 -IBS "$d/test_diff.py"
 "$py" -IB "$d/test_compare.py" ./spider
 ```
 

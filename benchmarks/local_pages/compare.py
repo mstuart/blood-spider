@@ -1,6 +1,7 @@
 """Compare two extractors on labeled HTML in a local directory."""
 
 import argparse
+from contextlib import nullcontext
 import hashlib
 from importlib.metadata import version
 import json
@@ -96,6 +97,7 @@ def main():
     parser.add_argument("manifest", type=Path, help="UTF-8 JSON array beside the saved HTML")
     parser.add_argument("--spider", type=Path, default=Path("./spider"), help="trusted local executable")
     parser.add_argument("--resolve-streams", action="store_true", help="enable saved stream recovery for articles")
+    parser.add_argument("--persistent", action="store_true", help="reuse Spider workers between pages")
     args = parser.parse_args()
     try:
         binary = args.spider.resolve()
@@ -104,8 +106,10 @@ def main():
         for name, pin in PINS.items():
             if version(name) != pin:
                 raise ValueError(f"expected {name}=={pin}")
-        from peers import read_spider, read_trafilatura
-        result = measure(args.manifest.resolve(), binary, args.resolve_streams, read_spider, read_trafilatura)
+        from peers import persistent_spider, read_spider, read_trafilatura
+        workers = persistent_spider(binary) if args.persistent else nullcontext(read_spider)
+        with workers as spider:
+            result = measure(args.manifest.resolve(), binary, args.resolve_streams, spider, read_trafilatura)
     except ImportError:
         parser.error("install benchmarks/local_pages/requirements.txt in the active environment")
     except OSError:

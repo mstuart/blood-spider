@@ -106,13 +106,61 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(failure.exception.code, 2)
         self.assertEqual(stdout.getvalue(), "")
 
+    @patch("peers.Spider")
+    def test_shutdown_discards_output(self, client):
+        stdout, stderr = StringIO(), StringIO()
+        worker = client.return_value.article_session.return_value
+        worker.article.return_value.text = "recovered"
+        worker.close.side_effect = peers.SpiderError("unexpected final exit")
+        with (
+            patch.object(sys, "argv", ["compare.py", str(self.manifest), "--spider", sys.executable, "--persistent"]),
+            patch.object(compare, "version", side_effect=compare.PINS.get),
+            patch.object(peers, "read_trafilatura", return_value=("", "empty")),
+            redirect_stdout(stdout), redirect_stderr(stderr), self.assertRaises(SystemExit) as failure,
+        ):
+            compare.main()
+        self.assertEqual(failure.exception.code, 2)
+        self.assertIn("shutdown", stderr.getvalue())
+        self.assertEqual(stdout.getvalue(), "")
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to compare recovery modes")
+    def test_live_retry_diff(self):
+        import diff
+
+        paths = []
+        for retry in (False, True):
+            argv = ["compare.py", str(HERE / "retry.json"), "--persistent", "--spider", str(LIVE)]
+            if retry:
+                argv.append("--resolve-streams")
+            stdout = StringIO()
+            with patch.object(sys, "argv", argv), redirect_stdout(stdout):
+                self.assertEqual(compare.main(), 0)
+            target = self.root / f"run-{retry}.json"
+            target.write_text(stdout.getvalue(), encoding="utf-8")
+            paths.append(str(target))
+        stdout = StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(diff.main(paths), 0)
+        result = json.loads(stdout.getvalue())
+        change, = result["changed"]
+        self.assertEqual(change["id"], "stops")
+        self.assertEqual(change["before"]["status"], "empty")
+        self.assertEqual(change["after"], dict(status="ok", word=1.0, four=1.0))
+        self.assertEqual(result["summary"]["article"]["delta"]["empty"], -1)
+
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):
-        stdout = StringIO()
-        with patch.object(sys, "argv", ["compare.py", str(HERE / "sample.json"), "--spider", str(LIVE)]), \
-                redirect_stdout(stdout):
-            self.assertEqual(compare.main(), 0)
-        result = json.loads(stdout.getvalue())
+        def run(*flags):
+            stdout = StringIO()
+            argv = ["compare.py", str(HERE / "sample.json"), "--spider", str(LIVE), *flags]
+            with patch.object(sys, "argv", argv), redirect_stdout(stdout):
+                self.assertEqual(compare.main(), 0)
+            return stdout.getvalue()
+
+        ordinary = run()
+        self.assertEqual(run("--persistent"), ordinary)
+        self.assertEqual(run("--persistent", "--resolve-streams"), run("--resolve-streams"))
+        result = json.loads(ordinary)
         self.assertEqual(result["packages"], compare.PINS)
         self.assertEqual([row["id"] for row in result["rows"]], ["depot", "tickets"])
         for reader in ("spider", "trafilatura"):

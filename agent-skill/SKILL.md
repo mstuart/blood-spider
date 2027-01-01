@@ -50,6 +50,8 @@ For the main story, run `spider article page.html` and inspect the body before i
 
 For a limited review of saved HTML, run `python3 -IBS examples/review_articles.py --budget 2 FILE1 FILE2 FILE3`. Preserve the filename and status. Verify claims against the source. A large gap in word counts signals a need for review. A small gap cannot confirm that the readers agree.
 
+With labeled pages and a source checkout, use `python3 -IBS benchmarks/local_pages/diff.py before.json after.json` to compare two saved reader reports. Keep the page IDs from `changed`. Check the source before claiming that a higher score corrected a specific fact. Exit 1 includes reader errors. Exit 2 means the reports failed validation or the inputs or controls changed. Do not rank the builds on that pair.
+
 From a source checkout, add `--persistent` to the review command to reuse both workers. Save stderr and check the exit code. The budget can hide additional files with empty answers or errors. A failed worker shutdown can leave the queue empty.
 
 Use the notice or article body for an announced decision. Inspect comments separately for proposals and author profiles for background. With `examples/friday-ferry.html`, `spider article` reports a departure at 20:15. The first comment asks for 21:00. Use plain `markdown` or a selector to recover replies omitted by `--focus`. Keep the sources separate when answering.

@@ -32,6 +32,27 @@ test "repair HTML treats adjacent cells options and definition items as siblings
     assert page.css("p")?[0] == "North"
 }
 
+test "repair HTML ends a paragraph before a block and preserves the whole tail" {
+    let html = "<article><p id=price>29<DIV id=was>49</DIV>each<p id=ship>5</article>"
+    assert Document.parse(html)?.css("#price")?[0] == "29 49 each 5"
+    assert Document.parse_compatible(html, .Attributes)?.xpath("//article/div")?.is_empty()
+    for mode in [HtmlRepair.EndTags, HtmlRepair.Both] {
+        let doc = Document.parse_compatible(html, mode)?
+        assert doc.css("#price")?[0] == "29"
+        assert doc.css("article > p + div::attr(id)")?[0] == "was"
+        assert doc.xpath("//article/p[2]/@id")?[0] == "ship"
+        assert doc.xpath("//article")?[0] == "29 49 each 5"
+    }
+}
+
+test "repair HTML keeps paragraph boundaries local" {
+    let html = "<p><span>Oak</span><br><strong>Pine</strong><em><div>Elm</div></em></p>"
+    let doc = Document.parse_compatible(html)?
+    assert doc.css("p")?[0] == "Oak Pine Elm"
+    assert doc.xpath("//p/strong")?[0] == "Pine"
+    assert doc.css("p > em > div")?[0] == "Elm"
+}
+
 test "repair HTML closes options and groups at the next group in a select" {
     let html = "<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</option><optgroup label=C><option>Elm</select>"
     assert Document.parse(html)?.css("select > optgroup")?.is_empty()

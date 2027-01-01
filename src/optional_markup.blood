@@ -16,13 +16,25 @@ pub fn Document.parse_compatible(html: str, repair: HtmlRepair = .Both) -> Docum
     Document { page: move page }
 }
 
+// HTML optional tags, §13.1.2.4. A paragraph may end just before one
+// of these elements. Keep this separate from Markdown block formatting.
+priv fn ends_paragraph(tag: str) -> bool {
+    match tag {
+        "address" | "article" | "aside" | "blockquote" | "details" | "dialog" | "div" | "dl" |
+        "fieldset" | "figcaption" | "figure" | "footer" | "form" | "h1" | "h2" | "h3" |
+        "h4" | "h5" | "h6" | "header" | "hgroup" | "hr" | "main" | "menu" | "nav" |
+        "ol" | "p" | "pre" | "search" | "section" | "table" | "ul" => true,
+        _ => false,
+    }
+}
+
 // Only direct nesting with an unambiguous local boundary. A nested list
 // or table has its own container and must never escape its outer item.
 priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
     let tag = page.name(node)
     let parent = page.parent(node) ?? return .None
     let outer = page.name(parent)
-    if tag == "p" && outer == "p" { return .Some(parent) }
+    if outer == "p" && ends_paragraph(tag) { return .Some(parent) }
     let grand = page.parent(parent) ?? return .None
     let container = page.name(grand)
     if tag == "li" && outer == "li" && (container == "ol" || container == "ul" || container == "menu") {

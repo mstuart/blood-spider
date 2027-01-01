@@ -203,6 +203,15 @@ jobs:
       - run: python3 -I -B benchmarks/webmain/followup.py --verify benchmarks/webmain/samples38.json
       - run: python3 -I -B benchmarks/window_tail/run.py --verify
       - run: python3 -I -B benchmarks/window_tail/test.py
+      - name: Verify the technical article sample and reader scores
+        run: |
+          t=benchmarks/technical
+          python3 -IBS "$t/test_compare.py"
+          python3 -IBS "$t/test_score.py"
+          python3 -IBS "$t/test_development.py"
+          python3 -IBS "$t/compare.py" --select
+          python3 -IBS "$t/compare.py" --verify "$t/results.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts45.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -210,6 +219,7 @@ jobs:
           python3 -I -B benchmarks/reader_throughput/test.py
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/results.json
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/large.json
+          python3 -IBS benchmarks/reader_throughput/protocol.py --prose --verify benchmarks/reader_throughput/prose.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
           python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/dialogs.json

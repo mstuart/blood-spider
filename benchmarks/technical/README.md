@@ -22,6 +22,21 @@ For a release note or tutorial, check the linked lists and short cells in tables
 
 We [froze the inputs and readers](freeze.json) before the [first measurement](results.json) and reproduced all 39 outputs before inspecting the differences. Treat these pages as development data for every later comparison.
 
+## Compare a later build
+
+[Spider 0.45](layouts45.json) reproduced all 13 Spider outputs from 0.43, including whitespace. The [development runner](development.py) reads the same local HTML and scores the current Spider executable against the original references. It carries forward the first Trafilatura and Readability results. It rejects changed peers or missing pages.
+
+```sh
+t=benchmarks/technical
+python3 -IBS "$t/development.py" --verify "$t/layouts45.json"
+"$py" -IB "$t/development.py" --blobs "$work/blobs" --spider ./spider \
+  --measure "$work/current.json"
+"$py" -IB "$t/development.py" --blobs "$work/blobs" --spider ./spider \
+  --replay "$work/current.json"
+```
+
+Use a new output path for each measurement. Replay requires the same binary as the measurement. The commands below explain how to prepare the blobs and Python environment.
+
 ## What the screen excluded
 
 The reference builder rejected 19 imports or exports, 10 files with unsupported inline or block HTML, two template directives and two expressions. Each file counts once, under its first rejection reason. [The projection rules](reference.py) preserve code blocks but skip image descriptions. A page can use static HTML that these rules reject. No reader output influenced these exclusions.

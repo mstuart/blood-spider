@@ -146,6 +146,9 @@ def verify(report, smoke):
             "wrong report fields")
     env = report["environment"]
     fields = {"python", "platform", "spider", "binary_sha256", "client_sha256"}
+    if "prose" in env:
+        require(env["prose"] is True, "invalid prose flag")
+        fields.add("prose")
     if "large_file" in env:
         require(env["large_file"] is True, "invalid large-file flag")
         fields.add("large_file")
@@ -158,6 +161,10 @@ def verify(report, smoke):
     require(canonical(report["summary"]) == canonical(summarize(report, smoke)), "wrong summary")
 
 
+def check_reader(report, prose):
+    require(prose == report["environment"].get("prose", False), "use the recorded --prose setting")
+
+
 def read(path, smoke):
     report = json.loads(path.read_bytes(), object_pairs_hook=unique)
     verify(report, smoke)
@@ -168,5 +175,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--verify", required=True, type=Path)
     cli.add_argument("--smoke", action="store_true")
+    cli.add_argument("--prose", action="store_true")
     args = cli.parse_args()
-    print(json.dumps(read(args.verify, args.smoke)["summary"], indent=2))
+    report = read(args.verify, args.smoke)
+    check_reader(report, args.prose)
+    print(json.dumps(report["summary"], indent=2))

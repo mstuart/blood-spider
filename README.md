@@ -482,6 +482,8 @@ These are warm runs on one saved page on a shared Linux host. The benchmark excl
 
 The samples represent different tasks. On Russian news, the paired 95% interval for Spider minus Trafilatura was −0.0740 to +0.0043. On the 4,611-site comparison it was −0.0296 to −0.0173. Spider had three errors and three empty results on those mixed pages. On the 97-site comparison, Spider matched more reference words and returned substantially more extra text. The 385-site sample dates from 2011–2012.
 
+In a separate [pilot on technical writing](benchmarks/technical/), all three readers returned text for all 13 articles. With equal weight per site, word F1 was 0.9824 for Spider 0.43, 0.9846 for Trafilatura and 0.9968 for Mozilla Readability. Eleven pages came from one publisher. The pilot includes linked lists and code samples but covers only three sites.
+
 ### After reviewing the articles
 
 We used these pages to improve Spider. Check a fresh sample from your own sites before choosing a reader. The table gives each site equal weight.
@@ -495,6 +497,8 @@ We used these pages to improve Spider. Check a fresh sample from your own sites 
 Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafilatura on 58 sites, lower on 28 and tied on 19. We reviewed errors on this sample and used them to change the reader. The [first comparison](benchmarks/ispras/RESULTS.md) shows how Spider performed before those changes. On older pages the [article reader](benchmarks/daniel/DEVELOPMENT.md) can keep useful text the prose reader drops.
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
+
+For mixed layouts, [compare warm Python workers](benchmarks/reader_throughput/#should-i-use-the-article-reader-for-mixed-pages). Spider 0.45 processed 266 article attempts per second versus 28 for Trafilatura on this host. It returned Markdown on 92 of 97 pages and recovered less reference text. All five misses count toward the rate and the scores.
 
 ### Article text
 

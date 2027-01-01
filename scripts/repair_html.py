@@ -48,6 +48,19 @@ def check(work):
                 rows = run("batch", mode, selector, *options, data=frame(source) + frame(""))
                 assert [json.loads(row) for row in rows.splitlines()] == [
                     {"ok": True, "values": expected}, {"ok": True, "values": []}]
+    # A table section can end the last cell and row. The footer total
+    # must not become part of the final price in any saved selector API.
+    prices = ("<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10"
+              "<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>")
+    page.write_text(prices, encoding="utf-8")
+    for mode, selector in [("css", "tbody > tr > td:nth-child(2)"), ("xpath", "//tbody/tr/td[2]")]:
+        plan.write_text(json.dumps({"steps": [{mode: selector}]}), encoding="utf-8")
+        assert json.loads(run("batch", mode, selector, data=frame(prices))) == {"ok": True, "values": []}
+        expected = ["10", "20"]
+        assert json.loads(run("extract", page, f"--{mode}", selector, "--values", REPAIR)) == expected
+        assert json.loads(run("query", page, "--query", plan, REPAIR)) == {"count": 2, "values": expected}
+        assert json.loads(run("batch", mode, selector, REPAIR, data=frame(prices))) == {
+            "ok": True, "values": expected}
     page.write_text("<ul><li id='a' id='b'>A<li id='c' class='ad'>C</ul>", encoding="utf-8")
     plan.write_text('{"remove":".ad","steps":[{"css":"ul"},{"xpath":"./li/@id"}]}', encoding="utf-8")
     assert json.loads(run("query", page, REPAIR, "--query", plan)) == {"count": 1, "values": ["a"]}

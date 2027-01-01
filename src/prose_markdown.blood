@@ -2,8 +2,9 @@ namespace spider
 
 // The reader has already pruned hidden content and bounded the tree
 // depth. Measure from each selected block, where md_join starts at zero.
-// Only redundant emphasis can be removed here, never structural tags.
-priv fn prose_compact_emphasis(mut page: bsoup.Soup, block: bsoup.Node) fails { ExtractError } {
+// Keep structural nodes. As in main Markdown, unwrap deep formatting
+// only after excluding hidden content and checking the input depth.
+priv fn prose_compact_inline(mut page: bsoup.Soup, block: bsoup.Node) fails { ExtractError } {
     let wrappers: Vec<bsoup.Node> = []
     let deep = false
     let depth = 0u64
@@ -16,7 +17,9 @@ priv fn prose_compact_emphasis(mut page: bsoup.Soup, block: bsoup.Node) fails { 
             let tag = page.name(child)
             if tag == "br" || tag == "img" || tag == "hr" { continue }
             if depth >= MD_MAX_DEPTH { deep = true }
-            if md_emphasis(tag) { wrappers.push(child) }
+            if md_emphasis(tag) || (depth >= 24 && (tag == "span" || tag == "font")) {
+                wrappers.push(child)
+            }
             depth += 1
             branch = child
             cursor = page.first_child(child)
@@ -39,7 +42,7 @@ priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
     let work = 0u64
     let list = false
     for node in blocks {
-        if deep { prose_compact_emphasis(mut page, node)? }
+        if deep { prose_compact_inline(mut page, node)? }
         let tag = page.name(node)
         let body = md_join(page,node,0,.Page,mut work)?
         if body.is_empty() { continue }
@@ -86,6 +89,15 @@ test "prose Markdown compacts repeated emphasis only inside overdeep blocks" {
     let shallow = "<p><b><strong>same</strong></b></p>"
     assert prose_markdown("$deep$shallow")? == "See ***[map](/map)*** first.\n\n****same****\n"
     assert (try markdown(deep)) is .Err(ExtractError.Limit)
+}
+
+test "prose Markdown compacts deep presentational wrappers without joining words or exposing hidden text" {
+    let wrap = "<span><font>".repeat(76)
+    let close = "</font></span>".repeat(76)
+    let html = "<p>See ${wrap}<a href='/one'>page one</a><span hidden>draft</span>${close} now.</p>"
+    assert prose_markdown(html)? == "See [page one](/one) now.\n"
+    assert prose_text(html)? == "See page one now."
+    assert (try markdown(html)) is .Err(ExtractError.Limit)
 }
 
 test "prose Markdown still bounds semantic nesting and input depth" {

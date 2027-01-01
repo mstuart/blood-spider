@@ -8,7 +8,10 @@ from tempfile import TemporaryDirectory
 
 BINARY = Path(sys.argv[1]).resolve(strict=True)
 REPAIR = "--repair-html"
+GROUPS = "<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</select>"
 CASES = [
+    (GROUPS, "option", "//option", ["All Oak Pine Ash", "Oak Pine Ash", "Pine Ash", "Ash"],
+     ["All", "Oak", "Pine", "Ash"]),
     ("<ol><li>A<li>B</ol>", "li", "//li", ["A B", "B"], ["A", "B"]),
     ("<p>One<p>Two", "p", "//p", ["One Two", "Two"], ["One", "Two"]),
     ("<select><option>A<option>B</select>", "select > option", "//select/option", ["A B"], ["A", "B"]),
@@ -48,6 +51,14 @@ def check(work):
                 rows = run("batch", mode, selector, *options, data=frame(source) + frame(""))
                 assert [json.loads(row) for row in rows.splitlines()] == [
                     {"ok": True, "values": expected}, {"ok": True, "values": []}]
+    page.write_text(GROUPS, encoding="utf-8")
+    for mode, selector in [("css", "select > optgroup::attr(label)"), ("xpath", "//select/optgroup/@label")]:
+        plan.write_text(json.dumps({"steps": [{mode: selector}]}), encoding="utf-8")
+        assert json.loads(run("batch", mode, selector, data=frame(GROUPS))) == {"ok": True, "values": []}
+        assert json.loads(run("extract", page, f"--{mode}", selector, "--values", REPAIR)) == ["A", "B"]
+        assert json.loads(run("query", page, "--query", plan, REPAIR)) == {"count": 2, "values": ["A", "B"]}
+        assert json.loads(run("batch", mode, selector, REPAIR, data=frame(GROUPS))) == {
+            "ok": True, "values": ["A", "B"]}
     # A table section can end the last cell and row. The footer total
     # must not become part of the final price in any saved selector API.
     prices = ("<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10"

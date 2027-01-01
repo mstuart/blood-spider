@@ -37,6 +37,32 @@ Here is the [0.45 article run](prose.json) on the same 97 inputs. Both Python re
 
 A single page with deeply repeated emphasis hit the Markdown depth limit despite containing only 87,975 bytes of HTML. On that page the text reader returned a body. Main Markdown returned output on all five problem pages in a separate check. No fallback ran in the timed loops. The shared host hit its CPU quota during this run. Compare each pair within a run and include the cost of any retries in your own workload.
 
+## What happened to the rejected page?
+
+In the [0.46 repeat](prose46.json), Spider removed repeated emphasis in a deeply nested paragraph and returned 2,398 words on that page. Of those, 2,172 matched the 2,184 reference words. All 96 other Spider results and all 97 Trafilatura results matched the previous digests and statuses. The four empty replies were on pages where a form wrapped the story.
+
+| Warm Python reader | Median attempts/s | Returned Markdown | Word F1 | Four-word F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.46, article Markdown | 433.50 | 93 of 97 | 0.7716 | 0.7479 |
+| Trafilatura 2.4.0, Markdown | 25.75 | 97 of 97 | 0.8275 | 0.8091 |
+
+We pinned both readers to one logical CPU on the same shared host for this repeat. Spider finished first in six pairs. The median of the paired elapsed-time ratios was 17.46. The earlier run used the default CPU affinity, and both runs experienced CPU throttling. The difference in rates between runs cannot establish a speedup between releases.
+
+## How much memory stayed resident?
+
+The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
+
+Each value below is the median across four fresh processes or process groups, in MiB. Proportional set size (PSS) apportions shared pages among the processes using them. Summed resident set size (RSS) can count shared pages twice. These snapshots describe memory retained between calls. They miss transient peaks.
+
+| Run | Reader | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [0.45](retained45.json) | Spider | 18.1 | 40.4 | 41.2 | 45.3 |
+| 0.45 | Trafilatura | 32.0 | 58.3 | 57.8 | 63.3 |
+| [0.46](retained46.json) | Spider | 18.25 | 40.5 | 41.3 | 45.2 |
+| 0.46 | Trafilatura | 32.3 | 60.8 | 60.8 | 65.5 |
+
+Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
+
 ## Repeat or check a run
 
 Start at the repository root. Use a local copy of the [pinned WebMainBench JSONL](../webmain/), a release build of Spider and Python 3.12 with the [existing dependencies](../articles/requirements.txt), markdown-it-py 4.0.0 and mdurl 0.1.2. Set `py` to that interpreter's path. Keep network access disabled. The runner reads local files and passes HTML strings without URLs, JavaScript or browser rendering.
@@ -67,6 +93,18 @@ Use `--prose` for the article reader. Keep the flag for verification and replay.
 python3 -IB "$r/protocol.py" --prose --verify "$r/prose.json"
 "$py" -IB "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
   --prose --large-file --replay "$r/prose.json"
+```
+
+For 0.46, replace `prose.json` with `prose46.json`. On Linux, choose an available CPU number and prefix the timed command with `taskset -c` followed by that number. We used CPU 2.
+
+To check the memory reports, run the following commands. The measurement needs the exact binary and Python client recorded for the timing run. When testing another build, create its timing report first with `--measure`, `--prose` and `--large-file`, then pass that new file to `--report`.
+
+```sh
+python3 -IBS "$r/test_footprint.py"
+python3 -IBS "$r/footprint.py" --report "$r/prose.json" --verify "$r/retained45.json"
+python3 -IBS "$r/footprint.py" --report "$r/prose46.json" --verify "$r/retained46.json"
+"$py" -IB "$r/footprint.py" --report "$r/prose46.json" --spider ./spider \
+  --corpus "$work/webmain.jsonl" --measure "$work/memory.json"
 ```
 
 ## Sample by input size

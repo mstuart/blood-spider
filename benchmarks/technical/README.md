@@ -22,6 +22,20 @@ For a release note or tutorial, check the linked lists and short cells in tables
 
 We [froze the inputs and readers](freeze.json) before the [first measurement](results.json) and reproduced all 39 outputs before inspecting the differences. Treat these pages as development data for every later comparison.
 
+## Which passages did 0.46 recover?
+
+On this [development repeat](layouts46.json), ten Phoenix Code pages gained 483 matching words and 572 matching four-word sequences. The other three pages stayed unchanged. Restoring one missing passage can also restore sequences that cross its boundaries.
+
+| Weighting | Spider 0.46 | Trafilatura 2.4.0 | Readability 0.6.0 |
+| --- | ---: | ---: | ---: |
+| Phoenix Code, 11 pages | 1.0000 / 1.0000 | 0.9849 / 0.9844 | 0.9978 / 0.9956 |
+| Surya Avala, 1 page | 1.0000 / 1.0000 | 0.9701 / 0.9700 | 1.0000 / 1.0000 |
+| AgStack, 1 page | 0.9926 / 0.9926 | 0.9987 / 0.9987 | 0.9926 / 0.9926 |
+| Mean across sites | 0.9975 / 0.9975 | 0.9846 / 0.9844 | 0.9968 / 0.9961 |
+| Mean across pages | 0.9994 / 0.9994 | 0.9849 / 0.9844 | 0.9976 / 0.9957 |
+
+Each cell gives word F1 followed by four-word F1. All readers returned text on all 13 pages. For each metric Spider won 12 times against Trafilatura and lost on AgStack, where it included 17 extra words. Against Readability it won three times and tied ten times. We used these articles to find the missing list items, headings and table cells. The scores measure that fix on known pages. A perfect text score can still hide broken links or lost formatting.
+
 ## Compare a later build
 
 [Spider 0.45](layouts45.json) reproduced all 13 Spider outputs from 0.43, including whitespace. The [development runner](development.py) reads the same local HTML and scores the current Spider executable against the original references. It carries forward the first Trafilatura and Readability results. It rejects changed peers or missing pages.
@@ -29,6 +43,7 @@ We [froze the inputs and readers](freeze.json) before the [first measurement](re
 ```sh
 t=benchmarks/technical
 python3 -IBS "$t/development.py" --verify "$t/layouts45.json"
+python3 -IBS "$t/development.py" --verify "$t/layouts46.json"
 "$py" -IB "$t/development.py" --blobs "$work/blobs" --spider ./spider \
   --measure "$work/current.json"
 "$py" -IB "$t/development.py" --blobs "$work/blobs" --spider ./spider \

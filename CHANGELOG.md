@@ -1,17 +1,23 @@
-# Blood Spider 0.45.0
+# Blood Spider 0.46.0
 
-## Stop helpers when a batch times out
+## Keep linked sections in technical articles
 
-The [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.45.0/docs/integrations.md) start each worker in its own POSIX process group. If a wrapper leaves a helper holding the output pipes, the client can stop both while the wrapper is alive. Run Spider directly or replace your wrapper with `exec` to avoid holding a pipe open.
+The [prose reader](https://github.com/mstuart/blood-spider/blob/v0.46.0/docs/query.md#read-the-body-of-a-story) keeps linked headings, resource lists and short table cells inside rendered Markdown articles. Check lists of links on a new site. They can still include navigation.
 
-A helper can outlive the timeout if it starts a new session or the client already collected the wrapper's exit status. On Windows the client stops only its direct child.
+In a [development comparison on 13 technical articles](https://github.com/mstuart/blood-spider/tree/v0.46.0/benchmarks/technical), ten pages gained 483 matching words. Each came from one publisher. Spider still included 17 extra words in the AgStack guide. On [1,171 older news stories](https://github.com/mstuart/blood-spider/blob/v0.46.0/benchmarks/daniel/LAYOUTS.md), spacing between table headers lowered two plain-text scores. The remaining text outputs and all Markdown outputs matched 0.45.
 
-## Skip links padded with nonbreaking spaces
+## Read deeply styled paragraphs
 
-The prose reader now treats a group of links surrounded only by spacing like an ordinary link-only block. Across 1,987 development pages, both modes improved word F1 on 27 pages, lost ground on one and tied on 1,959. Plain text removed 519 extra words and Markdown removed 529. Both lost 13 matching words across two pages. Neither lost any matching two-, three- or four-word sequences on the [20 changed older stories](https://github.com/mstuart/blood-spider/blob/v0.45.0/benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045).
+If repeated bold or italic tags push a paragraph past the Markdown depth limit, Spider removes redundant emphasis. The depth and output limits stay in place. On [97 mixed pages](https://github.com/mstuart/blood-spider/tree/v0.46.0/benchmarks/reader_throughput), one previously rejected page returned 2,172 of its 2,184 reference words. Four pages still returned no text. Trafilatura returned text on every page and had higher average word F1.
 
-Check linked passages before choosing a reader. The [technical article pilot](https://github.com/mstuart/blood-spider/tree/v0.45.0/benchmarks/technical) found gaps in linked lists, headings and tables. Spider 0.45 reproduced the 13 earlier outputs exactly. Trafilatura and Readability recovered more reference text on average.
+## Stop redirect loops sooner
 
-## Choose a Python reader
+A fetch or crawl without a cookie jar stops before following a [redirect](https://github.com/mstuart/blood-spider/blob/v0.46.0/docs/pages/api.md#network-and-crawl-options) to a URL already requested in that chain. If a server needs to set a cookie before redirecting back to the same page, use a cookie jar.
 
-On [97 mixed pages](https://github.com/mstuart/blood-spider/tree/v0.45.0/benchmarks/reader_throughput), the prose worker finished first in six paired rounds against Trafilatura. Four replies were empty and one reached the Markdown depth limit. All five counted toward the measured rate of 266 attempts per second. Trafilatura returned text for all 97 at 28 attempts per second. Try `markdown_session(main=True, large_file=True)` if you need to keep a wider range of content.
+In the [loopback comparison](https://github.com/mstuart/blood-spider/blob/v0.46.0/benchmarks/redirects.py), Spider sent one page request for a self-redirect and two for a cycle between two URLs. Spider 0.45 and aiohttp 3.14.5 sent six for each. All three clients followed five valid redirects and rejected a sixth. Counts exclude the robots request. A transient loop that would clear on a later identical GET now fails early.
+
+Repeat the comparison with both native builds and aiohttp installed in your Python environment.
+
+```sh
+python3 -IB benchmarks/redirects.py --spider ./spider --baseline ./spider-0.45
+```

@@ -250,6 +250,10 @@ Check the [timetable](/timetable) before you leave.
 
 Spider scores sections by how many words appear outside links. It favors a substantial article body over more general containers. A small group of sharing controls, comments or recommendations can drop out even inside the selected section. This can remove useful paragraphs from discussions and omit a story split across several articles. Compare a few pages with the full Markdown output.
 
+A rendered Markdown article can contain headings and lists made entirely of links. Spider keeps those links and short table cells when a `markdown` or `markdown-body` wrapper sits directly inside `<article>` and contains at least two paragraph elements. Check resource lists for unwanted links. Keep navigation in a separate `<nav>` when preparing HTML for extraction.
+
+Deeply nested copies of bold or italic formatting can push a short page past the Markdown depth limit. Spider removes redundant emphasis in affected prose blocks. If a page still reaches the limit, try plain text and check for missing passages.
+
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 
 Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages. On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/ispras/RESULTS.md), Spider 0.44 returned prose on every page. On one page, recovering sentences around a quotation gained 121 matching words and 28 extra words. Check for partial stories even when the reader succeeds.

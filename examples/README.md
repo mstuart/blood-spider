@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.64.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.65.0`.
 
 ## Catch a crossed-out price
 
@@ -130,6 +130,17 @@ sh examples/read-mixed.sh examples/discover-table.html
 ```
 
 The first command prints the ferry story. The second finds no prose, prints a warning to standard error, and reads the book table with `markdown --main`. Review that broader output for menus, unrelated links, or missing rows before importing it. Check that the table starts with `# Books at the fair` and includes both `WB-02` and `SV-04`. The script only retries exit code `1`. It stops on a missing file or a processing error.
+
+## Read a guide and a service notice
+
+```sh
+./spider article examples/pier-walk.html --text
+./spider article examples/harbor-notice.html
+```
+
+The [walking guide](pier-walk.html) puts a table between sections. Find `West Pier 18 minutes along the river`, then read the detour below it. A red flag adds ten minutes.
+
+The [service notice](harbor-notice.html) returns JSON. Look for three blocks and a departure at `07:15`. Check `text` even if the title is correct. A page can have a title and no readable body.
 
 ## Examples that need the source tree
 

@@ -63,3 +63,36 @@ test "article keeps a guide with substantial prose and rejects linked indexes" {
     assert article("<main>$title$part$part$part</main>")?.text.is_empty()
     assert article("<main>$intro$part$part$part</main>")?.text.is_empty()
 }
+
+test "article keeps a single table section between substantial guide sections" {
+    let words = "The guide explains how residents can find the boarding point and get to the ferry terminal on foot. "
+    let intro = "<p>$words$words$words</p>"
+    let part = "<article><h2>Routes to the pier</h2><p>$words$words$words</p><p>$words</p></article>"
+    let head = "<tr><th>Departure point</th><th>Crossing time</th></tr>"
+    let row = "<tr><td>North landing</td><td>Forty minutes on a clear day at high tide</td></tr>"
+    let table = "<table>$head$row$row$row$row</table>"
+    let grid = "<article><h2>Crossing times</h2><div>$table</div></article>"
+    let start = "<main><h1>Walking to the bay</h1>$intro"
+    let page = "$start$part$grid$part$part</main>"
+    for html in [page.clone(), page.replace("<td>", "<td><p>").replace("</td>", "</p></td>")] {
+        let expected = html.replace("<article>", "<section>").replace("</article>", "</section>")
+        let story = article(html)?
+        assert story.text.contains("Crossing times") && story.text.contains("North landing")
+        assert story.text == article(expected)?.text
+    }
+    let second = "<article><h2>Monthly rates</h2><table>$head<tr><td>Rate</td><td><p>$words$words</p></td></tr>$row$row</table></article>"
+    for other in ["$start$part$grid$part</main>$part", "$start$part$grid$second$part</main>",
+        page.replace(grid, "<form>$grid</form>"), page.replace(grid, "<div role='button'>$grid</div>"),
+        page.replace(grid, "<div class='sponsored'>$grid</div>"), page.replace(grid, "<div onclick='go()'>$grid</div>"),
+        page.replace(table, "<details>$table</details>"), page.replace("Crossing times", "Advertisement"),
+        page.replace("Crossing times", "Related articles"), page.replace("Crossing times", "Subscribe now"),
+        page.replace("<table>", "<table role='presentation'>"),
+        page.replace("<table>", "<table hidden>"), page.replace("<table>", "<table class='related'>"),
+        page.replace("North landing", "<a href='/map'>North landing</a>"),
+        page.replace("North landing", "<input>North landing"), page.replace("<td>", "<td colspan='2'>"),
+        page.replace(table, "$table$table"), page.replace(intro, ""),
+        "$start$part$grid$part</main>", "$start$grid$part$part$part</main>",
+        "$start$part$part$part$grid</main>", "$start$part$grid$part$grid$part</main>"] {
+        assert article(other)?.text.is_empty()
+    }
+}

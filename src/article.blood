@@ -46,6 +46,7 @@ priv struct Reading {
     retry_layout: bool = false
     shared_body: bool = false
     skipped_slot: bool = false
+    slot_body: bool = false
     retry_slots: bool = false
     content_regions: u64 = 0
     content_region: Region = Region {}
@@ -71,6 +72,8 @@ priv struct Reading {
     body: Option<bsoup.Node> = .None
     page_headings: u64 = 0
     guide_parts: u64 = 0
+    guide_table_after: u64 = 0
+    guide_table_parts: u64 = 0
     guide_start: u64 = 0
     main_span: Region = Region {}
     prose_blocks: u64 = 0
@@ -413,6 +416,7 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
         let compact = mark.replace("-", "")
         if prop == "articleBody" || compact.contains("articlebody") || compact.contains("storybody") {
             if state.retry_shell { state.probe.body = .Some(child) }
+            if frame.provisional { state.slot_body = true }
             state.body_regions += 1
             state.body_region = Region { start, end: state.lines.len(), rank }
         }
@@ -439,11 +443,17 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     }
     if tag == "main" && articles == 0 && state.article_count >= 3 {
         state.main_span = Region { start, end: state.lines.len(), rank }
+        if state.guide_table_after != 0 && guide_single_table(page, child) {
+            state.guide_table_parts = state.article_count
+        }
     }
     if tag == "article" && state.story_depth == 0 {
         if guide_section(state.lines.view_of()[start..state.lines.len()]) {
             if state.guide_parts == 0 { state.guide_start = start }
             state.guide_parts += 1
+        } else if articles > 0 && articles == state.guide_parts && state.article_count == articles + 1 &&
+            guide_table(page, child, state.lines.view_of()[start..state.lines.len()]) {
+            state.guide_table_after = articles
         }
         if state.headlines > headlines {
             state.headed_mass = mass
@@ -758,14 +768,27 @@ priv fn reading_notice(line: Passage) -> bool {
         (line.links > 0 && (s.starts_with("find us") || line.links * 2 >= s.len())))
 }
 
-// Retry only a page without any scored text. Keep a single headed story,
-// never all text under the wrapper. Retain metadata from the first walk.
+// A section heading can score enough to win the first pass but the
+// final trim always drops a trailing H2 or H3. Only retry if that one
+// heading accounts for all scored text and the page title confirms H1.
+priv fn article_heading_only(state: Reading) -> bool {
+    let span = state.best
+    if state.mass == 0 || span.end != span.start + 1 || state.article_count != 0 ||
+        state.page_headings != 1 || state.heading.len() < 15 || !state.title.starts_with(state.heading) { return false }
+    let line = state.lines[span.start]
+    (line.tag == "h2" || line.tag == "h3") && line.links == 0 && line.text.len() <= 800 && line.text.len() == state.mass
+}
+
+// Keep a single headed story, never all text under the wrapper. Retain
+// metadata from the first walk. A heading-only retry needs an explicit
+// body inside the slot, even if another region looks like a main column.
 priv fn recover_layout(page: bsoup.Soup, mut state: Reading, slots: bool) fails { ArticleLimit } {
     let retry = Reading { retry_layout: true, retry_slots: slots }
     read_blocks(page, mut retry)?
     if retry.skipped_slot { state.skipped_slot = true }
     finish_passage(mut retry, "body")?
     if retry.layout_headings != 1 { return }
+    if state.mass > 0 && (!retry.slot_body || retry.body_regions != 1 || retry.article_count != 0) { return }
     let span = retry.headed
     if retry.article_count == 0 && retry.body_regions == 1 {
         span = retry.body_region
@@ -853,7 +876,9 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     if state.skipped_layout && state.mass == 0 { recover_layout(page, mut state, false)? }
     // Keep a successful layout recovery even when an unrelated slot has
     // its own heading. Only an unresolved page gets the final bounded walk.
-    if state.skipped_slot && state.mass == 0 && state.best.rank == 0 { recover_layout(page, mut state, true)? }
+    if state.skipped_slot && ((state.mass == 0 && state.best.rank == 0) || article_heading_only(state)) {
+        recover_layout(page, mut state, true)?
+    }
     if flat_story(state) { state.best = Region { end: state.lines.len() } }
     if state.article_count == 0 && state.best.rank > 0 && state.best.rank < 20000 &&
         state.loose_story.rank * 4 >= state.mass * 3 {

@@ -17,18 +17,24 @@ const speedRow = (reader, speed, pss) =>
   `<tr><th scope="row">${reader}</th><td>${speed.toFixed(1)}</td><td>${(pss / 1024).toFixed(1)}</td></tr>`;
 
 export async function readerResults(repo) {
-  const [article, go, mixed, retained, speed, stories] = await Promise.all([
-    read("reader_throughput/all64"),
-    read("reader_throughput/go62"),
-    read("regions/focus64"),
-    read("reader_throughput/retained64"),
-    read("regions/efficiency64"),
-    read("wcxb/readers64/results"),
-  ]);
+  const [article, go, mixed, retained, speed, stories, replay] =
+    await Promise.all([
+      read("reader_throughput/all65"),
+      read("reader_throughput/go62"),
+      read("regions/focus65"),
+      read("reader_throughput/retained65"),
+      read("regions/efficiency65"),
+      read("wcxb/readers64/results65"),
+      read("wcxb/guides65/results"),
+    ]);
   const a = article.summary;
   const m = mixed.summary;
   const t = speed.summary;
+  const { development330, comparison295 } = replay.summary.groups;
   if (
+    replay.binaries.candidate.sha256 !== stories.spider.sha256 ||
+    development330.pages !== 330 ||
+    comparison295.pages !== 295 ||
     stories.summary.pages !== 150 ||
     stories.spider.sha256 !== mixed.binary_sha256 ||
     a.pages !== 388 ||
@@ -53,6 +59,17 @@ export async function readerResults(repo) {
       label.trafilatura.four.f1
     ),
   ]);
+  const historical = scoreTable("Article regression checks", [
+    ...[development330, comparison295].flatMap(({ pages, scores }) =>
+      [
+        ["Spider 0.64", scores.previous],
+        ["Spider 0.65", scores.candidate],
+        ["Trafilatura", scores.trafilatura],
+      ].map(([name, reader]) =>
+        scoreRow(`${name} · ${pages}`, reader.word.f1, reader.four.f1)
+      )
+    ),
+  ]);
   const news = scoreTable("Prose reader accuracy by page", [
     scoreRow("Spider prose", a.spider.word_f1, a.spider.four_f1),
     scoreRow("Go Readability", go.summary.word_f1, go.summary.four_f1),
@@ -65,6 +82,16 @@ export async function readerResults(repo) {
     scoreRow("Trafilatura", peer.word.site_f1, peer.four.site_f1),
   ]);
   const times = [
+    speedRow(
+      "Spider · 150",
+      label.article.pages_s,
+      label.article.isolated_pss_kib
+    ),
+    speedRow(
+      "Trafilatura · 150",
+      label.trafilatura.pages_s,
+      label.trafilatura.isolated_pss_kib
+    ),
     ...["spider", "trafilatura"].map((name) =>
       speedRow(
         name === "spider" ? "Spider · 388" : "Trafilatura · 388",
@@ -80,25 +107,29 @@ export async function readerResults(repo) {
       )
     ),
   ];
-  return `<section id="readers" aria-label="Spider 0.64 readers">
+  return `<section id="readers" aria-label="Spider 0.65 readers">
 <h2>Which reader fits your pages?</h2>
 <p>Try <code>article --text</code> for a story or <code>markdown --focus</code> for a page that mixes directions, tables, and unrelated links. These comparisons use previously studied pages. Check your own pages before you choose.</p>
 <h3>150 labeled articles from 143 sites</h3>
 <p>Trafilatura retained more of the reference text on average. Spider’s article reader returned one empty answer, which scored zero. Word F1 penalizes extra and missing words. Four-token F1 also rewards keeping nearby words together. Higher scores are better.</p>
 ${labeled}
-<p>The article reader processed ${label.article.pages_s.toFixed(1)} pages/s and Trafilatura processed ${label.trafilatura.pages_s.toFixed(1)} in warm local workers. <a href="${repo}/tree/v0.64.0/benchmarks/wcxb/readers64">Check the WCXB results and test conditions</a>.</p>
+<p>The article reader processed ${label.article.pages_s.toFixed(1)} pages/s and Trafilatura processed ${label.trafilatura.pages_s.toFixed(1)} in warm local workers. <a href="${repo}/blob/v0.65.0/benchmarks/wcxb/readers64/results65.json">Inspect the 150-page results</a>.</p>
+<h3>Where did Spider 0.65 improve?</h3>
+<p>We used 330 other WCXB articles to find missed stories. Spider improved on ${development330.gains} and lost ground on ${development330.losses}. It still returned ${development330.scores.candidate.empty} empty answers. On a separate set of 295 previously scored articles, ${comparison295.unchanged} outputs stayed the same.</p>
+${historical}
+<p>These checks use articles we’ve seen before. Neither set measures generalization to new sites. <a href="${repo}/tree/v0.65.0/benchmarks/wcxb/guides65">See the inputs, extra words, and worker costs</a>.</p>
 <h3>388 mixed pages from 305 sites</h3>
 <p>WebMainBench has no article labels for these pages. We used <code>prose --markdown</code> and gave each page equal weight. The reference can include content outside the main story.</p>
 ${news}
-<p>Spider 0.64 and Trafilatura 2.4 returned Markdown. Go Readability 2.1.3 returned plain text. The prose reader’s lead over Trafilatura is small enough that the order could change on other sites.</p>
+<p>Spider 0.65 and Trafilatura 2.4 returned Markdown. Go Readability 2.1.3 returned plain text. The prose reader’s lead over Trafilatura is small enough that the order could change on other sites.</p>
 <h3>5,593 pages with labeled regions from 4,611 sites</h3>
 <p>Each site counts equally. Spider returned text on every page. Trafilatura returned one empty answer, which scored zero.</p>
 ${layouts}
 <h3>Speed and retained memory</h3>
-<p>Compare readers within each workload. We timed warm Python clients on the 388-page sample and JSON Lines workers on a fixed sample of 128 mixed pages. The tests exclude downloads and browser rendering.</p>
+<p>Compare readers within each workload. We timed local workers on all 150 labeled articles, warm Python clients on the 388-page sample and JSON Lines workers on a fixed sample of 128 mixed pages. The tests exclude downloads and browser rendering.</p>
 <table class="spider-runs" aria-label="Warm readers on Linux"><thead><tr><th scope="col">Reader</th><th scope="col">Pages/s</th><th scope="col">PSS (MiB)</th></tr></thead>
 <tbody>${times.join("")}</tbody></table>
 <p>Proportional set size (PSS) divides shared memory among the processes using it. We sampled after processing pages. Peak usage can be higher.</p>
-<p><a href="${repo}/blob/v0.64.0/benchmarks/regions/READERS64.md">See page losses, uncertainty, and the Go timing comparison</a></p>
+<p><a href="${repo}/blob/v0.65.0/benchmarks/regions/READERS65.md">See page losses, uncertainty, and the Go timing comparison</a></p>
 </section>`;
 }

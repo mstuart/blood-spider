@@ -691,3 +691,29 @@ test "article conditional retry keeps the tree and traversal limits" {
     let many = Document.parse("$lead$hidden_nodes$trap$visible_nodes</body></html>")?
     assert (try article_from_document(many, false)) is .Err(ArticleLimit.Nodes)
 }
+
+test "article retries a populated story slot when only a section heading scored" {
+    let title = "Harbor traffic resumes after the repairs"
+    let head = "<head><title>$title | City notices</title></head><body><h1>$title</h1>"
+    let label = "Important information about the summer crossings"
+    let first = "The ferry service will resume on Friday after a week of repairs to the harbor."
+    let second = "A new boarding ramp was installed during the closure and tested by two crews."
+    let third = "Passengers may use the western pier for all departures until the end of July."
+    let paragraphs = "<p>$first</p><p>$second</p><p>$third</p>"
+    let body = "<div class='article-body'>$paragraphs</div>"
+    let slot = "<div class='content-placeholder'>$body</div>"
+    let section = "<h2>$label</h2>"
+    let page = "$head$section$slot</body>"
+    for html in [page.clone(), page.replace("h2", "h3"),
+        page.replace("class='article-body'", "itemprop='articleBody'")] {
+        let story = article(html)?
+        assert story.blocks == 3 && story.text == "$first\n\n$second\n\n$third"
+    }
+    for other in [page.replace("$title |", "Another title |"), page.replace("<h1>", "<h1 hidden>"),
+        page.replace(section, "$section$section"), page.replace(body, "$body$body"),
+        page.replace("article-body", "main-content"), page.replace(body, "<form>$body</form>"),
+        page.replace("content-placeholder", "comments-placeholder"), page.replace(body, "<div hidden>$body</div>"),
+        page.replace("<p>$third</p>", ""), page.replace(section, "<p>$label</p>")] {
+        assert !article(other)?.text.contains(first)
+    }
+}

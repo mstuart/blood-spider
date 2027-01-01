@@ -30,7 +30,10 @@ for (const route of ["benchmarks", "report"]) {
   }) => {
     await page.goto(`/${route}.html#readers`);
     const section = page.locator("#readers");
-    await expect(section.getByRole("table")).toHaveCount(4);
+    await expect(section.getByRole("table")).toHaveCount(5);
+    await expect(
+      section.getByRole("table", { name: "Article regression checks" })
+    ).toContainText("Spider 0.65 · 330");
     await expect(
       section.getByRole("table", { name: "Labeled WCXB articles" })
     ).toContainText("0.9553");

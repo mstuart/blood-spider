@@ -88,6 +88,21 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Verify a fact in a guide
+
+How long is the walk from the station to West Pier? Read the [guide](../examples/pier-walk.html) to find the route and any exceptions. Then check the row for that pier.
+
+```sh
+./spider article examples/pier-walk.html --text
+./spider extract examples/pier-walk.html --css "tr:has(> td:first-child:contains('West Pier')) > td" --values
+```
+
+The row is `["West Pier","18 minutes along the river"]`. The next section says a red flag closes the path and the detour adds ten minutes. A useful answer includes both conditions.
+
+> Allow 18 minutes along the river, or 28 minutes if the red flag is up.
+
+Keep the row and the detour sentence with the answer. The 28 minutes is a calculation. If the row is missing, repeated, or for another pier, leave the time unset. If the body is empty, you cannot verify the exception from the row alone.
+
 ## Connect an MCP client
 
 [Configure the client](pages/guide.md#connect-an-mcp-client) to launch `spider mcp` over stdio. The offline tools take HTML strings. Check the tool result's `isError` flag before parsing `content[0].text` as JSON. A successful call can still contain a disputed field.

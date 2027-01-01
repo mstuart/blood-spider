@@ -5,6 +5,7 @@ import csv
 import io
 import json
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -110,6 +111,14 @@ class Offline(unittest.TestCase):
     def result(self, *args, **kwargs):
         return json.loads(self.cli(*args, **kwargs))
 
+    def test_agent_guide_example(self):
+        guide = (EXAMPLES.parent / "docs/agents.md").read_text(encoding="utf-8")
+        command = next(line for line in guide.splitlines() if line.startswith("./spider extract examples/pier-walk.html "))
+        args = shlex.split(command)
+        cells = self.result("extract", EXAMPLES / "pier-walk.html", *args[3:])
+        self.assertEqual(cells, ["West Pier", "18 minutes along the river"])
+        self.assertIn(json.dumps(cells, separators=(",", ":")), guide)
+
     def test_examples_readme(self):
         # Reproduce the examples ZIP layout without relying on other project files.
         folder = shutil.copytree(EXAMPLES, self.folder / "examples")
@@ -141,6 +150,16 @@ class Offline(unittest.TestCase):
         story = example("article examples/article.html --text")
         self.assertEqual(len(story.strip().split("\n\n")), 2)
         self.assertNotIn("Subscribe", story)
+        walk = example("article examples/pier-walk.html --text")
+        row = "West Pier 18 minutes along the river"
+        self.assertLess(walk.index("Find the path"), walk.index(row))
+        self.assertLess(walk.index(row), walk.index("Board the ferry"))
+        self.assertIn("adds ten minutes", walk)
+        self.assertNotIn("Buy tickets", walk)
+        notice = json.loads(example("article examples/harbor-notice.html"))
+        self.assertEqual(notice["blocks"], 3)
+        self.assertIn("07:15", notice["text"])
+        self.assertNotIn("Service updates", notice["text"])
         schedule = example("collection examples/collection.html --text")
         self.assertEqual(schedule.strip(), "Ferries\n\nWest Pier 08:30\n\nNorth Pier 09:15")
         urls = json.loads(example("seeds examples/import/pages.csv --from csv"))

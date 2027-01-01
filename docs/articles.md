@@ -1,18 +1,14 @@
 # Extract an article
 
-For the body of a story in Markdown, use [`prose --markdown`](query.md#read-the-body-of-a-story). For pages that combine stories, tables and lists of links, [compare the Markdown readers](pages/api.md#choose-a-markdown-reader). Use `article` for structured metadata and body text together.
+Use `article` when you need the title, author, publication date, and body of one story. Spider reads the saved HTML without executing scripts. It can return a title even when it finds no body.
 
-For a schedule or link directory, [use the collection reader](collections.md). Use `spider article` when you need the text of a story and sites use different layouts. It reads the HTML and selects a region of prose. You can also [extract embedded JSON-LD](jsonld.md) when a publisher supplies structured data, or use a [schema](pages/guide.md) when each value needs a specific selector and validation.
-
-If the normal pass finds no story or heading, Spider can check for a single article inside a page wrapper labeled as a menu, breadcrumb or promotion. It looks for a matching title or a distinct main column. A collection of independent stories can still return no article.
-
-The reader can keep the opening post of a discussion and join a story split across several article elements. It can also omit short pages or include teasers. Compare [measurements on fresh fixtures](../benchmarks/readability/README.md) with [the pages used during development](../benchmarks/quality/README.md) before choosing it for your sources.
-
-## Read a research paper
-
-When you need the discussion section, first run `./spider prose paper.html --markdown`. Check that the heading and the last paragraph survived. A section named `discussion` can contain either the author's analysis or reader comments. Spider looks for repeated paragraphs with citations inside an article with a bibliography. It still filters ordinary comment panels.
-
-Use `./spider markdown paper.html` to inspect the whole page if you need the reference list. Compare any citation links with the original HTML.
+| What do you need?                               | Command                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------- |
+| A story and its metadata                        | [`article`](#read-a-saved-page)                             |
+| Just the words, including table rows in a guide | [`article --text`](#read-a-guide-with-a-table)              |
+| A story with headings and links                 | [`prose --markdown`](query.md#read-the-body-of-a-story)     |
+| Directions, links, and a timetable              | [`markdown --focus`](pages/api.md#choose-a-markdown-reader) |
+| A list of separate stories                      | [`collection`](collections.md)                              |
 
 ## Read a saved page
 
@@ -37,6 +33,34 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 ```
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
+
+## Read a guide with a table
+
+The [walking guide](../examples/pier-walk.html) uses a separate `<article>` for each section. The second section is a table. Check that you get the route, the walking times, and the boarding instructions in order.
+
+```sh
+./spider article examples/pier-walk.html --text
+```
+
+Look for `West Pier 18 minutes along the river` between `Find the path` and `Board the ferry`. Spider flattens table rows to text. To use a time in a trip planner, [verify the row](agents.md#verify-a-fact-in-a-guide) before saving it.
+
+Spider can join a guide with a substantial introduction, at least three prose sections, and one table between them. A table of links, a signup form, or a second table can prevent that recovery. Use a [schema](pages/guide.md) when you need named columns.
+
+## Handle a title with no body
+
+```sh
+./spider article examples/harbor-notice.html
+```
+
+The [notice](../examples/harbor-notice.html) has a section heading above a placeholder that already contains three paragraphs. The title matches the main heading. Spider can recover the single marked article body from that placeholder. Expect `blocks` to be `3` and the text to mention `07:15`.
+
+Check `text` before importing a document. When the reader skips a page, JSON can contain a title with `blocks: 0` and an empty `text`. With `--text`, the same page produces no text and exits with code `1`. Keep that case separate from input errors. Check the saved HTML for the missing paragraph. If the page lists several stories, try the [collection reader](collections.md).
+
+## Read a research paper
+
+When you need the discussion section, first run `./spider prose paper.html --markdown`. Check that the heading and the last paragraph survived. A section named `discussion` can contain either the author's analysis or reader comments. Spider looks for repeated paragraphs with citations inside an article with a bibliography. It still filters ordinary comment panels.
+
+Use `./spider markdown paper.html` to inspect the whole page if you need the reference list. Compare any citation links with the original HTML.
 
 ## Check the metadata
 

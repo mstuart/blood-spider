@@ -42,6 +42,8 @@ Use `spider discover page.html` to find candidate records. Check `issues` and tr
 
 Use `extract INPUT --memory FILE` for layouts the operator already approved. Never pass `learn --approve` unless the operator reviewed those specific snapshots. Recovery is opt-in. Report conflicts and abstentions even if other rows succeeded.
 
+If you need a time or price from a guide, verify the table row and read the surrounding exceptions. Keep literal values separate from calculations. When `article` returns a title with empty `text`, report the missing body. A title alone cannot support a summary.
+
 For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
 
 ## Inspect a page

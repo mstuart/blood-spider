@@ -1,17 +1,13 @@
-# Blood Spider 0.64.0
+# Blood Spider 0.65.0
 
-## Read mixed pages in Node.js and Rust
+## Read a guide or service notice
 
-Try `await spider.markdown(html, { focus: true })` in Node.js or `spider.markdown_focus(&html)?` in Rust. Both clients support batches and persistent workers. [Run the same ferry example in Python, Node.js, or Rust](https://github.com/mstuart/blood-spider/blob/v0.64.0/docs/integrations.md#read-a-mixed-layout).
+Use `./spider article examples/pier-walk.html --text` to read a guide with a table between sections. Then run `./spider article examples/harbor-notice.html` to read a notice whose body sits inside a populated placeholder. Spider can recover both from saved HTML without executing scripts.
 
-## Choose the output an agent needs
+[Check the walking time and the detour before answering a question](https://github.com/mstuart/blood-spider/blob/v0.65.0/docs/agents.md#verify-a-fact-in-a-guide).
 
-The offline `spider_read` tool accepts `prose`, `prose_markdown`, and experimental `focus_markdown`. The tool still reads only supplied HTML. [Check the result field for each mode](https://github.com/mstuart/blood-spider/blob/v0.64.0/docs/pages/guide.md#connect-an-mcp-client).
+## Check what changed
 
-## Keep linked summaries in an archive
+On 330 previously studied articles, Spider recovered two stories and still missed six. One returned exactly the reference text by token sequence. The other included 65 extra words. The median paired time rose 10.2% against 0.64 on this group. Retained memory fell. Outputs on a separate set of 295 articles stayed the same.
 
-The prose reader can now keep an archive in its own table cell when a short note appears outside it. One of 388 previously scored WebMainBench pages improved. The other 387 outputs stayed the same.
-
-## Compare articles and mixed layouts separately
-
-Our earlier description of the 388 WebMainBench pages as articles was incorrect. The source contains mixed layouts and provides no article labels. On 150 known WCXB articles, Trafilatura recovered more reference text on average. Spider finished faster and retained less memory. [Compare all three samples and see where Go Readability used less memory](https://github.com/mstuart/blood-spider/blob/v0.64.0/benchmarks/regions/READERS64.md).
+[Compare the three article groups and two mixed-page samples](https://github.com/mstuart/blood-spider/blob/v0.65.0/benchmarks/regions/READERS65.md).

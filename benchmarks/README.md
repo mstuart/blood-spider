@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.65, [compare the readers across five workloads](regions/READERS65.md). See [why two articles came back](wcxb/guides65/) and how the extra checks affected elapsed time and retained memory.
+
 For 0.64, [compare labeled articles and mixed layouts](regions/READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
 
 For 0.63, [compare the prose and focus readers](regions/PROSE.md) with Trafilatura and check prose scores against Go Readability.

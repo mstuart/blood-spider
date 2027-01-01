@@ -144,8 +144,69 @@ priv fn guide_section(lines: [Passage]) -> bool {
     false
 }
 
+// Check the entire guide only after finding a candidate. A long paragraph
+// inside another table can otherwise look like an extra narrative section.
+priv fn guide_single_table(page: bsoup.Soup, main: bsoup.Node) -> bool {
+    let found = false
+    for node in page.descendants(main) {
+        if !(page.kind(node) is .Tag) || page.name(node) != "table" { continue }
+        if found { return false }
+        found = true
+    }
+    found
+}
+
+priv fn guide_table_context(page: bsoup.Soup, section: bsoup.Node) -> bool {
+    let node = section
+    for _ in 0..32 {
+        node = page.parent(node) ?? return false
+        let tag = page.name(node)
+        if tag != "main" && tag != "div" && tag != "section" { return false }
+        let mark = article_marker(page, node)
+        if prose_form_control(page, node) || page.has_attr(node, "onclick") || page.has_attr(node, "tabindex") ||
+            md_offscreen(page, node) || md_secondary(mark) || md_story_module(mark) ||
+            reading_skip(tag, mark, signal(page, node, "role", ""), false) { return false }
+        if tag == "main" { return true }
+    }
+    false
+}
+
+// A comparison table can take the place of a paragraph in one section
+// of a guide. Require a heading and one regular, noninteractive grid.
+// Check only a top-level section, never a nested article or linked index.
+priv fn guide_table(page: bsoup.Soup, article_node: bsoup.Node, lines: [Passage]) -> bool {
+    if lines.len() < 4 || (lines[0].tag != "h2" && lines[0].tag != "h3") ||
+        lines[0].links != 0 || !useful_passage(lines[0]) || reading_notice(lines[0]) ||
+        !prose_code_allowed(page, article_node) || !guide_table_context(page, article_node) { return false }
+    for i in 1..lines.len() {
+        if lines[i].tag != "tr" && lines[i].tag != "p" { return false }
+    }
+    let found = false
+    for node in page.descendants(article_node) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "a" || tag == "form" || tag == "details" || tag == "summary" ||
+            tag == "object" || tag == "embed" || !prose_code_allowed(page, node) ||
+            reading_skip(tag, article_marker(page, node), signal(page, node, "role", ""), false) { return false }
+        if tag == "p" {
+            let parent = page.parent(node) ?? return false
+            if page.name(parent) != "th" && page.name(parent) != "td" { return false }
+        }
+        if tag != "table" { continue }
+        let grid = MdGrid {}
+        if found || !md_rows(page, node, 0, mut grid) || grid.width < 2 || grid.rows.len() < 3 { return false }
+        found = true
+    }
+    found
+}
+
 priv fn article_guide(state: Reading) -> bool {
-    if state.guide_parts < 3 || state.guide_parts != state.article_count ||
+    // Keep at least three narrative sections. A table may bridge two
+    // of them but cannot stand in for the introduction or either edge.
+    let parts = state.guide_parts
+    if state.guide_table_parts == state.article_count && state.guide_table_after > 0 &&
+        state.guide_table_after < state.guide_parts { parts += 1 }
+    if state.guide_parts < 3 || parts != state.article_count ||
         state.page_headings != 1 || state.headlines != 0 || state.main_span.rank == 0 ||
         state.main_span.start >= state.guide_start || state.main_span.end < state.primary.end { return false }
     for i in state.main_span.start..state.guide_start {

@@ -64,13 +64,13 @@ Try `original.html` in the second command to see a passing result. [Record your 
 | Handle a redesign | [Inspect a conflict](docs/inspect.md) · [Review suggested selectors](docs/adaptive.md) |
 | Crawl a site you have permission to access | [Resume a crawl](docs/pages/guide.md#resume-after-interruption) · [Render JavaScript](docs/browser.md) · [Export saved pages](docs/offline.md) |
 | Use Spider in an application | [Blood](docs/pages/api.md#blood-library) · [Python, Node.js, and Rust](docs/integrations.md) |
-| Connect an agent | [Handle exit codes](docs/agents.md#handle-the-exit-code) · [Offline MCP](docs/pages/guide.md#connect-an-mcp-client) · [Web MCP](docs/webmcp.md) · [llms.txt](docs/llms.txt) |
+| Connect an agent | [Check a fact in context](docs/agents.md#verify-a-fact-in-a-guide) · [Handle exit codes](docs/agents.md#handle-the-exit-code) · [Offline MCP](docs/pages/guide.md#connect-an-mcp-client) · [Web MCP](docs/webmcp.md) · [llms.txt](docs/llms.txt) |
 
 ## Compare readers
 
-Start with [150 labeled articles](benchmarks/wcxb/readers64/) if you need a story body. Spider’s `article` reader finished faster and retained less memory. Trafilatura matched more reference text on average.
+**Articles.** Spider recovered two previously missed stories on a [330-article development set](benchmarks/wcxb/guides65/). In a separate replay of 150 labeled articles, Trafilatura kept more reference text on average. Spider finished faster and retained less memory.
 
-For pages that mix text, links, and tables, [compare two WebMainBench samples](benchmarks/regions/READERS64.md). The report includes page-level losses, empty answers, timings, and commands to reproduce the results.
+**Mixed pages.** Spider scored higher on both WebMainBench samples. On the smaller sample, it lost more individual pages than it won. [Compare scores, page losses, speed, and retained memory](benchmarks/regions/READERS65.md).
 
 ## Build and run
 

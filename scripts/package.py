@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.64.0"
+VERSION = "0.65.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -112,6 +112,11 @@ def check_package(binary, windows):
     run(exe, "discover", "examples/discover.html")
     run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
     run(exe, "article", "examples/article.html", "--text")
+    for sample, expected in (("pier-walk", b"West Pier 18 minutes along the river"),
+                             ("harbor-notice", b"07:15")):
+        body = subprocess.check_output([exe, "article", f"examples/{sample}.html", "--text"], timeout=30)
+        if expected not in body:
+            raise ValueError(f"Missing article text in {sample}")
     run(exe, "jsonld", "examples/jsonld.html", "--type", "Offer")
     queue = folder / "work"
     subprocess.run([exe, "frontier", "enqueue", queue],

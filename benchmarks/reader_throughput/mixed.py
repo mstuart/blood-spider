@@ -22,6 +22,7 @@ from run import digest, f1, require
 
 CLIENT = measure.BINDING / "blood_spider/__init__.py"
 VERSIONS = {"baseline": "spider 0.46.0", "spider": "spider 0.47.0"}
+NEXT = {"baseline": "spider 0.47.0", "spider": "spider 0.48.0"}
 ARCHIVE = "trafilatura_md"
 
 
@@ -47,7 +48,7 @@ def group(keys, rows, previous, cohort):
                 changed_from_baseline=changed, readers=readers, paired=paired)
 
 
-def summarize(report):
+def summarize(report, versions=VERSIONS):
     cohort, previous, _, corpus = p.inputs()
     sample = p.sample(cohort, report["frame_bytes"], False)
     rows = report["rows"]
@@ -59,7 +60,7 @@ def summarize(report):
             require(row[2] <= max(0, row[1] - 3), "impossible four-gram count")
     env = report["environment"]
     require(set(env) == {"python", "versions", "binary_sha256", "client_sha256"}
-            and re.fullmatch(r"3\.12\.\d+", env["python"]) and env["versions"] == VERSIONS,
+            and re.fullmatch(r"3\.12\.\d+", env["python"]) and env["versions"] == versions,
             "wrong versions")
     hashes = env["binary_sha256"]
     require(hashes.keys() == VERSIONS.keys() and len(set(hashes.values())) == 2
@@ -76,9 +77,9 @@ def summarize(report):
     }
 
 
-def verify(report):
+def verify(report, versions=VERSIONS):
     require(set(report) == {"environment", "frame_bytes", "rows", "summary"}, "wrong fields")
-    require(p.canonical(report["summary"]) == p.canonical(summarize(report)), "wrong summary")
+    require(p.canonical(report["summary"]) == p.canonical(summarize(report, versions)), "wrong summary")
 
 
 def read_pages(binary, pages):
@@ -93,7 +94,7 @@ def read_pages(binary, pages):
     return outputs
 
 
-def compare(binaries, corpus, saved=None):
+def compare(binaries, corpus, saved=None, versions=VERSIONS):
     require(sys.version_info[:2] == (3, 12), "use Python 3.12")
     for package, pin in p.prospective.protocol()["packages"].items():
         require(version(package) == pin, f"expected {package}=={pin}")
@@ -109,10 +110,11 @@ def compare(binaries, corpus, saved=None):
     hashes, client = identity()
     if saved:
         env = saved["environment"]
+        require(env["versions"] == versions, "wrong replay versions")
         require((hashes, client) == (env["binary_sha256"], env["client_sha256"]), "reader changed")
     for name, path in binaries.items():
         output = subprocess.check_output([path, "--version"], text=True, timeout=10)
-        require(output.strip() == VERSIONS[name], "wrong " + name + " version")
+        require(output.strip() == versions[name], "wrong " + name + " version")
     # The shared scorer takes a pair with fixed slot names. Relabel the second
     # slot immediately, keeping the archived Trafilatura rows separate.
     outputs = {"spider": read_pages(binaries["spider"], pages),
@@ -124,10 +126,10 @@ def compare(binaries, corpus, saved=None):
     if saved:
         require(rows == saved["rows"], "output, status or counts changed")
         return saved
-    env = dict(python=platform.python_version(), versions=VERSIONS.copy(),
+    env = dict(python=platform.python_version(), versions=versions.copy(),
                binary_sha256=hashes, client_sha256=client)
     report = dict(environment=env, frame_bytes=sizes, rows=rows)
-    report["summary"] = summarize(report)
+    report["summary"] = summarize(report, versions)
     return report
 
 
@@ -138,7 +140,10 @@ def main():
         mode.add_argument("--" + name, type=Path)
     for name in (*VERSIONS, "corpus"):
         cli.add_argument("--" + name, type=Path)
+    cli.add_argument("--pair", choices=("46-47", "47-48"), default="46-47",
+                     help="require the specified pair of Spider releases")
     args = cli.parse_args()
+    versions = NEXT if args.pair == "47-48" else VERSIONS
     inputs = (args.baseline, args.spider, args.corpus)
     if (args.verify and any(inputs)) or (not args.verify and not all(inputs)):
         cli.error("supply --baseline, --spider and --corpus only for measurement or replay")
@@ -147,10 +152,10 @@ def main():
     report = None
     if args.verify or args.replay:
         report = json.loads((args.verify or args.replay).read_bytes(), object_pairs_hook=p.unique)
-        verify(report)
+        verify(report, versions)
     if not args.verify:
         binaries = {name: getattr(args, name).resolve(strict=True) for name in VERSIONS}
-        report = compare(binaries, args.corpus, report)
+        report = compare(binaries, args.corpus, report, versions)
         if args.measure:
             p.prospective.save(args.measure, report)
     print(json.dumps(report["summary"], indent=2))

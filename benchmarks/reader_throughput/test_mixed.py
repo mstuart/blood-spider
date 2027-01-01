@@ -80,6 +80,17 @@ class MixedTest(unittest.TestCase):
                              dict(wins=1, losses=1, ties=386, difference=0))
             self.assertEqual(all_pages["paired"]["spider_minus_trafilatura_md"][metric]["losses"], 1)
 
+    def test_release_pair(self):
+        with self.assertRaises(ValueError):
+            mixed.verify(self.report, mixed.NEXT)
+        with self.assertRaises(ValueError):
+            mixed.compare(self.files, self.corpus, self.report, mixed.NEXT)
+        self.report["environment"]["versions"] = mixed.NEXT.copy()
+        self.report["summary"] = mixed.summarize(self.report, mixed.NEXT)
+        mixed.verify(self.report, mixed.NEXT)
+        with self.assertRaises(ValueError):
+            mixed.verify(self.report)
+
     def test_tampering(self):
         for change in (
             lambda d: d["frame_bytes"].pop(),

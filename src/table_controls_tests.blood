@@ -1,0 +1,118 @@
+namespace spider
+
+priv const BRANCH_SCHEMA: str = r#"{"rows":"tbody tr","key":"slot","fields":[
+    {"name":"slot","css":":scope","attr":"data-slot"},
+    {"name":"copies","css":"td:nth-child(2)","type":"integer"}]}"#
+priv const BRANCH_TABLE: str = r#"<table><thead><tr><th>Branch</th>
+    <th scope=col> <button type=button>In <strong>stock</strong></button> </th>
+    <th scope=col><a href="?sort=loan">On loan</a></th></tr></thead><tbody>
+    <tr data-slot=1><th scope=row>Central</th><td>11</td><td>71</td></tr>
+    <tr data-slot=2><th scope=row>Shore</th><td>21</td><td>81</td></tr></tbody></table>"#
+
+test "sortable headers detect moved columns and allow new values under the same name" {
+    let c = parse_contract(BRANCH_SCHEMA)?
+    let first = record(BRANCH_TABLE,BRANCH_SCHEMA)?
+    let saved = first.expected
+    assert saved[0].fields[1].fingerprint.column == "in stock"
+    assert saved[0].fields[1].fingerprint.prefix.is_empty()
+    let newer = BRANCH_TABLE.replace(">11<",">12<")
+    let memory = read_memory(learn_memory([first.clone(),record(newer,BRANCH_SCHEMA)?])?)?
+    let fresh = newer.replace(">12<",">13<").replace("In <strong>stock</strong>","IN STOCK")
+    assert extract(fresh,c,saved.view_of())?[0].fields[1].value == "13"
+    assert extract_memory(fresh,memory,75)?[0].fields[1].value == "13"
+    let moved = fresh.replace("IN STOCK","Loan").replace("On loan","In stock").replace(">Loan<",">On loan<")
+        .replace(">13</td><td>71<",">73</td><td>13<").replace(">21</td><td>81<",">81</td><td>21<")
+    assert extract(moved,c,saved.view_of())?[0].fields[1].status == "drift"
+    assert recover(moved,c,saved.view_of(),76)?[0].fields[1].status == "drift"
+    let found = recover(moved,c,saved.view_of(),75)?[0].fields[1]
+    assert found.status == "recovered" && found.value == "13"
+    for threshold in [0u64,75u64] {
+        let blocked = extract_memory(moved,memory,threshold)?[0].fields[1]
+        assert blocked.status == "drift" && blocked.value.is_empty()
+    }
+}
+
+test "linked row headings veto recycled keys including in older approvals" {
+    let html = BRANCH_TABLE.replace("Central","<a href=/c>Central</a>").replace("Shore","<button>Shore</button>")
+    let c = parse_contract(BRANCH_SCHEMA)?
+    let first = record(html,BRANCH_SCHEMA)?
+    let second = record(html.replace(">11<",">12<"),BRANCH_SCHEMA)?
+    assert first.expected[0].row_header == .Some("central") && first.expected[1].row_header == .Some("shore")
+    let history = learn_memory([first.clone(),second.clone()])?
+    let legacy = history.replace(",\"row_header\":\"central\"","").replace(",\"row_header\":\"shore\"","")
+    let memory = read_memory(legacy)?
+    let moved = html.replace("Central","SHORE").replace("Shore","Central")
+    let saved = first.expected
+    for rows in [extract(moved,c,saved.view_of())?, recover(moved,c,saved.view_of(),75)?,
+        extract_memory(moved,memory,0)?, extract_memory(moved,memory,75)?] {
+        for row in rows {
+            assert row.fields[0].value == row.key
+            assert row.fields[1].status == "drift" && row.fields[1].value.is_empty()
+        }
+    }
+}
+
+test "only one visible direct heading control with short inline text supplies evidence" {
+    let c = parse_contract(BRANCH_SCHEMA)?
+    let button = "<button type=button>In <strong>stock</strong></button>"
+    let saved = extract(BRANCH_TABLE,c,[])?
+    let long_text = "x".repeat(97)
+    let many = "<i></i>".repeat(14)
+    for invalid in [
+        "Old $button","$button now","<span>$button</span>","$button<a href=/sort>Sort</a>",
+        "<button hidden>In stock</button>","<button><span aria-hidden=true>In stock</span></button>",
+        "<button aria-label=Other>In stock</button>","<a href=/x aria-labelledby=x>In stock</a>",
+        "<button><span aria-label=x>In stock</span></button>","<button><a href=/x>In stock</a></button>",
+        "<button>123</button>","<button>one two three four five six seven</button>",
+        "<button>$long_text</button>", "<button>${many}In stock</button>",
+    ] {
+        let html = BRANCH_TABLE.replace(button,invalid)
+        assert extract(html,c,[])?[0].fields[1].fingerprint.column.is_empty()
+        assert recover(html,c,saved.view_of(),75)?[0].fields[1].status == "drift"
+        assert extract(BRANCH_TABLE.replace("Central",invalid),c,[])?[0].row_header is .None
+    }
+    let duplicate = BRANCH_TABLE.replace(button,"<button>ON LOAN</button>")
+    assert extract(duplicate,c,[])?[0].fields[1].fingerprint.column.is_empty()
+    let override = BRANCH_TABLE.replace("scope=col","scope=col aria-label=Other")
+    assert extract(override,c,[])?[0].fields[1].fingerprint.column.is_empty()
+}
+
+test "explicit table references to a button stay separate from ARIA names" {
+    let c = Contract { rows: "tbody tr", fields: [Field { name: "stock", xpath: "./td[1]" }] }
+    let html = "<table><thead><tr><th id=s scope=col><button>Stock</button></th></tr></thead><tbody><tr><td headers=s aria-labelledby=s>7</td></tr></tbody></table>"
+    let saved = extract(html,c,[])?
+    let fp = saved[0].fields[0].fingerprint
+    assert fp.column == "stock" && fp.reference.is_empty()
+    for bad in ["$html<i id=s>Stock</i>", "<i id=s>Stock</i>$html",html.replace("Stock","Sold")] {
+        assert recover(bad,c,saved.view_of(),75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "older column approvals must reproduce the original prefix and every field" {
+    let fresh = record(BRANCH_TABLE,BRANCH_SCHEMA)?
+    let old = fresh.clone()
+    for i in 0..2 {
+        old.expected[i].fields[1].fingerprint.column = ""
+        old.expected[i].fields[1].fingerprint.prefix = if i == 0 { "central" } else { "shore" }
+    }
+    assert read_snapshot(std.json.encode(old))?.expected == fresh.expected
+    let next = record(BRANCH_TABLE.replace(">11<",">12<"),BRANCH_SCHEMA)?
+    let history = learn_memory([old.clone(),next.clone()])?
+    let memory = read_memory(history)?
+    let shifted = BRANCH_TABLE.replace("In <strong>stock</strong>","Orders")
+    assert extract_memory(shifted,memory,75)?[0].fields[1].detail.contains("snapshot 1 table column")
+    let bad = old.clone()
+    bad.expected[0].fields[1].fingerprint.prefix = "shore"
+    assert (try read_snapshot(std.json.encode(bad))) is .Err(InputError.Snapshot)
+    assert (try learn_memory([bad.clone(),next.clone()])) is .Err(MemoryError.Unverified)
+    bad = old.clone()
+    bad.expected[0].fields[1].fingerprint.column = "on loan"
+    assert (try read_snapshot(std.json.encode(bad))) is .Err(InputError.Snapshot)
+    assert (try learn_memory([bad.clone(),next.clone()])) is .Err(MemoryError.Unverified)
+    bad = old.clone()
+    bad.expected[0].fields[1].value = "71"
+    assert (try learn_memory([bad.clone(),next.clone()])) is .Err(MemoryError.Unverified)
+    let plain = record(BRANCH_TABLE.replace("<button type=button>In <strong>stock</strong></button>","In stock"),BRANCH_SCHEMA)?
+    plain.expected[0].fields[1].fingerprint.column = ""
+    assert (try learn_memory([move plain,move next])) is .Err(MemoryError.Unverified)
+}

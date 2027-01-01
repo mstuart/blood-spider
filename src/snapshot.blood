@@ -50,17 +50,29 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
     move snap
 }
 
+// Before TH controls supplied column names, a cell could carry a neighboring
+// row label or a different duplicate flag. Replay those rules only to check
+// old evidence. Never use the weaker result for matching the current page.
+priv fn legacy_column_rows(doc: Document, plan: PreparedContract) -> Vec<Row> fails { ExtractError } {
+    resolve_fields(doc.page,plan.spec,plan.compiled,[],0,Map.new(),false,Map.new(),true)?
+}
+
 // Version 1 lacked identity markers and stored projected attributes in
 // fingerprints. Early version 2 files lacked context and label uniqueness.
 // Rebuild only the extra metadata from the embedded document.
 // Preserve saved values and the original structure for test and diff.
 priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails { InputError } {
     let contract = plan.spec
-    let rows = plan.extract(snap.html, []) ?? fail InputError.Snapshot
+    let doc = Document.parse(snap.html) ?? fail InputError.Snapshot
+    let rows = doc.extract(plan, []) ?? fail InputError.Snapshot
+    let legacy: Vec<Row> = []
     let positions = row_positions(rows.view_of())
     for i in 0..snap.expected.len() {
         let .Some(at) = positions.get_cloned(snap.expected[i].key) else {
-            if snap.expected[i].row_header.is_some() || snap.expected[i].fields.any({ f => has_saved_group(f.fingerprint) }) { fail .Snapshot }
+            if snap.expected[i].row_header.is_some() ||
+                snap.expected[i].fields.any({ f => has_saved_group(f.fingerprint) || !f.fingerprint.column.is_empty() }) {
+                fail .Snapshot
+            }
             continue
         }
         if snap.expected[i].row_header.is_some() && snap.expected[i].row_header != rows[at].row_header {
@@ -70,6 +82,7 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
         for j in 0..contract.fields.len() {
             let observed = rows[at].fields[j]
             let prior = snap.expected[i].fields[j].fingerprint
+            if !prior.column.is_empty() && prior.column != observed.fingerprint.column { fail .Snapshot }
             if changed_group(prior, observed.fingerprint) { fail .Snapshot }
             if has_saved_group(prior) &&
                 (observed.status != "ok" || snap.expected[i].fields[j].status != "ok") { fail .Snapshot }
@@ -90,7 +103,12 @@ priv fn upgrade_fingerprints(mut snap: Snapshot, plan: PreparedContract) fails {
             fp.price_unit = observed.fingerprint.price_unit.clone()
             fp.price_variant = observed.fingerprint.price_variant.clone()
             if fp.column.is_empty() && !observed.fingerprint.column.is_empty() {
-                // A neighboring row header was previously stored as a field label.
+                if snap.version == 2 {
+                    if legacy.is_empty() { legacy = legacy_column_rows(doc,plan) ?? fail InputError.Snapshot }
+                    let old = legacy[at].fields[j].fingerprint
+                    if old.column.is_empty() && (fp.prefix != old.prefix ||
+                        (fp.repeated_label.is_some() && fp.repeated_label != old.repeated_label)) { fail .Snapshot }
+                }
                 fp.column = observed.fingerprint.column.clone()
                 fp.prefix = observed.fingerprint.prefix.clone()
             }

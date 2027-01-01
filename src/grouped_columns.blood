@@ -5,7 +5,7 @@ priv fn grouped_heading(page: bsoup.Soup, cell: bsoup.Node, scope: str) -> str {
         page.has_attr(cell,"aria-labelledby") || page.has_attr(cell,"aria-colspan") ||
         page.has_attr(cell,"aria-rowspan") || page.has_attr(cell,"aria-colindex") { return "" }
     if page.has_attr(cell,"scope") && std.text.ascii_lower_str(signal(page,cell,"scope","")) != scope { return "" }
-    let name = inline_label(page,cell)
+    let name = table_label(page,cell)
     // Reserve the separator so different group/leaf boundaries never collide.
     if name.contains("|") { return "" }
     move name

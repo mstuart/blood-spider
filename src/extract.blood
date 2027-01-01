@@ -422,7 +422,8 @@ priv fn check_recovery(baseline: [Row], minimum: u64) fails { ExtractError } {
 
 priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledContract,
     baseline: [Row], minimum: u64, positions: Map<str, u64> = Map.new(),
-    compact: bool = false, header_keys: Map<str,str> = Map.new()) -> Vec<Row> fails { ExtractError } {
+    compact: bool = false, header_keys: Map<str,str> = Map.new(),
+    legacy_columns: bool = false) -> Vec<Row> fails { ExtractError } {
     let scopes: Vec<bsoup.Node> = if compiled.rows is .Some(rows) { rows.select(page, page.root()) } else { [page.root()] }
     if scopes.is_empty() { fail .Rows }
     if scopes.len() > 1000 || baseline.len() > 1000 { fail .Limit }
@@ -451,7 +452,7 @@ priv fn resolve_fields(page: bsoup.Soup, contract: Contract, compiled: CompiledC
     let seen = Set.new<str>()
     // Schema-only batch commands publish values and statuses. They have
     // no saved identities to compare and never emit a new baseline.
-    let labels = if compact && baseline.is_empty() { Labels {} } else { index_labels(page) }
+    let labels = if compact && baseline.is_empty() { Labels {} } else { index_labels(page,legacy_columns) }
     labels.compact = compact
     let visits = 0u64
     let size = 0u64

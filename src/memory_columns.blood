@@ -45,7 +45,7 @@ priv fn memory_layout(page: bsoup.Soup, scopes: [bsoup.Node]) -> Option<MemoryLa
                 if head {
                     if page.name(cell) != "th" || (page.has_attr(cell,"scope") &&
                         std.text.ascii_lower_str(signal(page,cell,"scope","")) != "col") { return .None }
-                    let name = inline_label(page,cell)
+                    let name = table_label(page,cell)
                     if name.is_empty() || !seen.insert(name.clone()) { return .None }
                     layout.headings.push(move name)
                 } else if page.name(cell) != "td" || page.has_attr(cell,"scope") { return .None }

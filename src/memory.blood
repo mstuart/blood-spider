@@ -97,6 +97,24 @@ priv fn approved_rows(expected: [Row], observed: [Row]) -> bool {
     true
 }
 
+// A newly decoded heading can also reveal a duplicate of a previously
+// unique name. Never discard a supplied column to make an approval pass.
+priv fn missing_columns(expected: [Row], observed: [Row]) -> bool {
+    if expected.len() != observed.len() { return false }
+    let missing = false
+    for i in 0..expected.len() {
+        if expected[i].fields.len() != observed[i].fields.len() { return false }
+        for j in 0..expected[i].fields.len() {
+            let before = expected[i].fields[j].fingerprint.column
+            let now = observed[i].fields[j].fingerprint.column
+            if before == now { continue }
+            if !before.is_empty() { return false }
+            missing = true
+        }
+    }
+    missing
+}
+
 priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
     if approved.len() < 2 || approved.len() > 8 { fail .Count }
     let revisions: Vec<Revision> = []
@@ -118,7 +136,11 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         // including fingerprints, against the embedded HTML from scratch.
         let doc = Document.parse(snap.html) ?? fail MemoryError.Unverified
         let rows = doc.extract(plan, []) ?? fail MemoryError.Unverified
-        if !approved_rows(snap.expected.view_of(), rows.view_of()) { fail .Unverified }
+        if !approved_rows(snap.expected.view_of(), rows.view_of()) {
+            if !missing_columns(snap.expected.view_of(),rows.view_of()) { fail .Unverified }
+            let legacy = legacy_column_rows(doc,plan) ?? fail MemoryError.Unverified
+            if !approved_rows(snap.expected.view_of(),legacy.view_of()) { fail .Unverified }
+        }
         add_row_headers(rows.view_of(),mut header_keys)
         let layout = approved_layout(doc.page,plan)
         let revision = Revision {

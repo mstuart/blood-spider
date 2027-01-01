@@ -23,7 +23,7 @@ priv fn row_header(page: bsoup.Soup, labels: Labels, scope: bsoup.Node) -> Optio
     let .Some(cell) = header else { return .None }
     let context = field_context(page,page.root(),cell)
     if context == "inactive" || context == "deep" { return .None }
-    let name = inline_label(page,cell)
+    let name = if native { table_label(page,cell) } else { inline_label(page,cell) }
     if name.is_empty() { return .None }
     .Some(move name)
 }

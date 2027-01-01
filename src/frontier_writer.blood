@@ -2,7 +2,7 @@ namespace spider
 
 // A shared WAL connection can still write through its descriptors after a
 // rename. Check all three names again under the guard after each fetch.
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct FrontierFiles {
     main: std.sys.FileId
     wal: std.sys.FileId

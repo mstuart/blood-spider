@@ -80,7 +80,7 @@ test "frontier reuses an idle WAL writer and rolls back an invalid completion" {
         let first = take_work(mut writer,1,60000,false,mut refresh)?
         let lease = first ?? fail bsqlite.Error.Corrupt
         assert writer.idle is .Some(db) && !db.is_in_transaction()
-        let files = writer.files
+        let files = writer.files.clone()
         assert files.is_some()
         // A separate writer can enqueue another visit while the lease is live.
         frontier_load(path,["http://example.test/b"],0)?
@@ -105,10 +105,10 @@ test "frontier refuses a replacement for any open queue file" {
         for name in [path.clone(),"$path-wal","$path-shm"] { std.sys.write_text(name,"")? }
         for name in [path.clone(),"$path-wal","$path-shm"] {
             let files = frontier_files(path)?
-            check_frontier_files(path,.Some(files))?
+            check_frontier_files(path,.Some(files.clone()))?
             std.sys.Fs.rename(name,"$name-old")?
             std.sys.write_text(name,"")?
-            assert (try check_frontier_files(path,.Some(files))) is .Err(.Io)
+            assert (try check_frontier_files(path,.Some(move files))) is .Err(.Io)
         }
     }
 }

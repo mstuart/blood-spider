@@ -1,6 +1,6 @@
 {
   "name": "blood-spider",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "description": "Node.js client for offline extraction and live crawling with the Blood Spider CLI",
   "type": "module",
   "main": "./index.js",

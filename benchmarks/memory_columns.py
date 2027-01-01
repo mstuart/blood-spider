@@ -22,7 +22,8 @@ SCHEMA = dict(rows="tbody tr", key="id", fields=[
       for name, (method, query) in zip(FIELDS, LOCATORS, strict=True)),
 ])
 ORIGINAL = document(POSITIONS, 0)
-PAGES = [document(order, shift) for shift, order in enumerate(permutations(POSITIONS), 1)]
+ORDERS = list(permutations(POSITIONS))
+PAGES = [document(order, shift) for shift, order in enumerate(ORDERS, 1)]
 
 
 def headerless(shift):
@@ -38,8 +39,9 @@ def learn(binary, folder):
         source.write_text(page)
         subprocess.run([binary, "record", source, "--schema", schema, "--output", path],
                        check=True, timeout=10, capture_output=True)
-    for old, name in ((first, "mixed"), (bare, "plain")):
-        subprocess.run([binary, "learn", old, second, "--approve", "--output", folder / name],
+    for old, latest, name in ((first, second, "headed_first"), (second, first, "headed_last"),
+                              (bare, second, "plain")):
+        subprocess.run([binary, "learn", old, latest, "--approve", "--output", folder / name],
                        check=True, timeout=10, capture_output=True)
 
 
@@ -50,7 +52,7 @@ def score(counts, shift, key, index, value):
     counts["withheld" if value is None else "correct" if value == expected else "wrong"] += 1
 
 
-def evaluate(binary, memory, pages, flags):
+def evaluate(binary, memory, pages, flags, check=False):
     frames = "".join(json.dumps(page) + "\n" for page in pages)
     p = subprocess.run([binary, "batch", "extract", "--memory", memory, *flags], input=frames,
                        text=True, timeout=15, capture_output=True)
@@ -70,20 +72,28 @@ def evaluate(binary, memory, pages, flags):
                     data[field] is not None for field in FIELDS):
                 raise ValueError("changed key or inconsistent row")
             for i, name in enumerate(FIELDS):
-                if status[name] != ("drift" if data[name] is None else "ok"):
-                    raise ValueError("unexpected field status")
+                moved = ORDERS[shift - 1][i] != i
+                expected = "ok"
+                if moved:
+                    expected = "recovered" if flags == ["--recover-at", "75"] else "drift"
+                allowed = {"drift"} if data[name] is None else {"ok", "recovered"}
+                if status[name] not in allowed or (check and status[name] != expected):
+                    raise ValueError(f"{memory.name} {flags} page {shift}, {row['key']}.{name} "
+                                     f"has status {status[name]}, expected {expected}")
                 score(counts, shift, row["key"], i, data[name])
     return counts
 
 
-def compare(binary, folder):
-    modes = {}
-    for mode, flags in (("strict", []), ("recover", ["--recover-at", "75"])):
+def compare(binary, folder, check=False):
+    modes = {name: {} for name in ("headed_first", "headed_last")}
+    for mode, flags in (("strict", []), ("recover_75", ["--recover-at", "75"]),
+                        ("recover_76", ["--recover-at", "76"])):
         # With no heading evidence in either snapshot, ordinary matching still works.
-        control = evaluate(binary, folder / "plain", [headerless(1)], flags)
+        control = evaluate(binary, folder / "plain", [headerless(1)], flags, check=True)
         if control["correct"] != 12:
             raise ValueError("headerless control lost fields")
-        modes[mode] = evaluate(binary, folder / "mixed", PAGES, flags)
+        for order, counts in modes.items():
+            counts[mode] = evaluate(binary, folder / order, PAGES, flags, check)
     return modes
 
 
@@ -133,22 +143,25 @@ def peers(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reader", type=Path)
-    parser.add_argument("--previous", type=Path, help="use one earlier memory file with both binaries")
+    parser.add_argument("--previous", type=Path, help="write the memory files with this earlier reader and compare both")
     parser.add_argument("--peers", action="store_true", help="also run local Scrapling and lxml")
-    parser.add_argument("--check", action="store_true", help="require 72 correct and 216 withheld per mode")
+    parser.add_argument("--check", action="store_true", help="require correct statuses and values in both approval orders")
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:
         folder = Path(tmp)
         learn((args.previous or args.reader).resolve(), folder)
-        results = dict(current=compare(args.reader.resolve(), folder))
+        results = dict(current=compare(args.reader.resolve(), folder, args.check))
         if args.previous:
             results["previous"] = compare(args.previous.resolve(), folder)
         if args.peers:
             results.update(peers(folder))
     print(json.dumps(results, indent=2))
-    if args.check and any(counts != dict(correct=72, wrong=0, withheld=216)
-                          for counts in results["current"].values()):
-        raise SystemExit("review native table headings in memory")
+    if args.check:
+        for modes in results["current"].values():
+            for mode, counts in modes.items():
+                withheld = 0 if mode == "recover_75" else 216
+                if counts != dict(correct=288 - withheld, wrong=0, withheld=withheld):
+                    raise SystemExit(f"review native table headings in memory ({mode})")
 
 
 if __name__ == "__main__":

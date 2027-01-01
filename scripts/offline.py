@@ -234,6 +234,17 @@ class Offline(unittest.TestCase):
         self.assertEqual(self.cli("article", example, "--large-file", "--text", "--resolve-streams"),
                          resolved["text"] + "\n")
         unsupported = raw.replace('$RS("S:a","P:a")', '$RS("S:a","P:b")')
+        loading = '<div class="loading"><div></div></div>'
+        self.assertEqual(raw.count(loading), 1)
+        siblings = raw.replace(loading, '<div class="headline"></div>\n<div class="body"><div></div></div>')
+        busy = raw.replace(loading, '<div></div><div><button>Retry</button></div>')
+        frames = "".join(json.dumps(page) + "\n" for page in (siblings, busy, siblings))
+        output = self.cli("batch", "article", "--resolve-streams", stdin=frames, code=1)
+        first, rejected, last = map(json.loads, output.splitlines())
+        self.assertEqual(first, {"ok": True, "article": resolved})
+        self.assertFalse(rejected["ok"])
+        self.assertEqual(rejected["article"]["text"], "")
+        self.assertEqual(last, first)
         ordinary = (EXAMPLES / "article.html").read_text(encoding="utf-8")
         frames = "".join(json.dumps(text) + "\n" for text in (unsupported, raw, ordinary))
         output = self.cli("batch", "article", "--resolve-streams", stdin=frames, code=1)

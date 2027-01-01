@@ -134,6 +134,21 @@ class SessionTest(unittest.TestCase):
                     if send:
                         session.extract(HTML)
 
+    def test_oversized_pages_rejected_before_encoding(self):
+        oversized = "x" * (4 * 1024**2 - 1)
+        half = "x" * (2 * 1024**2)
+        with self.spider.extract_session(schema=self.schema) as session:
+            with patch("blood_spider.json.dumps", side_effect=AssertionError("encoded oversized page")):
+                with self.assertRaisesRegex(ValueError, "page 1 exceeds 4 MiB"):
+                    session.extract(oversized)
+                with self.assertRaisesRegex(ValueError, "page 1 exceeds 4 MiB"):
+                    self.spider.archive_links([{"url": half, "html": half}])
+            with self.assertRaisesRegex(ValueError, "1000 pages"):
+                session.extract_many([""] * 1000 + [oversized])
+            with self.assertRaisesRegex(ValueError, "page 1 exceeds 4 MiB"):
+                session.extract("é" * (2 * 1024**2))
+            self.assertEqual(session.extract(HTML)[0].data, {"fare": 43})
+
     def test_invalid_batch_sends_nothing(self):
         with self.spider.extract_session(schema=self.schema) as session:
             with self.assertRaises(TypeError):

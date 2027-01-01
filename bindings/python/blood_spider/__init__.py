@@ -384,20 +384,29 @@ def _frames(pages: Iterable[str | ArchivePage], *, archive: bool = False) -> tup
     data = bytearray()
     count = 0
     item: str | dict[str, str]
+    frame_limit = 4 * 1024**2
+    batch_error = "split batches larger than 1000 pages or 16 MiB"
     for count, page in enumerate(pages, 1):
+        if count > 1000:
+            raise ValueError(batch_error)
         if archive:
             if not isinstance(page, dict) or page.keys() != {"url", "html"}:
                 raise TypeError("expected an archive page with url and html")
             item = {"url": _string(page["url"]), "html": _string(page["html"])}
+            minimum = len(item["url"]) + len(item["html"]) + len('{"url":"","html":""}')
         else:
             item = _string(page)
-        frame = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-        if len(frame) > 4 * 1024**2:
+            minimum = len(item) + 2
+        # Each character needs at least one UTF-8 byte. JSON escapes can need more.
+        if minimum > frame_limit:
             raise ValueError(f"encoded page {count} exceeds 4 MiB")
+        frame = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(frame) > frame_limit:
+            raise ValueError(f"encoded page {count} exceeds 4 MiB")
+        if len(data) + len(frame) + 1 > 16 * 1024**2:
+            raise ValueError(batch_error)
         data.extend(frame)
         data.append(10)
-        if count > 1000 or len(data) > 16 * 1024**2:
-            raise ValueError("split batches larger than 1000 pages or 16 MiB")
     return data, count
 
 

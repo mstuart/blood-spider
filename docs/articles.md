@@ -62,6 +62,8 @@ Look for the volunteers’ bird count in the third paragraph. A separate hidden 
 
 The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. For an empty result, Spider can recognize a limited set of React placement instructions in saved HTML. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
 
+If the saved page contains loading boxes, look between the template and its closing marker. In this checkout, the retry accepts up to 16 empty `div` elements in that space, including nested boxes and siblings. The boxes can have a class. Text, a button or an ID in any box stops the retry. For example, a headline placeholder followed by an empty body placeholder can resolve, but a visible **Retry** button means the page needs review.
+
 A retry needs one substantial headline that agrees with the page title, at least four substantial paragraphs, and a common source for the selected text. A missing instruction, ambiguous heading, or unsupported script can leave the body empty. Keep the original file for review. Use a browser to save the rendered page if the body arrives in a later request.
 
 | Input                            | How to opt in                            |

@@ -256,7 +256,13 @@ priv fn prose_cell(page: bsoup.Soup, frame: ProseFrame, mut parent: ProseFrame) 
         found = .Some(ProseColumn { node: frame.node, words: frame.words, linked: frame.linked, paragraphs: frame.paragraphs })
     }
     if found is .Some(_) {
-        if parent.column is .Some(_) { parent.competing = true }
+        if parent.column is .Some(previous) {
+            parent.competing = true
+            // Keep a marked story regardless of whether the extra cell
+            // appears before or after it. Two stories fail the paragraph
+            // count check in prose_layout.
+            if page.name(previous.node) == "div" { return }
+        }
         parent.column = found
     }
 }
@@ -266,7 +272,12 @@ priv fn prose_cell(page: bsoup.Soup, frame: ProseFrame, mut parent: ProseFrame) 
 // navigation outside the proposed column and no competing paragraphs.
 priv fn prose_layout(page: bsoup.Soup, frame: ProseFrame) -> Option<ProseColumn> {
     let column = frame.column ?? return .None
-    if frame.competing || frame.linked < column.linked + 12 ||
+    // A line-broken address or timetable can qualify as a second
+    // column. Rescue only an explicit story holding every substantial
+    // paragraph, and only if link density would discard the entire cell.
+    if frame.competing && (page.name(column.node) != "div" ||
+        column.paragraphs < 3 || frame.linked * 2 <= frame.words) { return .None }
+    if frame.linked < column.linked + 12 ||
         frame.paragraphs != column.paragraphs ||
         (column.words - column.linked) * 2 < frame.words - frame.linked ||
         !prose_mixed_safe(page, column.node, .Some(frame.node)) { return .None }

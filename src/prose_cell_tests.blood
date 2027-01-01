@@ -80,3 +80,23 @@ test "prose finds a marked story within a link-heavy table cell" {
         assert prose_markdown("$start$inside$end")?.is_empty()
     }
 }
+
+test "prose keeps a marked story beside a line broken cell only when navigation would hide both" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let body = "<p>$line</p><p>$line</p><p>$line</p><p>$line</p>"
+    let story = "<td><div class='story'>$body</div></td>"
+    let other = "<td>Office hours<br>$line<br>$line<br>$line</td>"
+    let links = "<a href='/'>Yesterday today tomorrow current archive letters news opinions weather travel sports schedules directory</a>".repeat(14)
+    let start = "<table><tr><td>$links<table><tr>"
+    let end = "</tr></table></td></tr></table>"
+    for pair in ["$other$story", "$story$other"] {
+        let html = "$start$pair$end"
+        assert prose_text(html)? == "$line $line $line $line"
+        assert prose_markdown(html)? == "$line\n\n$line\n\n$line\n\n$line\n"
+        assert prose_text(html.replace(links, ""))?.contains("Office hours")
+        assert prose_text(html.replace("class='story'", ""))?.is_empty()
+        assert prose_text(html.replace("class='story'", "class='story related'"))?.is_empty()
+        assert prose_text(html.replace("Office hours", "<p>$line</p>"))?.is_empty()
+    }
+    assert prose_text("$start$story$story$end")?.is_empty()
+}

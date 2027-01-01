@@ -23,6 +23,11 @@ from run import digest, f1, require
 CLIENT = measure.BINDING / "blood_spider/__init__.py"
 VERSIONS = {"baseline": "spider 0.46.0", "spider": "spider 0.47.0"}
 NEXT = {"baseline": "spider 0.47.0", "spider": "spider 0.48.0"}
+PAIRS = {
+    "46-47": VERSIONS,
+    "47-48": NEXT,
+    "48-49": {"baseline": "spider 0.48.0", "spider": "spider 0.49.0"},
+}
 ARCHIVE = "trafilatura_md"
 
 
@@ -140,10 +145,10 @@ def main():
         mode.add_argument("--" + name, type=Path)
     for name in (*VERSIONS, "corpus"):
         cli.add_argument("--" + name, type=Path)
-    cli.add_argument("--pair", choices=("46-47", "47-48"), default="46-47",
+    cli.add_argument("--pair", choices=tuple(PAIRS), default="46-47",
                      help="require the specified pair of Spider releases")
     args = cli.parse_args()
-    versions = NEXT if args.pair == "47-48" else VERSIONS
+    versions = PAIRS[args.pair]
     inputs = (args.baseline, args.spider, args.corpus)
     if (args.verify and any(inputs)) or (not args.verify and not all(inputs)):
         cli.error("supply --baseline, --spider and --corpus only for measurement or replay")

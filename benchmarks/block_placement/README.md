@@ -40,3 +40,19 @@ For a new report use a fresh path and set `py` to a local interpreter with the [
 ```
 
 Verification regenerates the fixtures, checks source and Markdown hashes, validates reply identities and recalculates scores from saved text and link evidence. A checksum detects changes but cannot authenticate a report. Replay repeats extraction and Markdown parsing, checking both binary identities, package versions and every result.
+
+## What changes with the headline included?
+
+The [supplemental runner](titles.py) sends all 48 pages to one Spider binary twice. The first batch uses `batch prose --markdown --large-file`. The second appends `--include-title`. Both use the original protocol 1 labels, which already include the headline. The report preserves each mode’s Markdown, replies and scores. It also lists the pages where the only change was adding `# `, the exact headline and two newlines before an unchanged body with at least one rendered word.
+
+The comparison reuses both Trafilatura configurations from [the Spider 0.50 and 0.52 report](placement52.json). Each run, verification and replay checks the pinned report digest and recalculates the peer scores from that archive. Only the Spider batches run again during replay. The supplement records the runner digest, both command lines and the shared binary hash.
+
+From the repository root, choose an unused output path. Measurement and replay need the Markdown parser dependencies listed above. Tests simulate both Spider batches and use only the standard library.
+
+```sh
+g=benchmarks/block_placement
+python3 -IBS "$g/test_titles.py"
+"$py" -IB "$g/titles.py" --spider ./spider --run titles.json
+python3 -IBS "$g/titles.py" --verify titles.json
+"$py" -IB "$g/titles.py" --spider ./spider --replay titles.json
+```

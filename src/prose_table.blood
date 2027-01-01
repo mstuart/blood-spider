@@ -79,6 +79,10 @@ priv fn prose_table_labels(page: bsoup.Soup, table: bsoup.Node, parent: bsoup.No
         if page.name(parent) != "div" ||
             !signal(page, parent, "class", "").split_whitespace().any({ token => token == "entry-content" }) { return false }
         let owner = page.parent(parent) ?? return false
+        if page.name(owner) == "div" &&
+            signal(page, owner, "class", "").split_whitespace().any({ token => token == "entry-body" }) {
+            owner = page.parent(owner) ?? return false
+        }
         if page.name(owner) != "article" { return false }
     }
     for cell in page.children(row) {
@@ -86,6 +90,15 @@ priv fn prose_table_labels(page: bsoup.Soup, table: bsoup.Node, parent: bsoup.No
         if page.name(cell) != "td" || !prose_cell_wrapper(page, cell, "strong") { return false }
     }
     prose_table_neighbor(page, table, true) && prose_table_neighbor(page, table, false)
+}
+
+// A custom element can carry a fallback value in the saved HTML. Keep
+// only text leaves inside an already validated, single-paragraph cell.
+priv fn prose_table_value(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool {
+    if !tag.contains("-") || page.has_attr(node, "role") || page.has_attr(node, "href") ||
+        page.has_attr(node, "contenteditable") || !prose_links_allowed(page, node) { return false }
+    let parent = page.parent(node) ?? return false
+    page.name(parent) == "p" && prose_code_inline(page, node) && !page.clean_text(node).is_empty()
 }
 
 // The Markdown writer skips hidden rows, accepts headerless tables and
@@ -108,7 +121,8 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         let tag = page.name(node)
         if tag != "thead" && tag != "tbody" && tag != "tr" && tag != "th" && tag != "td" &&
             tag != "a" && tag != "span" && tag != "b" && tag != "strong" && tag != "em" &&
-            tag != "code" && tag != "p" && tag != "i" && tag != "small" && tag != "sup" && tag != "sub" && tag != "br" { return false }
+            tag != "code" && tag != "p" && tag != "i" && tag != "small" && tag != "sup" && tag != "sub" &&
+            tag != "br" && !prose_table_value(page, node, tag) { return false }
         if tag == "p" {
             let cell = page.parent(node) ?? return false
             if (page.name(cell) != "td" && page.name(cell) != "th") ||

@@ -1,0 +1,3271 @@
+{
+  "protocol": 1,
+  "source_sha256": {
+    "block_placement/fixtures.py": "230ab091d476fd812f70e94286ad27b8113c9468f800f8a734169766b451572b",
+    "block_placement/run.py": "754486e317f0e2a9d53b7df480fcdb287caf790a75c698a011e0a298401a0949",
+    "numbered_code/run.py": "e3f74aa797f9da5d9420d07e0eea9f5177589f11cf546eac10502ecd68cae108",
+    "prose_tables/run.py": "8ab720263642984db1b0c1442cc56919ed67e4bb3d88056f5f7692eafa4aae38",
+    "webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4"
+  },
+  "command": [
+    "batch",
+    "prose",
+    "--markdown",
+    "--large-file"
+  ],
+  "options": {
+    "trafilatura": {
+      "output_format": "markdown",
+      "include_comments": false
+    },
+    "trafilatura_links": {
+      "output_format": "markdown",
+      "include_comments": false,
+      "include_links": true
+    }
+  },
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  },
+  "builds": {
+    "before": {
+      "version": "spider 0.50.0",
+      "sha256": "a93870a57ee68804d671ffac0db364487a9a5335999cecd6f538c8189ae9db41",
+      "exit": 0
+    },
+    "spider": {
+      "version": "spider 0.52.0",
+      "sha256": "b3773781092574626e5891038672361eaf83352508f6a2fff074a7d46b9be3a1",
+      "exit": 0
+    }
+  },
+  "summary": {
+    "before": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9500416465560334,
+        "covered": 48,
+        "ordered_article": 0,
+        "retained": 6,
+        "exact_block": 4,
+        "links": 18,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 0.950704596156652,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 2,
+        "exact_block": 2,
+        "links": 10,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 0.95150855914123,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 2,
+        "exact_block": 0,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 0.9479117843702182,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 2,
+        "exact_block": 2,
+        "links": 8,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      }
+    },
+    "spider": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9578824873893269,
+        "covered": 48,
+        "ordered_article": 0,
+        "retained": 12,
+        "exact_block": 12,
+        "links": 18,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 0.950704596156652,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 2,
+        "exact_block": 2,
+        "links": 10,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 0.9750310816411107,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 0.9479117843702182,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 2,
+        "exact_block": 2,
+        "links": 8,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      }
+    },
+    "trafilatura": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9860365198711063,
+        "covered": 48,
+        "ordered_article": 32,
+        "retained": 16,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 24
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 0.9693877551020409,
+        "covered": 16,
+        "ordered_article": 8,
+        "retained": 0,
+        "exact_block": 0,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 0.9887218045112782,
+        "covered": 16,
+        "ordered_article": 8,
+        "retained": 8,
+        "exact_block": 0,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 1.0,
+        "covered": 16,
+        "ordered_article": 16,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      }
+    },
+    "trafilatura_links": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9860365198711063,
+        "covered": 48,
+        "ordered_article": 32,
+        "retained": 16,
+        "exact_block": 8,
+        "links": 32,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 24
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 0.9693877551020409,
+        "covered": 16,
+        "ordered_article": 8,
+        "retained": 0,
+        "exact_block": 0,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 0.9887218045112782,
+        "covered": 16,
+        "ordered_article": 8,
+        "retained": 8,
+        "exact_block": 0,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 1.0,
+        "covered": 16,
+        "ordered_article": 16,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 32,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      }
+    }
+  },
+  "expected": {
+    "article_list_body_light": {
+      "html_sha256": "03078516133a6a27592cad12d6bc6fac8993a501cda14ca68091f56b8089d282",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "article_list_body_dense": {
+      "html_sha256": "b323288846bd37f431d9b21d19c47dd4f5fd7794ea016b7c64c0a37a3d4bb5dd",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "article_list_related_light": {
+      "html_sha256": "25675b93afd06d25bd80b3de67bd1f6463947a9971760c7ccb2e4890f3a896b3",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "article_list_related_dense": {
+      "html_sha256": "9432833fb5b1fd72ad371bb9d06d556aa68b7f01961dcf24caf411e507e1b3e6",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "article_code_body_light": {
+      "html_sha256": "a767a6a36a5ea2215b5bef2ce2e3d98e9331f842ad294620b3ac722953272c4d",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "article_code_body_dense": {
+      "html_sha256": "2c7cd17faaf84af41f37e567b50cdea34c05ac03c534aac0bf359f1db62093f9",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "article_code_related_light": {
+      "html_sha256": "eb057c58a8c1e951e525e24da8a78344798a0f832eac58aa7d04dff3a7d63277",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "article_code_related_dense": {
+      "html_sha256": "12370aeb8179a67be9840880cf4e8b6426461c31fe4a57f2667ba14292913de8",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "article_table_body_light": {
+      "html_sha256": "51f0d731ed1f1fc9d3213f7c6b8e27058aad48fe0d23262f6c99c46c03cb3e26",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "article_table_body_dense": {
+      "html_sha256": "42dfaa98fe38db0b07f30c017b488402b8387f50769664d05c805429f215a0d2",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "article_table_related_light": {
+      "html_sha256": "931a3523c565eef2d3cb35a6fc6f39f600252756701419250c9af5e24c3588da",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "article_table_related_dense": {
+      "html_sha256": "5d0dde75e97e8af27cc8879d8b05ddf434e276fc668cf49ac9cdbf52a0cdb92f",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "main_list_body_light": {
+      "html_sha256": "99431ca0c1d7e3b1055845fd156d27afab5b0e21bc04e834ea8f2d6f3814eee8",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "main_list_body_dense": {
+      "html_sha256": "0af133924e9b788b4894c9ead52e64f8338aa2bc43a7b04d77768eaaf05dfd84",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "main_list_related_light": {
+      "html_sha256": "d85d55afa5327829c71d815f20403660ced6d2504fde63cd24dfc3f0e12eccd3",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "main_list_related_dense": {
+      "html_sha256": "c22743de92d2e554425640108a5b685d29223ac1ee9608f05b2c2b725a25fa4a",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "main_code_body_light": {
+      "html_sha256": "e542000894eb5a1e6694ff6b81746694e9aa4e9b3113456b523679a5e4dd06be",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "main_code_body_dense": {
+      "html_sha256": "2f4fa0bd0c9210128b58bf7c15096bdc035929a588e72de70d01be9d7b519572",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "main_code_related_light": {
+      "html_sha256": "636552580c763e9d551df5d52a0b0760dfbe63071ef3e5de7a13ab86c0c6be40",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "main_code_related_dense": {
+      "html_sha256": "c7ebb3e9c653ff702a25db84e23a651711e2eecb88b69e89ac5ec01cf64679f3",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "main_table_body_light": {
+      "html_sha256": "65448cc1abaa72db2b7a12c099f8fbcf23f94458a0484f28dedf6d75c04bff01",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "main_table_body_dense": {
+      "html_sha256": "b93ff2ff88a3d53664f06af621ab27fea905152ddfacfdddaabbd4ea12cdb594",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "main_table_related_light": {
+      "html_sha256": "5cf7cec1b0857ff33b67b56fa40519f26d5de06d10bf534660ffd53dcb2271c4",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "main_table_related_dense": {
+      "html_sha256": "c346bf2231c50bfbea8766ab4e3622b9a955255d0bb29af3f8a723346b71ba42",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "schema_list_body_light": {
+      "html_sha256": "2189207f86ed188bbad64004efc450469cd08467605e5a5d67574f9d226c2126",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "schema_list_body_dense": {
+      "html_sha256": "8396c071523d89ce5c30754021f63d65ffa9d3deca189b8672f78d41e7c47037",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "schema_list_related_light": {
+      "html_sha256": "ae27059ad18b16f9e20324832fca66e5e34aecc6e154233e00cb5942f026e93b",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "schema_list_related_dense": {
+      "html_sha256": "5aa1942d7f933d5a4404daa148995262250858c97a6d674196880b3b46c61951",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "schema_code_body_light": {
+      "html_sha256": "f3c9ac9be9b833263d3090b25c80b1d29b9bc052abcc87e19ae5dd8ed303ed2a",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "schema_code_body_dense": {
+      "html_sha256": "fbdfae6a0225186c53e6310b44bf37d9eaeaf1915b4dd97e0ca9e442ed62bdf7",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "schema_code_related_light": {
+      "html_sha256": "e033450c936af122f7bf0f0854498566408bff8bf2821b1242cb7737f53f9082",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "schema_code_related_dense": {
+      "html_sha256": "07b20ffe88bbbb338d05ff47e8858bcffce7b20021ba97fe62e49f79f7d08e24",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "schema_table_body_light": {
+      "html_sha256": "e2dc7d6a5b12652be9e185d59aaf544802794f035459a7b1cc90e9bcc1a0c38f",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "schema_table_body_dense": {
+      "html_sha256": "ec0292095b846d4bdaefa1af2bdb568362f237835f93f4f6b70ced1524b50171",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "schema_table_related_light": {
+      "html_sha256": "e239404870901294b771309d724205144ac4e0f0237fd329435b2f63380b1666",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "schema_table_related_dense": {
+      "html_sha256": "55aaec6a73b8d76a4c7fb444e7a823fb98e80bf9a488978fb7b620d673c0f4b6",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "authored_list_body_light": {
+      "html_sha256": "bc512ae14bb24a5f23b3e875a12f3332617677312b94c77d7413ad317d256c9c",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "authored_list_body_dense": {
+      "html_sha256": "ccd07e0fd8c8c2d168ec96d2b6cae7fe3031c9c59fa86bb7b172b7dc52d1cd6f",
+      "gold_sha256": "da8af3cb25a02d5e5943ce5b1fdd44ae7c73970d838d262980566fdbffab30c7",
+      "words": 130,
+      "block_words": 15,
+      "links": 5
+    },
+    "authored_list_related_light": {
+      "html_sha256": "0d97a42b3c73f819426ef62d3b23b9c8edfbaffcb0f1de4bee5c1985f02c09d1",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "authored_list_related_dense": {
+      "html_sha256": "12a41798d2c600e04cf393c0593115d347d264dbbf8540cdeb50cb16d85f2ec6",
+      "gold_sha256": "2ff219f2f95ac5b9ac1a9eac303d5729d11257aabe19176b0eb9ba64d5ed5737",
+      "words": 115,
+      "block_words": 15,
+      "links": 5
+    },
+    "authored_code_body_light": {
+      "html_sha256": "769c08605571ab78b19f4f52f1c5c27149637618c1a9a8f3f342e7dcae9df6ee",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "authored_code_body_dense": {
+      "html_sha256": "9e4a7e8d87eb98a317d6862960121f66045adfba859375244a73cb67616a2b9e",
+      "gold_sha256": "1428262ba3aba084f55525a2a13d101a5572fbf038a38e51484c6ba26879f8ea",
+      "words": 130,
+      "block_words": 13,
+      "links": 0
+    },
+    "authored_code_related_light": {
+      "html_sha256": "08e01c07e8e89cfe8e9bb851bf6ccfe9639c1b3f13d120976d232ae5fa348f83",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "authored_code_related_dense": {
+      "html_sha256": "9199aabb81f0a82f1126d838edef032303681537d528f3c9b5d76507853a6ef9",
+      "gold_sha256": "b5e82ae9beb00f5e9c4072b5c84b3cbbb927d440c76ef6dae9e7562e5ff92d4b",
+      "words": 117,
+      "block_words": 13,
+      "links": 0
+    },
+    "authored_table_body_light": {
+      "html_sha256": "031e03cb8b2b06072cc3a5c95d10ed57e8a03a4f778dcdf61a8d29f0213494a8",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "authored_table_body_dense": {
+      "html_sha256": "03f88c2a67480d6f1360a112ae5895263d878b0d917ce4fec87ffada9ddf8314",
+      "gold_sha256": "fcac5d454554b2e0866658296bd23aa83f597c258f8266e0f335b6e23c441cae",
+      "words": 132,
+      "block_words": 17,
+      "links": 4
+    },
+    "authored_table_related_light": {
+      "html_sha256": "2e8cb1db611a1ddb0b43abb1659e398550e548ef57dcf0c077d78102b24da2e3",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    },
+    "authored_table_related_dense": {
+      "html_sha256": "aa1c182bd1b3b72601c58e99ed8cac86172e1d19628a4b15528486353e2e895d",
+      "gold_sha256": "dfa6f70a98f5766efe675c1405faac668c749682d685309339eaaa08320389b3",
+      "words": 115,
+      "block_words": 17,
+      "links": 4
+    }
+  },
+  "scores": {
+    "article_list_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "article_list_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "article_list_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_list_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_code_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "article_code_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "article_code_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_code_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_table_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "article_table_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "article_table_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_table_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_list_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "main_list_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "main_list_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_list_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_code_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "main_code_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "main_code_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_code_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_table_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "main_table_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "main_table_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_table_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_list_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "schema_list_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9121338912133892,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "schema_list_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_list_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_code_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "schema_code_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.921161825726141,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "schema_code_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_code_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_table_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "schema_table_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9045643153526971,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "schema_table_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_table_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_list_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "authored_list_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9387755102040817,
+        "ordered_article": false,
+        "retained": false,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "authored_list_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_list_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_code_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9538461538461539,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "authored_code_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9538461538461539,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 0.9774436090225563,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": false,
+        "links": 0
+      }
+    },
+    "authored_code_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_code_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_table_body_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "authored_table_body_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "authored_table_related_light": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_table_related_dense": {
+      "before": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "spider": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "trafilatura": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      },
+      "trafilatura_links": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    }
+  },
+  "replies": {
+    "article_list_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "article_list_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "article_list_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "article_list_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "article_code_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "article_code_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "article_code_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "article_code_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "article_table_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "article_table_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "article_table_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "article_table_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "main_list_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "main_list_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "main_list_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "main_list_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "main_code_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "main_code_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "main_code_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "main_code_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "main_table_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "main_table_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "main_table_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "main_table_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "schema_list_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "schema_list_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "schema_list_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "schema_list_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "schema_code_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "schema_code_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "schema_code_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "schema_code_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "schema_table_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "schema_table_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "schema_table_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "schema_table_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "authored_list_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "authored_list_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "authored_list_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "authored_list_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa"
+      }
+    },
+    "authored_code_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ca8f5881c3649eab3fba567351f3e2c03cab0297b4a7996a5b909038d881e530"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "authored_code_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "ca8f5881c3649eab3fba567351f3e2c03cab0297b4a7996a5b909038d881e530"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439"
+      }
+    },
+    "authored_code_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "authored_code_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3"
+      }
+    },
+    "authored_table_body_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "authored_table_body_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6"
+      }
+    },
+    "authored_table_related_light": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    },
+    "authored_table_related_dense": {
+      "before": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "spider": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "trafilatura": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      },
+      "trafilatura_links": {
+        "status": "ok",
+        "markdown_sha256": "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841"
+      }
+    }
+  },
+  "outputs": {
+    "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0": {
+      "markdown": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": []
+    },
+    "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625": {
+      "markdown": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83": {
+      "markdown": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": []
+    },
+    "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf": {
+      "markdown": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\n- [Willow Bend Footbridge](https://trails.example.invalid/map/1)\n- [Juniper Meadow Stile](https://trails.example.invalid/map/2)\n- [Osprey Marsh Hide](https://trails.example.invalid/map/3)\n- [Cedar Ridge Cairn](https://trails.example.invalid/map/4)\n- [Slate Quarry Overlook](https://trails.example.invalid/map/5)\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n \n Willow Bend Footbridge \n Juniper Meadow Stile \n Osprey Marsh Hide \n Cedar Ridge Cairn \n Slate Quarry Overlook \n \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": [
+        [
+          "Willow Bend Footbridge",
+          "https://trails.example.invalid/map/1"
+        ],
+        [
+          "Juniper Meadow Stile",
+          "https://trails.example.invalid/map/2"
+        ],
+        [
+          "Osprey Marsh Hide",
+          "https://trails.example.invalid/map/3"
+        ],
+        [
+          "Cedar Ridge Cairn",
+          "https://trails.example.invalid/map/4"
+        ],
+        [
+          "Slate Quarry Overlook",
+          "https://trails.example.invalid/map/5"
+        ]
+      ]
+    },
+    "ca8f5881c3649eab3fba567351f3e2c03cab0297b4a7996a5b909038d881e530": {
+      "markdown": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n| Line |  |\n| --- | --- |\n| [1](#L1) | def overnight\\_risk(samples): |\n| [2](#L2) | coldest = min(samples) |\n| [3](#L3) | if coldest &lt; 0: |\n| [4](#L4) | return \"freeze\" |\n| [5](#L5) | return \"clear\" |\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n \n \n \n Line \n \n \n \n \n \n 1 \n def overnight_risk(samples): \n \n \n 2 \n coldest = min(samples) \n \n \n 3 \n if coldest < 0: \n \n \n 4 \n return \"freeze\" \n \n \n 5 \n return \"clear\" \n \n \n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": [
+        [
+          "1",
+          "#L1"
+        ],
+        [
+          "2",
+          "#L2"
+        ],
+        [
+          "3",
+          "#L3"
+        ],
+        [
+          "4",
+          "#L4"
+        ],
+        [
+          "5",
+          "#L5"
+        ]
+      ]
+    },
+    "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62": {
+      "markdown": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\n| Orchard | Variety | Baskets |\n| --- | --- | --- |\n| [Birch Hollow](https://growers.example.invalid/profile/1) | Cortland | 17 |\n| [Hilltop](https://growers.example.invalid/profile/2) | Gala | 26 |\n| [Fox Glen](https://growers.example.invalid/profile/3) | Russet | 14 |\n| [Brookfield](https://growers.example.invalid/profile/4) | Bramley | 32 |\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n \n \n \n Orchard \n Variety \n Baskets \n \n \n \n \n Birch Hollow \n Cortland \n 17 \n \n \n Hilltop \n Gala \n 26 \n \n \n Fox Glen \n Russet \n 14 \n \n \n Brookfield \n Bramley \n 32 \n \n \n \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": [
+        [
+          "Birch Hollow",
+          "https://growers.example.invalid/profile/1"
+        ],
+        [
+          "Hilltop",
+          "https://growers.example.invalid/profile/2"
+        ],
+        [
+          "Fox Glen",
+          "https://growers.example.invalid/profile/3"
+        ],
+        [
+          "Brookfield",
+          "https://growers.example.invalid/profile/4"
+        ]
+      ]
+    },
+    "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080": {
+      "markdown": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n```\ndef overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n```\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n def overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "8943a4ef7ae9805a2d1146547d775c7f9b5ae60957c341b61a12b13c88115daa": {
+      "markdown": "# A new walk around the reservoir\n\nAfter two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.",
+      "text": "A new walk around the reservoir \n After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": []
+    },
+    "e735767fb7846b1f4f65d56910204898bdd8c6c021f390ae5cde5411f84d40c0": {
+      "markdown": "# An overnight alarm for the greenhouse\n\nEach evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n| Line |  | \n|---|---|\n| 1 | def overnight\\_risk(samples): | \n| 2 | coldest = min(samples) | \n| 3 | if coldest \\< 0: | \n| 4 | return \"freeze\" | \n| 5 | return \"clear\" | \n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.",
+      "text": "An overnight alarm for the greenhouse \n Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n \n \n \n Line \n \n \n \n \n \n 1 \n def overnight_risk(samples): \n \n \n 2 \n coldest = min(samples) \n \n \n 3 \n if coldest < 0: \n \n \n 4 \n return \"freeze\" \n \n \n 5 \n return \"clear\" \n \n \n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "f41f5c5e5f6aff0da438f6fb72f817e8052862c79e789b3bb320aa93d9d271e3": {
+      "markdown": "# An overnight alarm for the greenhouse\n\nEach evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.",
+      "text": "An overnight alarm for the greenhouse \n Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "475461bd44374b141f171f3d1ec76444fece4c1239b0475323eb013348e31917": {
+      "markdown": "# How many apples reached the kitchen\n\nThe school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\n| Orchard | Variety | Baskets | \n|---|---|---|\n| Birch Hollow | Cortland | 17 | \n| Hilltop | Gala | 26 | \n| Fox Glen | Russet | 14 | \n| Brookfield | Bramley | 32 | \n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.",
+      "text": "How many apples reached the kitchen \n The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n \n \n \n Orchard \n Variety \n Baskets \n \n \n \n \n Birch Hollow \n Cortland \n 17 \n \n \n Hilltop \n Gala \n 26 \n \n \n Fox Glen \n Russet \n 14 \n \n \n Brookfield \n Bramley \n 32 \n \n \n \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": []
+    },
+    "4286951575065b94c04e7a3110068c413047b33b9f3ad32cd856ce3004806841": {
+      "markdown": "# How many apples reached the kitchen\n\nThe school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.",
+      "text": "How many apples reached the kitchen \n The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": []
+    },
+    "4e98eb17d49e6e6556f688765b525ac7677e31628dc9908799ed90c2a0b9d439": {
+      "markdown": "# An overnight alarm for the greenhouse\n\nEach evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n| Line |  | \n|---|---|\n| [1](#L1) | def overnight\\_risk(samples): | \n| [2](#L2) | coldest = min(samples) | \n| [3](#L3) | if coldest \\< 0: | \n| [4](#L4) | return \"freeze\" | \n| [5](#L5) | return \"clear\" | \n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.",
+      "text": "An overnight alarm for the greenhouse \n Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n \n \n \n Line \n \n \n \n \n \n 1 \n def overnight_risk(samples): \n \n \n 2 \n coldest = min(samples) \n \n \n 3 \n if coldest < 0: \n \n \n 4 \n return \"freeze\" \n \n \n 5 \n return \"clear\" \n \n \n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": [
+        [
+          "1",
+          "#L1"
+        ],
+        [
+          "2",
+          "#L2"
+        ],
+        [
+          "3",
+          "#L3"
+        ],
+        [
+          "4",
+          "#L4"
+        ],
+        [
+          "5",
+          "#L5"
+        ]
+      ]
+    },
+    "968f6740470ea6848665b144202412c497817f7572004f710b9bba094da41db6": {
+      "markdown": "# How many apples reached the kitchen\n\nThe school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\n| Orchard | Variety | Baskets | \n|---|---|---|\n| [Birch Hollow](https://growers.example.invalid/profile/1) | Cortland | 17 | \n| [Hilltop](https://growers.example.invalid/profile/2) | Gala | 26 | \n| [Fox Glen](https://growers.example.invalid/profile/3) | Russet | 14 | \n| [Brookfield](https://growers.example.invalid/profile/4) | Bramley | 32 | \n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.",
+      "text": "How many apples reached the kitchen \n The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n \n \n \n Orchard \n Variety \n Baskets \n \n \n \n \n Birch Hollow \n Cortland \n 17 \n \n \n Hilltop \n Gala \n 26 \n \n \n Fox Glen \n Russet \n 14 \n \n \n Brookfield \n Bramley \n 32 \n \n \n \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": [
+        [
+          "Birch Hollow",
+          "https://growers.example.invalid/profile/1"
+        ],
+        [
+          "Hilltop",
+          "https://growers.example.invalid/profile/2"
+        ],
+        [
+          "Fox Glen",
+          "https://growers.example.invalid/profile/3"
+        ],
+        [
+          "Brookfield",
+          "https://growers.example.invalid/profile/4"
+        ]
+      ]
+    }
+  },
+  "report_sha256": "3960887e0249f18044b001c3e0650f6c4da656e04203dd641aae0f500ac5493a"
+}

@@ -1,0 +1,812 @@
+{
+  "runner_sha256": "4032fff6ff71f1c083929a322d652bc838f611da619701925d075e5415abb68d",
+  "parts_sha256": {
+    "word/document.xml": "6e678609f69f65b8e32493fd652f4694cb71f9c9e1011ad943fd66bc3f63e47a",
+    "xl/workbook.xml": "60bd0d3bb71ba13a9452c6e2e6f53efd812005fd01a9fb377b7d5699391953d0",
+    "xl/worksheets/sheet1.xml": "c4c185cd69002746dcdc2a5dd241fe0d553989ceadedb0a36a2dcc08ad76afd7",
+    "xl/worksheets/sheet2.xml": "945b4935313de3cab5878d3df758b0087ab1192ce7072e2241c04eac1a423a0f"
+  },
+  "builds": {
+    "before": {
+      "version": "0.53.0",
+      "source_sha256": "a7fcc8416b7db652809a6fd0725bdd1250f683410d1a86653c6fe0edde1a83d3"
+    },
+    "after": {
+      "version": "0.54.0",
+      "source_sha256": "b1f781c8f9ce02d8f98663ab93f4c4caa4c5e4bbb39f1d47275f5db4118ddb8b"
+    }
+  },
+  "spider_packages": {
+    "cssselect2": "0.10.1",
+    "lxml": "6.2.1",
+    "pypdf": "7.4.2",
+    "tinycss2": "1.5.1",
+    "webencodings": "0.6.1"
+  },
+  "packages": {
+    "python-docx": "1.2.0",
+    "XlsxWriter": "3.2.9",
+    "openpyxl": "3.1.5",
+    "lxml": "6.1.1",
+    "typing_extensions": "4.16.0",
+    "et-xmlfile": "2.0.0"
+  },
+  "pandoc": "pandoc 3.1.11.1",
+  "expected_docx": [
+    [
+      "Sample",
+      "Scale",
+      "Compound",
+      "Tolerance",
+      "Control"
+    ],
+    [
+      "Batch-1",
+      "10⁻¹ m²",
+      "CH₄",
+      "101±1mm",
+      "201"
+    ],
+    [
+      "Batch-2",
+      "10⁺² m²",
+      "C₂H₆",
+      "102±2mm",
+      "202"
+    ],
+    [
+      "Batch-3",
+      "10⁻³ m²",
+      "C₃H₈",
+      "103±3mm",
+      "203"
+    ],
+    [
+      "Batch-4",
+      "10⁺⁴ m²",
+      "C₄H₁₀",
+      "104±4mm",
+      "204"
+    ],
+    [
+      "Batch-5",
+      "10⁻⁵ m²",
+      "C₅H₁₂",
+      "105±5mm",
+      "205"
+    ],
+    [
+      "Batch-6",
+      "10⁺⁶ m²",
+      "C₆H₁₄",
+      "106±6mm",
+      "206"
+    ],
+    [
+      "Batch-7",
+      "10⁻⁷ m²",
+      "C₇H₁₆",
+      "107±7mm",
+      "207"
+    ],
+    [
+      "Batch-8",
+      "10⁺⁸ m²",
+      "C₈H₁₈",
+      "108±8mm",
+      "208"
+    ],
+    [
+      "Batch-9",
+      "10⁻⁹ m²",
+      "C₉H₂₀",
+      "109±9mm",
+      "209"
+    ],
+    [
+      "Batch-10",
+      "10⁺¹⁰ m²",
+      "C₁₀H₂₂",
+      "110±10mm",
+      "210"
+    ],
+    [
+      "Batch-11",
+      "10⁻¹¹ m²",
+      "C₁₁H₂₄",
+      "111±11mm",
+      "211"
+    ],
+    [
+      "Batch-12",
+      "10⁺¹² m²",
+      "C₁₂H₂₆",
+      "112±12mm",
+      "212"
+    ]
+  ],
+  "openpyxl": {
+    "ranges": {
+      "Orders": {
+        "A4": "A4:C5",
+        "A7": "A7:C7"
+      },
+      "Control": {}
+    },
+    "cells": {
+      "Orders!A1": [
+        "7",
+        "literal"
+      ],
+      "Orders!B1": [
+        "8",
+        "literal"
+      ],
+      "Orders!C1": [
+        "9",
+        "literal"
+      ],
+      "Orders!A2": [
+        "4",
+        "literal"
+      ],
+      "Orders!B2": [
+        "5",
+        "literal"
+      ],
+      "Orders!C2": [
+        "6",
+        "literal"
+      ],
+      "Orders!A4": [
+        "0",
+        "array"
+      ],
+      "Orders!B4": [
+        "0",
+        "array"
+      ],
+      "Orders!C4": [
+        "0",
+        "array"
+      ],
+      "Orders!D4": [
+        "0",
+        "literal"
+      ],
+      "Orders!A5": [
+        "0",
+        "array"
+      ],
+      "Orders!B5": [
+        "0",
+        "array"
+      ],
+      "Orders!C5": [
+        "0",
+        "array"
+      ],
+      "Orders!D5": [
+        "7",
+        "formula"
+      ],
+      "Orders!A7": [
+        "14",
+        "array"
+      ],
+      "Orders!B7": [
+        "16",
+        "array"
+      ],
+      "Orders!C7": [
+        "18",
+        "array"
+      ],
+      "Control!B4": [
+        "0",
+        "literal"
+      ]
+    }
+  },
+  "docx": {
+    "before": [
+      [
+        "Sample",
+        "Scale",
+        "Compound",
+        "Tolerance",
+        "Control"
+      ],
+      [
+        "Batch-1",
+        "10-1 m2",
+        "CH4",
+        "1011mm",
+        "201"
+      ],
+      [
+        "Batch-2",
+        "10+2 m2",
+        "C2H6",
+        "1022mm",
+        "202"
+      ],
+      [
+        "Batch-3",
+        "10-3 m2",
+        "C3H8",
+        "1033mm",
+        "203"
+      ],
+      [
+        "Batch-4",
+        "10+4 m2",
+        "C4H10",
+        "1044mm",
+        "204"
+      ],
+      [
+        "Batch-5",
+        "10-5 m2",
+        "C5H12",
+        "1055mm",
+        "205"
+      ],
+      [
+        "Batch-6",
+        "10+6 m2",
+        "C6H14",
+        "1066mm",
+        "206"
+      ],
+      [
+        "Batch-7",
+        "10-7 m2",
+        "C7H16",
+        "1077mm",
+        "207"
+      ],
+      [
+        "Batch-8",
+        "10+8 m2",
+        "C8H18",
+        "1088mm",
+        "208"
+      ],
+      [
+        "Batch-9",
+        "10-9 m2",
+        "C9H20",
+        "1099mm",
+        "209"
+      ],
+      [
+        "Batch-10",
+        "10+10 m2",
+        "C10H22",
+        "11010mm",
+        "210"
+      ],
+      [
+        "Batch-11",
+        "10-11 m2",
+        "C11H24",
+        "11111mm",
+        "211"
+      ],
+      [
+        "Batch-12",
+        "10+12 m2",
+        "C12H26",
+        "11212mm",
+        "212"
+      ]
+    ],
+    "after": [
+      [
+        "Sample",
+        "Scale",
+        "Compound",
+        "Tolerance",
+        "Control"
+      ],
+      [
+        "Batch-1",
+        "10⁻¹ m²",
+        "CH₄",
+        "101±1mm",
+        "201"
+      ],
+      [
+        "Batch-2",
+        "10⁺² m²",
+        "C₂H₆",
+        "102±2mm",
+        "202"
+      ],
+      [
+        "Batch-3",
+        "10⁻³ m²",
+        "C₃H₈",
+        "103±3mm",
+        "203"
+      ],
+      [
+        "Batch-4",
+        "10⁺⁴ m²",
+        "C₄H₁₀",
+        "104±4mm",
+        "204"
+      ],
+      [
+        "Batch-5",
+        "10⁻⁵ m²",
+        "C₅H₁₂",
+        "105±5mm",
+        "205"
+      ],
+      [
+        "Batch-6",
+        "10⁺⁶ m²",
+        "C₆H₁₄",
+        "106±6mm",
+        "206"
+      ],
+      [
+        "Batch-7",
+        "10⁻⁷ m²",
+        "C₇H₁₆",
+        "107±7mm",
+        "207"
+      ],
+      [
+        "Batch-8",
+        "10⁺⁸ m²",
+        "C₈H₁₈",
+        "108±8mm",
+        "208"
+      ],
+      [
+        "Batch-9",
+        "10⁻⁹ m²",
+        "C₉H₂₀",
+        "109±9mm",
+        "209"
+      ],
+      [
+        "Batch-10",
+        "10⁺¹⁰ m²",
+        "C₁₀H₂₂",
+        "110±10mm",
+        "210"
+      ],
+      [
+        "Batch-11",
+        "10⁻¹¹ m²",
+        "C₁₁H₂₄",
+        "111±11mm",
+        "211"
+      ],
+      [
+        "Batch-12",
+        "10⁺¹² m²",
+        "C₁₂H₂₆",
+        "112±12mm",
+        "212"
+      ]
+    ],
+    "python-docx": [
+      [
+        "Sample",
+        "Scale",
+        "Compound",
+        "Tolerance",
+        "Control"
+      ],
+      [
+        "Batch-1",
+        "10-1 m2",
+        "CH4",
+        "1011mm",
+        "201"
+      ],
+      [
+        "Batch-2",
+        "10+2 m2",
+        "C2H6",
+        "1022mm",
+        "202"
+      ],
+      [
+        "Batch-3",
+        "10-3 m2",
+        "C3H8",
+        "1033mm",
+        "203"
+      ],
+      [
+        "Batch-4",
+        "10+4 m2",
+        "C4H10",
+        "1044mm",
+        "204"
+      ],
+      [
+        "Batch-5",
+        "10-5 m2",
+        "C5H12",
+        "1055mm",
+        "205"
+      ],
+      [
+        "Batch-6",
+        "10+6 m2",
+        "C6H14",
+        "1066mm",
+        "206"
+      ],
+      [
+        "Batch-7",
+        "10-7 m2",
+        "C7H16",
+        "1077mm",
+        "207"
+      ],
+      [
+        "Batch-8",
+        "10+8 m2",
+        "C8H18",
+        "1088mm",
+        "208"
+      ],
+      [
+        "Batch-9",
+        "10-9 m2",
+        "C9H20",
+        "1099mm",
+        "209"
+      ],
+      [
+        "Batch-10",
+        "10+10 m2",
+        "C10H22",
+        "11010mm",
+        "210"
+      ],
+      [
+        "Batch-11",
+        "10-11 m2",
+        "C11H24",
+        "11111mm",
+        "211"
+      ],
+      [
+        "Batch-12",
+        "10+12 m2",
+        "C12H26",
+        "11212mm",
+        "212"
+      ]
+    ],
+    "pandoc": [
+      [
+        "Sample",
+        "Scale",
+        "Compound",
+        "Tolerance",
+        "Control"
+      ],
+      [
+        "Batch-1",
+        "10⁻¹ m²",
+        "CH₄",
+        "101±1mm",
+        "201"
+      ],
+      [
+        "Batch-2",
+        "10⁺² m²",
+        "C₂H₆",
+        "102±2mm",
+        "202"
+      ],
+      [
+        "Batch-3",
+        "10⁻³ m²",
+        "C₃H₈",
+        "103±3mm",
+        "203"
+      ],
+      [
+        "Batch-4",
+        "10⁺⁴ m²",
+        "C₄H₁₀",
+        "104±4mm",
+        "204"
+      ],
+      [
+        "Batch-5",
+        "10⁻⁵ m²",
+        "C₅H₁₂",
+        "105±5mm",
+        "205"
+      ],
+      [
+        "Batch-6",
+        "10⁺⁶ m²",
+        "C₆H₁₄",
+        "106±6mm",
+        "206"
+      ],
+      [
+        "Batch-7",
+        "10⁻⁷ m²",
+        "C₇H₁₆",
+        "107±7mm",
+        "207"
+      ],
+      [
+        "Batch-8",
+        "10⁺⁸ m²",
+        "C₈H₁₈",
+        "108±8mm",
+        "208"
+      ],
+      [
+        "Batch-9",
+        "10⁻⁹ m²",
+        "C₉H₂₀",
+        "109±9mm",
+        "209"
+      ],
+      [
+        "Batch-10",
+        "10⁺¹⁰ m²",
+        "C₁₀H₂₂",
+        "110±10mm",
+        "210"
+      ],
+      [
+        "Batch-11",
+        "10⁻¹¹ m²",
+        "C₁₁H₂₄",
+        "111±11mm",
+        "211"
+      ],
+      [
+        "Batch-12",
+        "10⁺¹² m²",
+        "C₁₂H₂₆",
+        "112±12mm",
+        "212"
+      ]
+    ]
+  },
+  "xlsx": {
+    "before": {
+      "Orders!A1": [
+        "7",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!B1": [
+        "8",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C1": [
+        "9",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A2": [
+        "4",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!B2": [
+        "5",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C2": [
+        "6",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A4": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!B4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!D4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A5": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!B5": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C5": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!D5": [
+        "7",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!A7": [
+        "14",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!B7": [
+        "16",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C7": [
+        "18",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Control!B4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ]
+    },
+    "after": {
+      "Orders!A1": [
+        "7",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!B1": [
+        "8",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C1": [
+        "9",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A2": [
+        "4",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!B2": [
+        "5",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!C2": [
+        "6",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A4": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!B4": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!C4": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!D4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ],
+      "Orders!A5": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!B5": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!C5": [
+        "0",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!D5": [
+        "7",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!A7": [
+        "14",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!B7": [
+        "16",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Orders!C7": [
+        "18",
+        55,
+        "Cached formula result may be stale"
+      ],
+      "Control!B4": [
+        "0",
+        85,
+        "Stored cell value without display formatting"
+      ]
+    }
+  },
+  "scores": {
+    "docx": {
+      "before": {
+        "Scale": 0,
+        "Compound": 0,
+        "Tolerance": 0,
+        "Control": 12
+      },
+      "after": {
+        "Scale": 12,
+        "Compound": 12,
+        "Tolerance": 12,
+        "Control": 12
+      },
+      "python-docx": {
+        "Scale": 0,
+        "Compound": 0,
+        "Tolerance": 0,
+        "Control": 12
+      },
+      "pandoc": {
+        "Scale": 12,
+        "Compound": 12,
+        "Tolerance": 12,
+        "Control": 12
+      }
+    },
+    "xlsx": {
+      "before": {
+        "array": 2,
+        "formula": 1,
+        "literal": 8
+      },
+      "after": {
+        "array": 9,
+        "formula": 1,
+        "literal": 8
+      }
+    }
+  },
+  "report_sha256": "a516e4021b2ef1aae127d48577a91d0b56afc24668567bee49aaeb424ab28b5e"
+}

@@ -107,6 +107,9 @@ test "bold labels require a plain unlinked grid surrounded by article paragraphs
     let table = "<table>$head${row.repeat(5)}</table>"
     let body = "$start$table$end"
     let article = "<article><div class='entry-content'>$body</div></article>"
+    let nested = "<article><div class='entry-body'><div class='entry-content'>$body</div></div></article>"
+    assert prose_text(nested)? == prose_text(article)?
+    assert !prose_markdown(nested.replace("entry-body", "sidebar"))?.contains("| **North** |")
     assert prose_text(article)?.contains("arrived.\nNorth South 10 15")
     assert prose_markdown(article)?.contains("| **North** | **South** |\n| 10 | 15 |")
     assert prose_markdown("<article>$body</article>")?.contains("| **North** | **South** |")
@@ -116,5 +119,17 @@ test "bold labels require a plain unlinked grid surrounded by article paragraphs
         article.replace("10", "<a href='/more'>10</a>"), article.replace("<table>", "<table role='grid'>")] {
         assert !prose_markdown(invalid)?.contains("| 10 | 15 |")
         assert !prose_markdown(invalid)?.contains("| **North** |")
+    }
+}
+
+test "a text-only custom value in a paragraph preserves its grid without activating widgets" {
+    let header = "<tr><th>Code</th><th>Arrival</th></tr>"
+    let row = "<tr><td>Bay</td><td><p>Expected at <local-time>noon</local-time></p></td></tr>"
+    let html = "<table>$header${row.repeat(9)}</table>"
+    assert prose_text(html)?.contains("Code Arrival Bay Expected at noon")
+    assert prose_markdown(html)?.contains("| Code | Arrival |")
+    for invalid in ["<local-time hidden>noon", "<local-time><b>noon</b>", "<local-time tabindex='0'>noon",
+        "<local-time role='button'>noon", "<local-time onclick='show()'>noon", "<local-time class='related'>noon"] {
+        assert !prose_markdown(html.replace("<local-time>noon", invalid))?.contains("| Code | Arrival |")
     }
 }

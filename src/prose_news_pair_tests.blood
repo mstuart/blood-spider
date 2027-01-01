@@ -21,6 +21,9 @@ test "prose isolates a single two paragraph report with a long citation before a
         assert prose_text(padded)? == prose_text(html)?
         assert prose_markdown(padded)? == prose_markdown(html)?
     }
+    for extra in ["&nbsp;Update", "<span>&nbsp;1</span>", "<a href='/more'>&nbsp;Next</a>"] {
+        assert prose_text(html.replace("<p></p>", "<p>$extra</p>"))?.contains("Other routes")
+    }
     assert prose_text(story)?.contains("City service")
     assert prose_text("$story$html")?.contains("Other routes")
     assert prose_text("$story<article>$index</article>")?.starts_with("Other routes")

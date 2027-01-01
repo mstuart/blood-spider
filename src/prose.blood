@@ -320,6 +320,10 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
         let mass = if plain >= 8 && !heading { plain } else { 0u64 }
         if mass == 0 && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
+        // A spacer isn't a third paragraph in a two-paragraph brief.
+        // Keep the existing block boundaries in unmarked layouts.
+        if tag == "p" && mass == 0 && page.parent(frame.node) is .Some(parent) &&
+            prose_news_body(page, parent) && page.clean_text(frame.node).is_empty() { return }
         if scan.blocks.len() >= 20000 { fail .Limit }
         let total = scan.sums[scan.blocks.len()] + mass
         let paragraph = tag == "p" && mass >= 10 && frame.linked * 4 <= plain
@@ -393,16 +397,7 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         if cursor is .Some(node) {
             cursor = page.next_sibling(node)
             if page.kind(node) is .Text | .CData {
-                // A paragraph containing only Unicode spacing (often
-                // &nbsp;) contributes no text to the rendered article.
-                // Keep the common word path allocation-free.
-                let raw = page.data(node)
-                let first = raw.trim()
-                if first.is_empty() { continue }
-                let b = first.byte(0)
-                if (b == 0xc2 || b == 0xe1 || b == 0xe2 || b == 0xe3) &&
-                    page.clean_text(node).is_empty() { continue }
-                let count = prose_size(raw)
+                let count = prose_size(page.data(node))
                 frame.words += count
                 frame.direct += count
                 if frame.anchor { frame.linked += count }

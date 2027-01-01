@@ -52,12 +52,15 @@ priv fn prose_news_paragraphs(page: bsoup.Soup, frame: ProseFrame, scan: ProseSc
     false
 }
 
+priv fn prose_news_body(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    article_marker(page, node).split_whitespace().any({ part => part == "news-text" || part == "newstext" })
+}
+
 // A short report may cite a source with a long inline link. Check link
 // density across both paragraphs in prose_region, but require substantial
 // unlinked text in each. An empty trailing paragraph produces no block.
 priv fn prose_news_pair(page: bsoup.Soup, frame: ProseFrame, scan: ProseScan) -> bool {
-    if frame.direct > 0 || !article_marker(page, frame.node).split_whitespace().any({ part =>
-        part == "news-text" || part == "newstext" }) { return false }
+    if frame.direct > 0 || !prose_news_body(page, frame.node) { return false }
     for i in frame.start..scan.blocks.len() {
         let part = scan.blocks[i]
         if part.mass < 16 || page.name(part.node) != "p" || page.parent(part.node) != .Some(frame.node) ||

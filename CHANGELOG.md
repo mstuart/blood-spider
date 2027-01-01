@@ -1,23 +1,27 @@
-# Blood Spider 0.42.0
+# Blood Spider 0.43.0
 
-## Save progress during concurrent requests
+## Stream articles and collections from your client
 
-Combine [a request window and a journal](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/journal-window.md) to resume an interrupted crawl. Fixed windows commit the entire window before writing its rows. A rolling window commits each visit in discovery order. If a later response stalls, you can keep the earlier visits. Requests beyond the last saved visit can run again.
+Use the [Python, Node.js and Rust clients](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/integrations.md#stream-articles-and-collections) to read articles with publisher metadata or collections with short links. Process each row as it arrives. Check the final result even if you already received a row. A later request can still fail.
 
-## Find a containing article or product
+With the [matching HTTPS helper](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/rolling.md#read-https-pages-as-they-arrive), you can now use `--rolling` with a window as small as the number of jobs. Spider emits replies in discovery order. All replies in a window count toward its 32 MiB limit, including rows already delivered.
 
-Use [`//h1/ancestor::article[1]/@id`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/query.md#find-the-nearest-enclosing-element) to find the nearest article around a heading. Use `ancestor-or-self::` when the starting element can hold the value. Spider matched lxml on all 728 [nested listing queries](https://github.com/mstuart/blood-spider/blob/v0.42.0/scripts/xpath_ancestors.py), up from 16 in 0.41.
+The Python client keeps cancelled readers from consuming a later call's output. On POSIX, sending `SIGTERM` to a [pipeline worker](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/pipeline.md) stops its native crawlers before the worker exits. A blocking middleware hook can delay shutdown.
 
-When one alternative in [`:is()` or `:where()`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/query.md#keep-working-alternatives-in-a-selector) is invalid, the others can still match. Spider matched Chromium on all 54 [cases for these lists](https://github.com/mstuart/blood-spider/tree/v0.42.0/benchmarks/css_selectors/#alternatives-in-is-and-where), up from six.
+## Follow a moved heading across approved layouts
 
-## Capture several replies and read grouped chart labels
+If you approved both a table with headings and one without, you can now [recover a moved column](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/memory.md#recover-a-moved-column) with `--recover-at 75`. Inspect the supporting snapshot before accepting a recovered value.
 
-If one click loads three batches, set [`minResponses` to 3](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/browser.md#wait-for-several-responses-from-one-interaction) in a single `waitApi` action. All three replies share the same deadline.
+In the [four-column comparison](https://github.com/mstuart/blood-spider/blob/v0.43.0/benchmarks/memory_columns.md), Spider returned all 288 expected values in either approval order at 75. By default it kept 72 and withheld 216 moved values. Scrapling's adaptive lookup returned 216 incorrect values on the same permutations. An explicit heading lookup in lxml returned all 288 correctly.
 
-Use [`category_level`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/documents.md) to distinguish individual labels from their parent groups in a PowerPoint chart. Read the cached categories and values together by series and point.
+## Check changing frames and Word equations
 
-## Check story openings on older pages
+When a page replaces an [iframe](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/browser.md#authorize-assets-and-frames), Spider checks the active frame again within the original deadline. It resets the list stability check when the frame changes.
 
-Both prose modes recovered ten previously empty [Russian articles](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/ispras/RESULTS.md#compare-later-builds) from one site. Two pages still returned no text. Spider led Trafilatura on the average page, while Trafilatura led on the average site.
+The [DOCX reader](https://github.com/mstuart/blood-spider/blob/v0.43.0/docs/documents.md#check-equations-in-word-documents) keeps Office Math quantities beside their units. Spider and Pandoc preserved all 36 values in a [synthetic table](https://github.com/mstuart/blood-spider/blob/v0.43.0/benchmarks/docx_equations.md). Spider 0.42 and python-docx each preserved 12. Check reported issues for unsupported equations.
 
-On [1,171 older stories](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/daniel/LAYOUTS.md), 16 improved and the rest tied on word F1. Removing navigation also dropped some correct words on one page. All [191 newer articles](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/publishers/PROSE.md#check-for-regressions-in-042) produced the same results as 0.41.
+## Check the beginnings and ends of news stories
+
+On [625 Russian articles](https://github.com/mstuart/blood-spider/blob/v0.43.0/benchmarks/ispras/RESULTS.md#compare-later-builds), both prose modes improved word F1 on 23 pages and tied on 602. All pages returned text. Removing surrounding material also cost 30 matching tokens across nine pages. The site average favored Spider over Trafilatura, but the paired 95% interval included a tie.
+
+Five [older articles](https://github.com/mstuart/blood-spider/blob/v0.43.0/benchmarks/daniel/LAYOUTS.md) improved on word F1. All [191 newer articles](https://github.com/mstuart/blood-spider/blob/v0.43.0/benchmarks/publishers/PROSE.md#check-for-regressions-in-043) matched 0.42. We used these pages during development. Check a fresh sample from your own archive before choosing a reader.

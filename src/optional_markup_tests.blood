@@ -20,6 +20,7 @@ test "repair HTML treats adjacent cells options and definition items as siblings
     let tables = "<table><tr><th>Type<th>Net<tr><td>Oak<td>10<tr><td>Pine<td>15</table>"
     let doc = Document.parse_compatible(tables)?
     assert doc.css("tr")?.len() == 3
+    assert doc.css("tbody")?.is_empty()
     assert doc.xpath("//tr/td[2]")?[0] == "10"
     assert doc.css("tr:last-child td:first-child")?[0] == "Pine"
     let terms = "<dl><dt>Wood<dd>Oak<dt>Cost<dd>10</dl>"
@@ -29,6 +30,40 @@ test "repair HTML treats adjacent cells options and definition items as siblings
     assert page.css("dd")?[0] == "Oak"
     assert page.xpath("//select/option")?[0] == "A"
     assert page.css("p")?[0] == "North"
+}
+
+test "repair HTML separates table headers bodies and footers with open cells" {
+    let html = "<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>"
+    assert Document.parse(html)?.css("table > tbody")?.is_empty()
+    assert Document.parse_compatible(html, .Attributes)?.css("table > tbody")?.is_empty()
+    let doc = Document.parse_compatible(html)?
+    let costs = doc.css("table > tbody > tr > td:nth-child(2)")?
+    assert costs.len() == 2 && costs[0] == "10" && costs[1] == "20"
+    assert doc.xpath("//tbody/tr/td[2]")? == costs
+    assert doc.css("table > thead > tr > th:last-child")?[0] == "Cost"
+    assert doc.xpath("//table/tfoot/tr/td[2]")?[0] == "30"
+}
+
+test "repair HTML closes successive table bodies after a closed row or cell" {
+    let html = "<table><tbody><tr><td>A</td></tr><tbody><tr><td>B</td><tfoot><tr><td>C</table>"
+    let doc = Document.parse_compatible(html, .EndTags)?
+    let bodies = doc.css("table > tbody")?
+    assert bodies.len() == 2 && bodies[0] == "A" && bodies[1] == "B"
+    assert doc.xpath("//table/tfoot/tr/td")?[0] == "C"
+}
+
+test "repair HTML keeps table section boundaries local" {
+    let inner = "<table><thead><tr><th>Item<tfoot><tr><td>Inner</table>"
+    let doc = Document.parse_compatible("<table id=outer><tbody><tr><td>$inner<tfoot><tr><td>Outer</table>")?
+    assert doc.css("td > table > tfoot")?[0] == "Inner"
+    assert doc.css("#outer > tfoot")?[0] == "Outer"
+    let fragment = "<div><thead><tbody>Fragment</div><table><tbody><tr><td><span><tfoot>Inline</table>"
+    let invalid = "<table><tbody><td><tfoot>Cell</table><table><tfoot><tbody>Late</table>"
+    let page = Document.parse_compatible("$fragment$invalid")?
+    assert page.css("thead > tbody")?[0] == "Fragment"
+    assert page.css("span > tfoot")?[0] == "Inline"
+    assert page.css("td > tfoot")?[0] == "Cell"
+    assert page.css("tfoot > tbody")?[0] == "Late"
 }
 
 test "repair HTML leaves explicitly nested structures and legacy parser intact" {

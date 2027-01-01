@@ -41,6 +41,18 @@ priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node>
         let kind = page.name(group)
         if kind == "table" || kind == "thead" || kind == "tbody" || kind == "tfoot" { return .Some(row) }
     }
+    if tag == "tbody" || tag == "tfoot" {
+        // A section may also end its last row and that row's last cell.
+        let section = parent
+        if cell {
+            if container != "tr" { return .None }
+            section = page.parent(grand) ?? return .None
+        } else if outer == "tr" { section = grand }
+        let kind = page.name(section)
+        if kind != "thead" && kind != "tbody" { return .None }
+        let table = page.parent(section) ?? return .None
+        if page.name(table) == "table" { return .Some(section) }
+    }
     .None
 }
 

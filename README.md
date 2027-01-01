@@ -2,7 +2,7 @@
 
 **Blood Spider is a web scraper that catches selectors returning the wrong data.** Extract typed fields, read articles, and resume crawls from the command line or a Blood application.
 
-[Get started](docs/pages/start.md) · [Examples](examples/README.md) · [Guide](docs/pages/guide.md) · [API reference](docs/pages/api.md) · [Releases](https://github.com/mstuart/blood-spider/releases)
+[Get started](docs/pages/start.md) · [Examples](examples/README.md) · [Documentation](docs/README.md) · [API reference](docs/pages/api.md) · [Releases](https://github.com/mstuart/blood-spider/releases)
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 

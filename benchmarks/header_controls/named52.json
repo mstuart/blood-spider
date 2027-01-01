@@ -1,0 +1,707 @@
+{
+  "build": {
+    "version": "spider 0.52.0",
+    "sha256": "b3773781092574626e5891038672361eaf83352508f6a2fff074a7d46b9be3a1"
+  },
+  "schema": {
+    "rows": "tbody tr",
+    "key": "branch",
+    "fields": [
+      {
+        "name": "branch",
+        "css": "th[scope=row]"
+      },
+      {
+        "name": "available",
+        "css": "td:nth-child(2)",
+        "type": "integer"
+      }
+    ]
+  },
+  "expected": {
+    "Central": 13,
+    "Shore": 23
+  },
+  "reference": "results.json",
+  "reference_fixtures_sha256": "4910451312b0c4cd6c2d99e04cd8708995286f8d84d4d2768c00ee35cd2b6706",
+  "cases": {
+    "colplain.clean": {
+      "baseline.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      }
+    },
+    "colplain.swap": {
+      "baseline.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "recovered",
+          13
+        ],
+        "Shore": [
+          "recovered",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      }
+    },
+    "colbutton.clean": {
+      "baseline.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      }
+    },
+    "colbutton.swap": {
+      "baseline.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "recovered",
+          13
+        ],
+        "Shore": [
+          "recovered",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      }
+    },
+    "collink.clean": {
+      "baseline.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      }
+    },
+    "collink.swap": {
+      "baseline.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "recovered",
+          13
+        ],
+        "Shore": [
+          "recovered",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "drift",
+          null
+        ],
+        "Shore": [
+          "drift",
+          null
+        ]
+      }
+    },
+    "rowplain.clean": {
+      "baseline.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      }
+    },
+    "rowplain.swap": {
+      "baseline.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "baseline.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory12.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory12.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory21.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory21.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      }
+    },
+    "rowlink.clean": {
+      "baseline.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "baseline.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory12.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.strict": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      },
+      "memory21.recover_75": {
+        "Central": [
+          "ok",
+          13
+        ],
+        "Shore": [
+          "ok",
+          23
+        ]
+      }
+    },
+    "rowlink.swap": {
+      "baseline.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "baseline.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory12.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory12.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory21.strict": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      },
+      "memory21.recover_75": {
+        "Shore": [
+          "ok",
+          23
+        ],
+        "Central": [
+          "ok",
+          13
+        ]
+      }
+    }
+  },
+  "summary": {
+    "baseline.strict": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 0,
+      "wrong_recovered": 0,
+      "withheld": 6,
+      "candidate": 0
+    },
+    "baseline.recover_75": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 6,
+      "wrong_recovered": 0,
+      "withheld": 0,
+      "candidate": 0
+    },
+    "memory12.strict": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 0,
+      "wrong_recovered": 0,
+      "withheld": 6,
+      "candidate": 0
+    },
+    "memory12.recover_75": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 0,
+      "wrong_recovered": 0,
+      "withheld": 6,
+      "candidate": 0
+    },
+    "memory21.strict": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 0,
+      "wrong_recovered": 0,
+      "withheld": 6,
+      "candidate": 0
+    },
+    "memory21.recover_75": {
+      "verified": 14,
+      "wrong_ok": 0,
+      "recovered": 0,
+      "wrong_recovered": 0,
+      "withheld": 6,
+      "candidate": 0
+    },
+    "lxml.heading": {
+      "correct": 20,
+      "wrong": 0
+    },
+    "lxml.position": {
+      "correct": 10,
+      "wrong": 10
+    }
+  }
+}

@@ -279,6 +279,31 @@ The plain reader writes one line per selected block. A quotation or a list item 
 
 When a page contains one unambiguous JSON-LD story, Spider can use its `articleBody` to locate the end of a story. It checks that both ends align with visible blocks and that most four-word sequences match in order. It keeps a substantial lead even if the metadata starts later. Only visible blocks supply the output. An excerpt can still omit a continuation in a different layout. Check the last paragraph against the page.
 
+### Keep a table in a story
+
+Use `prose --markdown` when the reader needs to see which value belongs to each row. Try the [ferry counts](../examples/prose-table.html) from the repository root.
+
+```sh
+./spider prose examples/prose-table.html --markdown
+```
+
+Between the opening and closing paragraphs, check the route names against the counts.
+
+```markdown
+| Route | Cars | Buses |
+| --- | --- | --- |
+| North | 41 | 3 |
+| South | 29 | 5 |
+```
+
+Plain `prose` puts those cells on one line. For a calculation, select the column directly. This prints `["41","29"]` in route order.
+
+```sh
+./spider extract examples/prose-table.html --css 'tbody > tr > td:nth-child(2)' --values
+```
+
+Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A short table needs at least two data rows and enough text in the paragraphs immediately before and after it, all directly inside an `article`. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
+
 ### Process multiple stories
 
 Pass one JSON string per line and end the final line with a newline.

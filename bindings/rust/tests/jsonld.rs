@@ -34,7 +34,9 @@ fn jsonld_options() {
             .jsonld_many(&[], Some(name))
             .unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
-        let err = Spider::new("missing").jsonld_session(Some(name)).unwrap_err();
+        let err = Spider::new("missing")
+            .jsonld_session(Some(name))
+            .unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidInput);
     }
 }

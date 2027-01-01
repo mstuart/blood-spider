@@ -82,6 +82,7 @@ priv fn css_relative_chains(css: str) -> str {
 
 // Keep the nesting level and the start of the current alternative in the
 // output. A list inside :not() or :nth-child() still owns its own commas.
+@derive(Copy)
 priv struct CssAlternative {
     depth: u64
     start: u64

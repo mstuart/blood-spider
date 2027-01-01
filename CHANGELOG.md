@@ -1,25 +1,23 @@
-# Blood Spider 0.41.0
+# Blood Spider 0.42.0
 
-## Stream pages and extracted records
+## Save progress during concurrent requests
 
-Choose the job count, delay, retry limit and window from [Python, Node.js or Rust](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/integrations.md#schedule-concurrent-requests). The default settings stay the same. Use a rolling window only where the site permits concurrent requests without a delay.
+Combine [a request window and a journal](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/journal-window.md) to resume an interrupted crawl. Fixed windows commit the entire window before writing its rows. A rolling window commits each visit in discovery order. If a later response stalls, you can keep the earlier visits. Requests beyond the last saved visit can run again.
 
-The [rolling CLI](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/rolling.md#options-and-failures) also streams article, collection and discovery results. Check the exit code after the last row. A late request can still fail.
+## Find a containing article or product
 
-For a [persistent queue](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/frontier.md#control-the-workload), a local worker can keep its HTTPS connections across consecutive batches on one origin. It closes the helper on a failed visit, an origin change or exit. On [1,024 local HTTPS pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/frontier_https/), the worker finished 2.85× faster with four jobs and 3.41× faster with sixteen jobs in the median pair.
+Use [`//h1/ancestor::article[1]/@id`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/query.md#find-the-nearest-enclosing-element) to find the nearest article around a heading. Use `ancestor-or-self::` when the starting element can hold the value. Spider matched lxml on all 728 [nested listing queries](https://github.com/mstuart/blood-spider/blob/v0.42.0/scripts/xpath_ancestors.py), up from 16 in 0.41.
 
-## Select a parent and check an offer
+When one alternative in [`:is()` or `:where()`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/query.md#keep-working-alternatives-in-a-selector) is invalid, the others can still match. Spider matched Chromium on all 54 [cases for these lists](https://github.com/mstuart/blood-spider/tree/v0.42.0/benchmarks/css_selectors/#alternatives-in-is-and-where), up from six.
 
-Use [`article:has(> ul > li.tag)`](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/query.md#select-a-parent-with-a-specific-child-path) to match an article with a tagged item in a direct child list. The selector can also follow adjacent and later siblings.
+## Capture several replies and read grouped chart labels
 
-When an Offer supplies an unambiguous [currency in a sibling `meta` element](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), Spider can now withhold a price if its currency changes or disappears. The product key, amount and selector can all stay the same.
+If one click loads three batches, set [`minResponses` to 3](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/browser.md#wait-for-several-responses-from-one-interaction) in a single `waitApi` action. All three replies share the same deadline.
 
-## Replace a completed export
+Use [`category_level`](https://github.com/mstuart/blood-spider/blob/v0.42.0/docs/documents.md) to distinguish individual labels from their parent groups in a PowerPoint chart. Read the cached categories and values together by series and point.
 
-Use [`--output FILE`](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/pipeline.md#replace-an-export-file-safely) with `python3 -m pipeline export` or `conflicts`. A reader opening the file sees the previous snapshot until the new file replaces it. Omit the option to stream JSON Lines to stdout.
+## Check story openings on older pages
 
-## Read stories in older layouts
+Both prose modes recovered ten previously empty [Russian articles](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/ispras/RESULTS.md#compare-later-builds) from one site. Two pages still returned no text. Spider led Trafilatura on the average page, while Trafilatura led on the average site.
 
-The prose readers separate a story from navigation in nested tables. On [1,171 older news pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/daniel/LAYOUTS.md), both modes improved word F1 on 39 pages and tied on the rest. They also omitted some opening text. Use `article` if you need a headline, and check the first paragraph on a sample of your pages.
-
-On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/ispras/RESULTS.md), 0.41 matched all 0.39 prose results. Trafilatura had the higher average word F1 on those sites. The paired 95% interval included a tie.
+On [1,171 older stories](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/daniel/LAYOUTS.md), 16 improved and the rest tied on word F1. Removing navigation also dropped some correct words on one page. All [191 newer articles](https://github.com/mstuart/blood-spider/blob/v0.42.0/benchmarks/publishers/PROSE.md#check-for-regressions-in-042) produced the same results as 0.41.

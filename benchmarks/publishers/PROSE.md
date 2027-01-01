@@ -65,3 +65,12 @@ python3 -I -B -S "$r/prose.py" --replay "$report" \
 ```
 
 Replay checks the retained HTML and reruns all three commands with the recorded executables. It compares native statuses and stdout hashes. To recompute the Markdown projection and token counts, repeat `--measure` with a new output path and compare the reports with `cmp`.
+
+## Check for regressions in 0.42
+
+All 191 pages across 97 sites produced the same article and prose results in [0.42](layouts42.json) as in [0.41](layouts41.json). Changes for [older articles](../daniel/LAYOUTS.md) and [Russian news layouts](../ispras/RESULTS.md#compare-later-builds) made no difference here.
+
+```sh
+p=benchmarks/publishers
+python3 -IBS "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
+```

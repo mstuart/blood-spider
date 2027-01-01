@@ -93,7 +93,8 @@ const topics = [
   {
     id: "journal-window",
     title: "Resume concurrent crawls",
-    description: "Choose when a request window saves pages and replays them after a restart.",
+    description:
+      "Choose when a request window saves pages and replays them after a restart.",
   },
   {
     id: "prepared",

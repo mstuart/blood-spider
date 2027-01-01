@@ -576,7 +576,13 @@ For example, suppose a refresh button requests three pages of stock data under `
       "includeHtml": false,
       "actions": [
         { "click": "#refresh" },
-        { "waitApi": "/stock", "field": "ready", "equals": true, "minResponses": 3, "timeoutMs": 5000 }
+        {
+          "waitApi": "/stock",
+          "field": "ready",
+          "equals": true,
+          "minResponses": 3,
+          "timeoutMs": 5000
+        }
       ]
     }
   ]

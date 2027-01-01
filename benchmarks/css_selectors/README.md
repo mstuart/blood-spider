@@ -76,3 +76,7 @@ python3 -B benchmarks/css_selectors/buttons.py ./spider --chromium /usr/bin/chro
 ```
 
 The command compares the ordered IDs in both parsing modes and exits with a nonzero status if either differs. See [how to select optional buttons](../../docs/query.md#match-optional-buttons).
+
+## Alternatives in is and where
+
+The `forgiving` group in [run.py](run.py) compares the ordered IDs for `:is()` and `:where()`. It includes unknown pseudo-classes, nested lists, commas in attribute values and invalid nested `:has()` selectors. With Chromium 156.0.8078.79, Spider 0.42 matched 54 of 54 cases. Spider 0.41 matched six. Both versions matched the other 281 cases across the four remaining groups. These tests use synthetic fixtures. They cover only the selected behaviors.

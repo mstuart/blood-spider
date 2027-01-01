@@ -68,3 +68,14 @@ test "literal markup counts as one text node while real nodes stay bounded" {
     assert doc.css("br")?.is_empty()
     assert (try Document.parse_compatible("<title>x</title>$fake")) is .Err(ExtractError.Limit)
 }
+
+test "literal scan includes upper and mixed case openers without skipping adjacent markup" {
+    assert !may_have_literal_body("<table><tr><td>Été <文<</td></tr></table><")
+    for tag in ["TiTLE","tEXTAREA","IFrame","XmP","nOembed","NOFRAMES"] {
+        assert may_have_literal_body("É<<$tag>")
+        let html = "É<$tag><b>Text</b></$tag><b>Row</b>"
+        assert may_have_literal_body(html)
+        let doc = Document.parse_compatible(html)?
+        assert doc.css("b")?.len() == 1 && doc.css("b")?[0] == "Row"
+    }
+}

@@ -93,7 +93,33 @@ priv fn literal_position(at: bsoup.Position, chunk: str) -> bsoup.Position {
     bsoup.Position { line: at.line, column: at.column + std.text.char_count(chunk) }
 }
 
+// A possible prefix is enough to request the full scanner. On pages
+// without one, skip parsing every tag and attribute twice. Match bytes
+// only, so a multibyte character next to '<' needs no string slice.
+priv fn may_have_literal_body(html: str) -> bool {
+    let bytes: [u8] = html
+    let i = 0u64
+    while i < html.len() {
+        let lt = std.bytes.find_byte(bytes, i, html.len(), '<')
+        if lt+2 >= html.len() { break }
+        i = lt+1
+        let first = bytes[i]
+        let second = bytes[i+1]
+        if first == 't' || first == 'T' {
+            if second == 'e' || second == 'E' || second == 'i' || second == 'I' { return true }
+        } else if first == 'i' || first == 'I' {
+            if second == 'f' || second == 'F' { return true }
+        } else if first == 'x' || first == 'X' {
+            if second == 'm' || second == 'M' { return true }
+        } else if first == 'n' || first == 'N' {
+            if second == 'o' || second == 'O' { return true }
+        }
+    }
+    false
+}
+
 priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
+    if !may_have_literal_body(html) { return parse_reader_html(html, true)? }
     let bytes: [u8] = html
     let markup = ""
     let bodies: Vec<LiteralBody> = []

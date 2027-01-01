@@ -16,6 +16,7 @@ priv struct Revision {
     plan: PreparedContract
     rows: Vec<Row>
     positions: Map<str, u64>
+    layout: Option<MemoryLayout>
 }
 
 /// A validated set of approved layouts. Reuse it across pages without
@@ -115,10 +116,13 @@ priv fn prepare_memory(approved: [Snapshot]) -> Memory fails { MemoryError } {
         }
         // A status string alone is not evidence. Reproduce every check,
         // including fingerprints, against the embedded HTML from scratch.
-        let rows = plan.extract(snap.html, []) ?? fail MemoryError.Unverified
+        let doc = Document.parse(snap.html) ?? fail MemoryError.Unverified
+        let rows = doc.extract(plan, []) ?? fail MemoryError.Unverified
         if !approved_rows(snap.expected.view_of(), rows.view_of()) { fail .Unverified }
         add_row_headers(rows.view_of(),mut header_keys)
+        let layout = approved_layout(doc.page,plan)
         let revision = Revision {
+            layout: move layout,
             plan: move plan, positions: row_positions(rows.view_of()), rows: move rows,
         }
         if !revisions.is_empty() {

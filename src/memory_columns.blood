@@ -1,0 +1,120 @@
+namespace spider
+
+// Transient evidence from the approved HTML. An empty fingerprint.column
+// alone can't distinguish a headerless table from a broken header.
+priv struct MemoryLayout {
+    width: u64 = 0
+    headings: Vec<str> = []
+}
+
+priv fn positional_cell(field: Field) -> bool {
+    if !field.attr.is_empty() || !field.witness.is_empty() { return false }
+    let css = !field.css.is_empty()
+    let query = if css { field.css.clone() } else { field.xpath.clone() }
+    let prefix = if css { "td:nth-child(" } else { "./td[" }
+    if !query.starts_with(prefix) || query.len() <= prefix.len()+1 ||
+        !query.ends_with(if css { ")" } else { "]" }) { return false }
+    let n = std.num.parse_u64(query[prefix.len()..query.len()-1]) ?? return false
+    n > 0 && (query == "td:nth-child($n)" || query == "./td[$n]")
+}
+
+priv fn memory_layout(page: bsoup.Soup, scopes: [bsoup.Node]) -> Option<MemoryLayout> {
+    if scopes.is_empty() { return .None }
+    let table = parent_table(page,scopes[0]) ?? return .None
+    for scope in scopes {
+        if page.name(scope) != "tr" || parent_table(page,scope) != .Some(table) { return .None }
+    }
+    let layout = MemoryLayout {}
+    let seen = Set.new<str>()
+    for group in page.children(table) {
+        if !(page.kind(group) is .Tag) { continue }
+        let head = page.name(group) == "thead"
+        if head {
+            if layout.width != 0 || inactive_markup(page,group) { return .None }
+        } else if page.name(group) != "tbody" { return .None }
+        let count = 0u64
+        for row in page.children(group) {
+            if !(page.kind(row) is .Tag) { continue }
+            if page.name(row) != "tr" || (head && inactive_markup(page,row)) { return .None }
+            count += 1
+            let width = 0u64
+            for cell in page.children(row) {
+                if !(page.kind(cell) is .Tag) { continue }
+                if page.has_attr(cell,"rowspan") || page.has_attr(cell,"colspan") ||
+                    page.has_attr(cell,"headers") || page.has_attr(cell,"role") { return .None }
+                if head {
+                    if page.name(cell) != "th" || (page.has_attr(cell,"scope") &&
+                        std.text.ascii_lower_str(signal(page,cell,"scope","")) != "col") { return .None }
+                    let name = inline_label(page,cell)
+                    if name.is_empty() || !seen.insert(name.clone()) { return .None }
+                    layout.headings.push(move name)
+                } else if page.name(cell) != "td" || page.has_attr(cell,"scope") { return .None }
+                width += 1
+            }
+            if layout.width == 0 { layout.width = width }
+            if width == 0 || width != layout.width { return .None }
+        }
+        if head && count != 1 { return .None }
+    }
+    .Some(move layout)
+}
+
+priv fn approved_layout(page: bsoup.Soup, plan: PreparedContract) -> Option<MemoryLayout> {
+    if plan.spec.key.is_empty() || !plan.spec.fields.any({ field => positional_cell(field) }) { return .None }
+    let .Some(rows) = plan.compiled.rows else { return .None }
+    let scopes = rows.select(page,page.root())
+    memory_layout(page,scopes.view_of())
+}
+
+// Require genuine mixed history and a pure permutation. A renamed,
+// duplicated or missing heading anywhere makes the layout ineligible.
+priv fn mixed_columns(page: bsoup.Soup, scopes: [bsoup.Node], memory: Memory) -> bool {
+    if memory.revisions[0].layout is .None { return false }
+    let .Some(now) = memory_layout(page,scopes) else { return false }
+    if now.headings.is_empty() { return false }
+    let names = Set.new<str>()
+    for name in now.headings { let _ = names.insert(name.clone()) }
+    let bare = false
+    let headed = false
+    for rev in memory.revisions {
+        let .Some(layout) = rev.layout else { return false }
+        if layout.width != now.width { return false }
+        if layout.headings.is_empty() { bare = true }
+        else {
+            for name in layout.headings {
+                if !names.contains(name) { return false }
+            }
+            headed = true
+        }
+    }
+    bare && headed
+}
+
+priv fn plain_cell(fp: Fingerprint) -> bool {
+    let plain = Fingerprint { tag: "td", parent: "tr", column: fp.column.clone() }
+    fp == plain
+}
+
+priv fn memory_column(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory: Memory,
+    key: str, index: u64, hit: bsoup.Node, saved: Fingerprint) -> Option<Finding> fails { ExtractError } {
+    let latest = memory.revisions[memory.revisions.len()-1]
+    let field = latest.plan.spec.fields[index]
+    let col = latest.plan.compiled.columns[index]
+    if col.is_key || !positional_cell(field) || inactive_text(page,hit) ||
+        !plain_cell(identify(page,labels,scope,hit,"")) { return .None }
+    // All approved selectors are identical, so the single hit already
+    // counted by memory_field is the only surviving positional vote.
+    for rev in memory.revisions {
+        if rev.plan.spec.fields[index] != field { return .None }
+        let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
+        let old = rev.rows[pos].fields[index]
+        let .Some(layout) = rev.layout else { return .None }
+        if old.status != "ok" || !plain_cell(old.fingerprint) { return .None }
+        if layout.headings.is_empty() {
+            if !old.fingerprint.column.is_empty() { return .None }
+        } else if old.fingerprint.column != saved.column { return .None }
+    }
+    let .Some(found) = label_replacement(page,labels,scope,field,col,saved)? else { return .None }
+    if !plain_cell(found.fingerprint) { return .None }
+    .Some(move found)
+}

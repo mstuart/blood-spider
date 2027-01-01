@@ -143,3 +143,67 @@ test "memory validates the count before replaying any oversized history" {
     assert (try learn_memory(examples.view_of())) is .Err(MemoryError.Count)
     assert (try read_memory(r#"{"version":1,"approved":[]}"#)) is .Err(MemoryError.Count)
 }
+
+priv const CELL_SCHEMA: str = r#"{"rows":"tbody tr","key":"id","fields":[
+    {"name":"id","css":":scope","attr":"data-key"},
+    {"name":"cost","css":"td:nth-child(1)","type":"integer"},
+    {"name":"tax","xpath":"./td[2]","type":"integer"}]}"#
+priv const CELL_HEAD: str = "<thead><tr><th>Cost</th><th>Tax</th></tr></thead>"
+priv const CELL_BODY: str = "<tbody><tr data-key=A><td>45</td><td>7</td></tr></tbody>"
+
+test "mixed memory follows a unique column only at 75 in either approval order" {
+    let html = "<table>$CELL_HEAD$CELL_BODY</table>"
+    let first = record(html,CELL_SCHEMA)?
+    let second = record(html.replace(CELL_HEAD,""),CELL_SCHEMA)?
+    let moved = html.replace("Cost</th><th>Tax","Tax</th><th>Cost").replace(">45<",">6<").replace(">7<",">51<")
+    for text in [learn_memory([first.clone(),second.clone()])?,learn_memory([move second,move first])?] {
+        let memory = read_memory(text)?
+        let strict = extract_memory(moved,memory,0)?
+        assert strict[0].fields[1].status == "drift" && strict[0].fields[2].status == "drift"
+        let rows = extract_memory(moved,memory,75)?
+        assert rows[0].fields[1].value == "51" && rows[0].fields[2].value == "6"
+        for i in 1..3u64 {
+            let f = rows[0].fields[i]
+            assert f.status == "recovered" && f.confidence == 75 && f.detail.contains("unique column")
+        }
+        assert !verified(rows.view_of())
+        for threshold in [0u64,76u64,95u64,100u64] {
+            assert extract_memory(moved,memory,threshold)? == strict
+        }
+        for bad in [
+            moved.replace("Cost","Price"), moved.replace("Tax","Fee"), moved.replace("Tax","Cost"),
+            moved.replace("<th>Tax","<th hidden>Tax"), moved.replace("<th>Tax","<th colspan=1>Tax"),
+            moved.replace(">51<",">bad<"), moved.replace("<td>51","<td hidden>51"),
+            moved.replace("<td>51","<td id=cost>51"), moved.replace("<td>6","<td data-field=cost>6"),
+            moved.replace(">51<","><table><tr><td>51</td></tr></table><"),
+            moved.replace("<td>51</td>",""), moved.replace("<td>51","<td><s>19</s>51"),
+        ] {
+            let cost = extract_memory(bad,memory,75)?[0].fields[1]
+            assert cost.status == "drift" && cost.value.is_empty()
+        }
+        assert (try extract_memory(moved.replace("key=A","key=B"),memory,75)) is .Err(ExtractError.Key)
+    }
+}
+
+test "mixed memory never overrides alternate locators, witnesses or conflicting approved identities" {
+    let html = "<table>$CELL_HEAD$CELL_BODY</table>"
+    let bare = html.replace(CELL_HEAD,"")
+    let moved = html.replace("Cost</th><th>Tax","Tax</th><th>Cost")
+    let first = record(html,CELL_SCHEMA)?
+    let last = record(bare,CELL_SCHEMA)?
+    let varied = CELL_SCHEMA.replace("td:nth-child(1)","td:first-child")
+    for text in [
+        learn_memory([first.clone(),record(bare,varied)?])?,
+        learn_memory([first.clone(),record(bare,CELL_SCHEMA.replace("td:nth-child(1)","td:last-child"))?])?,
+        learn_memory([first.clone(),record(bare.replace("<td>45","<td id=cost>45"),CELL_SCHEMA)?])?,
+        learn_memory([first.clone(),record(html.replace("Tax","Cost"),CELL_SCHEMA)?])?,
+        learn_memory([first.clone(),record(html.replace(">45<",">46<"),CELL_SCHEMA)?])?,
+        learn_memory([first.clone(),last.clone(),record(moved,CELL_SCHEMA)?])?,
+    ] {
+        let memory = read_memory(text)?
+        assert extract_memory(moved,memory,75)?[0].fields[1].status == "drift"
+    }
+    let witness = CELL_SCHEMA.replace("\"css\":\"td:nth-child(1)\"","\"css\":\"td:nth-child(1)\",\"witness\":\"td:first-child\"")
+    let memory = read_memory(learn_memory([record(html,witness)?,record(bare,witness)?])?)?
+    assert extract_memory(moved,memory,75)?[0].fields[1].status == "drift"
+}

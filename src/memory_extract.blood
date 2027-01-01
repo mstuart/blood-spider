@@ -18,7 +18,7 @@ priv fn competing(mut evidence: Evidence, node: bsoup.Node, source: u64) -> bool
 }
 
 priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory: Memory,
-    key: str, index: u64, minimum: u64) -> Finding fails { ExtractError } {
+    key: str, index: u64, minimum: u64, allow_columns: bool) -> Finding fails { ExtractError } {
     let n = memory.revisions.len()
     let latest = memory.revisions[n-1]
     let field = latest.plan.spec.fields[index]
@@ -47,6 +47,12 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         // identity marker. A later layout cannot waive a saved heading.
         if hits.len() == 1 && !fp.column.is_empty() &&
             fp.column != column_label(page,labels,scope,hits[0]) {
+            if allow_columns && (direct.status == "ok" || direct.status == "drift") {
+                if memory_column(page,labels,scope,memory,key,index,hits[0],fp)? is .Some(found) {
+                    found.detail = "snapshot $source, ${found.detail}"
+                    return move found
+                }
+            }
             return problem_field(field, "drift", "snapshot $source table column changed or cannot be confirmed")
         }
         if hits.len() == 1 && fp.aria_column.is_some() &&
@@ -153,6 +159,7 @@ pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> V
     if scopes.is_empty() { fail .Rows }
     if scopes.len() != latest.rows.len() { fail .Key }
     let labels = index_labels(page)
+    let allow_columns = minimum == 75 && mixed_columns(page,scopes.view_of(),memory)
     let seen = Set.new<str>()
     let out: Vec<Row> = []
     let visits = 0u64
@@ -170,7 +177,7 @@ pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> V
         for i in 0..compiled.columns.len() {
             let finding = if drift && compiled.key != .Some(i) {
                 row_header_drift(latest.plan.spec.fields[i],compiled.key.is_some())
-            } else { memory_field(page, labels, scope, memory, row.key, i, minimum)? }
+            } else { memory_field(page, labels, scope, memory, row.key, i, minimum, allow_columns)? }
             if compiled.key == .Some(i) && finding.status != "ok" { fail .Key }
             size += finding.value.len() + finding.witness_value.len()
             if size > 4194304 { fail .Limit }

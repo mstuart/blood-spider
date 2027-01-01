@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.59, [check earlier labels against a changed layout](memory_labels/) and [measure the cost of a title before a table](optional_markup/#how-does-a-title-affect-a-repaired-query). In a separate [historical news study](legacy_news/), Spider 0.58 returned no prose for 54 of 276 articles. Trafilatura returned no prose for one.
+
 For 0.58, [check how many unverified prices escaped review](offer_wrappers/), [compare repeated table queries](optional_markup/#measure-repeated-table-queries) and [choose a reader for a mixed collection](prose_regions/). The reader comparison uses previously scored sites.
 
 For 0.57, [compare CSS and XPath on 39 saved examples](optional_markup/#ignore-sample-links-and-separate-nested-prices). Check the timing repeats before budgeting for HTML repair. [Price checks](../scripts/inline_style.py) cover 33 inline styles across four extraction settings.

@@ -52,21 +52,34 @@ for (const button of document.querySelectorAll(".copy")) {
     }, 1800);
   });
 }
+const spaces = /\s+/u;
+function relevance(entry, query, terms) {
+  const title = entry.title.toLowerCase();
+  if (title === query) {
+    return 5;
+  }
+  if (title.includes(query)) {
+    return 4;
+  }
+  if (terms.every((term) => title.includes(term))) {
+    return 3;
+  }
+  const content = `${title} ${entry.area} ${entry.text}`.toLowerCase();
+  if (content.includes(query)) {
+    return 2;
+  }
+  return terms.every((term) => content.includes(term)) ? 1 : 0;
+}
 function search() {
   const query = input.value.trim().toLowerCase();
-  const entries = window.docIndex.filter((entry) =>
-    [entry.title, entry.area, entry.text]
-      .join(" ")
-      .toLowerCase()
-      .includes(query)
-  );
-  entries.sort(
-    (a, b) =>
-      Number(b.title.toLowerCase() === query) -
-        Number(a.title.toLowerCase() === query) ||
-      Number(b.title.toLowerCase().includes(query)) -
-        Number(a.title.toLowerCase().includes(query))
-  );
+  const terms = query.split(spaces);
+  const entries = query
+    ? window.docIndex
+        .map((entry) => ({ entry, score: relevance(entry, query, terms) }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ entry }) => entry)
+    : window.docIndex.filter((entry) => !entry.href.includes("#"));
   results.replaceChildren();
   for (const entry of entries.slice(0, 10)) {
     const link = document.createElement("a");

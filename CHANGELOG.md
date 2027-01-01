@@ -1,17 +1,15 @@
-# Blood Spider 0.58.0
+# Blood Spider 0.59.0
 
-## Catch a currency change inside a wrapper
+## Review a field when a different label appears
 
-Keep the whole [Schema.org Offer](https://github.com/mstuart/blood-spider/blob/v0.58.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same) in the selected row. Spider can now check a currency when the amount, currency metadata or both sit inside a wrapper. It withheld all 48 prices with changed or unverified currency in [72 synthetic cases](https://github.com/mstuart/blood-spider/tree/v0.58.0/benchmarks/offer_wrappers). The default policy still left 12 valid prices for review after a class change.
+Suppose you approve two layouts, one with **Total** and one without a label. If the selector later matches **Tax**, [layout memory](https://github.com/mstuart/blood-spider/blob/v0.59.0/docs/memory.md#a-label-disappears-and-comes-back) can now flag the change even when the newest snapshot has no label.
 
-## Recover a lost renewal reply
+In [29 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/memory_labels), the default policy let through none of nine wrong fields, down from three. It also withheld 11 of 20 valid fields, one more than before. Setting `--recover-at 75` accepted 18 valid fields and three wrong ones. Review suggestions before enabling automatic recovery.
 
-A [queue worker](https://github.com/mstuart/blood-spider/blob/v0.58.0/docs/pipeline.md#connect-another-host) can retry an interrupted renewal once within its existing deadline. It uses the same token. A rejected or late renewal still prevents the worker from publishing that attempt’s rows.
+## Run repeated queries on repaired tables
 
-## Check the list before the deadline
+With a `title` before the table, CSS and XPath queries used less CPU in [both measurements](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/optional_markup#how-does-a-title-affect-a-repaired-query). Results varied on other layouts. XPath took longer by wall time on a table with omitted closing tags.
 
-A wait with `minCount` now rejects a match if the browser returns it too late. A busy browser can take longer than the deadline to answer.
+## Choose a reader for older news
 
-## Budget for HTML repair
-
-For [batches of repaired table queries](https://github.com/mstuart/blood-spider/tree/v0.58.0/benchmarks/optional_markup#measure-repeated-table-queries), Spider checks for possible literal tags before scanning attributes. On a table with explicit closing tags, CSS and XPath used less CPU in both runs. With a title before the table, XPath took longer.
+In a separate [study of 276 articles](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/legacy_news), Spider 0.58 averaged 0.6495 word F1 across sites and Trafilatura averaged 0.8956. Check sample output on your own pages before committing to a reader.

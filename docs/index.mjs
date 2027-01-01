@@ -81,7 +81,18 @@ async function scenario(example, icon, block) {
   </section>`;
 }
 
-export async function home(icon, block, pages) {
+export function guideDirectory(groups, icon, detailed = false) {
+  const sections = groups.map(({ id, title, topics }) => {
+    const links = topics.map((topic) => {
+      const summary = detailed ? `<span>${topic.description}</span>` : "";
+      return `<li><a class="index-link" href="${topic.id}.html">${topic.title}${icon("arrow")}${summary}</a></li>`;
+    });
+    return `<section><h3 id="guides-${id}"><a href="#guides-${id}">${title}</a></h3><ul>${links.join("")}</ul></section>`;
+  });
+  return `<div class="guide-groups">${sections.join("")}</div>`;
+}
+
+export async function home(icon, block, pages, groups) {
   const controls = examples
     .map(
       ({ name }) =>
@@ -125,7 +136,7 @@ export async function home(icon, block, pages) {
     <div class="eyebrow"><span class="slashes"></span> Offline example</div>
     <h2>Check the price</h2>
     <p>A second selector, called a <em>witness</em>, checks the price independently of <code>${price.css}</code>. <a class="inline-link" href="inspect-demo.html">Try the selector inspector</a>.</p>
-    <p><a class="inline-link" href="start.html">Build Spider</a> and run both commands in the project root. ${outcomes}</p>
+    <p><a class="inline-link" href="start.html">Get Spider</a> and run both commands from the folder containing <code>examples/</code>. ${outcomes}</p>
     <a class="text-link" href="blood-spider-examples-0.59.0.zip" download>${icon("download")}Download examples</a>
    </div>
    <div class="commands">
@@ -139,5 +150,6 @@ export async function home(icon, block, pages) {
       ({ id, title, description }, i) =>
         `<a class="index-link" href="${id}.html"><span>${String(i + 1).padStart(2, "0")}</span><strong>${title}</strong><p>${description}</p>${icon("arrow")}</a>`
     )
-    .join("")}</section>`;
+    .join("")}</section>
+  <section class="directory"><h2>Browse guides by task</h2>${guideDirectory(groups, icon)}</section>`;
 }

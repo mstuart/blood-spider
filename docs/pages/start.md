@@ -1,36 +1,49 @@
 # Catch a wrong price
 
-A store redesign can leave a selector pointing at a crossed-out price. In this example, you'll record a known-good page, compare two revisions, and turn the original into a regression test. All three HTML files ship with the project.
+A store redesign leaves the `.price` class on a crossed-out price. Your selector still matches, but it returns `49.00` for a product that costs `29.00`. Use Blood Spider to catch the mismatch and turn the original page into a regression test. All three sample pages work offline.
 
-For unfamiliar pages, [discover products and table rows](../discover.md) without a schema. To start with an article or a product offer, build the CLI below and try the [article](../articles.md) or [JSON-LD](../jsonld.md) example.
+## Download the CLI
+
+[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.59.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+
+Open a terminal in that folder. Run `./spider --version` and expect `spider 0.59.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
+
+If you already have the CLI on your `PATH`, use `spider` in place of `./spider` from the directory containing `examples/`.
 
 ## Build the CLI
 
-Use [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang and Git. Linux x86-64 is the tested target. Install curl 8.4 or later for HTTPS, cookie jars and request plans. On Linux and macOS you can also [reuse HTTPS connections](../https.md). See the [Homebrew](../homebrew.md) and [Docker](../docker.md) guides for other installation options. If you downloaded the source ZIP, open the extracted directory and start at `blood pkg fetch`.
+To build from source on Linux x86-64, install [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or later, and Git. The first dependency fetch needs access to GitHub. For other installation options, see [Homebrew](../homebrew.md) or [Docker](../docker.md).
+
+1. Clone the repository. If you downloaded the source ZIP, open the extracted directory containing `package.blood` and skip to step 2.
 
 ```sh
-git clone https://github.com/mstuart/blood-spider.git
+git clone --branch v0.59.0 --depth 1 https://github.com/mstuart/blood-spider.git
 cd blood-spider
+```
+
+2. Fetch the dependencies and build the CLI.
+
+```sh
 blood pkg fetch
 blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.59.0`. The first fetch needs access to GitHub. The remaining steps use local fixtures.
+Expect `spider 0.59.0`. Run the remaining commands from this directory.
 
 ## Try one selector
 
-Read the title in [original.html](../../examples/original.html).
+Read the heading in [original.html](../../examples/original.html). The `--values` flag returns a JSON array of matching strings.
 
 ```sh
-./spider extract examples/original.html --css h1 --format markdown
+./spider extract examples/original.html --css h1 --values
 ```
 
-The row should contain `Field Notes`. For attributes, try `--xpath '//article/@data-sku'` in place of `--css h1`. The result is `FN-01`.
+Expect `["Field Notes"]`. To read the product identifier, replace `--css h1` with `--xpath '//article/@data-sku'`. You should get `["FN-01"]`. For a Markdown table, replace `--values` with `--format markdown`.
 
 ## Record a baseline
 
-The [product schema](../../examples/product.json) chooses one row per article and uses the SKU as its identity. The price has two sources of evidence. The CSS class identifies the price the store styles, while the `itemprop` attribute identifies the price the store labels.
+The [product schema](../../examples/product.json) selects one row per `article` and uses the SKU to identify the product. A second CSS selector called a **witness** checks the price independently. On the original page, both selectors match the same `span`.
 
 ```json
 {
@@ -41,42 +54,111 @@ The [product schema](../../examples/product.json) chooses one row per article an
 }
 ```
 
-Run the full schema against the original. Inspect the values before treating them as a reference.
+Run the full schema and check the row before recording it.
 
 ```sh
 ./spider extract examples/original.html --schema examples/product.json
+```
+
+Look for `"ok":true` and this `data` object in the result.
+
+```json
+{ "sku": "FN-01", "title": "Field Notes", "price": 29.0 }
+```
+
+Save the reviewed page as a baseline. The snapshot includes the HTML, schema, expected values, and structural fingerprints. Keep snapshots containing private data out of version control. The `--output` flag replaces an existing file at the same path.
+
+```sh
 ./spider record examples/original.html --schema examples/product.json --output baseline.json
 ./spider test baseline.json
 ```
 
-The test should print `{"ok":true,"changes":[]}`. The snapshot contains the page, the schema, expected values and structural fingerprints. Keep it private if the page contains personal data.
+The first command writes `baseline.json` silently. The test runs the saved schema on the saved page and prints `{"ok":true,"changes":[]}`.
 
 ## Try the redesign
 
-In [changed.html](../../examples/changed.html), the original class now selects an old price.
+In [changed.html](../../examples/changed.html), the store moves the current price to a new element.
 
 ```html
 <s class="price">49.00</s>
 <strong itemprop="price">29.00</strong>
 ```
 
+Try the original selector alone.
+
+```sh
+./spider extract examples/changed.html --css .price --values
+```
+
+The command succeeds and prints `["49.00"]`. Now check the same page against your baseline.
+
 ```sh
 ./spider extract examples/changed.html --baseline baseline.json
 ```
 
-Expect exit code `1`. The price check reports `conflict`. It preserves both observations in `value` and `witness_value`. The row has `ok: false` and `data.price` is `null`. Your importer can reject that row without guessing which price is current.
+Expect exit code `1`. In `checks`, the `price` entry reports `conflict`. Its `value` is `"49.00"` and its `witness_value` is `"29.00"`. Spider sets `ok` to `false` and `data.price` to `null` so your importer can reject the row.
 
-In [moved.html](../../examples/moved.html), the class disappears. Run the same command with `examples/moved.html`. The result is a `candidate` for review. Spider never writes that suggestion back to your schema.
+To see which elements supplied the two prices, save an [offline report](../inspect.md).
+
+```sh
+./spider inspect examples/changed.html --baseline baseline.json --output review.html
+```
+
+This also exits with `1` and writes `review.html`. Open it in a browser, select **price**, and switch between **Primary** and **Witness**.
+
+In [moved.html](../../examples/moved.html), the store removes the `.price` class entirely.
+
+```sh
+./spider extract examples/moved.html --baseline baseline.json
+```
+
+This time the witness alone finds `29.00`. The price check reports `candidate`, the exported price stays `null`, and Spider exits with `1`. Review the suggested selector in `detail` before you [update the baseline](guide.md#update-a-baseline). Spider leaves your schema unchanged.
 
 ## Add the test to CI
 
+Use the snapshot shipped with the project to check for changes in the extraction engine on every build. This command runs offline and should exit with `0`.
+
 ```sh
 ./spider test examples/regression.json
-./spider test examples/regression.json --against examples/changed.html
 ```
 
-The first command passes. The second intentionally exits with `1`. Use the first in CI to catch a change in the extraction engine. Point `--against` at a fresh capture to detect a change in the page.
+To check a fresh capture against your own snapshot, pass the saved HTML file to `--against`. The redesigned page demonstrates a failing test.
 
-To examine the price conflict, run `./spider inspect examples/changed.html --baseline examples/regression.json --output review.html`. The command exits with `1` and saves a [report](../inspect.md) you can open offline.
+```sh
+./spider test baseline.json --against examples/changed.html
+```
 
-Continue with the [guide](guide.md) for browser rendering and resumable crawls, or open the [reference](api.md) for the library API.
+The test exits with `1` and identifies the affected product and field.
+
+```json
+{
+  "ok": false,
+  "changes": [
+    {
+      "key": "FN-01",
+      "field": "price",
+      "reason": "conflict",
+      "before": "29.00",
+      "after": "49.00"
+    }
+  ]
+}
+```
+
+Here, `after` is the text the primary selector found. Use `extract --baseline` to see both observations before deciding which price to accept.
+
+## Troubleshoot the example
+
+| Symptom                                                          | What to check                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `expected a regular file` with exit code `2`                     | Check the input paths with `ls -l`. A missing file can trigger this error. Run from the directory containing `examples/` and [record the baseline](#record-a-baseline) before using it. The limits here are 2 MiB for HTML, 128 KiB for a schema, and 16 MiB for a snapshot. |
+| `[]` with exit code `1`                                          | The selector matched nothing. Try `--css h1 --values` on the original page. If it returns `["Field Notes"]`, check the selector against the HTML in the file you're reading.                                                                                                 |
+| `cannot record unverified fields or multiple rows without a key` | Run `extract --schema` on the same file and inspect `checks`. Use `original.html` for this example. For your own pages, [give each row a unique key](guide.md#define-a-row-and-its-identity) and resolve failed checks before recording again.                               |
+
+See the [exit code reference](api.md#exit-codes-and-output) for other failures.
+
+## Try your own page
+
+For an unfamiliar layout, start by [discovering products and table rows](../discover.md), [reading an article](../articles.md), or [extracting a JSON-LD offer](../jsonld.md).
+
+To [crawl a site](guide.md#crawl-one-origin), install curl 8.4 or later for HTTPS, cookie jars, and request plans. On Linux and macOS you can also [reuse HTTPS connections](../https.md).

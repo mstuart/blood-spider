@@ -156,6 +156,7 @@ footer div,
 nav {
   gap: 26px;
   height: 100%;
+  white-space: nowrap;
 }
 nav a {
   position: relative;
@@ -499,7 +500,8 @@ h1 em {
   border-block: 1px solid var(--line);
 }
 :where(.instructions) h2,
-:where(.index) h2 {
+:where(.index) h2,
+:where(.directory) h2 {
   font-size: clamp(33px, 3.1vw, 44px);
 }
 :where(.instructions) h2 {
@@ -523,13 +525,15 @@ h1 em {
 .inline-link:hover {
   color: var(--accent);
 }
-.index {
+.index,
+.directory {
   padding-top: 56px;
 }
-:where(.index) h2 {
+:where(.index) h2,
+:where(.directory) h2 {
   margin-bottom: 28px;
 }
-.index-link {
+.index .index-link {
   display: grid;
   grid-template-columns: 36px minmax(165px, 0.4fr) 1fr auto;
   gap: 16px;
@@ -628,14 +632,17 @@ article h1 + p {
 article li {
   margin-bottom: 8px;
 }
-.docs article a:not(:where(h2 a, h3 a)) {
+article .ctas {
+  flex-wrap: wrap;
+}
+.docs article a:not(:where(h2 a, h3 a, .index-link, .ctas a)) {
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-underline-offset: 4px;
 }
 aside a:hover,
 aside a.active,
-article a:hover {
+article a:not(.primary):hover {
   color: var(--accent);
 }
 article h2 a:hover:after,
@@ -860,7 +867,7 @@ dialog::backdrop {
 #results p {
   padding: 22px;
 }
-@media (max-width: 1190px) {
+@media (max-width: 1240px) {
   .head {
     gap: 22px;
   }
@@ -888,6 +895,14 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr) 180px;
   }
 }
+@media (max-width: 940px) {
+  nav {
+    gap: 12px;
+  }
+  .head {
+    gap: 12px;
+  }
+}
 @media (max-width: 845px) {
   :root {
     --bar: 64px;
@@ -908,7 +923,9 @@ dialog::backdrop {
     display: none;
     width: 100%;
     height: auto;
+    max-height: calc(100dvh - var(--bar));
     padding: 12px 5vw 24px;
+    overflow: auto;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
   }
@@ -971,7 +988,7 @@ dialog::backdrop {
   .notebook {
     max-height: 290px;
   }
-  .index-link {
+  .index .index-link {
     grid-template-columns: 30px 1fr auto;
     gap: 5px 14px;
   }
@@ -1208,7 +1225,7 @@ dialog::backdrop {
   :where(.index) p {
     font-size: 15px;
   }
-  .index-link {
+  .index .index-link {
     gap: 4px 6px;
   }
   .sheet {
@@ -1294,6 +1311,49 @@ article h1,
 article h3,
 aside :where(a) {
   overflow-wrap: anywhere;
+}
+
+.guide-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 284px), 1fr));
+  gap: 36px 30px;
+}
+.guide-groups h3 {
+  padding-top: 18px;
+  margin: 0 0 12px;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.035em;
+  scroll-margin-top: calc(var(--bar) + 20px);
+  border-top: 1px solid var(--line);
+}
+.guide-groups ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.guide-groups li {
+  margin: 0;
+}
+.guide-groups .index-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  align-items: center;
+  padding: 9px 0;
+  font-weight: 540;
+  line-height: 1.45;
+}
+.guide-groups span {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--copy);
+}
+.guide-groups .arrow {
+  width: 16px;
+  color: var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {

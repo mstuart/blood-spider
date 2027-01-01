@@ -25,7 +25,7 @@ let opts = spider.CrawlOptions { jobs: 1, depth: 1, limit: 10 }
 let pages = spider.run_spider(url, opts, mut state)?
 ```
 
-The calling function needs `std.sys.Process`, `std.sys.Clock` and `std.sys.Fs` and must handle `spider.CrawlError`. The callbacks are pure Blood methods. Store application data on the handler and perform I/O after the call. Use `open_crawl` and `next_page` directly for I/O between pages.
+The call needs `std.sys.Process`, `std.sys.Clock`, `std.sys.Fs`, and `http.Client`. Handle `spider.CrawlError` in the caller. The [example application](src/main.blood) provides `spider.Network` and `http.Client.Reactor(spider.pool_config())` around the call. The callbacks are pure Blood methods. Store application data on the handler and perform I/O after the call. Use `open_crawl` and `next_page` directly for I/O between pages.
 
 ## Lifecycle
 

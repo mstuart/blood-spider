@@ -1,11 +1,12 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { marked } from "marked";
 import { benchmarks } from "./benchmarks.mjs";
-import { home } from "./index.mjs";
+import { guideDirectory, home } from "./index.mjs";
 import { inspectorExample } from "./inspector/generate.mjs";
 import { notebook } from "./notebook.mjs";
 
 const read = (path) => readFile(path, "utf8");
+const { version } = JSON.parse(await read("package.json"));
 await mkdir("dist", { recursive: true });
 await cp("public", "dist", { recursive: true });
 await Promise.all(
@@ -44,175 +45,215 @@ const paths = {
 const icon = (key) =>
   `<svg class="icon ${key}" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 const repo = "https://github.com/mstuart/blood-spider";
-const topics = [
+const guideGroups = [
   {
-    id: "inspect",
-    title: "Selector inspector",
-    description:
-      "Compare fields with a snapshot and test CSS or XPath offline.",
+    id: "setup",
+    title: "Install and integrate",
+    topics: [
+      {
+        id: "homebrew",
+        title: "Homebrew",
+        description: "Verify and install the CLI from a release.",
+      },
+      {
+        id: "docker",
+        title: "Docker",
+        description: "Run the CLI and workers in a Linux container.",
+      },
+      {
+        id: "integrations",
+        title: "Bindings and VS Code",
+        description:
+          "Use Python, Node.js, and Rust clients or inspect HTML in VS Code.",
+      },
+      {
+        id: "webmcp",
+        title: "Web MCP",
+        description: "Allow an MCP client to read pages from one origin.",
+      },
+    ],
   },
   {
-    id: "refresh",
-    title: "Conditional requests",
-    description:
-      "Save a local copy and check what changed since your last visit.",
+    id: "readers",
+    title: "Extract records and text",
+    topics: [
+      {
+        id: "discover",
+        title: "Record discovery",
+        description: "Find listings, trace prices, and follow the next page.",
+      },
+      {
+        id: "jsonld",
+        title: "Embedded JSON-LD",
+        description: "Find offers, products, and other typed objects in HTML.",
+      },
+      {
+        id: "articles",
+        title: "Article text",
+        description: "Read a single story or stream a collection of articles.",
+      },
+      {
+        id: "collections",
+        title: "Lists and directories",
+        description: "Keep short links in schedules and directories.",
+      },
+      {
+        id: "documents",
+        title: "Document readers",
+        description:
+          "Extract text and tables from HTML, PDF, and Office files.",
+      },
+    ],
   },
   {
-    id: "filters",
-    title: "Link filters",
-    description: "Skip unwanted paths and strip selected tracking parameters.",
+    id: "fields",
+    title: "Select and verify fields",
+    topics: [
+      {
+        id: "query",
+        title: "Queries",
+        description: "Chain selectors and return text or attributes as JSON.",
+      },
+      {
+        id: "xpath",
+        title: "Full XPath",
+        description:
+          "Read XML namespaces or run XPath 1.0 expressions on HTML.",
+      },
+      {
+        id: "prepared",
+        title: "Reusable selectors",
+        description:
+          "Compile a schema once or reuse one document for several readers.",
+      },
+      {
+        id: "inspect",
+        title: "Selector inspector",
+        description:
+          "Compare fields with a snapshot and test CSS or XPath offline.",
+      },
+      {
+        id: "adaptive",
+        title: "Adaptive matching",
+        description: "Review proposed matches when a selector stops working.",
+      },
+      {
+        id: "memory",
+        title: "Layout memory",
+        description: "Check a field against several reviewed page layouts.",
+      },
+    ],
   },
   {
-    id: "detail",
-    title: "Detail pages",
-    description:
-      "Follow a paginated listing and collect rows only from the items it links to.",
+    id: "fetch",
+    title: "Fetch pages",
+    topics: [
+      {
+        id: "request",
+        title: "HTTP requests",
+        description: "Send a request from a JSON plan.",
+      },
+      {
+        id: "requests-api",
+        title: "HTTP from Blood",
+        description:
+          "Send a typed request and read JSON or HTML from the response.",
+      },
+      {
+        id: "browser",
+        title: "Browser capture",
+        description:
+          "Interact with a JavaScript page and save the rendered HTML.",
+      },
+      {
+        id: "refresh",
+        title: "Conditional requests",
+        description:
+          "Save a local copy and check what changed since your last visit.",
+      },
+      {
+        id: "https",
+        title: "HTTPS connections",
+        description: "Reuse connections and stream a large collection.",
+      },
+      {
+        id: "rolling",
+        title: "Rolling HTTP requests",
+        description: "Refill the request window as pages arrive.",
+      },
+    ],
   },
   {
-    id: "requests-api",
-    title: "HTTP from Blood",
-    description:
-      "Send a typed request and read JSON or HTML from the response.",
+    id: "crawling",
+    title: "Run and monitor crawls",
+    topics: [
+      {
+        id: "filters",
+        title: "Link filters",
+        description:
+          "Skip unwanted paths and strip selected tracking parameters.",
+      },
+      {
+        id: "detail",
+        title: "Detail pages",
+        description:
+          "Follow a paginated listing and collect rows only from the items it links to.",
+      },
+      {
+        id: "jobs",
+        title: "Jobs",
+        description:
+          "Crawl several sites and stream verified records as JSON Lines.",
+      },
+      {
+        id: "frontier",
+        title: "Native crawl queue",
+        description: "Queue URLs across origins and recover interrupted work.",
+      },
+      {
+        id: "pipeline",
+        title: "Distributed crawls",
+        description:
+          "Coordinate workers with SQLite and process rows as they arrive.",
+      },
+      {
+        id: "operations",
+        title: "Crawl monitoring",
+        description:
+          "Watch a queue, collect metrics, and process completed records.",
+      },
+    ],
   },
   {
-    id: "offline",
-    title: "Offline export",
-    description:
-      "Run new selectors against a saved crawl, even after an interruption.",
-  },
-  {
-    id: "audit",
-    title: "Schema coverage",
-    description: "Test a schema against saved pages and review missing fields.",
-  },
-  {
-    id: "journal",
-    title: "Crawl journals",
-    description: "Replay a large crawl and inspect requests that failed.",
-  },
-  {
-    id: "journal-window",
-    title: "Resume concurrent crawls",
-    description:
-      "Choose when a request window saves pages and replays them after a restart.",
-  },
-  {
-    id: "prepared",
-    title: "Reusable selectors",
-    description:
-      "Compile a schema once or reuse one document for several readers.",
-  },
-  {
-    id: "discover",
-    title: "Record discovery",
-    description: "Find listings, trace prices and follow the next page.",
-  },
-  {
-    id: "memory",
-    title: "Layout memory",
-    description: "Check a field against several reviewed page layouts.",
-  },
-  {
-    id: "collections",
-    title: "Lists and directories",
-    description: "Read schedules, directories and short linked entries.",
-  },
-  {
-    id: "articles",
-    title: "Article text",
-    description: "Read a single story or stream a collection of articles.",
-  },
-  {
-    id: "jsonld",
-    title: "Embedded JSON-LD",
-    description: "Find offers, products and other typed objects in HTML.",
-  },
-  {
-    id: "adaptive",
-    title: "Adaptive matching",
-    description: "Review a moved field and measure incorrect values.",
-  },
-  {
-    id: "rolling",
-    title: "Rolling HTTP requests",
-    description: "Keep connections busy while delivering pages in order.",
-  },
-  {
-    id: "https",
-    title: "HTTPS connections",
-    description: "Reuse connections and stream a large collection.",
-  },
-  {
-    id: "homebrew",
-    title: "Homebrew",
-    description: "Verify and install the CLI from a release.",
-  },
-  {
-    id: "docker",
-    title: "Docker",
-    description: "Run the CLI and workers in a Linux container.",
-  },
-  {
-    id: "xpath",
-    title: "Full XPath",
-    description: "Read XML namespaces or run XPath 1.0 expressions on HTML.",
-  },
-  {
-    id: "frontier",
-    title: "Native crawl queue",
-    description:
-      "Queue URLs across origins, lease work and recover interrupted crawls.",
-  },
-  {
-    id: "operations",
-    title: "Crawl monitoring",
-    description:
-      "Watch a queue, collect metrics and process completed records.",
-  },
-  {
-    id: "documents",
-    title: "Document readers",
-    description: "Extract text and tables from HTML, PDF and Office files.",
-  },
-  {
-    id: "integrations",
-    title: "Bindings and VS Code",
-    description:
-      "Use the CLI from Python, Node.js and Rust or inspect HTML in VS Code.",
-  },
-  {
-    id: "pipeline",
-    title: "Distributed crawls",
-    description:
-      "Coordinate workers with SQLite and process rows as they arrive.",
-  },
-  {
-    id: "query",
-    title: "Queries",
-    description: "Chain selectors and return text or attributes as JSON.",
-  },
-  {
-    id: "request",
-    title: "HTTP requests",
-    description: "Send a request from a JSON plan.",
-  },
-  {
-    id: "browser",
-    title: "Browser capture",
-    description: "Interact with a JavaScript page and save the rendered HTML.",
-  },
-  {
-    id: "webmcp",
-    title: "Web MCP",
-    description: "Allow an MCP client to read pages from one origin.",
-  },
-  {
-    id: "jobs",
-    title: "Jobs",
-    description:
-      "Crawl several sites and stream verified records as JSON Lines.",
+    id: "resume",
+    title: "Resume and export crawls",
+    topics: [
+      {
+        id: "journal",
+        title: "Crawl journals",
+        description: "Replay a large crawl and inspect requests that failed.",
+      },
+      {
+        id: "journal-window",
+        title: "Resume concurrent crawls",
+        description: "Save pages in order while fetching several URLs at once.",
+      },
+      {
+        id: "audit",
+        title: "Schema coverage",
+        description:
+          "Test a schema against saved pages and review missing fields.",
+      },
+      {
+        id: "offline",
+        title: "Offline export",
+        description:
+          "Run new selectors against a saved crawl, even after an interruption.",
+      },
+    ],
   },
 ];
+const topics = guideGroups.flatMap((group) => group.topics);
 const pages = [
   {
     id: "index",
@@ -223,12 +264,19 @@ const pages = [
   {
     id: "start",
     title: "Get started",
-    description: "Build the CLI and extract your first fields from HTML.",
+    description: "Install the CLI and check a price on two saved pages.",
   },
   {
     id: "guide",
     title: "Guide",
     description: "Record a baseline, check for drift, and resume a crawl.",
+  },
+  {
+    id: "examples",
+    file: "../examples/README.md",
+    title: "Examples",
+    description:
+      "Try saved pages offline and compare your results with the expected output.",
   },
   {
     id: "api",
@@ -333,23 +381,46 @@ const pageLinks = (page) =>
     .join("");
 const search = [];
 const outerHyphens = /^-|-$/gu;
-const pagePath =
-  /^(?:(?:\.\.?|pages)\/)*(?<name>start|guide|api|inspect|query|request|browser|webmcp|jobs|xpath|frontier|documents|operations|integrations|pipeline|homebrew|docker|adaptive|refresh|filters|detail|requests-api|offline|audit|journal|journal-window|prepared|discover|memory|articles|collections|jsonld|rolling|https|benchmarks)\.md(?<fragment>#.*)?$/u;
-const dataPath = /^(?:\.\.\/){1,2}benchmarks\/results\.json$/u;
-const relativePath = /^(?:\.\.\/){1,2}(?<path>.+)$/u;
+const sourceRoot = `${repo}/blob/main/docs/`;
+const sourceFile = (page) =>
+  page.file ??
+  (topics.includes(page) ? `${page.id}.md` : `pages/${page.id}.md`);
+const localFiles = new Map([
+  ...allPages.map((page) => [
+    new URL(sourceFile(page), sourceRoot).href,
+    `${page.id}.html`,
+  ]),
+  [`${repo}/blob/main/benchmarks/results.json`, "results.json"],
+]);
+
+// Resolve links where the Markdown lives, then prefer the built page if available.
+function siteLink(href, page) {
+  if (page.id === "inspect" && href === "#create-a-report") {
+    return "inspect-demo.html";
+  }
+  if (href.startsWith("#")) {
+    return href;
+  }
+  const url = new URL(href, new URL(sourceFile(page), sourceRoot));
+  const fragment = url.hash;
+  url.hash = "";
+  return (localFiles.get(url.href) ?? url.href) + fragment;
+}
+function articleActions(page) {
+  if (page.id === "examples") {
+    return `<div class="ctas"><a class="primary" href="blood-spider-examples-${version}.zip" download>${icon("download")}Download examples</a><a class="secondary" href="inspect-demo.html">Try the offline inspector ${icon("arrow")}</a></div>`;
+  }
+  if (page.id === "guide") {
+    return '<a class="inline-link" href="#more-guides">Browse guides by task</a>';
+  }
+  return "";
+}
 function docPage(source, page) {
   const headings = [];
   const ids = new Set(["main", "site-nav", "find", "theme", "menu", "results"]);
   const renderer = new marked.Renderer();
   renderer.link = function (link) {
-    const target =
-      page.id === "inspect" && link.href === "#create-a-report"
-        ? "inspect-demo.html"
-        : link.href;
-    const href = target
-      .replace(pagePath, "$<name>.html$<fragment>")
-      .replace(dataPath, "results.json")
-      .replace(relativePath, `${repo}/blob/main/$<path>`);
+    const href = siteLink(link.href, page);
     return marked.Renderer.prototype.link.call(this, { ...link, href });
   };
   renderer.code = ({ text, lang }) => block(text, lang);
@@ -369,10 +440,11 @@ function docPage(source, page) {
       id = `${slug}-${count}`;
     }
     ids.add(id);
+    const actions = depth === 2 && !headings.length ? articleActions(page) : "";
     if (depth === 2) {
       headings.push({ id, title });
     }
-    return `<h${depth} id="${id}"><a href="#${id}">${title}</a></h${depth}>`;
+    return `${actions}<h${depth} id="${id}"><a href="#${id}">${title}</a></h${depth}>`;
   };
   renderer.table = ({ header, rows }) => {
     const inline = ({ tokens }) => renderer.parser.parseInline(tokens);
@@ -391,19 +463,14 @@ function docPage(source, page) {
     });
     return `<div class="matrix"><table><thead><tr>${titles}</tr></thead><tbody>${values.join("")}</tbody></table></div>`;
   };
-  const related =
-    page.id === "guide"
-      ? "\n\n## More guides\n\n" +
-        topics
-          .map(
-            (topic) =>
-              `- [${topic.title}](../${topic.id}.md) · ${topic.description}`
-          )
-          .join("\n")
-      : "";
-  const html = marked.parse(source + related, { renderer });
-  const trail = topics.includes(page)
-    ? `<a href="guide.html#more-guides">Guide</a> <i>/</i> ${page.title}`
+  const guide = page.id === "guide";
+  const sourceWithHeading = guide ? `${source}\n\n## More guides` : source;
+  const html =
+    marked.parse(sourceWithHeading, { renderer }) +
+    (guide ? guideDirectory(guideGroups, icon, true) : "");
+  const group = guideGroups.find((section) => section.topics.includes(page));
+  const trail = group
+    ? `<a href="guide.html#guides-${group.id}">Guide</a> <i>/</i> ${page.title}`
     : "Blood Spider <i>/</i> v0.59.0";
   const toc = headings
     .map(({ id, title }) => `<a href="#${id}">${title}</a>`)
@@ -413,19 +480,18 @@ function docPage(source, page) {
 }
 async function contentFor(page) {
   if (page.id === "index") {
-    return home(icon, block, allPages);
+    return home(icon, block, pages, guideGroups);
   }
   if (page.id === "benchmarks") {
     return benchmarks(repo, icon, esc);
   }
-  const file = topics.includes(page) ? `${page.id}.md` : `pages/${page.id}.md`;
-  return docPage(await read(file), page);
+  return docPage(await read(sourceFile(page)), page);
 }
 const markup = await Promise.all(
   allPages.map(async (page) => [page, await contentFor(page)])
 );
 const sections =
-  /<h2 id="(?<id>[^"]+)">(?<title>.+?)<\/h2>(?<body>[\s\S]*?)(?=<h2 |<\/article>)/gu;
+  /<h[23] id="(?<id>[^"]+)">(?<title>.+?)<\/h[23]>(?<body>[\s\S]*?)(?=<h[23] |<\/article>)/gu;
 const plain = (html) =>
   html
     .replaceAll(/<[^>]+>/gu, " ")
@@ -442,6 +508,9 @@ for (const [p, content] of markup) {
     text: `${p.description} ${plain(content.split("</details>").at(-1).split("<h2", 1)[0])}`,
     area: "Blood Spider",
   });
+  if (p.id === "index") {
+    continue;
+  }
   for (const {
     groups: { id, title, body },
   } of content.matchAll(sections)) {

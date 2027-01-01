@@ -48,8 +48,10 @@ priv fn prose_post_alone(page: bsoup.Soup, main: bsoup.Node, post: bsoup.Node,
             (node != main && (tag == "main" || role == "main")) { return false }
         // A reply icon is not a second message. Check block markers and
         // semantic types independently of the post layout.
-        if md_block(tag) || tag == "li" || page.has_attr(node, "itemtype") {
-            for raw in [article_marker(page, node), signal(page, node, "itemtype", "")] {
+        if md_block(tag) || tag == "li" || page.has_attr(node, "itemtype") || page.has_attr(node, "itemprop") {
+            // Keep camel-case boundaries until the marker tokenizer sees them.
+            for key in ["class", "id", "data-component", "data-type", "data-testid", "itemtype", "itemprop"] {
+                let raw = signal(page, node, key, "")
                 let i = 0u64
                 while i < raw.len() {
                     let word = prose_marker_word(raw, mut i)

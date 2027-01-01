@@ -20,6 +20,8 @@ export interface CrawlOptions {
   delayMs?: number;
   /** Retries from 0 to 5. Defaults to 2. */
   retries?: number;
+  /** CLI timeout per request in milliseconds, from 1 to 120000. Defaults to 15000, independent of Spider.timeoutMs. */
+  requestTimeoutMs?: number;
   /** At least jobs, up to 16 for HTTP or 64 with the HTTPS helper. Set delayMs and retries to 0. */
   window?: number;
   /** Stream in discovery order during a window. HTTPS requires a matching helper. */
@@ -156,6 +158,8 @@ export interface MarkdownSession {
 export interface ExtractSession {
   extract(html: string): Promise<Row[]>;
   extractMany(pages: Iterable<string>): Promise<Page<Row[]>[]>;
+  /** Validated native reply envelopes in input order, without LF. Numeric spelling stays intact. */
+  extractLines(pages: Iterable<string>): Promise<string[]>;
   close(): Promise<void>;
 }
 
@@ -181,6 +185,8 @@ export class Spider {
   extractSession(options: ExtractOptions): ExtractSession;
   extract(html: string, options: ExtractOptions): Promise<Row[]>;
   extractMany(pages: Iterable<string>, options: ExtractOptions): Promise<Page<Row[]>[]>;
+  /** Validated native reply envelopes in input order, without LF. Numeric spelling stays intact. */
+  extractLines(pages: Iterable<string>, options: ExtractOptions): Promise<string[]>;
   css(html: string, selector: string, options?: SelectorOptions): Promise<string[]>;
   xpath(html: string, expression: string, options?: SelectorOptions): Promise<string[]>;
   links(html: string, baseUrl: string): Promise<string[]>;

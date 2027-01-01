@@ -7,6 +7,7 @@ import threading
 import time
 import tracemalloc
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -219,6 +220,28 @@ class CrawlProtocolTest(unittest.TestCase):
                     spider.crawl_pages(URL, **windowed, **options)
             popen.assert_not_called()
 
+    def test_request_timeout_is_separate_from_consumer_deadline(self):
+        spider = Spider("stub", timeout=2.5)
+        with patch("blood_spider.subprocess.Popen", side_effect=OSError("stub")) as spawn:
+            for crawl, flags in (
+                (spider.crawl_pages, []),
+                (spider.crawl_articles, ["--articles"]),
+                (spider.crawl_collections, ["--collections"]),
+            ):
+                spawn.reset_mock()
+                for value in (False, True, 0, -1, 120001, 1.0, "1"):
+                    with self.subTest(value=value), self.assertRaisesRegex(ValueError, "request_timeout_ms"):
+                        crawl(URL, request_timeout_ms=value)
+                spawn.assert_not_called()
+                for value in (None, 1, 120000):
+                    with self.assertRaisesRegex(SpiderError, "stub"):
+                        crawl(URL, request_timeout_ms=value)
+                    expected = [] if value is None else ["--timeout-ms", str(value)]
+                    self.assertEqual(spawn.call_args.args[0], [
+                        "stub", "crawl", URL, "--stream", "--depth", "2", "--limit", "50", *expected, *flags,
+                    ])
+                    self.assertEqual(spider.timeout, 2.5)
+
     def test_schedule_arguments_and_helper_scope(self):
         helper = Path("trusted folder") / "spider-pool"
         spider = Spider("stub", https_pool=helper)
@@ -292,6 +315,32 @@ class CrawlProtocolTest(unittest.TestCase):
                 pages, child = self.worker(body, limit=1)
                 with self.assertRaisesRegex(SpiderError, message):
                     list(pages)
+                self.assert_reaped(pages, child)
+
+    def test_close_interrupts_pending_next_and_reaps(self):
+        for body, phase in (
+            ("sys.stdout.write('x')", "read_page"),
+            ("import os; os.close(1)", "finish"),
+            ("import os; os.close(1); os.close(2)", "wait"),
+        ):
+            with self.subTest(body=body), ThreadPoolExecutor(2) as pool:
+                pages, child = self.worker(body + "; time.sleep(20)", timeout=6)
+                entered = threading.Event()
+                target = child if phase == "wait" else pages._pipes
+                wait = getattr(target, phase)
+
+                def marked_wait(*args, **kwargs):
+                    entered.set()
+                    return wait(*args, **kwargs)
+
+                with patch.object(target, phase, side_effect=marked_wait):
+                    pending = pool.submit(next, pages)
+                    self.assertTrue(entered.wait(2))
+                    with self.assertRaisesRegex(SpiderError, "busy"):
+                        next(pages)
+                    pool.submit(pages.close).result(timeout=2)
+                    with self.assertRaises(StopIteration):
+                        pending.result(timeout=2)
                 self.assert_reaped(pages, child)
 
     def test_deadline_covers_incomplete_line_and_exit(self):

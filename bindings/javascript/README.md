@@ -128,7 +128,7 @@ Use a window on a site that permits concurrent requests without a delay. This ex
 import { Spider } from "blood-spider";
 
 const pages = new Spider().crawlPages("http://127.0.0.1:8000/", {
-  depth: 1, limit: 65,
+  depth: 1, limit: 65, requestTimeoutMs: 5000,
   jobs: 4, window: 16, delayMs: 0, retries: 0, rolling: true,
 });
 for await (const page of pages) {
@@ -145,7 +145,10 @@ Omit scheduling options to keep the CLI defaults. Set both `delayMs` and `retrie
 | `jobs` | `2` | 1 to 16 concurrent requests |
 | `delayMs` | `250` | 0 to 60,000 milliseconds |
 | `retries` | `2` | 0 to 5 retries |
+| `requestTimeoutMs` | `15000` | 1 to 120,000 milliseconds per request |
 | `window` | Off | At least `jobs`, up to 16 for HTTP or 64 for HTTPS |
+
+`requestTimeoutMs` sets the CLI's `--timeout-ms` on page, article and collection crawls. Omit it to leave the flag unset. The separate `timeoutMs` on `new Spider()` limits how long Node waits for each `next()`. Allow time for several requests, delays and retries between results.
 
 With a fixed window, Spider waits for the whole window before yielding its pages. To read pages sooner over HTTP, set either `rolling: true` to share a connection pool or `rollingPerWorker: true` to let each worker reuse its own connection. Both options require a window and default to `false`.
 
@@ -256,6 +259,17 @@ const rows = await new Spider().extract(html, { schema: "examples/product.json" 
 
 Read the price from `rows[0].data.price`. Check the row’s `status` for fields that need review. Use `extractMany` for multiple pages. See [how to detect changes with a baseline](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md#check-typed-rows-against-a-saved-page).
 
+Use `extractLines` to preserve the exact numbers Spider emits. JavaScript rounds some decimal prices and the typed methods reject integers outside the safe range. This example uses the same HTML and schema.
+
+```js
+const prices = ["123456789012345.68", "123456789012345.69"];
+const pages = prices.map(price => html.replace("29.00", price));
+const lines = await new Spider().extractLines(pages, { schema: "examples/product.json" });
+for (const line of lines) console.log(line);
+```
+
+Each string is one validated JSON reply in input order, without the trailing newline. It contains `ok` and either `rows` or `error`, including pages that need review or have no rows. Keep the strings or use a lossless JSON parser. Ordinary `JSON.parse` converts both example prices to the same number.
+
 The client rejects the entire batch if a reply repeats a name in the same JSON object. For example, `{"price":"drift","price":"ok"}` gives two statuses for one field. The error identifies the page and ends the session if you opened one. Separate rows can use the same field names.
 
 ## Check several approved layouts
@@ -299,7 +313,7 @@ try {
 }
 ```
 
-Opening a session starts one process with the same options as `extractMany`. Spider reads the schema, baseline or memory once at startup. Open a new session to pick up file or threshold changes. Wait for each call before starting another or closing. Overlapping operations reject with `SpiderError`.
+Opening a session starts one process with the same options as `extractMany`. Spider reads the schema, baseline or memory once at startup. Use `await session.extractLines(pages)` on the same worker to keep the original numeric tokens. Open a new session to pick up file or threshold changes. Wait for each call before starting another or closing. Overlapping operations reject with `SpiderError`.
 
 Each call accepts up to 1,000 pages, 4 MiB per JSON-encoded page and 16 MiB of framed input in total. Replies are capped at 64 MiB per call and stderr at 64 MiB over the session. `timeoutMs` applies separately to each exchange and to shutdown. An idle session stays open and can keep Node running.
 

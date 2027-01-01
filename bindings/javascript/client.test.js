@@ -321,6 +321,7 @@ test("unrequested recovery ends the session", {
   const bad = new Spider({ binary: process.env.SPIDER_BAD_BIN });
   for (const rule of [{ schema: "s" }, { baseline: "b" }, { memory: "--recover-at" }]) {
     await assert.rejects(bad.extract("changed", rule), /Invalid extract reply/);
+    await assert.rejects(bad.extractLines(["changed"], rule), /Invalid extract reply/);
     const session = bad.extractSession(rule);
     try {
       assert.equal((await session.extract("old"))[0].data.fare, 42);
@@ -365,6 +366,38 @@ test("typed rows distinguish missing rows from review", async (t) => {
   }
 });
 
+test("extraction lines preserve native numbers, review rows and page errors in order", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "spider lines "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const schema = join(dir, "prices.json");
+  await writeFile(schema, JSON.stringify({
+    rows: "div", fields: [{ name: "price", css: "b", type: "number" }],
+  }));
+  const prices = ["123456789012345.68", "123456789012345.69", "9007199254740993", "29.00"];
+  const pages = prices.map(price => `<div><b>${price}</b></div>`);
+  pages.push("", "<div><b>wrong</b></div>");
+  const expected = prices.map(price =>
+    `{"ok":true,"rows":[{"key":"0","ok":true,"data":{"price":${price}},"status":{"price":"ok"}}]}`);
+  expected.push('{"ok":false,"error":"no_rows"}',
+    '{"ok":false,"rows":[{"key":"0","ok":false,"data":{"price":null},"status":{"price":"invalid"}}]}');
+  assert.deepEqual(await spider.extractLines(new Set(pages), { schema }), expected);
+  assert.deepEqual(await spider.extractLines([], { schema }), []);
+  await assert.rejects(spider.extractLines([], { schema, recoverAt: 75 }), RangeError);
+  await assert.rejects(spider.extractMany(pages, { schema }), /Invalid extract reply for page 3/);
+
+  const session = spider.extractSession({ schema });
+  try {
+    await assert.rejects(session.extractLines(Array(1001).fill("")), RangeError);
+    const pending = session.extractLines(pages);
+    await assert.rejects(session.extractLines([]), /busy/);
+    assert.deepEqual(await pending, expected);
+    assert.equal((await session.extract(pages[3]))[0].data.price, 29);
+  } finally {
+    await session.close();
+  }
+  await assert.rejects(session.extractLines([]), /closed/);
+});
+
 test("approved layouts keep verified values and withhold candidates", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "spider memory "));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -396,6 +429,8 @@ test("approved layouts keep verified values and withhold candidates", async (t) 
   const session = spider.extractSession({ memory, recoverAt: 88 });
   try {
     assert.deepEqual(await session.extractMany([changed, ""]), [recovered, missing]);
+    const [line] = await session.extractLines([changed]);
+    assert.deepEqual(JSON.parse(line), { ok: true, rows: recovered.value });
   } finally {
     await session.close();
   }
@@ -610,6 +645,7 @@ test("duplicate JSON members reject the batch and end a session", async (t) => {
   ];
   for (const frame of ambiguous) {
     await assert.rejects(client.extract(frame, rule), /Invalid extract reply for page 1/);
+    await assert.rejects(client.extractLines([frame], rule), /Invalid extract reply for page 1/);
     const session = client.extractSession(rule);
     try {
       assert.equal((await session.extract(valid))[0].data.fare, 42);
@@ -619,6 +655,22 @@ test("duplicate JSON members reject the batch and end a session", async (t) => {
       await session.close();
     }
   }
+});
+
+test("extraction lines still validate rows and the cumulative exit status", async t => {
+  const client = await stubClient(t, 'lines.on("line", line => console.log(JSON.parse(line)));');
+  const rule = { baseline: "stub" };
+  const rejected = '{"ok":false,"error":"no_rows"}';
+  await assert.rejects(client.extractLines([rejected], rule), /exit status/);
+  const session = client.extractSession(rule);
+  assert.deepEqual(await session.extractLines([rejected]), [rejected]);
+  await assert.rejects(session.close(), /exit status/);
+
+  const invalid = '{"ok":true,"rows":[{"ok":true,"key":"A","data":{"id":9007199254740993},"status":{"id":"recovered"}}]}';
+  const broken = client.extractSession(rule);
+  await assert.rejects(broken.extractLines([rejected, invalid]), /Invalid extract reply for page 2/);
+  await assert.rejects(broken.extract("x"), /closed/);
+  await broken.close();
 });
 
 test("separate objects can repeat names and values can contain JSON punctuation", async (t) => {

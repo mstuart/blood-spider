@@ -68,7 +68,7 @@ test("live crawl streams before completion and filters same-origin links", { tim
 
 test("depth zero only requests the seed and robots denial rejects", async t => {
   const { url, requests, spider } = await catalog(t);
-  const pages = spider.crawlPages(url, { depth: 0, limit: 1 });
+  const pages = spider.crawlPages(url, { depth: 0, limit: 1, requestTimeoutMs: 5000 });
   assert.equal((await pages.next()).value.html, index);
   assert.equal((await pages.next()).done, true);
   await assert.rejects(spider.crawlPages(url + "blocked").next(), /Robots/);
@@ -157,6 +157,8 @@ test("only explicit scheduling flags reach the CLI and only HTTPS uses the helpe
   const fixed = ["--jobs", "2", ...zero, "--window", "16"];
   for (const [seedUrl, crawl, flags] of [
     [http, { rolling: false, rollingPerWorker: false }, []],
+    [http, { requestTimeoutMs: 1 }, ["--timeout-ms", "1"]],
+    [url, { requestTimeoutMs: 120000 }, [...helper, "--timeout-ms", "120000"]],
     [http, { jobs: 16, delayMs: 60000, retries: 5 }, ["--jobs", "16", "--delay-ms", "60000", "--retries", "5"]],
     [http, { jobs: 1, delayMs: 0, retries: 0, window: 1 }, ["--jobs", "1", ...zero, "--window", "1"]],
     [http, { ...fast, rolling: true }, [...fixed, "--rolling"]],
@@ -180,17 +182,18 @@ test("invalid schedules and helper paths fail before spawn", () => {
   for (const httpsPool of [null, true, 1, "", " ", "--jobs", " --renderer", url, "a\0b", "\ud800"]) {
     assert.throws(() => new Spider({ binary, httpsPool }), TypeError);
   }
-  for (const key of ["jobs", "delayMs", "retries", "window"]) {
+  for (const key of ["jobs", "delayMs", "retries", "requestTimeoutMs", "window"]) {
     for (const value of [-1, false, 1.5, NaN, "1", Infinity, null]) {
       assert.throws(() => spider.crawlPages(http, { [key]: value }), RangeError);
     }
   }
   for (const bad of [
     { jobs: 0 }, { jobs: 17 }, { delayMs: 60001 }, { retries: 6 }, { window: 0 }, { window: 17 },
+    { requestTimeoutMs: 0 }, { requestTimeoutMs: 120001 },
     { delayMs: 0, retries: 0, window: 1 }, { ...fast, jobs: 4, window: 3 },
   ]) assert.throws(() => spider.crawlPages(http, bad), RangeError);
   for (const bad of [
-    { httpsPool: "./spider-pool" }, { delayMs: 0, window: 16 }, { retries: 0, window: 16 },
+    { httpsPool: "./spider-pool" }, { timeoutMs: 5000 }, { delayMs: 0, window: 16 }, { retries: 0, window: 16 },
     { ...fast, retries: 1 }, { ...fast, delayMs: 1 }, { rolling: true }, { rollingPerWorker: true },
     { ...fast, rolling: true, rollingPerWorker: true }, { ...fast, rolling: "false" },
     { ...fast, rollingPerWorker: 1 }, { ...fast, rolling: null },
@@ -500,9 +503,10 @@ for (const [method, reader, payload] of [
 
   test(`${method} forwards the HTTPS schedule and checks terminal status after a record`, async t => {
     const httpsPool = "/trusted helper/spider-pool";
-    const crawl = { ...fast, window: 64, rolling: true, ...(reader === "collection" && { filterControls: true }) };
+    const crawl = { ...fast, requestTimeoutMs: 5000, window: 64, rolling: true,
+      ...(reader === "collection" && { filterControls: true }) };
     const flags = ["--https-pool", httpsPool, "--jobs", "2", "--delay-ms", "0", "--retries", "0",
-      "--window", "64", "--rolling", flag];
+      "--timeout-ms", "5000", "--window", "64", "--rolling", flag];
     if (reader === "collection") flags.push("--filter-controls");
     const { pages, reaped } = await stub(t, `console.log(${JSON.stringify(line)}); process.exitCode = 1`,
       { method, crawl, flags, httpsPool });

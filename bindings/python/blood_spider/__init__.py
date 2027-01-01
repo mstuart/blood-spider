@@ -65,7 +65,10 @@ def _rows(value: object, *, recovery: bool) -> list[Row]:
     rows = []
     keys = set()
     for row in value:
-        if not isinstance(row, dict) or not _string(row["key"]) or type(row["ok"]) is not bool:
+        if (
+            not isinstance(row, dict) or row.keys() != {"key", "ok", "data", "status"}
+            or not _string(row["key"]) or type(row["ok"]) is not bool
+        ):
             raise ValueError("invalid row")
         data, status = row["data"], row["status"]
         if not isinstance(data, dict) or not isinstance(status, dict) or not status or data.keys() != status.keys():
@@ -81,6 +84,8 @@ def _rows(value: object, *, recovery: bool) -> list[Row]:
             if state == "recovered" and not recovery:
                 raise ValueError("unexpected recovery without a threshold")
             if state in ("ok", "recovered"):
+                if item is _NUMBER:
+                    continue
                 if type(item) not in (str, int, bool, float) or (isinstance(item, float) and not math.isfinite(item)):
                     raise ValueError("expected a scalar")
             elif item is not None:
@@ -165,19 +170,29 @@ def _strings(value: object) -> list[str]:
     return [_string(item) for item in value]
 
 
+def _reader_string(value: object) -> str:
+    text = _string(value)
+    text.encode("utf-8")  # Reject unpaired surrogates in JSON escapes.
+    return text
+
+
 def _article(value: object) -> Article:
     if (
         not isinstance(value, dict)
-        or type(value.get("blocks")) is not int
-        or value["blocks"] < 0
+        or value.keys() != {"title", "author", "published", "canonical", "text", "blocks"}
+        or type(value["blocks"]) is not int
+        or not 0 <= value["blocks"] <= 20_000
     ):
         raise TypeError("invalid article")
+    text = _reader_string(value["text"])
+    if not _reader_blocks(text, value["blocks"]):
+        raise TypeError("invalid article blocks")
     return Article(
-        title=_string(value["title"]),
-        author=_string(value["author"]),
-        published=_string(value["published"]),
-        canonical=_string(value["canonical"]),
-        text=_string(value["text"]),
+        title=_reader_string(value["title"]),
+        author=_reader_string(value["author"]),
+        published=_reader_string(value["published"]),
+        canonical=_reader_string(value["canonical"]),
+        text=text,
         blocks=value["blocks"],
     )
 
@@ -193,12 +208,13 @@ def _reader_blocks(text: str, count: int) -> bool:
 def _collection(value: object) -> Collection:
     if (
         not isinstance(value, dict)
-        or value.get("region") not in ("main", "document")
+        or value.keys() != {"text", "blocks", "region"}
+        or value["region"] not in ("main", "document")
         or type(value.get("blocks")) is not int
         or not 0 <= value["blocks"] <= 20_000
     ):
         raise TypeError("invalid collection")
-    text = _string(value.get("text"))
+    text = _reader_string(value["text"])
     count = value["blocks"]
     if (not text and value["region"] != "document") or not _reader_blocks(text, count):
         raise TypeError("invalid collection blocks")
@@ -293,19 +309,25 @@ def _unique(pairs):
     return fields
 
 
-def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> Page[T]:
-    if key == "jsonld":
-        row = json.loads(
-            raw.decode("utf-8"), object_pairs_hook=_unique,
-            parse_float=Decimal, parse_constant=_invalid_number,
-        )
-    else:
-        row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
-    if not isinstance(row, dict) or type(row.get("ok")) is not bool:
-        raise ValueError("invalid status")
+# The lines API only needs numeric values for JSON-LD script indices and
+# counts (0..256). Keep all other numbers opaque, even very long integers
+# and exponents that cannot be represented by int or Decimal.
+_NUMBER = object()
+
+
+def _line_number(token: str) -> object:
+    return int(token) if len(token) <= 3 and token.isdecimal() else _NUMBER
+
+
+def _decode(line: str, key: str, parse: Callable[[object], T], *, raw: bool = False) -> Page[T]:
+    row = json.loads(
+        line, object_pairs_hook=_unique, parse_constant=_invalid_number,
+        parse_int=_line_number if raw else int,
+        parse_float=_line_number if raw else (Decimal if key == "jsonld" else float),
+    )
+    if not isinstance(row, dict) or len(row) != 2 or type(row.get("ok")) is not bool:
+        raise ValueError("invalid reply envelope")
     ok = row["ok"]
-    if key == "jsonld" and len(row) != 2:
-        raise ValueError("invalid JSON-LD envelope")
     if "error" in row:
         if ok or key in row or not _string(row["error"]):
             raise ValueError("invalid error")
@@ -322,6 +344,21 @@ def _decode(raw: bytes | bytearray, key: str, parse: Callable[[object], T]) -> P
     if ok != expected:
         raise ValueError("inconsistent status")
     return Page(ok, value)
+
+
+def _typed(key: str, parse: Callable[[object], T]) -> Callable[[str], tuple[bool, Page[T]]]:
+    def decode(line: str) -> tuple[bool, Page[T]]:
+        page = _decode(line, key, parse)
+        return page.ok, page
+
+    return decode
+
+
+def _line(key: str, parse: Callable[[object], object]) -> Callable[[str], tuple[bool, str]]:
+    def decode(line: str) -> tuple[bool, str]:
+        return _decode(line, key, parse, raw=True).ok, line
+
+    return decode
 
 
 _MAX_OUTPUT = 64 * 1024**2
@@ -404,19 +441,22 @@ def _check_exit(code: int, stderr: bytes | bytearray, mode: str) -> None:
 
 
 def _replies(
-    output: bytes | bytearray, count: int, mode: str, key: str, parse: Callable[[object], T]
-) -> list[Page[T]]:
+    output: bytes | bytearray, count: int, mode: str, decode: Callable[[str], tuple[bool, T]]
+) -> tuple[list[T], bool]:
     # One extra separator is enough to reject a reply flood.
     lines = output.split(b"\n", count + 1)
     if len(lines) != count + 1 or lines[-1]:
         raise SpiderError(f"expected {count} newline-terminated replies")
-    results: list[Page[T]] = []
+    results: list[T] = []
+    issues = False
     for index, raw in enumerate(lines[:-1], 1):
         try:
-            results.append(_decode(raw, key, parse))
+            ok, result = decode(raw.decode("utf-8"))
+            results.append(result)
+            issues |= not ok
         except (KeyError, ValueError, TypeError, RecursionError, InvalidOperation) as error:
             raise SpiderError(f"invalid {mode} reply for page {index}") from error
-    return results
+    return results, issues
 
 
 class Spider:
@@ -447,12 +487,11 @@ class Spider:
         mode: str,
         arg: str | None,
         pages: Iterable[str | ArchivePage],
-        key: str,
-        parse: Callable[[object], T],
+        decode: Callable[[str], tuple[bool, T]],
         options: tuple[str, ...] = (),
         *,
         archive: bool = False,
-    ) -> list[Page[T]]:
+    ) -> list[T]:
         args = [self.binary, "batch", mode]
         if mode in ("css", "xpath", "links") and not archive:
             arg = _string(arg)
@@ -472,8 +511,8 @@ class Spider:
         except OSError as error:
             raise SpiderError(f"cannot run Spider ({error})") from error
         _check_exit(proc.returncode, proc.stderr, mode)
-        results = _replies(proc.stdout, count, mode, key, parse)
-        if bool(proc.returncode) != any(not row.ok for row in results):
+        results, issues = _replies(proc.stdout, count, mode, decode)
+        if bool(proc.returncode) != issues:
             raise SpiderError("Spider exit status disagrees with its replies")
         return results
 
@@ -481,6 +520,7 @@ class Spider:
         self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
         jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
         window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
+        request_timeout_ms: int | None = None,
     ) -> CrawlStream:
         """Start a live crawl. Exhaust the iterator in a context manager to verify completion.
 
@@ -490,30 +530,33 @@ class Spider:
         return CrawlStream(
             self, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
             retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+            request_timeout_ms=request_timeout_ms,
         )
 
     def crawl_articles(
         self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
         jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
         window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
+        request_timeout_ms: int | None = None,
     ) -> ArticleStream:
         """Stream nonempty articles. Exhaust the iterator to detect an empty or failed crawl."""
         return ArticleStream(
             self, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
             retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+            request_timeout_ms=request_timeout_ms,
         )
 
     def crawl_collections(
         self, url: str, *, filter_controls: bool = False, follow: str | None = None,
         depth: int = 2, limit: int = 50, jobs: int | None = None, delay_ms: int | None = None,
         retries: int | None = None, window: int | None = None, rolling: bool = False,
-        rolling_per_worker: bool = False,
+        rolling_per_worker: bool = False, request_timeout_ms: int | None = None,
     ) -> CollectionStream:
         """Stream nonempty collections, optionally filtering likely menus and controls."""
         return CollectionStream(
             self, url, filter_controls=filter_controls, follow=follow, depth=depth, limit=limit,
             jobs=jobs, delay_ms=delay_ms, retries=retries, window=window, rolling=rolling,
-            rolling_per_worker=rolling_per_worker,
+            rolling_per_worker=rolling_per_worker, request_timeout_ms=request_timeout_ms,
         )
 
     def extract_session(
@@ -541,7 +584,21 @@ class Spider:
         """Check pages against a local schema, baseline or approved memory file."""
         options = _extract_options(schema, baseline, memory, recover_at)
         parse = partial(_rows, recovery=recover_at is not None)
-        return self._batch("extract", None, pages, "rows", parse, options)
+        return self._batch("extract", None, pages, _typed("rows", parse), options)
+
+    def extract_lines(
+        self,
+        pages: Iterable[str],
+        *,
+        schema: str | os.PathLike[str] | None = None,
+        baseline: str | os.PathLike[str] | None = None,
+        memory: str | os.PathLike[str] | None = None,
+        recover_at: int | None = None,
+    ) -> list[str]:
+        """Return validated extraction replies in order, preserving digits and omitting LF."""
+        options = _extract_options(schema, baseline, memory, recover_at)
+        parse = partial(_rows, recovery=recover_at is not None)
+        return self._batch("extract", None, pages, _line("rows", parse), options)
 
     def extract(
         self,
@@ -561,16 +618,16 @@ class Spider:
         self, pages: Iterable[str], selector: str, *, repair_html: bool = False
     ) -> list[Page[list[str]]]:
         options = _flag("repair_html", repair_html)
-        return self._batch("css", selector, pages, "values", _strings, options)
+        return self._batch("css", selector, pages, _typed("values", _strings), options)
 
     def xpath_many(
         self, pages: Iterable[str], expression: str, *, repair_html: bool = False
     ) -> list[Page[list[str]]]:
         options = _flag("repair_html", repair_html)
-        return self._batch("xpath", expression, pages, "values", _strings, options)
+        return self._batch("xpath", expression, pages, _typed("values", _strings), options)
 
     def links_many(self, pages: Iterable[str], base_url: str) -> list[Page[list[str]]]:
-        return self._batch("links", base_url, pages, "links", _strings)
+        return self._batch("links", base_url, pages, _typed("links", _strings))
 
     def archive_session(self) -> ArchiveSession:
         """Reuse one offline links worker across batches of saved pages."""
@@ -578,7 +635,7 @@ class Spider:
 
     def archive_links(self, pages: Iterable[ArchivePage]) -> list[Page[list[str]]]:
         """Resolve same-origin links against each saved page's own URL in one batch."""
-        return self._batch("links", None, pages, "links", _strings, archive=True)
+        return self._batch("links", None, pages, _typed("links", _strings), archive=True)
 
     def jsonld_session(self, *, type_name: str | None = None) -> JsonLdSession:
         """Reuse one offline worker with a fixed optional JSON-LD type filter."""
@@ -589,7 +646,12 @@ class Spider:
     ) -> list[Page[JsonLdReport]]:
         """Keep complete, partial and empty JSON-LD reports in page order."""
         options = _jsonld_options(type_name)
-        return self._batch("jsonld", None, pages, "jsonld", _jsonld, options)
+        return self._batch("jsonld", None, pages, _typed("jsonld", _jsonld), options)
+
+    def jsonld_lines(self, pages: Iterable[str], *, type_name: str | None = None) -> list[str]:
+        """Return validated JSON-LD replies in order, preserving digits and omitting LF."""
+        options = _jsonld_options(type_name)
+        return self._batch("jsonld", None, pages, _line("jsonld", _jsonld), options)
 
     def jsonld(self, html: str, *, type_name: str | None = None) -> JsonLdReport:
         """Read inline JSON-LD. Inspect issues before importing partial results."""
@@ -599,13 +661,13 @@ class Spider:
         self, pages: Iterable[str], *, large_file: bool = False
     ) -> list[Page[Article]]:
         options = _flag("large_file", large_file)
-        return self._batch("article", None, pages, "article", _article, options)
+        return self._batch("article", None, pages, _typed("article", _article), options)
 
     def collection_many(
         self, pages: Iterable[str], *, filter_controls: bool = False, large_file: bool = False
     ) -> list[Page[Collection]]:
         options = _flag("filter_controls", filter_controls) + _flag("large_file", large_file)
-        return self._batch("collection", None, pages, "collection", _collection, options)
+        return self._batch("collection", None, pages, _typed("collection", _collection), options)
 
     def prose_session(
         self, *, markdown: bool = False, large_file: bool = False
@@ -618,7 +680,7 @@ class Spider:
     ) -> list[Page[str]]:
         options = _flag("markdown", markdown) + _flag("large_file", large_file)
         key = "markdown" if markdown else "text"
-        return self._batch("prose", None, pages, key, _string, options)
+        return self._batch("prose", None, pages, _typed(key, _reader_string), options)
 
     def markdown_session(self, *, main: bool = False, large_file: bool = False) -> MarkdownSession:
         """Reuse one offline worker with a fixed Markdown mode across batches."""
@@ -628,7 +690,7 @@ class Spider:
         self, pages: Iterable[str], *, main: bool = False, large_file: bool = False
     ) -> list[Page[str]]:
         options = _flag("main", main) + _flag("large_file", large_file)
-        return self._batch("markdown", None, pages, "markdown", _string, options)
+        return self._batch("markdown", None, pages, _typed("markdown", _reader_string), options)
 
     def css(self, html: str, selector: str, *, repair_html: bool = False) -> list[str]:
         """Select from saved HTML. Repair can change which duplicate attribute wins.
@@ -701,6 +763,7 @@ class _Pipes:
         self.stderr = bytearray()
         self.owners: dict[IO[bytes], threading.Thread] = {}
         self.aborted = False
+        self.cancelled = False
         self.inherited = False
         self.group = os.name == "posix"
         self.proc = subprocess.Popen(
@@ -844,9 +907,11 @@ class _Pipes:
             self.remaining = 1
             self.changed.notify_all()
             ready = self.changed.wait_for(
-                lambda: self.fault is not None or self.eof or not self.remaining,
+                lambda: self.cancelled or self.fault is not None or self.eof or not self.remaining,
                 timeout=max(0, deadline - time.monotonic()),
             )
+            if self.cancelled:
+                raise StopIteration
             if not ready:
                 raise self._timeout()
             if self.fault:
@@ -899,11 +964,22 @@ class _Pipes:
     def _timeout(self) -> SpiderError:
         return SpiderError(f"Spider {self.mode} timed out after {self.timeout}s")
 
+    def _wait_time(self, deadline: float) -> float:
+        remaining = max(0, deadline - time.monotonic())
+        if self.mode != "crawl":
+            return remaining
+        # A crawl can be cancelled even after stdout EOF while waiting
+        # for diagnostics or process exit. Only the consumer may reap it.
+        if self.cancelled:
+            raise StopIteration
+        return min(remaining, 0.05)
+
     def _join_pipes(self, deadline: float) -> None:
         for thread in self.owners.values():
-            thread.join(timeout=max(0, deadline - time.monotonic()))
-            if thread.is_alive():
-                raise self._timeout()
+            while thread.is_alive():
+                thread.join(timeout=self._wait_time(deadline))
+                if thread.is_alive() and time.monotonic() >= deadline:
+                    raise self._timeout()
 
     def _exit_state(self) -> Literal["exited", "reaped"] | None:
         if not self.group:
@@ -933,10 +1009,13 @@ class _Pipes:
             # helper can keep pipes open after the CLI exits and must still
             # be cancellable on timeout without risking a reused group ID.
             self._join_pipes(deadline)
-        try:
-            code = self.proc.wait(timeout=max(0, deadline - time.monotonic()))
-        except subprocess.TimeoutExpired as exc:
-            raise self._timeout() from exc
+        while True:
+            try:
+                code = self.proc.wait(timeout=self._wait_time(deadline))
+                break
+            except subprocess.TimeoutExpired as exc:
+                if time.monotonic() >= deadline:
+                    raise self._timeout() from exc
         if not self.group:
             self._join_pipes(deadline)
         if self.fault:
@@ -1010,17 +1089,15 @@ class _Worker:
     def __exit__(self, exc_type, exc, traceback) -> None:
         if self._pipes.inherited:
             return
-        if exc_type is None:
+        if exc_type is None or self._pipes.mode == "crawl":
             self.close()
         else:
             with self._operation(allow_closed=True):
                 self._abort()
 
+    @abstractmethod
     def close(self) -> None:
-        """Cancel unfinished work and reap the process. Safe to call repeatedly."""
-        if not self._pipes.inherited:
-            with self._operation(allow_closed=True):
-                self._abort()
+        ...
 
 
 class _BatchSession(_Worker):
@@ -1029,14 +1106,14 @@ class _BatchSession(_Worker):
         super().__init__(client, ["batch", mode, *options])
 
     def _exchange(
-        self, pages: Iterable[str | ArchivePage], key: str, parse: Callable[[object], T]
-    ) -> list[Page[T]]:
+        self, pages: Iterable[str | ArchivePage], decode: Callable[[str], tuple[bool, T]]
+    ) -> list[T]:
         with self._operation():
             data, count = _frames(pages, archive=self._pipes.mode == "links")
             try:
                 raw = self._pipes.exchange(data, count)
-                results = _replies(raw, count, self._pipes.mode, key, parse)
-                self._issues |= any(not result.ok for result in results)
+                results, issues = _replies(raw, count, self._pipes.mode, decode)
+                self._issues |= issues
                 return results
             except BaseException:
                 self._abort()
@@ -1077,7 +1154,11 @@ class ExtractionSession(_BatchSession):
 
     def extract_many(self, pages: Iterable[str]) -> list[Page[list[Row]]]:
         """Send one bounded batch, retaining individual errors in page order."""
-        return self._exchange(pages, "rows", self._parse)
+        return self._exchange(pages, _typed("rows", self._parse))
+
+    def extract_lines(self, pages: Iterable[str]) -> list[str]:
+        """Return original extraction replies without LF, including page errors."""
+        return self._exchange(pages, _line("rows", self._parse))
 
     def extract(self, html: str) -> list[Row]:
         """Return a single page's rows or raise SpiderError for a rejected page."""
@@ -1092,7 +1173,11 @@ class JsonLdSession(_BatchSession):
 
     def jsonld_many(self, pages: Iterable[str]) -> list[Page[JsonLdReport]]:
         """Keep complete, partial and empty reports and page errors in input order."""
-        return self._exchange(pages, "jsonld", _jsonld)
+        return self._exchange(pages, _typed("jsonld", _jsonld))
+
+    def jsonld_lines(self, pages: Iterable[str]) -> list[str]:
+        """Return original JSON-LD replies without LF, including page errors."""
+        return self._exchange(pages, _line("jsonld", _jsonld))
 
     def jsonld(self, html: str) -> JsonLdReport:
         """Return a report with any issues or raise SpiderError for a rejected page."""
@@ -1109,7 +1194,7 @@ class ProseSession(_BatchSession):
 
     def prose_many(self, pages: Iterable[str]) -> list[Page[str]]:
         """Preserve the order of successful, empty and rejected pages."""
-        return self._exchange(pages, self._key, _string)
+        return self._exchange(pages, _typed(self._key, _reader_string))
 
     def prose(self, html: str) -> str:
         return self.prose_many([html])[0].unwrap()
@@ -1124,7 +1209,7 @@ class MarkdownSession(_BatchSession):
 
     def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:
         """Keep empty output and page errors distinct in input order."""
-        return self._exchange(pages, "markdown", _string)
+        return self._exchange(pages, _typed("markdown", _reader_string))
 
     def markdown(self, html: str) -> str:
         """Return Markdown, including empty output, or raise for a rejected page."""
@@ -1139,7 +1224,7 @@ class ArchiveSession(_BatchSession):
 
     def archive_links(self, pages: Iterable[ArchivePage]) -> list[Page[list[str]]]:
         """Use each page's URL and retain individual errors in input order."""
-        return self._exchange(pages, "links", _strings)
+        return self._exchange(pages, _typed("links", _strings))
 
     def links(self, html: str, base_url: str) -> list[str]:
         """Resolve one page or raise SpiderError if the worker rejects it."""
@@ -1176,6 +1261,7 @@ class _CrawlIterator(_Worker, Iterator[T]):
         self, client: Spider, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
         jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
         window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
+        request_timeout_ms: int | None = None,
     ):
         self._origin = _crawl_origin(url)
         if type(depth) is not int or not 0 <= depth <= 32:
@@ -1200,6 +1286,10 @@ class _CrawlIterator(_Worker, Iterator[T]):
                 if type(value) is not int or not low <= value <= high:
                     raise ValueError(f"{name} must be an integer from {low} to {high}")
                 args.extend(["--" + name.replace("_", "-"), str(value)])
+        if request_timeout_ms is not None:
+            if type(request_timeout_ms) is not int or not 1 <= request_timeout_ms <= 120_000:
+                raise ValueError("request_timeout_ms must be an integer from 1 to 120000")
+            args.extend(["--timeout-ms", str(request_timeout_ms)])
         if window is not None:
             minimum = 2 if jobs is None else jobs  # Spider's default is two jobs.
             maximum = 64 if secure else 16
@@ -1233,6 +1323,18 @@ class _CrawlIterator(_Worker, Iterator[T]):
         row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_number)
         return self._page(row)
 
+    def close(self) -> None:
+        """Cancel the crawl, including any next() waiting on another thread."""
+        if self._pipes.inherited:
+            return
+        # Wake the consumer before waiting for its lock. Serialize cleanup
+        # with final exit checks so we never signal a reaped process group.
+        with self._pipes.changed:
+            self._pipes.cancelled = True
+            self._pipes.changed.notify_all()
+        with self._lock:
+            self._abort()
+
     def __next__(self) -> T:
         with self._operation(allow_closed=True):
             if not self._abort.alive:
@@ -1246,6 +1348,8 @@ class _CrawlIterator(_Worker, Iterator[T]):
                     except (TypeError, ValueError, RecursionError) as exc:
                         raise SpiderError(f"invalid crawl {self._kind} {len(self._seen) + 1}") from exc
                 code = self._pipes.finish(deadline)
+                if self._pipes.cancelled:
+                    raise StopIteration
                 if code:
                     detail = self._pipes.stderr[:512].decode("utf-8", "replace").strip()
                     raise SpiderError(f"Spider crawl exited with {code} {detail}".rstrip())
@@ -1283,7 +1387,7 @@ class CrawlStream(_CrawlIterator[CrawlPage]):
 
 
 class _ReaderStream(_CrawlIterator[T]):
-    def _payload(self, row: object, fields: set[str]) -> tuple[str, dict[str, object]]:
+    def _payload(self, row: object) -> tuple[str, object]:
         # Readers can skip the seed and intermediate pages. Their JSONL has
         # no depth or status, so only check the emitted sources and budget.
         if not isinstance(row, dict) or row.keys() != {"source", self._kind}:
@@ -1294,13 +1398,7 @@ class _ReaderStream(_CrawlIterator[T]):
             or len(self._seen) >= self._limit or (self._depth == 0 and self._seen)
         ):
             raise ValueError("invalid crawl source")
-        payload = row[self._kind]
-        if not isinstance(payload, dict) or payload.keys() != fields:
-            raise ValueError("unexpected reader fields")
-        for value in payload.values():
-            if isinstance(value, str):
-                value.encode("utf-8")  # Reject unpaired surrogates in JSON escapes.
-        return source, payload
+        return source, row[self._kind]
 
 
 class ArticleStream(_ReaderStream[CrawlArticle]):
@@ -1310,9 +1408,9 @@ class ArticleStream(_ReaderStream[CrawlArticle]):
     _flags = ("--articles",)
 
     def _page(self, row: object) -> CrawlArticle:
-        source, payload = self._payload(row, {"title", "author", "published", "canonical", "text", "blocks"})
+        source, payload = self._payload(row)
         article = _article(payload)
-        if not 1 <= article.blocks <= 20_000 or not _reader_blocks(article.text, article.blocks):
+        if not article.text:
             raise ValueError("invalid article blocks")
         self._seen.add(source)
         return CrawlArticle(source, article)
@@ -1327,16 +1425,17 @@ class CollectionStream(_ReaderStream[CrawlCollection]):
         self, client: Spider, url: str, *, filter_controls: bool = False, follow: str | None = None,
         depth: int = 2, limit: int = 50, jobs: int | None = None, delay_ms: int | None = None,
         retries: int | None = None, window: int | None = None, rolling: bool = False,
-        rolling_per_worker: bool = False,
+        rolling_per_worker: bool = False, request_timeout_ms: int | None = None,
     ):
         self._flags = ("--collections", *_flag("filter_controls", filter_controls))
         super().__init__(
             client, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
             retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+            request_timeout_ms=request_timeout_ms,
         )
 
     def _page(self, row: object) -> CrawlCollection:
-        source, payload = self._payload(row, {"text", "blocks", "region"})
+        source, payload = self._payload(row)
         collection = _collection(payload)
         if not collection.text:
             raise ValueError("empty collection")

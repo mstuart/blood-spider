@@ -65,6 +65,14 @@ class JsonLdTest(unittest.TestCase):
         self.assertEqual(session.jsonld("wrong-exit").scripts, 1)
         with self.assertRaisesRegex(SpiderError, "exit status"):
             session.close()
+        with spider.jsonld_session() as session:
+            self.assertIn('"price":1.23456789012345678900', session.jsonld_lines(["exact"])[0])
+            with self.assertRaisesRegex(SpiderError, "page 2"):
+                session.jsonld_lines(["root", "pointer"])
+            with self.assertRaisesRegex(SpiderError, "closed"):
+                session.jsonld("root")
+        with self.assertRaisesRegex(SpiderError, "exit status"), spider.jsonld_session() as session:
+            session.jsonld_lines(["wrong-exit"])
 
     @unittest.skipUnless(os.getenv("SPIDER_JSONLD_BIN"), "requires protocol fixture")
     def test_jsonld_protocol(self):
@@ -91,3 +99,5 @@ class JsonLdTest(unittest.TestCase):
                      "reason", "oversize", "extra", "status", "wrong-exit", "missing"):
             with self.subTest(case=case), self.assertRaises(SpiderError):
                 spider.jsonld_many([case])
+            with self.subTest(case=case), self.assertRaises(SpiderError):
+                spider.jsonld_lines([case])

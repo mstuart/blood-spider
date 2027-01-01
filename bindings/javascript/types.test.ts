@@ -22,7 +22,7 @@ export async function checkCrawl(spider: Spider, url: string) {
   }
   await pages.close();
   await spider.crawlPages(url).return();
-  const fast: CrawlOptions = { jobs: 4, delayMs: 0, retries: 0, window: 16 };
+  const fast: CrawlOptions = { jobs: 4, delayMs: 0, retries: 0, requestTimeoutMs: 5000, window: 16 };
   await spider.crawlPages("http://localhost/", { ...fast, rollingPerWorker: true }).close();
   const pooled = new Spider({ httpsPool: "./spider-pool" });
   await pooled.crawlPages("https://example.org/", { ...fast, window: 64, rolling: true }).close();
@@ -30,6 +30,10 @@ export async function checkCrawl(spider: Spider, url: string) {
   spider.crawlPages(url, { httpsPool: "./spider-pool" });
   // @ts-expect-error The helper needs an executable path.
   new Spider({ httpsPool: true });
+  // @ts-expect-error Request timeouts are numeric.
+  spider.crawlPages(url, { requestTimeoutMs: "5000" });
+  // @ts-expect-error The subprocess timeout belongs on Spider.
+  spider.crawlPages(url, { timeoutMs: 5000 });
   // @ts-expect-error A window is numeric.
   spider.crawlPages(url, { window: "16" });
   // @ts-expect-error Rolling takes a boolean.
@@ -173,6 +177,7 @@ export function checkRules(spider: Spider, html: string) {
   // @ts-expect-error Pass the options object to the batch reader.
   spider.collectionMany([html], true);
   const records: Promise<Row[]> = spider.extract(html, { schema: "offers.json" });
+  const rowLines: Promise<string[]> = spider.extractLines([html], { schema: "offers.json" });
   const review: Promise<Page<Row[]>[]> = spider.extractMany([html], {
     baseline: "recording.json",
     recoverAt: 75,
@@ -185,9 +190,16 @@ export function checkRules(spider: Spider, html: string) {
   const session: ExtractSession = spider.extractSession({ memory: "layouts.json", recoverAt: 88 });
   const single: Promise<Row[]> = session.extract(html);
   const many: Promise<Page<Row[]>[]> = session.extractMany(new Set([html]));
+  const sessionLines: Promise<string[]> = session.extractLines(new Set([html]));
   const closed: Promise<void> = session.close();
   // @ts-expect-error A session uses one fixed source.
   session.extract(html, { schema: "offers.json" });
+  // @ts-expect-error A session keeps its original source for lines too.
+  session.extractLines([html], { schema: "offers.json" });
+  // @ts-expect-error A rule is required.
+  spider.extractLines([html]);
+  // @ts-expect-error Only baselines and memory can enable recovery.
+  spider.extractLines([html], { schema: "offers.json", recoverAt: 75 });
   // @ts-expect-error A schema cannot enable recovery.
   spider.extractSession({ schema: "offers.json", recoverAt: 88 });
   // @ts-expect-error Rules must be selected at session creation.

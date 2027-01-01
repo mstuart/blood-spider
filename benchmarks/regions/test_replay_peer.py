@@ -33,6 +33,21 @@ class ReplayPeer(unittest.TestCase):
         with patch.object(peer, "observe", drop_one), self.assertRaises(BrokenProcessPool):
             peer.replay([*PAGES[:-1], ("9", "drop", [])], PRIOR)
 
+    def test_serial_keeps_the_same_checks_without_an_outer_pool(self):
+        with (
+            patch.object(peer, "ProcessPoolExecutor", side_effect=AssertionError),
+            patch.object(peer, "observe", return_value=ROW) as observe,
+        ):
+            peer.replay(PAGES, PRIOR, serial=True)
+            self.assertEqual(observe.call_count, len(PAGES))
+            for pages in (PAGES[::-1], PAGES[:-1], PAGES + PAGES[:1]):
+                with self.assertRaises(ValueError):
+                    peer.replay(pages, PRIOR, serial=True)
+            observe.return_value = peer.ex.counts([], "", "error")
+            with self.assertRaisesRegex(ValueError, "changed .*status.*ok to error") as error:
+                peer.replay(PAGES, PRIOR, serial=True)
+            self.assertNotIn("private", str(error.exception))
+
     def test_each_field_must_match(self):
         from concurrent.futures import Future
 

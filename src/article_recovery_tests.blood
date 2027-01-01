@@ -133,3 +133,40 @@ test "article isolates the body of a published newsletter inside a signup shell"
         assert !article(change)?.text.contains("boarding point")
     }
 }
+
+test "article reads adjacent identical responsive variants once" {
+    let first = "Wetlands along the northern coast provide shelter for young birds as they learn to feed."
+    let last = "The boardwalk stays open during nesting season. Visitors should keep dogs on a short leash."
+    let body = "<div><p>$first</p><p>$last <a href='/birds'>More</a></p></div>"
+    let left = "<div class='ssr-variant hidden-wide hidden-medium'>$body</div>"
+    let middle = left.replace("hidden-wide", "hidden-small")
+    let right = left.replace("hidden-medium", "hidden-small")
+    let story = article("<main>$left $middle$right</main>")?
+    assert story.blocks == 2 && story.text == article("<main>$left</main>")?.text
+    let hidden = left.replace("<div class", "<div hidden class")
+    assert article("<main>$hidden$middle$right</main>")?.text == story.text
+    for variant in [left.clone(), middle.replace("coast", "marsh"), middle.replace("/birds", "/wildlife"),
+        middle.replace("ssr-variant", "visual"), middle.replace("hidden-small", "hidden-medium"),
+        middle.replace("ssr-variant", "ssr-variant extra"), middle.replace("<div class", "<div id='next' class"),
+        left.replace("hidden-wide hidden-medium", "hidden-medium hidden-wide")] {
+        assert article("<main>$left$variant</main>")?.blocks == 4
+    }
+    assert article("<main>$left<p>$last</p>$middle</main>")?.blocks == 5
+}
+
+test "article respects complete Elementor section exclusions after visible prose" {
+    let words = "The restored lighthouse will open in June. Tours begin at the boat landing at the top of each hour."
+    let lead = "<section><p>$words</p></section>"
+    let flags = "elementor-hidden-desktop elementor-hidden-mobile elementor-hidden-tablet"
+    let more = "<section data-element_type='section' class='$flags'><p>Winter timetable from the previous season.</p></section>"
+    assert article("<article>$lead$more</article>")?.text == words
+    assert article("<article>$more</article>")?.text.contains("Winter")
+    assert article("<main>$lead$more</main>")?.text.contains("Winter")
+    for variant in [more.replace("desktop", "wide"), more.replace("hidden-mobile", "hidden-mobile-wide"),
+        more.replace("elementor-hidden-tablet", "other-hidden-tablet"), more.replace("class=", "id="),
+        more.replace("data-element_type", "data-kind"), more.replace("class=", "role='region' class="),
+        more.replace("class=", "itemprop='articleBody' class=")] {
+        assert article("<article>$lead$variant</article>")?.text.contains("Winter")
+    }
+    assert article("<article>$lead<div>$more</div></article>")?.text.contains("Winter")
+}

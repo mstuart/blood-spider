@@ -67,6 +67,84 @@ priv fn note_preview(mark: str, start: u64, mut state: Reading) {
     state.previews = move run
 }
 
+priv struct PostPreview {
+    nodes: u64 = 0
+    destination: str = ""
+    heading: bool = false
+    matched: bool = false
+    paragraph: bool = false
+}
+
+// An image or empty overlay and a heading link point to the same post.
+// Inspect markup because an empty link produces no reading passage. Bound
+// the walk itself, even for deeply nested or very wide lookalikes.
+priv fn post_preview_parts(page: bsoup.Soup, root: bsoup.Node, title: bool, overlay: bool,
+    mut item: PostPreview) -> bool {
+    let cursor = page.first_child(root)
+    while cursor is .Some(node) {
+        cursor = page.next_sibling(node)
+        item.nodes += 1
+        if item.nodes > 64 { return false }
+        if overlay && (page.kind(node) is .Text | .CData) && !page.data(node).trim().is_empty() { return false }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "article" || tag == "main" || tag == "h1" || tag == "h2" || tag == "form" ||
+            tag == "fieldset" || form_control(tag) || page.has_attr(node, "contenteditable") ||
+            (page.has_attr(node, "role") && prose_form_control(page, node)) ||
+            signal(page, node, "itemprop", "") == "articleBody" { return false }
+        let first = tag == "a" && item.destination.is_empty()
+        if tag == "h3" {
+            if item.heading || item.destination.is_empty() { return false }
+            item.heading = true
+        } else if tag == "p" {
+            if item.paragraph || overlay || title { return false }
+            item.paragraph = true
+        } else if first {
+            item.destination = reading_attr(page, node, "href")
+            if !discovery_url(item.destination) { return false }
+        } else if tag == "a" && title {
+            if item.matched || reading_attr(page, node, "href") != item.destination { return false }
+            item.matched = true
+        }
+        if !post_preview_parts(page, node, title || tag == "h3", overlay || first, mut item) { return false }
+    }
+    true
+}
+
+// Reject the entire list on an interruption or repeated destination.
+// Validate every rendered summary before marking any passage for exclusion.
+priv fn note_post_list(page: bsoup.Soup, list: bsoup.Node, start: u64, mut state: Reading) {
+    let end = state.lines.len()
+    if end - start < 3 || !signal(page, list, "class", "").split_whitespace().any({ token => token == "post-list" }) ||
+        page.has_attr(list, "role") || page.has_attr(list, "itemprop") || page.has_attr(list, "id") { return }
+    let paths = Set.new<str>()
+    for child in page.children(list) {
+        if page.kind(child) is .Text | .CData && !page.data(child).trim().is_empty() { return }
+        if !(page.kind(child) is .Tag) { continue }
+        if page.name(child) != "div" ||
+            !signal(page, child, "class", "").split_whitespace().any({ token => token == "post-item" }) ||
+            page.has_attr(child, "role") || page.has_attr(child, "itemprop") || inactive_markup(page, child) { return }
+        let item = PostPreview {}
+        if !post_preview_parts(page, child, false, false, mut item) || !item.matched ||
+            !item.paragraph || !paths.insert(move item.destination) { return }
+    }
+    if paths.len() < 3 { return }
+    let summaries = 0u64
+    for i in start..end {
+        let line = state.lines[i]
+        if line.tag == "p" {
+            if line.text.len() >= 800 || line.links * 4 > line.text.len() { return }
+            summaries += 1
+        } else if line.tag != "h3" && line.text.len() > 120 { return }
+    }
+    if summaries != paths.len() { return }
+    for i in start..end {
+        state.lines[i].listed = true
+        state.lines[i].preview = true
+    }
+    state.previews.found = true
+}
+
 // Preserve a standalone listing. Only remove previews when separate
 // substantial paragraphs survive in the selected region itself.
 priv fn exclude_previews(mut lines: Vec<Passage>, span: Region) {

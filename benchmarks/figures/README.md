@@ -19,9 +19,9 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [0.67 snapshot](results67.json) includes [one recovered newsletter](../regions/READERS67.md). The other 479 outputs match 0.66.
+Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [0.69 snapshot](results69.json) includes [three improved article bodies](../regions/READERS69.md). The other 477 outputs match 0.68.
 
-Use `--snapshot 0.66` or `--snapshot 0.65` with the matching executable to verify the [0.66](results66.json) or [0.65](results65.json) results. Use `--historical` for the original figure snapshot through 0.64. The offline verifier checks all four.
+For Spider 0.67 or 0.68, add `--snapshot 0.67`. Both versions use [the same answers](results67.json). Use `--snapshot 0.66` or `--snapshot 0.65` with the matching executable to verify the [0.66](results66.json) or [0.65](results65.json) results. Use `--historical` for the original figure snapshot through 0.64. The offline verifier checks all five snapshots.
 
 ## Check a Linux release before publishing
 

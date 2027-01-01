@@ -72,4 +72,4 @@ r=benchmarks/regions
 "$py" -B "$r/replay_peer.py" --full "$full"
 ```
 
-The first command checks Spider. The second runs only Trafilatura, so you can verify its scores without installing older Spider releases. Both commands check each page's status, token counts and output hash. They stop on a mismatch. Use the [paired timing commands](READERS.md#run-the-comparison-again) to measure speed separately.
+The first command checks Spider. The second runs only Trafilatura, so you can verify its scores without installing older Spider releases. Both commands check each page's status, token counts and output hash. They stop on a mismatch. If your host limits the number of processes, add `--serial` to the second command. Spider checks one page at a time and still isolates each Trafilatura call with the original timeout. Use the [paired timing commands](READERS.md#run-the-comparison-again) to measure speed separately.

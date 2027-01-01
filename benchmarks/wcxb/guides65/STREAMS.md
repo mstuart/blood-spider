@@ -1,6 +1,6 @@
 # Retry empty articles from a saved stream
 
-**Research build.** Try the [four-paragraph example](../../../docs/articles.md#recover-a-story-split-across-saved-html) on this branch. The binary reports `spider 0.68.0` and has a different digest from the [0.68 candidate](../../regions/READERS68.md). Check the [research binary digest](streams.json) before comparing results.
+**Earlier experiment.** For the current reader, see the [0.69 comparison](../../regions/READERS69.md). To reproduce the experiment, use [the original research build](https://github.com/mstuart/blood-spider/tree/f2e3c180d5d8e9f7d2bca8f2e817db8ef2989ab4). The binary reports `spider 0.68.0` and has a different digest from the [0.68 candidate](../../regions/READERS68.md). Check the [research binary digest](streams.json) before comparing results.
 
 The experimental flag recovered **one of five missing articles**. It kept every previously successful article unchanged. That one page came from the 330-page development group. We inspected it to understand why the reader returned an empty body. These results measure known pages, with no independent article test.
 

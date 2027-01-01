@@ -39,6 +39,62 @@ const percent = (fraction) => `${(100 * fraction).toFixed(1)}%`;
 const speedRow = (reader, speed, pss) =>
   `<tr><th scope="row">${reader}</th><td>${speed.toFixed(1)}</td><td>${(pss / 1024).toFixed(1)}</td></tr>`;
 
+async function currentReaders(repo) {
+  const [stories, sites, intervals] = await Promise.all([
+    read("wcxb/guides65/article69"),
+    read("wcxb/mixed_sites/focus69"),
+    read("wcxb/guides65/article69-intervals"),
+  ]);
+  const { pooled, timing } = stories.summary;
+  const { mixed_sites: mixed, transfer } = sites.summary.groups;
+  if (
+    stories.identity.spider.version !== "spider 0.69.0" ||
+    stories.identity.spider.sha256 !== sites.identity.binary_sha256.after ||
+    intervals.observations_sha256 !== stories.summary.observations_sha256 ||
+    pooled.pages !== 775 ||
+    mixed.pages !== 253 ||
+    transfer.pages !== 102
+  ) {
+    throw new Error("Check the 0.69 reader builds and page groups");
+  }
+  const article = (name, row) => scoreRow(name, row.word_f1, row.four_f1);
+  const {
+    default: ordinary,
+    resolve_streams: retry,
+    trafilatura,
+  } = pooled.readers;
+  const speed = (name, row) =>
+    speedRow(name, row.pages_s, row.retained_pss_kib);
+  const { workers } = timing;
+  return `<h3>Should I retry an empty article?</h3>
+<p>Try <a href="articles.html#recover-a-story-split-across-saved-html"><code>--resolve-streams</code></a> if the saved file contains the missing paragraphs in separate fragments. On 775 known WCXB articles, Spider 0.69 left ${ordinary.empty} bodies empty by default and ${retry.empty} with the retry enabled. Trafilatura left ${trafilatura.empty} empty. Each page counts once. Empty answers and errors score zero.</p>
+${scoreTable("Spider 0.69 on 775 articles", [
+  article("Spider", ordinary),
+  article("Spider with retry", retry),
+  article("Trafilatura", trafilatura),
+])}
+<p>Trafilatura led on the 150-article group. We used 330 of the 775 articles to develop the reader. None of these groups is a new independent test.</p>
+<h3>How does focused Markdown compare?</h3>
+<p>These results weight each site equally. We used 253 mixed pages to improve the reader. We checked 102 previously measured pages from 92 other sites separately.</p>
+<p><strong>253 development pages</strong> · ${mixed.sites} sites</p>
+${siteTable("Spider 0.69 on 253 mixed pages", mixed.readers.after, mixed.readers.trafilatura)}
+<p><strong>102 other pages</strong> · ${transfer.sites} sites</p>
+${siteTable("Spider 0.69 on 102 other mixed pages", transfer.readers.after, transfer.readers.trafilatura)}
+<p>Trafilatura won more individual pages in both groups. Both 95% intervals for the word F1 difference by site include zero.</p>
+<h3>How fast are the readers?</h3>
+<p>We timed six rounds after a warmup. Compare readers on the same row group. The memory column shows median proportional set size after a pass. Peak memory can be higher.</p>
+<table class="spider-runs" aria-label="Spider 0.69 speed and memory">
+<thead><tr><th scope="col">Reader · pages</th><th scope="col">Pages/s</th><th scope="col">Retained MiB</th></tr></thead>
+<tbody>${[
+    speed("Spider · 775", workers.default),
+    speed("With retry · 775", workers.resolve_streams),
+    speed("Trafilatura · 775", workers.trafilatura),
+    speed("Spider focus · 253", mixed.timing.after),
+    speed("Trafilatura · 253", mixed.timing.trafilatura),
+  ].join("")}</tbody></table>
+<p><a href="${repo}/blob/v0.69.0/benchmarks/regions/READERS69.md">Check individual groups, errors, empty replies and results against Go Readability</a>.</p>`;
+}
+
 async function focusCosts(repo, prior) {
   const [initial, repeat, cost, articles] = await Promise.all([
     read("wcxb/mixed_sites/unchanged"),
@@ -232,6 +288,8 @@ export async function readerResults(repo) {
   return `<section id="readers" aria-label="Spider readers">
 <h2>Which reader fits your pages?</h2>
 <p>Use <code>article --text</code> for a single story, <code>prose --markdown</code> for a story with links, and the experimental <code>markdown --focus</code> reader for pages with tables or navigation. Word F1 penalizes missing and extra words. Four-token F1 also rewards keeping consecutive words together. Higher scores are better.</p>
+${await currentReaders(repo)}
+<details><summary>Earlier reader results for Spider 0.66 through 0.68</summary>
 ${await focusCosts(repo, identity.binary_sha256)}
 <h3>253 pages from 240 screened sites</h3>
 <p>We held these sites out for the first run with Spider 0.66. We chose the pages before running either reader. Other pages from the Web Content Extraction Benchmark (WCXB) had already informed development.</p>
@@ -269,5 +327,5 @@ ${siteTable("Mixed-page accuracy by site", focus, peer)}
 <tbody>${times.join("")}</tbody></table>
 <p>Proportional set size (PSS) divides shared memory among the processes using it. We sampled after processing pages. Peak usage can be higher.</p>
 <p><a href="${base}/regions/READERS67.md">Review the methods, page losses, and worker costs</a></p>
-</section>`;
+</details></section>`;
 }

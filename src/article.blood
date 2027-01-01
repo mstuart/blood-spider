@@ -396,6 +396,9 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let cost = frame.cost
     finish_passage(mut state, tag)?
     if tag == "article" { state.story_depth -= 1 }
+    if tag == "div" && !frame.gallery && !frame.linked && mark.contains("post-list") {
+        note_post_list(page, child, start, mut state)
+    }
     if state.previews.parent is .Some(list) {
         if child == list { state.previews.parent = .None }
         else if (tag == "div" || tag == "li") && page.parent(child) == .Some(list) &&
@@ -595,6 +598,11 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             let mark = article_marker(page, child)
             if tag == "section" && mark.contains("mobile") && !frame.linked &&
                 !frame.sharing && article_panel_copy(page, child) { continue }
+            if tag == "div" && mark.contains("ssr-variant") && !frame.linked && !frame.gallery &&
+                !frame.sharing && article_variant_copy(page, child) { continue }
+            if tag == "section" && state.story_depth == 1 && mark.contains("elementor-hidden-") &&
+                frame.block && !frame.linked && !frame.gallery && !frame.sharing &&
+                state.prose_blocks > frame.prose && article_disabled_section(page, child) { continue }
             let photos = frame.gallery || photo_story(tag, mark)
             let role = signal(page, child, "role", "")
             if (state.retry_layout || state.retry_shell) && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }

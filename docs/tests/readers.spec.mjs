@@ -50,7 +50,48 @@ for (const route of ["benchmarks", "report"]) {
       ]);
     const current = development.summary;
     const table = (name) => section.getByRole("table", { name });
-    await expect(section.getByRole("table")).toHaveCount(10);
+    await expect(section.getByRole("table")).toHaveCount(4);
+    const stories69 = (await read("wcxb/guides65/article69")).summary;
+    const sites69 = (await read("wcxb/mixed_sites/focus69")).summary.groups;
+    await expect(
+      table("Spider 0.69 on 775 articles").locator("tbody td")
+    ).toHaveText(
+      ["default", "resolve_streams", "trafilatura"].flatMap((name) => {
+        const row = stories69.pooled.readers[name];
+        return [row.word_f1.toFixed(4), row.four_f1.toFixed(4)];
+      })
+    );
+    const checkGroup = (name, cohort) =>
+      expect(table(`Spider 0.69 on ${name}`).locator("tbody td")).toHaveText(
+        ["after", "trafilatura"].flatMap((key) =>
+          siteScores(cohort.readers[key])
+        )
+      );
+    await checkGroup("253 mixed pages", sites69.mixed_sites);
+    await checkGroup("102 other mixed pages", sites69.transfer);
+    const { workers } = stories69.timing;
+    await expect(
+      table("Spider 0.69 speed and memory").locator("tbody td")
+    ).toHaveText(
+      [
+        workers.default,
+        workers.resolve_streams,
+        workers.trafilatura,
+        sites69.mixed_sites.timing.after,
+        sites69.mixed_sites.timing.trafilatura,
+      ].flatMap((row) => [
+        row.pages_s.toFixed(1),
+        (row.retained_pss_kib / 1024).toFixed(1),
+      ])
+    );
+    expect(
+      await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+    ).toBe(true);
+    await section
+      .locator("summary")
+      .filter({ hasText: "Earlier reader results" })
+      .click();
+    await expect(section.getByRole("table")).toHaveCount(14);
     const cost = await read("wcxb/mixed_sites/cost");
     await expect(
       table("Spider 0.68 and Trafilatura on 253 mixed pages").locator(

@@ -11,6 +11,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 - [Install the CLI](pages/start.md#download-the-cli)
 - [Try the offline examples](../examples/README.md)
 - [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
+- [Check a recovered article against the saved page](agents.md#check-a-saved-article-before-answering)
 - [Handle exit codes in Python](agents.md#handle-the-exit-code)
 - [Configure offline MCP tools](pages/guide.md#connect-an-mcp-client)
 - [Record a baseline](pages/start.md#record-a-baseline)
@@ -32,7 +33,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 
 - [Record discovery](discover.md) · Find listings, trace prices, and follow the next page.
 - [Embedded JSON-LD](jsonld.md) · Find offers, products, and other typed objects in HTML.
-- [Article text](articles.md) · Read a single story or stream a collection of articles.
+- [Article text](articles.md) · Read a story, retry an empty body, or process several pages.
 - [Lists and directories](collections.md) · Keep short links in schedules and directories.
 - [Document readers](documents.md) · Extract text and tables from HTML, PDF, and Office files.
 

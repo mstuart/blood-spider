@@ -68,3 +68,55 @@ priv fn focus_document(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         }
     }
 }
+
+// A long passage can lose its last few paragraphs as the run score
+// declines near the end of a page. Follow direct prose siblings only.
+priv fn focus_prose_part(page: bsoup.Soup, scan: FocusPage, part: FocusSpan) -> bool {
+    let a = part.first
+    let b = part.end
+    if page.has_attr(part.node,"role") || page.has_attr(part.node,"contenteditable") { return false }
+    if b <= a || b-a > 48 || scan.sums[b].long == scan.sums[a].long { return false }
+    let bytes = scan.sums[b].bytes-scan.sums[a].bytes
+    if bytes < 128 || bytes > 4096 || (scan.sums[b].linked-scan.sums[a].linked)*4 > bytes { return false }
+    for j in a..b {
+        let inner = scan.spans[scan.runs[j].span]
+        if (inner.flags & (2 | 4 | 8 | 64 | 128 | 512 | 131072)) != 0 { return false }
+        while inner.parent != part.parent {
+            if inner.parent == 0 { return false }
+            if page.has_attr(inner.node,"role") || page.has_attr(inner.node,"contenteditable") { return false }
+            inner = scan.spans[inner.parent]
+        }
+    }
+    true
+}
+
+priv fn focus_after_prose(page: bsoup.Soup, scan: FocusPage, part: FocusSpan, selected: [u64]) -> bool {
+    if part.parent == 0 || !focus_prose_part(page,scan,part) { return false }
+    let scope = scan.spans[part.parent]
+    let main = (part.flags & (1024 | 2048)) != 0
+    loop {
+        let role = grid_role(page,scope.node)
+        if role == "main" || role == "article" { main = true }
+        if md_omit(page.name(scope.node),role) || role == "button" || role == "listbox" ||
+            page.has_attr(scope.node,"contenteditable") { return false }
+        if (scope.flags & 65536) != 0 && md_secondary(article_marker(page,scope.node)) { return false }
+        if scope.parent == 0 { break }
+        scope = scan.spans[scope.parent]
+    }
+    if !main { return false }
+    // The seed must be an originally selected, long unlinked run. Do not
+    // use previously restored text as evidence for an unbounded extension.
+    let a = part.first
+    for _ in 0..3 {
+        if a == scan.spans[part.parent].first { return false }
+        let lead = focus_list_peer(scan,part.parent,a-1)
+        if lead.parent != part.parent || lead.end != a || page.name(lead.node) != "p" ||
+            !focus_prose_part(page,scan,lead) { return false }
+        for j in lead.first..a {
+            if selected[j+1] > selected[j] && scan.sums[j+1].long > scan.sums[j].long &&
+                focus_has_text(page.data(scan.runs[j].node)) { return true }
+        }
+        a = lead.first
+    }
+    false
+}

@@ -1,11 +1,13 @@
-# Blood Spider 0.68.0
+# Blood Spider 0.69.0
 
-## Read pages with less repeated work
+## Recover an article from saved fragments
 
-`markdown --focus` now keeps track of headings, navigation, and content as it walks a page. The command and output format stay the same. On two runs of 253 mixed pages, median paired time fell by 20.6% and 12.1% compared with 0.67. Spider matched every output and status on those pages and on 5,593 more. Individual timings varied.
+If `article` finds a title and no body, try `--resolve-streams`. Spider can join fragments already in the file without running JavaScript. It leaves successful first reads alone. [Check the evidence with Python](https://github.com/mstuart/blood-spider/blob/v0.69.0/docs/agents.md#check-a-saved-article-before-answering) or call `spider.stream_article(html)?` in Blood.
 
-[Read several pages with one worker](https://github.com/mstuart/blood-spider/blob/v0.68.0/examples/README.md#read-several-pages-with-one-worker) using Python 3.10 or later. The example keeps filenames with the Markdown and shows how to continue after an empty page.
+The retry recovered one of five missing bodies on 775 known articles. It took 3.9% longer than the default reader in the median paired comparison. Trafilatura still led on the 150-article group.
 
-## Compare readers on your workload
+## Get less repeated text
 
-[Compare accuracy, throughput, and memory](https://github.com/mstuart/blood-spider/blob/v0.68.0/benchmarks/regions/READERS68.md). The report now includes article four-token F1 with a zero for every empty reply. Spider led Trafilatura on 775 articles combined and on the mixed groups. Trafilatura led on the 150-article group, and Go Readability used less retained memory by default on 388 mixed pages. These are results on known pages.
+The article reader can keep one copy of matching screen layouts and skip lists of related posts when separate prose survives. The experimental `markdown --focus` reader can retain closing paragraphs and omit long lists of form choices.
+
+[Compare accuracy, speed, and retained memory](https://github.com/mstuart/blood-spider/blob/v0.69.0/benchmarks/regions/READERS69.md) on the same saved pages. The report includes page losses, errors, and empty responses.

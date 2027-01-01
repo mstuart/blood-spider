@@ -100,15 +100,26 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
 
-## Retry an empty article on the research branch
+## Check a saved article before answering
 
-When a saved page has a title but `blocks` is zero, keep the filename and the original response. On this branch, [retry the saved fragments](articles.md#recover-a-story-split-across-saved-html) once.
+How many wading birds did the volunteers count? The [marsh update](../examples/marsh-update.html) has a title and author, but its paragraphs arrive in separate HTML fragments. From the repository root, run [the Python example](../examples/verify_story.py) with Python 3.10+ and Spider 0.69 or later.
 
 ```sh
-./spider article examples/marsh-update.html --resolve-streams
+python3 examples/verify_story.py examples/marsh-update.html
 ```
 
-Check for four blocks and the author `Rowan Reed`. The volunteer count belongs to the third paragraph. A title alone cannot support the count. If the retry still has no body, keep the source for review and leave the answer unknown.
+The script reads one local UTF-8 file up to 2 MiB. It passes the HTML to `batch article` and retries the same bytes with [`--resolve-streams`](articles.md#recover-a-story-split-across-saved-html) only after an empty article. It never opens a URL.
+
+For this file, expect `status` to be `recovered`. The report keeps the filename and the original empty article with exit code `1`. The retry exits with `0` and returns four blocks. Compare the third paragraph in `retry.excerpt` with the saved HTML. The volunteers counted **more than eighty wading birds**. Leave the exact count unknown.
+
+| Script status | Exit | What to check                                                                        |
+| ------------- | ---- | ------------------------------------------------------------------------------------ |
+| `ordinary`    | `0`  | Check `original.excerpt`. A null `retry` means the first read found a body.          |
+| `recovered`   | `0`  | Compare `retry.excerpt` with the saved fragments before answering.                   |
+| `empty`       | `1`  | Neither attempt found a body. Keep the file for review and leave the answer unknown. |
+| `error`       | `2`  | Stop and inspect `error` and any captured `stderr` before trying again.              |
+
+Each excerpt covers up to 512 characters. If `truncated` is true, check the full text before drawing conclusions about missing details. If the source is ambiguous or contradicts the excerpt, leave the answer unknown.
 
 ## Verify a glossary link
 

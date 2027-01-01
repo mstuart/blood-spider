@@ -5,6 +5,63 @@ priv fn news_stub(title: str, name: str) -> str {
     "<li class='$name'><div><h2><a href='/$title'>$title</a></h2><p>$summary</p></div></li>"
 }
 
+priv fn post_stub(route: str) -> str {
+    let photo = "<div><a href='/$route'><img src='/train.jpg'></a></div>"
+    let title = "<h3><a href='/$route'>$route trains</a></h3>"
+    let meta = "<div><h5>Local rail</h5><time>Friday</time></div>"
+    let summary = "Passengers on the $route route can use the new platform at the station while crews repair the old bridge this weekend."
+    "<div class='post-item'>$photo<div>$meta$title<p>$summary</p></div></div>"
+}
+
+test "article drops complete post lists only alongside independent paragraphs" {
+    let lead = corridor_text()
+    let end = "The next phase. $lead"
+    let a = post_stub("north")
+    let b = post_stub("south").replace("south trains", "")
+    let c = post_stub("east").replace("<img src='/train.jpg'>", "")
+    let list = "<div class='post-list'>$a\n$b<!-- divider -->$c</div>"
+    let body = "<h1>Roads</h1><p>$lead</p><p>$end</p>"
+    let layout = list.replace("post-list", "post-list wide").replace("post-item", "grid post-item wide")
+    for contents in ["$body$layout", "$body$list", "$list$body", "<h1>Roads</h1><p>$lead</p>$list<p>$end</p>"] {
+        let story = article("<article>$contents</article>")?
+        assert story.blocks == 2 && story.text == "$lead\n\n$end"
+    }
+    for intro in ["", "<p>$lead</p>"] {
+        let story = article("<main><h1>Routes</h1>$intro$list</main>")?
+        assert story.text.contains("new platform")
+    }
+}
+
+test "article preserves mixed post lists and rejects incomplete or conflicting link evidence" {
+    let lead = corridor_text()
+    let a = post_stub("north")
+    let b = post_stub("south")
+    let c = post_stub("east")
+    let d = post_stub("west")
+    let list = "<div class='post-list'>$a$b$c</div>"
+    for group in [list.replace("post-list", "post-listing archive"), list.replace("post-item", "post-item-old"),
+        list.replace("class='post-list'", "class='post-list' role='list'"),
+        list.replace("class='post-list'", "class='post-list' id='posts'"),
+        list.replace("class='post-list'", "class='post-list' itemprop='articleBody'"),
+        "<div class='post-list'>$a$b</div>", "<div class='post-list'>$a$b<hr>$c$d</div>",
+        "<div class='post-list'>$a$b$c$d$b</div>", list.replace("href='/", "href='#"),
+        list.replace("<h3><a href='/east'", "<h3><a href='/west'"),
+        list.replace("<img src='/train.jpg'>", "A separate story"),
+        list.replace("</p>", "</p><p>One more paragraph.</p>"),
+        list.replace("can use the new platform at the station", "<a href='/other'>can use the new platform at the station</a>"),
+        list.replace("<time>", "<article></article><time>"),
+        list.replace("<time>", "<main></main><time>"),
+        list.replace("<time>", "<form><input></form><time>"),
+        list.replace("<time>", "<button>Options</button><time>")] {
+        let story = article("<article><h1>Roads</h1><p>$lead</p>$group<p>$lead</p></article>")?
+        assert story.text.contains("new platform")
+    }
+    // The reader drops a fully linked summary on its own. Keep the metadata
+    // to distinguish that rule from removal of the whole preview list.
+    let linked = list.replace("<p>", "<p><a href='/other'>").replace("</p>", "</a></p>")
+    assert article("<article><h1>Roads</h1><p>$lead</p>$linked<p>$lead</p></article>")?.text.contains("Local rail")
+}
+
 test "article drops repeated linked news previews before or after independent prose" {
     let lead = corridor_text()
     let end = "The next phase. $lead"

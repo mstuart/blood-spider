@@ -36,7 +36,7 @@ The second command prints the two paragraphs as plain text. Use `--output story.
 
 ## Recover a story split across saved HTML
 
-**Experimental branch only.** [Build the branch](../README.md#build-and-run) before trying this example. The 0.68 release candidate does not include `--resolve-streams`.
+Run `./spider --version` and check for Spider 0.69 or later.
 
 Some sites send a page shell first and append the story in later HTML fragments. The [marsh update](../examples/marsh-update.html) has a title and author in the shell. Its four paragraphs arrive in a separate hidden element.
 
@@ -96,6 +96,8 @@ Some publishers include both desktop and mobile instructions in the saved HTML. 
 The article reader keeps one copy of each matching ramp and bag instruction. It checks adjacent `<section>` elements with the same nonempty ID, a `desktop` class followed by its `mobile` counterpart, and identical inner HTML. This check applies to small sections with simple paragraph markup. The bike pass reminders have different IDs, so both survive.
 
 The two check-in sections share an ID but give different times. The selector returns both instructions in source order. If you need a single value, verify which time is current before importing it.
+
+Spider also checks adjacent `ssr-variant` panels that carry different screen labels. It keeps the first of two matching panels when the contents include multiple paragraphs and the inner HTML matches. Different links or wording keep the panels separate. Inside a story, Spider can skip an Elementor section marked hidden on desktop, tablet, and mobile after it finds prose in the same container. These checks apply to `article`. A CSS selector still sees the original elements.
 
 ## Handle a title with no body
 

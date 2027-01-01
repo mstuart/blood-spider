@@ -1,0 +1,76 @@
+namespace spider
+
+// Isolate completion from the classifier. Select either the first visible
+// run of a passage or every visible run of a form and its surroundings.
+priv fn focus_completion_count(html: str, all: bool) -> u64 fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    if !focus_scan(page,mut scan,mut skipped) { return 0 }
+    let keep: Vec<bool> = []
+    let selected: Vec<u64> = [0u64]
+    let hits = 0u64
+    for _ in scan.runs {
+        let take = all || hits == 0
+        if take { hits += 1 }
+        keep.push(take)
+        selected.push(hits)
+    }
+    focus_complete(page,scan,selected.view_of(),mut keep)
+    let count = 0u64
+    for take in keep { if take { count += 1 } }
+    count
+}
+
+priv fn focus_canal_passage() -> str {
+    "<p>The canal follows the old railway line for a mile before turning north. Barges travel through two locks to reach the next village and its market.</p>"
+}
+
+test "focus completes at most three neighboring prose paragraphs from an original hit" {
+    let lead = focus_canal_passage()
+    let passage = lead.repeat(6)
+    assert focus_completion_count("<article>$passage</article>",false)? == 4
+    assert focus_completion_count("<div role='main'>$passage</div>",false)? == 4
+    let inline = lead.replace("market","<em>market</em>")
+    let hidden = "<p hidden>Not visible</p><span inert>Hidden</span>"
+    assert focus_completion_count("<main>$lead$hidden$inline$lead</main>",false)? == 5
+    assert focus_completion_count("",false)? == 0
+}
+
+test "focus stops at boundaries, competing roles and controls" {
+    let lead = focus_canal_passage()
+    let rest = lead.repeat(5)
+    assert focus_completion_count("<div>$lead$rest</div>",false)? == 1
+    for tag in ["aside","form","nav","footer","header"] {
+        assert focus_completion_count("<main><$tag>$lead$rest</$tag></main>",false)? == 1
+    }
+    for role in ["navigation","dialog","listbox","button"] {
+        assert focus_completion_count("<main><div role='$role'>$lead$rest</div></main>",false)? == 1
+    }
+    let button = lead.replace("market","<button>Market</button>")
+    let label = "Map ".repeat(30)
+    let link = lead.replace("market","<a href='/map'>$label</a>")
+    for gap in ["Introduction", "<h2>Elsewhere</h2>", "<p>Short</p>", button, link] {
+        assert focus_completion_count("<main>$lead$gap$rest</main>",false)? == 1
+    }
+    assert focus_completion_count("<main>$lead<section>$rest</section></main>",false)? == 1
+}
+
+test "focus removes long form choices only when there is separate retained prose" {
+    let choice = "<li><button type='submit' name='port' value='west'><span>West</span> Pier</button></li>"
+    let options = choice.repeat(16)
+    let prose = focus_canal_passage().repeat(2)
+    let list = "<form><ul>$options<li hidden>Secret</li></ul></form>"
+    assert focus_completion_count("<main>$prose$list</main>",true)? == 2
+    assert focus_completion_count("<main>$list</main>",true)? == 32
+    assert focus_completion_count("<main>$prose<ul>$options</ul></main>",true)? == 34
+    let short = choice.repeat(15)
+    assert focus_completion_count("<main>$prose<form><ol>$short</ol></form></main>",true)? == 32
+    let mixed = choice.replace("name='port'", "name='ticket'")
+    let external = choice.replace("name=", "form='other' name=")
+    let note = choice.replace("</li>", "Open at noon</li>")
+    let empty = choice.replace("value='west'", "value=''")
+    for item in [mixed,external,note,empty] {
+        assert focus_completion_count("<main>$prose<form><ul>$options$item</ul></form></main>",true)? > 34
+    }
+}

@@ -270,11 +270,23 @@ priv fn focus_features(scan: FocusPage, i: u64, mut x: Vec<u64>) {
 // Complete semantic units in a second pass. Test the original decisions so
 // overlapping ancestors cannot keep expanding a selection through the page.
 priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
+    let story: Option<bool> = .None
     for index in scan.units {
         let span = scan.spans[index]
         let a = span.first
         let b = span.end
-        if b <= a || b-a > 256 { continue }
+        if b <= a { continue }
+        if b-a >= 16 && (span.flags & 512) != 0 {
+            let kind = page.name(span.node)
+            if (kind == "ul" || kind == "ol") && focus_submit_list(page,scan,span) {
+                if story is .None { story = .Some(focus_story_prose(page,scan,keep.view_of())) }
+                if story == .Some(true) {
+                    for j in a..b { keep[j] = false }
+                    continue
+                }
+            }
+        }
+        if b-a > 256 { continue }
         let hits = selected[b]-selected[a]
         if hits == b-a { continue }
         let tag = page.name(span.node)
@@ -292,7 +304,7 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         if size > 32768 || (paragraph && linked*2 > size) { continue }
         let between = table && a > 0 && b < scan.runs.len() && selected[a] > selected[a-1] &&
             selected[b+1] > selected[b]
-        if hits == 0 && !between { continue }
+        if hits == 0 && !between && !(paragraph && focus_after_prose(page,scan,span,selected)) { continue }
         for i in a..b { keep[i] = true }
     }
     // A short section title introduces the next block within the same parent.

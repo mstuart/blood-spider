@@ -6,6 +6,7 @@ Find [release notes and downloads](https://github.com/mstuart/blood-spider/relea
 
 | Version | What you can do |
 | --- | --- |
+| [0.69](https://github.com/mstuart/blood-spider/releases/tag/v0.69.0) | [Retry an empty article](docs/articles.md#recover-a-story-split-across-saved-html), [check the original and recovered answers](docs/agents.md#check-a-saved-article-before-answering), and [compare both modes](benchmarks/regions/READERS69.md). |
 | [0.68](https://github.com/mstuart/blood-spider/releases/tag/v0.68.0) | [Read several pages in one process](examples/README.md#read-several-pages-with-one-worker), [handle empty results](docs/agents.md#keep-a-source-for-each-batch-result), and [compare focused Markdown across versions](benchmarks/regions/READERS68.md). |
 | [0.67](https://github.com/mstuart/blood-spider/releases/tag/v0.67.0) | [Keep links with their definitions](examples/README.md#keep-links-with-their-definitions), [verify a glossary link](docs/agents.md#verify-a-glossary-link), and [compare the two mixed-site runs](benchmarks/regions/READERS67.md). |
 | [0.66](https://github.com/mstuart/blood-spider/releases/tag/v0.66.0) | [Check repeated instructions](examples/README.md#check-repeated-desktop-and-mobile-instructions), [handle conflicting times](docs/agents.md#resolve-conflicting-instructions), and [compare 775 known articles and two mixed-page samples](benchmarks/regions/READERS66.md). |

@@ -512,6 +512,55 @@ jobs:
           if first["rows_sha256"] != second["rows_sha256"]:
               raise ValueError("Changed mixed-page output")
           PYTHON
+          a=benchmarks/reader_throughput
+          r=benchmarks/regions
+          c=benchmarks/wcxb/readers64
+          g=benchmarks/wcxb/guides65
+          python3 -IBS "$c/compare.py" --verify "$c/results69.json"
+          python3 -IBS "$g/go_peer.py" --reference "$c/results69.json" --verify "$g/go69.json"
+          python3 -IBS "$a/mixed.py" --pair 68-69 --verify "$a/mixed69.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed69.json" --pair 68-69 --verify "$a/paired69.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed69.json" --pair 68-69 --verify "$a/paired69-repeat.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus69.json"
+          python3 -IBS "$r/compare_development.py" "$r/focus68.json" "$r/focus69.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus69.json" --verify "$r/efficiency69.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all69.json"
+          python3 -IBS "$r/compare_readers.py" "$a/all69.json" "$r/focus69.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all69.json" --verify "$a/retained69.json"
+          python3 -IBS "$a/peer_go/compare.py" --reference "$a/all69.json" --verify "$a/peer_go/results69.json"
+          python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all69.json" --verify "$a/peer_go/trim69.json"
+          python3 -IBS "$g/test_article69.py"
+          python3 -IBS "$g/test_article69_intervals.py"
+          python3 -IBS "$g/article69.py" --verify "$g/article69.json"
+          python3 -IBS "$g/article69_intervals.py" --reference "$g/article69.json" --verify "$g/article69-intervals.json"
+          sites=benchmarks/wcxb/mixed_sites
+          python3 -IBS "$sites/test_focus69.py"
+          python3 -IBS "$sites/focus69.py" --verify "$sites/focus69.json"
+          python3 -IBS - <<'PY'
+          import json
+          from pathlib import Path
+
+          def load(name):
+              return json.loads(Path(f"benchmarks/{name}.json").read_bytes())
+
+          article = load("wcxb/guides65/article69")
+          mixed = load("wcxb/mixed_sites/focus69")
+          stories = load("wcxb/readers64/results69")
+          version = article["identity"]["spider"]
+          current = version["sha256"]
+          previous = load("regions/focus68")["binary_sha256"]
+          assert stories["spider"] == version
+          assert load("regions/focus69")["binary_sha256"] == current
+          assert load("reader_throughput/all69")["environment"]["binary_sha256"] == current
+          assert load("reader_throughput/mixed69")["environment"]["binary_sha256"] == dict(baseline=previous, spider=current)
+          assert mixed["identity"]["binary_sha256"] == dict(before=previous, after=current)
+          prior = load("wcxb/readers64/results68")
+          assert stories["ids"] == prior["ids"]
+          for reader, source in [("default", "article"), ("trafilatura", "trafilatura")]:
+              changes = article["changes"][reader]
+              repeated = [changes.get(k, row) for k, row in zip(prior["ids"], prior["rows"][source], strict=True)]
+              assert repeated == stories["rows"][source]
+          PY
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

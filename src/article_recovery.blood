@@ -109,6 +109,79 @@ priv fn article_panel_copy(page: bsoup.Soup, node: bsoup.Node) -> bool {
         page.inner_html(node) == page.inner_html(prior)
 }
 
+// Framer emits adjacent versions of the same panel for different screens.
+// Only the wrapper's breakpoint classes may differ. A link, paragraph or
+// style change inside a variant can carry meaning even with identical text.
+priv fn article_breakpoints(page: bsoup.Soup, node: bsoup.Node) -> Vec<str> {
+    if page.name(node) != "div" || page.attrs(node).len() != 1 { return [] }
+    let classes = signal(page, node, "class", "")
+    let variant = false
+    let keys: Vec<str> = []
+    for token in classes.split_whitespace() {
+        if token == "ssr-variant" && !variant {
+            variant = true
+        } else if token.starts_with("hidden-") && token.len() > 7 {
+            if keys.any({ other => other == token }) { return [] }
+            keys.push(token.clone())
+        } else { return [] }
+    }
+    if !variant { return [] }
+    move keys
+}
+
+priv fn article_variant_prose(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let count = 0u64
+    let paragraphs = 0u64
+    for part in page.descendants(node) {
+        count += 1
+        if count > 1024 { return false }
+        if !(page.kind(part) is .Tag) { continue }
+        match page.name(part) {
+            "p" => { paragraphs += 1 },
+            "style" | "div" | "span" | "strong" | "em" | "i" | "b" | "br" | "a" |
+            "h2" | "h3" | "h4" | "h5" | "h6" | "ul" | "ol" | "li" | "blockquote" => continue,
+            _ => return false,
+        }
+    }
+    paragraphs >= 2
+}
+
+priv fn article_variant_copy(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let keys = article_breakpoints(page, node)
+    if keys.is_empty() { return false }
+    let prior = page.previous_sibling(node) ?? return false
+    if page.kind(prior) is .Text && page.data(prior).trim().is_empty() {
+        prior = page.previous_sibling(prior) ?? return false
+    }
+    let other = article_breakpoints(page, prior)
+    if other.len() != keys.len() || reading_skip("div", article_marker(page, prior), "", false) { return false }
+    let differences = 0u64
+    for key in keys.view_of() {
+        if !other.any({ item => item == key }) { differences += 1 }
+    }
+    differences == 1 && article_variant_prose(page, node) && article_variant_prose(page, prior) &&
+        page.inner_html(node) == page.inner_html(prior)
+}
+
+// Elementor's three standard visibility switches apply to a whole section.
+// This is article selection only. Never infer DOM visibility from classes.
+priv fn article_disabled_section(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if signal(page, node, "data-element_type", "") != "section" ||
+        page.has_attr(node, "role") || page.has_attr(node, "itemprop") { return false }
+    let desktop = false
+    let tablet = false
+    let mobile = false
+    for token in signal(page, node, "class", "").split_whitespace() {
+        match token {
+            "elementor-hidden-desktop" => { desktop = true },
+            "elementor-hidden-tablet" => { tablet = true },
+            "elementor-hidden-mobile" => { mobile = true },
+            _ => continue,
+        }
+    }
+    desktop && tablet && mobile
+}
+
 // A new P implicitly closes the previous P. Some editors omit the closing
 // tag of an empty hidden spacer. Reject any other hidden text or content.
 priv fn article_spacer(page: bsoup.Soup, node: bsoup.Node) -> bool {

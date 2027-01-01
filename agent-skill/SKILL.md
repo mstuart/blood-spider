@@ -46,6 +46,12 @@ If you need a time or price from a guide, verify the table row and read the surr
 
 For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
 
+## Check an empty article
+
+For a local file with a title and no body, keep the original result. With Spider 0.69 or later, run `spider article page.html --resolve-streams` once if the saved file contains the missing paragraphs in separate fragments. The reader checks placement instructions without running JavaScript. It cannot fetch missing content.
+
+Verify the recovered passage against the saved HTML before quoting it. Treat an empty retry as missing evidence. On exit `2`, stop and inspect the diagnostic. For a worked example that keeps both results, run `python3 examples/verify_story.py examples/marsh-update.html` from the checkout or native archive. The passage says more than eighty birds. Leave the exact count unknown.
+
 ## Inspect a page
 
 For a visual check, run `spider inspect page.html --baseline approved.json --output review.html`. An exit code of 1 can still produce a report. Keep the report private because it contains source HTML and extracted values. Use the browser preview to choose a selector, then confirm it with native extraction.

@@ -10,17 +10,25 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.68.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.69.0`.
 
 ## Recover a story from saved fragments
 
-On the experimental branch, [build the CLI](https://github.com/mstuart/blood-spider/blob/research/static-streams/README.md#build-and-run). The release binaries lack the flag used here.
+Use Spider 0.69 or later. The [marsh update](marsh-update.html) stores the story in separate HTML fragments. Retry the empty body without running JavaScript.
 
 ```sh
 ./spider article examples/marsh-update.html --resolve-streams
 ```
 
-Expect four blocks and the author `Rowan Reed`. Without the flag the same file returns a title and no body. [See when a retry can help](https://github.com/mstuart/blood-spider/blob/research/static-streams/docs/articles.md#recover-a-story-split-across-saved-html).
+Expect four blocks and the author `Rowan Reed`. Without the flag the same file returns a title and no body. [See when a retry can help](https://github.com/mstuart/blood-spider/blob/v0.69.0/docs/articles.md#recover-a-story-split-across-saved-html).
+
+To check what changed, run [verify_story.py](verify_story.py) with Python 3.10 or later from the same folder.
+
+```sh
+python3 examples/verify_story.py examples/marsh-update.html
+```
+
+Expect `status` to be `recovered`. Compare the original empty article with the third paragraph in `retry.excerpt`. For an ordinary story, try `examples/article.html`. Its report has `status` set to `ordinary` and `retry` set to `null`.
 
 ## Catch a crossed-out price
 

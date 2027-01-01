@@ -25,7 +25,7 @@
 
 - [Record discovery](discover.md) · Find listings, trace prices, and follow the next page.
 - [Embedded JSON-LD](jsonld.md) · Find offers, products, and other typed objects in HTML.
-- [Article text](articles.md) · Read a single story or stream a collection of articles.
+- [Article text](articles.md) · Read a story, retry an empty body, or process several pages.
 - [Lists and directories](collections.md) · Keep short links in schedules and directories.
 - [Document readers](documents.md) · Extract text and tables from HTML, PDF, and Office files.
 

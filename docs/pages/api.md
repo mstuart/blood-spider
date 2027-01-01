@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.68.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
+Blood Spider 0.69.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -21,7 +21,7 @@ Blood Spider 0.68.0 targets Blood 0.0.27. Run the examples from the folder conta
 | `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed version 2 snapshots](../memory.md). Use `--output FILE` to save the memory file.                                                    |
 | `extract INPUT --memory FILE`                                        | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
 | `collection INPUT [--text] [--filter-controls] [--large-file]`       | [Read a list or directory](../collections.md) with headings and linked text.                                                                                       |
-| `article INPUT [--text] [--large-file]`                              | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
+| `article INPUT [--text] [--resolve-streams] [--large-file]`          | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
 | `jsonld INPUT [--type NAME]`                                         | [Read inline JSON-LD](../jsonld.md), including script numbers, JSON pointers and parse issues                                                                      |
 | `inspect FILE --output REPORT.html`                                  | [Inspect a saved page](../inspect.md) with optional `--schema FILE` or `--baseline FILE [--recover-at N]`                                                          |
 | `worker`                                                             | Run the native JSON Lines protocol for [persistent pipeline workers](../pipeline.md). Use the scheduler to manage worker lifetimes.                                |
@@ -36,6 +36,7 @@ Blood Spider 0.68.0 targets Blood 0.0.27. Run the examples from the folder conta
 | `xpath INPUT --xpath EXPRESSION [--xml]`                             | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
 | `prose INPUT [--include-title] [--markdown] [--large-file]`          | [Read a story body](../query.md#read-the-body-of-a-story) as text or Markdown. Add `--output FILE` to save it.                                                     |
+| `batch article [--resolve-streams] [--large-file]`                   | [Read a story from each HTML string](../articles.md#recover-a-story-split-across-saved-html). Add `--resolve-streams` to retry an empty body from saved fragments. |
 | `batch prose [--include-title] [--markdown] [--large-file]`          | [Read stories from JSON strings](../query.md#process-multiple-stories) on standard input                                                                           |
 | `markdown INPUT [--main \| --focus] [--large-file]`                  | [Choose a Markdown reader](#choose-a-markdown-reader). Add `--output FILE` to save the result.                                                                     |
 | `batch markdown [--main \| --focus] [--large-file]`                  | [Convert HTML strings to Markdown](#process-saved-pages-in-a-batch) using the same mode for each page.                                                             |
@@ -56,6 +57,8 @@ Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of st
 
 A direct selector returns one row per match by default. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
+Use [`article --resolve-streams`](../articles.md#recover-a-story-split-across-saved-html) with saved HTML only. It cannot use a URL or renderer. The equivalent Blood call is `spider.stream_article(html)?`.
+
 Only `prose` and `batch prose` accept [`--include-title`](../query.md#include-the-story-heading). The flag prepends a unique visible story `h1` to a nonempty body, as a line of text or a level-one Markdown heading. Spider skips the prefix if no heading qualifies or the body already has 20,000 blocks. The prefix counts toward the 4 MiB output limit. Repeating the flag exits with code 2.
 
 Use `prose --markdown` to [keep table rows](../query.md#keep-a-table-in-a-story) and [preserve links between story paragraphs](../query.md#keep-links-between-paragraphs). Use a CSS selector if you need a particular column as data.
@@ -70,6 +73,8 @@ Use `prose --markdown` to [keep table rows](../query.md#keep-a-table-in-a-story)
 | The [body of a story](../query.md#read-the-body-of-a-story)                           | `./spider prose examples/harbor-guide.html --markdown` |
 
 The experimental `--focus` reader scores each visible text run using its position, surrounding HTML, and nearby links. A run is a stretch of text between tags. The executable includes a layout model trained offline. Processing a saved page requires no model download, external service, or extra dependencies.
+
+After selecting a long paragraph, Spider can keep up to three following paragraphs in the same container. It can also omit long lists of buttons that submit a single form field when other prose remains. If you need the available choices, select the buttons directly and check their `value` attributes.
 
 The model skips image-only content, including alt text. It can also drop words inside a link or an emphasis tag. Compare the result with full Markdown if a link label, table cell, or part of a sentence is missing. For required fields, use a selector and check the returned value.
 
@@ -260,7 +265,7 @@ A fetch or crawl without a cookie jar stops with `CrawlError.Redirect` before se
 
 Cookie jars can change the next request to a URL, so those crawls keep the five-hop limit without the early stop. Explicit request plans and [frontier tasks](../frontier.md) have their own redirect handling.
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.68.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.69.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                   | Default | Behavior                                                                                                                                                                                                                         |
 | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

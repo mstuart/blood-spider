@@ -39,6 +39,38 @@ B = """<article id="B"><a href="/b">Pen</a><b>3.15</b><i>0</i><em>false</em><sma
 
 
 class Offline(unittest.TestCase):
+    def test_verify_story_keeps_both_attempts(self):
+        def verify(name, code, status):
+            proc = subprocess.run([sys.executable, "-IBS", EXAMPLES / "verify_story.py", name],
+                                  env=dict(os.environ, SPIDER_BIN=str(self.binary)), cwd=self.folder,
+                                  capture_output=True, timeout=35)
+            self.assertEqual((proc.returncode, proc.stderr), (code, b""), proc.stdout)
+            report = json.loads(proc.stdout)
+            self.assertEqual((report["file"], report["status"]), (str(name), status))
+            return report
+
+        normal = verify(EXAMPLES / "article.html", 0, "ordinary")
+        self.assertIsNone(normal["retry"])
+        self.assertEqual(normal["original"]["exit"], 0)
+
+        page = EXAMPLES / "marsh-update.html"
+        recovered = verify(page, 0, "recovered")
+        self.assertEqual(recovered["original"], {"exit": 1, "article": self.result("article", page, code=1)})
+        retry = recovered["retry"]
+        self.assertEqual((retry["exit"], retry["blocks"]), (0, 4))
+        self.assertIn("more than eighty wading birds", retry["excerpt"])
+        self.assertNotIn("Internal field notes", retry["excerpt"])
+
+        self.write("empty.html", "<title>Survey</title><main hidden>No count</main>")
+        missing = verify("empty.html", 1, "empty")
+        self.assertEqual(missing["original"], missing["retry"])
+        self.assertEqual(missing["retry"]["article"]["text"], "")
+        (self.folder / "bad.html").write_bytes(b"\xff")
+        for name in ("bad.html", "https://example.invalid/story"):
+            failed = verify(name, 2, "error")
+            self.assertTrue(failed["error"])
+            self.assertIsNone(failed["retry"])
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -6,8 +6,6 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
-On this research branch, [retry an empty article from saved HTML fragments](docs/articles.md#recover-a-story-split-across-saved-html). Build the branch to use `--resolve-streams`. The default reader still runs first.
-
 ## Try it offline
 
 [Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.
@@ -32,6 +30,16 @@ The output includes this table.
 Choose [`prose` for a story or `markdown --main` for a broader page](docs/pages/api.md#choose-a-markdown-reader). The experimental `--focus` reader uses a layout model built into the CLI. [Compare all three outputs](examples/README.md#compare-readers-on-the-same-page) before choosing a reader for your pages.
 
 For a table with a correction, [compare the whole cell with its current value](examples/README.md#read-a-timetable-with-a-correction). You can keep the row in Markdown and select its active value for an import.
+
+### Recover a missing article
+
+The [marsh update](examples/marsh-update.html) includes a title and author, but the story arrives in separate HTML fragments. With Spider 0.69 or later, try this offline.
+
+```sh
+./spider article examples/marsh-update.html --resolve-streams --text
+```
+
+Look for the bird count in the third paragraph. The reader tries the saved fragments only when the first pass finds no body. It runs no JavaScript. [Check the source before answering](docs/agents.md#check-a-saved-article-before-answering).
 
 ### Catch a stale price
 
@@ -70,15 +78,11 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 ## Compare readers
 
-[Read several pages with one worker](examples/README.md#read-several-pages-with-one-worker). On 253 mixed pages, Spider 0.68 matched every 0.67 output. Median paired time fell by 20.6% in one run and 12.1% in a repeat.
+On **775 previously studied articles**, Spider 0.69 averaged 0.9549 word F1 by default and 0.9562 with the retry enabled. Trafilatura averaged 0.9476 and led on the 150-article group. It returned text on all four pages Spider still missed.
 
-Spider scored higher than Trafilatura on **775 articles combined** and on both WebMainBench groups. Trafilatura won the 150-article group and returned text on all five articles where Spider found no body.
+On **253 mixed pages**, `markdown --focus` scored higher on average by site. Trafilatura won more individual pages. [Compare accuracy, speed, and memory](benchmarks/regions/READERS69.md) before choosing a reader.
 
-On [240 other sites](benchmarks/wcxb/mixed_sites/), the first comparison was close. We used those pages to improve glossary links, lists, and product descriptions. Trafilatura still leads on documentation and products.
-
-On [92 more sites](benchmarks/wcxb/transfer/), Spider scored higher on average. Trafilatura won more pages. [Compare the scores, speed, and memory use](benchmarks/regions/READERS68.md).
-
-[Try the glossary example](examples/README.md#keep-links-with-their-definitions) or [check a product offer](docs/agents.md#check-a-product-offer) before importing a price.
+[Read several saved pages with one worker](examples/README.md#read-several-pages-with-one-worker) or [check a product offer](docs/agents.md#check-a-product-offer).
 
 ## Build and run
 

@@ -50,3 +50,36 @@ priv fn focus_navigation(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<bool>)
         for j in nav.first..stop { keep[j] = false }
     }
 }
+
+// A form can present a selector as a list of submit buttons. Require
+// every visible item to submit the same field, with no other visible text.
+priv fn focus_submit_list(page: bsoup.Soup, scan: FocusPage, list: FocusSpan) -> bool {
+    let scope = list
+    while page.name(scope.node) != "form" {
+        if scope.parent == 0 { return false }
+        scope = scan.spans[scope.parent]
+    }
+    let field = ""
+    let count = 0u64
+    let at = list.first
+    while at < list.end {
+        let button = scan.spans[scan.runs[at].span]
+        while page.name(button.node) != "button" {
+            if button.node == list.node || button.parent == 0 { return false }
+            button = scan.spans[button.parent]
+        }
+        let item = scan.spans[button.parent]
+        if page.name(item.node) != "li" || scan.spans[item.parent].node != list.node ||
+            item.first != at || item.end != button.end || scan.sums[item.end].bytes-scan.sums[at].bytes > 96 {
+            return false
+        }
+        if (page.attr(button.node,"type") ?? "") != "submit" || page.has_attr(button.node,"form") { return false }
+        let name = signal(page,button.node,"name","")
+        let value = signal(page,button.node,"value","")
+        if name.is_empty() || value.is_empty() || (count > 0 && field != name) { return false }
+        if count == 0 { field = move name }
+        count += 1
+        at = item.end
+    }
+    count >= 16
+}

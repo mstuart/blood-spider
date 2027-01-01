@@ -154,6 +154,7 @@ test("the agent index links to every Markdown guide and preserves code", async (
   const index = await response.text();
   expect(index).toContain("./spider test examples/regression.json");
   expect(index).toContain("agents.md#handle-the-exit-code");
+  expect(index).toContain("agents.md#check-a-saved-article-before-answering");
   const files = new Set(
     Array.from(index.matchAll(markdownLink), (link) => link.groups.file)
   );

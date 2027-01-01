@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+[Compare the 0.69 readers](regions/READERS69.md) on 775 articles and four mixed-page groups. Check which articles changed, where Trafilatura leads, and what the retry costs.
+
 [Check the experimental stream retry](wcxb/guides65/STREAMS.md) against 775 known articles. The report includes an earlier regression, the corrected replay, and both readers’ empty replies.
 
 For 0.68, [check whether the faster focus reader changed any answers](regions/READERS68.md). Compare two sets of 12 paired runs, review the cases where Trafilatura and Go Readability lead, and verify both ways of scoring empty articles.

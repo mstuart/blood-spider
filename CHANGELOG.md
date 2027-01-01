@@ -1,13 +1,17 @@
-# Blood Spider 0.57.0
+# Blood Spider 0.58.0
 
-## Keep examples out of extracted links
+## Catch a currency change inside a wrapper
 
-Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a text field contains sample markup. The repaired reader keeps that markup as text. It also separates prices when a table omits the ends of both a paragraph and its cell. Both CSS and XPath returned [39 of 39 expected answers](https://github.com/mstuart/blood-spider/tree/v0.57.0/benchmarks/optional_markup#ignore-sample-links-and-separate-nested-prices), up from 12. Leave the option off to keep the previous results.
+Keep the whole [Schema.org Offer](https://github.com/mstuart/blood-spider/blob/v0.58.0/docs/adaptive.md#check-a-price-when-the-sku-stays-the-same) in the selected row. Spider can now check a currency when the amount, currency metadata or both sit inside a wrapper. It withheld all 48 prices with changed or unverified currency in [72 synthetic cases](https://github.com/mstuart/blood-spider/tree/v0.58.0/benchmarks/offer_wrappers). The default policy still left 12 valid prices for review after a class change.
 
-## Review a price that became inactive
+## Recover a lost renewal reply
 
-Spider checks inline styles for hidden or crossed-out amounts even when a color precedes `line-through`. The [33 examples](https://github.com/mstuart/blood-spider/blob/v0.57.0/scripts/inline_style.py) include reordered declarations, escaped names and comments. All 132 field checks matched the expected outcome, up from 44. For classes and external stylesheets, inspect the rendered page.
+A [queue worker](https://github.com/mstuart/blood-spider/blob/v0.58.0/docs/pipeline.md#connect-another-host) can retry an interrupted renewal once within its existing deadline. It uses the same token. A rejected or late renewal still prevents the worker from publishing that attempt’s rows.
 
-## Avoid repeating a failed middleware call
+## Check the list before the deadline
 
-If a queue middleware hook raises `TimeoutError`, `ConnectionResetError` or `BrokenPipeError`, the worker records a middleware failure and ends that seed. Check whether the hook already wrote any data before submitting it again. [Worker deadlines](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/pipeline.md) still follow the retry policy.
+A wait with `minCount` now rejects a match if the browser returns it too late. A busy browser can take longer than the deadline to answer.
+
+## Budget for HTML repair
+
+For [batches of repaired table queries](https://github.com/mstuart/blood-spider/tree/v0.58.0/benchmarks/optional_markup#measure-repeated-table-queries), Spider checks for possible literal tags before scanning attributes. On a table with explicit closing tags, CSS and XPath used less CPU in both runs. With a title before the table, XPath took longer.

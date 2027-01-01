@@ -65,7 +65,7 @@ typedef struct {
 typedef struct {
     CURLU *url;
     CURL *easy;
-    bool added, trailers, mapped, done, window_limit;
+    bool added, headers_complete, mapped, done, window_limit;
     unsigned seen;
     uint32_t code, status, lengths[FIELDS];
     char values[FIELDS][MAX_VALUE];
@@ -175,12 +175,12 @@ static size_t header(char *data, size_t size, size_t n, void *ctx) {
     if (n >= 5 && !memcmp(data, "HTTP/", 5)) {
         // Drop interim responses such as 103 Early Hints.
         s->seen = 0;
-        s->trailers = false;
+        s->headers_complete = false;
         memset(s->lengths, 0, sizeof(s->lengths));
         return n;
     }
     if (*data == '\r' || *data == '\n') {
-        s->trailers = true;
+        s->headers_complete = true;
         return n;
     }
     if (ows(*data)) goto invalid;
@@ -189,7 +189,7 @@ static size_t header(char *data, size_t size, size_t n, void *ctx) {
         if (n <= k || strncasecmp(data, names[i], k)) continue;
         if (ows(data[k])) goto invalid;
         if (data[k] != ':') continue;
-        if (s->trailers || (s->seen & (1u << i))) goto invalid;
+        if (s->headers_complete || (s->seen & (1u << i))) goto invalid;
         s->seen |= 1u << i;
         size_t end = n;
         if (end && data[end - 1] == '\n') end--;
@@ -244,7 +244,7 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
     s->code = s->status = s->seen = 0;
     s->used = s->capacity = 0;
     s->remaining = remaining;
-    s->done = s->trailers = s->window_limit = false;
+    s->done = s->headers_complete = s->window_limit = false;
     memset(s->lengths, 0, sizeof(s->lengths));
     if (!s->url) s->url = curl_url();
     if (!s->url) return false;
@@ -262,6 +262,11 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
     return s->body != NULL;
 }
 
+static bool retryable(long status) {
+    return status == 408 || status == 429 || status == 500 ||
+           status == 502 || status == 503 || status == 504;
+}
+
 static uint32_t result(Slot *s, CURLcode code) {
     if (s->code) return s->code;
     long status = 0;
@@ -273,13 +278,23 @@ static uint32_t result(Slot *s, CURLcode code) {
             return OK;
         case CURLE_COULDNT_RESOLVE_HOST:
         case CURLE_COULDNT_CONNECT:
-        case CURLE_PARTIAL_FILE:
         case CURLE_GOT_NOTHING:
         case CURLE_SEND_ERROR:
+            return TRANSIENT;
+        case CURLE_PARTIAL_FILE:
         case CURLE_RECV_ERROR:
         case CURLE_HTTP2_STREAM:
-            return TRANSIENT;
-        case CURLE_OPERATION_TIMEDOUT: return TIMEOUT;
+        case CURLE_OPERATION_TIMEDOUT:
+            // A body failure cannot cancel a backoff in complete headers.
+            // Forward only the status and hint, never partial or coded bytes.
+            if (s->headers_complete && s->lengths[2] &&
+                !curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status) && retryable(status)) {
+                s->status = (uint32_t)status;
+                s->lengths[0] = s->lengths[1] = s->lengths[3] = 0;
+                s->used = 0;
+                return OK;
+            }
+            return code == CURLE_OPERATION_TIMEDOUT ? TIMEOUT : TRANSIENT;
         case CURLE_FILESIZE_EXCEEDED: return TOO_LARGE;
         default: return TRANSPORT;
     }
@@ -293,11 +308,7 @@ static const Slot *refill_blocker(Slot *slots, long started) {
         if (s->remaining && (s->code == CONTENT || s->code == TOO_LARGE)) return s;
         if (!s->lengths[2]) continue; // Retry-After
         long status;
-        if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status)) return s;
-        switch (status) {
-            case 408: case 429: case 500: case 502: case 503: case 504:
-                return s;
-        }
+        if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status) || retryable(status)) return s;
     }
     return NULL;
 }

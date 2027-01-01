@@ -84,12 +84,14 @@ The protocols use the same response format. Read one binary frame per URL in inp
 
 | Code | Meaning |
 | --- | --- |
-| 0 | Complete HTTP response, including 4xx and 5xx statuses |
+| 0 | Complete HTTP response or a server backoff with no body |
 | 1 | Transient network failure |
 | 2 | Timeout |
 | 3 | A body or the whole window exceeds its transfer limit |
 | 4 | Rejected URL, failed certificate check, or other transport failure |
 | 5 | Invalid response metadata, including duplicate fields or values over 8192 bytes in the four headers above |
+
+If the worker receives complete headers for a 408, 429, 500, 502, 503, or 504 with a nonempty `Retry-After`, a truncated body or receive timeout still leaves the backoff in effect. When no requests remain queued, the worker sends code 0 with only the status and `Retry-After`. It discards the partial body and its encoding. Spider can then stop a windowed crawl or save a valid delay for the origin in the frontier. Size limits and invalid response metadata still cause errors.
 
 For every nonzero result code, the status and lengths are zero. The worker flushes stdout after each batch.
 

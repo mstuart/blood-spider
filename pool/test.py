@@ -44,6 +44,18 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             site.clients.append((path, self.client_address, self.headers))
         self.respond(site, path)
 
+    def incomplete(self, status, stall=False):
+        self.send_response(status)
+        self.send_header("Retry-After", "30")
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", "20")
+        self.end_headers()
+        self.wfile.write(b"\x1f\x8b")
+        self.close_connection = True
+        if stall:
+            self.server.release.wait(5)
+
     def respond(self, site, path):
         status, headers, data = 200, [], path.encode()
         if path == "/first":
@@ -74,6 +86,12 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             self.wfile.write(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\nx")
             self.close_connection = True
             return
+        elif path == "/incomplete":
+            return self.incomplete(503)
+        elif path == "/duplicate-retry":
+            status, headers = 429, [("Retry-After", "30"), ("Retry-After", "1")]
+        elif path == "/oversize-retry":
+            status, headers, data = 503, [("Retry-After", "30")], b"x" * (ROBOTS + 1)
         elif path == "/redirect":
             status = 302
             headers = [("Location", "\t /unvisited \t"), ("Set-Cookie", "name=value")]
@@ -247,6 +265,8 @@ def check_transport(binary, site):
         assert run(*rejected) == [4] * len(rejected)
         assert len(clients) == before
         assert wave("/truncated", "/ok") == [1, (200, b"", b"", b"", b"", b"/ok")]
+        assert wave("/incomplete") == [(503, b"", b"", b"30", b"", b"")]
+        assert wave("/duplicate-retry", "/oversize-retry", limit=ROBOTS) == [5, 3]
         assert wave("/slow", timeout=150) == [2]
         site.release.set()
         bad = [f"/{kind}/{i}" for kind in ("duplicate", "oversize") for i in range(4)]

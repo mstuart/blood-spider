@@ -12,6 +12,13 @@ from https import Origin
 from pool.test import environment, tls_server
 
 
+class LimitedOrigin(Origin):
+    def respond(self, site, path):
+        if path == "/busy":
+            return self.incomplete(503)
+        return super().respond(site, path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spider", type=Path)
@@ -20,7 +27,7 @@ def main():
     args = parser.parse_args()
     binary = args.spider.resolve(strict=True)
     pool = args.pool.resolve(strict=True)
-    with tempfile.TemporaryDirectory() as tmp, tls_server(Origin) as first, tls_server(Origin) as second:
+    with tempfile.TemporaryDirectory() as tmp, tls_server(LimitedOrigin) as first, tls_server(LimitedOrigin) as second:
         # Both origins start due at zero. The scheduler breaks ties by origin.
         a, b = sorted((first, second), key=lambda site: site.url)
         for site in (a, b):
@@ -53,7 +60,7 @@ exec "$POOL"
 
             run("enqueue", data="".join(site.url + path + "\n" for site, path in visits))
             done = visits[:len(visits) - pending]
-            failures = sum(path == "/blocked" for _, path in done)
+            failures = sum(path in ("/blocked", "/busy") for _, path in done)
             report = run("work", "--jobs", "1", "--delay-ms", "0", "--retries", "0",
                          "--https-pool", wrapper, *flags, code=int(bool(failures)))
             assert json.loads(report) == dict(processed=len(done), failed=failures), report
@@ -64,6 +71,11 @@ exec "$POOL"
                 assert (row["id"], row["url"]) == (i, site.url + path), row
                 if path == "/blocked":
                     assert row["error"] == "CrawlError.Robots" and not row["values"], row
+                elif path == "/busy":
+                    assert row["status"] == 503 and not row["values"], row
+                    # A fresh process must see the persisted 30-second cooldown.
+                    assert json.loads(run("claim")) is None
+                    assert json.loads(run("status"))["pending"] == 1
                 else:
                     assert row["status"] == 200 and not row["error"] and row["values"] == [path], row
             pids = starts.read_text().splitlines()
@@ -88,6 +100,10 @@ exec "$POOL"
         check("denial", [(a, "/a"), (a, "/blocked"), (a, "/b")], 2)
         assert [p for p, _, _ in a.clients] == ["/robots.txt", "/a", "/robots.txt", "/robots.txt", "/b"]
         assert a.clients[2][1] != a.clients[3][1]  # A failed visit ends the session.
+
+        if not args.baseline:
+            check("cooldown", [(a, "/busy"), (a, "/later")], 1, "--limit", "1", pending=1)
+            assert [p for p, _, _ in a.clients] == ["/robots.txt", "/busy"]
 
 
 if __name__ == "__main__":

@@ -24,7 +24,10 @@ class Pages(Fixture):
         if path == "/robots.txt":
             data = b"User-agent: *\nDisallow: /blocked\n"
         elif path == "/":
-            data = b"".join(f'<a href="/{i}">next</a>'.encode() for i in range(1, 18))
+            count = site.window + 1 if site.mode == "incomplete" else 17
+            data = b"".join(f'<a href="/{i}">next</a>'.encode() for i in range(1, count + 1))
+        elif site.mode == "incomplete" and path == f"/{site.window}":
+            return self.incomplete(site.status, site.status == 503)
         elif site.mode == "limit":
             data = site.packed
             headers["Content-Encoding"] = "gzip"
@@ -124,6 +127,40 @@ def check(binary, pool, folder, site, mode, window=17):
         assert json.loads(stats.read_text())["succeeded"] == len(expected)
 
 
+def check_incomplete(binary, pool, folder, site, window, status):
+    # The helper has already admitted the last URL. Only the returned frame
+    # can prevent Spider from committing it and opening the next window.
+    site.mode, site.window, site.status = "incomplete", window, status
+    site.clients.clear()
+    site.release.clear()
+    journal = folder / f"journal-{window}-{status}"
+    stats = folder / "stats"
+    stats.write_text("prior")
+    cmd = [binary, "crawl", site.url + "/", "--stream", "--depth", "1", "--limit", str(window + 2),
+           "--window", str(window), "--https-pool", pool, "--jobs", "1", "--delay-ms", "0",
+           "--timeout-ms", "800", "--rolling", "--keep-going", "--retries", "0",
+           "--stats", stats, "--journal", journal]
+    try:
+        result = subprocess.run(cmd, env=environment(CURL_CA_BUNDLE=site.ca),
+                                capture_output=True, timeout=15)
+    finally:
+        site.release.set()
+    visits = [p for p, *_ in site.clients]
+    urls = [json.loads(row)["url"] for row in result.stdout.splitlines()]
+    state = json.loads((journal / "manifest.json").read_bytes())
+    prefix = ["/"] + [f"/{i}" for i in range(1, window)]
+    if status == 200:
+        assert result.returncode == 1 and json.loads(stats.read_bytes())["failures"] == [
+            dict(index=window, depth=1, kind="transport", status=0)]
+        assert visits == ["/robots.txt", *prefix, f"/{window}", f"/{window + 1}"], visits
+        prefix.append(f"/{window + 1}")
+    else:
+        assert result.returncode == 2 and b"server requested backoff" in result.stderr, (result, visits)
+        assert stats.read_text() == "prior" and visits == ["/robots.txt", *prefix, f"/{window}"], visits
+        assert state["cursor"] == state["attempts"] == window and not state["queue"][window]["attempted"]
+    assert urls == [site.url + path for path in prefix], urls
+
+
 def broken_helper(mode):
     """Stand in for a worker that writes a broken seventeenth frame."""
     output = sys.stdout.buffer
@@ -204,4 +241,6 @@ if __name__ == "__main__":
             check(binary, pool, Path(tmp), site, mode)
         for mode in ("backoff", "limit"):
             check(binary, pool, Path(tmp), site, mode, window=16)
+        for window, status in ((16, 200), (16, 429), (17, 503)):
+            check_incomplete(binary, pool, Path(tmp), site, window, status)
     print("Incremental HTTPS output, refill, redirects, backoff and decoded budget passed")

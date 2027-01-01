@@ -71,6 +71,22 @@ class PairedTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 paired.verify(broken, self.reference)
 
+    def test_cpu_clocks_are_per_process_and_complete(self):
+        with patch.object(Path, "read_bytes", return_value=b"30 (a ) b) S " + b"0 " * 10 + b"102 13 7"):
+            self.assertEqual(paired.worker_ticks(MagicMock()), 115)
+        with (patch.object(paired, "worker_ticks", side_effect=[1, 6, 7, 10, 1, 4, 7, 12] * 5),
+                patch.object(paired.os, "sysconf", return_value=100, create=True)):
+            data = paired.measure(self.files, Mock(), self.reference, cpu=True)
+        paired.verify(data, self.reference)
+        self.assertEqual(data["summary"]["median_worker_ms"], {"baseline": 50, "spider": 30})
+        self.assertEqual(data["summary"]["spider_less_cpu_rounds"], 10)
+        for change in (lambda c: c.pop("clock_hz"), lambda c: c.update(clock_hz=50),
+                       lambda c: c.update(worker_ticks=0), lambda c: c.clear()):
+            broken = copy.deepcopy(data)
+            change(broken["rounds"][0][0][3])
+            with self.assertRaises(ValueError):
+                paired.summarize(broken, self.reference)
+
     def test_reader_identity(self):
         self.files["baseline"].read_bytes.return_value = b"other"
         with self.assertRaisesRegex(ValueError, "baseline changed"):

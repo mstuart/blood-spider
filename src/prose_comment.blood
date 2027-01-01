@@ -1,0 +1,73 @@
+namespace spider
+
+// bsoup treats "-- >" as a comment end. In HTML the space keeps the
+// comment open. A script or style tag in the remaining comment can then
+// consume the rest of the page as raw text, leaving no story to read.
+priv fn prose_comment_context(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let parent = node
+    for _ in 0..64 {
+        parent = page.parent(parent) ?? return true
+        // bsoup can tokenize comment-like text inside these elements.
+        let protected = match page.name(parent) {
+            "script" | "style" | "title" | "textarea" | "xmp" | "plaintext" | "noscript" |
+            "noembed" | "noframes" | "iframe" | "template" | "svg" | "math" => true,
+            _ => false,
+        }
+        if protected { return false }
+    }
+    false
+}
+
+// Tag positions count Unicode scalars. Verify the parsed raw-text tag
+// actually starts before the proper terminator, not in a later script.
+priv fn prose_comment_tag(page: bsoup.Soup, node: bsoup.Node, prefix: str) -> bool {
+    let pos = page.position(node) ?? return false
+    let line = 1u64 + std.bytes.count_byte(prefix, '\n')
+    if pos.line != line { return pos.line < line }
+    let start = if std.bytes.rfind_byte(prefix, '\n') is .Some(at) { at + 1 } else { 0u64 }
+    pos.column < std.text.char_count(prefix[start..prefix.len()])
+}
+
+priv fn prose_comment_source(html: str, page: bsoup.Soup) -> str {
+    let cut = std.text.find_sub_in(html, 0, html.len(), "-- >") ?? return ""
+    let end = std.text.find_sub_in(html, cut + 4, html.len(), "-->") ?? return ""
+    if end - cut > 65536 || html[cut..end].contains("--!>") { return "" }
+    let cursor = page.root()
+    let found = false
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if found {
+            if !(page.kind(node) is .Tag) { continue }
+            let tag = page.name(node)
+            if tag != "script" && tag != "style" { continue }
+            if !prose_comment_tag(page, node, html[0..end]) { return "" }
+            // Leave the original tree and every byte outside the comment
+            // alone. The prose reader never needs the comment's contents.
+            return "${html[0..cut]} -->${html[end+3..html.len()]}"
+        }
+        if !(page.kind(node) is .Comment) { continue }
+        let raw = page.data(node)
+        if raw.len() > 65536 || raw.len() + 4 > cut { continue }
+        let text = raw.to_owned()
+        let open = "<!--$text"
+        if !html[0..cut].ends_with(open) { continue }
+        if text.starts_with(">") || text.starts_with("->") || text.contains("--!>") ||
+            !prose_comment_context(page, node) { return "" }
+        // A matching string in an attribute or script must not stand in
+        // for this node. Decline ambiguous repeated comment prefixes.
+        let token = "${open}--"
+        let parts = std.text.split_once(html, token) ?? return ""
+        if parts.before.len() + open.len() != cut || parts.after.contains(token) { return "" }
+        found = true
+    }
+    ""
+}
+
+priv fn parse_prose_html(html: str, large: bool = false) -> bsoup.Soup fails { ExtractError } {
+    let page = if large { parse_reader_html(html)? } else { parse_page(html)? }
+    let retry = prose_comment_source(html, page)
+    // Check the full selection, including the postback form fallback.
+    if retry.is_empty() || !prose_reader_nodes(mut page)?.is_empty() { return move page }
+    // The retry is shorter and subject to the same tree and reader limits.
+    parse_reader_html(retry)?
+}

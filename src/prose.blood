@@ -488,6 +488,6 @@ priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {
 /// Read paragraph-oriented prose, without the page headline or navigation.
 /// Returns normalized blocks in document order, separated by newlines.
 pub fn prose_text(html: str) -> str fails { ExtractError } {
-    let page = parse_page(html)?
+    let page = parse_prose_html(html)?
     prose_plain(mut page)?
 }

@@ -3,6 +3,7 @@ namespace spider
 // Both saved files and inline frames use the same bounded reader tree.
 // Keep article retry markup only when it could be needed.
 priv fn large_reader_document(html: str, mode: str) -> Document fails { ExtractError } {
+    if mode == "prose" { return Document { page: parse_prose_html(html, true)? } }
     let tree = parse_reader_html(html)?
     let retry = if mode == "article" { article_retry_source(html, tree) } else { "" }
     Document { page: move tree, article_retry: move retry }
@@ -28,7 +29,10 @@ priv fn reader_document(cfg: Options) -> Document
 }
 
 priv fn page_document(page: Page, reader: str) -> Document fails { Problem } {
-    try { Document.parse(page.html)? } catch {
+    try {
+        if reader == "prose" { return Document { page: parse_prose_html(page.html)? } }
+        Document.parse(page.html)?
+    } catch {
         ExtractError.Limit => {
             if page.html.len() > 2097152 { fail problem("cannot parse $reader (ExtractError.Limit): input exceeds 2 MiB") }
             fail problem("cannot parse $reader (ExtractError.Limit): more than 100000 descendants")

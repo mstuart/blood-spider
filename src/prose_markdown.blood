@@ -35,7 +35,7 @@ priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
 
 /// Keep headings inside the story, quotations, lists and inline formatting.
 pub fn prose_markdown(html: str) -> str fails { ExtractError } {
-    let page = parse_page(html)?
+    let page = parse_prose_html(html)?
     write_prose_markdown(mut page)?
 }
 

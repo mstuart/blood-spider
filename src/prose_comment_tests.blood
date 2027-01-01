@@ -1,0 +1,47 @@
+namespace spider
+
+priv const PROSE_COMMENT: str = "<!-- old <!-- nested -- > <div><input></div></form><script>draft</script-->"
+priv const PROSE_AFTER: str = "The first train will leave the east station at nine on Friday morning."
+
+test "prose reads the story after a spaced comment end exposed a raw text tag" {
+    let start = "<header><div aria-hidden='true'><div>$PROSE_COMMENT</div></div></header>"
+    let line = "The new route will serve the markets in the northern suburbs."
+    let tail = "Passengers can buy tickets at the counter or on the train."
+    let story = "<span itemprop='articleBody'><div>$PROSE_AFTER</div><div><br></div><div>$line</div><div><br></div><div>$tail</div></span>"
+    let html = "$start<h1>Train service</h1>$story"
+    let plain = "$PROSE_AFTER\n$line\n$tail"
+    let markdown = "$PROSE_AFTER\n\n$line\n\n$tail\n"
+    assert prose_text(html)? == plain
+    assert prose_markdown(html)? == markdown
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, false)? == plain
+    let other = large_reader_document(html, "prose")?
+    assert render_prose(mut other, true)? == markdown
+    let style = "é\n<!-- extra -- > <STYLE>old styles -->"
+    assert prose_text("$style<p hidden>private</p><p>$line</p>")? == line
+}
+
+test "prose keeps valid comments, attributes, raw text and existing results unchanged" {
+    let inside = "<!-- example -- > <script>old markup -->"
+    for head in ["<script>const demo = '$inside';</script>", "<style>/* $inside */</style>",
+        "<div title='$inside'></div>", "<textarea>$inside</textarea>", "<title>$inside</title>",
+        "<!-- example --> <script>old markup -->", "<!-- example -- > text --><script>old markup -->",
+        "<!-- example -- > <span title='<script>'>old markup -->",
+        "<!-- example -- > test --!><script>markup -->", "<!-- example -- > <script>unfinished",
+        "<!-- example -- > <script>sample --><!-- example -->"] {
+        let html = "$head<p>$PROSE_AFTER</p>"
+        assert prose_comment_source(html, parse_page(html)?).is_empty()
+    }
+    let prefix = "<p>Existing paragraph.</p>$PROSE_COMMENT"
+    assert prose_text("$prefix<p>$PROSE_AFTER</p>")? == "Existing paragraph."
+    assert prose_markdown("$prefix<p>$PROSE_AFTER</p>")? == "Existing paragraph.\n"
+    let real = "<script>let sample = '<p>Hidden</p>';</script><textarea>draft</textarea>"
+    assert prose_text("$PROSE_COMMENT<p>$PROSE_AFTER</p>$real")? == PROSE_AFTER
+}
+
+test "prose comment recovery enforces original input and retry tree limits" {
+    let large = " ".repeat(2097152)
+    assert (try prose_text("$PROSE_COMMENT$large")) is .Err(ExtractError.Limit)
+    let hidden = "<br>".repeat(100001)
+    assert (try prose_text("$PROSE_COMMENT$hidden")) is .Err(ExtractError.Limit)
+}

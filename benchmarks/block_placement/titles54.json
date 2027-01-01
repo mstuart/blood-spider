@@ -23,7 +23,7 @@
   },
   "binary": {
     "version": "spider 0.54.0",
-    "sha256": "be9a2b5c3ae4ede55a5d9de7993a1f7d7967fa3a899462a47319ee1493d4286c",
+    "sha256": "ba67625161ae555f6fc1cbb397c71e45dba7f1b0ddaa41b0498981bef4024706",
     "exits": {
       "default": 0,
       "include_title": 0
@@ -1707,5 +1707,5 @@
       "links": []
     }
   },
-  "report_sha256": "82be3cc2afa78896d64698bb00e3ea6783b4b87905ff879123b7a183ef817ffa"
+  "report_sha256": "12cf7b0e8060133e693a9a0ac018fd9b38b71a4050dbd1e9d7d447fec0194def"
 }

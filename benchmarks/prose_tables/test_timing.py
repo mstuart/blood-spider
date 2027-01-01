@@ -1,5 +1,6 @@
 """Standard-library checks for the warm table timing comparison."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -25,6 +26,17 @@ class Timing(unittest.TestCase):
             t.check("after", [SimpleNamespace(ok=False, error=None, value="one")], reference)
         with self.assertRaises(ValueError):
             t.check("trafilatura", "two", reference)
+
+    def test_historical_timing_is_bound_to_its_own_sources_and_rows(self):
+        quality = json.loads((t.HERE / "table50.json").read_bytes())
+        saved = json.loads((t.HERE / "timings50.json").read_bytes())
+        t.verify(quality, saved)
+        for field in ("client_sha256", "runner_sha256", "timing_sha256", "quality_sha256"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "report changed"):
+                t.verify(quality, {**saved, field: "f" * 64})
+        saved["rounds_ns"][0][0][2] += 1
+        with self.assertRaisesRegex(ValueError, "report changed"):
+            t.verify(quality, saved)
 
     def test_report(self):
         env = dict(python="3.12.0", platform="linux", cpus=[1])

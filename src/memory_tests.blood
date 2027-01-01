@@ -135,6 +135,97 @@ test "memory checks embedded projections and labels before accepting a changed a
     assert result[0].fields[0].status == "drift"
 }
 
+test "markerless selectors veto new prefixes but preserve approved aliases and missing labels" {
+    let total = record("Total <b class=price>29</b>",MEMORY_SCHEMA)?
+    let amount = record("Amount <b class=price>31</b>",MEMORY_SCHEMA)?
+    let bare = record("<b class=price>30</b>",MEMORY_SCHEMA)?
+    let memory = read_memory(learn_memory([total.clone(),amount.clone(),bare.clone()])?)?
+    let current = "<b class=price>4</b>"
+    for minimum in [0u64,75u64] {
+        for prefix in ["", "Total", "AMOUNT"] {
+            let field = extract_memory("$prefix $current",memory,minimum)?[0].fields[0]
+            assert field.status == "ok" && field.confidence == 90 && field.value == "4"
+        }
+        let lost = extract_memory("Tax $current",memory,minimum)?[0].fields[0]
+        assert lost.status == "drift" && lost.confidence == 0 && lost.value.is_empty()
+        assert lost.detail.contains("preceding label")
+        assert extract_memory("Tax $current$current",memory,minimum)?[0].fields[0].status == "ambiguous"
+    }
+    let latest = read_memory(learn_memory([move bare,move amount,move total])?)?
+    for html in [current.clone(),"Amount $current"] {
+        assert extract_memory(html,latest,75)?[0].fields[0].status == "drift"
+    }
+}
+
+test "a matching identity confirms an approved alias without waiving a newer label" {
+    let total = record("Total <b class=price>29</b>",MEMORY_SCHEMA)?
+    let amount = record("Amount <b class=price data-field=due>30</b>",MEMORY_SCHEMA)?
+    let marked_latest = read_memory(learn_memory([total.clone(),amount.clone()])?)?
+    let plain_latest = read_memory(learn_memory([move amount,move total])?)?
+    let current = "<b class=price data-field=due>4</b>"
+    for minimum in [0u64,75u64] {
+        assert extract_memory("Amount $current",marked_latest,minimum)?[0].fields[0].status == "ok"
+        assert extract_memory("Total $current",marked_latest,minimum)?[0].fields[0].status == "drift"
+        assert extract_memory("Amount $current",plain_latest,minimum)?[0].fields[0].status == "drift"
+    }
+}
+
+test "a historical label can veto recovery but cannot supply or strengthen identity" {
+    let total = record("Total <b class=price>29</b>",MEMORY_SCHEMA)?
+    let due = record("<b class=total data-field=due>30</b>",MEMORY_SCHEMA.replace(".price",".total"))?
+    let memory = read_memory(learn_memory([move total,move due])?)?
+    let current = "<b class=price data-field=due>4</b>"
+    for minimum in [0u64,75u64,88u64,89u64] {
+        let lost = extract_memory("Tax $current",memory,minimum)?[0].fields[0]
+        assert lost.status == "drift" && lost.detail.contains("snapshot 1") && lost.value.is_empty()
+    }
+    for html in [current.clone(),"Total $current"] {
+        let accepted = extract_memory(html,memory,75)?[0].fields[0]
+        assert accepted.status == "recovered" && accepted.confidence == 88
+        assert accepted.detail.contains("snapshots [2]")
+        assert extract_memory(html,memory,89)?[0].fields[0].status == "candidate"
+    }
+    assert extract_memory("Total <b class=price>4</b>",memory,75)?[0].fields[0].status == "missing"
+    let split = "Tax <b class=price>4</b><b data-field=due>4</b>"
+    assert extract_memory(split,memory,75)?[0].fields[0].status == "conflict"
+    // A retired selector has no vote even when its former label differs.
+    let retired = "Tax <b class=total data-field=due>4</b>"
+    assert extract_memory(retired,memory,75)?[0].fields[0].status == "ok"
+}
+
+test "a surviving selector must retain the old structure to constrain a markerless label" {
+    let old = record("Tea <b class='price compact'>29</b>",MEMORY_SCHEMA)?
+    let bare = record("<b class=price>30</b>",MEMORY_SCHEMA)?
+    let memory = read_memory(learn_memory([move old,move bare])?)?
+    // Dropping a saved class changes the old layout. Adding one does not.
+    assert extract_memory("Coffee <b class=price>4</b>",memory,75)?[0].fields[0].status == "ok"
+    let extra = "Coffee <b class='compact price new'>4</b>"
+    assert extract_memory(extra,memory,75)?[0].fields[0].status == "drift"
+}
+
+test "markerless controls compare group fallbacks as legends independently of individual names" {
+    let schema = MEMORY_SCHEMA.replace(".price",".price::attr(value)")
+    let input = "<span><input class=price value=4></span>"
+    let group = "<fieldset><legend>Shipping</legend>$input</fieldset>"
+    let named = group.replace(input,"<label>${input}Postal</label>")
+    let bare = record(input,schema)?
+    let first = record(group,schema)?
+    let memory = read_memory(learn_memory([move first,bare.clone()])?)?
+    let individual = read_memory(learn_memory([record(named,schema)?,move bare])?)?
+    for minimum in [0u64,75u64] {
+        for html in [group.clone(),named.clone()] {
+            let changed = html.replace("Shipping","Billing")
+            assert extract_memory(html,memory,minimum)?[0].fields[0].status == "ok"
+            assert extract_memory(html,individual,minimum)?[0].fields[0].status == "ok"
+            assert extract_memory(changed,memory,minimum)?[0].fields[0].status == "drift"
+            assert extract_memory(changed,individual,minimum)?[0].fields[0].status == "drift"
+        }
+        let renamed = named.replace("Postal","Tax")
+        let lost = extract_memory(renamed,individual,minimum)?[0].fields[0]
+        assert lost.status == "drift" && lost.detail.contains("accessible name") && lost.value.is_empty()
+    }
+}
+
 test "memory validates the count before replaying any oversized history" {
     let examples: Vec<Snapshot> = []
     for i in 0..9 {

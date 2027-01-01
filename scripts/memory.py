@@ -54,6 +54,35 @@ def check_pages(directory, first, second, memory):
     assert memory.read_bytes() == original
 
 
+def check_markerless_labels(directory):
+    page, schema, memory = (directory / name for name in ("price.html", "price.json", "labels.json"))
+    first, bare, marked = (directory / f"price-{name}.json" for name in ("first", "bare", "marked"))
+    for path, css, html in [
+        (first, ".price", "Total <b class=price>29</b>"),
+        (bare, ".price", "<b class=price>30</b>"),
+        (marked, ".total", "<b class=total data-field=due>30</b>"),
+    ]:
+        schema.write_text(json.dumps({"fields": [{"name": "price", "css": css, "type": "number"}]}))
+        page.write_text(html)
+        run("record", page, "--schema", schema, "--output", path)
+    for latest, current, accepted in [
+        (bare, "<b class=price>4</b>", ("ok", 90)),
+        (marked, "<b class=price data-field=due>4</b>", ("recovered", 88)),
+    ]:
+        run("learn", first, latest, "--approve", "--output", memory)
+        page.write_text("Tax " + current)
+        for flags in [(), ("--recover-at", "75")]:
+            row, = json.loads(run("extract", page, "--memory", memory, *flags, status=1))
+            check, = row["checks"]
+            assert not row["ok"] and row["data"] == {"price": None}
+            assert (check["status"], check["confidence"], check["value"]) == ("drift", 0, "")
+            assert "snapshot 1" in check["detail"] and "preceding label" in check["detail"]
+        page.write_text("Total " + current)
+        row, = json.loads(run("extract", page, "--memory", memory, "--recover-at", "75"))
+        check, = row["checks"]
+        assert row["data"] == {"price": 4} and (check["status"], check["confidence"]) == accepted
+
+
 class Site(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -136,6 +165,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "version": 1, "approved": [json.loads(path.read_text()) for path in (first, second)]
     }
     check_pages(directory, first, second, memory)
+    check_markerless_labels(directory)
     check_files(directory, first, second, memory)
 
 print("Memory checks passed for learning, strict extraction, recovery, conflicts, and corrupt files")

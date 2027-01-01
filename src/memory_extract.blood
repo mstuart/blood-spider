@@ -17,6 +17,39 @@ priv fn competing(mut evidence: Evidence, node: bsoup.Node, source: u64) -> bool
     false
 }
 
+// Unnamed controls store the fieldset name in reference. Compare it with
+// the separate legend saved when the control also has an individual name.
+priv struct ControlNames {
+    reference: str = ""
+    legend: str = ""
+}
+
+priv fn control_names(fp: Fingerprint) -> ControlNames {
+    let fallback = "group: "
+    if fp.legend is .None && fp.reference.starts_with(fallback) {
+        let title = fp.reference[fallback.len()..fp.reference.len()].clone()
+        return ControlNames { legend: label_text(title.replace("\u{a0}", " ")) }
+    }
+    ControlNames { reference: fp.reference.clone(), legend: fp.legend.clone() ?? "" }
+}
+
+// Historical alternatives apply only to the same kind of label. A missing
+// name is neutral here, and an alias cannot waive a latest-layout mismatch.
+priv struct LabelEvidence {
+    approved: bool = false
+    changed: u64 = 0
+}
+
+priv fn compare_label(mut evidence: LabelEvidence, old: str, now: str, source: u64) {
+    if old.is_empty() || now.is_empty() { return }
+    if old == now { evidence.approved = true }
+    else { evidence.changed = source }
+}
+
+priv fn label_veto(evidence: LabelEvidence, latest: u64) -> bool {
+    evidence.changed == latest || (evidence.changed > 0 && !evidence.approved)
+}
+
 priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory: Memory,
     key: str, index: u64, minimum: u64, allow_columns: bool) -> Finding fails { ExtractError } {
     let n = memory.revisions.len()
@@ -28,6 +61,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     let direct = inspect_direct(page, labels, scope, field, col, prior, 0, true)?
     let evidence = Evidence {}
     let check_product = false
+    let labeled: Vec<u64> = []
     for i in 0..n {
         let rev = memory.revisions[i]
         let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
@@ -63,7 +97,12 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             fp.grouped_column != row_column_label(page,labels.grouped_columns,scope,hits[0]) {
             return problem_field(field, "drift", "snapshot $source grouped column changed or cannot be confirmed")
         }
-        if !marked(fp) && fp.anchor.name.is_empty() { continue }
+        if !marked(fp) && fp.anchor.name.is_empty() {
+            if hits.len() == 1 && (!fp.prefix.is_empty() || !fp.reference.is_empty() || fp.legend.is_some()) {
+                labeled.push(source)
+            }
+            continue
+        }
         let found = false
         for node in page.descendants(scope) {
             if !(page.kind(node) is .Tag) || !possible_marker(page, node, fp) { continue }
@@ -93,10 +132,17 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             }
         }
     }
-    // Even a retired selector can establish which product owns the
-    // approved field. Check the agreed node before exporting any value.
-    if check_product && evidence.node is .Some(target) {
+    // A retired selector can constrain the product. Only surviving selectors
+    // on the agreed node can constrain labels, and never supply identity.
+    let can_propose = !evidence.supporting.is_empty() &&
+        direct.status != "conflict" && direct.status != "ambiguous" && direct.status != "invalid"
+    let check_labels = !labeled.is_empty() && (direct.status == "ok" || can_propose)
+    if (check_product || check_labels) && evidence.node is .Some(target) {
         let now = identify(page, labels, scope, target, col.attr)
+        let names = control_names(now)
+        let prefix = LabelEvidence {}
+        let reference = LabelEvidence {}
+        let legend = LabelEvidence {}
         for i in 0..n {
             let rev = memory.revisions[i]
             let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
@@ -105,6 +151,25 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
                 let reason = relationship_detail(old,now)
                 return problem_field(field, "drift", "snapshot ${i+1} $reason")
             }
+            let source = i + 1
+            if !check_labels { continue }
+            // A supporting identity already passed the stricter label checks
+            // above. Its saved name can confirm an approved alternative.
+            if !evidence.supporting.any({ s => s == source }) &&
+                (!labeled.any({ s => s == source }) || similarity(old,now).changed) { continue }
+            let saved = control_names(old)
+            compare_label(mut prefix,old.prefix,now.prefix,source)
+            compare_label(mut reference,saved.reference,names.reference,source)
+            compare_label(mut legend,saved.legend,names.legend,source)
+        }
+        if label_veto(legend,n) {
+            return problem_field(field, "drift", "snapshot ${legend.changed} fieldset group changed")
+        }
+        if label_veto(reference,n) {
+            return problem_field(field, "drift", "snapshot ${reference.changed} accessible name changed")
+        }
+        if label_veto(prefix,n) {
+            return problem_field(field, "drift", "snapshot ${prefix.changed} preceding label changed")
         }
     }
     if direct.status == "ok" {
@@ -113,8 +178,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     }
     // A selector can still hit the same node after a previous layout
     // returns. Every surviving selector must agree with its identity.
-    if evidence.supporting.is_empty() ||
-        direct.status == "conflict" || direct.status == "ambiguous" || direct.status == "invalid" {
+    if !can_propose {
         direct.detail = "snapshot $n of $n, ${direct.detail}"
         return move direct
     }

@@ -2,6 +2,29 @@
 
 Compare Spider windows of 4, 16, and 64 with the [aiohttp and lxml client](../field/peer_client.py) at four concurrent requests. The largest window reaches the 32 MiB allowance with 64 children of exactly 512 KiB. With 1.8 MiB children, choose 4 or 16 to finish this crawl.
 
+## Results on 64 child pages
+
+Start with a window of 16 for pages of unknown size. It finished every workload. With 1.8 MiB pages, that setting took 337 ms against 706 ms for Python. The four-page window took 428 ms. The 64-page window stopped after 17 output rows, including the seed.
+
+The [0.43 measurements](results.json) use aiohttp 3.14.5 and lxml 6.2.1 as the peer on Linux x86-64 with Python 3.12.14. Each process started fresh. The observer recorded no CPU quota hits. These results apply to heading extraction over loopback. They don't predict throughput on a remote origin or compare long-lived Python sessions.
+
+| Child | Client | First ms | Child ms | Wall ms | Pages/s | Steady/s | Peak PSS MiB | Wall vs. peer | Steady vs. peer |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 KiB | rolling4 | 17.13 | 20.09 | 34.06 | 1908.30 | 5345.70 | 12.99 | 7.98 (8/8) | 1.73 (8/8) |
+| 8 KiB | rolling16 | 14.50 | 17.37 | 28.40 | 2288.40 | 7209.57 | 13.06 | 9.07 (8/8) | 2.06 (8/8) |
+| 8 KiB | rolling64 | 13.62 | 17.90 | 28.50 | 2281.47 | 7194.37 | 13.60 | 8.86 (8/8) | 2.53 (8/8) |
+| 8 KiB | peer | 192.07 | 193.34 | 259.20 | 250.93 | 3000.61 | 30.83 | — | — |
+| 512 KiB | rolling4 | 18.39 | 25.79 | 112.69 | 577.45 | 843.59 | 17.02 | 4.06 (8/8) | 1.72 (8/8) |
+| 512 KiB | rolling16 | 14.73 | 20.61 | 87.77 | 742.75 | 1079.24 | 17.41 | 4.40 (7/8) | 2.03 (7/8) |
+| 512 KiB | rolling64 | 15.11 | 22.62 | 87.06 | 757.73 | 1073.56 | 17.09 | 5.13 (8/8) | 2.82 (7/8) |
+| 512 KiB | peer | 173.44 | 189.43 | 389.50 | 167.55 | 489.67 | 37.08 | — | — |
+| 1.8 MiB | rolling4 | 16.03 | 35.53 | 428.06 | 151.92 | 163.32 | 31.01 | 1.83 (6/6) | 1.19 (4/6) |
+| 1.8 MiB | rolling16 | 17.45 | 36.97 | 337.04 | 193.05 | 212.67 | 30.83 | 2.22 (6/6) | 1.46 (5/6) |
+| 1.8 MiB | rolling64 (exit 2, 17 rows) | — | — | — | — | — | — | — | — |
+| 1.8 MiB | peer | 194.36 | 240.57 | 706.36 | 92.04 | 157.08 | 46.24 | — | — |
+
+Spider won 59 of 60 paired wall-time comparisons and 55 of 60 comparisons from the first child to the last. At 512 KiB the 16-page window lost one timing round on both measures. On 1.8 MiB pages the four-page window lost two of six steady-rate comparisons. At each size the median sampled peak PSS was lower for Spider. Each memory result comes from just two runs.
+
 ## Run the comparison
 
 Use an idle Linux host with OpenSSL, readable `/proc/*/smaps_rollup`, Python 3.12, aiohttp 3.14.5, and lxml 6.2.1. Build Spider 0.43 and its [matching HTTPS helper](../../pool/README.md#build-and-verify-the-worker). Run these commands from the repository root. The smoke check runs each client twice with 8 KiB children and writes no report.
@@ -37,7 +60,7 @@ The [mixed benchmark](../mixed_rolling/README.md) supplies the four-client sched
 
 - **First ms** and **Child ms** measure the time from launch to the first complete seed and child lines at the output pipe. Lines in one read share a timestamp.
 - **Wall ms** measures launch through exit. **Pages/s** divides all 65 rows by that time, including runtime startup, TLS, extraction, and shutdown. **Steady/s** divides the remaining 63 children by the time from the first child line to the last. A short run can make this rate sensitive to output buffering.
-- **Peak PSS MiB** is the median of two separate memory runs in opposite orders. The [Linux sampler](../refill_memory/watch.py) sums proportional set size across the client and its descendants at each sample, including Spider's helper. It waits 5 ms between samples and rescans session membership every 50 ms after detecting the helper. Each Spider run requires at least one joint sample. Short peaks can fall between reads. The fixture and observer run outside the measured tree.
+- **Peak PSS MiB** is the median of two separate memory runs in opposite orders. The [Linux sampler](../refill_memory/watch.py) sums proportional set size across the client and its descendants at each sample, including Spider's helper. It waits 5 ms between samples. On a busy process table, scanning every PID took longer than a small crawl. The [observer](observe.py) records the helper PID with a shell that immediately replaces itself with the helper, then checks the session and executable before counting the process. It checks membership every 50 ms after detecting the helper. Only memory runs use the wrapper. Each Spider run requires at least one joint sample. Short peaks can fall between reads. The fixture and observer run outside the measured tree.
 - **Wall vs. peer** and **Steady vs. peer** show median within-round speed ratios. Values above 1 favor Spider. Parentheses count Spider wins and total rounds. The table uses medians for the individual client metrics. Raw trials include CPU time and cgroup throttling counts when available.
 
 ## Check the window limit

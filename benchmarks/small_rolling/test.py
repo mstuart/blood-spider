@@ -83,6 +83,24 @@ class SmallRolling(unittest.TestCase):
             self.assertEqual(cmd, base + ["--rolling"])
         self.assertEqual(r.command("peer", url, 65, paths), r.peer.command("peer", url, 4, 65, paths))
 
+    def test_joint_sample_requires_exec_and_session(self):
+        marker = Mock()
+        marker.read_text.return_value = "33"
+        with patch.object(observe.os, "getpid", return_value=10), \
+                patch.object(observe.os, "getsid", return_value=10) as session, \
+                patch.object(observe.os.path, "samefile", return_value=True) as helper:
+            self.assertEqual(observe.group(22, marker, "pool"), {22, 33})
+            helper.assert_called_once_with("/proc/33/exe", "pool")
+            helper.return_value = False
+            self.assertEqual(observe.group(22, marker, "pool"), {22})
+            helper.return_value = True
+            session.return_value = 30
+            self.assertEqual(observe.group(22, marker, "pool"), {22})
+            session.side_effect = ProcessLookupError
+            self.assertEqual(observe.group(22, marker, "pool"), {22})
+            marker.read_text.return_value = ""
+            self.assertEqual(observe.group(22, marker, "pool"), {22})
+
     def test_complete_lines(self):
         chunks = [b"seed", b"\nfirst\nch", b"ild\n"]
         with patch.object(observe.timer, "clock", side_effect=[101, 103, 108]):

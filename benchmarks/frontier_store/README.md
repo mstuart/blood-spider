@@ -2,6 +2,19 @@
 
 Use this comparison to check whether keeping one SQLite connection open across [frontier leases](../../docs/frontier.md) changes wall time, CPU time, or peak memory. Both builds use the same HTTPS helper and the same loopback site. The [earlier HTTPS benchmark](../frontier_https/README.md) supplies the server, workload, and trial order.
 
+## Results on 1,024 pages
+
+In [16 timed pairs](results.json), Spider 0.43 finished sooner and used less CPU in every pair than 0.42. Its peak resident memory was higher in every pair. Both builds used the same HTTPS helper, opened the same number of TLS connections and exported the same rows in order. The table gives medians across eight pairs at each job count.
+
+| Jobs | Wall time, 0.42 → 0.43 | Median paired speedup | CPU, 0.42 → 0.43 | Peak RSS, 0.42 → 0.43 |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 2,210 → 920 ms | 2.34× | 989 → 497 ms | 10,134 → 10,756 KiB |
+| 16 | 720 → 396 ms | 1.77× | 355 → 235 ms | 10,266 → 10,512 KiB |
+
+In separate traced runs, the writer opened the database once per crawl, down from 512 times at four jobs and 128 times at 16. The number of WAL syncs fell from 1,537 to 518 and from 385 to 130. The 0.43 writer keeps its handle between leases. It still commits each claim and completion separately.
+
+These measurements used release builds on Linux x86-64, a four-CPU quota and an overlay filesystem for `/tmp`. We observed no CPU throttling during timing. The server ran on the same host. Storage latency and network time can change both the size of the gain and the best job count. The two releases also differ outside the queue. Use the traced counts to check the mechanism and the times to compare complete workers.
+
 ## Run the comparison
 
 Use an idle Linux host with Python 3.12, `openssl`, `strace` with `-yy` support, and permission to trace your own child process. Choose an executable temporary directory on a local filesystem. SQLite sync latency depends on the storage device, filesystem, and mount options. Record those details with the build revisions.

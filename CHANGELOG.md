@@ -1,13 +1,13 @@
-# Blood Spider 0.55.0
+# Blood Spider 0.57.0
 
-## Keep a footer total out of the last price
+## Keep examples out of extracted links
 
-Use `--repair-html` with [saved CSS and XPath queries](https://github.com/mstuart/blood-spider/blob/v0.55.0/docs/query.md#keep-a-footer-total-out-of-the-last-price) when a table omits closing tags and puts its rows directly under `table`. In [26 checks](https://github.com/mstuart/blood-spider/tree/v0.55.0/benchmarks/optional_markup#separate-direct-rows-from-a-footer), repaired queries returned 26 exact answers, up from 10. Defaults stayed unchanged.
+Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a text field contains sample markup. The repaired reader keeps that markup as text. It also separates prices when a table omits the ends of both a paragraph and its cell. Both CSS and XPath returned [39 of 39 expected answers](https://github.com/mstuart/blood-spider/tree/v0.57.0/benchmarks/optional_markup#ignore-sample-links-and-separate-nested-prices), up from 12. Leave the option off to keep the previous results.
 
-## Respect retry advice after an interrupted body
+## Review a price that became inactive
 
-If an HTTPS response ends early after sending a 429 or 503 and a valid `Retry-After` header, Spider preserves the pause for that origin. It discards the incomplete body. An interrupted 200 response still counts as a failed request.
+Spider checks inline styles for hidden or crossed-out amounts even when a color precedes `line-through`. The [33 examples](https://github.com/mstuart/blood-spider/blob/v0.57.0/scripts/inline_style.py) include reordered declarations, escaped names and comments. All 132 field checks matched the expected outcome, up from 44. For classes and external stylesheets, inspect the rendered page.
 
-## Wait for the new list after a reload
+## Avoid repeating a failed middleware call
 
-Browser collection restarts the stability timer when a frame or page reloads at the same URL. Allow enough time for the replacement document to show the full list. A list that never settles before the deadline fails the collection.
+If a queue middleware hook raises `TimeoutError`, `ConnectionResetError` or `BrokenPipeError`, the worker records a middleware failure and ends that seed. Check whether the hook already wrote any data before submitting it again. [Worker deadlines](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/pipeline.md) still follow the retry policy.

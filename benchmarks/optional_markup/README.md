@@ -125,6 +125,52 @@ python3 -IB "$d/direct_rows.py" /path/to/spider-0.54 ./spider > direct.json
 python3 -IBS "$d/direct_rows.py" --verify direct.json
 ```
 
+## Ignore sample links and separate nested prices
+
+Suppose a saved form contains `<textarea><a href="/sample">Example</a></textarea>` and a real link outside the field. A reader that treats the example as a child element follows both links. Add `--repair-html` to read only the real destination.
+
+```sh
+printf '%s\n' '<textarea><a href="/sample">Example</a></textarea><a href="/next">Next</a>' > form.html
+./spider extract form.html --css 'a::attr(href)' --values --repair-html
+```
+
+The result is `["/next"]`. This option also separates two prices in `<table><tr><td><p>10<td><p>20</table>`. The next cell ends the paragraph and the preceding cell.
+
+The [39 probes](literal57.json) check sibling order, paragraphs and values in tables, lists and definition lists. They also check links, inputs and text in six literal elements and a normal `div`. Each score counts exact ordered answers for one selector engine. The cases target known failures.
+
+| Reader | Exact answers |
+| --- | ---: |
+| Spider 0.56, either setting, CSS or XPath | 12 |
+| Spider 0.57, default CSS or XPath | 12 |
+| Spider 0.57, repaired CSS or XPath | 39 |
+| Cheerio 1.2.0 with parse5 7.3.0 | 39 |
+| lxml 6.2.1 with libxml2 2.14.6 | 37 |
+
+The two lxml differences concern order and selected values in a definition list with omitted ends. Spider gained 27 answers per engine with repair enabled, including three previously empty results. No default result changed.
+
+### How much time did the extra scan take?
+
+Both releases returned identical answers on the 96 earlier table probes and all 1,000 repaired values on each large table. We repeated the [five-process timing method](#what-did-the-repair-cost) on CPU 2 of a shared host.
+
+| Repaired table | Selector | [First run](sections57.json), 0.56 → 0.57 in ms | [Repeat](repeat57.json), 0.56 → 0.57 in ms |
+| --- | --- | ---: | ---: |
+| Missing closing tags | CSS | 7.62 → 6.13 | 6.09 → 5.01 |
+| Missing closing tags | XPath | 8.79 → 6.50 | 5.17 → 6.04 |
+| Explicit closing tags | CSS | 9.79 → 8.54 | 3.96 → 5.67 |
+| Explicit closing tags | XPath | 11.18 → 10.81 | 5.30 → 7.01 |
+
+The direction changed on three of four comparisons. Startup and host load affect these medians. They cannot establish a speed advantage. To measure throughput for a long batch, keep one process open and check every frame.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IBS "$d/test_literal.py"
+python3 -IBS "$d/literal.py" --verify "$d/literal57.json"
+python3 -IBS "$d/sections.py" --verify "$d/sections57.json"
+python3 -IBS "$d/sections.py" --verify "$d/repeat57.json"
+python3 -IB "$d/literal.py" /path/to/spider-0.56 /path/to/spider-0.57 > literal.json
+python3 -IB "$d/sections.py" /path/to/spider-0.56 /path/to/spider-0.57 > tables.json
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

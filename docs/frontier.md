@@ -41,6 +41,8 @@ A local worker can visit another ready origin while the first waits for its craw
 
 A page with 1,000 or more distinct outgoing links at a depth that requires discovery fails the visit to avoid silently publishing a partial list. A result row can use at most 1 MiB without links or 2 MiB with links. Enqueue commits up to 8,192 URLs or about 4 MiB per transaction. If a later batch fails, correct the input and resubmit it. Earlier commits remain in place.
 
+On [1,024 small pages from one local site](https://github.com/mstuart/blood-spider/blob/main/benchmarks/frontier_https/), keeping HTTPS connections open reduced the median time at four jobs from 6.98 to 2.31 seconds. All batches still checked robots rules. A server that closes idle connections can reduce the benefit.
+
 ## Retry failed visits
 
 Use `frontier requeue` to give transient failures another attempt after a crawl. Save the export first if you need the original errors. A requeued visit disappears from the export until a worker records its next result.

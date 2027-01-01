@@ -250,6 +250,8 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
     let candidate = (tag == "div" || tag == "section") && end - frame.start >= 3 && mass >= 50
     let secondary = marked && !(candidate && tag == "div" && frame.linked * 4 <= mass &&
         prose_sidebar_layout(page, frame, scan, mass))
+    if weight == 0 && !secondary && candidate && frame.linked * 4 <= mass &&
+        prose_news_paragraphs(page, frame, scan) { weight = 5 }
     if secondary || weight > 0 || candidate {
         scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, linked: frame.linked })
     }
@@ -392,6 +394,7 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
             if stack.len() >= 1024 { fail .Limit }
             let tag = page.name(node)
+            if tag == "noindex" && prose_news_tail(page, frame, node, scan) { continue }
             if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
             let entry = ProseFrame { node, nested, start: scan.blocks.len(),

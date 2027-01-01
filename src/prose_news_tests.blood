@@ -1,0 +1,34 @@
+namespace spider
+
+test "prose keeps ordinary noindex text and excludes repeated story previews following a marked article" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let story = "<p>$line</p><p>$line</p>"
+    let extra = "<hr><h2>Another route</h2><div>Monday</div><p>Preview of the other route.</p>"
+    let links = "<noindex>$extra$extra</noindex>"
+    let body = "<div itemprop='articleBody'>$story$links</div>"
+    assert prose_text(body)? == "$line\n$line"
+    assert prose_markdown(body)? == "$line\n\n$line\n"
+    for html in ["<div>$story$links</div>", "<div class='news-body'>$links</div>",
+        "<div class='news-body'><p>Short.</p>$links</div>",
+        "<div class='news-body'>$story<noindex>$extra</noindex></div>",
+        "<div class='news-body'>$story<noindex>Background.$extra$extra</noindex></div>",
+        "<div class='news-body'>$story<noindex><p>Preview of the other route.</p></noindex></div>"] {
+        assert prose_text(html)?.contains("Preview of the other route.")
+        assert prose_markdown(html)?.contains("Preview of the other route.")
+    }
+}
+
+test "prose recognizes a news text or item body only with enough direct paragraphs" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let body = "<p>$line</p><p>$line</p><p>$line</p>"
+    let aside = "<p>Other routes.</p>"
+    for name in ["item-body", "news_text", "itemBody", "newsText"] {
+        let story = "<section class='$name'>$body</section>"
+        assert prose_text("$aside$story$aside")? == "$line\n$line\n$line"
+        assert prose_markdown("$aside$story$aside")? == "$line\n\n$line\n\n$line\n"
+        for partial in ["<p>$line</p>", "<div>$body</div>", "<p>$line</p><p>$line</p><p>Short.</p>"] {
+            assert prose_text("$aside<section class='$name'>$partial</section>")?.contains("Other routes.")
+        }
+    }
+    assert prose_text("$aside<div class='other-item-body'>$body</div>")?.contains("Other routes.")
+}

@@ -1,4 +1,5 @@
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -10,6 +11,53 @@ from blood_spider import Spider, SpiderError, _Pipes
 
 
 class PipeLifetimeTest(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "requires POSIX process groups")
+    def test_batch_stops_helper_after_wrapper_exit(self):
+        # Retain all three pipes, including stdin so a large write blocks.
+        # A separate socket proves the helper exited even if the pumps stop
+        # reading stdout and stderr on their own.
+        wrapper = """
+import os, sys, time
+leader = os.getpid()
+if os.fork():
+    os._exit(0)
+while os.getppid() == leader:
+    time.sleep(0.01)
+os.write(int(sys.argv[1]), b'R')
+time.sleep(10)
+"""
+        popen = subprocess.Popen
+        for action in ("once", "exchange", "close", "cancel"):
+            parent, helper = socket.socketpair()
+            with self.subTest(action=action), parent, helper:
+                parent.settimeout(3)
+
+                def spawn(args, **kwargs):
+                    nonlocal child
+                    fd = helper.fileno()
+                    child = popen([sys.executable, "-c", wrapper, str(fd)], pass_fds=(fd,), **kwargs)
+                    helper.close()
+                    self.assertEqual(parent.recv(1), b"R")
+                    return child
+
+                child = None
+                client = Spider("stub", timeout=0.25)
+                with patch("blood_spider.subprocess.Popen", side_effect=spawn):
+                    if action == "cancel":
+                        with self.assertRaisesRegex(ValueError, "cancel"), client.markdown_session():
+                            raise ValueError("cancel")
+                    else:
+                        with self.assertRaisesRegex(SpiderError, "timed out"):
+                            if action == "once":
+                                client.markdown("x" * 1000000)
+                            else:
+                                with client.markdown_session() as session:
+                                    if action == "exchange":
+                                        session.markdown("x" * 1000000)
+                self.assertEqual(parent.recv(1), b"")
+                self.assertEqual(child.returncode, 0)
+                self.assertTrue(all(s.closed for s in (child.stdin, child.stdout, child.stderr)))
+
     @unittest.skipUnless(os.name == "posix", "uses raw POSIX pipe descriptors")
     def test_aborted_reader_cannot_consume_next_batch(self):
         # Pause a read after it takes the descriptor, before the system
@@ -55,6 +103,9 @@ class PipeLifetimeTest(unittest.TestCase):
             with self.assertRaisesRegex(SpiderError, "timed out"):
                 old.finish(time.monotonic())
             old.abort()
+            with patch("os.killpg") as signal_group:
+                old.abort()
+                signal_group.assert_not_called()
             with patch("blood_spider.subprocess.Popen", side_effect=second):
                 self.assertEqual(Spider("stub", timeout=5).markdown("new"), "fresh")
             self.assertEqual(received, [b""])

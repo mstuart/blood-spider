@@ -702,7 +702,7 @@ class _Pipes:
         self.owners: dict[IO[bytes], threading.Thread] = {}
         self.aborted = False
         self.inherited = False
-        self.group = crawl and os.name == "posix"
+        self.group = os.name == "posix"
         self.proc = subprocess.Popen(
             args, stdin=subprocess.DEVNULL if crawl else subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
@@ -740,14 +740,20 @@ class _Pipes:
             self._kill()
 
     def _kill(self) -> None:
-        # HTTPS may have a curl request in flight. Cancel the private group on POSIX.
-        if self.group and self.proc.returncode is None:
-            try:
-                os.killpg(self.proc.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-        self.proc.kill()
-        self.proc.wait()
+        # Several pumps can fail while the caller aborts. Serialize the
+        # signal and reap so none can target the group ID after reuse.
+        # An exited but unreaped leader still anchors the private group.
+        with self.changed:
+            if self._exit_state() == "reaped":
+                return
+            if self.group:
+                try:
+                    os.killpg(self.proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                self.proc.kill()
+            self.proc.wait()
 
     def _send(self) -> None:
         assert self.proc.stdin is not None
@@ -880,7 +886,7 @@ class _Pipes:
         self._stop()
         self._kill()
         grace = 0 if self.single_use else min(1, self.timeout)
-        if self.mode == "crawl":
+        if self.mode == "crawl" or (self.single_use and self.group):
             grace = min(0.1, self.timeout)
         deadline = time.monotonic() + grace
         for thread in self.owners.values():
@@ -899,15 +905,32 @@ class _Pipes:
             if thread.is_alive():
                 raise self._timeout()
 
+    def _exit_state(self) -> Literal["exited", "reaped"] | None:
+        if not self.group:
+            return "reaped" if self.proc.poll() is not None else None
+        if self.proc.returncode is not None:
+            return "reaped"
+        # poll() would reap the group leader. Where a non-reaping check
+        # isn't available, rely on stdout EOF to detect premature exit.
+        if hasattr(os, "waitid") and hasattr(os, "WNOWAIT"):
+            flags = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            try:
+                if os.waitid(os.P_PID, self.proc.pid, flags) is not None:
+                    return "exited"
+            except ChildProcessError:  # Already reaped, e.g. SIGCHLD ignored.
+                self.proc.poll()
+                return "reaped"
+        return None
+
     def finish(self, deadline: float) -> int:
         premature = False
         if not self.single_use:
             with self.changed:
-                premature = self.eof or self.proc.poll() is not None
+                premature = self.eof or self._exit_state() is not None
                 self._stop()
         if self.group:
-            # Keep the group leader unreaped until both pipes reach EOF. A
-            # helper can keep stderr open after the CLI exits and must still
+            # Keep the group leader unreaped until all pumps finish. A
+            # helper can keep pipes open after the CLI exits and must still
             # be cancellable on timeout without risking a reused group ID.
             self._join_pipes(deadline)
         try:

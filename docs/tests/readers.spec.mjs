@@ -50,7 +50,7 @@ for (const route of ["benchmarks", "report"]) {
       ]);
     const current = development.summary;
     const table = (name) => section.getByRole("table", { name });
-    await expect(section.getByRole("table")).toHaveCount(8);
+    await expect(section.getByRole("table")).toHaveCount(9);
     await expect(section).toContainText("253 pages from 240 screened sites");
     await expect(section).toContainText(
       "Spider 0.67 development check on the same pages"
@@ -67,6 +67,17 @@ for (const route of ["benchmarks", "report"]) {
     ).toHaveText(
       ["spider", "trafilatura"].flatMap((key) =>
         siteScores(current.readers[key])
+      )
+    );
+    const transfer = await read("wcxb/transfer/results");
+    await expect(section).toContainText(
+      "Transfer check on 102 pages from 92 sites"
+    );
+    await expect(
+      table("WCXB transfer check by site, Spider 0.67").locator("tbody td")
+    ).toHaveText(
+      ["spider", "trafilatura"].flatMap((key) =>
+        siteScores(transfer.summary.readers[key])
       )
     );
     const { wins, losses, ties } = current.vs_spider_066.word;

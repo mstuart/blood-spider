@@ -2,7 +2,13 @@
 
 Use [`article`](../../docs/articles.md) to read a story, [`prose --markdown`](../../docs/query.md#read-the-body-of-a-story) to preserve links in a story, and [`markdown --focus`](../../examples/README.md#keep-links-with-their-definitions) to keep lists and references on a mixed page.
 
-**Spider scored higher than Trafilatura 2.4.0 on 775 articles combined and on three mixed-page groups.** The 150-article group and two mixed-page categories favor Trafilatura. The [first WCXB comparison](../wcxb/mixed_sites/) used 0.66. We used its results to improve 0.67. All the values below describe development data.
+**Spider scored higher than Trafilatura 2.4.0 on 775 articles combined and on three mixed-page groups.** The 150-article group and two mixed-page categories favor Trafilatura. The [first WCXB comparison](../wcxb/mixed_sites/) used 0.66. We used its results to improve 0.67. The article and development comparisons use known pages. We froze a separate transfer check before running the readers.
+
+## Did the improvements carry over to other sites?
+
+On [102 pages from 92 other WCXB sites](../wcxb/transfer/), Spider led by site on word F1 (0.8460 vs 0.8133) and four-token F1 (0.8026 vs 0.7764). Trafilatura won 56 of 102 pages on word F1 and led on documentation and the only product page. Both readers returned text on every page without errors. The 95% interval for the site difference in word F1 includes zero (−0.0032 to +0.0735).
+
+The first run and repeat gave identical page results. Trafilatura took 20.15× and 23.05× as long in the median pair. Spider retained about 10 MiB of PSS vs 35–36 MiB. This check uses the same collection as development. It cannot establish a lead on a new corpus.
 
 ## What changed on the 253 mixed pages?
 

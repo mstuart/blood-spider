@@ -66,6 +66,12 @@ export async function readerResults(repo) {
     read("wcxb/mixed_sites/results", identity.baseline_sha256),
     read("wcxb/mixed_sites/freeze", identity.baseline_freeze_sha256),
   ]);
+  const [transfer, transferPlan] = await Promise.all([
+    read("wcxb/transfer/results"),
+    read("wcxb/transfer/freeze"),
+  ]);
+  const screened = transfer.summary;
+  const [floor, ceiling] = screened.word.site_interval_95;
   const first = sites.summary;
   const a = article.summary;
   const m = mixed.summary;
@@ -84,6 +90,10 @@ export async function readerResults(repo) {
     plan.binary_sha256 !== replay.binaries.previous.sha256 ||
     plan.binary_sha256 !== cohorts.binaries.previous.sha256 ||
     sites.freeze_sha256 !== identity.baseline_freeze_sha256 ||
+    transferPlan.binary_sha256 !== identity.binary_sha256 ||
+    transferPlan.split !== "test" ||
+    screened.pages !== 102 ||
+    screened.sites !== 92 ||
     first.pages !== 253 ||
     first.sites !== 240 ||
     current.pages !== first.pages ||
@@ -194,6 +204,10 @@ ${siteTable("First WCXB comparison by site, Spider 0.66", first.readers.spider, 
 <p>We used these pages to refine how <code>--focus</code> handles glossary links and navigation menus. ${wordChanges(change.wins, change.losses, change.ties)} <a href="${repo}/blob/v0.67.0/docs/agents.md#verify-a-glossary-link">Verify a glossary link against the HTML</a>.</p>
 ${siteTable("WCXB development check by site, Spider 0.67", current.readers.spider, current.readers.trafilatura)}
 <p>Against Trafilatura 2.4.0, Spider won ${pageCount(current.word.wins)}, lost ${current.word.losses}, and tied on ${current.word.ties} by word F1. Resampling sites gives a 95% interval of ${low.toFixed(4)} to ${high.toFixed(4)} for the difference in mean word F1 (Spider minus Trafilatura). <a href="${base}/wcxb/mixed_sites/development.json">Inspect the changes by page type</a>.</p>
+<h3>Transfer check on ${screened.pages} pages from ${screened.sites} sites</h3>
+<p>We fixed the selection rules before scoring other sites in the same collection. Only one product page qualified. This sample cannot settle how well Spider handles stores.</p>
+${siteTable("WCXB transfer check by site, Spider 0.67", screened.readers.spider, screened.readers.trafilatura)}
+<p>The 95% interval for Spider’s word F1 minus Trafilatura’s runs from ${floor.toFixed(4)} to ${ceiling.toFixed(4)}. <a href="${repo}/tree/v0.67.0/benchmarks/wcxb/transfer">Review both runs, including losses and empty results</a>.</p>
 <h3>150 labeled articles from 143 sites</h3>
 <p>On average, the article reader kept ${percent(label.article.word.recall)} of the reference words and Trafilatura kept ${percent(label.trafilatura.word.recall)}. Spider returned no text on ${pageCount(label.article.empty)}. Empty answers score zero on word F1.</p>
 ${labeled}

@@ -13,3 +13,5 @@ The focus reader drops some large navigation menus, groups of customer reviews, 
 The article reader can match a headline with a styled first letter to the page title. One more newsletter returned a body in the 775-article replay. Five articles still came back empty.
 
 [Compare accuracy, throughput, and memory with Trafilatura and Go Readability](https://github.com/mstuart/blood-spider/blob/v0.67.0/benchmarks/regions/READERS67.md). The results include page losses and separate the original mixed-site comparison from development work.
+
+On [92 other WCXB sites](https://github.com/mstuart/blood-spider/tree/v0.67.0/benchmarks/wcxb/transfer), Spider scored higher on average and Trafilatura won more pages. Both runs returned text on every page.

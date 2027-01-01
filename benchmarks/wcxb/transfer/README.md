@@ -1,8 +1,56 @@
-# Screen WCXB test sites for a future comparison
+# Compare two readers on 92 other WCXB sites
 
-WCXB has **148 possible mixed test pages** after accounting for earlier selections and shared IDs. This count comes from tree metadata. The page types, number of sites, and number of qualifying pages remain unknown. The [protocol](PROTOCOL.md) describes the proposed comparison. No selection or reader comparison has been run here on those pages.
+Spider 0.67 scored higher on average across sites, even though Trafilatura 2.4.0 won more pages. **The difference in word F1 is uncertain.** The 95% interval for Spider minus Trafilatura runs from −0.0032 to +0.0735. Use your own examples before choosing a reader for a page type.
 
-Earlier automated overlap checks processed the corpus, including these test records. Unrecorded reader use is possible. A future comparison could measure transfer to other sites within WCXB. It cannot establish performance on an independent corpus. The [test article pool](../PROTOCOL.md) and [development article reserve](../../prospective/README.md) are exhausted. An independent article comparison needs new licensed sources and references.
+We [registered the screen](https://github.com/mstuart/blood-spider/commit/7c81f5c), screened 148 pages twice, then [froze the 102 qualifying pages and both readers](https://github.com/mstuart/blood-spider/commit/f894826f2a44db3d8a94d5c64399c1d9db804cde). Both screens produced identical manifests. We kept the [first full run](results.json) and the [repeat](repeat.json). Every page matched across runs, including both output hashes and all scores. Both readers returned text on every page, with zero errors, empty replies, or tokenless answers.
+
+## Where did each reader do well?
+
+Each site has equal weight. The same site can appear in more than one category. Higher F1 means more agreement with the reference text.
+
+| Page type | Pages | Sites | Spider word | Trafilatura word | Spider four-token | Trafilatura four-token |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Documentation | 21 | 15 | 0.9407 | 0.9429 | 0.9158 | 0.9266 |
+| Forums | 31 | 28 | 0.8046 | 0.7289 | 0.7652 | 0.6969 |
+| Products | 1 | 1 | 0.8752 | 1.0000 | 0.8117 | 1.0000 |
+| Services | 49 | 48 | 0.8399 | 0.8182 | 0.7889 | 0.7711 |
+| **All sites** | **102** | **92** | **0.8460** | **0.8133** | **0.8026** | **0.7764** |
+
+Spider won 46 pages on word F1 and lost 56, with no ties. Its larger gains outweighed more frequent losses. With equal weight per page, word F1 was 0.8481 vs 0.8181 and four-token F1 was 0.8061 vs 0.7811. A single product page tells us little about stores.
+
+## What did each run cost?
+
+Each pass compared the same HTML on one logical CPU. The last column gives the median of paired elapsed time ratios. Throughput uses median elapsed time per reader, so dividing the two rates can give a different result. Retained proportional set size (PSS) measures memory after work. Peak usage can be higher.
+
+| Run | Spider pages/s | Trafilatura pages/s | Spider retained KiB | Trafilatura retained KiB | Trafilatura time / Spider time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 708.9 | 36.1 | 10,327 | 35,476.5 | 20.15× |
+| Repeat | 853.0 | 36.2 | 10,379 | 36,939 | 23.05× |
+
+Spider finished first in all eight pairs. Timings varied on the shared host. The first screen invocation stopped at an import before reading input. We added the pinned Markdown package directory to the isolated interpreter's search path and ran both screens. No reader run needed a retry.
+
+## What can this sample tell us?
+
+This [protocol](PROTOCOL.md) measures transfer within WCXB. We kept these sites separate from the [253 development pages](../mixed_sites/). Earlier automated overlap checks processed the corpus, including these test records. Unrecorded reader use is possible. This is **not an independent corpus**. The [test article pool](../PROTOCOL.md) and [development article reserve](../../prospective/README.md) are exhausted. An independent article comparison needs new licensed sources and references.
+
+## Verify the published runs offline
+
+From the repository root, use Python 3.12. You can verify both summaries without the licensed inputs.
+
+```sh
+d=benchmarks/wcxb/transfer
+for data in results repeat; do
+  python3 -IBS "$d/compare.py" --manifest "$d/manifest.json" --plan "$d/freeze.json" --verify "$d/$data.json"
+done
+python3 -IBS - <<'PYTHON'
+import json
+from pathlib import Path
+root = Path("benchmarks/wcxb/transfer")
+first, repeat = [json.loads((root / file).read_bytes()) for file in ("results.json", "repeat.json")]
+if first["rows"] != repeat["rows"]:
+    raise ValueError("Transfer rows changed between runs")
+PYTHON
+```
 
 ## Check the tools without a corpus
 
@@ -26,9 +74,9 @@ The command reads Git tree entries and the pinned Spider article and collection 
 
 The output gives the revision, count, and three SHA-256 commitments. [The inventory code](inventory.py) checks the sorted ID list, the ID-to-HTML map, and the map from ID to the ordered pair of HTML and label Git object IDs. The hashes use compact, key-sorted JSON and preserve leading zeros. The HTML IDs identify compressed blobs.
 
-## Run a future site audit
+## Reproduce the site audit
 
-**This step reads candidate HTML and labels.** First register the sources, screen, later measurement plan, and handling of missing prior records. Include any additional development sources discovered before registration. Keep the study separate from the [previous mixed development comparison](../mixed_sites/README.md).
+**This step reads candidate HTML and labels.** Use the sources and settings in the [registered protocol](PROTOCOL.md). Keep the study separate from the [previous mixed development comparison](../mixed_sites/README.md).
 
 Prepare the licensed inputs, environment, and path variables from the [technical audit](../../technical/README.md#reproduce-the-selection), including its source and deployment blobs. Keep all data and reports outside the checkout. Disconnect from the network. Use new output paths for both passes.
 

@@ -74,6 +74,12 @@ The default delay is 1,000 ms from the start of the requeue transaction. Set `--
 
 Each call commits its changes together. The same task moves from `failed` to `pending` with its URL, ID, remaining depth, and redirect count intact. After an interruption, check `status` and resume with `work`. Repeating `requeue` skips pending tasks and can select other failures. A visit that fails again needs another explicit requeue.
 
+### Plan for the first retry on an older queue
+
+Spider 0.51 creates an index of failed task IDs when you create a queue. It lets `requeue` skip long stretches of successful visits. The index costs space and each change into or out of the failed state updates it.
+
+On an existing queue, the first `requeue` scans the queue once while holding the writer lock. Run it during a quiet period on large queues. If the transaction fails, the index and the retry changes roll back together. A later `requeue` tries the upgrade again. The cursor, active leases, and retry rules are unchanged.
+
 ## Upgrade a queue from 0.12
 
 Stop all workers, then back up the closed queue directory. Upgrade the coordinator and workers together. The first `enqueue`, `claim`, `requeue`, or completed write builds counters from existing tasks in one transaction. Allow time for a scan on a large queue. Subsequent writes update the counters as they commit. You can read or export an older queue before migration. To roll back, restore the backup before starting older writers. They do not maintain the counters.

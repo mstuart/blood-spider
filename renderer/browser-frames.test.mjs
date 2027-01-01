@@ -86,3 +86,66 @@ test("a panel replacement rebinds waits, preserves origin checks and never repla
     server.close();
   }
 });
+
+test("a wait follows the active frame while a cached tab stays attached", async t => {
+  const origin = "http://127.0.0.1:8765";
+  const frame = "iframe.active";
+  const tabs = {
+    "/": '<iframe class="active" src="/cached"></iframe><iframe hidden src="/chosen"></iframe>',
+    "/cached": "<p>Loading old items</p>",
+    "/chosen": "<p>Loading new items</p>",
+  };
+  const slot = new BrowserSlot();
+  try {
+    const context = await newContext(await slot.acquire(15000));
+    const page = await context.newPage();
+    page.setDefaultTimeout(4000);
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      const body = url.origin === origin && tabs[url.pathname];
+      return body ? route.fulfill({ contentType: "text/html", body }) : route.abort();
+    });
+    const run = action => perform(page, { frame, ...action }, origin, 4000);
+    for (const wait of [
+      { wait: "p", attr: "data-state", value: "ready" },
+      { wait: "p", minCount: 2, stableMs: 150 },
+    ]) {
+      for (const ready of [false, true]) {
+        await page.goto(origin);
+        const cached = page.frame({ url: origin + "/cached" });
+        // Switch tabs only after Spider starts reading the old frame.
+        // Keep all selector resolution and DOM reads in Playwright.
+        const started = Promise.withResolvers();
+        const locate = cached.locator.bind(cached);
+        t.mock.method(cached, "locator", (...args) => {
+          started.resolve(true);
+          return locate(...args);
+        });
+        const pending = run({ ...wait, timeoutMs: ready ? 4000 : 1200 });
+        const outcome = ready ? pending : assert.rejects(pending, { name: "TimeoutError" });
+        assert.equal(await Promise.race([started.promise, outcome]), true, "expected a read on the cached tab");
+
+        await page.evaluate(ready => {
+          const [old, current] = document.querySelectorAll("iframe");
+          old.className = "";
+          old.hidden = true;
+          current.className = "active";
+          current.hidden = false;
+          const finished = ready ? current : old;
+          finished.contentDocument.body.innerHTML = '<p data-state="ready">First</p><p>Second</p>';
+        }, ready);
+        // An in-flight Playwright wait can itself have resolved the old tab.
+        // Read the selected frame afresh after the switch.
+        const reference = page.frameLocator(frame).locator("p");
+        const values = await reference.allTextContents();
+        assert.deepEqual(values, ready ? ["First", "Second"] : ["Loading new items"]);
+        await outcome;
+        assert.equal(cached.isDetached(), false);
+        assert.deepEqual(await run({ extract: "p" }), { url: origin + "/chosen", values, truncated: false });
+      }
+    }
+    await context.close();
+  } finally {
+    await slot.close();
+  }
+});

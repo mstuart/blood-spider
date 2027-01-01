@@ -136,12 +136,13 @@ const resetStability = Symbol();
 
 // Wait for unchanged ordered values, not just a constant node count.
 // Returning undefined from accept asks for another sample in this window.
-async function settle(page, locator, options, accept) {
+async function settle(page, locator, options, accept, checkOwner) {
   const { stableMs = 0, timeoutMs } = options;
   const deadline = performance.now() + timeoutMs;
   let previous;
   let since;
   for (;;) {
+    if (checkOwner) await checkOwner();
     const { values, key, marker } = await sample(locator, options);
     const now = performance.now();
     if (key !== previous) {
@@ -158,9 +159,9 @@ async function settle(page, locator, options, accept) {
   }
 }
 
-export async function waitForList(page, locator, options) {
+export async function waitForList(page, locator, options, checkOwner) {
   const min = options.minCount ?? 1;
-  await settle(page, locator, options, (values) => values.length >= min ? true : undefined);
+  await settle(page, locator, options, (values) => values.length >= min ? true : undefined, checkOwner);
 }
 
 async function controlState(button, deadline) {

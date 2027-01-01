@@ -194,7 +194,8 @@ async function selectOptions(page, locator, choice, timeout) {
   }
 }
 
-// Frameworks may replace the entire iframe while a wait is polling.
+// A tab switch can move the selector to another iframe without detaching
+// the first. Verify the owner before accepting a result from its frame.
 // Re-resolve only read-only waits. An interaction may already have taken
 // effect before detachment, and a collection may already have advanced.
 async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) {
@@ -208,9 +209,19 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
   }
 
   const owner = page.locator("css=" + selector);
+  const changed = new Error("The selected frame changed");
+  const list = waiting && (action.stableMs !== undefined || action.minCount !== undefined);
+  // Slice only read-only single-element or navigation waits. Lists keep
+  // their own stability clock, checking the owner on every sample.
+  const probe = () => waiting ? Math.min(100, remaining()) : defaultMs;
   for (;;) {
     const handle = await owner.elementHandle({ timeout: remaining() });
     let frame;
+    const checkOwner = async () => {
+      if (!await owner.evaluateAll((nodes, node) => nodes.length === 1 && nodes[0] === node, handle)) {
+        throw changed;
+      }
+    };
     try {
       frame = await handle.contentFrame();
       // The owner itself can disappear between elementHandle and
@@ -218,16 +229,20 @@ async function inFrame(page, { frame: selector, ...action }, origin, defaultMs) 
       if (!frame && waiting && !await handle.evaluate(node => node.isConnected)) continue;
       check(frame && frame.parentFrame() === page.mainFrame());
       await frame.waitForURL((url) => url.origin === origin && /^https?:$/.test(url.protocol),
-        { waitUntil: "domcontentloaded", timeout: remaining() });
+        { waitUntil: "domcontentloaded", timeout: probe() });
       target(frame.url(), origin);
-      const inner = waiting ? { ...action, timeoutMs: remaining() } : action;
-      const result = await perform(frame, inner, origin, defaultMs);
+      if (waiting) await checkOwner();
+      const result = list
+        ? await waitForList(frame, frame.locator("css=" + action.wait), { ...action, timeoutMs: remaining() }, checkOwner)
+        : await perform(frame, waiting ? { ...action, timeoutMs: probe() } : action, origin, defaultMs);
+      if (waiting) await checkOwner();
       check(!frame.isDetached());
       target(frame.url(), origin);
       if (waiting) remaining();
       return result;
     } catch (error) {
-      if (!waiting || page.isClosed() || !frame?.isDetached()) throw error;
+      if (!waiting || page.isClosed()) throw error;
+      if (!frame?.isDetached() && error !== changed && error?.name !== "TimeoutError") throw error;
     } finally {
       await handle.dispose();
     }

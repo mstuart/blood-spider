@@ -586,6 +586,14 @@ priv fn prose_nodes(page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } 
 // Markdown needs the same exclusions inside inline links and emphasis.
 priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
     mut skipped: Vec<bsoup.Node>) -> str fails { ExtractError } {
+    let deep = false
+    prose_walk_visible(page, base, render, mut skipped, mut deep)?
+}
+
+// Markdown already visits every visible branch when it prunes the
+// document. On shallow pages no selected block can need compaction.
+priv fn prose_walk_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
+    mut skipped: Vec<bsoup.Node>, mut deep: bool) -> str fails { ExtractError } {
     let stack: Vec<bsoup.Node> = []
     let cursor = page.first_child(base)
     let out = ""
@@ -602,6 +610,7 @@ priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
+            if !render && stack.len() >= MD_MAX_DEPTH { deep = true }
             let tag = page.name(node)
             if render && (tag == "br" || tag == "li" || tag == "td" || tag == "th" || md_block(tag)) { out.push(" ") }
             stack.push(node)
@@ -616,10 +625,12 @@ priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
     clean_spaces(out)
 }
 
-priv fn prose_prune(mut page: bsoup.Soup) fails { ExtractError } {
+priv fn prose_prune(mut page: bsoup.Soup) -> bool fails { ExtractError } {
     let skipped: Vec<bsoup.Node> = []
-    let _ = prose_visible(page, page.root(), false, mut skipped)?
+    let deep = false
+    let _ = prose_walk_visible(page, page.root(), false, mut skipped, mut deep)?
     for node in skipped { page.decompose(node) }
+    deep
 }
 
 priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {

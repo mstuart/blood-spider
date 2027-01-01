@@ -34,12 +34,12 @@ priv fn prose_compact_emphasis(mut page: bsoup.Soup, block: bsoup.Node) fails { 
 // URL or formatting policy supported by the normal Markdown writer.
 priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
     let blocks = prose_reader_nodes(mut page)?
-    prose_prune(mut page)?
+    let deep = prose_prune(mut page)?
     let out = ""
     let work = 0u64
     let list = false
     for node in blocks {
-        prose_compact_emphasis(mut page, node)?
+        if deep { prose_compact_emphasis(mut page, node)? }
         let tag = page.name(node)
         let body = md_join(page,node,0,.Page,mut work)?
         if body.is_empty() { continue }

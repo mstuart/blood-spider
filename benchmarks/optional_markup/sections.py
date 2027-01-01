@@ -88,8 +88,8 @@ def peers(rows):
     css = versions.pop("values")
     versions.update(python=platform.python_version(), lxml=etree.__version__,
                     libxml2=".".join(map(str, etree.LIBXML_VERSION)))
-    xpath = [[node.text_content() for node in html.fromstring(row["page"]).xpath(row["xpath"])]
-             for row in rows]
+    xpath = [[str(node) if isinstance(node, str) else node.text_content()
+              for node in html.fromstring(row["page"]).xpath(row["xpath"])] for row in rows]
     return versions, {"cheerio": css, "lxml": xpath}
 
 
@@ -107,13 +107,13 @@ def decode(line):
     raise ValueError("invalid batch response")
 
 
-def batch(binary, mode, engine, selector, frames):
+def batch(binary, mode, engine, selector, frames, *, timed=False):
     args = [binary, "batch", engine, selector]
     if mode == "repaired":
         args.append("--repair-html")
-    start = perf_counter_ns()
+    start = perf_counter_ns() if timed else None
     output = subprocess.run(args, input=frames, stdout=subprocess.PIPE, timeout=20)
-    elapsed = perf_counter_ns() - start
+    elapsed = perf_counter_ns() - start if timed else None
     values = [decode(line) for line in output.stdout.splitlines()]
     if output.returncode != int(any(isinstance(v, str) for v in values)):
         raise ValueError(f"batch exit {output.returncode} disagrees with replies for {selector}")
@@ -141,7 +141,7 @@ def timings(binaries, page):
     for i in range(TRIALS + 1):
         for name in RUNS[i:] + RUNS[:i]:
             build, mode, engine = name.split(".")
-            (value,), elapsed = batch(binaries[build], mode, engine, selectors[engine], frames)
+            (value,), elapsed = batch(binaries[build], mode, engine, selectors[engine], frames, timed=True)
             if i == 0:
                 results[name] = {"result": value, "elapsed_ns": []}
             else:
@@ -177,8 +177,8 @@ def compare(results, expected):
     return {"total": len(expected), "scores": scores, "changes": changes}
 
 
-def summary(rows, results, large):
-    if set(results) != {*RUNS, "lxml", "cheerio"} or set(large) != {"omitted", "explicit"}:
+def compare_rows(rows, results):
+    if set(results) != {*RUNS, "lxml", "cheerio"}:
         raise ValueError("wrong comparison set")
     for name, values in results.items():
         if not isinstance(values, list) or any(
@@ -190,6 +190,13 @@ def summary(rows, results, large):
         row["id"] for row, css, xpath in zip(rows, results["cheerio"], results["lxml"], strict=True)
         if css != xpath
     ]
+    return scores
+
+
+def summary(rows, results, large):
+    if set(large) != {"omitted", "explicit"}:
+        raise ValueError("wrong large-table set")
+    scores = compare_rows(rows, results)
     scores["large"] = {}
     for kind, runs in large.items():
         page = large_table(kind == "explicit").encode()
@@ -209,8 +216,7 @@ def summary(rows, results, large):
     return scores
 
 
-def verify(report):
-    rows = list(fixtures())
+def verify_source(report, rows, *extra):
     if report["fixtures"] != rows or set(report["builds"]) != set(BUILDS):
         raise ValueError("wrong fixtures or build set")
     for build in report["builds"].values():
@@ -219,15 +225,19 @@ def verify(report):
     for key in ("node", "cheerio", "parse5", "python", "lxml", "libxml2"):
         if not isinstance(report["versions"][key], str) or not report["versions"][key]:
             raise ValueError(f"missing {key} version")
-    data = {key: report[key] for key in ("builds", "versions", "fixtures", "results", "large")}
+    data = {key: report[key] for key in ("builds", "versions", "fixtures", "results", *extra)}
     if report["sha256"] != sha256(encoded(data)).hexdigest():
         raise ValueError("source data changed")
+
+
+def verify(report):
+    rows = list(fixtures())
+    verify_source(report, rows, "large")
     if encoded(report["summary"]) != encoded(summary(rows, report["results"], report["large"])):
         raise ValueError("summary disagrees with recorded outputs")
 
 
-def measure(binaries):
-    rows = list(fixtures())
+def collect_runs(binaries, rows):
     versions, results = peers(rows)
     builds = {}
     for name, binary in binaries.items():
@@ -235,10 +245,20 @@ def measure(binaries):
         builds[name] = {"version": version, "sha256": sha256(binary.read_bytes()).hexdigest()}
         for mode, engine in product(MODES, ENGINES):
             results[f"{name}.{mode}.{engine}"] = collect(binary, mode, engine, rows)
-    large = {kind: timings(binaries, large_table(kind == "explicit")) for kind in ("omitted", "explicit")}
+    return builds, versions, results
+
+
+def check_binaries(binaries, builds):
     for name, binary in binaries.items():
         if sha256(binary.read_bytes()).hexdigest() != builds[name]["sha256"]:
             raise ValueError(f"{name} binary changed")
+
+
+def measure(binaries):
+    rows = list(fixtures())
+    builds, versions, results = collect_runs(binaries, rows)
+    large = {kind: timings(binaries, large_table(kind == "explicit")) for kind in ("omitted", "explicit")}
+    check_binaries(binaries, builds)
     report = dict(builds=builds, versions=versions, fixtures=rows, results=results, large=large)
     report["sha256"] = sha256(encoded(report)).hexdigest()
     report["summary"] = summary(rows, results, large)

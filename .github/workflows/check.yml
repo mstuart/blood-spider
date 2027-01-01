@@ -294,6 +294,7 @@ jobs:
           python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
           python3 -IBS benchmarks/header_controls/test.py
           python3 -IBS benchmarks/header_controls/run.py --verify benchmarks/header_controls/results.json
+          python3 -IBS benchmarks/numbered_code/run.py --verify benchmarks/numbered_code/numbered53.json
           python3 -IBS benchmarks/numbered_code/test.py
           python3 -IBS benchmarks/numbered_code/run.py --verify benchmarks/numbered_code/numbered52.json
           grid=benchmarks/prose_tables

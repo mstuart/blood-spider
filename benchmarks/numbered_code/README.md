@@ -15,6 +15,10 @@ Use [the prose reader](../../docs/query.md) when you need to copy code from a fi
 
 Spider 0.52 missed the highlighted example. Its first keyword sits inside a `span`. The other three examples each produced one parsed code block with the expected text, including the final line break. These examples share one table layout.
 
+## What changes with highlighting?
+
+In [the 0.53 replay](numbered53.json), Spider preserved all four code blocks, returned the words in order on all six pages and passed both exclusions. The highlighted example now keeps the three characters of `def` and the space that follows the span. Both Trafilatura settings returned the same scores as before. Use the 0.52 binary for `--before` and the 0.53 binary for `--after` to repeat this comparison.
+
 ## Check or repeat the run
 
 From the repository root, verify the recorded text and scores with Python 3.11 or later.

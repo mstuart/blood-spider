@@ -80,11 +80,25 @@ Each example takes `articles` or `collections`, followed by an HTTPS URL and the
 node crawl_readers.mjs articles https://example.org/news/ /usr/local/bin/spider-pool
 ```
 
+### Set a request deadline
+
+A crawl can visit several pages before it finds the first article. Set the request deadline separately from the time your program will wait for the next result. These examples give each native request five seconds.
+
+| Client | Read articles |
+| --- | --- |
+| Python | `spider.crawl_articles(url, request_timeout_ms=5000)` |
+| Node.js | `spider.crawlArticles(url, { requestTimeoutMs: 5000 })` |
+| Rust | `spider.with_request_timeout_ms(5000).crawl_articles(url, CrawlOptions::default())?` |
+
+The same setting applies to page and collection streams, including crawls that use the HTTPS helper. Choose an integer from 1 to 120,000 milliseconds. Omit the setting to use the CLI default. Allow time for retries and crawl delays when setting the client's read timeout.
+
 ### Finish or cancel a crawl
 
 If a reader finishes without finding any text, Spider exits with code 1. Python raises `SpiderError`, Node.js rejects the read with `SpiderError` and Rust yields an `Err`. Check every Rust result with `?` to propagate the error. The [cancellation steps](#stream-live-pages) apply to all three streams.
 
 Read to the end to check that the crawl succeeded. A later request can fail after several pages arrive. If your application needs a complete catalog, stage the rows until the iterator finishes. Stopping early cancels the CLI and skips the final status check. On Windows, an HTTPS request already running in curl can continue until its deadline.
+
+In Python, another thread can call `stream.close()` while a consumer waits in `next(stream)`. A cancelled read ends the iterator. Keep one consumer per stream. Treat a cancelled crawl as incomplete.
 
 In Node.js, pass an `AbortSignal` to `crawlPages`, `crawlArticles` or `crawlCollections` to stop a pending read. For a stream pipeline, pass the signal from the pipeline itself. For example, if your object-mode `sink` fails, this stops the crawl and lets the pipeline report the original error.
 
@@ -105,6 +119,20 @@ You can change the number of jobs, the delay between requests and the retry coun
 If one slow page holds up a batch, use a [rolling window](rolling.md). Set the delay and retries to zero and choose a window at least as large as the number of jobs. For an HTTPS window, point the client at the matching [`spider-pool` executable](https.md).
 
 See the complete examples in [Python](../bindings/python/README.md#schedule-concurrent-requests), [Node.js](../bindings/javascript/README.md#schedule-concurrent-requests) or [Rust](../bindings/rust/README.md#schedule-live-requests).
+
+## Keep exact decimal prices
+
+The prices `123456789012345.68` and `123456789012345.69` can round to the same floating-point value. When a cent changes your decision, keep the native JSON replies until you can read them with a decimal parser.
+
+| Client | Extract with a schema | Read JSON-LD |
+| --- | --- | --- |
+| [Python](../bindings/python/README.md) | `spider.extract_lines(pages, schema=path)` | `spider.jsonld_lines(pages)` |
+| [Node.js](../bindings/javascript/README.md) | `await spider.extractLines(pages, { schema: path })` | `await spider.jsonldLines(pages)` |
+| [Rust](../bindings/rust/README.md) | `spider.extract_lines(&pages, rule)?` | `spider.jsonld_lines(&pages, None)?` |
+
+Each method returns one validated JSON string per input page in order, without the trailing line feed. On a persistent worker, choose the schema or filter when opening the session and pass only the pages to the corresponding method. Check `ok` on every reply. Review the field statuses or script issues before using a partial result.
+
+For Python, use `json.loads(line, parse_float=Decimal)` with `Decimal` from the `decimal` module. In JavaScript, keep the original string if your next step would use `JSON.parse`. Once a parser rounds a number, serializing the result cannot restore the original digits.
 
 ## Check typed rows against a saved page
 

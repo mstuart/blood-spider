@@ -22,6 +22,8 @@ PINS = {"baseline": mixed.BEFORE, "previous": paired.PIN,
 CARDS = {"guides": PINS["guides"],
          "grids": "2dd433ae5712a054fbe9f282421ee15b11e5b83d76ead9a0f3561aa1b2f77406",
          "labels": "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"}
+TERMS = {"baseline": PINS["baseline"], "labels": CARDS["labels"],
+         "terms": "4586be31bd203156c3b94c910e2d299634da6ac94446cc02fc89ac81555c9abf"}
 
 
 def schedule(keys, pins):
@@ -107,12 +109,16 @@ def main():
     cli.add_argument("--measure", type=Path, help="new output file")
     cli.add_argument("--wcxb", type=Path)
     cli.add_argument("--readers", type=Path, nargs=3, metavar=("FIRST", "SECOND", "THIRD"))
-    cli.add_argument("--cards", action="store_true",
-                     help="compare guides, grids and labels instead of baseline, previous and guides")
+    runs = cli.add_mutually_exclusive_group()
+    runs.add_argument("--cards", action="store_const", dest="study", const=(CARDS, "card_timing.json"),
+                      help="compare guides, grids and labels")
+    runs.add_argument("--terms", action="store_const", dest="study", const=(TERMS, "term_timing.json"),
+                      help="compare the release, labels and terms")
+    cli.set_defaults(study=(PINS, "focus_timing.json"))
     args = cli.parse_args()
     if any(bool(v) != bool(args.measure) for v in (args.wcxb, args.readers)):
         cli.error("--measure requires --wcxb and --readers")
-    pins = CARDS if args.cards else PINS
+    pins, record = args.study
     sources = mixed.archive()
     if args.measure:
         binaries = dict(zip(pins, [p.resolve(strict=True) for p in args.readers], strict=True))
@@ -120,7 +126,7 @@ def main():
         report = measure(args.wcxb, binaries, sources, pins)
         require({k: digest(v.read_bytes()) for k, v in binaries.items()} == pins, "executables changed")
     else:
-        report = paired.load(HERE / ("card_timing.json" if args.cards else "focus_timing.json"))
+        report = paired.load(HERE / record)
     verify(report, sources, pins)
     if args.measure:
         with args.measure.open("x", encoding="utf-8") as stream:

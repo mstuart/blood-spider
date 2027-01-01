@@ -30,6 +30,18 @@ class Comparisons(unittest.TestCase):
             for metric in ("word", "four"):
                 self.assertEqual(totals[metric]["tied"], totals["pages"])
 
+    def test_definition_lists(self):
+        results = changes.run(HERE / "labels.json", HERE / "terms.json")
+        for key, changed, words, sequences in (
+            ("mixed_sites", 2, (1, 1), (0, 2)),
+            ("transfer", 1, (1, 0), (1, 0)),
+            ("webmainbench", 8, (6, 2), (6, 2)),
+        ):
+            group = results[key]["summary"]
+            self.assertEqual(group["changed"], changed)
+            for metric, counts in (("word", words), ("four", sequences)):
+                self.assertEqual((group[metric]["better"], group[metric]["worse"]), counts)
+
     def test_missing_page(self):
         with self.assertRaisesRegex(ValueError, "different pages"):
             changes.compare({"x": []}, {}, {})

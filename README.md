@@ -88,11 +88,11 @@ On 775 saved articles, the experimental reader in this branch returned text on 7
 | Same articles with retry | 0.9587 | 0.9476 | 0.9473 | 0.9340 |
 | 150 of those articles | 0.9553 | 0.9681 | 0.9466 | 0.9575 |
 | 253 mixed pages | 0.7984 | 0.7833 | 0.7517 | 0.7280 |
-| 102 mixed pages | 0.8460 | 0.8133 | 0.8026 | 0.7764 |
+| 102 mixed pages | 0.8460 | 0.8133 | 0.8027 | 0.7764 |
 
-Spider with retry processed **406 articles/s** and retained **15.0 MiB** per worker. Trafilatura processed **22 articles/s** and retained **52.8 MiB**. We timed warm workers on one Linux CPU. Memory is proportional set size after each pass. The measurements exclude downloads and browser rendering.
+Spider with retry processed **539 articles/s** and retained **15.3 MiB** per worker. Trafilatura processed **28 articles/s** and retained **51.8 MiB**. We timed warm workers on one Linux CPU. Memory is proportional set size after each pass. The measurements exclude downloads and browser rendering.
 
-These are previously studied pages. Each article and each mixed-page site gets one vote in its group. Spider led on site averages. Trafilatura won more individual mixed pages on word F1. Both mixed groups have wide uncertainty intervals that include a tie. [Check empty pages, timing and uncertainty](benchmarks/reader_examples/CARDS.md) or [compare the 0.70 baseline](benchmarks/regions/READERS70.md).
+These are previously studied pages. Each article and each mixed-page site gets one vote in its group. Spider led on site averages. Trafilatura won more individual mixed pages on word F1. Both mixed groups have wide uncertainty intervals that include a tie. [Check empty pages, timing and uncertainty](benchmarks/reader_examples/TERMS.md) or [compare the 0.70 baseline](benchmarks/regions/READERS70.md).
 
 ## Build and run
 

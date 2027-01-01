@@ -155,9 +155,11 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
 
 // A directional sidebar class can describe both columns. Only discount
 // that one marker. A second module label still disqualifies the layout.
-priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = false) -> bool {
-    let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
-    if !role.is_empty() && (layout || (role != "main" && role != "article")) { return false }
+priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = false,
+    table_part: bool = false) -> bool {
+    let role = grid_role(page, node)
+    if !role.is_empty() && (layout || (role != "main" && role != "article" &&
+        !(table_part && prose_table_role(page.name(node), role)))) { return false }
     let paired = false
     for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
         for token in signal(page, node, key, "").split_whitespace() {

@@ -52,3 +52,16 @@ test "ambiguous or inactive saved streams stay empty" {
         source.replace("animate-pulse", "placeholder"),
     ] { assert stream_article(input)?.text.is_empty() }
 }
+
+test "plain callouts support a saved guide without replacing its paragraphs" {
+    let source = saved_wetland_story()
+    let line = "Small islands in the reserve shelter new birds until the water recedes in spring, when the wardens check the old channel for signs of erosion"
+    let notes = "<div>North. $line.</div><div>South. $line.</div><div>West. $line.</div><div>East. $line.</div><div>Center. $line.</div>"
+    let guide = source.replace("</div></main></div>", "$notes</div></main></div>")
+    assert article(guide)?.text.is_empty()
+    let result = stream_article(guide)?
+    assert result.blocks == 9 && result.text.contains("South.") && result.text.contains("Center.")
+    assert stream_article(guide.replace("erosion.", "erosion"))?.text.is_empty()
+    assert stream_article(guide.replace("<p>Early", "<p hidden>Early"))?.text.is_empty()
+    assert stream_article(guide.replace("<p>", "<div>").replace("</p>", "</div>"))?.text.is_empty()
+}

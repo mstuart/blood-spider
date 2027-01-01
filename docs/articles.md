@@ -99,7 +99,7 @@ Try the [shoreline guide](../examples/articles/saved-guide.html) with the experi
 
 Expect the title “How to photograph a changing shoreline” and four blocks. The editor’s note stays hidden. Without the flag, the title is “Field notes from the harbor” and the body is empty.
 
-Both paths require at least four substantial paragraphs and a common source for the selected text. Keep the original file for review. A recovered fragment can differ from the page a visitor would see. If the story arrives in a later request, save the rendered page in a browser.
+Both paths require at least four substantial paragraphs and a common source for the selected text. In a saved guide, a long callout with complete sentences and no links can help identify the body. Four callouts alone won’t recover a guide. Keep the original file for review. A recovered fragment can differ from the page a visitor would see. If the story arrives in a later request, save the rendered page in a browser.
 
 | Input                            | How to opt in                            |
 | -------------------------------- | ---------------------------------------- |

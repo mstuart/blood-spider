@@ -142,7 +142,7 @@ priv fn recover_saved_story(page: bsoup.Soup, mut story: Article) fails { Articl
     article_passages(mut retry, span, source.title)
     let roots = Map.new<bsoup.Node, u64>()
     roots.insert(source.main, 1)
-    if !stream_story(page, retry, roots) { return }
+    if !stream_story(page, retry, roots, true) { return }
     story.title = source.title.clone()
     story.text = move retry.story.text
     story.blocks = retry.story.blocks

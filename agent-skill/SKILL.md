@@ -50,6 +50,8 @@ For the main story, run `spider article page.html` and inspect the body before i
 
 For a limited review of saved HTML, run `python3 -IBS examples/review_articles.py --budget 2 FILE1 FILE2 FILE3`. Preserve the filename and status. Verify claims against the source. A large gap in word counts signals a need for review. A small gap cannot confirm that the readers agree.
 
+From a source checkout, add `--persistent` to the review command to reuse both workers. Save stderr and check the exit code. The budget can hide additional files with empty answers or errors. A failed worker shutdown can leave the queue empty.
+
 Use the notice or article body for an announced decision. Inspect comments separately for proposals and author profiles for background. With `examples/friday-ferry.html`, `spider article` reports a departure at 20:15. The first comment asks for 21:00. Use plain `markdown` or a selector to recover replies omitted by `--focus`. Keep the sources separate when answering.
 
 ## Check what a list establishes
@@ -59,6 +61,8 @@ Keep the sentence introducing a list and the paragraph that follows it. A list o
 ## Check an empty article
 
 For a local file with a title and no body, keep the original result. With Spider 0.69 or later, run `spider article page.html --resolve-streams` once if the saved file contains the missing paragraphs in separate fragments. The reader checks placement instructions without running JavaScript. It cannot fetch missing content.
+
+This checkout can also recover a guide from an archive that stripped placement scripts and comments. Run `python3 examples/verify_story.py examples/articles/saved-guide.html`. Look for four blocks and a passage about the tide. Compare the original page title, the article declaration in the head and the recovered headline. Cite the saved story only when the headline and text belong together. Leave hidden editorial notes out of the quote.
 
 Verify the recovered passage against the saved HTML before quoting it. Treat an empty retry as missing evidence. On exit `2`, stop and inspect the diagnostic. For a worked example that keeps both results, run `python3 examples/verify_story.py examples/marsh-update.html` from the checkout or native archive. The passage says more than eighty birds. Leave the exact count unknown.
 

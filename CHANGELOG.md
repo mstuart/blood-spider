@@ -1,15 +1,17 @@
-# Blood Spider 0.51.0
+# Blood Spider 0.52.0
 
-## Keep the successful rows of a rolling crawl
+## Detect swapped table values
 
-Use [`--rolling --keep-going`](https://github.com/mstuart/blood-spider/blob/v0.51.0/docs/rolling.md#continue-after-a-child-request-fails) with `--stream` and `--stats` to keep successful rows in discovery order. Exit code `1` means some child requests failed. Check their visit indexes in the report. Resuming a journal replays the saved output and skips committed failures. A failed seed or a journal write error can still stop the crawl with code `2`.
+When a site changes column order, a price can still look like a valid number. [Check the row and column labels](https://github.com/mstuart/blood-spider/blob/v0.52.0/docs/adaptive.md#check-a-sortable-table) before approving the value. Spider now recognizes labels inside sort buttons and links. You can keep your existing 0.51 approvals.
 
-On [1,000 local requests with 94 failures](https://github.com/mstuart/blood-spider/tree/v0.51.0/benchmarks/rolling_failures), rolling returned 2,993 successful headings per second on HTTP. Fixed windows returned 1,180 and an ordered aiohttp and lxml client returned 1,338. Rolling used 4.3 MiB more peak sampled memory than fixed windows on HTTP. On HTTPS, rolling used less memory and lost four of six speed comparisons with fixed windows.
+On [120 decisions across ten test pages](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/header_controls), wrong approvals fell from 36 to zero. Spider withheld 54 results, up from 22. If rows move, use the branch name as the key. With that key and baseline recovery at 75, Spider matched the label-based lxml rule on all 20 fields.
 
-## Plan for the first queue retry
+## Keep the old price out of the current price
 
-[`frontier requeue`](https://github.com/mstuart/blood-spider/blob/v0.51.0/docs/frontier.md#plan-for-the-first-retry-on-an-older-queue) now indexes failed visits. On a [49,152-task queue with three failures](https://github.com/mstuart/blood-spider/tree/v0.51.0/benchmarks/frontier_retry), median retry time fell from 21.06 to 10.99 ms with the index. Creating it on the first retry raised the median from 24.30 to 64.28 ms on an older queue.
+Use `--repair-html` when a missing `</p>` joins a price to the next section. The [paragraph comparison](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/optional_markup#separate-prices-after-an-omitted-paragraph-end) matched all 156 expected arrays with repair. Version 0.51 matched 63 with repair. The default parser matched 60 in both versions.
 
-## Catch process startup failures in Node.js
+## Copy code without the line numbers
 
-When the operating system runs out of file descriptors, JavaScript batch, session and crawl calls now report `SpiderError`. Check `error.cause.code` for `EMFILE` before retrying.
+Run `spider prose file.html --markdown` on a [numbered file preview](https://github.com/mstuart/blood-spider/blob/v0.52.0/docs/query.md#read-a-numbered-source-listing). Spider reproduced three of four listings exactly. Syntax highlighting inside a cell can still prevent extraction.
+
+The [388-page comparison](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/reader_throughput#did-the-listing-reader-change-ordinary-pages) found no change in output. Trafilatura still scored higher on word F1.

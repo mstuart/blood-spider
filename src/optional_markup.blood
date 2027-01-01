@@ -64,10 +64,13 @@ priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node>
     if tag == "tbody" || tag == "tfoot" {
         // A section may also end its last row and that row's last cell.
         let section = parent
-        if cell {
-            if container != "tr" { return .None }
-            section = page.parent(grand) ?? return .None
-        } else if outer == "tr" { section = grand }
+        if cell || outer == "tr" {
+            let row = if cell { grand } else { parent }
+            if page.name(row) != "tr" { return .None }
+            section = page.parent(row) ?? return .None
+            // Direct rows have no section to close. Keep them under this table.
+            if page.name(section) == "table" { return .Some(row) }
+        }
         let kind = page.name(section)
         if kind != "thead" && kind != "tbody" { return .None }
         let table = page.parent(section) ?? return .None

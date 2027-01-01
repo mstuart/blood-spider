@@ -87,6 +87,32 @@ test "repair HTML separates table headers bodies and footers with open cells" {
     assert doc.xpath("//table/tfoot/tr/td[2]")?[0] == "30"
 }
 
+test "repair HTML keeps a footer total out of direct table rows" {
+    let html = "<table><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>"
+    assert Document.parse(html)?.css("table > tfoot")?.is_empty()
+    assert Document.parse_compatible(html, .Attributes)?.css("table > tfoot")?.is_empty()
+    for mode in [HtmlRepair.EndTags, HtmlRepair.Both] {
+        let doc = Document.parse_compatible(html, mode)?
+        let costs = doc.css("table > tr > td:nth-child(2)")?
+        assert costs.len() == 2 && costs[0] == "10" && costs[1] == "20"
+        assert doc.xpath("//table/tr/td[2]")? == costs
+        assert doc.xpath("//table/tfoot/tr/td[2]")?[0] == "30"
+        assert doc.css("tbody")?.is_empty()
+    }
+    let bold = "<table><tr><td>Oak<td><b>10</b><tr><td>Pine<td><b>20</b><tfoot><tr><td>Total<td><b>30</b></table>"
+    let prices = Document.parse_compatible(bold)?
+    assert prices.xpath("(//table/tr/td[2]//b)[last()]")?[0] == "20"
+    assert prices.css("table > tr > td:nth-child(2) b")?.len() == 2
+}
+
+test "repair HTML closes direct rows within their own table" {
+    let inner = "<table><tr><th>Header</th><tbody><tr><td>Inner</table>"
+    let doc = Document.parse_compatible("<table id=outer><tr><td>$inner<tfoot><tr><td>Outer</table>")?
+    assert doc.css("#outer > tr > td > table > tr > th")?[0] == "Header"
+    assert doc.css("td > table > tbody")?[0] == "Inner"
+    assert doc.css("#outer > tfoot")?[0] == "Outer"
+}
+
 test "repair HTML closes successive table bodies after a closed row or cell" {
     let html = "<table><tbody><tr><td>A</td></tr><tbody><tr><td>B</td><tfoot><tr><td>C</table>"
     let doc = Document.parse_compatible(html, .EndTags)?

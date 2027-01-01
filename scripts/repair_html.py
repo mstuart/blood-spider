@@ -63,14 +63,24 @@ def check(work):
     # must not become part of the final price in any saved selector API.
     prices = ("<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10"
               "<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>")
-    page.write_text(prices, encoding="utf-8")
-    for mode, selector in [("css", "tbody > tr > td:nth-child(2)"), ("xpath", "//tbody/tr/td[2]")]:
+    direct_rows = "<table><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>"
+    bold = ("<table><tr><td>Oak<td><b>10</b><tr><td>Pine<td><b>20</b>"
+            "<tfoot><tr><td>Total<td><b>30</b></table>")
+    for source, mode, selector, expected in [
+        (prices, "css", "tbody > tr > td:nth-child(2)", ["10", "20"]),
+        (prices, "xpath", "//tbody/tr/td[2]", ["10", "20"]),
+        (direct_rows, "css", "table > tr > td:nth-child(2)", ["10", "20"]),
+        (direct_rows, "xpath", "//table/tr/td[2]", ["10", "20"]),
+        (direct_rows, "xpath", "//table/tfoot/tr/td[2]", ["30"]),
+        (bold, "css", "table > tr > td:nth-child(2) b", ["10", "20"]),
+        (bold, "xpath", "(//table/tr/td[2]//b)[last()]", ["20"]),
+    ]:
+        page.write_text(source, encoding="utf-8")
         plan.write_text(json.dumps({"steps": [{mode: selector}]}), encoding="utf-8")
-        assert json.loads(run("batch", mode, selector, data=frame(prices))) == {"ok": True, "values": []}
-        expected = ["10", "20"]
+        assert json.loads(run("batch", mode, selector, data=frame(source))) == {"ok": True, "values": []}
         assert json.loads(run("extract", page, f"--{mode}", selector, "--values", REPAIR)) == expected
-        assert json.loads(run("query", page, "--query", plan, REPAIR)) == {"count": 2, "values": expected}
-        assert json.loads(run("batch", mode, selector, REPAIR, data=frame(prices))) == {
+        assert json.loads(run("query", page, "--query", plan, REPAIR)) == {"count": len(expected), "values": expected}
+        assert json.loads(run("batch", mode, selector, REPAIR, data=frame(source))) == {
             "ok": True, "values": expected}
     page.write_text("<ul><li id='a' id='b'>A<li id='c' class='ad'>C</ul>", encoding="utf-8")
     plan.write_text('{"remove":".ad","steps":[{"css":"ul"},{"xpath":"./li/@id"}]}', encoding="utf-8")

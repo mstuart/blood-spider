@@ -1,0 +1,127 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "version": "spider 0.62.0",
+  "binary_sha256": "42063268c443a460cdd2a7604d7f0667db7fbb2f737ffe37d1353b2393b7ec10",
+  "mode": "--main",
+  "spider_changes": {},
+  "passes": [
+    [
+      [
+        "spider",
+        null,
+        10502,
+        "12d7ba057ee612e65bec4fdc2a0dea19362b8e7142d84743876e17e5fcaa0245"
+      ],
+      [
+        "trafilatura",
+        null,
+        36625,
+        "cbf1dfffb377b4995d4d9829667fe90e9a3e72b03d346b1ce9d02549aa017f5b"
+      ]
+    ],
+    [
+      [
+        "spider",
+        146483401,
+        10508,
+        "0b7bbf9d13434ae090612c7d1fb501a883157a474f21adbda38fd3ccfac31651"
+      ],
+      [
+        "trafilatura",
+        3601815874,
+        39762,
+        "f01db5502dc1aecdc19810ee0b56422c78cf8f9a44f11e485d07309b5475dae5"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        3107712426,
+        41951,
+        "a586a2a143d546ccac1da82c0699dc9d9fdb747a814dd442bc530553f9dc6d70"
+      ],
+      [
+        "spider",
+        182927446,
+        7444,
+        "43d02e84d17a9e63ccc89bab034325eba9cb27d5332f38cf55b4ed8d4386c260"
+      ]
+    ],
+    [
+      [
+        "spider",
+        505602343,
+        7442,
+        "a5feb1f32334b813e5f36a38a870e691c7916cb22652da3326f0568f6e0c3aac"
+      ],
+      [
+        "trafilatura",
+        4510616156,
+        39968,
+        "ae49dad088b247442e1e7af97d8c14fe27237e64678f8a3d142c710a9b3a8b96"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        4689408357,
+        38226,
+        "ce3e4c9f18c00849b200c8699c32ab1d985c5a581cf7b68553b182527ea7fd02"
+      ],
+      [
+        "spider",
+        151339000,
+        10505,
+        "5d9424d6143bac4a9109c30033c298272a0e657a2a1ea40e258cbf349a2f376a"
+      ]
+    ]
+  ],
+  "summary": {
+    "pages": 128,
+    "sites": 128,
+    "rounds": 4,
+    "inputs_sha256": "bd100ee750f1dae06c4ef6d893b192e7271b31e08b2932f860fb092721681807",
+    "python": "3.12.14",
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2"
+    },
+    "reference": {
+      "version": "spider 0.62.0",
+      "binary_sha256": "42063268c443a460cdd2a7604d7f0667db7fbb2f737ffe37d1353b2393b7ec10",
+      "rows_sha256": "5683746a1ac6c3df7450d773edec786085406c6481db7c8845a8ca5fcbd2eff3"
+    },
+    "first_sha256": "f6f3c2389fca96e998ff8e475c516d5a116f60a022e869c1c2f6cfe96af3a351",
+    "spider_reference_differences": 0,
+    "readers": {
+      "spider": {
+        "median_wall_ns": 167133223.0,
+        "pages_s": 765.8561098890553,
+        "median_retained_pss_kib": 8974.5,
+        "empty": 0
+      },
+      "trafilatura": {
+        "median_wall_ns": 4056216015.0,
+        "pages_s": 31.55650476371387,
+        "median_retained_pss_kib": 39865.0,
+        "empty": 0
+      }
+    },
+    "median_paired_trafilatura_ns_over_spider_ns": 20.788665255914616,
+    "spider_faster_rounds": 4,
+    "observations_sha256": "f90b2421b569c66b97bd45bce092deb671cd0ad2b52057e70e9c0e722207b3a9"
+  }
+}

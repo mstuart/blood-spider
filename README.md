@@ -62,6 +62,10 @@ Try `original.html` in the second command to see a passing result. [Record your 
 | Use Spider in an application | [Blood](docs/pages/api.md#blood-library) · [Python, Node.js, and Rust](docs/integrations.md) |
 | Connect an agent | [Handle exit codes](docs/agents.md#handle-the-exit-code) · [Offline MCP](docs/pages/guide.md#connect-an-mcp-client) · [Web MCP](docs/webmcp.md) · [llms.txt](docs/llms.txt) |
 
+## Compare readers
+
+See [accuracy, speed, memory and missed matches](benchmarks/regions/READERS.md) on saved articles and mixed pages. The results include the CLI commands, scoring method and raw counts. Use your own pages to decide which details you need to preserve.
+
 ## Build and run
 
 With [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or later, and Git installed, run these commands on Linux x86-64.

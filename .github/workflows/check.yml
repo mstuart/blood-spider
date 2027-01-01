@@ -343,6 +343,18 @@ jobs:
           python3 -IBS benchmarks/xpath_spacing/timing.py --verify benchmarks/xpath_spacing/repeat-8192.json
           python3 -IBS benchmarks/xpath_spacing/tune.py --verify benchmarks/xpath_spacing/tune.json
           python3 -IBS benchmarks/regions/development.py --verify benchmarks/regions/main61.json
+          a=benchmarks/reader_throughput
+          r=benchmarks/regions
+          python3 -IBS "$a/go_comparison.py" --verify "$a/go62.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all62.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all62.json" --verify "$a/retained62.json"
+          python3 -IBS "$a/mixed.py" --pair 61-62 --verify "$a/mixed62.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed62.json" --pair 61-62 --verify "$a/paired62.json"
+          python3 -IBS "$r/development.py" --verify "$r/main62.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus62.json"
+          python3 -IBS "$r/compare_readers.py" "$a/all62.json" "$r/focus62.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus62.json" --verify "$r/efficiency62.json"
+          python3 -IBS "$r/efficiency.py" --reference "$r/main62.json" --verify "$r/main-efficiency62.json"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

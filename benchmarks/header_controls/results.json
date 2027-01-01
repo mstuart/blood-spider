@@ -1,0 +1,1054 @@
+{
+  "builds": {
+    "previous": {
+      "version": "spider 0.51.0",
+      "sha256": "0f7613fb7e3d7ed58deccaa13216c678331f5c7906fbb17f2c976c42b5a35221"
+    },
+    "current": {
+      "version": "spider 0.52.0",
+      "sha256": "b3773781092574626e5891038672361eaf83352508f6a2fff074a7d46b9be3a1"
+    }
+  },
+  "lxml": "6.1.1",
+  "fixtures_sha256": "4910451312b0c4cd6c2d99e04cd8708995286f8d84d4d2768c00ee35cd2b6706",
+  "expected": [
+    13,
+    23
+  ],
+  "cases": {
+    "colplain.clean": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        13,
+        23
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ]
+    },
+    "colplain.swap": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        73,
+        83
+      ],
+      "previous.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ]
+    },
+    "colbutton.clean": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        13,
+        23
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ]
+    },
+    "colbutton.swap": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        73,
+        83
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "current.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ]
+    },
+    "collink.clean": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        13,
+        23
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ]
+    },
+    "collink.swap": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        73,
+        83
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        73,
+        83
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        73,
+        83
+      ],
+      "current.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.recover_75": [
+        "recovered",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ]
+    },
+    "rowplain.clean": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        13,
+        23
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ]
+    },
+    "rowplain.swap": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        23,
+        13
+      ],
+      "previous.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.baseline.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "previous.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ]
+    },
+    "rowlink.clean": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        13,
+        23
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "current.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.baseline.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory12.recover_75": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.strict": [
+        "ok",
+        13,
+        23
+      ],
+      "migration.memory21.recover_75": [
+        "ok",
+        13,
+        23
+      ]
+    },
+    "rowlink.swap": {
+      "lxml.heading": [
+        13,
+        23
+      ],
+      "lxml.position": [
+        23,
+        13
+      ],
+      "previous.baseline.strict": [
+        "ok",
+        23,
+        13
+      ],
+      "previous.baseline.recover_75": [
+        "ok",
+        23,
+        13
+      ],
+      "previous.memory12.strict": [
+        "ok",
+        23,
+        13
+      ],
+      "previous.memory12.recover_75": [
+        "ok",
+        23,
+        13
+      ],
+      "previous.memory21.strict": [
+        "ok",
+        23,
+        13
+      ],
+      "previous.memory21.recover_75": [
+        "ok",
+        23,
+        13
+      ],
+      "current.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.baseline.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "current.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.baseline.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory12.recover_75": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.strict": [
+        "drift",
+        null,
+        null
+      ],
+      "migration.memory21.recover_75": [
+        "drift",
+        null,
+        null
+      ]
+    }
+  },
+  "summary": {
+    "previous": {
+      "verified": 60,
+      "wrong_ok": 36,
+      "recovered": 2,
+      "wrong_recovered": 0,
+      "withheld": 22,
+      "candidate": 0
+    },
+    "current": {
+      "verified": 60,
+      "wrong_ok": 0,
+      "recovered": 6,
+      "wrong_recovered": 0,
+      "withheld": 54,
+      "candidate": 0
+    },
+    "migration": {
+      "verified": 60,
+      "wrong_ok": 0,
+      "recovered": 6,
+      "wrong_recovered": 0,
+      "withheld": 54,
+      "candidate": 0
+    },
+    "lxml.heading": {
+      "correct": 20,
+      "wrong": 0
+    },
+    "lxml.position": {
+      "correct": 10,
+      "wrong": 10
+    }
+  }
+}

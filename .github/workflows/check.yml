@@ -89,6 +89,8 @@ jobs:
           python3 -IBS benchmarks/frontier_store/run.py --verify benchmarks/frontier_store/results.json
           python3 -IBS benchmarks/small_rolling/test.py
           python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/results.json
+          python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/contended.json
+          python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/repeat.json
       - name: Check mixed-page schedules and connection reuse
         run: |
           r=benchmarks/mixed_rolling

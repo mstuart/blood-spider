@@ -25,9 +25,34 @@ The [0.43 measurements](results.json) use aiohttp 3.14.5 and lxml 6.2.1 as the p
 
 Spider won 59 of 60 paired wall-time comparisons and 55 of 60 comparisons from the first child to the last. At 512 KiB the 16-page window lost one timing round on both measures. On 1.8 MiB pages the four-page window lost two of six steady-rate comparisons. At each size the median sampled peak PSS was lower for Spider. Each memory result comes from just two runs.
 
+## What changes on one CPU?
+
+The [0.44 repeat](repeat.json) ran Spider, the matching HTTPS helper, the Python client, the observer and the loopback origin on the same logical CPU. Both clients still had four request slots. Use the paired results within this run. The 0.43 measurements above allowed more CPUs, so the two tables cannot establish a version speedup.
+
+Spider finished sooner in 60 of 60 timing pairs. It had a higher steady output rate in 60 of 60. The sampler recorded CPU quota events in 0 of the 104 complete crawls. The oversized window stopped with `CrawlError.Limit` after 18 rows, including the seed.
+
+| Child | Client | First ms | Child ms | Wall ms | Pages/s | Steady/s | Peak PSS MiB | Wall vs. peer | Steady vs. peer |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 KiB | rolling4 | 18.86 | 23.81 | 38.81 | 1675.06 | 4252.55 | 12.69 | 7.73 (8/8) | 2.26 (8/8) |
+| 8 KiB | rolling16 | 16.04 | 20.70 | 37.05 | 1754.36 | 4179.74 | 13.00 | 8.32 (8/8) | 2.16 (8/8) |
+| 8 KiB | rolling64 | 18.67 | 24.15 | 42.48 | 1530.07 | 4421.71 | 13.20 | 7.16 (8/8) | 2.44 (8/8) |
+| 8 KiB | peer | 202.36 | 206.65 | 296.81 | 219.12 | 1870.00 | 30.53 | — | — |
+| 512 KiB | rolling4 | 19.08 | 32.14 | 112.87 | 575.89 | 834.15 | 16.71 | 4.50 (8/8) | 2.59 (8/8) |
+| 512 KiB | rolling16 | 19.01 | 32.04 | 110.22 | 590.10 | 846.29 | 17.37 | 4.19 (8/8) | 2.47 (8/8) |
+| 512 KiB | rolling64 | 19.16 | 33.49 | 114.46 | 567.89 | 813.24 | 18.43 | 4.12 (8/8) | 2.45 (8/8) |
+| 512 KiB | peer | 193.45 | 206.86 | 487.51 | 133.33 | 330.03 | 37.03 | — | — |
+| 1.8 MiB | rolling4 | 17.36 | 45.22 | 347.95 | 186.81 | 211.64 | 30.85 | 2.66 (6/6) | 1.84 (6/6) |
+| 1.8 MiB | rolling16 | 17.69 | 42.49 | 356.63 | 182.27 | 206.77 | 32.79 | 2.36 (6/6) | 1.61 (6/6) |
+| 1.8 MiB | rolling64 (exit 2, 18 rows) | — | — | — | — | — | — | — | — |
+| 1.8 MiB | peer | 194.99 | 248.59 | 878.53 | 73.99 | 118.31 | 46.71 | — | — |
+
+For 1.8 MiB pages on this host, the four-page window used less memory and finished about 9 ms sooner than the 16-page window. A window of 16 delivered its first child about 3 ms sooner. On 8 KiB and 512 KiB pages, 16 had the lowest median wall time. Peak PSS was lower for Spider on each completed workload. Two samples per setting give limited evidence about memory peaks.
+
+The [first one-CPU run](contended.json) shared the host with a compiler. The cgroup recorded throttling during 58 of 104 complete crawls. Spider won 60 of 60 wall comparisons and 57 of 60 steady comparisons in that run. The limit probe returned 17 rows in the first run and 18 in the repeat. Both include the seed. The number of rows depends on which requests finish before the limit is detected. Only a prefix in discovery order can be delivered. We repeated the comparison after compilation because other work could distort timing.
+
 ## Run the comparison
 
-Use an idle Linux host with OpenSSL, readable `/proc/*/smaps_rollup`, Python 3.12, aiohttp 3.14.5, and lxml 6.2.1. Build Spider 0.43 and its [matching HTTPS helper](../../pool/README.md#build-and-verify-the-worker). Run these commands from the repository root. The smoke check runs each client twice with 8 KiB children and writes no report.
+Use an idle Linux host with OpenSSL, readable `/proc/*/smaps_rollup`, Python 3.12, aiohttp 3.14.5, and lxml 6.2.1. Build the Spider version you want to measure and its [matching HTTPS helper](../../pool/README.md#build-and-verify-the-worker). Run these commands from the repository root. The smoke check runs each client twice with 8 KiB children and writes no report.
 
 ```sh
 runner=benchmarks/small_rolling/run_small.py
@@ -41,11 +66,20 @@ report=benchmarks/local-small-rolling.json
 python3 -IB "$runner" --run "$report" --spider ./spider --pool ./spider-pool
 ```
 
+To reproduce the one-CPU setup with 0.44, pin the entire command to a logical CPU available to your process. Both recorded runs used CPU 3. Choose a fresh report path.
+
+```sh
+taskset -c 3 python3 -IB "$runner" --run benchmarks/local-one-cpu.json \
+  --spider ./spider --pool ./spider-pool
+```
+
 Run the synthetic tests or check an existing report with the Python standard library.
 
 ```sh
 python3 -IBS benchmarks/small_rolling/test.py
 python3 -IBS benchmarks/small_rolling/run_small.py --verify "$report"
+python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/contended.json
+python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/repeat.json
 ```
 
 Expect `Verified 104 complete crawls and one over-budget probe` and a table. Verification regenerates the response manifest and output hashes, checks the trial order, requests, counters, and sample bounds, and recomputes the table. Keep the source revision with the report. The live runner checks the executables before and after the run. The offline verifier checks the recorded build identifiers and cannot authenticate the original measurements.
@@ -67,4 +101,4 @@ The [mixed benchmark](../mixed_rolling/README.md) supplies the four-client sched
 
 The [rolling HTTPS limits](../../docs/rolling.md#read-https-pages-as-they-arrive) apply to all bodies in a window, including pages already emitted. At 1,887,437 bytes each, 17 full children fit within 32 MiB. The eighteenth exceeds both the uncompressed wire and decoded budgets.
 
-The runner checks window 64 once on this workload, outside the timed and sampled rounds. It requires exit 2 and verifies the ordered output prefix and the requests admitted around the limit. The helper can close the pipe when its wire budget runs out, so Spider can report `CrawlError.Transport` or `CrawlError.Limit`. The report preserves the actual diagnostic. A transport error by itself does not identify the cause on a live site. The table omits rates, ratios, and memory figures for this incomplete crawl.
+The runner checks window 64 once on this workload, outside the timed and sampled rounds. It requires exit 2 and verifies the ordered output prefix and the requests admitted around the limit. In 0.43 the helper closed the pipe and Spider reported `CrawlError.Transport`. The matching 0.44 helper sends a limit frame. Spider reports `CrawlError.Limit` and still exits with code 2. The [wire budget regression test](../../scripts/rolling_budget.py) checks that a disconnected helper still produces `CrawlError.Transport`. Either a single oversize page or an exhausted window can produce a limit error. The table omits rates, ratios, and memory figures for this incomplete crawl.

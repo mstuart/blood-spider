@@ -91,10 +91,7 @@ In Node.js, pass an `AbortSignal` to `crawlPages`, `crawlArticles` or `crawlColl
 ```js
 import { pipeline } from "node:stream/promises";
 
-await pipeline(
-  ({ signal }) => spider.crawlArticles(url, { signal }),
-  sink
-);
+await pipeline(({ signal }) => spider.crawlArticles(url, { signal }), sink);
 ```
 
 If you iterate directly, a cancelled read ends like `close()`. Call `signal.throwIfAborted()` after the loop before you mark the crawl complete. [See the Node.js client](../bindings/javascript/README.md#stream-live-pages) for the full example.

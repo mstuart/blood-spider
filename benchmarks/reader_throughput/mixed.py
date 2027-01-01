@@ -34,6 +34,7 @@ PAIRS = {
     "62-63": {"baseline": "spider 0.62.0", "spider": "spider 0.63.0"},
     "63-64": {"baseline": "spider 0.63.0", "spider": "spider 0.64.0"},
     "64-65": {"baseline": "spider 0.64.0", "spider": "spider 0.65.0"},
+    "65-66": {"baseline": "spider 0.65.0", "spider": "spider 0.66.0"},
     "61-62": {"baseline": "spider 0.61.0", "spider": "spider 0.62.0"},
     "54-56": {"baseline": "spider 0.54.0", "spider": "spider 0.56.0"},
 }

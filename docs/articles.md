@@ -46,6 +46,25 @@ Look for `West Pier 18 minutes along the river` between `Find the path` and `Boa
 
 Spider can join a guide with a substantial introduction, at least three prose sections, and one table between them. A table of links, a signup form, or a second table can prevent that recovery. Use a [schema](pages/guide.md) when you need named columns.
 
+## Read a newsletter issue
+
+Some sites use the same layout for a published issue and a signup form. Spider looks for a single issue with a visible heading and a substantial body. It can also recognize older pages that frame a story with a fieldset and a legend.
+
+Check the first and last paragraphs against the saved page. If the body is empty, inspect the page with `./spider markdown issue.html`. A short announcement or a body with form controls can fail the article checks. Keep subscription instructions out of your summary.
+
+## Check repeated paragraphs in responsive layouts
+
+Some publishers include both desktop and mobile instructions in the saved HTML. Try the [bike guide](../examples/responsive.html) from the repository root.
+
+```sh
+./spider article examples/responsive.html --text
+./spider extract examples/responsive.html --css '#check-in' --values
+```
+
+The article reader keeps one copy of each matching ramp and bag instruction. It checks adjacent `<section>` elements with the same nonempty ID, a `desktop` class followed by its `mobile` counterpart, and identical inner HTML. This check applies to small sections with simple paragraph markup. The bike pass reminders have different IDs, so both survive.
+
+The two check-in sections share an ID but give different times. The selector returns both instructions in source order. If you need a single value, verify which time is current before importing it.
+
 ## Handle a title with no body
 
 ```sh

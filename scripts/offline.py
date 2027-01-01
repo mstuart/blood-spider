@@ -160,6 +160,18 @@ class Offline(unittest.TestCase):
         self.assertEqual(notice["blocks"], 3)
         self.assertIn("07:15", notice["text"])
         self.assertNotIn("Service updates", notice["text"])
+        sections = json.loads(example("extract examples/responsive.html --css section --values"))
+        ramp, bags, reminder = (
+            "Use the ramp behind the ticket office to reach the bicycle lane.",
+            "Remove loose bags before you roll your bike onto the ferry.",
+            "Show your bike pass at the gate.",
+        )
+        times = [f"Check in at least {minutes} minutes before departure." for minutes in (15, 30)]
+        self.assertEqual(sections, [ramp, ramp, bags, bags, reminder, reminder, *times])
+        cargo = "Cargo bikes need a reservation because only two fit on the lower deck."
+        bike = example("article examples/responsive.html --text")
+        self.assertEqual(bike.strip().split("\n\n"), [ramp, bags, cargo, reminder, reminder, *times])
+        self.assertEqual(self.result("extract", "examples/responsive.html", "--css", "#check-in", "--values"), times)
         schedule = example("collection examples/collection.html --text")
         self.assertEqual(schedule.strip(), "Ferries\n\nWest Pier 08:30\n\nNorth Pier 09:15")
         urls = json.loads(example("seeds examples/import/pages.csv --from csv"))

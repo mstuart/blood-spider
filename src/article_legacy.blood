@@ -6,6 +6,7 @@ namespace spider
 @derive(Copy)
 priv struct LegacyProbe {
     active: bool = false
+    edition: Option<bsoup.Node> = .None
     article: bool = false
     candidate: Option<bsoup.Node> = .None
     body: Option<bsoup.Node> = .None
@@ -16,6 +17,65 @@ priv struct LegacyProbe {
 priv fn legacy_candidate(node: bsoup.Node, mut probe: LegacyProbe) {
     if probe.candidate is .Some(_) { probe.ambiguous = true }
     probe.candidate = .Some(node)
+}
+
+// An old layout can frame an entire document in a fieldset or a
+// published newsletter. Only inspect these otherwise skipped branches
+// during the empty-result retry. Never adopt the wrapper or its forms.
+priv fn probe_edition(page: bsoup.Soup, root: bsoup.Node, mark: str, title: str, mut probe: LegacyProbe) {
+    if probe.ambiguous || title.len() < 12 || page.has_attr(root, "role") || page.has_attr(root, "onclick") ||
+        page.has_attr(root, "disabled") || page.has_attr(root, "form") || md_offscreen(page, root) { return }
+    let parent = page.parent(root) ?? return
+    let framed = page.name(root) == "fieldset"
+    if framed {
+        if !mark.is_empty() || page.name(parent) != "td" { return }
+    } else {
+        if page.name(parent) != "main" || (mark != "newsletter-email" && mark != "newsletter-issue" &&
+            mark != "newsletter-article" && mark != "newsletter-edition") { return }
+        let owner = page.parent(parent) ?? return
+        if signal(page, owner, "role", "") != "article" { return }
+    }
+    let heading: Option<bsoup.Node> = .None
+    let body: Option<bsoup.Node> = .None
+    for node in page.children(root) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if framed && tag == "legend" {
+            if heading.is_some() || body.is_some() { return }
+            heading = .Some(node)
+        }
+        if tag != "div" { continue }
+        let name = article_marker(page, node).trim()
+        if name == "article-body" || name == "post-body" || (framed && name == "body") {
+            if body.is_some() || heading.is_none() || !prose_code_allowed(page, node) { return }
+            body = .Some(node)
+        } else if !framed {
+            if !prose_code_allowed(page, node) { return }
+            for part in page.children(node) {
+                if !(page.kind(part) is .Tag) || page.name(part) != "h1" { continue }
+                if heading.is_some() || body.is_some() { return }
+                heading = .Some(part)
+            }
+        }
+    }
+    let label = heading ?? return
+    let content = body ?? return
+    if inactive_markup(page, label) || inactive_text(page, label) || md_offscreen(page, label) ||
+        reading_skip(page.name(label), article_marker(page, label), signal(page, label, "role", ""), false) { return }
+    let text = page.clean_text(label)
+    if text.len() < 12 || (framed && !title.contains(text)) || (!framed && title != text) { return }
+    // Require the body itself to be static. A feedback form in a
+    // different sibling is outside the chosen subtree.
+    for node in page.descendants(content) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "form" || tag == "input" || tag == "textarea" || tag == "button" ||
+            tag == "select" || tag == "fieldset" || page.has_attr(node, "onclick") ||
+            (page.has_attr(node, "contenteditable") && !signal(page, node, "contenteditable", "").eq_ignore_ascii_case("false")) ||
+            signal(page, node, "role", "").eq_ignore_ascii_case("form") { return }
+    }
+    legacy_candidate(content, mut probe)
+    probe.edition = .Some(label)
 }
 
 // A single target can wrap the full text. Require several substantial
@@ -141,7 +201,10 @@ priv fn recover_legacy(page: bsoup.Soup, page_title: str, page_heading: str, mut
     let menu = tag == "td" && article_marker(page, root).trim() == "menu"
     let span = retry.best
     let heading = ""
-    if menu {
+    if scan.probe.edition is .Some(label) {
+        heading = page.clean_text(label)
+        span = Region { end: retry.lines.len() }
+    } else if menu {
         if retry.page_headings != 1 || retry.body_regions != 1 || retry.heading.len() < 12 ||
             !page_title.starts_with(retry.heading) { return }
         let body = retry.probe.body ?? return
@@ -171,7 +234,7 @@ priv fn recover_legacy(page: bsoup.Soup, page_title: str, page_heading: str, mut
     let end = legacy_prose_end(retry.lines.view_of(), span)
     for i in span.start..end {
         let line = retry.lines[i]
-        if line.tag == "h2" || line.tag == "h3" { return }
+        if tag != "div" && (line.tag == "h2" || line.tag == "h3") { return }
         if !useful_passage(line) || reading_notice(line) || line.links * 4 > line.text.len() { continue }
         if tag == "td" && !menu {
             if line.tag != "body" || line.text.len() < 1200 { continue }
@@ -181,7 +244,9 @@ priv fn recover_legacy(page: bsoup.Soup, page_title: str, page_heading: str, mut
         text.push(line.text)
         blocks += 1
     }
-    if tag == "h1" {
+    if tag == "div" {
+        if long < 4 || text.len() < 800 { return }
+    } else if tag == "h1" {
         if long < 3 || text.len() < 600 { return }
     } else if text.len() < 800 || (!menu && blocks != 1) { return }
     if story.title == page_heading || story.title == page_title { story.title = move heading }

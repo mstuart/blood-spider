@@ -94,3 +94,34 @@ test "legacy story trims a trailing profile invitation paired with a publication
     assert article("$start$body$invite$ending")?.text.contains("Facebook")
     assert article("$start$body$promo$rights$body$ending")?.text.contains("fan page")
 }
+
+test "article retries a titled static body without taking its enclosing controls" {
+    let title = "Ferry access during the dock repairs"
+    let head = "<head><title>$title</title></head>"
+    let line = "A crew will check the west pier and guide passengers along the lit path to the temporary dock before the morning departure. ".repeat(2).trim()
+    let p = "<p>$line</p>"
+    let body = "<div class='post-body'>$p$p$p$p</div>"
+    let frame = "<fieldset><legend>$title</legend>$body<form><input><p>Feedback</p></form></fieldset>"
+    let issue = "<div class='newsletter-issue'><div><h1>$title</h1></div>$body</div>"
+    let table = "<table><tr><td>$frame</td></tr></table>"
+    let letter = "<div role='article'><main>$issue</main></div>"
+    let fixed = letter.replace("<p>", "<p><span contenteditable='false'></span>")
+    assert article("$head$fixed")?.blocks == 4
+    for source in [table.clone(), table.replace("post-body", "body"), letter.clone()] {
+        let story = article("$head$source")?
+        assert story.title == title && story.text == "$line\n\n$line\n\n$line\n\n$line"
+        for other in [source.replace(title, "Unrelated heading"), source.replace("<div class=", "<div hidden class="),
+            source.replace("$p$p$p$p", "$p$p"), source.replace(p, "<input>$p"),
+            source.replace(p, "<form>$p</form>"), source.replace("<p>", "<p contenteditable>"),
+            source.replace("<p>", "<p role='form'>"), "$source$source", "<form>$source</form>"] {
+            assert article("$head$other")?.text.is_empty()
+        }
+        let real = "A separate report was already available before the archived copy."
+        assert article("$head<p>$real</p>$source")?.text == real
+    }
+    for other in [frame.clone(), table.replace("<fieldset>", "<fieldset disabled>"),
+        table.replace("<legend>", "<legend hidden>"), letter.replace("role='article'", ""),
+        letter.replace("newsletter-issue", "newsletter-signup"), letter.replace("<h1>", "<h1 hidden>")] {
+        assert article("$head$other")?.text.is_empty()
+    }
+}

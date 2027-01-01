@@ -103,6 +103,24 @@ The row is `["West Pier","18 minutes along the river"]`. The next section says a
 
 Keep the row and the detour sentence with the answer. The 28 minutes is a calculation. If the row is missing, repeated, or for another pier, leave the time unset. If the body is empty, you cannot verify the exception from the row alone.
 
+## Resolve conflicting instructions
+
+An agent needs one check-in time for a bike reservation. The [bike guide](../examples/responsive.html) includes a desktop layout and a mobile layout. Read the guide, then check every matching section in the source.
+
+```sh
+./spider article examples/responsive.html --text
+./spider extract examples/responsive.html --css '#check-in' --values
+```
+
+```json
+[
+  "Check in at least 15 minutes before departure.",
+  "Check in at least 30 minutes before departure."
+]
+```
+
+Both commands succeeded. The two times disagree. Leave the time unset and return both quotes with the source path for review. Picking the first match would silently discard the mobile instructions.
+
 ## Connect an MCP client
 
 [Configure the client](pages/guide.md#connect-an-mcp-client) to launch `spider mcp` over stdio. The offline tools take HTML strings. Check the tool result's `isError` flag before parsing `content[0].text` as JSON. A successful call can still contain a disputed field.

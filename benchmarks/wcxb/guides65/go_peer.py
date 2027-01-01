@@ -27,7 +27,7 @@ def reference(path):
     if path.resolve() == REFERENCE.resolve():
         require(digest(raw) == REFERENCE_SHA, "archived reference changed")
     data = json.loads(raw, object_pairs_hook=batch.eff.ex.unique)
-    require(data["spider"]["version"] == "spider 0.65.0", "expected Spider 0.65.0")
+    require(data["spider"]["version"] in ("spider 0.65.0", "spider 0.66.0"), "expected Spider 0.65 or 0.66")
     require(data["summary"] == batch.summarize(data), "invalid article reference")
     return data
 
@@ -158,7 +158,7 @@ def main():
     modes.add_argument("--measure", type=Path)
     modes.add_argument("--verify", type=Path)
     parser.add_argument("--reference", type=Path, default=REFERENCE,
-                        help="readers64/compare.py report for the Spider 0.65.0 executable")
+                        help="readers64/compare.py report for the matching Spider 0.65 or 0.66 executable")
     for name in ("wcxb", "spider", "go"):
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()

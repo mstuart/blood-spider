@@ -1,8 +1,10 @@
 """Regression checks on synthetic scores only. Run from the repository root."""
 
+import argparse
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import replay
@@ -14,6 +16,28 @@ def row(text, status="ok"):
 
 
 class CheckReplay(unittest.TestCase):
+    def test_pair_selector_preserves_original_default(self):
+        parser = argparse.ArgumentParser()
+        replay.add_pair_argument(parser)
+        self.assertEqual(parser.parse_args([]).pair, "64-65")
+        pair = parser.parse_args(["--pair", "65-66"]).pair
+        self.assertEqual(replay.PAIRS[pair], {"previous": "spider 0.65.0", "candidate": "spider 0.66.0"})
+
+    def test_selected_pair_controls_measurement_and_verification(self):
+        paths = {"previous": "old", "candidate": "new"}
+        versions = replay.PAIRS["65-66"]
+        binaries = {paths[k]: dict(version=v, sha256=replay.digest(k.encode())) for k, v in versions.items()}
+        with (patch.object(replay.score.articles, "binary_info", side_effect=binaries.get),
+              patch.object(replay.os, "sched_getaffinity", return_value={1}, create=True),
+              patch.object(replay.platform, "system", return_value="Linux"),
+              patch.object(replay, "SPLITS", ())):
+            measured = replay.measure(None, paths, {}, versions)
+            self.assertEqual(replay.summarize(measured, {}, versions)["groups"], {})
+            with self.assertRaisesRegex(ValueError, "wrong releases"):
+                replay.measure(None, paths, {})
+            with self.assertRaisesRegex(ValueError, "wrong build"):
+                replay.summarize(measured, {})
+
     def test_changes_distinguish_hash_only_ties_and_losses(self):
         good = row("One two three four")
         changed = row("One two three four\n")

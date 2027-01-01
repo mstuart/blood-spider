@@ -395,6 +395,21 @@ jobs:
           python3 -IBS "$r/compare_readers.py" "$a/all65.json" "$r/focus65.json"
           python3 -IBS "$a/footprint.py" --report "$a/all65.json" --verify "$a/retained65.json"
           python3 -IBS "$a/peer_go/compare.py" --reference "$a/all65.json" --verify "$a/peer_go/results65.json"
+          python3 -IBS "$g/replay.py" --pair 65-66 --verify "$g/results66.json"
+          python3 -IBS "$g/peer.py" --pair 65-66 --reference "$g/results66.json" --verify "$g/peer66.json"
+          python3 -IBS "$c/compare.py" --verify "$c/results66.json"
+          python3 -IBS "$g/go_peer.py" --reference "$c/results66.json" --verify "$g/go66.json"
+          python3 -IBS "$a/mixed.py" --pair 65-66 --verify "$a/mixed66.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed66.json" --pair 65-66 --verify "$a/paired66.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus66.json"
+          python3 -IBS "$r/compare_development.py" "$r/focus65.json" "$r/focus66.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus66.json" --verify "$r/efficiency66.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all66.json"
+          python3 -IBS "$r/compare_readers.py" "$a/all66.json" "$r/focus66.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all66.json" --verify "$a/retained66.json"
+          python3 -IBS "$a/peer_go/compare.py" --reference "$a/all66.json" --verify "$a/peer_go/results66.json"
+          python3 -IBS "$g/test_cohorts.py"
+          python3 -IBS "$g/cohorts.py" --verify "$g/cohorts66.json"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

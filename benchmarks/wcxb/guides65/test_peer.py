@@ -1,5 +1,6 @@
 """Synthetic checks for the two-worker comparison."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -10,6 +11,30 @@ import peer
 
 
 class PeerTest(unittest.TestCase):
+    def test_measurement_requires_selected_candidate(self):
+        versions = peer.replay.PAIRS["65-66"]
+        info = dict(version="spider 0.66.0", sha256="a" * 64)
+        with (patch.object(peer.score.articles, "binary_info", return_value=info),
+              patch.object(peer.os, "sched_getaffinity", return_value={1}, create=True),
+              patch.object(peer.platform, "python_version", return_value="3.12.14"),
+              patch.object(peer, "version", side_effect=peer.PACKAGES.get)):
+            self.assertEqual(peer.measure(None, None, {}, versions)["spider"], info)
+            with self.assertRaisesRegex(ValueError, "wrong reader version"):
+                peer.measure(None, None, {})
+
+    def test_reference_checks_both_selected_versions(self):
+        versions = peer.replay.PAIRS["65-66"]
+        binaries = {k: dict(version=v, sha256=peer.replay.digest(k.encode())) for k, v in versions.items()}
+        data = dict(wcxb=peer.score.REV, sources=peer.replay.SOURCES, columns=peer.score.COLUMNS,
+                    binaries=binaries, groups={})
+        with patch.object(peer.replay, "SPLITS", ()):
+            data["summary"] = peer.replay.summarize(data, {}, versions)
+            path = MagicMock()
+            path.read_bytes.return_value = json.dumps(data).encode()
+            self.assertEqual(peer.reference(path, {}, versions), data)
+            with self.assertRaisesRegex(ValueError, "wrong build"):
+                peer.reference(path, {})
+
     def test_batch_newline_normalization_only_affects_nonempty_spider_text(self):
         self.assertEqual(peer.normalized("spider", "body", "ok"), ("body\n", "ok"))
         self.assertEqual(peer.normalized("trafilatura", "body", "ok"), ("body", "ok"))

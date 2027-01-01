@@ -71,6 +71,8 @@ priv struct Reading {
     article_count: u64 = 0
     body: Option<bsoup.Node> = .None
     page_headings: u64 = 0
+    newsletter: Option<bsoup.Node> = .None
+    newsletter_sections: u64 = 0
     guide_parts: u64 = 0
     guide_table_after: u64 = 0
     guide_table_parts: u64 = 0
@@ -579,6 +581,8 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             entry.tag = "head"
         } else {
             let mark = article_marker(page, child)
+            if tag == "section" && mark.contains("mobile") && !frame.linked &&
+                !frame.sharing && article_panel_copy(page, child) { continue }
             let photos = frame.gallery || photo_story(tag, mark)
             let role = signal(page, child, "role", "")
             if (state.retry_layout || state.retry_shell) && (tag == "article" || tag == "main") && reading_skip("div", mark, role, photos) { continue }
@@ -588,6 +592,15 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
                 article_data_figure(page, child, mark, role)
             if !data && reading_skip(tag, mark, role, photos) &&
                 (state.story_depth != 1 || !story_target(page, child, tag, mark, role, photos)) {
+                if tag == "section" && !frame.linked && !photos && scope is .None &&
+                    state.story_depth == 0 && mark.contains("newsletter") {
+                    state.newsletter = .Some(child)
+                    state.newsletter_sections += 1
+                }
+                if state.probe.active && !frame.linked && !photos && role.is_empty() &&
+                    (tag == "fieldset" || (tag == "div" && mark.starts_with("newsletter-"))) {
+                    probe_edition(page, child, mark.trim(), state.title, mut state.probe)
+                }
                 if tag == "div" && role.is_empty() && !photos && !frame.linked && state.story_depth == 0 &&
                     !state.retry_shell && !state.retry_layout && article_shell(mark) is .Some(_) {
                     state.shell = .Some(child)
@@ -887,6 +900,10 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
     if state.prose_blocks == 0 && state.heading.is_empty() && state.best.rank == 0 {
         recover_detached(page, mut state)?
         if state.best.rank == 0 && state.mass == 0 { recover_shell(page, mut state)? }
+    }
+    if state.article_count == 0 && state.page_headings == 0 && state.newsletter_sections == 1 &&
+        state.newsletter is .Some(root) {
+        recover_newsletter(page, root, mut state)?
     }
     if state.story.title.is_empty() { state.story.title = state.heading.clone() }
     let guide = state.runner_up != 0 && state.runner_up * 2 >= state.largest &&

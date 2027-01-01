@@ -64,12 +64,12 @@ def measure_group(binary, pages, group):
     return dict(ids=list(frames), passes=passes, rows=rows)
 
 
-def measure(binary, repo, cohorts):
+def measure(binary, repo, cohorts, versions=replay.VERSIONS):
     require(sys.platform == "linux" and len(os.sched_getaffinity(0)) == 1, "pin to one Linux CPU")
     require(platform.python_version() == "3.12.14" and all(version(k) == v for k, v in PACKAGES.items()),
             "use CPython 3.12.14 and the pinned article dependencies")
     info = score.articles.binary_info(binary)
-    require(info["version"] == replay.VERSIONS["candidate"], "wrong reader version")
+    require(info["version"] == versions["candidate"], "wrong reader version")
     groups = {}
     old = signal.signal(signal.SIGALRM, batch.eff.expired)
     try:
@@ -99,9 +99,9 @@ def metrics(ids, passes):
                 spider_faster_rounds=sum(r > 1 for r in ratios))
 
 
-def reference(path, cohorts):
+def reference(path, cohorts, versions=replay.VERSIONS):
     data = json.loads(path.read_bytes(), object_pairs_hook=batch.eff.ex.unique)
-    require(data["summary"] == replay.summarize(data, cohorts), "invalid article replay")
+    require(data["summary"] == replay.summarize(data, cohorts, versions), "invalid article replay")
     return data
 
 
@@ -145,21 +145,25 @@ def main():
     modes.add_argument("--verify", type=Path)
     parser.add_argument("--wcxb", type=Path)
     parser.add_argument("--spider", type=Path)
-    parser.add_argument("--reference", type=Path, default=HERE / "results.json")
+    replay.add_pair_argument(parser)
+    parser.add_argument("--reference", type=Path,
+                        help="article replay for this pair (default: results.json or results66.json)")
     args = parser.parse_args()
+    versions = replay.PAIRS[args.pair]
+    path = args.reference or HERE / ("results.json" if args.pair == "64-65" else "results66.json")
     cohorts = replay.cohorts()
     if args.measure:
         if args.measure.exists() or not args.spider or not args.wcxb:
             parser.error("provide --spider, --wcxb and a new --measure path")
-        data = measure(args.spider.resolve(strict=True), args.wcxb, cohorts)
+        data = measure(args.spider.resolve(strict=True), args.wcxb, cohorts, versions)
         data.update(wcxb=score.REV, sources=replay.SOURCES, columns=score.COLUMNS)
-        data["summary"] = summarize(data, cohorts, reference(args.reference, cohorts))
+        data["summary"] = summarize(data, cohorts, reference(path, cohorts, versions))
         with args.measure.open("x") as out:
             json.dump(data, out, separators=(",", ":"))
             out.write("\n")
     else:
         data = json.loads(args.verify.read_bytes(), object_pairs_hook=batch.eff.ex.unique)
-        require(data["summary"] == summarize(data, cohorts, reference(args.reference, cohorts)), "summary drift")
+        require(data["summary"] == summarize(data, cohorts, reference(path, cohorts, versions)), "summary drift")
     print(json.dumps(data["summary"], indent=2))
 
 

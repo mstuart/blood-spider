@@ -20,6 +20,10 @@ from wcxb.run import digest, require
 
 first.wcxb = score
 VERSIONS = {"previous": "spider 0.64.0", "candidate": "spider 0.65.0"}
+PAIRS = {
+    "64-65": VERSIONS,
+    "65-66": {"previous": "spider 0.65.0", "candidate": "spider 0.66.0"},
+}
 SPLITS = ("development330", "comparison295")
 SOURCES = {
     SPLITS[0]: first.ARCHIVE_PIN,
@@ -103,10 +107,10 @@ def measure_group(binaries, pages):
     return dict(ids=list(frames), rows=rows, passes=passes)
 
 
-def measure(repo, binaries, sources):
+def measure(repo, binaries, sources, versions=VERSIONS):
     require(platform.system() == "Linux" and len(os.sched_getaffinity(0)) == 1, "pin to one Linux CPU")
     info = {k: score.articles.binary_info(b) for k, b in binaries.items()}
-    require({k: v["version"] for k, v in info.items()} == VERSIONS, "wrong releases")
+    require({k: v["version"] for k, v in info.items()} == versions, "wrong releases")
     groups = {}
     for name, (fixtures, _, _) in sources.items():
         # Both archives supply the same pinned seven-field fixture format.
@@ -160,12 +164,12 @@ def efficiency(group):
                     b / a for a, b in zip(times["previous"], times["candidate"], strict=True)))
 
 
-def summarize(data, sources):
+def summarize(data, sources, versions=VERSIONS):
     require(data["wcxb"] == score.REV and data["sources"] == SOURCES and data["columns"] == score.COLUMNS,
             "unexpected sources")
     require(set(data["groups"]) == set(SPLITS) and set(data["binaries"]) == set(VERSIONS), "wrong inputs")
     for name, binary in data["binaries"].items():
-        require(binary["version"] == VERSIONS[name] and batch.eff.ex.SHA.fullmatch(binary["sha256"]), "wrong build")
+        require(binary["version"] == versions[name] and batch.eff.ex.SHA.fullmatch(binary["sha256"]), "wrong build")
     result = {}
     for name, (fixtures, peer, module) in sources.items():
         group = data["groups"][name]
@@ -185,6 +189,11 @@ def summarize(data, sources):
         {k: v for k, v in data.items() if k != "summary"}))
 
 
+def add_pair_argument(parser):
+    parser.add_argument("--pair", choices=tuple(PAIRS), default="64-65",
+                        help="require the specified previous and candidate Spider releases (default: %(default)s)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group(required=True)
@@ -192,20 +201,22 @@ def main():
     modes.add_argument("--verify", type=Path)
     for option in (*VERSIONS, "wcxb"):
         parser.add_argument("--" + option, type=Path)
+    add_pair_argument(parser)
     args = parser.parse_args()
+    versions = PAIRS[args.pair]
     sources = cohorts()
     if args.measure:
         if args.measure.exists() or not (args.wcxb and args.previous and args.candidate):
             parser.error("provide both readers, --wcxb, and a new report path")
         binaries = {name: getattr(args, name).resolve(strict=True) for name in VERSIONS}
-        data = measure(args.wcxb, binaries, sources)
-        data["summary"] = summarize(data, sources)
+        data = measure(args.wcxb, binaries, sources, versions)
+        data["summary"] = summarize(data, sources, versions)
         with args.measure.open("x") as stream:
             json.dump(data, stream, separators=(",", ":"))
             stream.write("\n")
     else:
         data = json.loads(args.verify.read_bytes(), object_pairs_hook=batch.eff.ex.unique)
-        require(data["summary"] == summarize(data, sources), "summary drift")
+        require(data["summary"] == summarize(data, sources, versions), "summary drift")
     print(json.dumps(data["summary"], indent=2))
 
 

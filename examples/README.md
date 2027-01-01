@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.65.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.66.0`.
 
 ## Catch a crossed-out price
 
@@ -141,6 +141,19 @@ The first command prints the ferry story. The second finds no prose, prints a wa
 The [walking guide](pier-walk.html) puts a table between sections. Find `West Pier 18 minutes along the river`, then read the detour below it. A red flag adds ten minutes.
 
 The [service notice](harbor-notice.html) returns JSON. Look for three blocks and a departure at `07:15`. Check `text` even if the title is correct. A page can have a title and no readable body.
+
+## Check repeated desktop and mobile instructions
+
+The [bike guide](responsive.html) stores two layouts in one file. Compare the eight source sections with the article body.
+
+```sh
+./spider extract examples/responsive.html --css section --values
+./spider article examples/responsive.html --text
+```
+
+The article prints the ramp and bag instructions once each, followed by the cargo bike reservation rule. The bike pass reminder appears twice because the outbound and return sections have different IDs.
+
+Check the last two paragraphs before using the guide. The desktop layout says to arrive 15 minutes early and the mobile layout says 30 minutes. Spider keeps both versions. Confirm the correct time with the ferry operator.
 
 ## Examples that need the source tree
 

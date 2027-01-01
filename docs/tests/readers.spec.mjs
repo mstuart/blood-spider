@@ -30,10 +30,16 @@ for (const route of ["benchmarks", "report"]) {
   }) => {
     await page.goto(`/${route}.html#readers`);
     const section = page.locator("#readers");
-    await expect(section.getByRole("table")).toHaveCount(5);
+    await expect(section.getByRole("table")).toHaveCount(6);
+    const combined = section.getByRole("table", {
+      name: "All previously studied WCXB articles",
+    });
+    await expect(combined).toContainText("0.9517");
+    await expect(combined).toContainText("0.9412");
+    await expect(section).toContainText("775 articles across 754 sites");
     await expect(
       section.getByRole("table", { name: "Article regression checks" })
-    ).toContainText("Spider 0.65 · 330");
+    ).toContainText("Spider 0.66 · 330");
     await expect(
       section.getByRole("table", { name: "Labeled WCXB articles" })
     ).toContainText("0.9553");

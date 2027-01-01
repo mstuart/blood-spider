@@ -96,3 +96,40 @@ test "article keeps a single table section between substantial guide sections" {
         assert article(other)?.text.is_empty()
     }
 }
+
+test "article keeps one copy of identical desktop and mobile sections" {
+    let words = "The ferry departs every hour from the new landing on the east side of the harbor."
+    let first = "<section class='banner desktop' id='trip'><p>$words</p></section>"
+    let second = first.replace("desktop", "mobile")
+    let pair = "$first $second"
+    assert article("<main>$pair</main>")?.text == words
+    let hidden = first.replace("<section", "<section hidden")
+    assert article("<main>$hidden$second</main>")?.text == words
+    for other in [first.clone(), second.replace("trip", "east"), second.replace("hour", "morning"),
+        second.replace("<p>", "<p class='body'>")] {
+        assert article("<main>$first$other</main>")?.blocks == 2
+    }
+    let no_id = pair.replace("id='trip'", "")
+    assert article("<main>$no_id</main>")?.blocks == 2
+    let note = "<p>A separate note about the change in sailing times.</p>"
+    assert article("<main>$first$note$second</main>")?.blocks == 3
+}
+
+test "article isolates the body of a published newsletter inside a signup shell" {
+    let words = "The guide explains how residents can find the boarding point and get to the ferry terminal on foot. "
+    let part = "<h2>Crossings</h2><p>$words$words</p><p>$words$words</p><p>$words$words</p>"
+    let body = "<div class='rich-text-newsletter'>$part$part</div>"
+    let issue = "<article class='newsletter-content'>$body</article>"
+    let shell = "<section class='newsletter'><h1>News from the bay</h1>$issue</section>"
+    let other = "<p>Hear what people say about this publication and our other guides.</p>"
+    let page = "<main>$shell$other</main>"
+    let story = article(page)?
+    assert story.text.contains("boarding point") && !story.text.contains("publication")
+    for change in [page.replace("<h1>", "<div hidden><h1>").replace("</h1>", "</h1></div>"),
+        page.replace("<article", "<article hidden"), page.replace("<div", "<div inert"),
+        page.replace("<div", "<div role='navigation'"), page.replace(body, "$body$body"),
+        page.replace("$part$part", part), page.replace("<h2>", "<input><h2>"),
+        page.replace(shell, "$shell$shell"), page.replace("newsletter-content", "newsletter-form")] {
+        assert !article(change)?.text.contains("boarding point")
+    }
+}

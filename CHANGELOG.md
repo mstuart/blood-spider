@@ -1,13 +1,17 @@
-# Blood Spider 0.65.0
+# Blood Spider 0.66.0
 
-## Read a guide or service notice
+## Read a published newsletter
 
-Use `./spider article examples/pier-walk.html --text` to read a guide with a table between sections. Then run `./spider article examples/harbor-notice.html` to read a notice whose body sits inside a populated placeholder. Spider can recover both from saved HTML without executing scripts.
+Spider can now recover long articles inside newsletter layouts and older pages that use a fieldset to frame a story. The reader checks the heading and body before accepting the text. It skips subscription controls.
 
-[Check the walking time and the detour before answering a question](https://github.com/mstuart/blood-spider/blob/v0.65.0/docs/agents.md#verify-a-fact-in-a-guide).
+## Check conflicting instructions
 
-## Check what changed
+Run `./spider article examples/responsive.html --text`. Spider keeps one copy of matching desktop and mobile instructions. It keeps both check-in times because the wording differs.
 
-On 330 previously studied articles, Spider recovered two stories and still missed six. One returned exactly the reference text by token sequence. The other included 65 extra words. The median paired time rose 10.2% against 0.64 on this group. Retained memory fell. Outputs on a separate set of 295 articles stayed the same.
+[Check the original values before an agent imports a time](https://github.com/mstuart/blood-spider/blob/v0.66.0/docs/agents.md#resolve-conflicting-instructions).
 
-[Compare the three article groups and two mixed-page samples](https://github.com/mstuart/blood-spider/blob/v0.65.0/benchmarks/regions/READERS65.md).
+## Compare readers
+
+Three of 775 known articles improved by word F1. Six still returned empty bodies. Spider led Trafilatura on both F1 measures across those articles and both mixed-page samples. Trafilatura led on the separate breakdown of 150 articles. Spider used less retained memory than Trafilatura in each timed comparison. On 388 mixed pages, the previous Spider release finished first in six of ten pairs.
+
+[Review every group, including losses and empty answers](https://github.com/mstuart/blood-spider/blob/v0.66.0/benchmarks/regions/READERS66.md).

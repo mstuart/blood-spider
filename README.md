@@ -68,9 +68,9 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 ## Compare readers
 
-**Articles.** Spider recovered two previously missed stories on a [330-article development set](benchmarks/wcxb/guides65/). In a separate replay of 150 labeled articles, Trafilatura kept more reference text on average. Spider finished faster and retained less memory.
+**Articles.** The article reader scored higher than Trafilatura across 775 known articles. The lead was small. Trafilatura won on the 150-article group and returned text on all six pages where Spider came back empty.
 
-**Mixed pages.** Spider scored higher on both WebMainBench samples. On the smaller sample, it lost more individual pages than it won. [Compare scores, page losses, speed, and retained memory](benchmarks/regions/READERS65.md).
+**Mixed pages.** Spider scored higher on both WebMainBench samples and retained less memory in the timed comparisons with Trafilatura. On the smaller sample, Spider lost more pages than it won. [Compare scores, page losses, speed, and memory](benchmarks/regions/READERS66.md).
 
 ## Build and run
 

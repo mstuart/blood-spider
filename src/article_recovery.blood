@@ -1,5 +1,114 @@
 namespace spider
 
+// Some newsletter issues place the whole article inside a shell that
+// otherwise identifies signup controls. Only recover the rich text body.
+priv fn newsletter_body(page: bsoup.Soup, root: bsoup.Node) -> Option<bsoup.Node> {
+    let parent = page.parent(root) ?? return .None
+    if page.name(parent) != "main" { return .None }
+    let heading = false
+    let article_node: Option<bsoup.Node> = .None
+    for node in page.descendants(root) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "h1" {
+            if heading || inactive_markup(page, node) || inactive_text(page, node) || page.text(node).trim().is_empty() { return .None }
+            let ancestor = page.parent(node) ?? return .None
+            while ancestor != root {
+                if inactive_markup(page, ancestor) || prose_form_control(page, ancestor) ||
+                    page.name(ancestor) == "form" || page.name(ancestor) == "a" { return .None }
+                ancestor = page.parent(ancestor) ?? return .None
+            }
+            heading = true
+        }
+        if tag == "article" {
+            if !heading || article_node is .Some(_) || !article_marker(page, node).contains("newsletter-content") {
+                return .None
+            }
+            article_node = .Some(node)
+        }
+    }
+    let article = article_node ?? return .None
+    let body: Option<bsoup.Node> = .None
+    for node in page.children(article) {
+        if page.name(node) != "div" { continue }
+        let mark = article_marker(page, node)
+        if !mark.contains("rich-text") && !mark.contains("richtext") { continue }
+        if body is .Some(_) { return .None }
+        body = .Some(node)
+    }
+    let rich = body ?? return .None
+    let cursor = rich
+    while cursor != parent {
+        let tag = page.name(cursor)
+        let mark = article_marker(page, cursor).replace("newsletter", "edition")
+        if (tag != "div" && tag != "article" && tag != "section") || page.has_attr(cursor, "role") ||
+            inactive_markup(page, cursor) || reading_skip("div", mark, "", false) { return .None }
+        cursor = page.parent(cursor) ?? return .None
+    }
+    for child in page.descendants(rich) {
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "form" || tag == "input" || tag == "button" || tag == "textarea" ||
+            tag == "select" || tag == "nav" || tag == "aside" || page.has_attr(child, "contenteditable") ||
+            (page.has_attr(child, "role") && prose_form_control(page, child)) { return .None }
+    }
+    body
+}
+
+priv fn recover_newsletter(page: bsoup.Soup, root: bsoup.Node, mut state: Reading) fails { ArticleLimit } {
+    let body = newsletter_body(page, root) ?? return
+    let retry = Reading {}
+    read_blocks(page, mut retry, .Some(body))?
+    finish_passage(mut retry, "body")?
+    if retry.prose_blocks < 5 || retry.mass < 1200 || retry.mass <= state.mass { return }
+    let paragraphs = 0u64
+    let headings = 0u64
+    for line in retry.lines.view_of() {
+        if !useful_passage(line) || reading_notice(line) || line.links * 4 > line.text.len() { continue }
+        if line.tag == "p" && line.text.len() >= 180 { paragraphs += 1 }
+        if (line.tag == "h2" || line.tag == "h3") && line.links == 0 { headings += 1 }
+    }
+    if paragraphs < 5 || headings < 2 { return }
+    state.lines = move retry.lines
+    state.best = Region { end: state.lines.len(), rank: retry.mass }
+}
+
+// Responsive sections can repeat the same local markup with different
+// backgrounds. Require matching IDs, opposite class tokens and identical
+// children. Preserve headings, metadata and nested content regions.
+priv fn article_panel_body(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let count = 0u64
+    let paragraph = false
+    for child in page.descendants(node) {
+        count += 1
+        if count > 64 { return false }
+        if !(page.kind(child) is .Tag) { continue }
+        match page.name(child) {
+            "p" => { paragraph = true },
+            "a" | "div" | "span" | "em" | "strong" | "b" | "i" | "br" => continue,
+            _ => return false,
+        }
+    }
+    paragraph
+}
+
+priv fn article_panel_copy(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let id = signal(page, node, "id", "")
+    let classes = signal(page, node, "class", "")
+    if id.is_empty() || !classes.split_whitespace().any({ word => word == "mobile" }) ||
+        classes.split_whitespace().any({ word => word == "desktop" }) { return false }
+    let prior = page.previous_sibling(node) ?? return false
+    if page.kind(prior) is .Text && page.data(prior).trim().is_empty() {
+        prior = page.previous_sibling(prior) ?? return false
+    }
+    if page.name(prior) != "section" || signal(page, prior, "id", "") != id ||
+        signal(page, prior, "class", "") != classes.replace("mobile", "desktop") ||
+        inactive_markup(page, prior) || page.has_attr(prior, "role") || page.has_attr(node, "role") ||
+        reading_skip("section", article_marker(page, prior), "", false) { return false }
+    article_panel_body(page, node) && article_panel_body(page, prior) &&
+        page.inner_html(node) == page.inner_html(prior)
+}
+
 // A new P implicitly closes the previous P. Some editors omit the closing
 // tag of an empty hidden spacer. Reject any other hidden text or content.
 priv fn article_spacer(page: bsoup.Soup, node: bsoup.Node) -> bool {

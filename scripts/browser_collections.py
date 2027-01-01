@@ -328,8 +328,9 @@ def check_collections(run, site, origin, folder, binary):
                 dict(op="close")]
     proc = subprocess.run(["node", "renderer/session.mjs", "--browser-origin", origin],
                           input="".join(json.dumps(cmd) + "\n" for cmd in commands), cwd=ROOT,
-                          capture_output=True, encoding="utf-8", check=True, timeout=20,
+                          capture_output=True, encoding="utf-8", timeout=20,
                           env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
+    assert proc.returncode == 0, (proc.returncode, proc.stdout[-2048:], proc.stderr[-2048:])
     opened, waited, found, saved, flat, _, observed, _, ticks, closed = map(json.loads, proc.stdout.splitlines())
     check_tick(ticks, 100, False)
     assert observed["rows"] == rows and observed["conflicts"] == conflicts, observed

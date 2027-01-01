@@ -70,6 +70,8 @@ The same option works with `--rolling-per-worker` on HTTP and with `--rolling --
 
 To recover after an interruption, repeat the command with `--resume` and a new output path. Spider replays saved results and continues with pending URLs. It skips committed failures. To retry those pages in a later crawl, use a new journal.
 
+On a [local crawl with 94 failed requests in 1,000 attempts](https://github.com/mstuart/blood-spider/tree/main/benchmarks/rolling_failures), rolling returned 2,993 successful headings per second over HTTP, up from 1,180 with fixed windows. Peak sampled memory rose from 10.3 to 14.6 MiB. Over HTTPS, rolling returned 1,888 per second and fixed windows returned 1,929. Both schedules kept all 906 successes in order. Test with your own failure rate and page sizes before choosing a schedule.
+
 ## Options and failures
 
 Both rolling options support raw pages, CSS, XPath, a schema, or one reader. To use a reader, replace `--css h1` in any example above with [`--articles`](articles.md), [`--collections`](collections.md), or [`--discover`](discover.md). You can add `--filter-controls` to `--collections`.

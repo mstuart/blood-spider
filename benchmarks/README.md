@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.51, [compare ordered crawls with 94 failed requests](rolling_failures/) and [measure a retry on a queue of 49,152 tasks](frontier_retry/). The retry comparison includes the first call on an older database.
+
 [Check the first results on 625 Russian articles](ispras/RESULTS.md) and [see what the prose readers lose when they remove navigation](daniel/LAYOUTS.md#which-words-did-0410-lose). To measure persistent crawling, [compare HTTPS queue workers](frontier_https/).
 
 For 0.40, compare [crawl schedules with aiohttp and lxml](mixed_rolling/), [check how many TLS connections Spider reused](mixed_rolling/POOL.md) and [measure the change on older article layouts](daniel/LAYOUTS.md).

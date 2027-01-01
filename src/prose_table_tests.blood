@@ -84,3 +84,37 @@ test "matching table roles preserve headings and values while previews and contr
         assert prose_markdown(html)?.is_empty()
     }
 }
+
+test "Formatting in a grid preserves a code token and a single paragraph per cell" {
+    let head = "<tr><th>Code</th><th>Meaning</th></tr>"
+    let row = "<tr><td><code>bay</code></td><td><p>Boats may dock here</p></td></tr>"
+    let grid = "<table>$head${row.repeat(9)}</table>"
+    let labels = " bay Boats may dock here".repeat(9)
+    assert prose_text(grid)? == "Code Meaning$labels"
+    assert prose_markdown(grid)?.contains("| `bay` | Boats may dock here |")
+    for value in ["<p>Two</p><p>parts</p>", "Mixed<p>blocks</p>", "<span><p>Nested</p></span>",
+        "<p>Keep <input></p>", "<p class='related'>More news</p>", "<p hidden>Hidden</p>"] {
+        let invalid = grid.replace("<p>Boats may dock here</p>", value)
+        assert !prose_markdown(invalid)?.contains("| Code | Meaning |")
+    }
+}
+
+test "bold labels require a plain unlinked grid surrounded by article paragraphs" {
+    let start = "<p>We counted vehicles at each crossing before the first ferry arrived.</p>"
+    let end = "<p>The final column records how many buses returned across the river.</p>"
+    let head = "<tr><td><strong>North</strong></td><td><strong>South</strong></td></tr>"
+    let row = "<tr><td>10</td><td>15</td></tr>"
+    let table = "<table>$head${row.repeat(5)}</table>"
+    let body = "$start$table$end"
+    let article = "<article><div class='entry-content'>$body</div></article>"
+    assert prose_text(article)?.contains("arrived.\nNorth South 10 15")
+    assert prose_markdown(article)?.contains("| **North** | **South** |\n| 10 | 15 |")
+    assert prose_markdown("<article>$body</article>")?.contains("| **North** | **South** |")
+    for invalid in [body.clone(), article.replace("entry-content", "sidebar"), article.replace(end, ""),
+        article.replace(start, ""), article.replace("<strong>North</strong>", "North"),
+        article.replace("South", " "), article.replace("South", "<em>South</em>"),
+        article.replace("10", "<a href='/more'>10</a>"), article.replace("<table>", "<table role='grid'>")] {
+        assert !prose_markdown(invalid)?.contains("| 10 | 15 |")
+        assert !prose_markdown(invalid)?.contains("| **North** |")
+    }
+}

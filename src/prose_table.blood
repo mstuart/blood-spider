@@ -48,17 +48,56 @@ priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
     false
 }
 
+// A standalone paragraph is a common cell wrapper. Multiple blocks or
+// surrounding text can change the meaning when flattened into one cell.
+priv fn prose_cell_wrapper(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool {
+    let found = false
+    for child in page.children(node) {
+        if page.kind(child) is .Text | .CData && !page.data(child).trim().is_empty() { return false }
+        if !(page.kind(child) is .Tag) { continue }
+        if found || page.name(child) != tag { return false }
+        if tag == "strong" {
+            let label = false
+            for part in page.children(child) {
+                if page.kind(part) is .Tag { return false }
+                if page.kind(part) is .Text | .CData && !page.clean_text(part).is_empty() { label = true }
+            }
+            if !label { return false }
+        }
+        found = true
+    }
+    found
+}
+
+// Some editors emit TD with bold labels instead of TH. Only accept this
+// pattern in the middle of an article. Keep the original cell semantics.
+priv fn prose_table_labels(page: bsoup.Soup, table: bsoup.Node, parent: bsoup.Node, row: bsoup.Node) -> bool {
+    if page.name(parent) != "article" {
+        if page.name(parent) != "div" ||
+            !signal(page, parent, "class", "").split_whitespace().any({ token => token == "entry-content" }) { return false }
+        let owner = page.parent(parent) ?? return false
+        if page.name(owner) != "article" { return false }
+    }
+    for cell in page.children(row) {
+        if !(page.kind(cell) is .Tag) { continue }
+        if page.name(cell) != "td" || !prose_cell_wrapper(page, cell, "strong") { return false }
+    }
+    prose_table_neighbor(page, table, true) && prose_table_neighbor(page, table, false)
+}
+
 // The Markdown writer skips hidden rows, accepts headerless tables and
 // flattens block content. For prose, require a simple data grid before
 // replacing the usual independent cell candidates with a single block.
 priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
     let grid = MdGrid {}
-    if !md_rows(page, table, 0, mut grid) || !grid.header || grid.width < 2 ||
+    if !md_rows(page, table, 0, mut grid) || grid.width < 2 ||
         grid.width > 16 || grid.rows.len() < 3 || grid.caption.is_some() { return false }
     if !prose_table_context(page, table) { return false }
     let parent = page.parent(table) ?? return false
     let article = page.name(parent) == "article"
-    if !article && grid.rows.len() < 9 { return false }
+    let labels = !grid.header && prose_table_labels(page, table, parent, grid.rows[0].node)
+    if !grid.header && !labels { return false }
+    if !article && !labels && grid.rows.len() < 9 { return false }
     let mark = article_marker(page, table)
     if mark.contains("layout") || md_offscreen(page, table) { return false }
     for node in page.descendants(table) {
@@ -66,7 +105,13 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         let tag = page.name(node)
         if tag != "thead" && tag != "tbody" && tag != "tr" && tag != "th" && tag != "td" &&
             tag != "a" && tag != "span" && tag != "b" && tag != "strong" && tag != "em" &&
-            tag != "i" && tag != "small" && tag != "sup" && tag != "sub" && tag != "br" { return false }
+            tag != "code" && tag != "p" && tag != "i" && tag != "small" && tag != "sup" && tag != "sub" && tag != "br" { return false }
+        if tag == "p" {
+            let cell = page.parent(node) ?? return false
+            if (page.name(cell) != "td" && page.name(cell) != "th") ||
+                !prose_cell_wrapper(page, cell, "p") { return false }
+        }
+        if labels && tag == "a" { return false }
         // The scan treats every anchor as linked, while the word counter
         // treats named bookmarks as plain. Avoid conflicting decisions.
         if tag == "a" && !page.has_attr(node, "href") { return false }
@@ -83,10 +128,10 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         let data = false
         for cell in page.children(row) {
             if !(page.kind(cell) is .Tag) { continue }
-            // THEAD alone is not evidence. Require an all-TH first row
-            // and allow a single row label before the data in later rows.
+            // THEAD alone is insufficient. Require TH unless the entire
+            // first row already passed the bold-label checks.
             let heading = page.name(cell) == "th"
-            if (i == 0 && !heading) || (i > 0 && !first && heading) { return false }
+            if (i == 0 && !heading && !labels) || (i > 0 && !first && heading) { return false }
             first = false
             let before = plain
             if !prose_postback_text(page, cell, 0, false, mut plain, mut linked) { return false }
@@ -98,6 +143,7 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         } else if data { filled += 1 }
     }
     if linked * 3 > plain { return false }
+    if labels { return filled >= 2 && plain >= 6 }
     if filled >= 8 && plain >= 32 { return true }
     article && filled >= 2 && plain >= 6 &&
         prose_table_neighbor(page, table, true) && prose_table_neighbor(page, table, false)

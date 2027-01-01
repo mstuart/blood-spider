@@ -14,6 +14,18 @@ Compare both results with the saved HTML before changing an extraction. On the f
 
 If the budget leaves out errors or empty results, stderr reports how many. Increase the budget to inspect them.
 
+## How much time does worker reuse save?
+
+On the 24 HTML examples in this checkout, the median time to choose eight files fell from **229 ms to 117 ms** with `--persistent`. Both commands printed the same eight records, warned about three more incomplete files and exited with code `1`. The persistent command keeps two workers alive during the run. We didn’t measure the change in memory for this command.
+
+[Reproduce the comparison](queue.py) from the repository root with Python 3.10 or later.
+
+```sh
+python3 -IBS benchmarks/reader_examples/queue.py ./spider
+```
+
+The [recorded run](queue.json) used Python 3.12.14 and one Linux x86-64 CPU with the [experimental reader](https://github.com/mstuart/blood-spider/commit/787b9e3ae37e333a69527fafdce22411045e5268). The script alternates the order of the two commands for eight timed pairs after one warmup pair. Timing includes Python startup, local file reads, ranking and worker shutdown. Larger HTML files may spend a smaller share of the time starting workers.
+
 ## What did the first 15 pages contain?
 
 The [Web Content Extraction Benchmark (WCXB) subset](../wcxb/PROTOCOL.md) covers 150 articles from 143 domains. The queue uses only reader statuses and output lengths. The [scorer](../wcxb/run.py) counts repeated lowercase Unicode words with Python's `\w+`, just like the local example. Adding matched and extra words recovers each output length. The final newline in the archived article output leaves that count unchanged.

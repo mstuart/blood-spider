@@ -87,6 +87,14 @@ The `gap` field divides the difference in word counts by the larger count. Error
 
 Use local UTF-8 HTML files up to 2 MiB each. The encoded JSON line must fit in 4 MiB. The command exits with `2` for any error, `1` if a reader found no words and there were no errors, or `0` otherwise. It warns on stderr about incomplete results beyond the budget.
 
+For a folder of saved pages, add `--persistent` to reuse one worker per reader. Run this from a source checkout with the matching [Python client](../bindings/python/). The default command works with the CLI alone.
+
+```sh
+python3 -IBS examples/review_articles.py --persistent --budget 8 examples/*.html
+```
+
+The sample folder includes pages with no article. Expect exit code `1`. Increase the budget to see every incomplete result. Both modes keep at most eight ranked records for this command.
+
 ## Separate an announcement from replies
 
 When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Use the CLI built from the same checkout as this example.

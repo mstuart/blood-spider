@@ -7,6 +7,7 @@ import json
 import math
 import os
 import re
+import select
 import signal
 import subprocess
 import threading
@@ -19,7 +20,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from functools import partial
 from ipaddress import IPv4Address, IPv6Address
-from typing import Generic, Literal, TypedDict, TypeVar
+from typing import IO, Generic, Literal, TypedDict, TypeVar
 from urllib.parse import unquote, urlsplit
 
 __all__ = [
@@ -698,7 +699,8 @@ class _Pipes:
         self.output = bytearray()
         self.frame = b""
         self.stderr = bytearray()
-        self.threads: list[threading.Thread] = []
+        self.owners: dict[IO[bytes], threading.Thread] = {}
+        self.aborted = False
         self.inherited = False
         self.group = crawl and os.name == "posix"
         self.proc = subprocess.Popen(
@@ -708,11 +710,15 @@ class _Pipes:
         )
         try:
             _workers.add(self)
-            tasks = (self._read_pages, self._errors) if crawl else (self._send, self._receive, self._errors)
-            for task in tasks:
+            tasks = ((self.proc.stdin, self._send),
+                     (self.proc.stdout, self._read_pages if crawl else self._receive),
+                     (self.proc.stderr, self._errors))
+            for stream, task in tasks:
+                if stream is None:  # Crawls use DEVNULL for stdin.
+                    continue
                 thread = threading.Thread(target=self._run, args=(task,), daemon=True)
                 thread.start()
-                self.threads.append(thread)
+                self.owners[stream] = thread
         except BaseException:
             self.abort()
             raise
@@ -754,6 +760,8 @@ class _Pipes:
                     assert self.request is not None
                     pending = memoryview(self.request)
                 while pending:
+                    if self.aborted:
+                        return
                     written = stream.write(pending)
                     if not written:
                         raise BrokenPipeError("stdin closed")
@@ -765,10 +773,24 @@ class _Pipes:
                     if self.single_use:
                         return  # The worker needs EOF, even on a zero-page batch.
 
+    def _chunks(self, stream: IO[bytes]) -> Iterator[bytes]:
+        # A helper can retain a write end after the CLI exits. On POSIX,
+        # periodically check for cancellation without closing a live reader.
+        poller = select.poll() if hasattr(select, "poll") else None
+        if poller is not None:
+            poller.register(stream, select.POLLIN)
+        while not self.aborted:
+            if poller is not None and not poller.poll(40 if self.group else 500):
+                continue
+            chunk = stream.read(65536)
+            if not chunk or self.aborted:
+                return
+            yield chunk
+
     def _receive(self) -> None:
         assert self.proc.stdout is not None
         with self.proc.stdout as stream:
-            while chunk := stream.read(65536):
+            for chunk in self._chunks(stream):
                 with self.changed:
                     if len(self.output) + len(chunk) > _MAX_OUTPUT:
                         raise SpiderError("Spider exceeded the client output limit")
@@ -829,7 +851,7 @@ class _Pipes:
     def _errors(self) -> None:
         assert self.proc.stderr is not None
         with self.proc.stderr as stream:
-            while chunk := stream.read(65536):
+            for chunk in self._chunks(stream):
                 if len(self.stderr) + len(chunk) > 1024**2:
                     raise SpiderError("Spider exceeded the client output limit on stderr")
                 self.stderr.extend(chunk)
@@ -841,19 +863,27 @@ class _Pipes:
 
     def close_streams(self) -> None:
         for stream in (self.proc.stdin, self.proc.stdout, self.proc.stderr):
-            if stream is not None:
+            if stream is None:
+                continue
+            # FileIO can release the GIL between taking its descriptor and
+            # the system call. Closing it here could let a delayed thread
+            # read or write the next child's pipe. Each live owner closes
+            # its own stream on exit. After fork there are no pump threads.
+            owner = self.owners.get(stream)
+            if self.inherited or owner is None or not owner.is_alive():
                 stream.close()
 
     def abort(self) -> None:
         if self.inherited:
             return  # The finalizer must never signal the parent's worker.
+        self.aborted = True
         self._stop()
         self._kill()
         grace = 0 if self.single_use else min(1, self.timeout)
         if self.mode == "crawl":
             grace = min(0.1, self.timeout)
         deadline = time.monotonic() + grace
-        for thread in self.threads:
+        for thread in self.owners.values():
             thread.join(timeout=max(0, deadline - time.monotonic()))
         self.close_streams()
         self.request = None
@@ -864,7 +894,7 @@ class _Pipes:
         return SpiderError(f"Spider {self.mode} timed out after {self.timeout}s")
 
     def _join_pipes(self, deadline: float) -> None:
-        for thread in self.threads:
+        for thread in self.owners.values():
             thread.join(timeout=max(0, deadline - time.monotonic()))
             if thread.is_alive():
                 raise self._timeout()

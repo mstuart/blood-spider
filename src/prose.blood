@@ -249,14 +249,19 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
     // children first, so narrower ranges precede their enclosing layouts.
     let end = scan.blocks.len()
     let mass = scan.sums[end] - scan.sums[frame.start]
-    let candidate = (tag == "div" || tag == "section") && end - frame.start >= 3 && mass >= 50
+    let container = (tag == "div" || tag == "section") && mass >= 50
+    let candidate = container && end - frame.start >= 3
     let secondary = marked && !(candidate && tag == "div" && frame.linked * 4 <= mass &&
         prose_sidebar_layout(page, frame, scan, mass))
     let news = !secondary && candidate && frame.linked * 4 <= mass &&
         prose_news_paragraphs(page, frame, scan)
     if news { weight = 5 }
-    if secondary || weight > 0 || candidate {
-        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, news, linked: frame.linked })
+    // A pair can qualify for the unique brief fallback on a link-heavy
+    // page. Give it no weight in ordinary story selection.
+    let pair = !secondary && weight == 0 && container && end - frame.start == 2 &&
+        frame.linked * 4 <= mass && prose_news_pair(page, frame, scan)
+    if secondary || weight > 0 || candidate || pair {
+        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, news: news || pair, linked: frame.linked })
     }
 }
 

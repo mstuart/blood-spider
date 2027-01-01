@@ -1,0 +1,41 @@
+namespace spider
+
+test "prose isolates a single two paragraph report with a long citation before a news index" {
+    let first = "The bridge across the river will reopen on Monday following work to strengthen the deck and renew the cycle lane along the north side. Work began last autumn after riders spotted cracks along the path near the local station."
+    let source = "the latest schedule released by the city transport office on Friday"
+    let end = "buses will return to the old route on Tuesday and stop outside the central library."
+    let second = "According to <a href='/local'>$source</a>, $end"
+    let body = "<div class='news-text'><p>$first</p><p>$second</p><p></p></div>"
+    let lead = "<p>City service is back in time for the new year.</p>"
+    let links = "<a href='/'>More routes</a>".repeat(18)
+    let story = "<div class='article-block'>$lead$body$links</div>"
+    let preview = "<h3><a href='/more'>More on the changes planned for our city</a></h3>"
+    let summary = "<p>Other routes open to all travelers this weekend on the north coast.</p>"
+    let index = "$preview$summary".repeat(24)
+    let html = "$story<div class='news-list'>$index</div>"
+    assert prose_text(html)? == "$first\nAccording to $source, $end"
+    assert prose_markdown(html)? == "$first\n\nAccording to [$source](/local), $end\n"
+    assert prose_text(story)?.contains("City service")
+    assert prose_text("$story$html")?.contains("Other routes")
+    assert prose_text("$story<article>$index</article>")?.starts_with("Other routes")
+}
+
+test "prose does not promote previews or linked headlines as two paragraph reports" {
+    let line = "The morning ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let pair = "<p>$line $line</p><p>$line</p>"
+    let title = "<a href='/'>See other routes</a>"
+    let index = "<h3>$title</h3><p>Other routes open to all travelers this weekend on the north coast.</p>".repeat(24)
+    let body = "<section class='news_text'>$pair</section>"
+    assert prose_text("<div class='story'>$body</div>$index")? == "$line $line\n$line"
+    for html in [body, "<div class='article-card'>$body</div>", "<div class='story preview'>$body</div>",
+        "<div class='teaser'><div class='story'>$body</div></div>",
+        "<div class='story'><div class='item-body'>$pair</div></div>"] {
+        assert prose_text("$html$index")?.contains("Other routes")
+    }
+    for partial in ["<h2>$title</h2>$pair", "<p>$title</p>$pair", "<div>$pair</div>",
+        "<p>$line $line $line</p><p>$title</p>", "<p>$line $line $line</p><p>Short summary.</p>",
+        "<p>$line $line</p><p><a href='/'>$line</a> $line</p>"] {
+        let html = "<div class='story'><div class='news-text'>$partial</div></div>"
+        assert prose_text("$html$index")?.contains("Other routes")
+    }
+}

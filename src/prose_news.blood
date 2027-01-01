@@ -51,3 +51,27 @@ priv fn prose_news_paragraphs(page: bsoup.Soup, frame: ProseFrame, scan: ProseSc
     }
     false
 }
+
+// A short report may cite a source with a long inline link. Check link
+// density across both paragraphs in prose_region, but require substantial
+// unlinked text in each. An empty trailing paragraph produces no block.
+priv fn prose_news_pair(page: bsoup.Soup, frame: ProseFrame, scan: ProseScan) -> bool {
+    if frame.direct > 0 || !article_marker(page, frame.node).split_whitespace().any({ part =>
+        part == "news-text" || part == "newstext" }) { return false }
+    for i in frame.start..scan.blocks.len() {
+        let part = scan.blocks[i]
+        if part.mass < 16 || page.name(part.node) != "p" || page.parent(part.node) != .Some(frame.node) ||
+            md_story_module(article_marker(page, part.node)) || !prose_column_allowed(page, part.node) { return false }
+    }
+    let parent = page.parent(frame.node) ?? return false
+    if page.name(parent) != "article" && !article_marker(page, parent).split_whitespace().any({ token =>
+        token == "article" || token == "story" || token == "article-block" || token == "story-block" }) { return false }
+    // A linked headline can disappear from the block list altogether.
+    for child in page.children(frame.node) {
+        if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
+        if page.name(child) != "p" { return false }
+        if child != scan.blocks[frame.start].node && child != scan.blocks[frame.start + 1].node &&
+            !page.text(child).trim().is_empty() { return false }
+    }
+    md_story_context(page, frame.node)
+}

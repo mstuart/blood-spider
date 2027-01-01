@@ -49,6 +49,34 @@ Start with a trusted URL on a site you have permission to crawl. Use `follow` to
 | [Node.js](../bindings/javascript/README.md#stream-live-pages) | `const pages = spider.crawlPages(url, { follow: "a.product" })` | Break out of `for await` or call `await pages.close()`. |
 | [Rust](../bindings/rust/README.md#stream-live-pages)          | `spider.crawl_pages(url, CrawlOptions::default())?`             | Call `close()` or drop the stream.                      |
 
+### Stream articles and collections
+
+Use the [article reader](articles.md) for story text and publisher metadata or the [collection reader](collections.md) for directories and schedules where short links matter. Each call starts a separate crawl. Spider extracts the text before sending records to your application.
+
+| Client example | Read stories | Read listings with likely controls removed |
+| --- | --- | --- |
+| [Python](../bindings/python/examples/crawl_readers.py) | `spider.crawl_articles(url)` | `spider.crawl_collections(url, filter_controls=True)` |
+| [Node.js](../bindings/javascript/examples/crawl_readers.mjs) | `spider.crawlArticles(url)` | `spider.crawlCollections(url, { filterControls: true })` |
+| [Rust](../bindings/rust/examples/crawl_readers.rs) | `spider.crawl_articles(url, options)?` | `spider.crawl_collections(url, options, true)?` |
+
+In Rust, start with `CrawlOptions::default()` for `options`. To turn off the extra menu and filter detection, pass `false` as the last argument in Rust or omit the filter option in Python and Node.js. Filtering affects the extracted text only. Use `follow` to select links.
+
+Read `article.text` from each `CrawlArticle` or `collection.text` from each `CrawlCollection`. Store `source` as the URL Spider fetched. It's the final same-origin URL after redirects. Keep `article.canonical` separately as the publisher's preferred URL. It can be empty, relative or on another site.
+
+Spider follows links even when it omits a page with no matching text. A navigation index still counts toward `limit`, and the first record can come from a linked story. The timeout for each `next()` includes the wait across skipped pages.
+
+The examples in the table follow `a.entry` links one level deep and print one JSON object per result. They use four jobs and a [rolling window](rolling.md#read-https-pages-as-they-arrive) of four, with no delay or retries. Use these settings only where the site permits them. In Rust, pass a `CrawlSchedule` to `crawl_articles_with_schedule` or `crawl_collections_with_schedule`.
+
+Each example takes `articles` or `collections`, followed by an HTTPS URL and the path to your trusted [HTTPS helper](https.md). For Node.js, copy `crawl_readers.mjs` into a project with `blood-spider` installed. Replace the URL and helper path in this command.
+
+```sh
+node crawl_readers.mjs articles https://example.org/news/ /usr/local/bin/spider-pool
+```
+
+### Finish or cancel a crawl
+
+If a reader finishes without finding any text, Spider exits with code 1. Python raises `SpiderError`, Node.js rejects the read with `SpiderError` and Rust yields an `Err`. Check every Rust result with `?` to propagate the error. The [cancellation steps](#stream-live-pages) apply to all three streams.
+
 Read to the end to check that the crawl succeeded. A later request can fail after several pages arrive. If your application needs a complete catalog, stage the rows until the iterator finishes. Stopping early cancels the CLI and skips the final status check. On Windows, an HTTPS request already running in curl can continue until its deadline.
 
 For HTTPS, install curl 8.4 or later. To resume an interrupted crawl or apply a schema only to linked items, use the [CLI with a journal](detail.md).

@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.44](CHANGELOG.md) | [Stop a pending Node.js crawl](docs/integrations.md#finish-or-cancel-a-crawl), [wait through iframe reloads](docs/browser.md#authorize-assets-and-frames) and [diagnose large HTTPS windows](docs/rolling.md#read-https-pages-as-they-arrive). |
+| [0.45](CHANGELOG.md) | [Stop helpers on a batch timeout](docs/integrations.md) and [skip links padded with nonbreaking spaces](benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045). |
+| [0.44](https://github.com/mstuart/blood-spider/releases/tag/v0.44.0) | [Stop a pending Node.js crawl](docs/integrations.md#finish-or-cancel-a-crawl), [wait through iframe reloads](docs/browser.md#authorize-assets-and-frames) and [diagnose large HTTPS windows](docs/rolling.md#read-https-pages-as-they-arrive). |
 | [0.43](https://github.com/mstuart/blood-spider/releases/tag/v0.43.0) | [Stream articles from Python, Node.js or Rust](docs/integrations.md#stream-articles-and-collections), [follow a moved column](docs/memory.md#recover-a-moved-column) and [wait on the active iframe](docs/browser.md#authorize-assets-and-frames). |
 | [0.42](https://github.com/mstuart/blood-spider/releases/tag/v0.42.0) | [Resume a crawl with a request window](docs/journal-window.md), [find an enclosing element](docs/query.md#find-the-nearest-enclosing-element) and [wait for several API responses](docs/browser.md#wait-for-several-responses-from-one-interaction). |
 | [0.41](https://github.com/mstuart/blood-spider/releases/tag/v0.41.0) | [Check saved table headings](docs/memory.md#how-spider-resolves-disagreements), [schedule requests from your client](docs/integrations.md#schedule-concurrent-requests), [match a path inside `:has()`](docs/query.md#select-a-parent-with-a-specific-child-path) and [replace an export file safely](docs/pipeline.md#replace-an-export-file-safely). |
@@ -487,11 +488,11 @@ We used these pages to improve Spider. Check a fresh sample from your own sites 
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
-| [625 Russian news pages](benchmarks/ispras/RESULTS.md#compare-later-builds) | 0.44 prose text, word F1 | 0.8929 | 0.8652 |
-| [191 newer news articles](benchmarks/publishers/PROSE.md#check-for-regressions-in-044) | 0.44 prose Markdown, word F1 | 0.9446 | 0.9233 |
-| [1,171 older news pages](benchmarks/daniel/LAYOUTS.md) | 0.44 prose text, word F1 | 0.8224 | 0.8535 |
+| [625 Russian news pages](benchmarks/ispras/RESULTS.md#compare-later-builds) | 0.45 prose text, word F1 | 0.8929 | 0.8652 |
+| [191 newer news articles](benchmarks/publishers/PROSE.md#check-for-regressions-in-045) | 0.45 prose Markdown, word F1 | 0.9447 | 0.9233 |
+| [1,171 older news pages](benchmarks/daniel/LAYOUTS.md) | 0.45 prose text, word F1 | 0.8226 | 0.8535 |
 
-Spider 0.44 returned text on all 625 Russian pages. It scored higher than Trafilatura on 58 sites, lower on 28 and tied on 19. We reviewed errors on this sample and used them to change the reader. The [first comparison](benchmarks/ispras/RESULTS.md) shows how Spider performed before those changes. On older pages the [article reader](benchmarks/daniel/DEVELOPMENT.md) can keep useful text the prose reader drops.
+Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafilatura on 58 sites, lower on 28 and tied on 19. We reviewed errors on this sample and used them to change the reader. The [first comparison](benchmarks/ispras/RESULTS.md) shows how Spider performed before those changes. On older pages the [article reader](benchmarks/daniel/DEVELOPMENT.md) can keep useful text the prose reader drops.
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 

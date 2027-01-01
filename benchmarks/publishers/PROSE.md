@@ -92,3 +92,12 @@ python3 -IBS "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.
 p=benchmarks/publishers
 python3 -IBS "$p/prose.py" --verify "$p/layouts44.json" --against "$p/layouts43.json"
 ```
+
+## Check for regressions in 0.45
+
+On one page, [Spider 0.45](layouts45.json) dropped 24 extra words while keeping all 722 matches from [0.44](layouts44.json). Matching four-word sequences rose from 710 to 716 in both modes. The other 190 pages were unchanged. Average word F1 across sites rose from 0.94470 to 0.94479 for text and from 0.94460 to 0.94468 for Markdown.
+
+```sh
+p=benchmarks/publishers
+python3 -IBS "$p/prose.py" --verify "$p/layouts45.json" --against "$p/layouts44.json"
+```

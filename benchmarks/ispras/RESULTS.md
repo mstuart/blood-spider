@@ -84,6 +84,10 @@ Against 0.43, both modes improved on two pages from two sites. The remaining 623
 
 Against Trafilatura, Spider text won on 309 pages, lost on 126 and tied on 190. By site, it won on 58, lost on 28 and tied on 19. Markdown won on 57 sites, lost on 31 and tied on 17. The paired 95% intervals for the site difference were +0.0111 to +0.0468 for text and +0.0082 to +0.0443 for Markdown. These intervals describe variation across these sites. They cannot account for tuning the reader on the same examples. Use the first measurement above to assess performance before we reviewed these examples.
 
+### What changed in 0.45?
+
+[Spider 0.45](layouts45.json) removed 13 extra words across seven pages from two sites. Both prose modes kept every matching word from [0.44](layouts44.json). The other 618 pages tied. Average word F1 across sites rose from 0.89289 to 0.89293 for text and from 0.89021 to 0.89024 for Markdown.
+
 ### Verify later builds
 
 From the repository root, verify the saved counts without a browser, third-party packages or the original pages.
@@ -94,13 +98,14 @@ python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts44.json" --against "$r/layouts43.json"
+python3 -IBS "$r/development.py" --verify "$r/layouts45.json" --against "$r/layouts44.json"
 ```
 
 To check a new reader, use the [offline Python environment and data](EXPERIMENT.md#replay-the-readers-offline). Set `work` to a directory outside the checkout with `russian.json`. Choose a new report path.
 
 ```sh
 "$py" -IB "$r/development.py" --measure "$work/build.json" \
-  --spider ./spider --source "$work/russian.json" --against "$r/layouts44.json"
+  --spider ./spider --source "$work/russian.json" --against "$r/layouts45.json"
 "$py" -IB "$r/development.py" --replay "$work/build.json" \
   --spider ./spider --source "$work/russian.json"
 ```

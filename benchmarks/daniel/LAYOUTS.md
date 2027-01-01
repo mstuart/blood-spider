@@ -1,5 +1,30 @@
 # Prose extraction on older news layouts
 
+## Which pages changed in 0.45?
+
+The [0.45 prose reader](layouts45.json) skips a block of links when the only text outside the links is spacing. Nonbreaking spaces and ordinary spaces now give the same result in the [navigation tests](../../src/prose_padding_tests.blood).
+
+Compared with [0.44](layouts44.json), both modes improved word F1 on 19 pages, scored lower on one and tied on 1,151. Text removed 482 extra words and Markdown removed 492. Each lost 13 matching words across two Chinese pages. One of those pages scored higher overall. On the page that scored lower, Spider dropped a group of 20 links. The result went from 240 words with 90 matches to 182 words with 79 matches.
+
+The [occurrence check](layout_losses.py) replayed all 20 changed pages against the complete references. Neither mode lost any matching sequences of two, three or four consecutive words. Shared vocabulary can account for isolated matches. A link can still contain useful information. Check linked passages when you process a new archive.
+
+The average word F1 across the 385 sites rose from 0.82245 to 0.82260 for text and from 0.81756 to 0.81774 for Markdown. Trafilatura still scored higher on this development sample. Eight pages still returned no body.
+
+Verify the saved measurements with the standard library.
+
+```sh
+d=benchmarks/daniel
+python3 -IBS "$d/test_layout_losses.py"
+python3 -IBS "$d/compare_prose.py" "$d/layouts44.json" "$d/layouts45.json"
+```
+
+To check individual matches, use the [DAnIEL comparison environment](README.md) with network access disabled. Supply the original archive and both executables.
+
+```sh
+"$py" -IB "$d/layout_losses.py" --padding --archive "$work/waddle.tar.gz" \
+  --before "$spider044" --after "$spider045"
+```
+
 ## Check for regressions in 0.44
 
 [Spider 0.44](layouts44.json) matched [0.43](layouts43.json) on all 1,171 pages in both modes, including eight empty results. Mean word F1 across sites remained 0.82245 for text and 0.81756 for Markdown. For this archive, try the [article reader](RESULTS.md) first.

@@ -58,11 +58,13 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts41.json" "$d/layouts42.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts42.json" "$d/layouts43.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts43.json" "$d/layouts44.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts44.json" "$d/layouts45.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts44.json" --against "$p/layouts43.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts45.json" --against "$p/layouts44.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -76,6 +78,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts44.json" --against "$r/layouts43.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts45.json" --against "$r/layouts44.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py

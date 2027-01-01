@@ -19,7 +19,9 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [current snapshot](results-menus.json) differs from the previous one on a single development page. Removing a repeated menu raised word F1 from 0.764 to 0.992. Spider dropped 1,944 extra words and lost 15 matched words. All 150 comparison outputs stayed identical.
+Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [grid snapshot](results-grids.json) changes two development pages. It drops 462 extra words without losing any reference words or four-token matches. The other 328 development pages and all 150 comparison pages match the previous snapshot.
+
+Use `--snapshot menus` for the guide reader. Its [menu snapshot](results-menus.json) differs from the previous one on a single development page. Removing a repeated menu raised word F1 from 0.764 to 0.992. Spider dropped 1,944 extra words and lost 15 matched words. All 150 comparison outputs stayed identical.
 
 Use `--snapshot boundaries` to check the [previous snapshot](results-boundaries.json). It records five changes on 330 development pages and one on the other 150 since 0.70. All six improved on both page-level measures. One lost two matched words. [See the comparison](../wcxb/boundaries/#what-changed-since-070). To check the [0.70 snapshot](results70.json), add `--snapshot 0.70`. That snapshot includes [four gains and two losses](../regions/READERS70.md#when-did-the-story-change). The other 474 outputs match 0.69. To check the [0.69 snapshot](results69.json), add `--snapshot 0.69`.
 

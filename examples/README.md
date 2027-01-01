@@ -6,6 +6,7 @@ Choose a task and run it on the saved HTML. The commands work offline.
 - [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
 - [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
 - [Separate an announcement from replies](#separate-an-announcement-from-replies) before quoting a time.
+- [Find the right library fee](#find-the-right-library-fee) when linked cards contain several prices.
 - [Choose articles to review](#choose-articles-to-review) when you can only inspect a few files.
 - [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
 
@@ -59,6 +60,26 @@ In [moved.html](moved.html), only the witness still matches. This command also e
 ```
 
 The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Find the right library fee
+
+These two examples need the experimental reader in this checkout. The published 0.70.0 binary reports the same version. Use the executable you built from this source.
+
+**How much does it cost to replace a lost library card?** The [announcement](articles/library-news.html) includes three linked previews between the opening and closing paragraphs.
+
+```sh
+./spider article examples/articles/library-news.html --text
+```
+
+The two paragraphs say the card is **free from Monday**. The reader skips the preview about printing. If you want to check the unrelated prices, run the same file through `./spider markdown examples/articles/library-news.html`.
+
+**How much does it cost to print in color?** On the [services page](articles/library-services.html), the prices and booking instructions are inside links. Keep the descriptions with their destinations.
+
+```sh
+./spider markdown examples/articles/library-services.html --focus
+```
+
+Look for **20 cents a page** in the link to `/printing`. The five-dollar charge belongs to `/bags`. The room link gives a booking window and no price.
 
 ## Choose articles to review
 

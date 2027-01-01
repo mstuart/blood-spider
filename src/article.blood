@@ -414,8 +414,9 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
         note_article_list(page, child, start, mut state.lines)
     }
     if tag == "article" { state.story_depth -= 1 }
-    if tag == "div" && !frame.gallery && !frame.linked && mark.contains("post-list") {
-        note_post_list(page, child, start, mut state)
+    if tag == "div" && !frame.gallery && !frame.linked && mark.contains("list") {
+        if mark.contains("post-list") { note_post_list(page, child, start, mut state) }
+        if preview_grid(mark) { note_preview_grid(page, child, start, mut state) }
     }
     if (tag == "section" || tag == "div") && !frame.gallery && !frame.linked &&
         articles == state.article_count && headlines == state.headlines && start < state.lines.len() &&

@@ -36,6 +36,8 @@ The second command prints the two paragraphs as plain text. Use `--output story.
 
 ## Check a batch before importing it
 
+[Find the right library fee](../examples/README.md#find-the-right-library-fee) on two pages with linked cards. In an article, Spider can omit a grid of thumbnail previews when at least two substantial paragraphs remain. A standalone list keeps its previews. On a service directory, try `markdown --focus` to keep a run of three or more linked headings and descriptions together. Check the surrounding text before using a price. Recommendations can have the same layout as a directory.
+
 [Choose articles to review](../examples/README.md#choose-articles-to-review) with a fixed budget. The example compares word counts from `article` and `prose` on the same saved file. A large gap can point to duplicated text or a missing table. Read the original before choosing either answer.
 
 ## Keep the byline separate from the biography

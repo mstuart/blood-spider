@@ -51,3 +51,50 @@ test "focus requires contiguous definitions with independent prose evidence" {
     let index = "$heading<p><a href='/index'>$text</a></p>$links"
     assert !document_expands("<article>${index.repeat(3)}</article>",3)?
 }
+
+priv fn focus_trail_intro() -> str {
+    "<p>The reserve opens its southern gate after the first train arrives. Check the departure board before returning to the station.</p>"
+}
+
+priv fn focus_trail_card(place: str) -> str {
+    "<a href='/$place'><div><h3>Trail to the $place</h3><p>Follow the path along the edge of the $place.</p></div></a>"
+}
+
+test "focus keeps headings and descriptions together in a linked directory" {
+    let lead = focus_trail_intro().repeat(2)
+    let bay = focus_trail_card("bay")
+    let wood = focus_trail_card("wood")
+    let reef = focus_trail_card("reef")
+    let cards = "$bay$wood$reef"
+    let out = focus_markdown("<main><h1>Ways to reach the shore</h1>$lead<section>$cards</section></main>")?
+    assert out.contains("Trail to the bay") && out.contains("edge of the bay.](/bay)")
+    assert out.contains("Trail to the wood") && out.contains("edge of the wood.](/wood)")
+    assert out.contains("Trail to the reef") && out.contains("edge of the reef.](/reef)")
+}
+
+test "focus requires adjacent linked cards in the same main region" {
+    let lead = focus_trail_intro()
+    let bay = focus_trail_card("bay")
+    let wood = focus_trail_card("wood")
+    let pair = "$bay$wood"
+    let last = focus_trail_card("reef")
+    let cards = "$pair$last"
+    assert document_expands("<main>$lead$cards</main>",1)?
+    let badge = cards.replace("</h3>","</h3><span>New</span>")
+    assert document_expands("<main>$lead$badge</main>",1)?
+    assert !document_expands("<main>$lead$cards</main>",0)?
+    assert !document_expands("<main>$cards</main>",1)?
+    assert !document_expands("<main>$lead$pair</main>",1)?
+    assert !document_expands("<main>$lead$pair Notice $last</main>",1)?
+    assert !document_expands("<main>$lead$pair<div>$last</div></main>",1)?
+    for tag in ["nav","aside","article","header","footer","form"] {
+        assert !document_expands("<main>$lead<$tag>$cards</$tag></main>",1)?
+    }
+    for attr in ["role='dialog'","role='navigation'","class='related'","class='share'"] {
+        assert !document_expands("<main>$lead<div $attr>$cards</div></main>",1)?
+    }
+    for changed in [last.replace("href","data-href"),last.replace("/reef","#reef"),
+        last.replace("h3","span"),last.replace("<p>","<p hidden>")] {
+        assert !document_expands("<main>$lead$pair$changed</main>",1)?
+    }
+}

@@ -45,6 +45,17 @@ story = json.loads(run("article", EXAMPLE))
 assert story == dict(title="Harbor ferry adds an evening crossing", author="Ada Lane",
                      published="2026-06-18T09:00:00Z", canonical="https://example.org/harbor/ferry",
                      text=TEXT, blocks=2)
+news = EXAMPLE.parent / "articles/library-news.html"
+services = EXAMPLE.parent / "articles/library-services.html"
+announcement = run("article", news, "--text")
+assert len(announcement.strip().split("\n\n")) == 2
+assert "free of charge" in announcement and "20 cents" not in announcement
+assert "20 cents" in run("markdown", news)
+directory = run("markdown", services, "--focus")
+for detail, destination in (("20 cents", "/printing"), ("five dollars", "/bags"), ("two weeks", "/rooms")):
+    assert directory.count(detail) == 1 and directory.count(f"]({destination})") == 1
+    label = directory.split(f"]({destination})")[0].rsplit("[", 1)[-1]
+    assert detail in label
 assert run("article", GUIDE, "--text", status=1) == ""
 guide = json.loads(run("article", GUIDE, "--resolve-streams"))
 assert guide["title"] == "How to photograph a changing shoreline"

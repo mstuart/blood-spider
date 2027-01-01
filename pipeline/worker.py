@@ -3,6 +3,7 @@
 import asyncio
 from contextlib import suppress
 from hashlib import sha256
+from http.client import IncompleteRead
 import inspect
 import math
 import os
@@ -356,7 +357,15 @@ async def attempt(call, slot, job, timeout, *, claimed_at=None):
             renewal = asyncio.timeout_at(deadline)
             try:
                 async with renewal:
-                    response = await call("renew", lease)
+                    try:
+                        response = await call("renew", lease)
+                    except (OSError, IncompleteRead):
+                        # Only an active token can renew. Retry here, outside
+                        # the blocking call that may outlive cancellation,
+                        # keeping the original deadline and dispatch time.
+                        if loop.time() >= deadline:
+                            return
+                        response = await call("renew", lease)
             except TimeoutError:
                 if not renewal.expired():
                     raise

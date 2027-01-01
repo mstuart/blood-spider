@@ -25,7 +25,9 @@ sys.path.insert(0, str(ROOT))
 
 from pipeline.remote import Handler, Remote, authorization
 from pipeline.store import DDL, Queue, initialize
-from pipeline.worker import Slot, attempt, middleware, read_frame, read_records, run_timed, spawn, worker as run_worker
+from pipeline.worker import (
+    Slot, attempt, middleware, read_frame, read_records, run_timed, spawn, work, worker as run_worker,
+)
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -235,10 +237,12 @@ async def stalled_leases(job):
                 return job
             assert action == "renew", actions
             renewals.append(time.monotonic())
-            if persistent and len(renewals) == 1:
-                # Spend more than one heartbeat waiting for a valid reply.
-                time.sleep(1.25)
-            else:
+            if len(renewals) == 1:
+                if persistent:
+                    # Spend more than one heartbeat waiting for a lost reply.
+                    time.sleep(1.25)
+                raise ConnectionResetError
+            if not persistent or len(renewals) > 2:
                 release.wait(10)
             return {"accepted": True}
 
@@ -251,15 +255,14 @@ async def stalled_leases(job):
             assert actions == ["claim", "claim"] and slot.request_id == 0
             return
         assert children[persistent].returncode is not None and slot.process is None
-        assert actions == ["claim"] + ["renew"] * (2 if persistent else 1) + ["claim"], actions
-        # The replacement can start three seconds after the last accepted
-        # request. Allow scheduling slack for reaping and the final claim,
-        # but never a fresh lease interval from receipt of the delayed reply.
+        assert actions == ["claim"] + ["renew"] * (3 if persistent else 2) + ["claim"], actions
+        # Count from the original dispatch, even if the retry succeeds.
+        # Allow scheduling slack for reaping and the final claim.
         last = renewals[0] if persistent else started
         elapsed = time.monotonic() - last
         assert elapsed < 3.5, (elapsed, renewals)
         if persistent:
-            assert renewals[1] - renewals[0] < 2, renewals
+            assert renewals[2] - renewals[0] < 2, renewals
 
     assert job["plan"]["lease_seconds"] == 3
     try:
@@ -512,6 +515,111 @@ def lost_claims(db, run, worker, env):
     with sqlite3.connect(db) as conn:
         # An empty poll should leave no receipt.
         assert conn.execute("SELECT count(*) FROM claim_receipts").fetchone() == (2,)
+
+
+async def lost_renewals(directory, plan):
+    path = Path(directory, "renewals.json")
+    db = Path(directory, "renewals.db")
+    signature = middleware([])[0]
+    seeds = [dict(url=f"https://example.org/{i}") for i in range(4)]
+    path.write_text(json.dumps(dict(plan, per_origin=2, max_attempts=1, seeds=seeds)))
+    initialize(db, path, signature)
+    loop = asyncio.get_running_loop()
+    renewed = {seed: asyncio.Event() for seed in range(1, 5)}
+    deliveries = {seed: [] for seed in renewed}
+
+    class Disconnect(Remote):
+        def __init__(self):
+            pass  # This transport never opens a socket.
+
+        def request(self, action, body):
+            message = json.loads(body)
+            if action != "renew":
+                return Queue(db).call(action, message)
+            seed = message["id"]
+            deliveries[seed].append(body)
+            first = len(deliveries[seed]) == 1
+            if first and seed == 3:
+                raise ConnectionResetError("lost before delivery")
+            reply = Queue(db).call(action, message)
+            assert reply["accepted"]
+            if first and seed == 1:
+                raise ConnectionResetError("lost after commit")
+            if first and seed == 4:
+                raise IncompleteRead(b"{", 16)
+            loop.call_soon_threadsafe(renewed[seed].set)
+            return reply
+
+    class SyntheticSlot(Slot):
+        async def run(self, job):
+            await renewed[job["id"]].wait()
+            record = dict(key=str(job["id"]), source=job["url"], data={})
+            return dict(records=[record], filtered=0)
+
+    args = SimpleNamespace(spider=Path(sys.executable), workers=2, persistent=True,
+                           middleware=[], timeout=5, idle_timeout=0)
+    with patch("pipeline.worker.Slot", SyntheticSlot):
+        async with asyncio.timeout(6):
+            assert await work(Disconnect(), args) == 0
+    for seed, bodies in deliveries.items():
+        assert len(bodies) == (1 if seed == 2 else 2) and len(set(bodies)) == 1
+    report = Queue(db).status()
+    assert report["attempts"] == report["done"] == report["records"] == 4, report
+
+    slot = SyntheticSlot(None, False, [])
+    renewed[1].clear()
+    requests = []
+
+    # Lose the lease between deliveries. A retry must not follow the seed
+    # onto its replacement token, or publish the original worker's rows.
+    db = Path(directory, "replaced.db")
+    path.write_text(json.dumps(dict(plan, max_attempts=2, seeds=seeds[:1])))
+    initialize(db, path, signature)
+    queue = Queue(db)
+    with patch("pipeline.store.time.time", return_value=10) as clock:
+        job = queue.call("claim", {"hooks": signature})
+
+        async def replace(action, message):
+            assert action == "renew"
+            requests.append(message.copy())
+            reply = queue.call(action, message)
+            if len(requests) == 1:
+                assert reply["accepted"]
+                clock.return_value += plan["lease_seconds"]
+                assert not queue.call("renew", message)["accepted"]
+                replacement = queue.call("claim", {"hooks": signature})
+                assert replacement["id"] == job["id"] and replacement["token"] != job["token"]
+                raise ConnectionResetError
+            assert not reply["accepted"]
+            return reply
+
+        await attempt(replace, slot, job, 5, claimed_at=loop.time() - 1)
+        assert requests == [dict(id=job["id"], token=job["token"])] * 2
+        report = queue.status()
+        assert report["leased"] == 1 and not report["records"], report
+
+    async def lost(action, message):
+        assert action == "renew"
+        requests.append(message.copy())
+        raise IncompleteRead(b"{", 16)
+
+    requests.clear()
+    try:
+        await attempt(lost, slot, job, 5, claimed_at=loop.time() - 1)
+        raise AssertionError("ignored two interrupted replies")
+    except IncompleteRead:
+        assert len(requests) == 2 and requests[0] == requests[1]
+
+    # A transport error may arrive after the deadline before asyncio's
+    # timeout callback gets a turn. Don't dispatch a replay in that gap.
+    async def late(action, message):
+        now.return_value += plan["lease_seconds"]
+        await lost(action, message)
+
+    requests.clear()
+    with patch.object(loop, "time", return_value=loop.time()) as now:
+        await attempt(late, slot, job, 5, claimed_at=loop.time() - 1)
+    assert len(requests) == 1
 
 
 async def failure_receipts(db):
@@ -836,6 +944,7 @@ def main(binary):
 
         asyncio.run(cancellation_boundaries())
         asyncio.run(middleware_failures(directory))
+        asyncio.run(lost_renewals(directory, plan))
         if os.name == "posix":
             terminated_workers(exe, env, plan, directory)
 

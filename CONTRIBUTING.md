@@ -15,6 +15,13 @@ Use Node.js 24, Info-ZIP, and Python 3. Set `CHROMIUM_PATH` to an installed Chro
 ```sh
 cd docs
 npm ci --ignore-scripts
+```
+
+The site and the [GitHub documentation index](docs/README.md) share the `pages` and `guideGroups` lists in `docs/build.mjs`. If you change either list, run `node build.mjs --write-index` from `docs/` and commit the updated `docs/README.md`. The site build fails if the index is out of date.
+
+Run the checks from `docs/`.
+
+```sh
 npm run check
 npm test
 python3 -IB ../scripts/check_doc_links.py

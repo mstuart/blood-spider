@@ -641,7 +641,8 @@ article .ctas {
   text-underline-offset: 4px;
 }
 aside a:hover,
-aside a.active,
+aside a[aria-current],
+.jump a[aria-current],
 article a:not(.primary):hover {
   color: var(--accent);
 }
@@ -833,7 +834,6 @@ dialog::backdrop {
 .searchbox input {
   width: 100%;
   min-width: 0;
-  outline: 0;
   background: transparent;
   border: 0;
 }
@@ -864,8 +864,15 @@ dialog::backdrop {
   color: var(--copy);
   text-align: right;
 }
-#results p {
-  padding: 22px;
+dialog p:not(.visually-hidden) {
+  padding: 32px 32px 12px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @media (max-width: 1240px) {
   .head {

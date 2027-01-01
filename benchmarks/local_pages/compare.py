@@ -26,11 +26,19 @@ def unique(pairs):
     return result
 
 
+def resolve_path(path):
+    try:
+        return path.resolve()
+    except RuntimeError:
+        # Python 3.12 raises RuntimeError for symlink loops.
+        raise ValueError("could not resolve local path") from None
+
+
 def snapshot(root, filename):
     if not isinstance(filename, str) or not filename or "://" in filename or "\\" in filename:
         raise ValueError("use a relative HTML path")
     name = Path(filename)
-    if name.is_absolute() or ".." in name.parts or (root / name).resolve() != root / name:
+    if name.is_absolute() or ".." in name.parts or resolve_path(root / name) != root / name:
         raise ValueError("expected a file inside the manifest directory without symlinks")
     path = root / name
     if not path.is_file():
@@ -76,9 +84,13 @@ def pages(manifest):
         yield row, html, item["reference"]
 
 
-def measure(manifest, binary, retry, spider, trafilatura):
+def binary_hash(binary):
     with binary.open("rb") as stream:
-        build = hashlib.file_digest(stream, "sha256").hexdigest()
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def measure(manifest, binary, retry, spider, trafilatura):
+    build = binary_hash(binary)
     rows = []
     for row, html, reference in pages(manifest):
         kind = row["kind"]
@@ -88,6 +100,9 @@ def measure(manifest, binary, retry, spider, trafilatura):
         ):
             row[name] = score(reference, text, status, kind)
         rows.append(row)
+    # Later pages can start new workers, even in persistent mode.
+    if binary_hash(binary) != build:
+        raise ValueError("Spider executable changed during measurement")
     return dict(python=platform.python_version(), spider_sha256=build,
                 resolve_streams=retry, summary=summarize(rows), rows=rows)
 
@@ -100,7 +115,7 @@ def main():
     parser.add_argument("--persistent", action="store_true", help="reuse Spider workers between pages")
     args = parser.parse_args()
     try:
-        binary = args.spider.resolve()
+        binary = resolve_path(args.spider)
         if not binary.is_file() or not os.access(binary, os.X_OK):
             raise ValueError("--spider must point to an executable file")
         for name, pin in PINS.items():
@@ -109,7 +124,7 @@ def main():
         from peers import persistent_spider, read_spider, read_trafilatura
         workers = persistent_spider(binary) if args.persistent else nullcontext(read_spider)
         with workers as spider:
-            result = measure(args.manifest.resolve(), binary, args.resolve_streams, spider, read_trafilatura)
+            result = measure(resolve_path(args.manifest), binary, args.resolve_streams, spider, read_trafilatura)
     except ImportError:
         parser.error("install benchmarks/local_pages/requirements.txt in the active environment")
     except OSError:

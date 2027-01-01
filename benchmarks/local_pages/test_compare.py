@@ -49,6 +49,17 @@ class ComparisonTests(unittest.TestCase):
         for hidden in (received[0], self.item["reference"], self.page.name, str(self.root)):
             self.assertNotIn(hidden, json.dumps(report))
 
+    def test_changed_executable_discards_report(self):
+        binary = self.root / "reader"
+        binary.write_bytes(b"first build")
+
+        def peer(html, kind):
+            binary.write_bytes(b"second build")
+            return "", "empty"
+
+        with self.assertRaisesRegex(ValueError, "executable changed"):
+            compare.measure(self.manifest, binary, False, lambda *args: ("", "empty"), peer)
+
     def test_invalid_manifest(self):
         for data in ([], {}, [dict(self.item, site="")], [dict(self.item, extra=1)],
                      [self.item, self.item], [self.item, dict(self.item, id="two")],
@@ -62,6 +73,24 @@ class ComparisonTests(unittest.TestCase):
         self.manifest.write_text('[{"id":"a","id":"b"}]', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "repeated field"):
             list(compare.pages(self.manifest))
+
+    def test_symlink_loop_is_input_error(self):
+        loop = self.root / "private-loop.html"
+        loop.symlink_to(loop.name)
+        self.manifest.write_text(json.dumps([dict(self.item, html=loop.name)]), encoding="utf-8")
+        for manifest, binary in ((self.manifest, sys.executable), (loop, sys.executable), (self.manifest, loop)):
+            stdout, stderr = StringIO(), StringIO()
+            with (
+                self.subTest(manifest=manifest, binary=binary),
+                patch.object(sys, "argv", ["compare.py", str(manifest), "--spider", str(binary)]),
+                patch.object(compare, "version", side_effect=compare.PINS.get),
+                redirect_stdout(stdout), redirect_stderr(stderr),
+            ):
+                with self.assertRaises(SystemExit) as failure:
+                    compare.main()
+                self.assertEqual(failure.exception.code, 2)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertNotIn(loop.name, stderr.getvalue())
 
     def test_large_input(self):
         self.page.write_bytes(b"a" * (4 * 1024**2 - 2))
@@ -147,6 +176,21 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(change["before"]["status"], "empty")
         self.assertEqual(change["after"], dict(status="ok", word=1.0, four=1.0))
         self.assertEqual(result["summary"]["article"]["delta"]["empty"], -1)
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
+    def test_editorial(self):
+        import diff
+
+        folder = HERE / "editorial"
+        release, labels = (diff.load(folder / name) for name in ("release.json", "labels.json"))
+        self.assertEqual(release["spider_sha256"], "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9")
+        self.assertEqual(labels["spider_sha256"], "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a")
+        self.assertEqual(diff.diff(release, labels)["changed"], [])
+        self.assertEqual({k: g["pages"] for k, g in labels["summary"].items()}, {"article": 6, "mixed": 6})
+        manifest = folder / "manifest.json"
+        actual = compare.measure(manifest, LIVE, False, peers.read_spider, peers.read_trafilatura)
+        self.assertEqual(actual["summary"], labels["summary"])
+        self.assertEqual({row["id"]: row for row in actual["rows"]}, labels["rows"])
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):

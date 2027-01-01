@@ -26,7 +26,7 @@ def check_text(value, pattern, name):
         raise ValueError(f"invalid {name}")
 
 
-def validate_result(result):
+def validate_result(result, kind):
     fields(result, ("status", "word", "four"))
     if result["status"] not in ("ok", "empty", "error"):
         raise ValueError("invalid reader status")
@@ -36,6 +36,10 @@ def validate_result(result):
             raise ValueError("invalid reader score")
         if result["status"] != "ok" and value:
             raise ValueError("failed or empty answers must score zero")
+    # Mixed scores use the same tokens. One matching four-gram guarantees
+    # word overlap, even when repeated words raise four-token F1 above word F1.
+    if kind == "mixed" and result["four"] and not result["word"]:
+        raise ValueError("mixed four-token match requires word overlap")
 
 
 def load(path):
@@ -62,7 +66,7 @@ def load(path):
         for key in HASHES:
             check_text(row[key], r"[0-9a-f]{64}", key)
         for reader in READERS:
-            validate_result(row[reader])
+            validate_result(row[reader], row["kind"])
         if row["id"] in pages or row["html_sha256"] in inputs:
             raise ValueError("duplicate page ID or HTML")
         pages[row["id"]] = row

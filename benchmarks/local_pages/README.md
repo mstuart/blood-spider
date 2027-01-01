@@ -17,6 +17,8 @@ d=benchmarks/local_pages
 
 Check `summary.mixed` first. Both readers keep the fares and the rule about children on the [ticket page](tickets.html). Each scores 1.0 on both measures. On the [depot announcement](depot.html), the reference includes the two paragraphs and leaves out the headline. Spider scores 1.0 on word F1 and Trafilatura scores 0.966. These two examples test the command. They don't estimate performance on other sites.
 
+For a longer example, [compare twelve pages](editorial/). Check where Spider lost the label for a measurement and where Trafilatura kept a booking notice out of a review.
+
 ## Prepare your own comparison
 
 1. Save HTML files you have permission to evaluate in a folder outside the checkout. Use UTF-8 and keep the JSON string for each page within 4 MiB, counting quotes and escapes.
@@ -68,11 +70,13 @@ Use the same steps to compare two builds. Change `--spider` in the second comman
 
 ## Reuse Spider across files
 
-For a folder of short pages, add `--persistent` to either comparison command. Spider opens workers as it needs them for ordinary articles, large articles, and mixed pages. Each page keeps its own status. After a connection failure the next page starts a new worker for that mode. If a worker's final exit disagrees with its answers, the command exits with `2` and withholds the report.
+For a folder of short pages, add `--persistent` to either comparison command. Spider opens workers as it needs them for ordinary articles, large articles, and mixed pages. Each page keeps its own status. The command checks the executable hash before the first page and after the last. Keep the binary fixed throughout the run. If the hashes differ, it discards the report. After a connection failure the next page starts a new worker for that mode. If a worker's final exit disagrees with its answers, the command exits with `2` and withholds the report.
 
 On 64 short pages, worker reuse cut median command time from **1,056 ms to 770 ms**. It used more memory. Median sampled peak proportional set size (PSS) rose from **31.9 to 36.8 MiB** for Python and its Spider processes together. Choose the default if memory is tight.
 
 The [measurements](timing.json) use the [guide reader](https://github.com/mstuart/blood-spider/commit/43e3ac21333e072e8ab606a307c67b353cd4a98e) with Python 3.12 on one Linux x86-64 CPU. The script generates 32 variants of each example. It alternates command order for eight timed pairs after one warmup pair, then samples memory about every 10 ms for four separate pairs. Short peaks can fall between samples. All 26 JSON reports matched byte for byte. The persistent run finished first in seven of eight pairs. Other work ran on this host. The examples measure startup and processing costs on small files. They don't establish a speedup on larger pages.
+
+We [repeated the measurement](timing-labels.json) with the new reader and the final hash check. Median elapsed time fell from **1,417 ms to 972 ms**. Median sampled peak PSS rose from **28.8 to 32.8 MiB**. Worker reuse won seven of eight timed pairs. The 26 reports agreed within this run. Compare modes within each run because host load varied.
 
 To repeat the measurement on Linux, replace `0` with a CPU available to your process.
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en">
+<head><meta charset="utf-8"><title>index | Foliopip manual</title>
+<style>body{font:1em/1.5 sans-serif;display:grid;grid-template-columns:14rem auto}header,footer{grid-column:1/-1}nav a{display:block}pre{padding:1em;background:#eee}</style></head>
+<body>
+<header>Foliopip manual <input type="search" aria-label="Search manual" placeholder="Search"></header>
+<nav><h2>Commands</h2><a href="/new">new</a><a href="/index" aria-current="page">index</a><a href="/print">print</a></nav>
+<article>
+<h1><code>foliopip index</code></h1>
+<p>Build an alphabetical index from the topic tags in a set of proof sheets. Page numbers come from the printed folios.</p>
+<h2>Usage</h2>
+<pre><code>foliopip index &lt;folder&gt; [--group] [--first N]</code></pre>
+<h2>Arguments</h2>
+<dl>
+<dt><code>&lt;folder&gt;</code></dt>
+<dd>Directory containing the sheets for one volume. The command reads only files ending in <code>.leaf</code>.</dd>
+<dt><code>--group</code></dt>
+<dd>Insert a letter heading before each group of topics.</dd>
+<dt><code>--first N</code></dt>
+<dd>Skip pages with a folio below N. Use this to leave the front matter out of the index.</dd>
+</dl>
+<h2>Example</h2>
+<p>Start with page 7 of the field guide and group the entries by letter.</p>
+<pre><code>foliopip index field-guide --first 7 --group</code></pre>
+<p>The result appears in the terminal. The original sheets stay unchanged.</p>
+</article>
+<footer><a href="/issues">Report a documentation error</a> · <a href="/license">License</a></footer>
+</body>
+</html>

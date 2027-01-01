@@ -8,12 +8,13 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import diff
 from compare import PINS
-from score import summarize
+from score import score, summarize
 
 
 def result(value=0.0, status="ok"):
@@ -92,6 +93,16 @@ class DiffTests(unittest.TestCase):
         self.run_diff(report(rows[1:]), 2)
         self.run_diff(dict(report(rows), python="3.12.2"), 2)
         self.run_diff(dict(report(rows), packages=dict(PINS, lxml="1.0.0")), 2)
+
+    def test_mixed_four_token_overlap(self):
+        row = self.rows[3]
+        # A rotation can preserve every four-gram but change word counts.
+        row["spider"] = score("a b c d a b c", "b c d a b c d", "ok", "mixed")
+        self.assertGreater(row["spider"]["four"], row["spider"]["word"])
+        self.run_diff(report(self.rows), 0)
+        for reader in ("spider", "trafilatura"):
+            with self.subTest(reader=reader), patch.dict(row, {reader: dict(result(0.0), four=1.0)}):
+                self.run_diff(report(self.rows), 2)
 
     def test_invalid_reports(self):
         good = report(self.rows)

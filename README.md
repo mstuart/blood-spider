@@ -274,7 +274,7 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.42](CHANGELOG.md) | [Resume a crawl with a request window](docs/journal-window.md), [find an enclosing element](docs/query.md#find-the-nearest-enclosing-element) and [wait for several API responses](docs/browser.md#wait-for-several-responses-from-one-interaction). |
+| [0.42](CHANGELOG.md) | [Check saved table headings](docs/memory.md#how-spider-resolves-disagreements), [resume a crawl with a request window](docs/journal-window.md), [find an enclosing element](docs/query.md#find-the-nearest-enclosing-element) and [wait for several API responses](docs/browser.md#wait-for-several-responses-from-one-interaction). |
 | [0.41](https://github.com/mstuart/blood-spider/releases/tag/v0.41.0) | [Schedule requests from your client](docs/integrations.md#schedule-concurrent-requests), [match a path inside `:has()`](docs/query.md#select-a-parent-with-a-specific-child-path) and [replace an export file safely](docs/pipeline.md#replace-an-export-file-safely). |
 | [0.40](https://github.com/mstuart/blood-spider/releases/tag/v0.40.0) | [Check the currency, unit and variant](docs/adaptive.md#check-a-price-when-the-sku-stays-the-same), [wait for every row](docs/browser.md#wait-for-all-rows-on-each-page) and [pick one match across several lists](docs/query.md#select-one-match-across-several-parents). |
 | [0.39](https://github.com/mstuart/blood-spider/releases/tag/v0.39.0) | [Crawl listings and details](docs/detail.md), [check product identity](docs/adaptive.md#catch-a-price-from-a-different-product) and [read story bodies](docs/query.md#read-the-body-of-a-story). |

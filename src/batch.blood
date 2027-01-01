@@ -102,8 +102,10 @@ priv fn read_inline_page(html: str, mode: str, filtered: bool, large_file: bool 
         return BatchReply { ok, line: "{\"ok\":$ok,\"article\":${std.json.encode(story)}}\n" }
     }
     if mode == "prose" {
-        let doc = Document { page: parse_prose_html(html, large)? }
-        let content = render_prose(mut doc, filtered, include_title)?
+        let content = if large || include_title {
+            let doc = Document { page: parse_prose_html(html, large)? }
+            render_prose(mut doc, filtered, include_title)?
+        } else if filtered { prose_markdown(html)? } else { prose_text(html)? }
         let ok = !content.is_empty()
         let key = if filtered { "markdown" } else { "text" }
         return BatchReply { ok, line: "{\"ok\":$ok,\"$key\":${std.json.encode(content)}}\n" }

@@ -21,6 +21,17 @@ test "numbered file previews retain source whitespace and omit line links in bot
     assert prose_text("<article><p>Before.</p>$table<p>After.</p></article>")? == "Before.\n$source\nAfter."
 }
 
+test "a nonbreaking placeholder in a source heading does not change a line" {
+    let table = prose_code_example()
+    for heading in ["<th>&nbsp;</th>", "<th> &#160; </th>"] {
+        let html = table.replace("<th> </th>", heading)
+        assert prose_text(html)? == prose_text(table)?
+        assert prose_markdown(html)? == prose_markdown(table)?
+    }
+    let label = table.replace("<th> </th>", "<th>&nbsp;Cost</th>")
+    assert !prose_markdown(label)?.contains("```")
+}
+
 test "numbered source lines cannot close their Markdown fence" {
     let table = prose_code_example().replace("<td></td>", "<td>````</td>")
     let source = "def clamp(x, cap):\n    if x < cap:\n\treturn x  \n````\n    return cap\n````"
@@ -28,11 +39,49 @@ test "numbered source lines cannot close their Markdown fence" {
     assert prose_text(table)? == source
 }
 
-test "a numbered listing needs a source header, matching consecutive links and only plain code" {
+test "numbered syntax spans join decoded tokens without changing source whitespace" {
+    let start = prose_code_example().replace("def ", "<span class='kw'>def</span> ")
+    let middle = start.replace("x &lt; cap", "<span>x <span class='token operator'>&lt;</span> cap</span>")
+    let table = middle.replace("return x  ", "<span class='k'>ret</span><span>urn</span> x &amp; y  ")
+    let source = "def clamp(x, cap):\n    if x < cap:\n\treturn x & y  \n\n    return cap\n"
+    assert prose_text(table)? == source
+    assert prose_markdown(table)? == "```\n$source\n```\n"
+    let article = "<article><p>Before.</p>$table<p>After.</p></article>"
+    assert prose_text(article)? == "Before.\n$source\nAfter."
+}
+
+test "numbered source spans cannot hide annotations or add controls or extra lines" {
+    let table = prose_code_example()
+    for bad in ["<span hidden>x</span>", "<span aria-hidden='true'>x</span>", "<span inert>x</span>",
+        "<span class='kw sidebar'>x</span>", "<span class='comment'>x</span>", "<span class='hidden'>x</span>",
+        "<span role='unknown'>x</span>", "<span role='button'>x</span>", "<span contenteditable>x</span>",
+        "<span onclick='go()'>x</span>", "<span tabindex='0'>x</span>", "<span style='color:red'>x</span>",
+        "<span href='/more'>x</span>", "<a href='/next'>x</a>", "<button>x</button>", "<input>",
+        "<!--note-->", "<br>", "x&#10;y", "x&#13;y"] {
+        let invalid = table.replace("def ", "<span class='kw'>$bad</span> ")
+        let html = "<div id='preview'>$invalid</div>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
+test "numbered source highlighting is bounded and confined to source cells" {
+    let table = prose_code_example()
+    let nested = "def"
+    for _ in 0..8 { nested = "<span>$nested</span>" }
+    assert prose_text(table.replace("def ", "$nested "))? == prose_text(table)?
+    for invalid in [table.replace("def ", "<span>$nested</span> "),
+        table.replace(">1</a>", "><span>1</span></a>"), table.replace(">Line</th>", "><span>Line</span></th>")] {
+        assert prose_text(invalid)?.is_empty()
+        assert prose_markdown(invalid)?.is_empty()
+    }
+}
+
+test "a numbered listing needs a source header, matching consecutive links and valid code cells" {
     let table = prose_code_example()
     for invalid in [table.replace("class='code'", "class='barcode'"), table.replace("lineno", "number"),
         table.replace("<th> </th>", "<th>Page</th>"), table.replace("L6", "L7"), table.replace("#L5", "/other"),
-        table.replace(">6</a>", ">3</a>"), table.replace("<td></td>", "<td><span>nested</span></td>"),
+        table.replace(">6</a>", ">3</a>"), table.replace("<td></td>", "<td><div>nested</div></td>"),
         table.replace("<td></td>", "<td><a href='/next'>Next</a></td>"), table.replace("<td>", "<td colspan='2'>"),
         table.replace("<td></td>", "<td><button>Run</button></td>"), table.replace("<td></td>", "<td><input></td>"),
         table.replace("<td></td>", "<td><span hidden>draft</span></td>"), table.replace("<td>", "<td contenteditable>"),

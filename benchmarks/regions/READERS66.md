@@ -2,7 +2,7 @@
 
 Use [`article`](../../docs/articles.md) for a single story, [`prose --markdown`](../../docs/query.md#read-the-body-of-a-story) for a story with links, and [`markdown --focus`](../../examples/README.md#compare-readers-on-the-same-page) for a page that mixes directions, tables, and navigation.
 
-**Spider scored higher than Trafilatura 2.4.0 across 775 known articles and on both mixed-page samples.** Trafilatura won the 150-article comparison and returned text on six articles where Spider found no body. Spider finished faster and retained less memory in each matched timing run with Trafilatura.
+**Spider scored higher than Trafilatura 2.4.0 across 775 known articles and on both mixed-page samples.** Trafilatura won the 150-article comparison and returned text on six articles where Spider found no body. Spider had higher throughput and lower median retained memory on all five timed workloads with Trafilatura.
 
 These are development results. We combined the article groups after seeing the results. The small overall lead could reverse on new sites.
 
@@ -48,11 +48,13 @@ The reader can recover a published issue inside a newsletter layout and an older
 
 On the 330 articles, word F1 rose from 0.9364 to 0.9422 and four-token F1 rose from 0.9405 to 0.9458. Median paired elapsed time fell 14.4% on 330 and 5.6% on 295. Both groups retained less memory in this run.
 
+We ran [12 more pairs per article group](../wcxb/guides65/repeat66.json) after the builds finished. The timing result reversed. Spider 0.66 took 2.0% longer on 330 articles and 1.0% longer on 295 by median paired elapsed time. Worker CPU rose 2.6% and 1.5% respectively. Median retained PSS remained lower. Allow for host variation when estimating capacity.
+
 Neither mixed-page sample changed scores. On the [388-page prose comparison](../reader_throughput/paired66.json), 0.65 finished first in six of ten pairs. Median throughput fell from 380.4 to 336.8 pages/s. The median time ratio of 0.65 to 0.66 was 0.945. Median worker CPU time was 570 ms on both builds.
 
 ## How fast were the readers?
 
-Each pair received the same saved HTML in the same order. Speedup is the median of paired elapsed-time ratios. Pages per second uses each reader’s own median. Warm runs exclude startup, download, and browser rendering.
+Each pair received the same saved HTML in the same order. Speedup is the median of paired elapsed-time ratios. Each rate uses the reader’s median pass duration, except on 388 pages where we report the median of pass rates. Warm runs exclude startup, download, and browser rendering.
 
 | Warm workload | Spider pages/s | Trafilatura pages/s | Speedup | Spider PSS | Trafilatura PSS |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -64,13 +66,28 @@ Each pair received the same saved HTML in the same order. Speedup is the median 
 
 Proportional set size (PSS) divides shared memory among the processes using it. We sampled retained memory after processing pages. Peak usage can be higher. Other jobs ran on this Linux host, so the times and shared memory fractions can vary.
 
-The article comparisons sampled one benchmark worker at a time. The 388-page comparison includes the Python client and Spider worker together. The 128-page comparison uses JSON Lines workers on a fixed sample from 128 sites. Both readers ran again on every timed workload. For the full 5,593 pages we reran Spider and reused verified Trafilatura counts. [Run both readers on every mixed page](PROSE.md#check-every-mixed-page-against-both-readers).
+The article comparisons sampled one benchmark worker at a time. The 150-article and 388-page memory figures come from separate passes on the same inputs. The 388-page comparison includes the Python client and Spider worker together. The 128-page comparison uses JSON Lines workers on a fixed sample from 128 sites. Both readers ran again on every timed workload. For the full 5,593 pages we reran Spider and reused verified Trafilatura counts. [Run both readers on every mixed page](PROSE.md#check-every-mixed-page-against-both-readers) using the 0.66 binary and `focus66.json`.
 
 ### Compare Go Readability 2.1.3
 
 On [150 articles](../wcxb/guides65/go66.json), both native workers returned plain text. Go scored 0.9544 word F1 and 0.9529 four-token F1. Its word F1 was close enough to Spider’s that the domain interval includes zero. Go returned text on the page Spider missed. Spider processed 743.0 pages/s against 83.2 for Go, a 9.0× paired speedup. Spider retained 5.8 MiB against 12.5 MiB.
 
-On [388 mixed pages](../reader_throughput/peer_go/results66.json), Spider returned Markdown and Go returned plain text. Go scored 0.8680 word F1 and 0.8513 four-token F1. Spider processed 683.0 pages/s against 50.8 for Go, a 13.0× paired speedup. **Go retained less memory**, 22.2 MiB against 28.0 MiB. These native workers exclude the Python client in the previous table.
+On [388 mixed pages](../reader_throughput/peer_go/results66.json), Spider returned Markdown and Go returned plain text. The [verified Go counts](../reader_throughput/go62.json) give 0.8680 word F1 and 0.8513 four-token F1. Spider processed 683.0 pages/s against 50.8 for Go, a 13.0× paired speedup. **Go retained less memory**, 22.2 MiB against 28.0 MiB. These native workers exclude the Python client in the previous table.
+
+### Reduce retained memory on Linux
+
+Run a [single worker with 512 KiB thresholds](../../docs/query.md#reduce-worker-memory-on-linux) when retained memory matters more than latency. This setting affects the glibc allocator, so it only applies to compatible Linux builds. It leaves the default reader unchanged.
+
+We [compared four settings](../reader_throughput/peer_go/retention66.json) on glibc 2.41. Each of eight rounds started a fresh Spider process for each setting, rotated the starting order, warmed the worker on all 388 pages, and repeated that order for timing. Every reply matched the saved output digest. The two thresholds control the size at which glibc can allocate a separate mapping and when it may return unused heap space. Setting them disables dynamic threshold adjustment.
+
+| Mapping and trimming thresholds | Pages/s | Median retained PSS | Paired time vs. default |
+| --- | ---: | ---: | ---: |
+| Default | 817.6 | 28.1 MiB | 1.000× |
+| 128 KiB | 659.8 | 9.7 MiB | 1.232× |
+| 512 KiB | 727.5 | 9.8 MiB | 1.109× |
+| 1 MiB | 695.4 | 10.2 MiB | 1.152× |
+
+The 512 KiB setting reduced retained PSS by 63.7% to 66.2% across the eight rounds. It took longer in seven. We chose this setting after reviewing the table and [ran four new pairs with Go](../reader_throughput/peer_go/trim66.json). Spider retained 10.0 MiB against Go’s 21.4 MiB. It processed 633.7 pages/s against 62.9 for Go, a 10.0× paired speedup. Only Spider used the allocator override. Both native workers kept their original output formats. This measures the same development pages and cannot predict peak use or other systems.
 
 ## Verify the reports
 
@@ -96,6 +113,10 @@ python3 -IBS "$a/footprint.py" --report "$a/all66.json" --verify "$a/retained66.
 python3 -IBS "$a/peer_go/compare.py" --reference "$a/all66.json" --verify "$a/peer_go/results66.json"
 python3 -IBS "$g/test_cohorts.py"
 python3 -IBS "$g/cohorts.py" --verify "$g/cohorts66.json"
+python3 -IBS "$g/repeat.py" --pair 65-66 --reference "$g/results66.json" --verify "$g/repeat66.json"
+python3 -IBS "$a/peer_go/test_retention.py"
+python3 -IBS "$a/peer_go/retention.py" --reference "$a/all66.json" --verify "$a/peer_go/retention66.json"
+python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all66.json" --verify "$a/peer_go/trim66.json"
 ```
 
 ## Measure a local build
@@ -109,6 +130,9 @@ taskset -c "$CPU" python3 -IBS "$g/replay.py" --pair 65-66 \
 taskset -c "$CPU" "$py" -IB "$g/peer.py" --pair 65-66 \
   --reference "$work/results66.json" --measure "$work/peer66.json" \
   --spider ./spider --wcxb "$work/wcxb"
+taskset -c "$CPU" python3 -IBS "$g/repeat.py" --pair 65-66 \
+  --measure "$work/repeat66.json" --reference "$work/results66.json" \
+  --previous ./spider-0.65.0 --candidate ./spider --wcxb "$work/wcxb"
 ```
 
 [Run the 150-article comparison](../wcxb/readers64/#verify-or-rerun) once for each executable. Save the two reports as `150-old.json` and `150-new.json` in the same directory. Combine the reports only after all runs finish.
@@ -120,3 +144,18 @@ python3 -IBS "$g/cohorts.py" --directory "$work" \
 ```
 
 Use the matching 150-page report for [Go on articles](../wcxb/guides65/GO.md). For [WebMainBench](READERS.md#run-the-comparison-again), pass `--pair 65-66` to the two-version prose scripts. Use the new 388-page report as the reference for [Go on mixed pages](../reader_throughput/peer_go/).
+
+
+With the licensed WebMainBench Markdown sample in `$corpus`, the [Go worker](../reader_throughput/peer_go/#run-the-comparison) at `$work/worker`, and the new 388-page prose reference at `$work/all66.json`, run the following on Linux with glibc.
+
+```sh
+taskset -c "$CPU" "$py" -B "$a/mixed.py" --pair 65-66 --baseline ./spider-0.65.0 \
+  --spider ./spider --corpus "$corpus" --measure "$work/mixed66.json"
+taskset -c "$CPU" "$py" -B "$a/paired.py" --pair 65-66 --baseline ./spider-0.65.0 \
+  --spider ./spider --corpus "$corpus" --worker-cpu --mixed "$work/mixed66.json" \
+  --measure "$work/paired66.json"
+taskset -c "$CPU" "$py" -B "$a/peer_go/retention.py" --reference "$work/all66.json" \
+  --spider ./spider --corpus "$corpus" --measure "$work/retention66.json"
+taskset -c "$CPU" "$py" -B "$a/peer_go/compare.py" --trim --reference "$work/all66.json" \
+  --spider ./spider --go "$work/worker" --corpus "$corpus" --measure "$work/trim66.json"
+```

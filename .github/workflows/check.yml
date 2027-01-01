@@ -410,6 +410,10 @@ jobs:
           python3 -IBS "$a/peer_go/compare.py" --reference "$a/all66.json" --verify "$a/peer_go/results66.json"
           python3 -IBS "$g/test_cohorts.py"
           python3 -IBS "$g/cohorts.py" --verify "$g/cohorts66.json"
+          python3 -IBS "$g/repeat.py" --pair 65-66 --reference "$g/results66.json" --verify "$g/repeat66.json"
+          python3 -IBS "$a/peer_go/test_retention.py"
+          python3 -IBS "$a/peer_go/retention.py" --reference "$a/all66.json" --verify "$a/peer_go/retention66.json"
+          python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all66.json" --verify "$a/peer_go/trim66.json"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

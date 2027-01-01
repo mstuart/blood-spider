@@ -393,6 +393,20 @@ With `batch prose --include-title --markdown`, the first reply's `markdown` stri
 
 In Blood, `spider.prose_text(html)?` and `spider.prose_markdown(html)?` return the body without adding a title. Neither function fetches resources.
 
+### Reduce worker memory on Linux
+
+If a long-running worker retains too much memory between pages, try this command on Linux with a dynamically linked glibc build. Run it from the repository root.
+
+```sh
+python3 -c 'import json, pathlib; print(json.dumps(pathlib.Path("examples/article.html").read_text()))' |
+  GLIBC_TUNABLES=glibc.malloc.mmap_threshold=524288:glibc.malloc.trim_threshold=524288 \
+  ./spider batch prose --markdown --large-file
+```
+
+Check for `"ok":true` and a `markdown` field. The setting applies only to this process. Omit the `GLIBC_TUNABLES` line to restore the default.
+
+On [388 saved pages](https://github.com/mstuart/blood-spider/blob/v0.66.0/benchmarks/regions/READERS66.md#reduce-retained-memory-on-linux), median retained worker memory fell from 28.1 to 9.8 MiB. Median paired time rose 11%. These thresholds do not cap memory. Check throughput and peak use on your own workload before applying them to a service.
+
 ## Convert a page to Markdown
 
 ```sh

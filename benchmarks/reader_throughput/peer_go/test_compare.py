@@ -45,6 +45,16 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(summary["spider"]["median_wall_ns"], 100)
         self.assertEqual(summary["go"]["median_pss_kib"], 10)
 
+    def test_no_mixing_allocator_profiles(self):
+        data = self.example()
+        with self.assertRaises(ValueError):
+            c.summarize(data, self.spider, self.peer, False, True)
+        data["spider_glibc_tunables"] = c.TRIM
+        with self.assertRaises(ValueError):
+            c.summarize(data, self.spider, self.peer, False)
+        summary = c.summarize(data, self.spider, self.peer, False, True)
+        self.assertEqual(summary["spider_glibc_tunables"], c.TRIM)
+
     def test_reject_drift(self):
         for change in (lambda d: d["passes"].pop(),
                        lambda d: d["passes"][2].reverse(),

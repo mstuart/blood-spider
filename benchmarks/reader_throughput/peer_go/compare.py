@@ -24,6 +24,7 @@ from run import counts, digest, engine, plain, require, tokens
 WORKER = "af633c567fdcfe54e1bfcdfb90ea51a6cf116564fc8621619f8af4bed4cf883a"
 FORMATS = {"spider": "markdown", "go": "text"}
 NAMES = tuple(FORMATS)
+TRIM = "glibc.malloc.mmap_threshold=524288:glibc.malloc.trim_threshold=524288"
 
 
 def references(path):
@@ -48,9 +49,12 @@ def decode(name, raw):
 
 
 @contextmanager
-def worker(command):
+def worker(command, *, tunables=None):
+    env = {"GOMAXPROCS": "1"}
+    if tunables:
+        env["GLIBC_TUNABLES"] = tunables
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, env={"GOMAXPROCS": "1"}) as proc:
+                          stderr=subprocess.DEVNULL, env=env) as proc:
         try:
             yield proc
             proc.stdin.close()
@@ -99,8 +103,12 @@ def selected(spider, smoke):
     return p.sample(cohort, spider["frame_bytes"], smoke, not smoke)
 
 
-def summarize(data, spider, peer, smoke):
-    require(set(data) == {"platform", "python", "cpus", "passes", "go_sha256"}, "unexpected fields")
+def summarize(data, spider, peer, smoke, trim=False):
+    fields = {"platform", "python", "cpus", "passes", "go_sha256"}
+    if trim:
+        fields.add("spider_glibc_tunables")
+        require(data.get("spider_glibc_tunables") == TRIM, "wrong Spider profile")
+    require(set(data) == fields, "unexpected fields")
     require(data["platform"].startswith("Linux") and re.fullmatch(r"3\.12\.\d+", data["python"]),
             "unexpected host or interpreter")
     cpus = data["cpus"]
@@ -139,6 +147,8 @@ def summarize(data, spider, peer, smoke):
     ratios = [g["wall_ns"] / s["wall_ns"] for g, s in zip(timed["go"], timed["spider"], strict=True)]
     summary.update(paired_median_go_ns_over_spider_ns=median(ratios),
                    spider_faster_pairs=sum(r > 1 for r in ratios))
+    if trim:
+        summary["spider_glibc_tunables"] = TRIM
     return summary
 
 
@@ -165,10 +175,15 @@ def measure(args, spider, peer):
     require(all(len(v) == sizes[k] + 1 for k, v in frames.items()), "frame drift")
     data = dict(platform=platform.platform(), python=platform.python_version(),
                 cpus=sorted(os.sched_getaffinity(0)), passes=[])
+    if args.trim:
+        require(os.confstr("CS_GNU_LIBC_VERSION").startswith("glibc "), "use glibc")
+        data["spider_glibc_tunables"] = TRIM
     signal.signal(signal.SIGALRM, timeout)
     with ExitStack() as stack:
         workers = {
-            "spider": stack.enter_context(worker([binary, "batch", "prose", "--markdown", "--large-file"])),
+            "spider": stack.enter_context(worker(
+                [binary, "batch", "prose", "--markdown", "--large-file"],
+                tunables=TRIM if args.trim else None)),
             "go": stack.enter_context(worker([worker_bin])),
         }
         warm = {}
@@ -200,6 +215,7 @@ def main():
     action.add_argument("--verify", type=Path)
     cli.add_argument("--reference", type=Path, required=True)
     cli.add_argument("--smoke", action="store_true")
+    cli.add_argument("--trim", action="store_true", help="set 512 KiB glibc thresholds for Spider only")
     for name in ("spider", "go", "corpus"):
         cli.add_argument("--" + name, type=Path)
     args = cli.parse_args()
@@ -209,12 +225,12 @@ def main():
     if args.measure:
         require(not args.measure.exists(), "use a new output path")
         data = measure(args, spider, peer)
-        summary = summarize(data, spider, peer, args.smoke)
+        summary = summarize(data, spider, peer, args.smoke, args.trim)
         p.prospective.save(args.measure, dict(**data, summary=summary))
     else:
         data = json.loads(args.verify.read_bytes(), object_pairs_hook=p.unique)
         summary = data.pop("summary")
-        require(p.canonical(summary) == p.canonical(summarize(data, spider, peer, args.smoke)), "summary drift")
+        require(p.canonical(summary) == p.canonical(summarize(data, spider, peer, args.smoke, args.trim)), "summary drift")
     print(json.dumps(summary, indent=2))
 
 

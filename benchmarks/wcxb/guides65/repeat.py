@@ -119,10 +119,11 @@ def main():
     cli.add_argument("--reference", type=Path, default=HERE / "results.json")
     for key in (*ref.VERSIONS, "wcxb"):
         cli.add_argument("--" + key, type=Path)
+    ref.add_pair_argument(cli)
     args = cli.parse_args()
     cohorts = ref.cohorts()
     reference = json.loads(args.reference.read_bytes(), object_pairs_hook=batch.eff.ex.unique)
-    require(reference["summary"] == ref.summarize(reference, cohorts), "replay drift")
+    require(reference["summary"] == ref.summarize(reference, cohorts, ref.PAIRS[args.pair]), "replay drift")
     if args.measure:
         if args.measure.exists() or not (args.previous and args.candidate and args.wcxb):
             cli.error("provide both readers, --wcxb and a new path")

@@ -43,14 +43,14 @@ priv fn attribute_text(bytes: [u8]) -> str fails { CrawlError } {
     std.bytes.to_str(bytes) ?? fail CrawlError.Transport
 }
 
-// A BSM1 worker offers a bounded, unnamed body store. Probe only once
-// the child has handled the initial request. Restricted /proc access,
-// other workers and other platforms continue to use BSW1.
-priv fn pool_store(child: std.sys.PipeChild) -> Option<std.os.Fd> needs { std.sys.Fs } {
+// Both offers support fixed BSM1 batches. Only the new name advertises
+// ordered early BSM2 replies. A missing or inaccessible offer keeps the
+// entire request on its original pipe protocol.
+priv fn pool_store(child: std.sys.PipeChild, rolling: bool = false) -> Option<std.os.Fd> needs { std.sys.Fs } {
     if !std.os.linux() { return .None }
     let path = "/proc/${child.pid()}/fd/3"
     let link = std.sys.Fs.read_link(path) ?? return .None
-    if link != "/memfd:spider-bsm1 (deleted)" { return .None }
+    if link != "/memfd:spider-bsm2 (deleted)" && (rolling || link != "/memfd:spider-bsm1 (deleted)") { return .None }
     let fd = std.sys.Fs.open(path, .ReadNonBlock) ?? return .None
     let meta = try std.sys.Fs.stat_fd(fd)
     if meta is .Ok(stat) && stat.kind is .File && stat.len == 16 * PAGE_BYTES {
@@ -84,9 +84,11 @@ priv fn write_pool_batch(mut child: std.sys.PipeChild, urls: [str], pending: [u6
     // A short rolling group still needs ordered early frames, even
     // when the entire group fits in the first set of active requests.
     let short = rolling && !refill && pending.len() > 1
-    if short && (shared || isolated || capacity == 0 || max != PAGE_BYTES) { fail .Options }
+    if short && (isolated || capacity == 0 || max != PAGE_BYTES) { fail .Options }
+    if shared && (refill || (rolling && !short)) { fail .Options }
     if queued || shared || short {
-        let protocol = if refill { "BSR1" } else if short { "BSI1" } else if shared { "BSM1" } else { "BSW1" }
+        let protocol = if refill { "BSR1" } else if short && shared { "BSM2" }
+            else if short { "BSI1" } else if shared { "BSM1" } else { "BSW1" }
         let jobs = std.num.min<u64>(capacity,pending.len())
         input = "$protocol ${pending.len()} $timeout $max $jobs\n"
     }

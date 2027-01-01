@@ -40,17 +40,18 @@ priv fn drain_secure(mut child: std.sys.PipeChild, plan: WavePlan,
     let urls = plan.urls.view_of()
     let pending = Vec.with_capacity<u64>(urls.len())
     for i in 0..urls.len() { pending.push(i) }
+    // Decide before sending the group. A failed read cannot replay requests.
+    let store: Option<std.os.Fd> = if urls.len() > 1 && urls.len() <= 16 { pool_store(child, true) } else { .None }
+    defer close_store(move store)
     let deadline = try {
         write_pool_batch(mut child, urls, pending.view_of(), session.stream.opts.timeout_ms,
-            PAGE_BYTES, false, session.stream.opts.jobs, false, true)?
+            PAGE_BYTES, false, session.stream.opts.jobs, store.is_some(), true)?
     } catch { e => fail problem("crawl failed ($e)") }
     let frames = PoolFrames { bytes: std.bytes.Bytes.with_capacity(16384), deadline }
-    let empty: Option<std.os.Fd> = .None
-    defer close_store(move empty)
     let saved: Vec<Result<Reply, CrawlError>> = []
     for i in 0..urls.len() {
         let result = try {
-            read_pool_frame(mut child, mut frames, i, PAGE_BYTES, false, empty, true)?
+            read_pool_frame(mut child, mut frames, i, PAGE_BYTES, false, store, true)?
         } catch { e => fail problem("crawl failed ($e)") }
         // Only validated per-URL codes 1 and 2 reach this point as errors.
         // Keep them in order even behind a redirect that needs this helper.

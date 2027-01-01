@@ -21,24 +21,28 @@
 enum { MAX_BATCH = 16, MAX_REFILL = 64, MAX_URL = 8192, MAX_VALUE = 8192 };
 enum { SLOT_BYTES = 2097152, STORE_BYTES = MAX_BATCH * SLOT_BYTES, EXTERNAL = 65536 };
 
-// A private fixed-size anonymous store advertises BSM1 to a Linux parent.
-// Leave fd 3 untouched if it was inherited. A failed setup simply disables
-// the offer and the client sends the ordinary BSW1 window.
-static char *body_store(void) {
+// The descriptor name advertises which shared requests the helper accepts.
+// Leave fd 3 untouched if inherited. A failed setup keeps all replies inline.
+static char *body_store(bool *rolling) {
+    *rolling = false;
 #if defined(__linux__) && defined(MFD_ALLOW_SEALING) && defined(F_SEAL_FUTURE_WRITE)
     const char *enabled = getenv("SPIDER_POOL_MEMFD");
-    if (!enabled || strcmp(enabled, "1")) return NULL;
+    if (!enabled || (strcmp(enabled, "1") && strcmp(enabled, "2"))) return NULL;
+    bool v2 = !strcmp(enabled, "2");
     // Extending a file beyond this limit raises SIGXFSZ before ftruncate
     // can report its failure. Fall back without changing signal handling.
     struct rlimit limit;
     if (getrlimit(RLIMIT_FSIZE, &limit) || limit.rlim_cur < STORE_BYTES) return NULL;
-    int fd = memfd_create("spider-bsm1", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    int fd = memfd_create(v2 ? "spider-bsm2" : "spider-bsm1", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     if (fd < 0) return NULL;
     if (fd == 3 && !fchmod(fd, 0400) && !ftruncate(fd, STORE_BYTES)) {
         void *map = mmap(NULL, STORE_BYTES, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (map != MAP_FAILED) {
             int seals = F_SEAL_GROW | F_SEAL_SHRINK | F_SEAL_FUTURE_WRITE | F_SEAL_SEAL;
-            if (fcntl(fd, F_ADD_SEALS, seals) == 0) return map;
+            if (fcntl(fd, F_ADD_SEALS, seals) == 0) {
+                *rolling = v2;
+                return map;
+            }
             munmap(map, STORE_BYTES);
         }
     }
@@ -89,10 +93,14 @@ static int line(char *buf, size_t limit) {
     }
 }
 
-static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs) {
+static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs,
+                         bool *shared, bool *early) {
     bool refill = !strncmp(s, "BSR1 ", 5);
-    bool incremental = !strncmp(s, "BSI1 ", 5);
-    bool window = incremental || refill || !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
+    bool bsm2 = !strncmp(s, "BSM2 ", 5);
+    bool incremental = bsm2 || !strncmp(s, "BSI1 ", 5);
+    *shared = bsm2 || !strncmp(s, "BSM1 ", 5);
+    *early = incremental || refill;
+    bool window = *early || *shared || !strncmp(s, "BSW1 ", 5);
     if (!window && strncmp(s, "BSP1 ", 5)) return false;
     s += 5;
     long *fields[] = {count, timeout, limit, jobs};
@@ -146,9 +154,9 @@ static size_t body(char *data, size_t size, size_t n, void *ctx) {
             s->code = TOO_LARGE;
             return 0;
         }
-        // BSR1 reserves bytes as they arrive. Count the entire window, even
-        // after earlier slots have been flushed, and round up by at most 16 KiB.
-        if (s->used + n > s->capacity) {
+        // Charge the entire window, even after earlier frames were flushed.
+        // Only pipe replies need growable buffers. Never realloc a mapped slot.
+        if (!s->mapped && s->used + n > s->capacity) {
             size_t capacity = (s->used + n + 16383) & ~(size_t)16383;
             char *more = realloc(s->body, capacity);
             if (!more) {
@@ -228,7 +236,7 @@ static bool configure(Pool *p, Slot *s) {
     SET(CURLOPT_NOSIGNAL, 1L);
     // Wait for ALPN before opening competing connections to a cold origin.
     if (p->version == CURL_HTTP_VERSION_2TLS) SET(CURLOPT_PIPEWAIT, 1L);
-    SET(CURLOPT_USERAGENT, "BloodSpider/0.59.0");
+    SET(CURLOPT_USERAGENT, "BloodSpider/0.60.0");
     SET(CURLOPT_HTTPHEADER, p->headers);
     SET(CURLOPT_HTTP_CONTENT_DECODING, 0L);
     SET(CURLOPT_WRITEFUNCTION, body);
@@ -257,9 +265,15 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
         curl_easy_setopt(s->easy, CURLOPT_MAXFILESIZE_LARGE, (curl_off_t)limit)) return false;
     s->limit = (size_t)limit;
     s->mapped = store != NULL;
-    if (remaining) return true;
+    if (remaining && !store) return true;
     s->body = store ? store : malloc(s->limit);
     return s->body != NULL;
+}
+
+static void release_body(Slot *s) {
+    if (!s->mapped) free(s->body);
+    s->body = NULL;
+    s->mapped = false;
 }
 
 static bool retryable(long status) {
@@ -331,7 +345,7 @@ static void completions(CURLM *multi, Slot *slots, long count) {
 
 static bool reply(const Slot *s, bool shared);
 
-static bool perform(CURLM *multi, Slot *slots, long count, long jobs, bool refill) {
+static bool perform(CURLM *multi, Slot *slots, long count, long jobs, bool refill, bool shared) {
     long next = 0, sent = 0;
     int running = 0;
     do {
@@ -362,9 +376,8 @@ static bool perform(CURLM *multi, Slot *slots, long count, long jobs, bool refil
             // backoff check, including transfers whose bodies are incomplete.
             do {
                 Slot *s = &slots[sent++];
-                if (!reply(s, false)) return false;
-                free(s->body);
-                s->body = NULL;
+                if (!reply(s, shared)) return false;
+                release_body(s);
             } while (sent < next && slots[sent].done);
             if (fflush(stdout)) return false;
         }
@@ -402,19 +415,18 @@ static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, lo
     // Validate every input line before issuing the first GET.
     for (long i = 0; i < count; i++) {
         char raw[MAX_URL + 1];
-        char *buffer = store && !refill ? store + i * SLOT_BYTES : NULL;
+        char *buffer = store ? store + i * SLOT_BYTES : NULL;
         if (line(raw, MAX_URL) != 1 ||
             !prepare(p, slots + i, raw, timeout, limit, buffer, refill ? &p->remaining : NULL)) return false;
     }
-    if (!perform(p->multi, slots, count, jobs, refill)) return false;
+    if (!perform(p->multi, slots, count, jobs, refill, shared)) return false;
     for (long i = 0; i < count; i++) {
         Slot *s = slots + i;
         if (s->added && curl_multi_remove_handle(p->multi, s->easy)) return false;
         s->added = false;
         if (refill) continue;
         if (!reply(s, shared)) return false;
-        if (!s->mapped) free(s->body);
-        s->body = NULL;
+        release_body(s);
     }
     return fflush(stdout) == 0;
 }
@@ -424,6 +436,7 @@ int main(void) {
     if (curl_global_init(CURL_GLOBAL_DEFAULT)) return 1;
     int rc = 1;
     char *store = NULL;
+    bool rolling_store = false;
     Pool p = {0};
     Slot *slots = calloc(MAX_REFILL, sizeof(Slot));
     if (!slots) goto done;
@@ -444,14 +457,14 @@ int main(void) {
             break;
         }
         long count, timeout, limit, jobs;
-        if (read < 0 || !batch_header(buf, &count, &timeout, &limit, &jobs)) break;
-        bool shared = !strncmp(buf, "BSM1 ", 5);
-        if (shared && !store) break;
+        bool shared, early;
+        if (read < 0 || !batch_header(buf, &count, &timeout, &limit, &jobs, &shared, &early)) break;
+        if (shared && (!store || (early && !rolling_store))) break;
         // The first request always uses the standard pipe protocol.
         // Publish an offer only after it arrives. The parent cannot
         // probe a partially constructed store at the next request.
         if (!p.multi) {
-            store = body_store();
+            store = body_store(&rolling_store);
             p.multi = curl_multi_init();
             // The default idle cache scales with the attached easy handles.
             // Keep room for a full batch even as we remove handles between waves.
@@ -459,10 +472,11 @@ int main(void) {
                 curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, (long)MAX_BATCH) ||
                 curl_multi_setopt(p.multi, CURLMOPT_MAXCONNECTS, (long)MAX_BATCH)) goto done;
         }
-        // Both incremental protocols must own each body until its frame
-        // is flushed. Only fixed batches may use the mapped store.
-        bool refill = count > MAX_BATCH || !strncmp(buf, "BSI1 ", 5);
-        if (!batch(&p, slots, count, timeout, limit, jobs, store, shared, refill)) break;
+        // BSM2 gives each frame a fixed slot until the next batch. Older
+        // clients never select the new store. Keep legacy BSM1 staging for
+        // fixed batches, and leave BSI1 and BSR1 entirely on the pipe.
+        char *mapping = shared || (!rolling_store && !early) ? store : NULL;
+        if (!batch(&p, slots, count, timeout, limit, jobs, mapping, shared, early)) break;
     }
 done:
     if (slots) {
@@ -471,7 +485,7 @@ done:
             if (s->added) curl_multi_remove_handle(p.multi, s->easy);
             curl_easy_cleanup(s->easy);
             curl_url_cleanup(s->url);
-            if (!s->mapped) free(s->body);
+            release_body(s);
         }
         free(slots);
     }

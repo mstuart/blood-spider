@@ -49,7 +49,7 @@ def check(work):
         for mode, selector in [("css", css), ("xpath", xpath)]:
             plan.write_text(json.dumps({"steps": [{mode: selector}]}), encoding="utf-8")
             for options, expected in [([], old), ([REPAIR], new)]:
-                direct = run("extract", page, f"--{mode}", selector, "--values", *options)
+                direct = run("extract", page, f"--{mode}", selector, "--values", *options, status=0 if expected else 1)
                 assert json.loads(direct) == expected, (source, mode, options, direct)
                 result = run("query", page, "--query", plan, *options)
                 assert json.loads(result) == {"count": len(expected), "values": expected}

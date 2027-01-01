@@ -150,6 +150,8 @@ jobs:
           python3 -IBS "$d/test_sections.py"
           python3 -IBS "$d/sections.py" --verify "$d/sections48.json"
           python3 -IBS "$d/sections.py" --verify "$d/repeat48.json"
+          python3 -IBS "$d/sections.py" --verify "$d/sections57.json"
+          python3 -IBS "$d/sections.py" --verify "$d/repeat57.json"
           python3 -IBS "$d/test_optgroups.py"
           python3 -IBS "$d/optgroups.py" --verify "$d/optgroups49.json"
       - run: python3 -I -B scripts/batch_extract.py ./spider

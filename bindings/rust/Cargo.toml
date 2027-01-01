@@ -1,6 +1,6 @@
 [package]
 name = "blood-spider"
-version = "0.54.0"
+version = "0.55.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Typed client for offline extraction and live crawling with the Blood Spider CLI"

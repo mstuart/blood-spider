@@ -1,0 +1,83 @@
+{
+  "manifest_sha256": "eb85fe1b3636e79904ed3dcbbdef682e605cda14f77c3563a80d53b587a3a939",
+  "binary_sha256": "1630050141f83a7692a98dd6d0dc2ff439eafc58089e4babc55d5777d8f691ca",
+  "spider": "spider 0.67.0",
+  "flags": [
+    "batch",
+    "markdown",
+    "--focus",
+    "--large-file"
+  ],
+  "python": "3.12.14",
+  "packages": {
+    "certifi": "2026.11.20",
+    "charset-normalizer": "3.5.3",
+    "courlan": "1.5.0",
+    "dateparser": "1.5.1",
+    "htmldate": "1.11.0",
+    "lxml": "6.2.1",
+    "python-dateutil": "4.0.0",
+    "pytz": "2026.6",
+    "regex": "2026.12.32",
+    "trafilatura": "2.4.0",
+    "tzdata": "2026.6",
+    "tzlocal": "5.4.5",
+    "urllib3": "2.8.1",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2"
+  },
+  "trafilatura": {
+    "output_format": "markdown",
+    "include_comments": false
+  },
+  "sources": {
+    "wcxb/mixed_sites/compare.py": "e8bf31fa53c40bf0355d65ce0d059333a509e13436a2ebaf36294680d50a7b1d",
+    "wcxb/mixed_sites/screen.py": "80baad25a86db35eba494c49dfa37c280165cf8cf2c2581bc8098b59d3928753",
+    "wcxb/mixed_sites/PROTOCOL.md": "14de931077f1f07e290645a575fcf8f614175227a32db0867839ed14908538f9",
+    "publishers/screen.py": "67992d4cd853555a11114ea12b4d72c260b3961a68650bb147107303f128ca06",
+    "technical/overlap.py": "a381b50c716f864a3b348b75b9f47b55fe28681c879f6b8e1887171289dee3ee",
+    "ispras/screen.py": "bae7d8886b8d4f8b066405816a4e3a4897cb9cf1836da0fc86b3e2e9fc20fd18",
+    "wcxb/source.py": "6710507625dc0b0cd5af0e56d7796f20b0a633f1552450f1a84a9186dbd40348",
+    "webmain/select_pages.py": "e782b1e1b56bea25c1b6e31cff28cc69198766a8626b2c773558f01b905c127d",
+    "reserved/preselect.py": "86bbdf138140147dd921032565d567bfa19a4041c230ebe74ca2f501973b28af",
+    "wcxb/audit.py": "f5cf88579181df853f2f83605383036e9901a1e9dd93825a24b1bb431b009f5b",
+    "regions/screen.py": "cec1c25882959ce08e39d7e9fc46854f6a1b6cb4f0242aa0eefc4d7015762500",
+    "regions/efficiency.py": "858edcad243d4a2223520be2ac88f652f0004d6f9bd5975adae269f7c56fe51e",
+    "regions/experiment.py": "9a85b4e8c1e935b05bdd46c45eab0d806e7d8393405130afe002d6f0bb09946c",
+    "webmain/run.py": "4d8843e66505a9d394195b28c53e27deb5124400874b1273259ebc03359866e4",
+    "daniel/audit_sites.py": "e0d2307b77e9cd68bf352aab06660bddc9f62202819703302187f5913abb43b3",
+    "articles/requirements.txt": "054b594fae5b12cf86fbcba4d70a3c21fbc69f2783f5c19a2b4ba261434a8c02",
+    "wcxb/transfer/compare.py": "e93ab37ef52d54ccb8ddad835e944ef58132108aa2b9d0c7416e14476b541e63",
+    "wcxb/transfer/inventory.py": "bdd3cc649ad174b96cd1f6d799f1c1c2aa67195a356a18bcfde00b2b958bcb75",
+    "wcxb/transfer/screen.py": "c49f6b4b5152b954fcea55593d0b445afd71ced29316c9f12257afc3d595c549",
+    "wcxb/transfer/PROTOCOL.md": "bed6f8e505392f66b1cb76a485528f8dfd8010b8ba34b3b3805457256d16b4af"
+  },
+  "primary": "equal-site mean word F1, Spider minus Trafilatura",
+  "bootstrap": {
+    "seed": 6600,
+    "draws": 10000,
+    "indices": [
+      249,
+      9749
+    ]
+  },
+  "rounds": 4,
+  "frame_bytes": 4194304,
+  "columns": [
+    "tokens",
+    "word_hits",
+    "four_hits",
+    "status",
+    "sha256"
+  ],
+  "minimum_sites_for_interval": 10,
+  "page_types": [
+    "documentation",
+    "forum",
+    "product",
+    "service"
+  ],
+  "timeout_seconds": 30,
+  "split": "test",
+  "screen_helpers": "7164b140f51e05a1f33e437a6220076818aa6ae83713d0f9b80acf0859ad08ed"
+}

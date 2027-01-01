@@ -303,7 +303,24 @@ def check_api_waits(run, site, saved, native):
         assert not saved.exists()
 
 
-def check_plans(folder, site, assets, native):
+def browser_env(binary):
+    env = ENV.copy()
+    if binary is not None:
+        # The renderer invokes Spider separately for CSS validation.
+        env["SPIDER_BIN"] = binary
+    return env
+
+
+def run_browser(plan, binary, *, cli, chromium=True, timeout=35):
+    env = browser_env(binary)
+    if not chromium:
+        env["CHROMIUM_PATH"] = "/missing"
+    command = [binary, "browser"] if cli else ["node", "--", "renderer/browser.mjs"]
+    return subprocess.run([*command, str(plan)], cwd=ROOT, capture_output=True,
+                          timeout=timeout, encoding="utf8", env=env, check=False)
+
+
+def check_plans(folder, site, assets, binary):
     origin = site.origin
     other = assets.origin
     plan = Path(folder) / "plan.json"
@@ -312,10 +329,7 @@ def check_plans(folder, site, assets, native):
 
     def run(pages, success=True, chromium=True, cli=False, **options):
         plan.write_text(json.dumps(dict(pages=pages, **options)), encoding="utf8")
-        env = ENV if chromium else dict(ENV, CHROMIUM_PATH="/missing")
-        command = ["./spider", "browser"] if cli else ["node", "renderer/browser.mjs"]
-        proc = subprocess.run([*command, str(plan)], cwd=ROOT, capture_output=True,
-                              timeout=35, encoding="utf8", env=env, check=False)
+        proc = run_browser(plan, binary, cli=cli, chromium=chromium)
         assert (proc.returncode == 0) == success, (pages, proc.returncode, proc.stderr)
         if success:
             return json.loads(proc.stdout)
@@ -332,7 +346,7 @@ def check_plans(folder, site, assets, native):
     run([dict(profile, actions=[{"extract": "h1", "frame": "#child"}])], success=False)
     assert not site.log and not assets.log
 
-    if native:
+    if binary is not None:
         example = json.loads((ROOT / "examples/browser-auto.json").read_text(encoding="utf8"))
         pages = example["pages"]
         for page in pages:
@@ -404,7 +418,7 @@ def check_plans(folder, site, assets, native):
     assert {name: item["omitted"] for name, item in records.items()} == {
         "nested": "invalid", "bad": "invalid", "huge": "limit", "error": "status", "plain": "type"}
 
-    check_api_waits(run, site, saved, native)
+    check_api_waits(run, site, saved, native=binary is not None)
     plans = [
         {"pages": [{"url": origin + "/sign-in"}]},
         {"pages": [profile]},
@@ -416,7 +430,7 @@ def check_plans(folder, site, assets, native):
     ]
     proc = subprocess.run(["node", "renderer/browser-pool.mjs", "--browser-origin", origin, "--workers", "2"],
                           input="".join(json.dumps(p) + "\n" for p in plans), cwd=ROOT, capture_output=True,
-                          encoding="utf8", timeout=40, env=ENV, check=True)
+                          encoding="utf8", timeout=40, env=browser_env(binary), check=True)
     rows = sorted((json.loads(line) for line in proc.stdout.splitlines()), key=lambda row: row["id"])
     assert [row["ok"] for row in rows] == [True, True, False, False, False, False, True], rows
     assert "secret" not in proc.stdout + proc.stderr and not saved.exists()
@@ -431,7 +445,7 @@ def check_plans(folder, site, assets, native):
                "--browser-origin", origin, "--browser-origin", other]
     plans = [{"pages": [{"url": host + "/concurrent", "actions": [{"extract": "h1"}]}]}
              for host in (origin, other)]
-    proc = subprocess.run(command, cwd=ROOT, env=ENV, capture_output=True, timeout=40, encoding="utf8", check=True,
+    proc = subprocess.run(command, cwd=ROOT, env=browser_env(binary), capture_output=True, timeout=40, encoding="utf8", check=True,
                           input="".join(json.dumps(p) + "\n" for p in plans))
     rows = sorted((json.loads(line) for line in proc.stdout.splitlines()), key=lambda row: row["id"])
     assert [row["id"] for row in rows] == [1, 2]
@@ -440,12 +454,12 @@ def check_plans(folder, site, assets, native):
         assert row["pages"][0]["url"] == item["pages"][0]["url"]
         assert row["pages"][0]["extractions"][0]["values"] == ["Ready"]
     for invalid in ("{}", "x" * (256 * 1024 + 1) + "\n"):
-        proc = subprocess.run(command, cwd=ROOT, env=ENV, capture_output=True, timeout=10, encoding="utf8",
+        proc = subprocess.run(command, cwd=ROOT, env=browser_env(binary), capture_output=True, timeout=10, encoding="utf8",
                               input=invalid, check=False)
         assert proc.returncode and not proc.stdout and proc.stderr
 
 
-def check_smart(native=True):
+def check_smart(binary):
     with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as site, \
             ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as assets:
         for server in (site, assets):
@@ -455,7 +469,7 @@ def check_smart(native=True):
             server.remote = assets.origin
             threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            check_plans(folder, site, assets, native)
+            check_plans(folder, site, assets, binary)
         finally:
             site.shutdown()
             assets.shutdown()
@@ -463,4 +477,4 @@ def check_smart(native=True):
 
 
 if __name__ == "__main__":
-    check_smart()
+    check_smart(str(ROOT / "spider"))

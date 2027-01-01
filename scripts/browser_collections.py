@@ -1,9 +1,10 @@
 """Loopback fixtures for dynamic lists in browser plans and live sessions."""
 
 import json
-import os
 from pathlib import Path
 import subprocess
+
+from browser_smart import browser_env
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -329,7 +330,7 @@ def check_collections(run, site, origin, folder, binary):
     proc = subprocess.run(["node", "renderer/session.mjs", "--browser-origin", origin],
                           input="".join(json.dumps(cmd) + "\n" for cmd in commands), cwd=ROOT,
                           capture_output=True, encoding="utf-8", timeout=20,
-                          env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
+                          env=browser_env(binary))
     assert proc.returncode == 0, (proc.returncode, proc.stdout[-2048:], proc.stderr[-2048:])
     opened, waited, found, saved, flat, _, observed, _, ticks, closed = map(json.loads, proc.stdout.splitlines())
     check_tick(ticks, 100, False)

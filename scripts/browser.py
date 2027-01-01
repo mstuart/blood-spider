@@ -3,18 +3,15 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import threading
 import time
 
 from browser_collections import check_collections, fixture
-from browser_smart import check_smart
+from browser_smart import check_smart, run_browser
 
-ROOT = Path(__file__).resolve().parents[1]
 RULES = """User-agent: *
 Disallow: /
 User-agent: BloodSpider
@@ -169,7 +166,12 @@ def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python3 scripts/browser.py ./spider | --adapter-only")
     binary = None if sys.argv[1] == "--adapter-only" else str(Path(sys.argv[1]).resolve(strict=True))
-    command = [binary, "browser"] if binary else ["node", "--", "renderer/browser.mjs"]
+    check_capture(binary)
+    check_smart(binary)
+    print("Browser capture tests passed")
+
+
+def check_capture(binary):
     with tempfile.TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), Site) as site, \
             ThreadingHTTPServer(("127.0.0.1", 0), Site) as trap:
         origin = f"http://127.0.0.1:{site.server_port}"
@@ -189,8 +191,7 @@ def main():
 
         def run(*pages, success=True, **options):
             plan.write_text(json.dumps(dict(pages=pages, **options)), encoding="utf-8")
-            proc = subprocess.run([*command, str(plan)], cwd=ROOT, capture_output=True, timeout=20,
-                                  encoding="utf-8", env=dict(os.environ, NO_PROXY="*", no_proxy="*"))
+            proc = run_browser(plan, binary, cli=binary is not None, timeout=20)
             assert (proc.returncode == 0) == success, (pages, proc.returncode, proc.stderr)
             if success:
                 return json.loads(proc.stdout)["pages"]
@@ -315,8 +316,6 @@ def main():
         finally:
             site.shutdown()
             trap.shutdown()
-    check_smart(native=bool(binary))
-    print("Browser capture tests passed")
 
 
 if __name__ == "__main__":

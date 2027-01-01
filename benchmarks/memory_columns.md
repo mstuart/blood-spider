@@ -12,14 +12,14 @@ From the repository root, check both the default and `--recover-at 75` modes. Th
 python3 -IBS benchmarks/memory_columns.py ./spider --check
 ```
 
-To use a memory file written by Spider 0.42.0 with both binaries, supply its path with `--previous`. Add `--peers` in an environment with Scrapling 0.5.4 and lxml 6.2.1. All HTML and selector storage stay local.
+To use a memory file written by Spider 0.40.0 with both binaries, supply its path with `--previous`. Add `--peers` in an environment with Scrapling 0.5.4 and lxml 6.2.1. All HTML and selector storage stay local.
 
 ```sh
-python3 -IB benchmarks/memory_columns.py ./spider --previous ./spider-0.42.0 --peers --check
+python3 -IB benchmarks/memory_columns.py ./spider --previous ./spider-0.40.0 --peers --check
 ```
 
 ## Interpret the counts
 
-On these synthetic pages, Spider 0.42.0 returned 72 correct and 216 wrong values in each mode. The regression check requires the current reader to keep all 72 valid updates and withhold the 216 moved fields as `drift`. A saved heading can block a positional match in [approved memory](../docs/memory.md#how-spider-resolves-disagreements). Single-snapshot [column recovery](../docs/adaptive.md#follow-a-table-column) uses different rules.
+On these synthetic pages, Spider 0.40.0 returned 72 correct and 216 wrong values in each mode. Spider 0.41.0 kept all 72 valid updates and withheld the 216 moved fields as `drift` in both modes. Neither mode returned a wrong value. A saved heading can block a positional match in [approved memory](../docs/memory.md#how-spider-resolves-disagreements). Single-snapshot [column recovery](../docs/adaptive.md#follow-a-table-column) uses different rules.
 
 Scrapling 0.5.4 returned 72 correct and 216 wrong values. The comparison stores the original table with headings and uses the same positional CSS and XPath selectors with adaptive lookup. All selectors still match. A custom lxml 6.2.1 reader returned all 288 correctly by finding each original heading on the new page and looking up the cell at that position. This reader assumes the same four unique headings on every test page. The comparison measures these strategies on one table design.

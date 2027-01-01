@@ -1,5 +1,11 @@
 # Blood Spider 0.41.0
 
+## Review a table when its columns move
+
+If you approved a table with headings and then a layout without them, older versions could silently return an order count as stock after a column swap. [Approved memory](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/memory.md#how-spider-resolves-disagreements) now checks saved headings even when the selector still matches. Spider withholds a field if it can no longer confirm its heading.
+
+On [24 column orders](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/memory_columns.md), Spider kept 72 valid updates and flagged all 216 moved values. A custom lookup by unique heading recovered all 288 values. If you need automatic recovery with one saved layout, see [how to follow a table column](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/adaptive.md#follow-a-table-column).
+
 ## Stream pages and extracted records
 
 Choose the job count, delay, retry limit and window from [Python, Node.js or Rust](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/integrations.md#schedule-concurrent-requests). The default settings stay the same. Use a rolling window only where the site permits concurrent requests without a delay.

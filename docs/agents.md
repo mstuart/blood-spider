@@ -1,6 +1,46 @@
-# Check a price before an agent imports it
+# Use Blood Spider with an agent
 
-Use `extract --baseline` to check a price that can change between visits. To flag changes to the price itself, use `test --against`.
+[Save plant photos](#save-plant-photos-from-a-site) or [check a scraped price](#check-a-saved-page).
+
+## Save plant photos from a site
+
+Give an agent the goal, the allowed site and a destination. For example, replace the example URL with a catalog you have permission to crawl and download from.
+
+> Save the plant photos from https://nursery.example/ to a new folder called plant-photos. Skip logos, portraits and duplicates. Use Blood Spider and its photo helper. Stay on this origin. Preview the matches first. Keep the source links and tell me what you could have missed.
+
+The agent chooses a selector from the HTML. Spider doesn't classify the pixels. If the page gives no reliable clue about which pictures show plants, return candidates for review.
+
+### Preview the matches
+
+Use [Spider 0.70.0](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) and Python 3.10 or later. The [photo helper](https://github.com/mstuart/blood-spider/blob/main/examples/photos.py) arrived after the release. Download the raw file as `examples/photos.py` beside the other examples, or use the current checkout. You don't need to install Python packages.
+
+From the folder with the executable and `examples/`, inspect the start page and a representative listing. Only use an authorized URL.
+
+```sh
+site='https://nursery.example/'
+./spider fetch "$site"
+```
+
+If a plant looks like `<figure class="plant"><img src="/fern.jpg"></figure>`, use the selector below. Replace it with one that matches your site.
+
+```sh
+python3 examples/photos.py "$site" --css 'figure.plant img'
+```
+
+Check `photos` in the JSON. For example, five matching `references` with one duplicate and no exclusions give four files. The `excluded` count covers invalid or off-site matches. Images outside the selector never enter the count. Each entry includes a resolved image URL and the first page that linked to it. Preview requests HTML but saves no images. If the actual URL is in `data-src`, add `--attr data-src` to both commands.
+
+### Download the files
+
+```sh
+python3 examples/photos.py "$site" --css 'figure.plant img' --output plant-photos
+```
+
+Open `plant-photos/manifest.json` to match each numbered file to its URL and source page. The command crawls again, so the page may have changed since preview. An existing directory stops the command. The helper checks the current directory, then your PATH. Set `SPIDER_BIN` once to use a different executable.
+
+- **Coverage.** The default visits the start page and follows one level of links, up to 20 pages. Set `--depth 2 --limit 40` to go farther. Report the bounds, `pages`, `pages_skipped` and `excluded`. Don't claim you found every photo on the site.
+- **Selection.** The helper reads one URL attribute, resolves it against the page URL and deduplicates URLs. It skips other origins, including image CDNs. It doesn't handle HTML base overrides, `srcset`, background images or JavaScript galleries.
+- **Downloads.** Spider crawls HTML. Python checks robots rules and downloads up to 100 same-origin PNG, JPEG, GIF or WebP files, with limits of 10 MiB each and 100 MiB total. Redirects and unsupported wildcard exclusions stop downloads. Review failures before retrying.
+- **No matches.** Inspect the HTML again before changing the selector. A missing match doesn't prove the catalog has no photos.
 
 ## Check a saved page
 

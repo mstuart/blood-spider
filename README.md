@@ -6,6 +6,12 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
+## Give an agent a task
+
+> Save the plant photos from this nursery's catalog. Skip logos and portraits. Download each image once and keep the page it came from.
+
+[Try the photo workflow](docs/agents.md#save-plant-photos-from-a-site) with a site you can use. The agent finds the image selector in the HTML. Spider crawls the pages and a [Python helper](examples/photos.py) saves the files and a source manifest. The helper works with the 0.70.0 CLI and ships separately from that release.
+
 ## Try it offline
 
 [Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.

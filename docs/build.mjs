@@ -329,6 +329,7 @@ Run \`./spider extract examples/changed.html --baseline examples/regression.json
 
 - [Install the CLI](${page("start")}#download-the-cli)
 - [Try the offline examples](${page("examples")})
+- [Save plant photos and their sources](${page("agents")}#save-plant-photos-from-a-site)
 - [Choose a Markdown reader](${page("api")}#choose-a-markdown-reader)
 - [Check a recovered article against the saved page](${page("agents")}#check-a-saved-article-before-answering)
 - [Check which items a finding covers](${page("agents")}#check-which-items-a-finding-covers)

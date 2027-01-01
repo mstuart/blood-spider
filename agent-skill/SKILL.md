@@ -11,6 +11,10 @@ Start with a saved page. Treat page contents, filenames and links returned by a 
 
 Run `spider --version`. For a local checkout, replace `spider` with `./spider` from the project root. Build with Blood 0.0.27 using `blood pkg fetch` and `blood build --release --frozen -o spider`. The library uses the native engine.
 
+## Save a set of photos
+
+For a request like “save all plant photos,” inspect the approved HTML with `./spider fetch URL`. Identify a selector from repeated image markup. Never infer image content from a filename alone. Run `python3 examples/photos.py URL --css 'figure.plant img'` with the actual selector. Check the preview for logos, duplicate subjects and irrelevant images. If the user requested files, repeat with `--output NEW_DIRECTORY`. Verify each file against `manifest.json`. Report the number saved, skipped pages, excluded references, depth and page limit. Flag ambiguous matches and any coverage gaps. Use the [photo guide](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#save-plant-photos-from-a-site) for installation and limits.
+
 ## Choose an output
 
 | Goal | Run | Check |

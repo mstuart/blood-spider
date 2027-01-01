@@ -39,6 +39,7 @@ jobs:
       - run: python3 scripts/inspect_report.py ./spider
       - run: python3 scripts/jsonld.py ./spider
       - run: python3 scripts/article.py ./spider
+      - run: python3 -IB scripts/test_photos.py ./spider
       - run: python3 scripts/collection.py ./spider
       - run: python3 scripts/batch.py ./spider
       - run: python3 -I -B scripts/main_markdown.py ./spider

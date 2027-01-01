@@ -1,6 +1,6 @@
 # Blood Spider examples
 
-See how a store redesign can give your scraper the wrong price even when the CSS selector still matches. The commands on this page read local files and work offline.
+See how a store redesign can give your scraper the wrong price even when the CSS selector still matches. The saved-page examples work offline. The [photo helper](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#save-plant-photos-from-a-site) visits an approved site and saves matching images with their sources.
 
 ## Set up the CLI
 

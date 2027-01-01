@@ -10,6 +10,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 
 - [Install the CLI](pages/start.md#download-the-cli)
 - [Try the offline examples](../examples/README.md)
+- [Save plant photos and their sources](agents.md#save-plant-photos-from-a-site)
 - [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
 - [Check a recovered article against the saved page](agents.md#check-a-saved-article-before-answering)
 - [Check which items a finding covers](agents.md#check-which-items-a-finding-covers)

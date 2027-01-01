@@ -227,7 +227,7 @@ def check_transport(binary, site):
         assert [p for p, _, _ in clients] == ["/redirect", "/gzip"]
         assert clients[0][1] == clients[1][1], "expected the same TLS socket across waves"
         for _, _, headers in clients:
-            assert headers["User-Agent"] == "BloodSpider/0.50.0"
+            assert headers["User-Agent"] == "BloodSpider/0.51.0"
             assert headers["Accept-Encoding"] == "gzip, deflate"
             assert not headers.get("Cookie") and not headers.get("Authorization")
 

@@ -5,7 +5,7 @@
   "v037_sha256": "0dedbce4aa696b80eb31174f71cebf7fc0a9f905c5ee2a5c91ab34a2d3dbeac0",
   "runner_sha256": "ed39bb47ff6a95337e5c705a3a31ce2498a9fd1135320159a4b1aec34d265a02",
   "reader": "spider 0.53.0",
-  "binary_sha256": "7ffa074bfe4d68fd12775c20c9783c186c97ac8a2e500977951d10ec86707dbb",
+  "binary_sha256": "ceadbc71753a578753cfb757b566e4584ee5854bf436cccda77f22c005027d00",
   "baseline_binary_sha256": "c5c7eeb7228abdc9509a297676fb1bc6ebe14965bed15c7872fa27f61947ccb2",
   "baseline_rows_sha256": "ace3f3da4d9e4cbad18ad8314168c2dcdfb47dbd27e39377ab0f864f98ff20b2",
   "commands": {
@@ -28,7 +28,7 @@
     ]
   },
   "timeout_seconds": 30,
-  "run_sha256": "e134df6d2250011de324e5b38447b19e526c7d1d81d2d95160a32728a1417169",
+  "run_sha256": "a597c1d8461a0de39b7d49355599ed3214fd9e35f7a3e3d07cfa56fb361227df",
   "rows": {
     "b257ed2c1e3acaf34554800868fc2c041a2745074d960f52114f1d8a91932f60": {
       "text": [

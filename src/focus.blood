@@ -57,7 +57,8 @@ priv fn focus_tag(mut scan: FocusPage, tag: str) -> u64 {
         "div" | "span" => 0u64,
         "a" => 1u64,
         "p" | "pre" => { scan.units.push(i); 256u64 },
-        "li" | "dt" | "dd" => 64u64,
+        "li" | "dd" => 64u64,
+        "dt" => { scan.units.push(i); 64u64 },
         "ul" | "ol" | "table" | "tr" => { scan.units.push(i); 0u64 },
         "td" | "th" => 128u64,
         "strong" | "b" => 16384u64,
@@ -298,6 +299,12 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         let hits = selected[b]-selected[a]
         if hits == b-a { continue }
         let tag = page.name(span.node)
+        if tag == "dt" {
+            if focus_definition_term(page,scan,index,selected) {
+                for i in a..b { keep[i] = true }
+            }
+            continue
+        }
         if tag == "ul" || tag == "ol" {
             if focus_list(page,scan,span,selected) {
                 for i in a..b { keep[i] = true }

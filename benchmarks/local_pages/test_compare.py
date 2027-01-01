@@ -187,10 +187,17 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(labels["spider_sha256"], "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a")
         self.assertEqual(diff.diff(release, labels)["changed"], [])
         self.assertEqual({k: g["pages"] for k, g in labels["summary"].items()}, {"article": 6, "mixed": 6})
+        terms = diff.load(folder / "terms.json")
+        self.assertEqual(terms["spider_sha256"], "4586be31bd203156c3b94c910e2d299634da6ac94446cc02fc89ac81555c9abf")
+        change, = diff.diff(labels, terms)["changed"]
+        self.assertEqual(change["id"], "m-satchel")
+        for metric in ("word", "four"):
+            self.assertGreater(change["after"][metric], change["before"][metric])
+        self.assertEqual(change["after"], terms["rows"]["m-satchel"]["trafilatura"])
         manifest = folder / "manifest.json"
         actual = compare.measure(manifest, LIVE, False, peers.read_spider, peers.read_trafilatura)
-        self.assertEqual(actual["summary"], labels["summary"])
-        self.assertEqual({row["id"]: row for row in actual["rows"]}, labels["rows"])
+        self.assertEqual(actual["summary"], terms["summary"])
+        self.assertEqual({row["id"]: row for row in actual["rows"]}, terms["rows"])
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):

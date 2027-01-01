@@ -87,6 +87,8 @@ Check the first link in the output.
 
 Each service gets its own line. The five-dollar charge belongs to `/bags`. The room link gives a booking window and no price. [Check the price against a single link](../docs/agents.md#keep-a-price-with-its-service) before an agent uses it.
 
+**How wide is the library's display stand?** [Check a measurement against its label](../docs/agents.md#check-a-measurement-against-its-label) before you answer. All three dimensions use the same unit.
+
 ## Choose articles to review
 
 If you have time to check two of three saved pages, start with the files where the article and prose readers disagree most about the length of the story. Run the [review script](review_articles.py) with Python 3.10 or later and the CLI from the same checkout.

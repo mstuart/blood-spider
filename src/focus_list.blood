@@ -30,6 +30,10 @@ priv fn focus_list(page: bsoup.Soup, scan: FocusPage, list: FocusSpan, selected:
         let flags = scan.spans[scan.runs[i].span].flags
         if (flags & 64) == 0 || (flags & (2 | 4 | 8 | 512 | 131072)) != 0 { return false }
     }
+    focus_list_scope(page,scan,list)
+}
+
+priv fn focus_list_scope(page: bsoup.Soup, scan: FocusPage, list: FocusSpan) -> bool {
     let main = (list.flags & (1024 | 2048)) != 0
     let scope = list
     loop {
@@ -43,4 +47,22 @@ priv fn focus_list(page: bsoup.Soup, scan: FocusPage, list: FocusSpan, selected:
         scope = scan.spans[scope.parent]
     }
     main
+}
+
+// A short term may score poorly on its own. Restore only the label of
+// an originally selected definition, never the rest of the list.
+priv fn focus_definition_term(page: bsoup.Soup, scan: FocusPage, index: u64, selected: [u64]) -> bool {
+    let term = scan.spans[index]
+    let a = term.first
+    let b = term.end
+    if b-a > 8 || scan.sums[b].bytes-scan.sums[a].bytes > 128 { return false }
+    let group = scan.spans[term.parent]
+    let list = if page.name(group.node) == "div" { scan.spans[group.parent] } else { group }
+    if page.name(list.node) != "dl" || (list.flags & 64) != 0 { return false }
+    let next = focus_document_next(scan,index) ?? return false
+    let value = scan.spans[next]
+    let end = value.end
+    if page.name(value.node) != "dd" || end-b > 48 || selected[end] == selected[b] ||
+        scan.sums[end].linked != scan.sums[a].linked || focus_document_controls(scan,a,a,end) { return false }
+    focus_list_scope(page,scan,term)
 }

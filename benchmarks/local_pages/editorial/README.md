@@ -9,7 +9,7 @@ Run the same check with [the local comparison environment](../README.md#try-two-
 python3.12 -IBS "$d/diff.py" "$d/editorial/release.json" "$d/editorial/labels.json"
 ```
 
-The first command scores your build and Trafilatura 2.4.0. The second compares the stored reports for [Spider 0.70](release.json) and [the experimental reader](labels.json). The two Spider builds returned the same scores and statuses on all twelve pages. The `changed` array is empty. Equal scores don't guarantee identical wording.
+The first command scores your current build and Trafilatura 2.4.0. The second compares the stored reports for [Spider 0.70](release.json) and [the experimental reader](labels.json). The two Spider builds returned the same scores and statuses on all twelve pages. The `changed` array is empty. Equal scores don't guarantee identical wording.
 
 ## What counted as a match?
 
@@ -24,7 +24,7 @@ Each article reference includes the body and internal headings. It omits the hea
 
 These are synthetic English fixtures under the [project license](../../../LICENSE). They give us a first look at new examples. They cannot estimate performance on unseen websites. Once we inspected the answers, the pages became development examples. We keep this first result separate from subsequent fixes.
 
-## Inspect a loss
+## Inspect the two original losses
 
 ```sh
 ./spider article "$d/editorial/a-folding-chairs.html" --text
@@ -34,6 +34,16 @@ These are synthetic English fixtures under the [project license](../../../LICENS
 
 - On the [theatre review](a-folding-chairs.html), Spider's final paragraph gives box office details. They sit outside the review. Spider scored 0.9709 on words. Trafilatura scored 1.0000.
 - On the [handlebar bag](m-satchel.html), the experimental focused reader kept the dimensions and material but dropped the labels `Width` and `Shell`. The main reader retained both. The reference also includes color choices in a form. Both readers lost text. Spider scored 0.8343 on four-token sequences and Trafilatura scored 0.9153.
+
+## What changed after inspection?
+
+The [revised reader](terms.json) kept the short label when its adjacent definition survived. On the handlebar bag, word F1 rose from 0.9392 to 0.9508 and four-token F1 rose from 0.8343 to 0.9153. That tied Trafilatura on both metrics. Both still omitted the form options. The other eleven scores stayed the same, including the theatre review loss.
+
+```sh
+python3.12 -IBS "$d/diff.py" "$d/editorial/labels.json" "$d/editorial/terms.json"
+```
+
+Look for one changed page with ID `m-satchel`. The six mixed pages now average 0.98684 word F1 and 0.98078 four-token F1. All twelve pages returned text with no errors. This rerun is a development measurement because the first results informed the change.
 
 ## Inspect the other ten pages
 

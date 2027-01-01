@@ -77,6 +77,20 @@ with tempfile.TemporaryDirectory() as folder:
     assert not first["ok"] and first["data"]["description"] is None
     assert any(check["name"] == "description" and check["status"] == "ambiguous"
                for check in first["checks"])
+equipment = services.with_name("library-equipment.html")
+width = '//main/dl/dt[normalize-space(.)="Width"]/following-sibling::*[1][self::dd]'
+answer = ["90 cm between the outside edges of the frame"]
+assert json.loads(run("xpath", equipment, "--xpath", width)) == answer
+assert "Width\n\n" + answer[0] in run("markdown", equipment, "--focus")
+with tempfile.TemporaryDirectory() as folder:
+    changed = Path(folder) / "dimensions.html"
+    original = equipment.read_text()
+    changed.write_text(original.replace(">Height<", ">Width when folded<"))
+    assert json.loads(run("xpath", changed, "--xpath", width)) == answer
+    changed.write_text(original.replace("</dt><dd>90", "</dt><dt>Depth</dt><dd>90"))
+    assert json.loads(run("xpath", changed, "--xpath", width, status=1)) == []
+    changed.write_text(original.replace(">Height<", ">Width<"))
+    assert len(json.loads(run("xpath", changed, "--xpath", width))) == 2
 assert run("article", GUIDE, "--text", status=1) == ""
 guide = json.loads(run("article", GUIDE, "--resolve-streams"))
 assert guide["title"] == "How to photograph a changing shoreline"

@@ -120,6 +120,24 @@ Answer **20 cents per page at the public computers**. Cite the saved file and `/
 
 If extraction exits with `1`, hold the answer for review. Two paragraphs under one service make the description ambiguous. Two links with the same destination can fail the entire command before it prints any rows. Check the exit code before parsing stdout.
 
+## Check a measurement against its label
+
+The [library stand](../examples/articles/library-equipment.html) has three dimensions in centimeters. To check whether it fits through a doorway, look up its width. Keep the unit and the measurement points in your answer.
+
+```sh
+page=examples/articles/library-equipment.html
+./spider markdown "$page" --focus
+./spider xpath "$page" --xpath '//main/dl/dt[normalize-space(.)="Width"]/following-sibling::*[1][self::dd]'
+```
+
+The XPath expression matches the exact label `Width` and takes the next element only if it is a definition. It skips `Width when folded` and won't jump over another label.
+
+```json
+["90 cm between the outside edges of the frame"]
+```
+
+Use this query for a list with one definition per label. If you get zero or multiple answers, or the page groups several values under one label, inspect the list. The page describes the open stand. It gives no dimensions for the carry case.
+
 ## Keep a source for each batch result
 
 [Read several pages with one worker](../examples/README.md#read-several-pages-with-one-worker) to get one record per file. Check the exit code before importing any results. The Python example uses its own status fields.

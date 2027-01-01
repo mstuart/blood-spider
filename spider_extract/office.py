@@ -82,6 +82,7 @@ NS = {
     "r": REL.rstrip("/"),
     "pkg": "http://schemas.openxmlformats.org/package/2006/relationships",
     "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+    "m": "http://schemas.openxmlformats.org/officeDocument/2006/math",
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
     "c": "http://schemas.openxmlformats.org/drawingml/2006/chart",
     "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
@@ -322,6 +323,73 @@ def note_id(node):
     return int(value)
 
 
+# Never concatenate descendants of a layout we don't understand. For
+# example, the stacked pair in a noBar fraction need not mean division.
+MATH_ARGS = {
+    tag("m:f"): ("num", "den"),
+    tag("m:sSub"): ("e", "sub"),
+    tag("m:sSup"): ("e", "sup"),
+    tag("m:sSubSup"): ("e", "sub", "sup"),
+}
+
+
+def math_group(text):
+    if text.isdecimal() or (len(text) == 1 and text.isalpha()):
+        return text
+    return f"({text})"
+
+
+def math_layout(node, removed, depth):
+    args = MATH_ARGS[node.tag]
+    children = [c for c in node if isinstance(c.tag, str) and c not in removed]
+    if children and children[0].tag == node.tag + "Pr":
+        props = children.pop(0)
+        if node.tag == tag("m:f"):
+            types = props.findall("m:type", NS)
+            if len(types) > 1 or (types and types[0].get(tag("m:val")) not in ("bar", "lin", "skw")):
+                return None
+    if [c.tag for c in children] != [tag("m:" + key) for key in args]:
+        return None
+    values = [math_text(c, removed, depth + 1) for c in children]
+    if not all(value and value.strip() for value in values):
+        return None
+    base = math_group(values[0])
+    if node.tag == tag("m:f"):
+        return f"({base}/{math_group(values[1])})"
+    for kind, value in zip(args[1:], values[1:], strict=True):
+        base += ("_" if kind == "sub" else "^") + "{" + value + "}"
+    return base
+
+
+def math_text(parent, removed, depth=0):
+    """Render a supported Office Math expression or withhold it as a whole."""
+    if depth > 8:
+        return None
+    pieces = []
+    for node in parent:
+        if not isinstance(node.tag, str) or node in removed or node.tag == tag("m:argPr"):
+            continue
+        if node.tag in (tag("m:r"), tag("w:r")):
+            for child in node:
+                if not isinstance(child.tag, str) or child in removed:
+                    continue
+                if child.tag in (tag("m:t"), tag("w:t")) and not len(child):
+                    pieces.append(child.text or "")
+                elif child.tag not in (tag("m:rPr"), tag("w:rPr")):
+                    return None
+            continue
+        if node.tag in (tag("w:ins"), tag("w:moveTo")):
+            value = math_text(node, removed, depth + 1)
+        elif node.tag in MATH_ARGS:
+            value = math_layout(node, removed, depth)
+        else:
+            return None
+        if value is None:
+            return None
+        pieces.append(value)
+    return "".join(pieces)
+
+
 def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_parent=None, **extra):
     paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
     controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
@@ -349,12 +417,25 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
                 continue
             context = notes[note]
         pieces = []
+        math = unsupported = False
         walker = etree.iterwalk(p, events=("start",))
         for _, node in walker:
             # Word text boxes can nest a paragraph inside another paragraph.
             # The outer iterator already emits each inner paragraph separately.
             if (node is not p and node.tag == paragraph) or node in removed:
                 walker.skip_subtree()
+            elif prefix == "w" and node.tag == tag("m:oMath"):
+                walker.skip_subtree()
+                value = math_text(node, removed)
+                if value is None:
+                    unsupported = True
+                    value = "[unsupported equation]"
+                if value:
+                    math = True
+                    previous = node.getprevious()
+                    if previous is not None and previous.tag == node.tag:
+                        pieces.append("\n" if node.getparent().tag == tag("m:oMathPara") else " ")
+                    pieces.append(value)
             elif node.tag == text:
                 pieces.append(node.text or "")
             elif references is not None and node.tag in NOTE_REFS and node.getparent().tag == run:
@@ -369,9 +450,15 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
         value = "".join(pieces)
         if position.get("merge_continuation") and value.strip():
             doc.result["issues"].append(f"{location} stored text in a merged continuation cell")
+        reason = "Text runs in XML order"
+        if math:
+            reason = "Text runs with Office Math in plain text"
+        if unsupported:
+            doc.result["issues"].append(f"{location} unsupported Office Math layout")
+            reason = "Text runs with an omitted equation"
         doc.block(
             value,
-            evidence(location, "paragraph", 85, "Text runs in XML order"),
+            evidence(location, "paragraph", 35 if unsupported else 85, reason),
             **context,
             **extra,
             **position,

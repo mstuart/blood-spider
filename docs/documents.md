@@ -84,6 +84,16 @@ For example, a chart can label points 0 and 3 as **Portland**. If level 2 has **
 
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
 
+### Check equations in Word documents
+
+A Word table can store the range **10 ≤ x ≤ 15** as an Office Math equation and **kg** as ordinary text. The DOCX reader keeps both in one block, such as `10≤x≤15 kg`. Check the block's `location` and table coordinates to find the original value. Equations also stay in place in body paragraphs and referenced notes.
+
+Spider reads equation text, simple fractions, subscripts and superscripts. For example, it writes one eighth as `(1/8)`, a subscript as `x_{i}` and a squared sum as `(a+b)^{2}`. It keeps the stored symbols and uses parentheses to show grouping. It doesn't evaluate expressions or preserve typography.
+
+If an equation contains an unsupported layout, Spider replaces the entire equation with `[unsupported equation]`, keeps the surrounding text and adds the paragraph location to `issues`. The command exits with code `1`. Review the original before using the result. Examples include matrices, radicals and stacked pairs without a fraction bar. The reader also flags missing operands and nesting beyond eight levels. This check applies to Office Math in Word paragraphs. It can't detect equations saved as pictures.
+
+See the [Word table comparison](../benchmarks/docx_equations.md) to check quantities and ranges with Spider, Pandoc and python-docx.
+
 ### Read scanned PDF pages
 
 Use `--ocr` to try local English optical character recognition (OCR) on PDF pages with no extractable text. The reader keeps the original page order and skips OCR whenever it finds nonblank text, even if the only text is a page number. Check such pages manually for text in images.

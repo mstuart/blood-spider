@@ -79,3 +79,18 @@ test "literal scan includes upper and mixed case openers without skipping adjace
         assert doc.css("b")?.len() == 1 && doc.css("b")?[0] == "Row"
     }
 }
+
+test "resume after a title through ordinary markup and misleading literal prefixes" {
+    let header = "<title>A &amp; B</title>"
+    let body = "<p>🍐</p><a href='/fruit'>Pears</a><table><tr><td>10<td>20</table>"
+    let page = Document.parse_compatible("$header$body")?
+    assert page.css("title")?[0] == "A & B"
+    assert page.xpath("//tr/td[2]")?[0] == "20"
+    assert page.css("a::attr(href)")?[0] == "/fruit"
+
+    let more = "<!-- <iframe> --><textarea><a href='/sample'>Demo</a></textarea><p>End</p>"
+    let with_field = Document.parse_compatible("$header$body$more")?
+    assert with_field.css("a::attr(href)")? == page.css("a::attr(href)")?
+    assert with_field.xpath("//p")?[1] == "End"
+    assert with_field.css("textarea")?[0] == "<a href='/sample'>Demo</a>"
+}

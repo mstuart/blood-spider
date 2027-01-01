@@ -188,6 +188,10 @@ priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
         }
         if stop < html.len() { markup.push("</$tag>") }
         copied = i
+        // A title often precedes a long body with no further literal tags.
+        // Each prefix search ends at the next candidate, and we only
+        // resume after consuming an actual tag, so scans never overlap.
+        if !may_have_literal_body(html[copied..html.len()]) { break }
     }
     if copied == 0 { return parse_reader_html(html, true)? }
     markup.push(html[copied..html.len()])

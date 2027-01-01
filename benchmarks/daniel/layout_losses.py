@@ -1,4 +1,4 @@
-"""Replay the changed 0.40 and 0.41 prose pages and count missing reference spans."""
+"""Replay changed prose pages and count missing reference spans."""
 
 import argparse
 from collections import Counter
@@ -50,14 +50,27 @@ def replay(binary, path, mode, engine, gold, expected):
     return tokens(plain(text, engine) if engine else text)
 
 
-def analyze(archive, binaries):
+def lost_occurrences(gold, before, after):
+    # Count each sequence independently. New matches elsewhere cannot
+    # hide the loss of a different phrase or an additional occurrence.
+    result = {"changed_pages": 1}
+    for n in range(1, 5):
+        hits = ngrams(gold, n) & ngrams(before, n)
+        lost = (hits - ngrams(after, n)).total()
+        result[f"lost_{n}grams"] = lost
+        result[f"pages_losing_{n}grams"] = int(lost > 0)
+    return result
+
+
+def analyze(archive, binaries, padding=False):
     from lxml.html import HTMLParser, fromstring
 
     engine = prose.projection()
     data, baseline = prose.dev.baseline()
     cohort = data["retained"]
     reports = []
-    for name in ("layouts40.json", "layouts41.json"):
+    names = ("layouts44.json", "layouts45.json") if padding else ("layouts40.json", "layouts41.json")
+    for name in names:
         report = json.loads((HERE / name).read_bytes(), object_pairs_hook=prose.first.unique)
         prose.verify(report, cohort, baseline)
         reports.append(report["rows"])
@@ -87,7 +100,10 @@ def analyze(archive, binaries):
                 md = engine if mode == "markdown" else None
                 old, new = [replay(binary, path, mode, md, gold, rows[key][mode])
                             for binary, rows in zip(binaries, reports, strict=True)]
-                totals[mode].update(profile(paragraphs, titles, old, new))
+                if padding:
+                    totals[mode].update(lost_occurrences(gold, old, new))
+                else:
+                    totals[mode].update(profile(paragraphs, titles, old, new))
     require(not changed, "missing changed page")
     return totals
 
@@ -96,6 +112,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("archive", "before", "after"):
         parser.add_argument("--" + option, type=Path, required=True)
+    parser.add_argument("--padding", action="store_true",
+                        help="check 0.44 vs. 0.45 on the full reference instead of 0.40 vs. 0.41")
     args = parser.parse_args()
     paths = [p.resolve(strict=True) for p in (args.before, args.after)]
-    print(json.dumps(analyze(args.archive, paths), indent=2))
+    print(json.dumps(analyze(args.archive, paths, args.padding), indent=2))

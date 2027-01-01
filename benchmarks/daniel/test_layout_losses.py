@@ -5,10 +5,19 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_losses import profile
+from layout_losses import lost_occurrences, profile
 
 
 class LayoutLosses(unittest.TestCase):
+    def test_lost_phrases_despite_equal_word_counts(self):
+        gold = "red bus red bus now".split()
+        change = lost_occurrences(gold, gold, "red bus bus red now".split())
+        self.assertEqual(change["lost_1grams"], 0)
+        self.assertEqual(change["lost_2grams"], 2)
+        self.assertEqual(change["pages_losing_2grams"], 1)
+        self.assertEqual(change["lost_4grams"], 2)
+        self.assertEqual(lost_occurrences(gold, ["red"] * 3, ["red"])["lost_1grams"], 1)
+
     def test_title_loss_and_later_gain(self):
         paragraphs = [["change"], ["bridge", "opens"], ["route", "change"]]
         result = profile(paragraphs, [["change", "today"]], ["change", "bridge", "opens"],

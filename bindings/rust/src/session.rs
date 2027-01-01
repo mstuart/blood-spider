@@ -7,7 +7,7 @@ use super::{
 use std::{
     io::{self, BufRead, BufReader, Error, ErrorKind, Read, Write},
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
     thread,
     time::{Duration, Instant},
@@ -265,7 +265,7 @@ impl BatchSession {
 
     fn close(mut self) -> io::Result<()> {
         let worker = self.worker.as_mut().ok_or_else(closed)?;
-        let premature = worker.eof || worker.child.try_wait()?.is_some();
+        let premature = worker.eof || worker.try_wait()?.is_some();
         // Drain diagnostics first so a rejected rule keeps its CLI error.
         let failed = worker.complete(Instant::now(), self.mode, None)?;
         if premature {
@@ -296,7 +296,7 @@ struct Worker {
     eof: bool,
     diagnostics: Option<Vec<u8>>,
     #[cfg(unix)]
-    private_group: bool,
+    group_armed: bool,
 }
 
 impl Worker {
@@ -311,8 +311,9 @@ impl Worker {
     ) -> io::Result<Self> {
         let crawl = frames.is_some();
         #[cfg(unix)]
-        if crawl {
+        {
             use std::os::unix::process::CommandExt;
+            // Offline wrappers can also leave helpers holding the worker's pipes.
             command.process_group(0);
         }
         let child = command
@@ -330,7 +331,7 @@ impl Worker {
             eof: false,
             diagnostics: None,
             #[cfg(unix)]
-            private_group: crawl,
+            group_armed: true,
         };
         let stderr_limit = if crawl { 1024 * 1024 } else { STDERR_LIMIT };
         let stderr = worker.child.stderr.take().unwrap();
@@ -394,6 +395,17 @@ impl Worker {
             }
         })?;
         Ok(worker)
+    }
+
+    fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        let status = self.child.try_wait();
+        // Even the early exit check in close() can reap the group leader.
+        // Never signal a group by a potentially reused ID.
+        #[cfg(unix)]
+        if !matches!(status, Ok(None)) {
+            self.group_armed = false;
+        }
+        status
     }
 
     fn remaining(&self, start: Instant) -> io::Result<Duration> {
@@ -505,11 +517,7 @@ impl Worker {
             }
         }
         loop {
-            if let Some(status) = self.child.try_wait()? {
-                #[cfg(unix)]
-                {
-                    self.private_group = false;
-                }
+            if let Some(status) = self.try_wait()? {
                 let failed =
                     exit_failed(mode, status.code(), self.diagnostics.as_deref().unwrap())?;
                 if batch.is_some() {
@@ -597,9 +605,9 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.requests.take();
         #[cfg(unix)]
-        if self.private_group {
+        if self.group_armed {
             // SAFETY: the process group belongs to this unreaped child. Its
-            // ID cannot be reused until wait. Cancel any in-flight curl too.
+            // ID cannot be reused until wait. Cancel any helpers too.
             unsafe {
                 libc::killpg(self.child.id() as libc::pid_t, libc::SIGKILL);
             }
@@ -607,6 +615,37 @@ impl Drop for Worker {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+#[cfg(all(test, unix))]
+#[test]
+fn offline_cancellation_releases_inherited_pipes() -> io::Result<()> {
+    for timeout in [false, true] {
+        let mut command = Command::new("sh");
+        command.args(["-c", "sleep 10 & echo ready"]);
+        let mut worker = Worker::start(command, Duration::from_secs(5))?;
+        // The helper now owns copies of both output pipes.
+        assert!(matches!(worker.receive(Instant::now())?, Event::Output(_)));
+        if timeout {
+            worker.timeout = Duration::from_millis(100);
+            let error = worker
+                .complete(Instant::now(), "extract", None)
+                .unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::TimedOut);
+        }
+
+        // All pumps must release their senders well before the helper's sleep ends.
+        let events = std::mem::replace(&mut worker.events, mpsc::channel().1);
+        drop(worker);
+        loop {
+            match events.recv_timeout(Duration::from_secs(2)) {
+                Ok(_) => continue,
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => panic!("blocked pipe after cancellation"),
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(all(test, unix))]

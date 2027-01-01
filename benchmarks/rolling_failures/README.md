@@ -4,27 +4,27 @@ Compare Spider's fixed and rolling `--stream --keep-going` schedules with an [ai
 
 ## Measured results for 0.55
 
-On the [0.55 rerun](results55.json), all three clients delivered the same 906 headings and reported the same 94 failures on each 1,000-page crawl. The rolling schedule finished ahead of the aiohttp and lxml client in all six HTTP rounds and five of six HTTPS rounds. The active rate excludes startup. It favored rolling in five rounds on each transport.
+On the [0.55 rerun](results55.json), all three clients delivered the same 906 headings and reported the same 94 failures on each 1,000-page crawl. Spider’s rolling schedule beat the aiohttp and lxml client in all six rounds on each transport, including when measured from the first request. Against Spider’s fixed schedule, rolling won all six HTTP rounds and only two HTTPS rounds.
 
 | Transport | Client | Successes/s | Active successes/s | CPU ms | Peak tree PSS MiB |
 | --- | --- | ---: | ---: | ---: | ---: |
-| HTTP | fixed | 1,142 | 1,149 | 117.0 | 10.61 |
-| HTTP | rolling | 2,322 | 2,340 | 197.4 | 15.06 |
-| HTTP | peer | 1,051 | 1,405 | 706.8 | 31.75 |
-| HTTPS | fixed | 1,385 | 1,453 | 299.4 | 20.78 |
-| HTTPS | rolling | 1,829 | 1,912 | 206.3 | 19.76 |
-| HTTPS | peer | 1,047 | 1,289 | 713.4 | 36.21 |
+| HTTP | fixed | 1,237 | 1,243 | 110.8 | 10.51 |
+| HTTP | rolling | 2,471 | 2,490 | 205.8 | 15.40 |
+| HTTP | peer | 1,163 | 1,500 | 692.4 | 31.79 |
+| HTTPS | fixed | 1,833 | 1,901 | 235.0 | 20.57 |
+| HTTPS | rolling | 1,789 | 1,874 | 245.3 | 19.55 |
+| HTTPS | peer | 849 | 1,184 | 970.7 | 36.22 |
 
 | Rolling vs. | Successes/s | Active successes/s | Peak tree PSS |
 | --- | ---: | ---: | ---: |
-| HTTP fixed | 2.046 (6/6) | 2.050 (6/6) | 1.423 (0/6) |
-| HTTP peer | 2.188 (6/6) | 1.652 (5/6) | 0.476 (6/6) |
-| HTTPS fixed | 1.523 (5/6) | 1.503 (5/6) | 0.946 (6/6) |
-| HTTPS peer | 1.719 (5/6) | 1.444 (5/6) | 0.546 (6/6) |
+| HTTP fixed | 2.209 (6/6) | 2.201 (6/6) | 1.462 (0/6) |
+| HTTP peer | 1.903 (6/6) | 1.487 (6/6) | 0.483 (6/6) |
+| HTTPS fixed | 0.939 (2/6) | 0.977 (3/6) | 0.945 (6/6) |
+| HTTPS peer | 2.127 (6/6) | 1.702 (6/6) | 0.539 (6/6) |
 
-For HTTP, rolling used more CPU time and peak memory than fixed scheduling, even though it finished sooner. Over HTTPS, fixed scheduling won one round. The peer writes compact JSONL while Spider includes field checks. Compare [the output checks](#workload-and-checks) before interpreting the rates.
+Rolling used more CPU time than fixed scheduling on both transports. Its peak memory was higher on HTTP and lower on HTTPS. The peer writes compact JSONL while Spider includes field checks. Compare [the output checks](#workload-and-checks) before interpreting the rates.
 
-This shared Linux worker was also building another executable and replaying saved pages. The clients took turns on the same four logical CPUs with eight request slots. Compare clients within this run. The lower median HTTP rate than in 0.51 cannot establish a regression across hosts or runs. These responses have complete bodies and retries disabled. The separate [HTTPS tests](../../scripts/rolling_secure.py) check what happens after an incomplete 429 or 503 response.
+This run shared a Linux worker with a compiler. The clients took turns on the same four logical CPUs with eight request slots. Compare clients within this run. The responses have complete bodies and retries are disabled. Separate [HTTPS tests](../../scripts/rolling_secure.py) cover an incomplete 429 or 503 response.
 
 ```sh
 python3 -IBS benchmarks/rolling_failures/run_failures.py --verify benchmarks/rolling_failures/results55.json

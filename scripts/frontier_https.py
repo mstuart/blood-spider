@@ -9,10 +9,11 @@ import subprocess
 import tempfile
 
 from https import Origin
+from interrupted import InterruptedReply
 from pool.test import environment, tls_server
 
 
-class LimitedOrigin(Origin):
+class LimitedOrigin(InterruptedReply, Origin):
     def respond(self, site, path):
         if path == "/busy":
             return self.incomplete(503)

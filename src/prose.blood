@@ -684,6 +684,10 @@ priv fn prose_prune(mut page: bsoup.Soup) -> bool fails { ExtractError } {
 
 priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {
     let nodes = prose_reader_nodes(mut page)?
+    prose_plain_blocks(page, nodes.view_of())?
+}
+
+priv fn prose_plain_blocks(page: bsoup.Soup, nodes: [bsoup.Node]) -> str fails { ExtractError } {
     let skipped: Vec<bsoup.Node> = []
     let out = ""
     for node in nodes {

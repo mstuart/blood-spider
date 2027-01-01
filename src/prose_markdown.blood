@@ -37,6 +37,10 @@ priv fn prose_compact_inline(mut page: bsoup.Soup, block: bsoup.Node) fails { Ex
 // URL or formatting policy supported by the normal Markdown writer.
 priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
     let blocks = prose_reader_nodes(mut page)?
+    prose_markdown_blocks(mut page, blocks.view_of())?
+}
+
+priv fn prose_markdown_blocks(mut page: bsoup.Soup, blocks: [bsoup.Node]) -> str fails { ExtractError } {
     let deep = prose_prune(mut page)?
     let out = ""
     let work = 0u64

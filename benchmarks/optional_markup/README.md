@@ -196,6 +196,30 @@ python3 -IBS "$d/steady.py" --verify "$d/repeat58.json"
 python3 -IBS "$d/steady.py" /path/to/spider-0.56 /path/to/spider-0.57 /path/to/spider-0.58 > batch.json
 ```
 
+## How does a title affect a repaired query?
+
+Spider 0.59 stops scanning attributes after the last possible literal field. We measured the [same table workload](#measure-repeated-table-queries) with Spider 0.57, 0.58 and 0.59 in all six orders. Each batch returned all 48,000 prices in order.
+
+These are median paired changes from 0.58 to 0.59 on the same logical CPU. Negative means faster. The counts show how many of the six pairs were faster in the [first measurement](steady59.json) and [repeat](repeat59.json). CPU time counts the child. Wall time includes reading and writing data.
+
+| Page | Selector | CPU | CPU repeat | Wall | Wall repeat |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Explicit | CSS | -12.09% (4/6) | +10.76% (1/6) | -7.04% (4/6) | +14.35% (1/6) |
+| Explicit | XPath | -3.56% (5/6) | -0.95% (3/6) | -7.90% (3/6) | -1.25% (3/6) |
+| Omitted | CSS | +6.97% (1/6) | -17.27% (5/6) | +2.14% (3/6) | -31.75% (6/6) |
+| Omitted | XPath | -4.78% (4/6) | +2.04% (2/6) | +5.70% (3/6) | +0.28% (3/6) |
+| Title | CSS | -10.85% (4/6) | -39.04% (5/6) | -14.35% (4/6) | -37.98% (4/6) |
+| Title | XPath | -14.41% (5/6) | -11.72% (4/6) | -12.69% (4/6) | -17.05% (4/6) |
+
+With a title before the table, both selectors used less CPU and wall time in both measurements. The size of the CSS improvement varied between runs. With explicit closing tags, CSS used more CPU in the repeat. With omitted tags, XPath took longer by wall time in both runs. Its CPU measurements disagreed.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IBS "$d/steady.py" --verify "$d/steady59.json"
+python3 -IBS "$d/steady.py" --verify "$d/repeat59.json"
+python3 -IBS "$d/steady.py" --through 0.59 /path/to/spider-0.57 /path/to/spider-0.58 /path/to/spider-0.59 > batch59.json
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

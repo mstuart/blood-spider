@@ -98,6 +98,14 @@ For an identity-based replacement, Spider looks for a unique [saved identity](ad
 
 For identity matches, Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
 
+### A label disappears and comes back
+
+Suppose a price first appears beside **Total** and you approve a layout with no label. If the same selector now points to **Tax**, Spider withholds the value. A missing label in the newer layout gives no evidence that **Tax** means the same thing as **Total**.
+
+Spider checks earlier labels on a surviving selector when the tag, parent, context and saved classes still agree. It compares preceding text, accessible names and group legends separately. An approved alternative can confirm a name, but a previous label cannot override a conflict in the latest layout. Labels alone never authorize a recovered value.
+
+Inspect a candidate before lowering the recovery threshold. In 0.59, a field that moved beyond every recorded selector can still match a stable identity despite a different earlier label. A changing product name can also look like a changed label. For a rotating catalog, keep a stable product identifier and check the [recorded product](adaptive.md#catch-a-price-from-a-different-product).
+
 ## Recover a moved column
 
 Suppose **Orders** and **Stock** switch places. With `--recover-at 75`, Spider can follow **Stock** to its new position in the same keyed row. The field has status `recovered` and confidence `75`. Check its value and the supporting snapshot in `checks` before relying on the result. The default and thresholds of 76 or higher leave the moved value as `null` with status `drift`.

@@ -315,6 +315,12 @@ jobs:
           python3 -IBS benchmarks/optional_markup/test_steady.py
           python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/steady58.json
           python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/repeat58.json
+          python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/steady59.json
+          python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/repeat59.json
+          python3 -IBS benchmarks/memory_labels/test.py
+          python3 -IBS benchmarks/memory_labels/run.py --verify
+          python3 -IBS benchmarks/legacy_news/test_run.py
+          python3 -IBS benchmarks/legacy_news/public.py
           python3 -IBS benchmarks/offer_wrappers/test.py
           python3 -IBS benchmarks/offer_wrappers/run.py --verify
           python3 -IBS benchmarks/prose_regions/test_run.py
@@ -437,6 +443,7 @@ jobs:
       - name: Test documents, inspection, tracing and client bindings
         run: |
           py="$RUNNER_TEMP/xpath/bin/python"
+          "$py" -I -B benchmarks/legacy_news/test_corpus.py
           "$py" -I -B scripts/union_xpath.py ./spider
           "$py" -I -B scripts/xpath_positions.py ./spider
           "$py" -I -B scripts/xpath_removed.py ./spider

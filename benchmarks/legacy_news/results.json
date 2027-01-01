@@ -1,0 +1,67 @@
+{
+  "pages": 276,
+  "readers": {
+    "spider": {
+      "four_f1": {
+        "page_mean": 0.6512314694552471,
+        "site_mean": 0.6451761952890226
+      },
+      "statuses": {
+        "empty": 54,
+        "error": 0,
+        "no_tokens": 0,
+        "ok": 222,
+        "timeout": 0
+      },
+      "word_f1": {
+        "page_mean": 0.6554459600850784,
+        "site_mean": 0.6494667632175232
+      },
+      "zero_tokens": 54
+    },
+    "trafilatura": {
+      "four_f1": {
+        "page_mean": 0.8889354508731977,
+        "site_mean": 0.8916916066598256
+      },
+      "statuses": {
+        "empty": 1,
+        "error": 0,
+        "no_tokens": 0,
+        "ok": 275,
+        "timeout": 0
+      },
+      "word_f1": {
+        "page_mean": 0.89305565577382,
+        "site_mean": 0.895620252231796
+      },
+      "zero_tokens": 1
+    }
+  },
+  "report_sha256": "90dac124c9ed06596a8329b1c484dfeafa09dd4519eea55c16330e542e9c3a53",
+  "sites": 214,
+  "spider_minus_trafilatura": {
+    "four_f1": {
+      "better": 83,
+      "page_difference": -0.23770398141795057,
+      "paired95": [
+        -0.2985571915608627,
+        -0.1961300375680459
+      ],
+      "site_difference": -0.24651541137080307,
+      "tied": 8,
+      "worse": 185
+    },
+    "word_f1": {
+      "better": 83,
+      "page_difference": -0.23760969568874157,
+      "paired95": [
+        -0.2982367880608791,
+        -0.19603480438478182
+      ],
+      "site_difference": -0.2461534890142728,
+      "tied": 8,
+      "worse": 185
+    }
+  }
+}

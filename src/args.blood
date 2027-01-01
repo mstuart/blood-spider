@@ -24,7 +24,7 @@ priv const HELP: str = r#"spider 0.68.0 — extract web data and detect selector
   spider frontier status|export DIR
   spider frontier changes DIR [--after SEQ] [--limit N]
   spider batch extract (--schema FILE | --baseline SNAPSHOT | --memory FILE) [--recover-at 75..100]
-  spider batch article [--large-file]
+  spider batch article [--resolve-streams] [--large-file]
   spider batch jsonld [--type NAME]
   spider batch markdown [--main | --focus] [--large-file]
   spider batch prose [--include-title] [--markdown] [--large-file]
@@ -36,7 +36,7 @@ priv const HELP: str = r#"spider 0.68.0 — extract web data and detect selector
   spider learn SNAPSHOT SNAPSHOT [SNAPSHOT ...] --approve [--output MEMORY]
   spider discover INPUT [--output FILE]
   spider collection INPUT [--text] [--filter-controls] [--large-file] [--output FILE]
-  spider article INPUT [--text] [--large-file] [--output FILE]
+  spider article INPUT [--text] [--resolve-streams] [--large-file] [--output FILE]
   spider markdown INPUT [--main | --focus] [--large-file] [--output FILE]
   spider prose INPUT [--include-title] [--markdown] [--large-file] [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
@@ -61,6 +61,8 @@ priv const HELP: str = r#"spider 0.68.0 — extract web data and detect selector
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 With --collections, add --filter-controls to omit likely menus, sorting and filters.
 With markdown, --focus selects content blocks experimentally. Use it without --main.
+With article, --resolve-streams retries empty articles using validated stream markup.
+Use it only with saved HTML files or inline batch records, without a renderer.
 With prose, --include-title prepends a unique visible story heading when available.
 For article, collection, prose and markdown, --large-file accepts saved HTML up to 4 MiB without a renderer.
 In batch, the same flag allows HTML over 2 MiB within the 4 MiB JSON line limit, including quotes and escapes.
@@ -92,6 +94,7 @@ priv struct Options {
     text: bool = false
     filter_controls: bool = false
     large_file: bool = false
+    resolve_streams: bool = false
     main_only: bool = false
     focus: bool = false
     prose_markdown: bool = false
@@ -204,9 +207,10 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
         }
         if cmd == "prose" && key == "--include-title" { cfg.include_title = true; continue }
         if cmd == "prose" && key == "--markdown" { cfg.prose_markdown = true; continue }
-        if reader_mode(cmd) && key == "--large-file" {
+        if (reader_mode(cmd) && key == "--large-file") || (cmd == "article" && key == "--resolve-streams") {
             if cfg.input.contains("://") || cfg.input == "-" { fail .Value }
-            cfg.large_file = true
+            if key == "--large-file" { cfg.large_file = true }
+            else { cfg.resolve_streams = true }
             continue
         }
         if (cmd == "article" || cmd == "collection") && key == "--text" { cfg.text = true; continue }
@@ -292,7 +296,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             !cfg.net.renderer.is_empty() || !cfg.baseline.is_empty() || !cfg.memory.is_empty() { fail .Option }
     }
     if cfg.filter_controls && cmd != "collection" && !cfg.collections { fail .Option }
-    if (cfg.large_file || cfg.repair_html) && !cfg.net.renderer.is_empty() { fail .Option }
+    if (cfg.large_file || cfg.resolve_streams || cfg.repair_html) && !cfg.net.renderer.is_empty() { fail .Option }
     if cfg.repair_html && cmd == "extract" && !seen.contains("--css") && !seen.contains("--xpath") { fail .Select }
     if cmd == "refresh" && (!web_url(cfg.input) || cfg.cache.is_empty() || seen.contains("--cookies") ||
         seen.contains("--https-pool") || seen.contains("--renderer") || cfg.cache == "-" || cfg.output == "-" ||

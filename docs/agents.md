@@ -100,6 +100,16 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
 
+## Retry an empty article on the research branch
+
+When a saved page has a title but `blocks` is zero, keep the filename and the original response. On this branch, [retry the saved fragments](articles.md#recover-a-story-split-across-saved-html) once.
+
+```sh
+./spider article examples/marsh-update.html --resolve-streams
+```
+
+Check for four blocks and the author `Rowan Reed`. The volunteer count belongs to the third paragraph. A title alone cannot support the count. If the retry still has no body, keep the source for review and leave the answer unknown.
+
 ## Verify a glossary link
 
 Which link under `Gangway` gives the tide times? Find the [glossary entry](../examples/README.md#keep-links-with-their-definitions) with `--focus`, then check its labels and paths in the [original HTML](../examples/harbor-glossary.html).

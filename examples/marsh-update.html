@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>The river returns to the western marsh | Field notes</title>
+  <meta name="author" content="Rowan Reed">
+</head>
+<body>
+<main>
+  <!--$?--><template id="B:1"></template><div class="loading"><div></div></div><!--/$-->
+</main>
+<div hidden id="S:1">
+  <article>
+    <h1>The river returns to the western marsh</h1>
+    <template id="P:a"></template>
+  </article>
+</div>
+<div hidden id="S:a">
+  <section>
+    <p>Early on Monday the marsh wardens opened the sluice at the western end of the reserve and watched the current turn.</p>
+    <p>A line of wooden posts along the old bank shows just how far the river has shifted since the last survey in spring.</p>
+    <p>Volunteers counted more than eighty wading birds on the new islands during the first full morning after the change.</p>
+    <p>The team plans to revisit each observation point at the next high tide to see which of the channels remain clear.</p>
+    <p hidden>Internal field notes</p>
+  </section>
+</div>
+<script>
+function $RS(w, t) { w = document.getElementById(w); t = document.getElementById(t); for (w.parentNode.removeChild(w); w.firstChild;) t.parentNode.insertBefore(w.firstChild, t); t.parentNode.removeChild(t) };
+$RS("S:a","P:a")
+</script>
+<script>
+function $RC(t, w) { t = document.getElementById(t); w = document.getElementById(w); w.parentNode.removeChild(w); if (t) { t = t.previousSibling; var p = t.parentNode, n = t.nextSibling, d = 0; do { if (n && 8 === n.nodeType) { var q = n.data; if ("/$" === q) if (0 === d) break; else d--; else "$" !== q && "$?" !== q && "$!" !== q || d++ } q = n.nextSibling; p.removeChild(n); n = q } while (n); for (; w.firstChild;) p.insertBefore(w.firstChild, n); t.data = "$"; t._reactRetry && t._reactRetry() } };
+$RC("B:1","S:1")
+</script>
+</body>
+</html>

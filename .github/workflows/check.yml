@@ -488,6 +488,30 @@ jobs:
           python3 -IBS "$sites/test_cost.py"
           python3 -IBS "$sites/cost.py" --verify "$sites/cost.json" --after-sha256 "$sha"
           python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all68.json" --verify "$a/peer_go/trim68.json"
+          g=benchmarks/wcxb/guides65
+          r=benchmarks/regions
+          python3 -IBS "$g/test_streams.py"
+          python3 -IBS "$g/test_stream_peer.py"
+          python3 -IBS "$g/test_stream_intervals.py"
+          python3 -IBS "$g/streams.py" --verify "$g/streams.json"
+          python3 -IBS "$g/stream_peer.py" --reference "$g/streams.json" --verify "$g/stream-peer.json"
+          python3 -IBS "$g/stream_intervals.py" --reference "$g/streams.json" --peer "$g/stream-peer.json" | diff - "$g/stream-intervals.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus-streams.json"
+          python3 -IBS "$r/compare_development.py" "$r/focus68.json" "$r/focus-streams.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus-streams.json" --verify "$r/efficiency-streams.json"
+          python3 -IBS - <<'PYTHON'
+          import json
+          from pathlib import Path
+          def read(path):
+              return json.loads((Path('benchmarks') / path).read_bytes())
+          first = read("regions/focus68.json")
+          second = read("regions/focus-streams.json")
+          article = read("wcxb/guides65/streams.json")
+          if second["binary_sha256"] != article["identity"]["spider"]["sha256"]:
+              raise ValueError("Different builds used for the article and focus runs")
+          if first["rows_sha256"] != second["rows_sha256"]:
+              raise ValueError("Changed mixed-page output")
+          PYTHON
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

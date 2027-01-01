@@ -6,6 +6,8 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
+On this research branch, [retry an empty article from saved HTML fragments](docs/articles.md#recover-a-story-split-across-saved-html). Build the branch to use `--resolve-streams`. The default reader still runs first.
+
 ## Try it offline
 
 [Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.

@@ -1,0 +1,151 @@
+namespace spider
+
+// Synthetic declarations with independent local names for the grammar.
+// They are input strings for the static reader, never evaluated.
+priv fn stream_test_rc() -> str {
+    let start = "function $$RC(t, w) { t = document.getElementById(t); w = document.getElementById(w); w.parentNode.removeChild(w);"
+    let open = "if (t) { t = t.previousSibling; var p = t.parentNode, n = t.nextSibling, d = 0;"
+    let comments = "do { if (n && 8 === n.nodeType) { var q = n.data; if (\"/$$\" === q) if (0 === d) break; else d--; else \"$$\" !== q && \"$$?\" !== q && \"$$!\" !== q || d++ }"
+    let remove = "q = n.nextSibling; p.removeChild(n); n = q } while (n);"
+    let insert = "for (; w.firstChild;) p.insertBefore(w.firstChild, n); t.data = \"$$\"; t._reactRetry && t._reactRetry() } };"
+    "$start $open $comments $remove $insert"
+}
+
+priv fn stream_test_rs() -> str {
+    let start = "function $$RS(w, t) { w = document.getElementById(w); t = document.getElementById(t);"
+    let insert = "for (w.parentNode.removeChild(w); w.firstChild;) t.parentNode.insertBefore(w.firstChild, t);"
+    "$start $insert t.parentNode.removeChild(t) };"
+}
+
+priv fn stream_dom_accepts(html: str) -> bool fails { ExtractError } {
+    let page = parse_page(html)?
+    stream_assemble(mut page)
+}
+
+priv fn stream_dom_pair(id: str, inner: str, first: bool = false) -> str {
+    let slot = "<!--$$?--><template id='B:$id'></template><!--/$$-->"
+    let segment = "<div id='S:$id' hidden>$inner</div>"
+    let declaration = if first { stream_test_rc() } else { "" }
+    "$slot$segment<script>$declaration$$RC(\"B:$id\",\"S:$id\")</script>"
+}
+
+test "stream placement preserves nested order through either early or delayed boundary calls" {
+    let top = "<body><main><!--$$?--><template id='B:a'></template> <div></div><!--/$$--></main>"
+    let first = "<div hidden id='S:a'><p>North</p><!--$$?--><template id='B:b'></template><!--/$$--><p>South</p></div>"
+    let second = "<div hidden id='S:b'><template id='P:c'></template></div>"
+    let third = "<div hidden id='S:c'><p>East</p><template id='P:d'></template></div>"
+    let fourth = "<div hidden id='S:d'><p>West</p></div>"
+    let a = "<script>$$RC(\"B:a\",\"S:a\")</script>"
+    let b = "<script>$$RC(\"B:b\",\"S:b\")</script>"
+    let c = "<script>$$RS(\"S:c\",\"P:c\")</script>"
+    let d = "<script>$$RS(\"S:d\",\"P:d\")</script>"
+    let other = "<script>loadMap()</script>"
+    let first_a = a.replace("<script>", "<script>${stream_test_rc()}")
+    let first_b = b.replace("<script>", "<script>${stream_test_rc()}")
+    let first_c = c.replace("<script>", "<script>${stream_test_rs()}")
+    let first_d = d.replace("<script>", "<script>${stream_test_rs()}")
+    let base = "$top$first$second$third$fourth"
+    for calls in ["$a$b$c$d", "$a$b$first_c$d", "$first_a$b$c$d", "$first_a$first_b$first_c$d",
+        "$first_a$b$first_c$first_d", "$a$first_b$first_c$d", "$first_a$b$c$first_d"] {
+        assert !stream_dom_accepts("$base$calls</body>")?
+    }
+    for calls in ["$first_a$b$first_c$d", "$first_d$c$other$first_b$a", "$first_a$first_c$d$other$b"] {
+        let page = parse_page("$base$calls</body>")?
+        let roots = Map.new<bsoup.Node, u64>()
+        assert stream_assemble_roots(mut page, mut roots)
+        let names: Vec<str> = []
+        for node in page.descendants(page.root()) {
+            assert page.name(node) != "template" && page.name(node) != "div"
+            if page.name(node) == "p" {
+                assert roots.get_cloned(node) == .Some(1)
+                names.push(page.text(node))
+            }
+        }
+        assert std.text.join(names, " ") == "North East West South"
+    }
+}
+
+test "stream placement excludes inactive roots and never unwraps unrelated hidden markup" {
+    let slot = "<!--$$?--><template id='B:2'></template><!--/$$-->"
+    let tail = "<div hidden id='S:2'>Private</div><script>${stream_test_rc()}$$RC(\"B:2\",\"S:2\")</script>"
+    let active = stream_dom_pair("1", "<p>Visible</p><p hidden>Private</p>")
+    let other = "<div hidden id='panel'>Unrelated</div>"
+    for attrs in ["hidden", "inert", "aria-hidden='true'", "style='display:none'", "role='navigation'", "popover"] {
+        let inactive = "<div $attrs>$slot</div>$tail"
+        assert !stream_dom_accepts("<body>$inactive</body>")?
+        let page = parse_page("<body>$inactive$active$other</body>")?
+        let roots = Map.new<bsoup.Node, u64>()
+        assert stream_assemble_roots(mut page, mut roots)
+        let untouched = 0u64
+        for node in page.descendants(page.root()) {
+            if page.name(node) == "div" && page.has_attr(node, "id") {
+                assert page.has_attr(node, "hidden") && roots.get_cloned(node) is .None
+                untouched += 1
+            }
+            if page.name(node) == "p" && page.text(node) == "Private" { assert page.has_attr(node, "hidden") }
+        }
+        assert untouched == 2
+    }
+    for tag in ["nav", "noembed", "noframes", "xmp", "plaintext", "math", "a", "title", "textarea"] {
+        assert !stream_dom_accepts("<body><$tag>$slot</$tag>$tail</body>")?
+    }
+    for tag in ["article", "main"] {
+        for mark in ["comments", "related-posts"] {
+            assert !stream_dom_accepts("<body><$tag class='$mark'>$slot</$tag>$tail</body>")?
+        }
+    }
+    assert !stream_dom_accepts("<html inert><body>$slot$tail</body></html>")?
+    assert !stream_dom_accepts("<body hidden>$slot$tail</body>")?
+}
+
+test "stream content admits ordinary inline links without admitting linked slots" {
+    let page = parse_page("<body><a href='/guide'>Guide</a><a popover>More</a><a role='navigation'>Menu</a></body>")?
+    let seen = 0u64
+    for node in page.descendants(page.root()) {
+        if page.name(node) != "a" { continue }
+        assert !stream_visible(page, node)
+        assert stream_content_visible(page, node) == (page.text(node) == "Guide")
+        seen += 1
+    }
+    assert seen == 3
+}
+
+test "stream placement refuses ambiguous slots, fallback content, order and incomplete graphs" {
+    let slot = "<!--$$?--><template id='B:1'></template><!--/$$-->"
+    let segment = "<div hidden id='S:1'>Story</div>"
+    let call = "<script>${stream_test_rc()}$$RC(\"B:1\",\"S:1\")</script>"
+    let pair = "$slot$segment$call"
+    assert stream_dom_accepts("<body>$pair</body>")?
+    for bad in ["$slot$segment", "$slot$call$segment", "$segment$slot$call", "$pair$call", "$pair$slot",
+        "$pair$segment", "$pair<i id='S:1'></i>", "$pair<p id='B:1'></p>", "$pair<template id='P:1'></template>",
+        "$pair<div hidden id='S:6'></div>", "$pair<!--$$?-->", "$pair<script>//$$RS()</script>",
+        "$slot<section>$segment</section>$call", "$slot<div hidden id='S:1'><template id='P:7'></template></div>$call",
+        pair.replace("B:1", "B:2"), pair.replace("hidden", "hidden='until-found'"),
+        pair.replace("hidden", "hidden inert"), pair.replace("hidden", "hidden class='box'"),
+        pair.replace("<template", "<template hidden"), pair.replace("</template>", "x</template>"),
+        pair.replace("<!--$$?-->", ""), pair.replace("<!--/$$-->", ""),
+        pair.replace("<!--$$?-->", "<span>$$?</span>"), pair.replace("<!--/$$-->", "<button></button><!--/$$-->"),
+        pair.replace("<!--/$$-->", "<div>Loading</div><!--/$$-->"), pair.replace("<!--/$$-->", "$slot<!--/$$-->")] {
+        assert !stream_dom_accepts("<body>$bad</body>")?
+    }
+    let orphan = "<template id='P:2'></template><div hidden id='S:2'>Tail</div><script>${stream_test_rs()}$$RS(\"S:2\",\"P:2\")</script>"
+    assert !stream_dom_accepts("<body>$pair$orphan</body>")?
+    let cycle = "<div hidden id='S:2'><template id='P:3'></template></div><div hidden id='S:3'><template id='P:2'></template></div>"
+    let calls = "<script>${stream_test_rs()}$$RS(\"S:3\",\"P:3\")</script><script>$$RS(\"S:2\",\"P:2\")</script>"
+    assert !stream_dom_accepts("<body>$pair$cycle$calls</body>")?
+}
+
+test "stream placement bounds pair count and accumulated depth" {
+    let html = "<body>"
+    for i in 0..64 { html.push(stream_dom_pair("$i", "<p>One</p>", i == 0)) }
+    assert stream_dom_accepts("$html</body>")?
+    let extra = stream_dom_pair("64", "<p>Extra</p>")
+    assert !stream_dom_accepts("$html$extra</body>")?
+    let start = "<section>".repeat(520)
+    let end = "</section>".repeat(520)
+    let slot = "<!--$$?--><template id='B:1'></template><!--/$$-->"
+    let segment = "<div hidden id='S:1'>$start<p>Deep</p>$end</div>"
+    let call = "<script>${stream_test_rc()}$$RC(\"B:1\",\"S:1\")</script>"
+    assert stream_dom_accepts("<body>$slot$segment$call</body>")?
+    assert !stream_dom_accepts("<body>$start$slot$end$segment$call</body>")?
+}

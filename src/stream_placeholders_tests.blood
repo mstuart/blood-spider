@@ -1,0 +1,56 @@
+namespace spider
+
+test "a loading skeleton can contain boxes but cannot contain content or a second slot" {
+    let slot = "<!--$$?--><template id='B:1'></template>"
+    let rest = "<!--/$$--><div hidden id='S:1'>Text</div><script>${stream_test_rc()}$$RC(\"B:1\",\"S:1\")</script>"
+    let boxes = "<div class='bars'><div class='left'></div> <div class='right'></div></div>"
+    assert stream_dom_accepts("<body>$slot$boxes$rest</body>")?
+    let open = "<div>".repeat(16)
+    let close = "</div>".repeat(16)
+    let limit = "$open$close"
+    assert stream_dom_accepts("<body>$slot$limit$rest</body>")?
+    for bad in ["<div>$limit</div>", "<div aria-busy='true'></div>", "<div><a></a></div>",
+        "<div><div>partial</div></div>", "<div><!--$$?--></div>", "<div><div id='item'></div></div>"] {
+        assert !stream_dom_accepts("<body>$slot$bad$rest</body>")?
+    }
+}
+
+test "resolved heading agrees with head metadata and can replace a short label" {
+    let title = "The river returns to the western marsh"
+    let heading = "<h1>$title</h1>"
+    let source = wetland_stream().replace("<meta property='og:title' content='$title'>", "")
+    let link = "<a href='/marsh'><span>$title</span></a>"
+    let result = stream_article(source.replace(heading, "<h1>$link</h1>"))?
+    assert result.blocks == 4 && result.title == title
+    for bad in ["<a href='//archive'>$title</a>", "<a href='/guide' hidden>$title</a>",
+        "<a href='/archive'>The river</a> returns to the western marsh"] {
+        assert stream_article(source.replace(heading, "<h1>$bad</h1>"))?.text.is_empty()
+    }
+}
+
+test "a late title needs an exact second source in the original body" {
+    let title = "The river returns to the western marsh"
+    let text = "<title>$title</title>"
+    let social = "<meta property='og:title' content='$title'>"
+    let base = wetland_stream().replace("<title>$title | Field notes</title>", "").replace(social, "")
+    let both = "$text$social"
+    assert stream_article(base.replace("<body>", "<body>$both"))?.blocks == 4
+    for part in [text.clone(), social.clone(), "$text$text$social", "<div>$both</div>",
+        "$text<meta property='og:title' content='Some other story'>"] {
+        assert stream_article(base.replace("<body>", "<body>$part"))?.text.is_empty()
+    }
+}
+
+test "a class hint cannot suppress a twice identified article body or admit comments" {
+    let input = wetland_stream()
+    let slot = "<template id='P:a'></template>"
+    let box = "<div class='shareSelection'><div id='story-body'>$slot</div></div>"
+    let source = input.replace(slot, "<div class='entry-content'>$box</div>")
+    assert stream_article(source)?.blocks == 4
+    for bad in [source.replace("entry-content", "column"), source.replace("story-body", "slot"),
+        source.replace("shareSelection", "comments"), source.replace("shareSelection", "replySelection"),
+        source.replace("shareSelection", "shareMenu"), source.replace("shareSelection", "loginForm"),
+        source.replace("class='shareSelection'", "class='shareSelection' role='form'")] {
+        assert stream_article(bad)?.text.is_empty()
+    }
+}

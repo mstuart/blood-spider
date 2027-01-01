@@ -34,6 +34,36 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
+## Recover a story split across saved HTML
+
+**Experimental branch only.** [Build the branch](../README.md#build-and-run) before trying this example. The 0.68 release candidate does not include `--resolve-streams`.
+
+Some sites send a page shell first and append the story in later HTML fragments. The [marsh update](../examples/marsh-update.html) has a title and author in the shell. Its four paragraphs arrive in a separate hidden element.
+
+```sh
+./spider article examples/marsh-update.html
+```
+
+The first command reports `"blocks":0` and exits with code `1`. Retry the same file with stream resolution enabled.
+
+```sh
+./spider article examples/marsh-update.html --resolve-streams --text
+```
+
+Look for the volunteers’ bird count in the third paragraph. A separate hidden note stays out of the result. Omit `--text` to check the author and block count.
+
+The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. For an empty result, Spider can recognize a limited set of React placement instructions in saved HTML. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
+
+A retry needs one substantial headline that agrees with the page title, at least four substantial paragraphs, and a common source for the selected text. A missing instruction, ambiguous heading, or unsupported script can leave the body empty. Keep the original file for review. Use a browser to save the rendered page if the body arrives in a later request.
+
+| Input                            | How to opt in                            |
+| -------------------------------- | ---------------------------------------- |
+| Saved UTF-8 HTML                 | `spider article FILE --resolve-streams`  |
+| One JSON string of HTML per line | `spider batch article --resolve-streams` |
+| Blood string                     | `spider.stream_article(html)?`           |
+
+The CLI accepts a file up to 2 MiB. Add `--large-file` for up to 4 MiB, including the encoded JSON line in batch mode. The flag cannot be combined with a URL or renderer. Crawls and MCP requests use the default reader.
+
 ## Read a guide with a table
 
 The [walking guide](../examples/pier-walk.html) uses a separate `<article>` for each section. The second section is a table. Check that you get the route, the walking times, and the boarding instructions in order.

@@ -1,0 +1,340 @@
+{
+  "identity": {
+    "spider": {
+      "version": "spider 0.68.0",
+      "sha256": "321bc124c46c50d90e6c94a6762009f9f51630d0dd19a5d69fcd693bf1e465cc"
+    },
+    "modes": {
+      "default": [
+        "batch",
+        "article"
+      ],
+      "resolve_streams": [
+        "batch",
+        "article",
+        "--resolve-streams"
+      ]
+    },
+    "wcxb": "c039d5ee9f5a3a984a0e167e63aacd04e76e78a9",
+    "archives": {
+      "peer68.json": "20bfe1098771783b4d327d95d321e28e948fe63608e6bd3e567813f30f66a43f",
+      "../readers64/results68.json": "fa68b6f2dd1ae22751320c32842e87513a9b43328102bdfb4aa9f81e25c0cb3d"
+    },
+    "columns": [
+      "matched_words",
+      "extra_words",
+      "missing_words",
+      "matched_four",
+      "extra_four",
+      "missing_four",
+      "exact_tokens",
+      "with_found",
+      "without_found",
+      "status",
+      "output_sha256"
+    ],
+    "rounds": 4,
+    "script_sha256": "183ae1e43ba8a4ea2328e8d582530fe54db3c0c81b9e37519bb2f417802c86b9"
+  },
+  "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": 2,
+  "python": "3.12.14",
+  "changes": {
+    "0384": [
+      794,
+      0,
+      0,
+      791,
+      0,
+      0,
+      1,
+      5,
+      0,
+      "ok",
+      "0d76b58ab727b9648b1443e6aa404bc5849ea5b4b3dc27cb09f644eaa97d2ce0"
+    ]
+  },
+  "passes": [
+    [
+      [
+        "default",
+        null,
+        18245,
+        "e0ed9d399613bf1f42da995ff94dcb63084a4ffc48464821bbaae3c4c25bffe8"
+      ],
+      [
+        "resolve_streams",
+        null,
+        16458,
+        "8658c113d39a4f9f708c8fa5203f0673d88f67f338c67b57a23e584300a89ad5"
+      ]
+    ],
+    [
+      [
+        "default",
+        1163250806,
+        16350,
+        "3e7d8ab565e341e68c887c5747a490222c4d85a558a6d32d34ba5801bb0c7f9d"
+      ],
+      [
+        "resolve_streams",
+        1096374652,
+        16750,
+        "11b3db90a0a1aa583c9f2852c0ffc35591316d27220b715f1e5d86b48a6b01cd"
+      ]
+    ],
+    [
+      [
+        "resolve_streams",
+        1110005954,
+        16750,
+        "9b42d1e3d409f0e8386b1e4c0d6ba40f82bc0c460d60c48c4376a99ca8e30ecc"
+      ],
+      [
+        "default",
+        1129129670,
+        16345,
+        "00b09f59b4eeaac6fe711603d7c0acc770db42ed416d70ee2544bac7226b2d87"
+      ]
+    ],
+    [
+      [
+        "default",
+        1457372458,
+        16342,
+        "3149b70c74c8d94af757b7db81bef74e3e186036227fc1ff3397b5e42d491651"
+      ],
+      [
+        "resolve_streams",
+        1122628940,
+        16742,
+        "9e9867039f8fa1f9c66fe694c57f8b43b7b2a46779b9d12ca1d58e0c3c5be189"
+      ]
+    ],
+    [
+      [
+        "resolve_streams",
+        1485679558,
+        16746,
+        "59626e8b4301f9ae15dda29f05a5a1e23b50e2b9440e41be60e6a957bd8637c2"
+      ],
+      [
+        "default",
+        1833471668,
+        16345,
+        "3877de8770ad518d1e2065936a3ff35fcde764da552311573fc508eb8d028ee5"
+      ]
+    ]
+  ],
+  "summary": {
+    "groups": {
+      "development330": {
+        "pages": 330,
+        "readers": {
+          "default": {
+            "statuses": {
+              "ok": 326,
+              "abstain": 4
+            },
+            "empty": 4,
+            "errors": 0,
+            "word_f1": 0.9449163077270878,
+            "four_f1": 0.9349249974985379
+          },
+          "resolve_streams": {
+            "statuses": {
+              "ok": 327,
+              "abstain": 3
+            },
+            "empty": 3,
+            "errors": 0,
+            "word_f1": 0.9479466107573908,
+            "four_f1": 0.9379553005288409
+          },
+          "archived_trafilatura": {
+            "statuses": {
+              "ok": 330
+            },
+            "empty": 0,
+            "errors": 0,
+            "word_f1": 0.9412649131342007,
+            "four_f1": 0.9290633393609136
+          }
+        },
+        "resolve_minus_default": {
+          "word": {
+            "wins": 1,
+            "ties": 329,
+            "losses": 0,
+            "difference": 0.0030303030303030303
+          },
+          "four": {
+            "wins": 1,
+            "ties": 329,
+            "losses": 0,
+            "difference": 0.0030303030303030303
+          }
+        }
+      },
+      "comparison295": {
+        "pages": 295,
+        "readers": {
+          "default": {
+            "statuses": {
+              "ok": 295
+            },
+            "empty": 0,
+            "errors": 0,
+            "word_f1": 0.9604906078823275,
+            "four_f1": 0.946031794848332
+          },
+          "resolve_streams": {
+            "statuses": {
+              "ok": 295
+            },
+            "empty": 0,
+            "errors": 0,
+            "word_f1": 0.9604906078823275,
+            "four_f1": 0.946031794848332
+          },
+          "archived_trafilatura": {
+            "statuses": {
+              "ok": 295
+            },
+            "empty": 0,
+            "errors": 0,
+            "word_f1": 0.9441931560557744,
+            "four_f1": 0.9276615319409328
+          }
+        },
+        "resolve_minus_default": {
+          "word": {
+            "wins": 0,
+            "ties": 295,
+            "losses": 0,
+            "difference": 0.0
+          },
+          "four": {
+            "wins": 0,
+            "ties": 295,
+            "losses": 0,
+            "difference": 0.0
+          }
+        }
+      },
+      "replay150": {
+        "pages": 150,
+        "readers": {
+          "default": {
+            "statuses": {
+              "ok": 149,
+              "abstain": 1
+            },
+            "empty": 1,
+            "errors": 0,
+            "word_f1": 0.9552804295110751,
+            "four_f1": 0.9465702878783494
+          },
+          "resolve_streams": {
+            "statuses": {
+              "ok": 149,
+              "abstain": 1
+            },
+            "empty": 1,
+            "errors": 0,
+            "word_f1": 0.9552804295110751,
+            "four_f1": 0.9465702878783494
+          },
+          "archived_trafilatura": {
+            "statuses": {
+              "ok": 150
+            },
+            "empty": 0,
+            "errors": 0,
+            "word_f1": 0.9680992061493056,
+            "four_f1": 0.9575182043965846
+          }
+        },
+        "resolve_minus_default": {
+          "word": {
+            "wins": 0,
+            "ties": 150,
+            "losses": 0,
+            "difference": 0.0
+          },
+          "four": {
+            "wins": 0,
+            "ties": 150,
+            "losses": 0,
+            "difference": 0.0
+          }
+        }
+      }
+    },
+    "pooled": {
+      "pages": 775,
+      "readers": {
+        "default": {
+          "statuses": {
+            "ok": 770,
+            "abstain": 5
+          },
+          "empty": 5,
+          "errors": 0,
+          "word_f1": 0.9528505487766282,
+          "four_f1": 0.9414066733374553
+        },
+        "resolve_streams": {
+          "statuses": {
+            "ok": 771,
+            "abstain": 4
+          },
+          "empty": 4,
+          "errors": 0,
+          "word_f1": 0.9541408713572733,
+          "four_f1": 0.9426969959181004
+        },
+        "archived_trafilatura": {
+          "statuses": {
+            "ok": 775
+          },
+          "empty": 0,
+          "errors": 0,
+          "word_f1": 0.9475732687653361,
+          "four_f1": 0.9340371413821476
+        }
+      },
+      "resolve_minus_default": {
+        "word": {
+          "wins": 1,
+          "ties": 774,
+          "losses": 0,
+          "difference": 0.0012903225806451613
+        },
+        "four": {
+          "wins": 1,
+          "ties": 774,
+          "losses": 0,
+          "difference": 0.0012903225806451613
+        }
+      }
+    },
+    "timing": {
+      "workers": {
+        "default": {
+          "median_wall_ns": 1310311632.0,
+          "pages_s": 591.4623522169877,
+          "retained_pss_kib": 16345.0
+        },
+        "resolve_streams": {
+          "median_wall_ns": 1116317447.0,
+          "pages_s": 694.246965397469,
+          "retained_pss_kib": 16748.0
+        }
+      },
+      "median_paired_resolve_over_default_ns": 0.8764093910638977,
+      "resolve_faster_rounds": 4
+    },
+    "observations_sha256": "a7c4d4e151136e362c12867306b3cd61d59f40587d368bfcc1c76932c84ab3a9"
+  }
+}

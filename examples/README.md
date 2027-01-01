@@ -12,6 +12,16 @@ Run the commands from the directory that contains `examples/`.
 
 In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.68.0`.
 
+## Recover a story from saved fragments
+
+On the experimental branch, [build the CLI](https://github.com/mstuart/blood-spider/blob/research/static-streams/README.md#build-and-run). The release binaries lack the flag used here.
+
+```sh
+./spider article examples/marsh-update.html --resolve-streams
+```
+
+Expect four blocks and the author `Rowan Reed`. Without the flag the same file returns a title and no body. [See when a retry can help](https://github.com/mstuart/blood-spider/blob/research/static-streams/docs/articles.md#recover-a-story-split-across-saved-html).
+
 ## Catch a crossed-out price
 
 ### 1. Try the same selector on two pages

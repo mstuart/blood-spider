@@ -1,0 +1,265 @@
+namespace spider
+
+// All handles refer to one private parse. The comment handles survive
+// child moves, including replacement of a top-level placeholder later on.
+@derive(Copy)
+priv struct StreamSlot {
+    node: bsoup.Node
+    first: bsoup.Node
+    last: bsoup.Node
+    boundary: bool
+    outer: bool
+    active: bool
+}
+
+@derive(Copy)
+priv struct StreamEdit {
+    slot: StreamSlot
+    segment: bsoup.Node
+}
+
+// Some loading indicators contain nested boxes. Allow at most 16
+// textless DIVs with classes only. Never cross another opening comment.
+priv fn stream_skeleton(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if page.name(node) != "div" { return false }
+    let attrs = page.attrs(node)
+    attrs.is_empty() || (attrs.len() == 1 && attrs[0].name == "class")
+}
+
+priv fn stream_close(page: bsoup.Soup, slot: bsoup.Node) -> Option<bsoup.Node> {
+    let empty = false
+    let node = slot
+    while page.next_sibling(node) is .Some(child) {
+        node = child
+        if page.kind(child) is .Comment && page.data(child) == "/$$" { return .Some(child) }
+        if page.kind(child) is .Text && page.data(child).trim().is_empty() { continue }
+        if empty || !stream_skeleton(page, child) { return .None }
+        let count = 1u64
+        for box in page.descendants(child) {
+            if page.kind(box) is .Text && page.data(box).trim().is_empty() { continue }
+            if count >= 16 || !stream_skeleton(page, box) { return .None }
+            count += 1
+        }
+        empty = true
+    }
+    .None
+}
+
+// An annotation tool can wrap the full text in an extra layout box.
+// Only disregard a class hint between two independent body markers.
+// Controls, explicit roles, IDs, hidden flags and siblings disqualify it.
+priv fn stream_body_wrapper(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if page.name(node) != "div" || !page.has_attr(node, "class") || page.attrs(node).len() != 1 { return false }
+    let parent = page.parent(node) ?? return false
+    if article_bonus(page.name(parent), article_marker(page, parent), signal(page, parent, "itemprop", "")) < 65 {
+        return false
+    }
+    let child = page.first_child(node) ?? return false
+    if page.next_sibling(child) is .Some(_) || page.name(child) != "div" { return false }
+    let id = std.text.ascii_lower_str(signal(page, child, "id", "")).replace("_", "-")
+    if article_bonus("div", id, "") < 65 { return false }
+    let classes = signal(page, node, "class", "")
+    if md_story_module(article_marker(page, node)) || prose_form_widget(classes, true) { return false }
+    let i = 0u64
+    let annotation = false
+    while i < classes.len() {
+        let word = prose_marker_word(classes, mut i)
+        if word == "selection" || word == "highlight" || word == "annotation" { annotation = true }
+        else if word != "share" && word != "comment" && prose_form_part(word) { return false }
+    }
+    annotation
+}
+
+// bsoup can parse tag-like strings inside raw text and foreign content.
+// Test each ancestor, including anchors, on the private reading walk.
+priv fn stream_content_visible(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    let blocked = match tag {
+        "head" | "title" | "textarea" | "xmp" | "plaintext" | "noembed" | "noframes" |
+        "frameset" | "math" | "object" | "embed" | "form" | "details" | "summary" | "aside" => true,
+        _ => false,
+    }
+    if blocked || page.has_attr(node, "popover") || inactive_markup(page, node) ||
+        md_offscreen(page, node) || (prose_form_control(page, node) && !stream_body_wrapper(page, node)) {
+        return false
+    }
+    if page.attr(node, "style") is .Some(css) && css.len() > 2048 { return false }
+    if page.attr(node, "aria-hidden") is .Some(value) && value.len() > 256 { return false }
+    if page.attr(node, "role") is .Some(value) && value.len() > 256 { return false }
+    let role = std.text.ascii_lower_str(signal(page, node, "role", "").trim())
+    let mark = article_marker(page, node)
+    if (tag == "article" || tag == "main") && reading_skip("div", mark, role, false) { return false }
+    !reading_skip(tag, mark, role, false)
+}
+
+// Inline links can contribute ordinary text but cannot host a slot.
+priv fn stream_visible(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    page.name(node) != "a" && stream_content_visible(page, node)
+}
+
+// A segment can enclose slots for later segments. Its own matching
+// template must already have been seen, so every dependency points
+// backwards in document order. No graph search or recursion is needed.
+priv fn stream_slot(page: bsoup.Soup, node: bsoup.Node, body: bsoup.Node,
+    owners: Map<bsoup.Node, bool>, boundary: bool) -> Option<StreamSlot> {
+    if page.name(node) != "template" || page.attrs(node).len() != 1 ||
+        page.first_child(node) is .Some(_) { return .None }
+    let first = node
+    let last = node
+    if boundary {
+        first = page.previous_sibling(node) ?? return .None
+        if !(page.kind(first) is .Comment) || page.data(first) != "$$?" { return .None }
+        last = stream_close(page, node) ?? return .None
+    }
+    let cursor = node
+    let active = true
+    for _ in 0..1024 {
+        cursor = page.parent(cursor) ?? return .None
+        if owners.get_cloned(cursor) is .Some(parent_active) {
+            return .Some(StreamSlot { node, first, last, boundary, outer: false, active: active && parent_active })
+        }
+        if cursor == body {
+            if !boundary { return .None }
+            return .Some(StreamSlot { node, first, last, boundary, outer: true, active })
+        }
+        if active && !stream_visible(page, cursor) { active = false }
+    }
+    .None
+}
+
+priv fn stream_body(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if !stream_visible(page, node) { return false }
+    let parent = page.parent(node) ?? return false
+    parent == page.root() || (page.name(parent) == "html" && page.parent(parent) == .Some(page.root()) &&
+        stream_visible(page, parent))
+}
+
+// Check every candidate before mutating the tree. Key both slot types
+// by their required segment ID to reject conflicting B and P suffixes.
+priv fn stream_plan(page: bsoup.Soup) -> Option<Vec<StreamEdit>> {
+    let body: Option<bsoup.Node> = .None
+    let slots = Map.new<str, StreamSlot>()
+    let segments = Map.new<str, bsoup.Node>()
+    let owners = Map.new<bsoup.Node, bool>()
+    let used = Set.new<bsoup.Node>()
+    let edits: Vec<StreamEdit> = []
+    let pending = 0u64
+    let boundaries = 0u64
+    let saw_boundary = false
+    let saw_placeholder = false
+    let visible = false
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if page.kind(node) is .Comment && page.data(node) == "$$?" {
+            pending += 1
+            if pending > 64 { return .None }
+        }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "body" {
+            if body is .Some(_) || !stream_body(page, node) { return .None }
+            body = .Some(node)
+        }
+        if tag == "script" && stream_script_candidate(page, node) {
+            let op = stream_operation(page, node) ?? return .None
+            // Require a declaration on the first call of each kind and
+            // reject any redefinition, even on an inactive boundary.
+            if op.boundary {
+                if op.bootstrap == saw_boundary { return .None }
+                saw_boundary = true
+            } else {
+                if op.bootstrap == saw_placeholder { return .None }
+                saw_placeholder = true
+            }
+            let slot = slots.get_cloned(op.segment) ?? return .None
+            let segment = segments.get_cloned(op.segment) ?? return .None
+            if page.parent(node) != body || slot.boundary != op.boundary ||
+                signal(page, slot.node, "id", "") != op.slot || !used.insert(segment) { return .None }
+            edits.push(StreamEdit { slot, segment })
+        }
+        let id = page.attr(node, "id") ?? continue
+        if id.starts_with("B:") || id.starts_with("P:") {
+            let boundary = stream_id(id, "B:")
+            if slots.len() >= 64 || (!boundary && !stream_id(id, "P:")) { return .None }
+            let suffix = id[2..id.len()]
+            let key = "S:$suffix"
+            if slots.get_cloned(key) is .Some(_) { return .None }
+            let parent = body ?? return .None
+            let slot = stream_slot(page, node, parent, owners, boundary) ?? return .None
+            if boundary { boundaries += 1 }
+            if slot.outer && slot.active { visible = true }
+            slots.insert(move key, slot)
+        } else if id.starts_with("S:") {
+            let hidden = page.attr(node, "hidden") ?? return .None
+            if !stream_id(id, "S:") || tag != "div" || page.parent(node) != body ||
+                page.attrs(node).len() != 2 || !hidden.is_empty() ||
+                segments.get_cloned(id) is .Some(_) { return .None }
+            let slot = slots.get_cloned(id) ?? return .None
+            segments.insert(id.to_owned(), node)
+            owners.insert(node, slot.active)
+        }
+    }
+    if !visible || pending != boundaries || slots.len() != edits.len() { return .None }
+    .Some(move edits)
+}
+
+// The private parse already met the reader's byte and node ceilings.
+// Moving children adds no nodes, but can concatenate several deep paths.
+priv fn stream_depth(page: bsoup.Soup) -> bool {
+    let node = page.root()
+    let depth = 0u64
+    loop {
+        if page.first_child(node) is .Some(child) {
+            node = child
+            depth += 1
+        } else {
+            while page.next_sibling(node) is .None {
+                if node == page.root() { return true }
+                node = page.parent(node) ?? return false
+                depth -= 1
+            }
+            node = page.next_sibling(node) ?? return false
+        }
+        if depth > 1024 && page.kind(node) is .Tag { return false }
+    }
+}
+
+// On false the caller must discard both the private tree and the index.
+// Unrelated hidden wrappers and inactive roots never contribute children.
+priv fn stream_assemble_roots(mut page: bsoup.Soup, mut roots: Map<bsoup.Node, u64>) -> bool {
+    let edits = stream_plan(page) ?? return false
+    for edit in edits {
+        let slot = edit.slot
+        if !slot.active { continue }
+        if slot.boundary {
+            loop {
+                let fallback = page.next_sibling(slot.node) ?? return false
+                if fallback == slot.last { break }
+                page.extract(fallback)
+            }
+        }
+        let children = page.children(edit.segment)
+        page.replace_with(slot.node, children) ?? return false
+        page.extract(edit.segment)
+    }
+    if !stream_depth(page) { return false }
+    let chain = 0u64
+    for edit in edits {
+        let slot = edit.slot
+        if !slot.outer || !slot.active { continue }
+        chain += 1
+        let node = slot.first
+        loop {
+            node = page.next_sibling(node) ?? return false
+            if node == slot.last { break }
+            roots.insert(node, chain)
+        }
+    }
+    chain > 0
+}
+
+priv fn stream_assemble(mut page: bsoup.Soup) -> bool {
+    let roots = Map.new<bsoup.Node, u64>()
+    stream_assemble_roots(mut page, mut roots)
+}

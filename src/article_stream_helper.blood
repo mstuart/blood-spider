@@ -1,0 +1,130 @@
+namespace spider
+
+// Match one restricted declaration followed by a call of the same kind.
+// Each @role must bind to a distinct one-letter local throughout the
+// declaration. Never skip an unknown token.
+priv fn stream_helper_tokens(source: str, mut i: u64, grammar: [str]) -> bool {
+    let names = Map.new<str, u8>()
+    let used = Set.new<u64>()
+    for rule in grammar {
+        for token in rule.split_whitespace() {
+            if token.starts_with("@") {
+                while i < source.len() && std.text.is_ascii_space(source.byte(i)) { i += 1 }
+                if i == source.len() { return false }
+                let letter = source.byte(i)
+                if letter < 'a' || letter > 'z' { return false }
+                if names.get_cloned(token) is .Some(bound) {
+                    if letter != bound { return false }
+                } else {
+                    if !used.insert(letter.to_u64()) { return false }
+                    names.insert(token.clone(), letter)
+                }
+                i += 1
+            } else {
+                let before = i
+                if !stream_token(source, mut i, token) { return false }
+                // A line terminator changes a postfix update into a new
+                // statement. Neither helper permits a prefix update here.
+                if token == "++" || token == "--" {
+                    for k in before..i {
+                        if source.byte(k) == '\n' || source.byte(k) == '\r' { return false }
+                    }
+                }
+            }
+            // Adjacent identifiers would change the token stream.
+            if i < source.len() && std.text.is_ascii_alnum(source.byte(i-1)) {
+                let next = source.byte(i)
+                if std.text.is_ascii_alnum(next) || next == '_' || next == '$' { return false }
+            }
+        }
+    }
+    true
+}
+
+// The batched helper defines two different local scopes. Its flush
+// consumes pairs in order and clears the queue. Require both declarations
+// in the same script, including the initial empty queue.
+priv fn stream_flush_rules() -> Vec<str> {
+    [
+        "= [ ] ; $$RV = function ( @pairs ) { $$RT = performance . now ( ) ;",
+        "for ( var @index = 0 ; @index < @pairs . length ; @index += 2 ) {",
+        "var @item = @pairs [ @index ] , @wrapper = @pairs [ @index + 1 ] ;",
+        "null !== @wrapper . parentNode && @wrapper . parentNode . removeChild ( @wrapper ) ;",
+        "var @parent = @item . parentNode ; if ( @parent ) {",
+        "var @start = @item . previousSibling , @depth = 0 ;",
+        "do { if ( @item && 8 === @item . nodeType ) { var @scratch = @item . data ;",
+        "if ( \"/$$\" === @scratch || \"/&\" === @scratch ) if ( 0 === @depth ) break ; else @depth -- ;",
+        "else \"$$\" !== @scratch && \"$$?\" !== @scratch && \"$$~\" !== @scratch &&",
+        "\"$$!\" !== @scratch && \"&\" !== @scratch || @depth ++ }",
+        "@scratch = @item . nextSibling ; @parent . removeChild ( @item ) ;",
+        "@item = @scratch } while ( @item ) ;",
+        "for ( ; @wrapper . firstChild ; ) @parent . insertBefore ( @wrapper . firstChild , @item ) ;",
+        "@start . data = \"$$\" ; @start . _reactRetry && requestAnimationFrame ( @start . _reactRetry )",
+        "} } @pairs . length = 0 } ;"
+    ]
+}
+
+// The first pair schedules the same flush in both timing branches.
+// Check the entire scheduling expression without evaluating any part.
+priv fn stream_schedule_rules() -> Vec<str> {
+    [
+        "$$RC = function ( @slot , @wrapper ) {",
+        "if ( @wrapper = document . getElementById ( @wrapper ) )",
+        "( @slot = document . getElementById ( @slot ) ) ? (",
+        "@slot . previousSibling . data = \"$$~\" , $$RB . push ( @slot , @wrapper ) ,",
+        "2 === $$RB . length && ( \"number\" !== typeof $$RT ?",
+        "requestAnimationFrame ( $$RV . bind ( null , $$RB ) ) : ( @slot = performance . now ( ) ,",
+        "setTimeout ( $$RV . bind ( null , $$RB ) , 2300 > @slot && 2E3 < @slot ?",
+        "2300 - @slot : $$RT + 300 - @slot ) ) ) ) : @wrapper . parentNode . removeChild ( @wrapper ) } ;"
+    ]
+}
+
+priv fn stream_helper_call(source: str) -> Option<StreamOp> {
+    if !source.contains("function") { return stream_call(source) }
+    let i = 0u64
+    let declaration = stream_token(source, mut i, "function")
+    if declaration && (i == source.len() || !std.text.is_ascii_space(source.byte(i))) { return .None }
+    let batched = !declaration && stream_token(source, mut i, "$$RB")
+    let boundary = batched || (declaration && stream_token(source, mut i, "$$RC"))
+    if batched {
+        let flush = stream_flush_rules()
+        let schedule = stream_schedule_rules()
+        if !stream_helper_tokens(source, mut i, flush.view_of()) ||
+            !stream_helper_tokens(source, mut i, schedule.view_of()) { return .None }
+    } else if boundary {
+        // A boundary removes the fallback up to its matching comment.
+        if !stream_helper_tokens(source, mut i, [
+            "( @slot , @wrapper ) {",
+            "@slot = document . getElementById ( @slot ) ;",
+            "@wrapper = document . getElementById ( @wrapper ) ;",
+            "@wrapper . parentNode . removeChild ( @wrapper ) ;",
+            "if ( @slot ) { @slot = @slot . previousSibling ;",
+            "var @parent = @slot . parentNode , @item = @slot . nextSibling , @depth = 0 ;",
+            "do { if ( @item && 8 === @item . nodeType ) {",
+            "var @scratch = @item . data ;",
+            "if ( \"/$$\" === @scratch ) if ( 0 === @depth ) break ; else @depth -- ;",
+            "else \"$$\" !== @scratch && \"$$?\" !== @scratch && \"$$!\" !== @scratch || @depth ++ }",
+            "@scratch = @item . nextSibling ; @parent . removeChild ( @item ) ;",
+            "@item = @scratch } while ( @item ) ;",
+            "for ( ; @wrapper . firstChild ; ) @parent . insertBefore ( @wrapper . firstChild , @item ) ;",
+            "@slot . data = \"$$\" ; @slot . _reactRetry && @slot . _reactRetry ( ) } } ;"
+        ]) { return .None }
+    } else {
+        // A placeholder only moves children and removes the template.
+        if !stream_token(source, mut i, "$$RS") { return .None }
+        if !declaration && (!stream_token(source, mut i, "=") ||
+            !stream_token(source, mut i, "function")) { return .None }
+        if !stream_helper_tokens(source, mut i, [
+            "( @wrapper , @slot ) {",
+            "@wrapper = document . getElementById ( @wrapper ) ;",
+            "@slot = document . getElementById ( @slot ) ;",
+            "for ( @wrapper . parentNode . removeChild ( @wrapper ) ; @wrapper . firstChild ; )",
+            "@slot . parentNode . insertBefore ( @wrapper . firstChild , @slot ) ;",
+            "@slot . parentNode . removeChild ( @slot ) } ;"
+        ]) { return .None }
+    }
+    let op = stream_call(source[i..source.len()]) ?? return .None
+    if op.boundary != boundary { return .None }
+    op.bootstrap = true
+    .Some(move op)
+}

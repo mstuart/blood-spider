@@ -4,9 +4,8 @@ namespace spider
 // Keep article retry markup only when it could be needed.
 priv fn large_reader_document(html: str, mode: str) -> Document fails { ExtractError } {
     if mode == "prose" { return Document { page: parse_prose_html(html, true)? } }
-    let tree = parse_reader_html(html)?
-    let retry = if mode == "article" { article_retry_source(html, tree) } else { "" }
-    Document { page: move tree, article_retry: move retry }
+    if mode == "article" { return article_input(html, false, true)? }
+    Document { page: parse_reader_html(html)? }
 }
 
 priv fn render_prose(mut doc: Document, as_markdown: bool, include_title: bool = false) -> str fails { ExtractError } {
@@ -25,12 +24,15 @@ priv fn render_markdown(mut doc: Document, main_only: bool, focus: bool = false)
     if main_only { write_main_markdown(mut doc.page)? } else { doc.markdown()? }
 }
 
-// Large inputs never enter the shared fetch, renderer or Page paths.
+// Large files and static stream resolution both bypass fetch and renderers.
 priv fn reader_document(cfg: Options) -> Document
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { Problem } {
-    if !cfg.large_file { return page_document(one_page(cfg)?, cfg.command)? }
-    let html = read_file(cfg.input, READER_FILE_BYTES)?
-    try { large_reader_document(html, cfg.command)? } catch {
+    if !cfg.large_file && !cfg.resolve_streams { return page_document(one_page(cfg)?, cfg.command)? }
+    let html = read_file(cfg.input, if cfg.large_file { READER_FILE_BYTES } else { PAGE_BYTES })?
+    try {
+        if cfg.resolve_streams { return article_input(html, true, cfg.large_file)? }
+        large_reader_document(html, cfg.command)?
+    } catch {
         ExtractError.Limit => fail problem("cannot parse ${cfg.command} (ExtractError.Limit): more than 100000 descendants"),
         e => fail problem("cannot parse ${cfg.command} ($e)"),
     }

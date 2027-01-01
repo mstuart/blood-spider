@@ -308,7 +308,8 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         return serve_batch(args[1], args[2], .None, BatchFlags { repair_html: true })
     }
     if args.len() == 3 && args[0] == "batch" {
-        if args[2] == "--repair-html" || args[2] == "--large-file" || args[2] == "--include-title" { return 2 }
+        if args[2] == "--repair-html" || args[2] == "--large-file" || args[2] == "--include-title" ||
+            args[2] == "--resolve-streams" { return 2 }
         if args[2].is_empty() || (args[1] != "links" && args[1] != "css" && args[1] != "xpath") { return 2 }
         return serve_batch(args[1], args[2])
     }

@@ -1,0 +1,88 @@
+namespace spider
+
+priv struct StreamOp {
+    slot: str
+    segment: str
+    boundary: bool
+    bootstrap: bool = false
+}
+
+// Compare the complete, case-sensitive ID. Keep the suffix as text so that
+// e.g. 0a and a cannot name each other's targets.
+priv fn stream_id(value: str, prefix: str) -> bool {
+    if !value.starts_with(prefix) || value.len() <= prefix.len() || value.len()-prefix.len() > 8 { return false }
+    for i in prefix.len()..value.len() {
+        let b = value.byte(i)
+        if !std.text.is_ascii_digit(b) && (b < 'a' || b > 'f') { return false }
+    }
+    true
+}
+
+// An unsupported reference anywhere in a script makes placement ambiguous.
+// The caller rejects a candidate that fails the complete operation grammar.
+priv fn stream_script_candidate(page: bsoup.Soup, script: bsoup.Node) -> bool {
+    if page.name(script) != "script" { return false }
+    let child = page.first_child(script)
+    while child is .Some(node) {
+        let text = page.data(node)
+        if text.contains("$$RC") || text.contains("$$RS") ||
+            text.contains("$$RB") || text.contains("$$RV") { return true }
+        child = page.next_sibling(node)
+    }
+    false
+}
+
+// Consume only ASCII whitespace between tokens. No comments, escapes,
+// expressions, string interpolation or other JavaScript syntax.
+priv fn stream_token(source: str, mut i: u64, token: str) -> bool {
+    while i < source.len() && std.text.is_ascii_space(source.byte(i)) { i += 1 }
+    if !source[i..source.len()].starts_with(token) { return false }
+    i += token.len()
+    true
+}
+
+priv fn stream_literal(source: str, mut i: u64, prefix: str) -> Option<str> {
+    if !stream_token(source, mut i, "\"") { return .None }
+    let end = std.text.find_sub_in(source, i, source.len(), "\"") ?? return .None
+    let value = source[i..end]
+    if !stream_id(value, prefix) { return .None }
+    i = end + 1
+    .Some(value.clone())
+}
+
+priv fn stream_call(source: str) -> Option<StreamOp> {
+    let i = 0u64
+    let boundary = stream_token(source, mut i, "$$RC")
+    if !boundary && !stream_token(source, mut i, "$$RS") { return .None }
+    if !stream_token(source, mut i, "(") { return .None }
+    let first = stream_literal(source, mut i, if boundary { "B:" } else { "S:" }) ?? return .None
+    if !stream_token(source, mut i, ",") { return .None }
+    let second = stream_literal(source, mut i, if boundary { "S:" } else { "P:" }) ?? return .None
+    if first[2..first.len()] != second[2..second.len()] || !stream_token(source, mut i, ")") { return .None }
+    let _ = stream_token(source, mut i, ";")
+    while i < source.len() && std.text.is_ascii_space(source.byte(i)) { i += 1 }
+    if i != source.len() { return .None }
+    if boundary { return .Some(StreamOp { slot: move first, segment: move second, boundary }) }
+    .Some(StreamOp { slot: move second, segment: move first, boundary })
+}
+
+priv fn stream_operation(page: bsoup.Soup, script: bsoup.Node) -> Option<StreamOp> {
+    if page.name(script) != "script" { return .None }
+    let body = page.parent(script) ?? return .None
+    if page.name(body) != "body" { return .None }
+    let parent = page.parent(body) ?? return .None
+    if parent != page.root() && (page.name(parent) != "html" || page.parent(parent) != .Some(page.root())) {
+        return .None
+    }
+    for attr in page.attrs(script) {
+        if attr.name == "nonce" { continue }
+        if attr.name != "type" { return .None }
+        let kind = attr.value.to_text()
+        if kind != "" && kind != "text/javascript" && kind != "application/javascript" { return .None }
+    }
+    let child = page.first_child(script) ?? return .None
+    if !(page.kind(child) is .Script) || page.next_sibling(child) is .Some(_) { return .None }
+    let source = page.data(child)
+    if source.len() > 1024 { return .None }
+    stream_helper_call(source)
+}

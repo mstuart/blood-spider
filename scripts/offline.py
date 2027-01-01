@@ -159,6 +159,34 @@ class Offline(unittest.TestCase):
     def result(self, *args, **kwargs):
         return json.loads(self.cli(*args, **kwargs))
 
+    def test_resolve_static_article_after_empty_reply(self):
+        example = EXAMPLES / "marsh-update.html"
+        raw = example.read_text(encoding="utf-8")
+        original = self.result("article", example, code=1)
+        self.assertEqual((original["text"], original["blocks"]), ("", 0))
+        resolved = self.result("article", example, "--resolve-streams")
+        self.assertEqual(resolved["blocks"], 4)
+        self.assertEqual(resolved["author"], original["author"])
+        self.assertNotIn("Internal field notes", resolved["text"])
+        self.assertIn("more than eighty wading birds", resolved["text"])
+        self.assertEqual(self.cli("article", example, "--large-file", "--text", "--resolve-streams"),
+                         resolved["text"] + "\n")
+        unsupported = raw.replace('$RS("S:a","P:a")', '$RS("S:a","P:b")')
+        ordinary = (EXAMPLES / "article.html").read_text(encoding="utf-8")
+        frames = "".join(json.dumps(text) + "\n" for text in (unsupported, raw, ordinary))
+        output = self.cli("batch", "article", "--resolve-streams", stdin=frames, code=1)
+        missing, recovered, untouched = map(json.loads, output.splitlines())
+        self.assertFalse(missing["ok"])
+        self.assertEqual(missing["article"]["blocks"], 0)
+        self.assertEqual(recovered, {"ok": True, "article": resolved})
+        self.assertEqual(untouched["article"], self.result("article", EXAMPLES / "article.html"))
+        self.cli("article", example, "--renderer", "unused", "--resolve-streams", code=2)
+        self.cli("markdown", example, "--resolve-streams", code=2)
+        # Batch flag validation exits before consuming or producing a frame.
+        invalid = subprocess.run([self.binary, "batch", "article", "--resolve-streams", "--resolve-streams"],
+                                 input=frames.encode(), capture_output=True, timeout=15)
+        self.assertEqual((invalid.returncode, invalid.stdout), (2, b""))
+
     def test_agent_guide_example(self):
         guide = (EXAMPLES.parent / "docs/agents.md").read_text(encoding="utf-8")
         command = next(line for line in guide.splitlines() if line.startswith("./spider extract examples/pier-walk.html "))

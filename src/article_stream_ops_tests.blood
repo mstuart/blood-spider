@@ -1,0 +1,134 @@
+namespace spider
+
+priv fn sample_stream_op(html: str) -> Option<StreamOp> fails { ExtractError } {
+    let page = parse_page(html)?
+    for node in page.descendants(page.root()) {
+        if page.name(node) != "script" { continue }
+        if !stream_script_candidate(page, node) { fail .Html }
+        return stream_operation(page, node)
+    }
+    fail .Html
+}
+
+test "stream calls preserve padded IDs and the distinct segment argument order" {
+    let rc = "<body><script>$$RC(\"B:00ab\",\"S:00ab\")</script></body>"
+    let rs = "<body><script nonce='x' type='text/javascript'> \n$$RS ( \"S:1f\" ,\"P:1f\" ) ;\t</script></body>"
+    assert sample_stream_op(rc)? is .Some(a) && !a.bootstrap && a.boundary && a.slot == "B:00ab" && a.segment == "S:00ab"
+    assert sample_stream_op("<html>$rs</html>")? is .Some(b) && !b.boundary && b.slot == "P:1f" && b.segment == "S:1f"
+    assert stream_id("P:abcdef09", "P:")
+    for id in ["P:", "P:abcdef091", "P:CD", "P:0x1", "P:g", "P:٥", "P:1 ", " P:1", "p:a", "B:0"] {
+        assert !stream_id(id, "P:")
+    }
+}
+
+test "helper recognition enforces distinct local names and whole tokens" {
+    // Exercise the binder with an invented rule independent of the helpers.
+    let rules: Vec<str> = ["match @left , @right ;", "use @right , @left"]
+    let text = "match q,x; use x,q"
+    let i = 0u64
+    assert stream_helper_tokens(text, mut i, rules.view_of()) && i == text.len()
+    for bad in ["match q,q; use q,q", "match q,x; use q,x", "match q,x; use x,a",
+        "matchq,x; use x,q", "match ab,x; use x,ab", "match q,x; /* other */ use x,q",
+        "match q,x; use x,", "match q,x; use x,q2", "match q,x; use x,q_"] {
+        let cursor = 0u64
+        assert !stream_helper_tokens(bad, mut cursor, rules.view_of())
+    }
+}
+
+test "an arbitrary or incomplete declaration cannot authorize a placement" {
+    let rc = "$$RC(\"B:a\",\"S:a\")"
+    let rs = "$$RS(\"S:e\",\"P:e\")"
+    for prefix in ["function $$RC(x,y){return};", "function $$RS(x,y){return};",
+        "function $$RC(x,x){", "function $$RC(x,y){x=document.getElementById(y);",
+        "function $$RS(x,y){x=document.getElementById(x);y=document.getElementById(y);",
+        "function$$RS(x,y){};", "function $$RC(x,y){/* skipped */};", "function unrelated(){};",
+        "window.$$RS=function(x,y){};", "/* function $$RC */", "function "] {
+        assert sample_stream_op("<body><script>$prefix$rc</script></body>")? is .None
+        assert sample_stream_op("<body><script>$prefix$rs</script></body>")? is .None
+    }
+}
+
+test "only whole literal placement calls qualify" {
+    let call = "$$RC(\"B:1\",\"S:1\")"
+    for bad in ["$$RS(\"P:1\",\"S:1\")", "$$RS(\"S:1\",\"P:2\")", "$$RC(\"B:01\",\"S:1\")",
+        "$$RC(\"S:1\",\"B:1\")", "$$RC(\"B:1\",\"S:1\",null)", "$$RC(\"B:1\",\"S:1\"",
+        "$$RC(\"B:1\",target)", "$$RC(\"B:1\", \"S:\"+1)", "$$RC(\"B:1\",\"S:\\x31\")",
+        "$$RC(&quot;B:1&quot;,&quot;S:1&quot;)", "function $$RC(a,b){};$call", "if(false)$call",
+        "/*$call*/", "//$call", "'$call'", "other.$call", "other();$call", "$call;other()",
+        "$call;$call", "$call;;", "$call // trailing", "☃$call", "$call☃"] {
+        assert sample_stream_op("<body><script>$bad</script></body>")? is .None
+    }
+    let padding = " ".repeat(1024)
+    assert sample_stream_op("<body><script>$padding$call</script></body>")? is .None
+}
+
+test "stream operations require an inline classic script directly in the document body" {
+    let call = "$$RS(\"S:e\",\"P:e\")"
+    for attr in ["src='/run'", "src=''", "type='module'", "type='application/json'", "type='text/plain'",
+        "nomodule", "async", "defer", "onload='run()'", "language='vbscript'"] {
+        assert sample_stream_op("<body><script $attr>$call</script></body>")? is .None
+    }
+    let tag = "<script>$call</script>"
+    for html in [tag.clone(), "<head>$tag</head>", "<body><div>$tag</div></body>",
+        "<body><template>$tag</template></body>", "<div hidden><body>$tag</body></div>"] {
+        assert sample_stream_op(html)? is .None
+    }
+    let page = parse_page("<body><script>initialise()</script><div>$call</div><!--$call--></body>")?
+    for node in page.descendants(page.root()) { assert !stream_script_candidate(page, node) }
+}
+
+// Exercise the grammar with invented bindings and spacing. In particular
+// q denotes the queue in one scope and a template in the next.
+priv fn stream_test_batch() -> str {
+    let flush = std.text.join(stream_flush_rules(), " ")
+    let schedule = std.text.join(stream_schedule_rules(), " ")
+    let source = "$$RB $flush\n$schedule"
+    source = source.replace("@pairs", "q").replace("@index", "k").replace("@item", "j")
+    source = source.replace("@wrapper", "v").replace("@start", "y").replace("@parent", "p")
+    source = source.replace("@scratch", "s").replace("@depth", "d").replace("@slot", "q")
+    for mark in ["(", ")", "[", "]", "{", "}", ",", ";", "."] {
+        source = source.replace(" $mark", mark).replace("$mark ", mark)
+    }
+    move source
+}
+
+test "batched boundary and immediate placeholder placements agree in either call order" {
+    let batch = stream_test_batch()
+    let assign = stream_test_rs().replace("function $$RS", "$$RS = function")
+    let boundary = "<script>$batch$$RC(\"B:1\",\"S:1\")</script>"
+    let placeholder = "<script>$assign$$RS(\"S:a\",\"P:a\")</script>"
+    assert sample_stream_op("<body>$boundary</body>")? is .Some(a) && a.bootstrap && a.boundary
+    assert sample_stream_op("<body>$placeholder</body>")? is .Some(b) && b.bootstrap && !b.boundary
+    let source = wetland_stream().replace(stream_test_rc(), batch).replace(stream_test_rs(), assign)
+    let reverse = source.replace("$placeholder$boundary", "$boundary$placeholder")
+    assert reverse != source
+    let expected = stream_article(wetland_stream())?
+    assert expected.blocks == 4
+    assert stream_article(source)?.text == expected.text && stream_article(reverse)?.text == expected.text
+    for extra in ["$$RB=[]", "$$RV()", "$$RB.push(x,y)"] {
+        assert stream_article(source.replace("</body>", "<script>$extra</script></body>"))?.text.is_empty()
+    }
+}
+
+test "batched placements require an intact flush, queue, schedule and matching literal call" {
+    let batch = stream_test_batch()
+    let call = "$$RC(\"B:1\",\"S:1\")"
+    for changed in [batch.replace("$$RB =[]", "$$RB =[x]"), batch.replace("q[k + 1]", "q[k]"),
+        batch.replace("k += 2", "k += 1"), batch.replace("q.length = 0", "q.length = 1"),
+        batch.replace("d ++", "d \n++"), batch.replace("d --", "d\r--"),
+        batch.replace("function(q,v)", "function(q,q)"), batch.replace("push(q,v)", "push(v,q)"),
+        batch.replace("bind(null,$$RB)", "bind(null,x)"), batch.replace("2300 - q", "2300 - v"),
+        batch.replace("$$RV.bind", "other.bind"), batch.replace("setTimeout", "send"),
+        batch.replace("$$RC =", "extra();$$RC ="), batch.replace("$$RB =", "")] {
+        assert changed != batch
+        assert sample_stream_op("<body><script>$changed$call</script></body>")? is .None
+    }
+    for tail in ["", "$$RS(\"S:a\",\"P:a\")", "$call;$call", "$call;another()"] {
+        assert sample_stream_op("<body><script>$batch$tail</script></body>")? is .None
+    }
+    let placeholder = stream_test_rs().replace("function $$RS", "$$RS = function")
+    for changed in [placeholder.replace("insertBefore", "append"), placeholder.replace("$$RS =", "$$RC ="),
+        placeholder.replace("$$RS =", "window.$$RS ="), placeholder.replace("function", "function fake")] {
+        assert sample_stream_op("<body><script>$changed$$RS(\"S:a\",\"P:a\")</script></body>")? is .None
+    }
+}

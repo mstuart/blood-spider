@@ -41,6 +41,7 @@ priv struct Reading {
     shell: Option<bsoup.Node> = .None
     shell_count: u64 = 0
     retry_shell: bool = false
+    stream: StreamEvidence = StreamEvidence {}
     probe: LegacyProbe = LegacyProbe {}
     skipped_layout: bool = false
     retry_layout: bool = false
@@ -188,6 +189,7 @@ priv fn finish_passage(mut state: Reading, tag: str) fails { ArticleLimit } {
     state.buffer = ""
     let links = std.num.min<u64>(text.len(), state.linked)
     state.linked = 0
+    if state.stream.enabled { stream_finish(mut state.stream, text.is_empty()) }
     if text.is_empty() { return }
     if state.lines.len() >= 20000 { fail .Passages }
     let plain = text.len() - links
@@ -402,6 +404,9 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
             note_preview(mark, start, mut state)
         }
     }
+    if tag == "p" && state.stream.enabled && state.lines.len() == start + 1 {
+        state.stream.lines[start].paragraph = true
+    }
     if tag == "p" && state.article_count == 0 && state.body is .Some(body) &&
         page.parent(child) is .Some(parent) && parent == body {
         loose_paragraph(mut state, start, state.mass - before)
@@ -538,7 +543,7 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
     loop {
         let .Some(child) = cursor else {
             if stack.is_empty() { return }
-            if frame.cell { state.buffer.push(" ") }
+            if frame.cell { article_fragment(mut state, frame.node, " ") }
             if frame.block { close_block(page, frame, mut state)? }
             cursor = page.next_sibling(frame.node)
             frame = stack.pop() ?? fail ArticleLimit.Depth
@@ -549,13 +554,20 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             if frame.tag == "head" || frame.sharing { continue }
             let raw = page.data(child)
             if frame.linked { state.linked += clean_spaces(raw).len() }
-            state.buffer.push(raw)
+            article_fragment(mut state, child, raw)
             continue
         }
         if !(page.kind(child) is .Tag) { continue }
-        if inactive_markup(page, child) && (state.story_depth != 1 || !article_spacer(page, child)) { continue }
+        if inactive_markup(page, child) && (state.stream.enabled || state.story_depth != 1 || !article_spacer(page, child)) { continue }
         let tag = tag_name(page, child)
         if tag == "body" { state.body = .Some(child) }
+        if state.stream.enabled {
+            if tag == "h1" {
+                if !frame.linked { stream_heading(page, child, mut state) }
+                continue
+            }
+            if !stream_content_visible(page, child) { continue }
+        }
         if tag == "h1" { state.page_headings += 1 }
         // A sharing wrapper may own both the headline and the story.
         // Never collect its other children, including controls and prompts.
@@ -574,7 +586,7 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             story_meta(page, child, frame.tag == "head", mut state)
             continue
         }
-        if tag == "br" { state.breaks += 1; state.buffer.push("\n"); continue }
+        if tag == "br" { state.breaks += 1; article_fragment(mut state, child, "\n"); continue }
         let entry = ReadingFrame { node: child, tag: "" }
         if tag == "head" {
             // A broken document can leave HEAD open around BODY.
@@ -653,7 +665,7 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
             } else {
                 // Keep inline fragments in their enclosing passage and
                 // preserve spaces around cells when reading a table row.
-                if entry.cell { state.buffer.push(" ") }
+                if entry.cell { article_fragment(mut state, child, " ") }
                 entry.tag = frame.tag.clone()
             }
         }
@@ -861,6 +873,23 @@ priv fn article_retry_source(html: str, page: bsoup.Soup) -> str {
     ""
 }
 
+// Only opt-in callers inspect stream markers or retain a stream source.
+// The ordinary parser keeps its existing conditional declaration retry.
+priv fn article_input(html: str, resolve_streams: bool, large_file: bool = false) -> Document fails { ExtractError } {
+    let page = if large_file { parse_reader_html(html)? } else { parse_page(html)? }
+    if resolve_streams {
+        return article_document(html, move page)
+    }
+    let retry = article_retry_source(html, page)
+    Document { page: move page, article_retry: move retry }
+}
+
+/// Read an article from static HTML, retrying an empty result with
+/// validated stream placements. Scripts are never executed.
+pub fn stream_article(html: str) -> Article fails { ExtractError } {
+    article_input(html, true)?.article()?
+}
+
 pub fn article(html: str) -> Article fails { ExtractError } {
     let doc = Document.parse(html)?
     doc.article()?
@@ -871,14 +900,14 @@ pub fn Document.article(doc: Document) -> Article fails { ExtractError } {
 }
 
 priv fn article_from_document(doc: Document, metadata: bool) -> Article fails { ArticleLimit } {
-    if doc.article_retry.is_empty() { return article_tree(doc, metadata)? }
+    if doc.article_retry.is_empty() || doc.article_stream { return article_tree(doc, metadata)? }
     // One shorter source, the original byte ceiling, and the same node,
     // depth and passage checks. Do not retry a filtered Document.without.
     let tree = try { parse_reader_html(doc.article_retry)? } catch {
         ExtractError.Limit => fail ArticleLimit.Nodes,
         _ => return article_tree(doc, metadata)?,
     }
-    article_tree(Document { page: move tree }, metadata)?
+    article_tree(Document { page: move tree, detached: doc.detached }, metadata)?
 }
 
 priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLimit } {
@@ -898,7 +927,7 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         state.best = state.loose_story
     }
     if state.prose_blocks == 0 && state.heading.is_empty() && state.best.rank == 0 {
-        recover_detached(page, mut state)?
+        recover_detached(page, mut state, doc.detached)?
         if state.best.rank == 0 && state.mass == 0 { recover_shell(page, mut state)? }
     }
     if state.article_count == 0 && state.page_headings == 0 && state.newsletter_sections == 1 &&
@@ -917,7 +946,7 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         publication_fallback(state.dublin, mut state.story)
         if !state.parsely_nonpost {
             publication_fallback(state.parsely, mut state.story)
-            if state.story.canonical.is_empty() { state.story.canonical = move state.parsely_link }
+            if state.story.canonical.is_empty() { state.story.canonical = state.parsely_link.clone() }
         }
     }
     if state.story.title.is_empty() { state.story.title = state.title.clone() }
@@ -942,6 +971,18 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         if span.start < state.primary.start || span.end > state.primary.end { span = state.primary }
     }
     if span.rank == 0 && state.mass > 0 { span.end = state.lines.len() }
+    article_passages(mut state, span, lead_title)
+    if state.story.blocks == 0 && state.article_count == 0 && state.title.len() >= 12 {
+        recover_legacy(page, state.title, state.heading, mut state.story)?
+    }
+    if doc.article_stream && state.story.blocks == 0 && state.prose_blocks == 0 && state.article_count <= 1 {
+        recover_stream(doc, mut state.story)?
+    }
+    move state.story
+}
+
+// Apply the same final exclusions and trimming to both article paths.
+priv fn article_passages(mut state: Reading, span: Region, lead_title: str) {
     exclude_cards(mut state.lines, span)
     if state.previews.found && !state.heading.is_empty() { exclude_previews(mut state.lines, span) }
     let end = span.end
@@ -957,12 +998,9 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         if (state.story.blocks == 0 || end - i <= 3) && reading_notice(line) { continue }
         if state.story.blocks == 0 && (line.text.len() < 15 || line.text == lead_title ||
             line.text == state.heading || (line.tag != "p" && line.text.len() < 45)) { continue }
+        if state.stream.enabled { state.stream.lines[i].included = true }
         if !state.story.text.is_empty() { state.story.text.push("\n\n") }
         state.story.text.push(line.text)
         state.story.blocks += 1
     }
-    if state.story.blocks == 0 && state.article_count == 0 && state.title.len() >= 12 {
-        recover_legacy(page, state.title, state.heading, mut state.story)?
-    }
-    move state.story
 }

@@ -195,7 +195,7 @@ priv fn paired_stream(page: bsoup.Soup, root: bsoup.Node, target: str) -> bool {
 
 // Only consider direct children of a visible BODY on a page without
 // ordinary prose. Require one source and a headline matching the head.
-priv fn recover_detached(page: bsoup.Soup, mut state: Reading) fails { ArticleLimit } {
+priv fn recover_detached(page: bsoup.Soup, mut state: Reading, segments: DetachedSegments) fails { ArticleLimit } {
     let .Some(body) = state.body else { return }
     let title = if state.story.title.is_empty() { state.title.clone() } else { state.story.title.clone() }
     if title.len() < 15 { return }
@@ -224,7 +224,9 @@ priv fn recover_detached(page: bsoup.Soup, mut state: Reading) fails { ArticleLi
     }
     if segment is .Some(_) && main is .Some(_) { return }
     let root = if segment is .Some(node) { node } else { main ?? return }
-    if segment is .Some(_) && !paired_stream(page, root, target) { return }
+    if segment is .Some(_) {
+        if segments is .Disabled || !paired_stream(page, root, target) { return }
+    }
     let retry = Reading {}
     read_blocks(page, mut retry, .Some(root))?
     finish_passage(mut retry, "body")?

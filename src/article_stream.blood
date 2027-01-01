@@ -1,0 +1,241 @@
+namespace spider
+
+// Keep at most one retry source. The IE repair takes precedence. Only an
+// unfiltered reader with both literal markers needs its own HTML copy.
+priv fn article_document(html: str, move page: bsoup.Soup) -> Document {
+    let retry = article_retry_source(html, page)
+    if retry.is_empty() && html.contains("<!--$$?-->") && html.contains("$$RC") {
+        return Document { page: move page, article_retry: html.clone(), article_stream: true }
+    }
+    Document { page: move page, article_retry: move retry }
+}
+
+// Prefer direct head fields on the original tree. A body heading,
+// inserted meta element or JSON-LD fallback cannot confirm itself.
+priv fn stream_head_title(page: bsoup.Soup) -> str {
+    let primary = stream_original_title(page)
+    if !primary.is_empty() { return primary }
+    // A streaming publisher may send metadata after closing HEAD.
+    // Check two matching, direct BODY children before moving any nodes.
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if page.name(node) != "body" || !stream_body(page, node) { continue }
+        let title = ""
+        let social = ""
+        for child in page.children(node) {
+            let tag = page.name(child)
+            if tag == "title" {
+                if !title.is_empty() || inactive_markup(page, child) || inactive_text(page, child) { return "" }
+                title = clean_spaces(page.text(child))
+                if title.is_empty() { return "" }
+            } else if tag == "meta" && reading_attr(page, child, "property").eq_ignore_ascii_case("og:title") {
+                if !social.is_empty() || inactive_markup(page, child) { return "" }
+                social = reading_attr(page, child, "content")
+                if social.is_empty() { return "" }
+            }
+        }
+        if title == social { return title }
+        return ""
+    }
+    ""
+}
+
+priv fn stream_original_title(page: bsoup.Soup) -> str {
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if page.name(node) != "head" { continue }
+        let parent = page.parent(node) ?? return ""
+        if parent != page.root() && (page.name(parent) != "html" ||
+            page.parent(parent) != .Some(page.root()) || inactive_markup(page, parent)) { continue }
+        if inactive_markup(page, node) { return "" }
+        let head = Reading {}
+        for child in page.children(node) {
+            let tag = page.name(child)
+            if (tag != "title" && tag != "meta") || inactive_markup(page, child) || inactive_text(page, child) { continue }
+            story_meta(page, child, true, mut head)
+        }
+        if !head.story.title.is_empty() { return move head.story.title }
+        return move head.title
+    }
+    ""
+}
+
+priv fn stream_heading(page: bsoup.Soup, node: bsoup.Node, mut state: Reading) {
+    if !stream_visible(page, node) { return }
+    let title = clean_spaces(page.text(node))
+    if title.len() < 15 { return }
+    state.page_headings += 1
+    if state.page_headings == 1 {
+        state.heading = move title
+        state.stream.heading = .Some(node)
+    }
+}
+
+// HTML ignores a trailing slash on ordinary containers. Only accept
+// void elements and graphics primitives in an actual SVG subtree.
+priv fn stream_empty_tag(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let graphic = match page.name(node) {
+        "area" | "base" | "br" | "col" | "embed" | "hr" | "img" | "input" | "link" |
+        "meta" | "param" | "source" | "track" | "wbr" | "svg" | "math" => return true,
+        "path" | "use" | "line" | "polyline" | "polygon" | "rect" | "circle" | "ellipse" | "stop" |
+        "image" | "g" | "defs" | "symbol" => true,
+        _ => false,
+    }
+    if !graphic { return false }
+    let parent = node
+    for _ in 0..64 {
+        parent = page.parent(parent) ?? return false
+        if page.name(parent) == "svg" { return true }
+        if page.name(parent) == "foreignobject" { return false }
+    }
+    false
+}
+
+// Keep a parallel list only during the private walk. A passage can
+// combine text from several inline elements and even separate slots.
+@derive(Copy)
+priv struct StreamLine {
+    start: u64
+    end: u64
+    paragraph: bool = false
+    included: bool = false
+}
+
+priv struct StreamEvidence {
+    enabled: bool = false
+    heading: Option<bsoup.Node> = .None
+    start: u64 = 0
+    sources: Vec<bsoup.Node> = []
+    lines: Vec<StreamLine> = []
+}
+
+priv fn article_fragment(mut state: Reading, node: bsoup.Node, text: str) {
+    if state.stream.enabled && !text.is_empty() { state.stream.sources.push(node) }
+    state.buffer.push(text)
+}
+
+priv fn stream_finish(mut evidence: StreamEvidence, empty: bool) {
+    let end = evidence.sources.len()
+    if !empty { evidence.lines.push(StreamLine { start: evidence.start, end }) }
+    evidence.start = end
+}
+
+// Zero means an ordinary heading outside the stream. An ordinary heading
+// must share a MAIN or ARTICLE ancestor with every selected fragment.
+priv fn stream_origin(page: bsoup.Soup, start: bsoup.Node, roots: Map<bsoup.Node, u64>,
+    owner: Option<bsoup.Node>) -> Option<u64> {
+    let node = start
+    let chain = 0u64
+    for _ in 0..64 {
+        if chain == 0 { chain = roots.get_cloned(node) ?? 0 }
+        if owner is .Some(parent) {
+            if node == parent { return .Some(chain) }
+        } else if chain != 0 || node == page.root() { return .Some(chain) }
+        node = page.parent(node) ?? return .None
+    }
+    .None
+}
+
+priv fn stream_owner(page: bsoup.Soup, heading: bsoup.Node) -> Option<bsoup.Node> {
+    let node = heading
+    for _ in 0..64 {
+        node = page.parent(node) ?? return .None
+        if page.name(node) == "main" || page.name(node) == "article" { return .Some(node) }
+    }
+    .None
+}
+
+priv fn stream_title_matches(title: str, heading: str) -> bool {
+    if title == heading { return true }
+    if !title.starts_with(heading) { return false }
+    let suffix = title[heading.len()..title.len()]
+    for separator in [" | ", " - ", " – ", " — ", " · ", " » ", " • "] {
+        if suffix.starts_with(separator) && suffix.len() > separator.len() { return true }
+    }
+    false
+}
+
+// A template inside an ordinary heading cannot supply or complete the
+// headline used to confirm its own chain. Reject controls and hidden text.
+priv fn stream_headline(page: bsoup.Soup, node: bsoup.Node, roots: Map<bsoup.Node, u64>) -> bool {
+    let linked = false
+    for child in page.descendants(node) {
+        if roots.get_cloned(child) is .Some(_) { return false }
+        if page.kind(child) is .Text | .CData | .Comment { continue }
+        if !(page.kind(child) is .Tag) || !stream_content_visible(page, child) { return false }
+        if page.name(child) == "a" {
+            let href = signal(page, child, "href", "").trim()
+            if linked || !href.starts_with("/") || href.starts_with("//") ||
+                clean_spaces(page.text(child)) != clean_spaces(page.text(node)) { return false }
+            linked = true
+            continue
+        }
+        match page.name(child) {
+            "span" | "em" | "strong" | "b" | "i" | "mark" | "br" | "wbr" | "small" | "sup" | "sub" => continue,
+            _ => return false,
+        }
+    }
+    true
+}
+
+priv fn stream_story(page: bsoup.Soup, state: Reading, roots: Map<bsoup.Node, u64>) -> bool {
+    let heading = state.stream.heading ?? return false
+    if !stream_headline(page, heading, roots) || state.stream.lines.len() != state.lines.len() { return false }
+    let chain = stream_origin(page, heading, roots, .None) ?? return false
+    let owner: Option<bsoup.Node> = .None
+    if chain == 0 {
+        owner = stream_owner(page, heading)
+        if owner is .None { return false }
+    }
+    let count = 0u64
+    let mass = 0u64
+    for i in 0..state.lines.len() {
+        let evidence = state.stream.lines[i]
+        let line = state.lines[i]
+        let strong = evidence.paragraph && line.tag == "p" && line.text.len() - line.links >= 100 &&
+            line.links * 4 <= line.text.len() && useful_passage(line) && !reading_notice(line)
+        if !evidence.included {
+            if strong { return false }
+            continue
+        }
+        if evidence.start >= evidence.end { return false }
+        if state.article_count == 1 && (i < state.primary.start || i >= state.primary.end) { return false }
+        for j in evidence.start..evidence.end {
+            let origin = stream_origin(page, state.stream.sources[j], roots, owner) ?? return false
+            if origin == 0 || (chain != 0 && chain != origin) { return false }
+            chain = origin
+        }
+        if strong {
+            count += 1
+            mass += std.num.min<u64>(line.text.len() - line.links, 800) + 50
+        }
+    }
+    count >= 4 && mass * 2 > state.mass
+}
+
+priv fn recover_stream(doc: Document, mut story: Article) fails { ArticleLimit } {
+    let title = stream_head_title(doc.page)
+    if title.len() < 15 { return }
+    let page = try { parse_reader_html(doc.article_retry, false, false, true)? } catch {
+        ExtractError.Html => return,
+        _ => fail ArticleLimit.Nodes,
+    }
+    let roots = Map.new<bsoup.Node, u64>()
+    if !stream_assemble_roots(mut page, mut roots) { return }
+    let retry = Reading { stream: StreamEvidence { enabled: true } }
+    read_blocks(page, mut retry)?
+    finish_passage(mut retry, "body")?
+    if retry.page_headings != 1 || !stream_title_matches(title, retry.heading) || retry.article_count > 1 ||
+        retry.prose_blocks < 4 || retry.best.rank == 0 { return }
+    let best = retry.best
+    article_passages(mut retry, best, title)
+    if !stream_story(page, retry, roots) { return }
+    // A short site badge can win before the story arrives. Keep
+    // publisher metadata when it agrees with the confirmed headline.
+    if story.title.len() < 15 { story.title = retry.heading.clone() }
+    else if !stream_title_matches(story.title, retry.heading) { return }
+    story.text = move retry.story.text
+    story.blocks = retry.story.blocks
+}

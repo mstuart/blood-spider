@@ -231,12 +231,16 @@ priv fn repair_blank_leaf(mut page: bsoup.Soup, node: bsoup.Node, html: str, fro
 // Inspect only a parsed start tag. Quoted values may contain both angle
 // brackets. Never scan for markup in comments, content, or raw scripts.
 priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64,
-    first_attribute: bool, blank_leaves: bool) fails { ExtractError } {
+    first_attribute: bool, blank_leaves: bool, unique_attrs: bool) fails { ExtractError } {
     let bytes: [u8] = html
     let references = std.bytes.find_byte(bytes, start, stop, '&') != stop
-    if !first_attribute && !references { return }
+    if !unique_attrs && !first_attribute && !references { return }
     let i = start+1
-    while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
+    while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' {
+        if unique_attrs && bytes[i] == '/' { break }
+        i += 1
+    }
+    if unique_attrs && !html[start+1..i].eq_ignore_ascii_case(page.name(node)) { fail .Html }
     let repairs: Vec<AttributeRepair> = []
     let selected = Map.new<str, u64>()
     while i < stop {
@@ -250,9 +254,10 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         // example, &region and ®ion). Equality alone cannot establish
         // which source occurrence belongs to the parsed attribute.
         let key = std.text.ascii_lower_str(html[name..end].clone())
-        // With no reference anywhere in this span, only list attributes
-        // can need a repair. Do not index unrelated names in the map.
-        let track = references || possible_list_name(key)
+        // Only the private article stream parse requires unique attributes.
+        // The ordinary DOM has already collapsed duplicate IDs and types.
+        if unique_attrs && (selected.len() >= 256 || selected.get_cloned(key) is .Some(_)) { fail .Html }
+        let track = unique_attrs || references || possible_list_name(key)
         if track && (!first_attribute || selected.get_cloned(key) is .None) { selected.insert(key.clone(), name) }
         while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
         if i == stop || bytes[i] != '=' { continue }
@@ -269,7 +274,13 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         }
         if i == stop { break }
         let raw = html[first..i]
-        if quoted { i += 1 }
+        if unique_attrs && !quoted && (raw.is_empty() ||
+            (raw.ends_with("/") && bytes[i] == '>' && !stream_empty_tag(page, node))) { fail .Html }
+        if quoted {
+            i += 1
+            if unique_attrs && i < stop && !std.text.is_ascii_space(bytes[i]) &&
+                bytes[i] != '>' && bytes[i] != '/' { fail .Html }
+        }
         if !track { continue }
         let amp = ambiguous_reference(raw, 0)
         if amp == raw.len() {
@@ -280,6 +291,15 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         // A lookup in bsoup is linear in the attributes on this tag.
         if repairs.len() == 128 { fail .Limit }
         repairs.push(AttributeRepair { name: move key, position: name, first, end: first + raw.len(), amp })
+    }
+    if unique_attrs {
+        if i >= stop || (bytes[i] != '>' && (i+1 >= stop || !html.matches_at(i, "/>") ||
+            !stream_empty_tag(page, node))) { fail .Html }
+        let attrs = page.attrs(node)
+        if selected.len() != attrs.len() { fail .Html }
+        for attr in attrs {
+            if selected.get_cloned(attr.name) is .None { fail .Html }
+        }
     }
     // The scanner above already skipped quoted values. An all-blank
     // text child must start with whitespace or a character reference.
@@ -298,9 +318,9 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
 
 // Source positions count Unicode scalars. Follow them in document order,
 // without a line table or another parse of the input.
-priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool, blank_leaves: bool)
-    fails { ExtractError } {
-    if !first_attribute && ambiguous_reference(html, 0) == html.len() { return }
+priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool, blank_leaves: bool,
+    unique_attrs: bool) fails { ExtractError } {
+    if !unique_attrs && !first_attribute && ambiguous_reference(html, 0) == html.len() { return }
     let bytes: [u8] = html
     let ascii = std.text.char_count(html) == html.len()
     let cursor = page.root()
@@ -311,10 +331,17 @@ priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool
     let column = 0u64
     while page.next_element(cursor) is .Some(node) {
         cursor = node
-        let pos = page.position(node) ?? continue
+        if unique_attrs && !(page.kind(node) is .Tag) { continue }
+        let .Some(pos) = page.position(node) else {
+            if unique_attrs { fail .Html }
+            continue
+        }
         while line < pos.line {
             i = std.bytes.find_byte(bytes, i, bytes.len(), '\n')
-            if i == bytes.len() { return }
+            if i == bytes.len() {
+                if unique_attrs { fail .Html }
+                return
+            }
             i += 1
             line += 1
             column = 0
@@ -330,10 +357,13 @@ priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool
             }
         }
         if i < html.len() && html.byte(i) == '<' && line == pos.line && column == pos.column {
-            if previous != page.root() { repair_tag(mut page, previous, html, start, i, first_attribute, blank_leaves)? }
+            if previous != page.root() {
+                if unique_attrs && i <= start { fail .Html }
+                repair_tag(mut page, previous, html, start, i, first_attribute, blank_leaves, unique_attrs)?
+            }
             previous = node
             start = i
-        }
+        } else if unique_attrs { fail .Html }
     }
-    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len(), first_attribute, blank_leaves)? }
+    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len(), first_attribute, blank_leaves, unique_attrs)? }
 }

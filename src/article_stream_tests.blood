@@ -1,0 +1,196 @@
+namespace spider
+
+priv fn wetland_paragraphs() -> str {
+    let a = "<p>Early on Monday the marsh wardens opened the sluice at the western end of the reserve and watched the current turn.</p>"
+    let b = "<p>A line of wooden posts along the old bank shows just how far the river has shifted since the last survey in spring.</p>"
+    let c = "<p>Volunteers counted more than eighty wading birds on the new islands during the first full morning after the change.</p>"
+    let d = "<p>The team plans to revisit each observation point at the next high tide to see which of the channels remain clear.</p>"
+    "$a$b$c$d"
+}
+
+priv fn wetland_stream() -> str {
+    let title = "The river returns to the western marsh"
+    let head = "<head><title>$title | Field notes</title><meta property='og:title' content='$title'><meta name='author' content='Rowan Reed'><link rel='canonical' href='/marsh'></head>"
+    let slot = "<!--$$?--><template id='B:1'></template><div></div><!--/$$-->"
+    let first = "<div hidden id='S:1'><article><h1>$title</h1><template id='P:a'></template></article></div>"
+    let fields = "<meta property='og:title' content='Replacement'><meta name='datepublished' content='yesterday'><link rel='canonical' href='/wrong'>"
+    let second = "<div hidden id='S:a'>$fields<section>${wetland_paragraphs()}<p hidden>Never show this line</p></section></div>"
+    let calls = "<script>${stream_test_rs()}$$RS(\"S:a\",\"P:a\")</script><script>${stream_test_rc()}$$RC(\"B:1\",\"S:1\")</script>"
+    "<html>$head<body><main><h1>NW</h1>$slot</main>$first$second$calls</body></html>"
+}
+
+test "resolved article reuses original metadata and leaves all selectors untouched" {
+    let source = wetland_stream()
+    let ordinary_doc = Document.parse(source)?
+    assert !ordinary_doc.article_stream && ordinary_doc.article_retry.is_empty()
+    assert ordinary_doc.article()?.text.is_empty() && article(source)?.text.is_empty()
+    let doc = article_input(source, true)?
+    assert doc.article_stream && doc.css("main article")?.is_empty()
+    let result = doc.article()?
+    assert result.blocks == 4 && result.text == article("<article>${wetland_paragraphs()}</article>")?.text
+    assert stream_article(source)?.text == result.text
+    assert result.title == "The river returns to the western marsh" && result.author == "Rowan Reed"
+    assert result.published.is_empty() && result.canonical == "/marsh"
+    assert doc.article()?.text == result.text && article_from_document(doc, false)?.text == result.text
+    assert doc.css("main article")?.is_empty() && doc.css("div[hidden] p")?.len() == 5
+    assert Document.without(source, ".missing")?.article()?.text.is_empty()
+    assert Document.parse_compatible(source)?.article()?.text.is_empty()
+    assert !large_reader_document(source, "collection")?.article_stream
+    assert !large_reader_document(source, "article")?.article_stream
+    let ordinary = "The water level at the footbridge fell again overnight."
+    assert stream_article(source.replace("<main>", "<main><p>$ordinary</p>"))?.text == ordinary
+}
+
+test "stream evidence requires a matching substantial heading and a single source of prose" {
+    let source = wetland_stream()
+    let p = wetland_paragraphs()
+    let heading = "<h1>The river returns to the western marsh</h1>"
+    let link = p.replace("<p>", "<p><a href='/catalog'>").replace("</p>", "</a></p>")
+    let extra = "<!--$$?--><template id='B:2'></template><!--/$$--><div hidden id='S:2'>$p</div><script>$$RC(\"B:2\",\"S:2\")</script>"
+    let other = extra.replace(p, heading)
+    let separate = source.replace(heading, "").replace("</body>", "$other</body>")
+    for html in [source.replace(stream_test_rc(), ""), source.replace(stream_test_rs(), ""),
+        source.replace("id='P:a'></template>", "id='P:a'/>"),
+        source.replace("id='P:a'", "id='P:a'/data-broken"),
+        source.replace("<article>", "<article class='comments'>"),
+        separate.clone(), source.replace(heading, "<h1>Winter storms reach the uplands</h1>"),
+        source.replace(heading, ""), source.replace(heading, "<nav>$heading</nav>"),
+        source.replace(heading, "<h1 hidden>The river returns to the western marsh</h1>"),
+        source.replace("<section>", "<section role='NAVIGATION'>"),
+        source.replace(heading, "$heading$heading"), source.replace("<section>", "<section inert>"),
+        source.replace("<section>", "<section aria-hidden='true'>"), source.replace(p, link),
+        source.replace(p, "<details>$p</details>"), source.replace("<p>Early", "<p hidden>Early"),
+        source.replace("</article>", "</article><article>$p</article>"),
+        source.replace("</body>", "$extra</body>"), source.replace("id='S:a'", "id='S:b' ID='S:a'"),
+        source.replace("id='P:a'", "id='P:8' id='P:a'"),
+        source.replace("<script>", "<script type='application/json' TYPE='text/javascript'>")] {
+        assert stream_article(html)?.text.is_empty()
+    }
+}
+
+test "article requires every emitted fragment to belong to the confirmed chain" {
+    let title = "The river returns to the western marsh"
+    let heading = "<h1>$title</h1>"
+    let head = "<head><title>$title | Field notes</title></head><body>"
+    let slot = "<!--$$?--><template id='B:1'></template><!--/$$-->"
+    let second = "<!--$$?--><template id='B:2'></template><!--/$$-->"
+    let call = "<script>${stream_test_rc()}$$RC(\"B:1\",\"S:1\")</script>"
+    let more = "<script>$$RC(\"B:2\",\"S:2\")</script>"
+    let story = "<div hidden id='S:1'>${wetland_paragraphs()}"
+    let fragment = "<em>Water samples are now being analysed </em>"
+    let rest = "<strong><span>by the field crew.</span></strong>"
+    let first = "$head<main><article>$heading$slot"
+    let end = "</article></main>$story"
+    let ok = "$first$end$fragment$rest</div>$call</body>"
+    assert stream_article(ok)?.blocks == 5 && stream_article(ok)?.text.contains("by the field crew.")
+    let unrelated = ok.replace(heading, "").replace("<main>", "<main>$heading</main><main>")
+    assert stream_article(unrelated)?.text.is_empty()
+    for item in ["<p>More news at six.</p>", "<div>A short but unrelated message from the district offices.</div>", rest.clone()] {
+        let other = "<div hidden id='S:2'>$item</div>"
+        assert stream_article("$first$second$end$fragment</div>$call$other$more</body>")?.text.is_empty()
+    }
+    // Even ordinary inline text can join a streamed fragment as a single passage.
+    assert stream_article("$first$rest$end$fragment</div>$call</body>")?.text.is_empty()
+}
+
+test "headlines and inline links retain visibility and title boundaries" {
+    let source = wetland_stream()
+    let title = "The river returns to the western marsh"
+    let heading = "<h1>$title</h1>"
+    let offscreen = "style='position:fixed; top:-9000px; left:-9000px'"
+    let padding = " ".repeat(2050)
+    for tag in ["button", "a", "span $offscreen", "span role='button'", "span style='display:none;$padding'"] {
+        let name = tag.split_whitespace()[0]
+        assert stream_article(source.replace(heading, "<h1><$tag>$title</$name></h1>"))?.text.is_empty()
+    }
+    assert stream_article(source.replace(heading, "<h1><strong>$title</strong></h1>"))?.blocks == 4
+    assert stream_article(source.replace(heading, "<h1>The river returns to the western mar</h1>"))?.text.is_empty()
+    let expected = stream_article(source)?
+    for attr in [offscreen.clone(), "style='display:none;$padding'", "aria-hidden='true$padding'"] {
+        let html = source.replace("current turn.", "current turn.<a $attr>secret</a>")
+        assert stream_article(html)?.text == expected.text
+    }
+}
+
+test "an opt-in retry preserves successful detached fallback results" {
+    let title = "The river returns to the western marsh"
+    let head = "<head><title>$title</title></head><body>"
+    let outer = "<template id='B:7'></template>"
+    let inner = "<template id='B:8'></template>"
+    let tail = "<div hidden id='S:7'><main><h1>$title</h1>${wetland_paragraphs()}$inner</main></div><div hidden id='S:8'>Unused</div>"
+    let scriptless = "$head$outer$tail</body>"
+    assert article(scriptless)?.blocks == 4 && stream_article(scriptless)?.blocks == 4
+    assert Document.without(scriptless, ".missing")?.article()?.text.is_empty()
+    assert Document.without(scriptless, ".missing", true)?.article()?.text.is_empty()
+    let framed = "<!--$$?-->$outer<!--/$$-->"
+    assert article("$head$framed$tail</body>")?.blocks == 4
+    let call = "$$RC(\"B:7\",\"S:7\")"
+    for html in ["$head$framed$tail", "$head$framed$tail<script>$call</script>",
+        "$head$outer$tail<script>'$call'</script>", "$head$outer$tail<script>$$RS(</script>",
+        "$head$outer$tail<script src='remote'>$call</script>", "$head<!--$$?-->$outer$tail"] {
+        let original = article("$html</body>")?
+        assert original.blocks == 4
+        assert stream_article("$html</body>")?.text == original.text
+    }
+}
+
+test "large article and batch readers share the private stream retry" {
+    let source = wetland_stream()
+    let filler = "x".repeat(2097152)
+    let padded = source.replace("</head>", "<script>$filler</script></head>")
+    assert (try stream_article(padded)) is .Err(ExtractError.Limit)
+    let expected = stream_article(source)?
+    let doc = article_input(padded, true, true)?
+    assert doc.article()?.text == expected.text && page_article(doc, false)?.text == expected.text
+    let line = std.json.encode(padded)
+    let flags = batch_reader_flags("article", ["--resolve-streams"]) ?? fail Usage.Option
+    let large = batch_reader_flags("article", ["--large-file", "--resolve-streams"]) ?? fail Usage.Option
+    let regular = batch_record("article", std.json.encode(source), "", .None, .None, flags)
+    assert !batch_record("article", std.json.encode(source)).ok
+    assert batch_record("article", std.json.encode(source), "", .None, .None, large).line == regular.line
+    assert regular.ok && regular.line == "{\"ok\":true,\"article\":${std.json.encode(expected)}}\n"
+    assert batch_record("article", line, "", .None, .None, flags).line == batch_error("limit").line
+    let standard = batch_record("article", line, "", .None, .None, BatchFlags { large_file: true })
+    assert !standard.ok && standard.line == batch_record("article", std.json.encode(source)).line
+    let batch = batch_record("article", line, "", .None, .None, large)
+    assert batch.ok && batch.line == regular.line
+}
+
+test "stream resolution is exclusive to saved articles and inline article batches" {
+    assert !read_args(["article", "saved.html"])?.resolve_streams
+    let flags = batch_reader_flags("article", []) ?? fail Usage.Option
+    assert !flags.resolve_streams
+    let large = batch_reader_flags("article", ["--resolve-streams", "--large-file"]) ?? fail Usage.Option
+    assert large.resolve_streams && large.large_file
+    assert batch_reader_flags("article", ["--resolve-streams", "--resolve-streams"]) is .None
+    assert (try read_args(["article", "f", "--resolve-streams", "--resolve-streams"])) is .Err(Usage.Duplicate)
+    for path in ["http://example.test/", "HTTPS://example.test/", "file:///saved.html", "-"] {
+        assert (try read_args(["article", path.clone(), "--resolve-streams"])) is .Err(Usage.Value)
+    }
+    assert (try read_args(["article", "f", "--resolve-streams", "--renderer", "r"])) is .Err(Usage.Option)
+    assert (try read_args(["article", "f", "--renderer", "r", "--resolve-streams"])) is .Err(Usage.Option)
+    for mode in ["collection", "markdown", "prose", "query", "crawl", "export"] {
+        assert (try read_args([mode.clone(), "f", "--resolve-streams"])) is .Err(_)
+        assert batch_reader_flags(mode, ["--resolve-streams"]) is .None
+    }
+}
+
+test "saved article stream retries use the normal file limits without fetching" {
+    provide { std.sys.Clock.Test, std.sys.Process.Test, std.sys.MemFs, http.Client.Stub(http.ClientStubConfig.empty()) } {
+        let source = wetland_stream()
+        let expected = stream_article(source)?
+        std.sys.write_text("saved.html", source)?
+        let default_cfg = read_args(["article", "saved.html"])?
+        assert page_article(reader_document(default_cfg)?)?.text.is_empty()
+        let regular = read_args(["article", "saved.html", "--resolve-streams", "--text"])?
+        let large = read_args(["article", "saved.html", "--resolve-streams", "--large-file"])?
+        assert regular.text && regular.resolve_streams && large.large_file && large.resolve_streams
+        assert page_article(reader_document(regular)?, false)?.text == expected.text
+        let filler = "x".repeat(2097152)
+        std.sys.write_text("saved.html", source.replace("</head>", "<script>$filler</script></head>"))?
+        assert (try reader_document(regular)) is .Err(_)
+        let story = page_article(reader_document(large)?)?
+        assert story.text == expected.text && story.title == expected.title
+        assert http.ClientStubCtrl.requests().is_empty()
+    }
+}

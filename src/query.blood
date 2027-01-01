@@ -1,15 +1,20 @@
 namespace spider
 
+// The scriptless detached fallback predates explicit stream resolution.
+// Never restore hidden segments in a caller-filtered tree.
+@derive(Copy)
+priv enum DetachedSegments { Legacy, Disabled }
+
 /// A read-only HTML tree. Each query starts at the same document root.
 pub struct Document {
     priv page: bsoup.Soup
     priv article_retry: str = ""
+    priv article_stream: bool = false
+    priv detached: DetachedSegments = .Legacy
 }
 
 pub fn Document.parse(html: str) -> Document fails { ExtractError } {
-    let page = parse_page(html)?
-    let retry = article_retry_source(html, page)
-    Document { page: move page, article_retry: move retry }
+    article_input(html, false)?
 }
 
 /// Prepare a private document with matching elements and their subtrees removed.
@@ -20,7 +25,7 @@ pub fn Document.without(html: str, css: str, repair_html: bool = false) -> Docum
     for node in remove {
         if !page.is_decomposed(node) { page.decompose(node) }
     }
-    Document { page: move page }
+    Document { page: move page, detached: .Disabled }
 }
 
 /// Search the direct text of descendant elements, or a named attribute.

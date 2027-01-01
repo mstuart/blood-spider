@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 PIN = "c580dadafd4f877d11e6141935cde1cbf210ee501f371f0dbafbdd1338e11370"
+CURRENT_PIN = "7e8417c95f0c4407b44bfe192bfdb09a78cec1ab12fe2e2aaeb0ed8ff804e045"
 
 
 def baseline():
@@ -75,10 +76,13 @@ if __name__ == "__main__":
     mode.add_argument("--measure", type=Path)
     mode.add_argument("--replay", type=Path)
     mode.add_argument("--verify", action="store_true")
+    parser.add_argument("--historical", action="store_true", help="replay the original figure baseline through 0.64")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wcxb", type=Path)
     parser.add_argument("--benchmarks", type=Path, default=HERE.parent)
     args = parser.parse_args()
+    if args.historical and not args.replay:
+        parser.error("use --historical with --replay")
     if not args.verify and not args.wcxb:
         parser.error("provide --wcxb for a live run")
     if bool(args.measure) != bool(args.output) or (args.output and args.output.exists()):
@@ -101,6 +105,11 @@ if __name__ == "__main__":
         raw = (HERE / "results.json").read_bytes()
         wcxb.require(wcxb.digest(raw) == PIN, "archived results changed")
         report = json.loads(raw)
+        if not args.historical:
+            verify(report, prior)
+            current = (HERE / "results65.json").read_bytes()
+            wcxb.require(wcxb.digest(current) == CURRENT_PIN, "current results changed")
+            report = json.loads(current)
     verify(report, prior)
     if args.replay:
         live = compare(args.replay.resolve(strict=True), args.wcxb, prior)

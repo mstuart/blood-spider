@@ -19,7 +19,9 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. The runner checks every output hash, status and count against the prior reports plus the [changed rows](results.json). It reads only the selected WCXB blobs. To record a separate comparison, replace `--replay ./spider` with `--measure ./spider --output "$work/tables.json"`. The file must be new.
+For 0.65, expect `480 pages matched`. The [current results](results65.json) include the [two recovered articles](../wcxb/guides65/). Both changes are in the 330 development pages. All 150 other articles retained their previous output hashes, counts, and statuses. The release gate compares the entire replay with this reviewed snapshot.
+
+To check a binary that predates the 0.65 change against the original figure snapshot, add `--historical` to the replay command. The offline verifier checks both snapshots. The runner checks every output hash, status and count against the prior reports plus the [changed rows](results.json). It reads only the selected WCXB blobs. To record a separate comparison, replace `--replay ./spider` with `--measure ./spider --output "$work/tables.json"`. The file must be new.
 
 ## Check a Linux release before publishing
 

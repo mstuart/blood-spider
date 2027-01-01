@@ -27,7 +27,7 @@ test "prose leaves small, malformed, nested and interactive grids to normal cell
     let row = "<tr><td>River</td><td>Open every morning</td></tr>"
     let rows = row.repeat(10)
     let cells = "<td>River</td><td>Open every morning</td>"
-    for body in [rows, "$head${row.repeat(2)}", "<thead>$row</thead>$rows", "$head$rows<tr><td>Short</td></tr>",
+    for body in [rows.clone(), "$head${row.repeat(2)}", "<thead>$row</thead>$rows", "$head$rows<tr><td>Short</td></tr>",
         "$head$rows<tr><td colspan='2'>Merged</td></tr>", "$head$rows<tr><td rowspan='2'>A</td><td>B</td></tr>",
         "$head$rows<tr hidden>$cells</tr>", "$head$rows<tr class='related'>$cells</tr>",
         "$head$rows<tr><td>Hidden</td><td aria-hidden='true'>Draft</td></tr>",

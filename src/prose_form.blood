@@ -300,5 +300,7 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
     for node in prune { page.decompose(node) }
     let tail: Vec<bsoup.Node> = [story]
     try { page.insert_after(form, tail)? } catch { _ => fail ExtractError.Html }
-    prose_nodes(page)?
+    // Promotion detaches the story from its form. Keep the original
+    // exclusion for lists and grids made primarily of links.
+    prose_nodes(page, false)?
 }

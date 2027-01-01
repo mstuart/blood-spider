@@ -104,7 +104,7 @@ priv fn prose_table_value(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool 
 // The Markdown writer skips hidden rows, accepts headerless tables and
 // flattens block content. For prose, require a simple data grid before
 // replacing the usual independent cell candidates with a single block.
-priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
+priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node, allow_links: bool) -> bool {
     let grid = MdGrid {}
     if !md_rows(page, table, 0, mut grid) || grid.width < 2 ||
         grid.width > 16 || grid.rows.len() < 3 || grid.caption.is_some() { return false }
@@ -160,7 +160,7 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         } else if data { filled += 1 }
     }
     if linked * 3 > plain || (!article && !labels && grid.rows.len() < 9) {
-        return linked > 0 && linked <= plain && filled + 1 == grid.rows.len() &&
+        return allow_links && linked > 0 && linked <= plain && filled + 1 == grid.rows.len() &&
             prose_link_grid(page, table, grid)
     }
     if labels { return filled >= 2 && plain >= 6 }

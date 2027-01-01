@@ -336,7 +336,7 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         if scan.blocks.len() >= 20000 { fail .Limit }
         let total = scan.sums[scan.blocks.len()] + mass
         let paragraph = tag == "p" && mass >= 10 && frame.linked * 4 <= plain
-        let keep = tag == "p" || tag == "pre" || tag == "blockquote" || plain >= 16 ||
+        let keep = tag == "p" || tag == "pre" || tag == "tbody" || tag == "blockquote" || plain >= 16 ||
             ((heading || tag == "li" || tag == "td") && frame.linked * 4 < plain)
         let linked_edge = !keep && frame.linked * 4 >= plain
         scan.blocks.push(ProseBlock { node: frame.node, mass, paragraph, keep, linked_edge })
@@ -428,6 +428,16 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             if tag == "noindex" && prose_news_tail(page, frame, node, scan) { continue }
             if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
+            if !nested && tag == "table" {
+                let words = 0u64
+                if prose_code_table(page, node, mut words) is .Some(lines) {
+                    let listing = ProseFrame { node: lines, words, owner: true, start: scan.blocks.len() }
+                    prose_close(page, listing, mut scan)?
+                    frame.words += words
+                    frame.children = true
+                    continue
+                }
+            }
             let body = !nested && (tag == "div" || tag == "section") &&
                 page.name(frame.node) == "article" && prose_authored_body(page, node)
             let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag))
@@ -589,6 +599,7 @@ priv fn prose_nodes(page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } 
 // Markdown needs the same exclusions inside inline links and emphasis.
 priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
     mut skipped: Vec<bsoup.Node>) -> str fails { ExtractError } {
+    if render && page.name(base) == "tbody" { return prose_code_text(page, base, false)? }
     let deep = false
     prose_walk_visible(page, base, render, mut skipped, mut deep)?
 }

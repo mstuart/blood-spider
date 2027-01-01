@@ -1,0 +1,121 @@
+namespace spider
+
+// A file viewer can label the whole file "preview". Allow that one ID
+// only on a DIV containing the listing alone. Keep all other module checks,
+// including classes on the same DIV, and never admit an ordinary data grid.
+priv fn prose_code_preview(page: bsoup.Soup, node: bsoup.Node, table: bsoup.Node) -> bool {
+    if page.name(node) != "div" || signal(page, node, "id", "") != "preview" ||
+        page.parent(table) != .Some(node) ||
+        md_story_module(std.text.ascii_lower_str(signal(page, node, "class", "")).replace("_", "-")) { return false }
+    let cursor = page.first_child(node)
+    while cursor is .Some(child) {
+        if child != table && !(page.kind(child) is .Comment) &&
+            !(page.kind(child) is .Text && page.data(child).trim().is_empty()) { return false }
+        cursor = page.next_sibling(child)
+    }
+    true
+}
+
+priv fn prose_code_allowed(page: bsoup.Soup, node: bsoup.Node, preview: bool = false) -> bool {
+    // The source column need not have any links. Reject navigation
+    // wrappers by name, including site-nav and navBar, before scoring.
+    for key in ["class", "id"] {
+        let raw = signal(page, node, key, "")
+        let i = 0u64
+        while i < raw.len() {
+            let word = prose_marker_word(raw, mut i)
+            if word == "nav" || word == "navbar" || word == "pager" || word == "pagination" ||
+                word == "breadcrumb" || word == "breadcrumbs" || word == "toolbar" { return false }
+        }
+    }
+    let mark = article_marker(page, node)
+    !prose_omit(page, node) && !md_offscreen(page, node) && !prose_form_control(page, node) &&
+        prose_column_allowed(page, node, false, true) && !md_secondary(mark) &&
+        !mark.contains("layout") && (preview || !md_story_module(mark)) &&
+        !page.has_attr(node, "onclick") && !page.has_attr(node, "tabindex") &&
+        !page.has_attr(node, "rowspan") && !page.has_attr(node, "colspan")
+}
+
+priv fn prose_code_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
+    let node = table
+    for _ in 0..32 {
+        if node == page.root() { return true }
+        let tag = page.name(node)
+        if node != table && tag != "html" && tag != "body" && !prose_container(tag) { return false }
+        if !prose_code_allowed(page, node, prose_code_preview(page, node, table)) { return false }
+        node = page.parent(node) ?? return false
+    }
+    false
+}
+
+// Match the complete sequence, including hidden elements. Don't let a
+// skipped row, merged cell or extra column change the source line numbers.
+priv fn prose_code_parts(page: bsoup.Soup, node: bsoup.Node, names: [str]) -> Option<Vec<bsoup.Node>> {
+    let parts: Vec<bsoup.Node> = []
+    for child in page.children(node) {
+        if page.kind(child) is .Comment { continue }
+        if page.kind(child) is .Text | .CData && page.data(child).trim().is_empty() { continue }
+        if !(page.kind(child) is .Tag) || parts.len() >= names.len() ||
+            page.name(child) != names[parts.len()] || !prose_code_allowed(page, child) { return .None }
+        parts.push(child)
+    }
+    if parts.len() != names.len() { return .None }
+    .Some(move parts)
+}
+
+priv fn prose_code_leaf(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    for child in page.children(node) {
+        if !(page.kind(child) is .Text | .CData) { return false }
+    }
+    true
+}
+
+// Only a verified source listing selects TBODY as a block. Neither the
+// labels nor their links should contribute to the surrounding prose score.
+priv fn prose_code_table(page: bsoup.Soup, table: bsoup.Node, mut words: u64) -> Option<bsoup.Node> {
+    if !signal(page, table, "class", "").split_whitespace().any({ part => part == "code" }) ||
+        !prose_code_context(page, table) { return .None }
+    let parts = prose_code_parts(page, table, ["thead", "tbody"]) ?? return .None
+    let head = prose_code_parts(page, parts[0], ["tr"]) ?? return .None
+    let titles = prose_code_parts(page, head[0], ["th", "th"]) ?? return .None
+    if !signal(page, titles[0], "class", "").split_whitespace().any({ part => part == "lineno" }) ||
+        !prose_code_leaf(page, titles[0]) || !prose_code_leaf(page, titles[1]) ||
+        !page.text(titles[1]).trim().is_empty() { return .None }
+    let number = 0u64
+    let filled = 0u64
+    for row in page.children(parts[1]) {
+        if page.kind(row) is .Comment { continue }
+        if page.kind(row) is .Text | .CData && page.data(row).trim().is_empty() { continue }
+        if page.name(row) != "tr" || !prose_code_allowed(page, row) || number >= 20000 { return .None }
+        number += 1
+        let cells = prose_code_parts(page, row, ["th", "td"]) ?? return .None
+        let link = prose_code_parts(page, cells[0], ["a"]) ?? return .None
+        if signal(page, cells[0], "id", "") != "L$number" || signal(page, link[0], "href", "") != "#L$number" ||
+            !prose_code_leaf(page, link[0]) || page.text(link[0]).trim() != "$number" ||
+            !prose_code_leaf(page, cells[1]) { return .None }
+        let line = page.text(cells[1])
+        if line.contains("\n") || line.contains("\r") { return .None }
+        if !line.trim().is_empty() { filled += 1 }
+        words += prose_size(line)
+    }
+    if filled < 3 || words < 8 { return .None }
+    .Some(parts[1])
+}
+
+// A row is one line, even when its TD is empty. Include the final line
+// terminator inside a Markdown fence so an empty last row survives.
+priv fn prose_code_text(page: bsoup.Soup, body: bsoup.Node, terminate: bool) -> str fails { ExtractError } {
+    let out = ""
+    let first = true
+    for row in page.children(body) {
+        if page.name(row) != "tr" { continue }
+        if !first { out.push("\n") }
+        first = false
+        for cell in page.children(row) {
+            if page.name(cell) == "td" { out.push(page.text(cell)) }
+        }
+        if out.len() > 4194304 { fail .Limit }
+    }
+    if terminate { out.push("\n") }
+    move out
+}

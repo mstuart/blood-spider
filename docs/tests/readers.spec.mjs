@@ -1,4 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+
+const read = async (path) =>
+  JSON.parse(await readFile(`../benchmarks/${path}.json`, "utf8"));
+
+const siteScores = ({ word, four }) => [
+  word.site_f1.toFixed(4),
+  four.site_f1.toFixed(4),
+];
 
 test.use({ javaScriptEnabled: false, viewport: { width: 320, height: 790 } });
 for (const route of ["benchmarks", "report"]) {
@@ -30,29 +39,81 @@ for (const route of ["benchmarks", "report"]) {
   }) => {
     await page.goto(`/${route}.html#readers`);
     const section = page.locator("#readers");
-    await expect(section.getByRole("table")).toHaveCount(7);
-    await expect(
-      section.getByRole("table", { name: "Other WCXB page types by site" })
-    ).toContainText("Spider focus");
+    const [first, development, cohorts, stories, prose, focus] =
+      await Promise.all([
+        read("wcxb/mixed_sites/results"),
+        read("wcxb/mixed_sites/development"),
+        read("wcxb/guides65/cohorts67"),
+        read("wcxb/readers64/results67"),
+        read("reader_throughput/all67"),
+        read("regions/focus67"),
+      ]);
+    const current = development.summary;
+    const table = (name) => section.getByRole("table", { name });
+    await expect(section.getByRole("table")).toHaveCount(8);
     await expect(section).toContainText("253 pages from 240 screened sites");
-    const combined = section.getByRole("table", {
-      name: "All previously studied WCXB articles",
-    });
-    await expect(combined).toContainText("0.9517");
-    await expect(combined).toContainText("0.9412");
+    await expect(section).toContainText(
+      "Spider 0.67 development check on the same pages"
+    );
+    await expect(
+      table("First WCXB comparison by site, Spider 0.66").locator("tbody td")
+    ).toHaveText(
+      ["spider", "trafilatura"].flatMap((key) =>
+        siteScores(first.summary.readers[key])
+      )
+    );
+    await expect(
+      table("WCXB development check by site, Spider 0.67").locator("tbody td")
+    ).toHaveText(
+      ["spider", "trafilatura"].flatMap((key) =>
+        siteScores(current.readers[key])
+      )
+    );
+    const { wins, losses, ties } = current.vs_spider_066.word;
+    await expect(section).toContainText(
+      wins || losses
+        ? `fell on ${losses}, and stayed the same on ${ties}.`
+        : `Word F1 matched Spider 0.66 on all ${ties} pages.`
+    );
+    await expect(
+      table("Warm readers on Linux")
+        .locator("tbody tr")
+        .filter({ has: page.getByRole("rowheader", { name: "· 253" }) })
+        .locator("td")
+    ).toHaveText(
+      ["spider", "trafilatura"].flatMap((key) => {
+        const row = current.timing.readers[key];
+        return [
+          row.pages_s.toFixed(1),
+          (row.median_retained_pss_kib / 1024).toFixed(1),
+        ];
+      })
+    );
+    const combined = table("All previously studied WCXB articles");
+    await expect(combined.locator("tbody th")).toHaveText([
+      "Spider 0.66",
+      "Spider 0.67",
+      "Trafilatura",
+    ]);
+    await expect(combined.locator("tbody td")).toHaveText(
+      ["previous", "spider", "trafilatura"].flatMap((key) => {
+        const { word, four } = cohorts.pooled.scores[key];
+        return [word.f1.toFixed(4), four.f1.toFixed(4)];
+      })
+    );
     await expect(section).toContainText("775 articles across 754 sites");
-    await expect(
-      section.getByRole("table", { name: "Article regression checks" })
-    ).toContainText("Spider 0.66 · 330");
-    await expect(
-      section.getByRole("table", { name: "Labeled WCXB articles" })
-    ).toContainText("0.9553");
-    await expect(
-      section.getByRole("table", { name: "Prose reader accuracy by page" })
-    ).toContainText("0.8749");
-    await expect(
-      section.getByRole("table", { name: "Mixed-page accuracy by site" })
-    ).toContainText("0.8465");
+    await expect(table("Article regression checks")).toContainText(
+      "Spider 0.67 · 330"
+    );
+    await expect(table("Labeled WCXB articles")).toContainText(
+      stories.summary.readers.article.word.f1.toFixed(4)
+    );
+    await expect(table("Prose reader accuracy by page")).toContainText(
+      prose.summary.spider.word_f1.toFixed(4)
+    );
+    await expect(table("Mixed-page accuracy by site")).toContainText(
+      focus.summary.readers.candidate.word.site_f1.toFixed(4)
+    );
     await expect(section).toContainText("no article labels");
     expect(
       await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)

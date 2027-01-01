@@ -1,0 +1,48 @@
+namespace spider
+
+priv fn focus_clock_detail() -> str {
+    let text = "<p>The brass travel clock comes with a leather pouch and a winding key. A recessed dial protects the hands on long journeys.</p>"
+    "<h1 class='product_title'>Travel clock</h1>${text.repeat(3)}"
+}
+
+priv fn focus_clock_offers() -> str {
+    let card = "<div><h3>Bedside clock</h3><p>The matching oak case houses a smooth and silent movement. Turn the knob at the back to set the alarm.</p><a href='/oak'>Oak model</a></div>"
+    "<section class='related products'><h2>Other clocks</h2>${card.repeat(4)}</section>"
+}
+
+priv fn focus_clock_carousel() -> str {
+    let slide = "<div class='swiper-slide'>Visitors praised the friendly and attentive service at the workshop. The staff showed us how to restore the enamel face.</div>"
+    "<div class='testimonial-carousel'>${slide.repeat(8)}</div>"
+}
+
+test "focus removes related offers and a site footer carousel after product prose" {
+    let detail = focus_clock_detail()
+    let offers = focus_clock_offers()
+    let footer = "<footer>${focus_clock_carousel()}</footer>"
+    for panel in [offers, offers.replace("related", "up-sells")] {
+        let out = focus_markdown("$detail$panel$footer")?
+        assert out.contains("brass travel clock")
+        assert !out.contains("Other clocks") && !out.contains("matching oak") && !out.contains("Visitors")
+    }
+}
+
+test "focus protects product descriptions and primary collections" {
+    let detail = focus_clock_detail()
+    let offers = focus_clock_offers()
+    let widget = focus_clock_carousel()
+    let footer = "<footer>$widget</footer>"
+    assert focus_markdown("$detail$widget")?.contains("Visitors")
+    assert focus_markdown("$detail<article>$footer</article>")?.contains("Visitors")
+    let plain = footer.replace("testimonial-carousel", "notacarousel")
+    assert focus_markdown("$detail$plain")?.contains("Visitors")
+    let notes = footer.replace("swiper-slide","entry")
+    assert focus_markdown("$detail$notes")?.contains("Visitors")
+    let unlinked = offers.replace(" href='/oak'","")
+    assert focus_markdown("$detail$unlinked")?.contains("matching oak")
+    let catalog = offers.replace("related products","products")
+    assert focus_markdown("$detail$catalog")?.contains("matching oak")
+    let guide = detail.replace("product_title","guide")
+    assert focus_markdown("$guide$offers$footer")?.contains("matching oak")
+    let short = focus_markdown("<h1 class='product-title'>Travel clock</h1>$offers$footer")?
+    assert short.contains("matching oak") && short.contains("Visitors")
+}

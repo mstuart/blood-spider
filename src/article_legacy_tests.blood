@@ -105,6 +105,18 @@ test "article retries a titled static body without taking its enclosing controls
     let issue = "<div class='newsletter-issue'><div><h1>$title</h1></div>$body</div>"
     let table = "<table><tr><td>$frame</td></tr></table>"
     let letter = "<div role='article'><main>$issue</main></div>"
+    // A publisher can style a single letter inside a linked headline.
+    let initial = "<a href='/issue'><span>F</span>erry access during the dock repairs</a>"
+    let styled = letter.replace(title, initial)
+    let recovered = article("$head$styled")?
+    assert recovered.title == title && recovered.blocks == 4
+    for change in [styled.replace("<span>", "<span hidden>"),
+        styled.replace("<span>", "<span style='position:fixed;left:-9999px;top:-9999px'>"),
+        styled.replace("</span>", "</span><br>"),
+        styled.replace("<span>F</span>", "<button>F</button>"),
+        styled.replace("erry access", "erry entry"), styled.replace("</span>", "</span> ")] {
+        assert article("$head$change")?.text.is_empty()
+    }
     let fixed = letter.replace("<p>", "<p><span contenteditable='false'></span>")
     assert article("$head$fixed")?.blocks == 4
     for source in [table.clone(), table.replace("post-body", "body"), letter.clone()] {

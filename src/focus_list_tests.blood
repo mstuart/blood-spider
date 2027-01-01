@@ -1,0 +1,49 @@
+namespace spider
+
+test "focus keeps a packing list introduced by the product description" {
+    let link = "<a href='/tools'>Painting equipment</a>"
+    let menu = "<nav>${link.repeat(30)}</nav>"
+    let lead = "<p>The timber frame holds a removable canvas bag with four internal pockets. Use the lower pair to keep damp towels away from dry paint and the upper pair for pencils and brushes.</p>"
+    let items = "<ul><li>Canvas bag</li><li>Steel clips</li><li>Hinged wooden frame</li><li>Brass eyelets</li><li hidden>Factory code</li></ul>"
+    let tail = "<p>Wipe the frame with a dry cloth after each trip and hang the bag outside until it dries.</p>"
+    for body in ["<div>$lead$items</div>", "<details><summary>In the box</summary><div>$lead$items$tail</div></details>"] {
+        let out = focus_markdown("$menu<main><h1>Portable art kit</h1>$body</main>$menu")?
+        assert out.contains("Canvas bag") && out.contains("Brass eyelets")
+        assert !out.contains("Factory code")
+    }
+}
+
+// Seed paragraph runs only, independently of the layout model.
+priv fn focus_list_expands(html: str) -> bool fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    if !focus_scan(page,mut scan,mut skipped) { return false }
+    let selected: Vec<u64> = [0u64]
+    let hits = 0u64
+    for run in scan.runs {
+        if (scan.spans[run.span].flags & 256) != 0 { hits += 1 }
+        selected.push(hits)
+    }
+    for span in scan.spans {
+        if page.name(span.node) == "ol" { return focus_list(page,scan,span,selected.view_of()) }
+    }
+    false
+}
+
+test "focus requires local evidence before restoring an unlinked list" {
+    let intro = "<p><strong>Pack these tools first.</strong></p>"
+    let items = "<ol><li>Paint</li><li>Paper</li><li>Chalk</li></ol>"
+    let end = "<p>Keep everything dry.</p>"
+    let block = "$intro$items$end"
+    assert focus_list_expands("<div role='main'>$block</div>")?
+    assert !focus_list_expands("<div>$block</div>")?
+    assert !focus_list_expands("<main><aside>$block</aside></main>")?
+    assert !focus_list_expands("<main><div role='navigation'>$block</div></main>")?
+    assert !focus_list_expands("<main><section>$intro$items</section>$end</main>")?
+    assert !focus_list_expands("<main>$intro<details>$items$end</details></main>")?
+    let links = items.replace("Paint","<a href='/paint'>Paint</a>")
+    let controls = items.replace("Paper","<button>Paper</button>")
+    assert !focus_list_expands("<main>$intro$links$end</main>")?
+    assert !focus_list_expands("<main>$intro$controls$end</main>")?
+}

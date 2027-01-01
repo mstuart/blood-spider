@@ -1,7 +1,13 @@
+import { hash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-const read = async (path) =>
-  JSON.parse(await readFile(`../benchmarks/${path}.json`, "utf8"));
+const read = async (path, expected) => {
+  const bytes = await readFile(`../benchmarks/${path}.json`);
+  if (expected && hash("sha256", bytes) !== expected) {
+    throw new Error(`The development run used a different ${path}.json`);
+  }
+  return JSON.parse(bytes.toString("utf8"));
+};
 
 const scoreRow = (reader, word, four) =>
   `<tr><th scope="row">${reader}</th><td>${word.toFixed(4)}</td><td>${four.toFixed(4)}</td></tr>`;
@@ -12,6 +18,23 @@ const scoreTable = (
 ) => `<table aria-label="${label}" class="spider-runs">
 <thead><tr><th scope="col">Reader</th><th scope="col">Word F1</th><th scope="col">Four-token F1</th></tr></thead>
 <tbody>${rows.join("")}</tbody></table>`;
+
+const siteTable = (title, spider, peer) =>
+  scoreTable(title, [
+    scoreRow("Spider focus", spider.word.site_f1, spider.four.site_f1),
+    scoreRow("Trafilatura", peer.word.site_f1, peer.four.site_f1),
+  ]);
+
+const pageCount = (n) => `${n} ${n === 1 ? "page" : "pages"}`;
+
+function wordChanges(wins, losses, ties) {
+  if (wins === 0 && losses === 0) {
+    return `Word F1 matched Spider 0.66 on all ${ties} pages.`;
+  }
+  return `Compared with 0.66, word F1 rose on ${pageCount(wins)}, fell on ${losses}, and stayed the same on ${ties}.`;
+}
+
+const percent = (fraction) => `${(100 * fraction).toFixed(1)}%`;
 
 const speedRow = (reader, speed, pss) =>
   `<tr><th scope="row">${reader}</th><td>${speed.toFixed(1)}</td><td>${(pss / 1024).toFixed(1)}</td></tr>`;
@@ -26,40 +49,57 @@ export async function readerResults(repo) {
     stories,
     replay,
     cohorts,
-    sites,
-    plan,
+    development,
   ] = await Promise.all([
-    read("reader_throughput/all66"),
+    read("reader_throughput/all67"),
     read("reader_throughput/go62"),
-    read("regions/focus66"),
-    read("reader_throughput/retained66"),
-    read("regions/efficiency66"),
-    read("wcxb/readers64/results66"),
-    read("wcxb/guides65/results66"),
-    read("wcxb/guides65/cohorts66"),
-    read("wcxb/mixed_sites/results"),
-    read("wcxb/mixed_sites/freeze"),
+    read("regions/focus67"),
+    read("reader_throughput/retained67"),
+    read("regions/efficiency67"),
+    read("wcxb/readers64/results67"),
+    read("wcxb/guides65/results67"),
+    read("wcxb/guides65/cohorts67"),
+    read("wcxb/mixed_sites/development"),
   ]);
+  const { identity, summary: current } = development;
+  const [sites, plan] = await Promise.all([
+    read("wcxb/mixed_sites/results", identity.baseline_sha256),
+    read("wcxb/mixed_sites/freeze", identity.baseline_freeze_sha256),
+  ]);
+  const first = sites.summary;
   const a = article.summary;
   const m = mixed.summary;
   const t = speed.summary;
   const { development330, comparison295 } = replay.summary.groups;
   if (
+    identity.spider !== "spider 0.67.0" ||
+    !identity.baseline_sha256 ||
+    identity.spider !== stories.spider.version ||
+    identity.binary_sha256 !== stories.spider.sha256 ||
     replay.binaries.candidate.sha256 !== stories.spider.sha256 ||
     cohorts.binaries.candidate.sha256 !== stories.spider.sha256 ||
     cohorts.pooled.pages !== 775 ||
-    plan.binary_sha256 !== stories.spider.sha256 ||
-    sites.summary.pages !== 253 ||
-    sites.summary.sites !== 240 ||
+    cohorts.pooled.domains !== 754 ||
+    plan.spider !== "spider 0.66.0" ||
+    plan.binary_sha256 !== replay.binaries.previous.sha256 ||
+    plan.binary_sha256 !== cohorts.binaries.previous.sha256 ||
+    sites.freeze_sha256 !== identity.baseline_freeze_sha256 ||
+    first.pages !== 253 ||
+    first.sites !== 240 ||
+    current.pages !== first.pages ||
+    current.sites !== first.sites ||
     development330.pages !== 330 ||
     comparison295.pages !== 295 ||
     stories.summary.pages !== 150 ||
+    stories.summary.domains !== 143 ||
     stories.spider.sha256 !== mixed.binary_sha256 ||
     a.pages !== 388 ||
+    a.sites !== 305 ||
     go.summary.pages !== a.pages ||
     go.inputs_sha256 !== a.inputs_sha256 ||
     t.pages !== 128 ||
     m.pages !== 5593 ||
+    m.sites !== 4611 ||
     mixed.rows_sha256 !== t.reference.rows_sha256 ||
     article.environment.binary_sha256 !== mixed.binary_sha256 ||
     speed.binary_sha256 !== mixed.binary_sha256 ||
@@ -81,7 +121,7 @@ export async function readerResults(repo) {
   const totals = scoreTable("All previously studied WCXB articles", [
     ...["previous", "spider", "trafilatura"].map((key, index) =>
       scoreRow(
-        ["Spider 0.65", "Spider 0.66", "Trafilatura"][index],
+        ["Spider 0.66", "Spider 0.67", "Trafilatura"][index],
         combined.scores[key].word.f1,
         combined.scores[key].four.f1
       )
@@ -90,8 +130,8 @@ export async function readerResults(repo) {
   const historical = scoreTable("Article regression checks", [
     ...[development330, comparison295].flatMap(({ pages, scores }) =>
       [
-        ["Spider 0.65", scores.previous],
-        ["Spider 0.66", scores.candidate],
+        ["Spider 0.66", scores.previous],
+        ["Spider 0.67", scores.candidate],
         ["Trafilatura", scores.trafilatura],
       ].map(([name, reader]) =>
         scoreRow(`${name} · ${pages}`, reader.word.f1, reader.four.f1)
@@ -105,20 +145,11 @@ export async function readerResults(repo) {
   ]);
   const peer = m.readers["trafilatura_2.4.0"];
   const focus = m.readers.candidate;
-  const layouts = scoreTable("Mixed-page accuracy by site", [
-    scoreRow("Spider focus", focus.word.site_f1, focus.four.site_f1),
-    scoreRow("Trafilatura", peer.word.site_f1, peer.four.site_f1),
-  ]);
-  const screened = sites.summary;
-  const transfer = scoreTable("Other WCXB page types by site", [
-    ...["spider", "trafilatura"].map((key) =>
-      scoreRow(
-        key === "spider" ? "Spider focus" : "Trafilatura",
-        screened.readers[key].word.site_f1,
-        screened.readers[key].four.site_f1
-      )
-    ),
-  ]);
+  const change = current.vs_spider_066.word;
+  const [low, high] = current.word.site_interval_95;
+  const gap = combined.intervals.word_f1_differences.trafilatura;
+  const outcomes = combined.word_f1_by_page.previous;
+  const base = `${repo}/blob/v0.67.0/benchmarks`;
   const times = [
     speedRow(
       "Spider · 150",
@@ -147,42 +178,45 @@ export async function readerResults(repo) {
     ...["spider", "trafilatura"].map((name) =>
       speedRow(
         name === "spider" ? "Spider · 253" : "Trafilatura · 253",
-        screened.timing.readers[name].pages_s,
-        screened.timing.readers[name].median_retained_pss_kib
+        current.timing.readers[name].pages_s,
+        current.timing.readers[name].median_retained_pss_kib
       )
     ),
   ];
-  return `<section id="readers" aria-label="Spider 0.66 readers">
+  return `<section id="readers" aria-label="Spider 0.67 readers">
 <h2>Which reader fits your pages?</h2>
-<p>Try <code>article --text</code> for a story or <code>markdown --focus</code> for a page that mixes directions, tables, and unrelated links. We show the first comparison on 240 screened sites separately from the pages we used during development.</p>
+<p>Use <code>article --text</code> for a single story, <code>prose --markdown</code> for a story with links, and the experimental <code>markdown --focus</code> reader for pages with tables or navigation. Word F1 penalizes missing and extra words. Four-token F1 also rewards keeping consecutive words together. Higher scores are better.</p>
+<h3>253 pages from 240 screened sites</h3>
+<p>We held these sites out for the first run with Spider 0.66. We chose the pages before running either reader. Other pages from the Web Content Extraction Benchmark (WCXB) had already informed development.</p>
+${siteTable("First WCXB comparison by site, Spider 0.66", first.readers.spider, first.readers.trafilatura)}
+<p>Spider led on forums and services. Trafilatura led on documentation and products. The overall word F1 difference was inconclusive with equal weight per site. Equal weight per page put Trafilatura ahead. <a href="${repo}/tree/v0.66.0/benchmarks/wcxb/mixed_sites">Review the first run and exclusions</a>.</p>
+<h3>Spider 0.67 development check on the same pages</h3>
+<p>We used these pages to refine how <code>--focus</code> handles glossary links and navigation menus. ${wordChanges(change.wins, change.losses, change.ties)} <a href="${repo}/blob/v0.67.0/docs/agents.md#verify-a-glossary-link">Verify a glossary link against the HTML</a>.</p>
+${siteTable("WCXB development check by site, Spider 0.67", current.readers.spider, current.readers.trafilatura)}
+<p>Against Trafilatura 2.4.0, Spider won ${pageCount(current.word.wins)}, lost ${current.word.losses}, and tied on ${current.word.ties} by word F1. Resampling sites gives a 95% interval of ${low.toFixed(4)} to ${high.toFixed(4)} for the difference in mean word F1 (Spider minus Trafilatura). <a href="${base}/wcxb/mixed_sites/development.json">Inspect the changes by page type</a>.</p>
 <h3>150 labeled articles from 143 sites</h3>
-<p>Trafilatura retained more of the reference text on average. Spider’s article reader returned one empty answer, which scored zero. Word F1 penalizes extra and missing words. Four-token F1 also rewards keeping nearby words together. Higher scores are better.</p>
+<p>On average, the article reader kept ${percent(label.article.word.recall)} of the reference words and Trafilatura kept ${percent(label.trafilatura.word.recall)}. Spider returned no text on ${pageCount(label.article.empty)}. Empty answers score zero on word F1.</p>
 ${labeled}
-<p>The article reader processed ${label.article.pages_s.toFixed(1)} pages/s and Trafilatura processed ${label.trafilatura.pages_s.toFixed(1)} in warm local workers. <a href="${repo}/blob/v0.66.0/benchmarks/wcxb/readers64/results66.json">Inspect the 150-page results</a>.</p>
-<h3>Where did Spider 0.66 improve?</h3>
-<p>We used 330 other WCXB articles to find missing or repeated text. Spider improved on ${development330.gains} and lost ground on ${development330.losses}. It still returned ${development330.scores.candidate.empty} empty answers. On a separate set of 295 previously scored articles, ${comparison295.unchanged} outputs stayed the same.</p>
+<p><a href="${base}/wcxb/readers64/results67.json">Compare all readers on the 150 articles</a></p>
+<h3>625 other WCXB articles</h3>
+<p>We used 330 articles to diagnose missing or repeated text. We also checked 295 articles scored in earlier releases. The groups share no sites.</p>
 ${historical}
 <h3>All ${combined.pages} articles across ${combined.domains} sites</h3>
-<p>We combined the three groups after seeing their results. Each article counts once. Spider returned ${combined.scores.spider.empty} empty answers. Trafilatura returned text on every page. Spider’s average word F1 was slightly higher, but the 95% interval for the difference includes zero.</p>
+<p>We combined the three groups after seeing their results. Each article counts once. ${wordChanges(outcomes.win, outcomes.loss, outcomes.tie)}</p>
 ${totals}
-<p>All three article groups have informed development or previous measurements. <a href="${repo}/blob/v0.66.0/benchmarks/regions/READERS66.md">See the inputs, extra words, and worker costs</a>.</p>
+<p>Spider returned no text on ${pageCount(combined.scores.spider.empty)}. Trafilatura returned text on ${combined.pages - combined.scores.trafilatura.empty} articles. The 95% interval for mean word F1 (Spider minus Trafilatura) runs from ${gap.low.toFixed(4)} to ${gap.high.toFixed(4)}. These intervals cannot account for tuning on known pages. <a href="${base}/wcxb/guides65/cohorts67.json">Check the combined scores and intervals</a>.</p>
 <h3>388 mixed pages from 305 sites</h3>
-<p>WebMainBench has no article labels for these pages. We used <code>prose --markdown</code> and gave each page equal weight. The reference can include content outside the main story.</p>
+<p>WebMainBench has no article labels for these pages. The reference can include text outside the main story. Each page counts equally.</p>
 ${news}
-<p>Spider 0.66 and Trafilatura 2.4 returned Markdown. Go Readability 2.1.3 returned plain text. The prose reader’s lead over Trafilatura is small enough that the order could change on other sites.</p>
+<p>Spider 0.67 and Trafilatura returned Markdown. Go Readability 2.1.3 returned plain text.</p>
 <h3>5,593 pages with labeled regions from 4,611 sites</h3>
-<p>Each site counts equally. Spider returned text on every page. Trafilatura returned one empty answer, which scored zero.</p>
-${layouts}
-<h3>${screened.pages} pages from ${screened.sites} screened sites</h3>
-<p>We selected documentation, product, service, and forum pages before running either reader. Each site counts once. By word F1, Spider won ${screened.word.wins} pages, lost ${screened.word.losses}, and tied ${screened.word.ties}.</p>
-${transfer}
-<p>Spider scored higher on forums and services. Trafilatura led on documentation and products. One Spider answer was empty. The site average was close, and weighting each page equally put Trafilatura ahead on word F1.</p>
-<p><a href="${repo}/tree/v0.66.0/benchmarks/wcxb/mixed_sites">Check your page type and review the exclusions</a>. We used other pages from this collection in earlier tests.</p>
+<p>Each site counts equally. We ran Spider on all pages and reused verified Trafilatura scores. Spider returned text on ${focus.statuses.ok.toLocaleString("en-US")} pages and Trafilatura on ${peer.statuses.ok.toLocaleString("en-US")}.</p>
+${siteTable("Mixed-page accuracy by site", focus, peer)}
 <h3>Speed and retained memory</h3>
-<p>Compare readers within each workload. We timed local workers on all 150 labeled articles, warm Python clients on the 388-page sample and JSON Lines workers on a fixed sample of 128 mixed pages and all 253 pages in the new WCXB study. The tests exclude downloads and browser rendering.</p>
-<table class="spider-runs" aria-label="Warm readers on Linux"><thead><tr><th scope="col">Reader</th><th scope="col">Pages/s</th><th scope="col">PSS (MiB)</th></tr></thead>
+<p>Compare readers within each workload. We timed warm local workers on 150 articles, 128 pages from the region study, and all 253 pages in the WCXB development check. The 388-page run includes the Python client. Times exclude startup, downloads, and browser rendering.</p>
+<table class="spider-runs" aria-label="Warm readers on Linux"><thead><tr><th scope="col">Reader · pages</th><th scope="col">Pages/s</th><th scope="col">PSS (MiB)</th></tr></thead>
 <tbody>${times.join("")}</tbody></table>
 <p>Proportional set size (PSS) divides shared memory among the processes using it. We sampled after processing pages. Peak usage can be higher.</p>
-<p><a href="${repo}/blob/v0.66.0/benchmarks/regions/READERS66.md">See page losses, uncertainty, and the Go timing comparison</a></p>
+<p><a href="${base}/regions/READERS67.md">Review the methods, page losses, and worker costs</a></p>
 </section>`;
 }

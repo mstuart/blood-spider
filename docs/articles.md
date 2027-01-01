@@ -50,6 +50,8 @@ Spider can join a guide with a substantial introduction, at least three prose se
 
 Some sites use the same layout for a published issue and a signup form. Spider looks for a single issue with a visible heading and a substantial body. It can also recognize older pages that frame a story with a fieldset and a legend.
 
+A link or a `<span>` can split a word in the headline. Spider reads `<span>F</span>erry` as “Ferry” when it matches the page title. A space or a line break after the initial prevents that match.
+
 Check the first and last paragraphs against the saved page. If the body is empty, inspect the page with `./spider markdown issue.html`. A short announcement or a body with form controls can fail the article checks. Keep subscription instructions out of your summary.
 
 ## Check repeated paragraphs in responsive layouts

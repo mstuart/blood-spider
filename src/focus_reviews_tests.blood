@@ -1,0 +1,34 @@
+namespace spider
+
+priv fn focus_reviews_body() -> str {
+    let text = "<p>The oak field desk folds flat against a wall. Lower the shelf slowly and tighten both brass screws before you start writing.</p>"
+    "<h2>Using the desk</h2>${text.repeat(3)}"
+}
+
+priv fn focus_reviews_panel() -> str {
+    let entry = "<article class='product-review'><p>We bought this for our study last winter. The box arrived quickly with clear instructions and all of the tools.</p></article>"
+    "<section class='product-reviews'>${entry.repeat(4)}</section>"
+}
+
+test "focus separates a secondary collection of reviews from a product description" {
+    let prose = focus_reviews_body()
+    let reviews = focus_reviews_panel()
+    let story = "<article>$prose</article>"
+    let out = focus_markdown("<main><section class='product'>$story$reviews</section></main>")?
+    assert out.contains("oak field desk") && !out.contains("last winter")
+    let detail = "<div class='product-description'>$prose</div>"
+    let tab = reviews.replace("product-reviews","tab-reviews").replace("product-review","review")
+    let shop = focus_markdown("<main>$detail$tab</main>")?
+    assert shop.contains("oak field desk") && !shop.contains("last winter")
+}
+
+test "focus keeps reviews on their own page or outside a product description" {
+    let prose = focus_reviews_body()
+    let reviews = focus_reviews_panel()
+    let ordinary = reviews.replace("product-review'", "reader'")
+    let detail = "<div class='product-description'>$prose</div>"
+    for page in [reviews.clone(), "$reviews$detail", "<main><article>$prose</article>$reviews</main>",
+        "<main><div>$detail</div>$reviews</main>", "<main>$detail$ordinary</main>"] {
+        assert focus_markdown(page)?.contains("last winter")
+    }
+}

@@ -1,0 +1,69 @@
+namespace spider
+
+// Spans are in preorder. Only join adjacent siblings, with no intervening
+// text runs owned by the parent.
+priv fn focus_document_next(scan: FocusPage, i: u64) -> Option<u64> {
+    let span = scan.spans[i]
+    let j = i+1
+    while j < scan.spans.len() && scan.spans[j].depth > span.depth { j += 1 }
+    if j >= scan.spans.len() { return .None }
+    let next = scan.spans[j]
+    if next.parent != span.parent || next.first != span.end { return .None }
+    .Some(j)
+}
+
+// IDs on headings can contain words such as "header". Only interpret
+// menu and sharing labels inside the list itself as navigation.
+priv fn focus_document_controls(scan: FocusPage, first: u64, list: u64, end: u64) -> bool {
+    for k in first..end {
+        let flags = scan.spans[scan.runs[k].span].flags
+        if (flags & (2 | 4 | 8 | 512 | 131072)) != 0 || (k >= list && (flags & 65536) != 0) { return true }
+    }
+    false
+}
+
+// Reference pages often repeat an anchored term, a definition and a short
+// list of links. Individual links look like navigation to the run classifier.
+// Require several adjacent entries and original prose hits in at least two.
+priv fn focus_document(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
+    let first = 0u64
+    let end = 0u64
+    let owner = 0u64
+    let count = 0u64
+    let hits = 0u64
+    for i in 1..scan.spans.len() {
+        let head = scan.spans[i]
+        if (head.flags & 32) == 0 || (head.flags & (1024 | 2048)) == 0 { continue }
+        let tag = page.name(head.node)
+        if (tag != "h2" && tag != "h3") || head.first == head.end ||
+            !page.has_attr(head.node,"id") || scan.sums[head.end].linked != scan.sums[head.first].linked { continue }
+        let parent = scan.spans[head.parent]
+        if (parent.flags & (2 | 4 | 8 | 64 | 128 | 512 | 65536 | 131072)) != 0 { continue }
+        let j = focus_document_next(scan,i) ?? continue
+        let paragraph = scan.spans[j]
+        if page.name(paragraph.node) != "p" || paragraph.end-paragraph.first > 48 { continue }
+        let a = scan.sums[paragraph.first]
+        let b = scan.sums[paragraph.end]
+        let size = b.bytes-a.bytes
+        if size < 64 || size > 4096 || (b.linked-a.linked)*3 > size { continue }
+        let next = focus_document_next(scan,j) ?? continue
+        let list = scan.spans[next]
+        let name = page.name(list.node)
+        if (name != "ul" && name != "ol") || list.end-list.first > 16 ||
+            scan.sums[list.end].bytes-b.bytes > 512 || scan.sums[list.end].links == b.links { continue }
+        if focus_document_controls(scan,head.first,list.first,list.end) { continue }
+        if owner != head.parent || end != head.first {
+            first = head.first
+            owner = head.parent
+            count = 0
+            hits = 0
+        }
+        count += 1
+        if selected[paragraph.end] > selected[paragraph.first] { hits += 1 }
+        end = list.end
+        if count >= 3 && hits >= 2 {
+            for k in first..end { keep[k] = true }
+            first = end
+        }
+    }
+}

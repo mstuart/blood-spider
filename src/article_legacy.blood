@@ -63,7 +63,18 @@ priv fn probe_edition(page: bsoup.Soup, root: bsoup.Node, mark: str, title: str,
     if inactive_markup(page, label) || inactive_text(page, label) || md_offscreen(page, label) ||
         reading_skip(page.name(label), article_marker(page, label), signal(page, label, "role", ""), false) { return }
     let text = page.clean_text(label)
-    if text.len() < 12 || (framed && !title.contains(text)) || (!framed && title != text) { return }
+    if text.len() < 12 || (framed && !title.contains(text)) { return }
+    // clean_text inserts spaces between text nodes. Only join a word
+    // across visible inline markup, never across a break or a control.
+    if !framed && title != text {
+        if title != clean_spaces(page.text(label)) { return }
+        for part in page.descendants(label) {
+            if !(page.kind(part) is .Tag) { continue }
+            let tag = page.name(part)
+            if md_offscreen(page, part) || (tag != "a" && tag != "span" && tag != "em" &&
+                tag != "strong" && tag != "b" && tag != "i" && tag != "mark" && tag != "wbr") { return }
+        }
+    }
     // Require the body itself to be static. A feedback form in a
     // different sibling is outside the chosen subtree.
     for node in page.descendants(content) {
@@ -202,7 +213,7 @@ priv fn recover_legacy(page: bsoup.Soup, page_title: str, page_heading: str, mut
     let span = retry.best
     let heading = ""
     if scan.probe.edition is .Some(label) {
-        heading = page.clean_text(label)
+        heading = if page.name(label) == "h1" { page_title.clone() } else { page.clean_text(label) }
         span = Region { end: retry.lines.len() }
     } else if menu {
         if retry.page_headings != 1 || retry.body_regions != 1 || retry.heading.len() < 12 ||

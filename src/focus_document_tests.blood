@@ -1,0 +1,53 @@
+namespace spider
+
+test "focus completes repeated definitions with their own reference lists" {
+    let text = "<p><span>The primary signal tells approaching trains whether the track ahead is clear. A second lamp warns drivers of a crossing.</span></p>"
+    let links = "<ul><li><a href='/map'>Track map</a></li><li><a href='/lights'>Lamp guide</a></li></ul>"
+    let first = "<h3 id='signals'>Signals</h3>$text$links"
+    let second = "<h3 id='lamps'>Lamps</h3>$text$links"
+    let last = "<h3 id='switches'>Switches</h3>$text<ul><li><a href='/turnout'>Turnout manual</a></li><li hidden>Private notes</li></ul>"
+    let out = focus_markdown("<main><section><h1>Station terms</h1>$first$second$last</section></main>")?
+    assert out.contains("### Signals") && out.contains("[Track map](/map)")
+    assert out.contains("### Switches") && out.contains("[Turnout manual](/turnout)")
+    assert !out.contains("Private notes")
+}
+
+// Seed only the first few paragraph runs so tests can distinguish extra
+// selection by completion from text already accepted by the classifier.
+priv fn document_expands(html: str, limit: u64) -> bool fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    if !focus_scan(page,mut scan,mut skipped) { return false }
+    let keep: Vec<bool> = []
+    let selected: Vec<u64> = [0u64]
+    let hits = 0u64
+    for run in scan.runs {
+        if hits < limit && (scan.spans[run.span].flags & 256) != 0 { hits += 1 }
+        selected.push(hits)
+        keep.push(false)
+    }
+    focus_document(page,scan,selected.view_of(),mut keep)
+    for value in keep { if value { return true } }
+    false
+}
+
+test "focus requires contiguous definitions with independent prose evidence" {
+    let heading = "<h2 id='track'>Track</h2>"
+    let text = "The two rails are kept a fixed distance apart by sleepers laid across the track bed."
+    let links = "<ol><li><a href='/rail'>Rail guide</a></li></ol>"
+    let entry = "$heading<p>$text</p>$links"
+    let entries = entry.repeat(3)
+    assert document_expands("<main>$entries</main>",2)?
+    assert !document_expands("<main>$entries</main>",1)?
+    assert !document_expands("<main><aside>$entries</aside></main>",3)?
+    assert !document_expands("<main><nav>$entries</nav></main>",3)?
+    assert !document_expands("<main>$entry$entry<section>$entry</section></main>",3)?
+    assert !document_expands("<main>$entry$entry Unrelated text $entry</main>",3)?
+    let share = entries.replace("<ol>", "<ol class='share toolbar'>")
+    let menu = entries.replace("<ol>", "<ol role='navigation'>")
+    assert !document_expands("<main>$share</main>",3)?
+    assert !document_expands("<main>$menu</main>",3)?
+    let index = "$heading<p><a href='/index'>$text</a></p>$links"
+    assert !document_expands("<article>${index.repeat(3)}</article>",3)?
+}

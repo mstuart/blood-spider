@@ -1,6 +1,8 @@
 # Benchmark Blood Spider
 
-Start with the [first comparison on 240 screened sites](wcxb/mixed_sites/). See where Spider and Trafilatura differ on documentation, products, forums, and services.
+For 0.67, [compare Spider with Trafilatura and Go Readability](regions/READERS67.md). Check the group scores, empty replies, page losses, throughput, and retained memory.
+
+Keep the [first comparison on 240 screened sites](wcxb/mixed_sites/) separate. We used those results to improve extraction in 0.67.
 
 For 0.66, [compare 775 articles and two mixed-page samples](regions/READERS66.md). Check each article group separately, inspect the six empty answers, and reproduce the comparisons with Trafilatura and Go Readability.
 

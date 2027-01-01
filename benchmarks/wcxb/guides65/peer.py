@@ -147,10 +147,10 @@ def main():
     parser.add_argument("--spider", type=Path)
     replay.add_pair_argument(parser)
     parser.add_argument("--reference", type=Path,
-                        help="article replay for this pair (default: results.json or results66.json)")
+                        help="article replay for this pair (defaults to the matching candidate)")
     args = parser.parse_args()
     versions = replay.PAIRS[args.pair]
-    path = args.reference or HERE / ("results.json" if args.pair == "64-65" else "results66.json")
+    path = args.reference or HERE / ("results.json" if args.pair == "64-65" else f"results{args.pair.split('-')[1]}.json")
     cohorts = replay.cohorts()
     if args.measure:
         if args.measure.exists() or not args.spider or not args.wcxb:

@@ -4,6 +4,25 @@ On **253 pages from 240 screened sites**, Spider 0.66 scored higher on forums an
 
 **The overall word F1 result is inconclusive.** With equal weight per site, Spider led by 0.0013. The paired 95% interval ran from −0.0256 to +0.0285. With equal weight per page, Trafilatura led by 0.0042. Spider scored higher on four-token F1 under both weightings.
 
+## Check Spider 0.67 on the same pages
+
+We used the first run to investigate missing text and extra menus. The [0.67 results](../../regions/READERS67.md) measure development progress. Keep the original records and code unchanged. The separate [development replay](development.py) checks the original plan, input hashes, reader outputs, status counts, and timing passes. It stores only changed Spider rows, measurements, and aggregate scores.
+
+From the repository root, verify the saved report with Python 3.12. You can run this step offline without either executable or the corpus.
+
+```sh
+d=benchmarks/wcxb/mixed_sites
+python3 -IBS "$d/test_development.py"
+python3 -IBS "$d/development.py" --verify "$d/development.json"
+```
+
+To measure a local build on Linux, use the pinned environment and WCXB checkout below. Set `CPU` to an available logical CPU. Choose a new path outside the checkout for the report. Replace `--measure` with `--replay` and pass that report to check the same binary again. Elapsed time and retained memory can vary.
+
+```sh
+taskset -c "$CPU" "$py" -B "$d/development.py" --spider ./spider \
+  --wcxb "$work/wcxb" --measure "$work/development.json"
+```
+
 ## Compare by page type
 
 The [protocol](PROTOCOL.md) specified equal weight per site. Word F1 rewards matching the reference words and penalizes omissions and additions. Four-token F1 also checks whether consecutive words stayed together. Higher is better.

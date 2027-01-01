@@ -1,0 +1,46 @@
+namespace spider
+
+// Find the direct sibling containing this run, even when its text is styled.
+priv fn focus_list_peer(scan: FocusPage, owner: u64, run: u64) -> FocusSpan {
+    let peer = scan.spans[scan.runs[run].span]
+    while peer.parent != owner && peer.parent != 0 { peer = scan.spans[peer.parent] }
+    peer
+}
+
+// Short specifications and answer lists often have no individually strong
+// runs. Accept a list between selected paragraphs, or one that completes
+// a single long paragraph in its own container. Never join two disclosures.
+priv fn focus_list(page: bsoup.Soup, scan: FocusPage, list: FocusSpan, selected: [u64]) -> bool {
+    let a = list.first
+    let b = list.end
+    let owner = scan.spans[list.parent]
+    if a == owner.first || b-a < 2 || b-a > 48 || (list.flags & (2 | 4 | 8 | 64 | 512 | 131072)) != 0 ||
+        scan.sums[b].linked != scan.sums[a].linked || scan.sums[b].bytes-scan.sums[a].bytes > 4096 { return false }
+    let lead = focus_list_peer(scan,list.parent,a-1)
+    if lead.parent != list.parent || page.name(lead.node) != "p" || lead.end != a || selected[a] == selected[lead.first] ||
+        scan.sums[a].linked != scan.sums[lead.first].linked { return false }
+    if b == owner.end {
+        if lead.first != owner.first || scan.sums[a].bytes-scan.sums[lead.first].bytes < 128 { return false }
+    } else {
+        let tail = focus_list_peer(scan,list.parent,b)
+        if tail.parent != list.parent || page.name(tail.node) != "p" || tail.first != b || selected[tail.end] == selected[b] ||
+            scan.sums[tail.end].bytes-scan.sums[b].bytes == scan.sums[tail.end].linked-scan.sums[b].linked { return false }
+    }
+    for i in a..b {
+        let flags = scan.spans[scan.runs[i].span].flags
+        if (flags & 64) == 0 || (flags & (2 | 4 | 8 | 512 | 131072)) != 0 { return false }
+    }
+    let main = (list.flags & (1024 | 2048)) != 0
+    let scope = list
+    loop {
+        if page.has_attr(scope.node,"role") {
+            let role = grid_role(page,scope.node)
+            if role == "main" || role == "article" { main = true }
+            if role == "navigation" || role == "menu" || role == "listbox" || role == "dialog" ||
+                role == "complementary" || role == "contentinfo" { return false }
+        }
+        if scope.parent == 0 { break }
+        scope = scan.spans[scope.parent]
+    }
+    main
+}

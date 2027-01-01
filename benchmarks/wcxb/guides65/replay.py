@@ -23,6 +23,7 @@ VERSIONS = {"previous": "spider 0.64.0", "candidate": "spider 0.65.0"}
 PAIRS = {
     "64-65": VERSIONS,
     "65-66": {"previous": "spider 0.65.0", "candidate": "spider 0.66.0"},
+    "66-67": {"previous": "spider 0.66.0", "candidate": "spider 0.67.0"},
 }
 SPLITS = ("development330", "comparison295")
 SOURCES = {

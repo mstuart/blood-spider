@@ -27,7 +27,7 @@ def reference(path):
     if path.resolve() == REFERENCE.resolve():
         require(digest(raw) == REFERENCE_SHA, "archived reference changed")
     data = json.loads(raw, object_pairs_hook=batch.eff.ex.unique)
-    require(data["spider"]["version"] in ("spider 0.65.0", "spider 0.66.0"), "expected Spider 0.65 or 0.66")
+    require(data["spider"]["version"] in ("spider 0.65.0", "spider 0.66.0", "spider 0.67.0"), "expected Spider 0.65, 0.66 or 0.67")
     require(data["summary"] == batch.summarize(data), "invalid article reference")
     return data
 

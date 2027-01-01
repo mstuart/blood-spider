@@ -88,6 +88,25 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Verify a glossary link
+
+Which link under `Gangway` gives the tide times? Find the [glossary entry](../examples/README.md#keep-links-with-their-definitions) with `--focus`, then check its labels and paths in the [original HTML](../examples/harbor-glossary.html).
+
+```sh
+./spider markdown examples/harbor-glossary.html --focus
+./spider extract examples/harbor-glossary.html --css 'h2#gangway + p + ul a[href]' --values
+./spider extract examples/harbor-glossary.html --css 'h2#gangway + p + ul a[href]' --attr href --values
+```
+
+The `+` operators select the paragraph immediately after the `Gangway` heading and the list immediately after that paragraph. Both queries select the same anchors with an `href` attribute, in document order.
+
+```text
+["Boarding ramps","Tide tables"]
+["/maps/ramps","/tides"]
+```
+
+Match each label to the path at the same position. Here, `Tide tables` points to `/tides`. If the array lengths differ or the label is missing or repeated, inspect the original list before answering. These commands read the saved file without visiting the links.
+
 ## Check a product offer
 
 If you need a price, start with the product record. A page summary can lose the currency or mix an accessory price into the description. On the [sample product page](../examples/jsonld.html), check the structured offer and the price paragraph together.

@@ -6,6 +6,7 @@ Find [release notes and downloads](https://github.com/mstuart/blood-spider/relea
 
 | Version | What you can do |
 | --- | --- |
+| [0.67](https://github.com/mstuart/blood-spider/releases/tag/v0.67.0) | [Keep links with their definitions](examples/README.md#keep-links-with-their-definitions), [verify a glossary link](docs/agents.md#verify-a-glossary-link), and [compare the two mixed-site runs](benchmarks/regions/READERS67.md). |
 | [0.66](https://github.com/mstuart/blood-spider/releases/tag/v0.66.0) | [Check repeated instructions](examples/README.md#check-repeated-desktop-and-mobile-instructions), [handle conflicting times](docs/agents.md#resolve-conflicting-instructions), and [compare 775 known articles and two mixed-page samples](benchmarks/regions/READERS66.md). |
 | [0.65](https://github.com/mstuart/blood-spider/releases/tag/v0.65.0) | [Read a guide or service notice](examples/README.md#read-a-guide-and-a-service-notice), [verify a detour](docs/agents.md#verify-a-fact-in-a-guide), and [compare three groups of articles with mixed pages](benchmarks/regions/READERS65.md). |
 | [0.64](https://github.com/mstuart/blood-spider/releases/tag/v0.64.0) | [Read mixed pages from three clients](docs/integrations.md#read-a-mixed-layout), [choose an MCP mode](docs/pages/guide.md#connect-an-mcp-client), and [compare labeled articles and mixed layouts](benchmarks/regions/READERS64.md). |

@@ -90,6 +90,28 @@ class Offline(unittest.TestCase):
             self.assertIn("boarding ramp", output)
         self.cli("markdown", page, "--main", "--focus", code=2)
 
+    def test_harbor_glossary(self):
+        page = EXAMPLES / "harbor-glossary.html"
+        full = self.cli("markdown", page)
+        focus = self.cli("markdown", page, "--focus")
+        for label in ("Station map", "Lost property"):
+            self.assertIn(label, full)
+            self.assertNotIn(label, focus)
+        self.assertEqual(focus, full[full.index("# Harbor glossary"):])
+        self.assertIn("[Berth numbers](/maps/berths)", focus)
+        self.assertIn("[Water taxi stops](/maps/pontoons)", focus)
+        examples = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+        glossary = examples.split("## Keep links with their definitions", 1)[1]
+        entry = glossary.split("```markdown\n", 1)[1].split("\n```", 1)[0]
+        self.assertIn(entry, focus)
+
+        guide = (EXAMPLES.parent / "docs/agents.md").read_text(encoding="utf-8")
+        commands = [shlex.split(line) for line in guide.splitlines()
+                    if line.startswith("./spider extract examples/harbor-glossary.html ")]
+        labels, paths = [self.result("extract", page, *args[3:]) for args in commands]
+        self.assertEqual(labels, ["Boarding ramps", "Tide tables"])
+        self.assertEqual(paths, ["/maps/ramps", "/tides"])
+
     def write(self, path, data):
         if not isinstance(data, str):
             data = json.dumps(data, ensure_ascii=False)

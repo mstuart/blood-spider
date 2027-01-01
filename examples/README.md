@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.66.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.67.0`.
 
 ## Catch a crossed-out price
 
@@ -101,6 +101,30 @@ The [harbor guide](harbor-guide.html) contains directions, a boarding table, and
 Before importing the results, check that the fish market still pairs with West Pier and the botanical garden with North Pier. If a table cell is required, select it directly from the HTML.
 
 Run the same comparison in [Python](../bindings/python/README.md#read-a-mixed-layout), [Node.js](../bindings/javascript/README.md#read-a-mixed-layout), or [Rust](../bindings/rust/README.md#read-a-mixed-layout). Each client reads the guide and an empty page in one session. Expect `Empty Markdown` for the second page. For an agent, [check the destination and pier together](../docs/agents.md#choose-what-to-send-to-the-model).
+
+## Keep links with their definitions
+
+Which links belong to the definition of `Gangway`? Read the full [harbor glossary](harbor-glossary.html), then try the experimental `--focus` reader.
+
+```sh
+./spider markdown examples/harbor-glossary.html
+./spider markdown examples/harbor-glossary.html --focus
+```
+
+The first command includes the trip menu, from `Station map` to `Lost property`. The second skips the menu and keeps all three definitions. Look for this entry between `Berth` and `Pontoon` in both results.
+
+```markdown
+## Gangway
+
+The gangway is the ramp between the pier and the ferry. At low tide the ramp gets steeper.
+
+- [Boarding ramps](/maps/ramps)
+- [Tide tables](/tides)
+```
+
+The menu uses custom `<harbor-link>` elements in a `<nav>` outside `<main>`. Spider can skip a large menu like this when it finds enough prose in the main content.
+
+Inside `<main>`, each entry has a heading with an ID, a paragraph, and a short list of links. Spider can use that repeated pattern to keep the references with their definitions. If you need the exact paths, [verify the links in the HTML](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#verify-a-glossary-link).
 
 ## Read a timetable with a correction
 

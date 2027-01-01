@@ -1,0 +1,647 @@
+{
+  "identity": {
+    "spider": "spider 0.67.0",
+    "binary_sha256": "1630050141f83a7692a98dd6d0dc2ff439eafc58089e4babc55d5777d8f691ca",
+    "script_sha256": "1bbfc3db9ba8644fc70750e255b4ded995e68331033eee73685da2f0f52693f1",
+    "baseline_sha256": "e7900e42094cad5287d9ca1fb3e05afbecae7b7bef98d2d734c3c0fe3e37f70e",
+    "baseline_freeze_sha256": "2175285ab3f242b5bfa7754e5cf40511881fe28787fa32d93dda0aa3cb3e2718"
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpus": [
+    2
+  ],
+  "changes": {
+    "0062": [
+      2588,
+      2157,
+      1965,
+      "ok",
+      "531d166b17a6a2c4a28acc6ce4ccd900a66f761eff86c5aacba0e49f53e44893"
+    ],
+    "0258": [
+      1116,
+      1020,
+      967,
+      "ok",
+      "be43d92002b511be925d81dac0a824eeba15fe31c3580c7dc82d2cefc0c2c7f4"
+    ],
+    "0594": [
+      848,
+      624,
+      567,
+      "ok",
+      "c05f745c1e154de441db21bffd428026554defed3cff9f8d1b150715e0d3f678"
+    ],
+    "0599": [
+      79,
+      79,
+      76,
+      "ok",
+      "f809d0fde18c748e590b4a31f8d257e56921bc4a8060b79bc96de31416a65e98"
+    ],
+    "0600": [
+      289,
+      104,
+      87,
+      "ok",
+      "059bf440826a10403ca531742803a6751cd12ab2dad894a58b6e6341c6ea7a12"
+    ],
+    "0677": [
+      432,
+      432,
+      414,
+      "ok",
+      "19465c0187b7a9e2d39474235de58fa8c3a956523133da34c337f2cdefbd6915"
+    ],
+    "0712": [
+      590,
+      590,
+      578,
+      "ok",
+      "5b31e2e065e460c57247cade2837ea5b78d46be660c7e7343ca1e35c6d08b130"
+    ],
+    "0719": [
+      2266,
+      1764,
+      1724,
+      "ok",
+      "b8689b14774a2772101d6f71b283d7e1e93941fdb8e0d6e40bab7dd8b6728e72"
+    ],
+    "2201": [
+      2416,
+      2047,
+      1994,
+      "ok",
+      "219a07cb61d0f31d8f2bae4e10b9916d508be2e0a3423a1eba9f2d98980e6b39"
+    ],
+    "2865": [
+      874,
+      873,
+      859,
+      "ok",
+      "6665ace21987753af4dde38cfaf5cb5e6c0189cab3bb8f2a1f4350a9f1c3d2ac"
+    ],
+    "2893": [
+      1217,
+      769,
+      763,
+      "ok",
+      "127d112a2705e40f721977ac46c70a62bca5aa9da67a750bd7869f2bfadc9cc7"
+    ],
+    "2894": [
+      795,
+      561,
+      558,
+      "ok",
+      "73cd80784d8b2db43f7548db555f337889a22a67f5ec512062aea0636572e4c2"
+    ],
+    "4272": [
+      1076,
+      1043,
+      1010,
+      "ok",
+      "36c5ddd0d535e8a1b1c8458da33e9cd96793f61eda0044ae539c75ac505d94fb"
+    ],
+    "4289": [
+      1744,
+      1719,
+      1699,
+      "ok",
+      "480fe75b5150aa4d97016ac5b49e0537a857a95d2ee62445d04d13cf5ee71cdf"
+    ],
+    "4302": [
+      665,
+      650,
+      596,
+      "ok",
+      "6ff4b3a9c542b0324bf7574807dc8450fb0c31471c092bc817404a9199e9488f"
+    ]
+  },
+  "passes": [
+    [
+      [
+        "spider",
+        null,
+        33250,
+        "048fa6ec56c0f1f3b9088da1c9e20778eae050ebd144eeb7d7058832db36b0b6"
+      ],
+      [
+        "trafilatura",
+        null,
+        85296,
+        "e4cbd4f811a3e000ddc339ad9b408f71477c2410cc01593d677e08dd514cc7e8"
+      ]
+    ],
+    [
+      [
+        "spider",
+        680716646,
+        33250,
+        "c0c93bbfa538f430646db07c42b964607f86b138547f8034f00dd0eac4a89131"
+      ],
+      [
+        "trafilatura",
+        16894922748,
+        84568,
+        "08c623c76088fc485d11a8e1bc37376b2a84bdf623e4c884388091128c960007"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        18259648983,
+        70546,
+        "7111cc869e59af107a992f9137bbb51d5d35d12dbb266ba50d3e55c02df90c24"
+      ],
+      [
+        "spider",
+        652944367,
+        33257,
+        "3047d0f6125475684cbfc79fa97ef88686d5a304f2e32af1f55ea153248de076"
+      ]
+    ],
+    [
+      [
+        "spider",
+        1053362056,
+        33257,
+        "857894116f5a96d05942cbeae36c3571be346c09d7ac90dc2daf46f51a7d09ba"
+      ],
+      [
+        "trafilatura",
+        15546625116,
+        80546,
+        "0daeddad28b76c6b582e8ed882c5a21c7f2ca6ad898334ef6a0bb0cdc6f2e449"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        14863387805,
+        102622,
+        "0edefac5893a66a65e5422f68d8fea1471e13aea3b323606c4ef17a4d7b17094"
+      ],
+      [
+        "spider",
+        754183113,
+        33250,
+        "138cacd183ca7f56ad4ddfa2088796198dc03582fad8b3ce8bb3e0246097f07f"
+      ]
+    ]
+  ],
+  "summary": {
+    "pages": 253,
+    "sites": 240,
+    "readers": {
+      "spider": {
+        "statuses": {
+          "ok": 252,
+          "empty": 1,
+          "error": 0
+        },
+        "zero_tokens": 1,
+        "word": {
+          "site_f1": 0.792390885474153,
+          "page_f1": 0.7928103957780143
+        },
+        "four": {
+          "site_f1": 0.7454945937800621,
+          "page_f1": 0.7462934055437015
+        }
+      },
+      "trafilatura": {
+        "statuses": {
+          "ok": 253,
+          "empty": 0,
+          "error": 0
+        },
+        "zero_tokens": 0,
+        "word": {
+          "site_f1": 0.7832767240435672,
+          "page_f1": 0.787707713719723
+        },
+        "four": {
+          "site_f1": 0.7279959014427257,
+          "page_f1": 0.7329639090671838
+        }
+      }
+    },
+    "word": {
+      "wins": 119,
+      "losses": 131,
+      "ties": 3,
+      "site_difference": 0.009114161430585854,
+      "page_difference": 0.005102682058291188,
+      "site_interval_95": [
+        -0.017124655797562435,
+        0.03527804393000111
+      ]
+    },
+    "by_page_type": {
+      "documentation": {
+        "pages": 35,
+        "sites": 30,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 34,
+              "empty": 1,
+              "error": 0
+            },
+            "zero_tokens": 1,
+            "word": {
+              "site_f1": 0.8818686782971844,
+              "page_f1": 0.8926937320468341
+            },
+            "four": {
+              "site_f1": 0.8524457532228709,
+              "page_f1": 0.864022366183857
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 35,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.9223668786449902,
+              "page_f1": 0.9260693530772013
+            },
+            "four": {
+              "site_f1": 0.8859925353459949,
+              "page_f1": 0.8905932887422109
+            }
+          }
+        },
+        "word": {
+          "wins": 15,
+          "losses": 18,
+          "ties": 2,
+          "site_difference": -0.040498200347805824,
+          "page_difference": -0.03337562103036709
+        },
+        "vs_spider_066": {
+          "word": {
+            "baseline_site_f1": 0.8685589250639251,
+            "baseline_page_f1": 0.8812853721326118,
+            "site_difference": 0.013309753233259369,
+            "page_difference": 0.011408359914222316,
+            "wins": 2,
+            "losses": 0,
+            "ties": 33
+          },
+          "four": {
+            "baseline_site_f1": 0.8376860767674141,
+            "baseline_page_f1": 0.8513712149363225,
+            "site_difference": 0.014759676455456786,
+            "page_difference": 0.012651151247534388,
+            "wins": 2,
+            "losses": 0,
+            "ties": 33
+          }
+        }
+      },
+      "forum": {
+        "pages": 54,
+        "sites": 53,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 54,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7475763683676308,
+              "page_f1": 0.7487297574230506
+            },
+            "four": {
+              "site_f1": 0.6944875252471291,
+              "page_f1": 0.6960133927427459
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 54,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7196661864877186,
+              "page_f1": 0.7235898558669329
+            },
+            "four": {
+              "site_f1": 0.6496064388042796,
+              "page_f1": 0.654515538126382
+            }
+          }
+        },
+        "word": {
+          "wins": 23,
+          "losses": 31,
+          "ties": 0,
+          "site_difference": 0.027910181879912156,
+          "page_difference": 0.02513990155611771
+        },
+        "vs_spider_066": {
+          "word": {
+            "baseline_site_f1": 0.7475802421193926,
+            "baseline_page_f1": 0.7487335594386687,
+            "site_difference": -3.87375176179238e-06,
+            "page_difference": -3.8020156180554835e-06,
+            "wins": 0,
+            "losses": 1,
+            "ties": 53
+          },
+          "four": {
+            "baseline_site_f1": 0.69451669741283,
+            "baseline_page_f1": 0.696042024683156,
+            "site_difference": -2.917216570086158e-05,
+            "page_difference": -2.863194041010488e-05,
+            "wins": 0,
+            "losses": 1,
+            "ties": 53
+          }
+        }
+      },
+      "product": {
+        "pages": 24,
+        "sites": 23,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 24,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.6502399127486641,
+              "page_f1": 0.6565185533621566
+            },
+            "four": {
+              "site_f1": 0.5972932367713745,
+              "page_f1": 0.6056846381011868
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 24,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7184382920445311,
+              "page_f1": 0.7297828301605013
+            },
+            "four": {
+              "site_f1": 0.6574294156041123,
+              "page_f1": 0.6713141377300264
+            }
+          }
+        },
+        "word": {
+          "wins": 7,
+          "losses": 17,
+          "ties": 0,
+          "site_difference": -0.06819837929586696,
+          "page_difference": -0.07326427679834467
+        },
+        "vs_spider_066": {
+          "word": {
+            "baseline_site_f1": 0.5896905851719447,
+            "baseline_page_f1": 0.579458705694014,
+            "site_difference": 0.06054932757671944,
+            "page_difference": 0.0770598476681426,
+            "wins": 5,
+            "losses": 0,
+            "ties": 19
+          },
+          "four": {
+            "baseline_site_f1": 0.5397116843668617,
+            "baseline_page_f1": 0.5314882351931288,
+            "site_difference": 0.05758155240451285,
+            "page_difference": 0.07419640290805793,
+            "wins": 5,
+            "losses": 0,
+            "ties": 19
+          }
+        }
+      },
+      "service": {
+        "pages": 140,
+        "sites": 135,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 140,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.8120038336872113,
+              "page_f1": 0.8082064094904422
+            },
+            "four": {
+              "site_f1": 0.7646818392099117,
+              "page_f1": 0.7603592447398909
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 140,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.788510356903797,
+              "page_f1": 0.7877784576622963
+            },
+            "four": {
+              "site_f1": 0.7355429406122755,
+              "page_f1": 0.7343837537405347
+            }
+          }
+        },
+        "word": {
+          "wins": 74,
+          "losses": 65,
+          "ties": 1,
+          "site_difference": 0.023493476783414267,
+          "page_difference": 0.02042795182814596
+        },
+        "vs_spider_066": {
+          "word": {
+            "baseline_site_f1": 0.8113689249950035,
+            "baseline_page_f1": 0.8075170418974412,
+            "site_difference": 0.0006349086922078041,
+            "page_difference": 0.0006893675930009526,
+            "wins": 7,
+            "losses": 0,
+            "ties": 133
+          },
+          "four": {
+            "baseline_site_f1": 0.7635418396588394,
+            "baseline_page_f1": 0.7591630172189934,
+            "site_difference": 0.0011399995510722662,
+            "page_difference": 0.0011962275208975343,
+            "wins": 7,
+            "losses": 0,
+            "ties": 133
+          }
+        }
+      }
+    },
+    "timing": {
+      "readers": {
+        "spider": {
+          "median_wall_ns": 717449879.5,
+          "pages_s": 352.6378737094763,
+          "median_retained_pss_kib": 33253.5
+        },
+        "trafilatura": {
+          "median_wall_ns": 16220773932.0,
+          "pages_s": 15.597282907746278,
+          "median_retained_pss_kib": 82557.0
+        }
+      },
+      "median_paired_trafilatura_ns_over_spider_ns": 22.2636237566279,
+      "spider_faster_rounds": 4
+    },
+    "observations_sha256": "cea6cd4849b3a5acf8a96d3261f737489fc56f606829e8a8dff4c0b94493fe4d",
+    "vs_spider_066": {
+      "word": {
+        "baseline_site_f1": 0.7845682417413739,
+        "baseline_page_f1": 0.783541482358212,
+        "site_difference": 0.007822643732779196,
+        "page_difference": 0.009268913419802221,
+        "wins": 14,
+        "losses": 1,
+        "ties": 238
+      },
+      "four": {
+        "baseline_site_f1": 0.7374965945568117,
+        "baseline_page_f1": 0.7368490194108928,
+        "site_difference": 0.007997999223250455,
+        "page_difference": 0.009444386132808708,
+        "wins": 14,
+        "losses": 1,
+        "ties": 238
+      }
+    },
+    "page_changes": {
+      "0062": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.022403136963942027,
+        "four": 0.04711202900211475
+      },
+      "0258": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.007598147874488981,
+        "four": 0.014749207739276016
+      },
+      "0594": {
+        "page_type": "product",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.35508542934994797,
+        "four": 0.3367577934419306
+      },
+      "0599": {
+        "page_type": "product",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.16932515337423304,
+        "four": 0.1771080901226353
+      },
+      "0600": {
+        "page_type": "product",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.41142214176949093,
+        "four": 0.35417185724963485
+      },
+      "0677": {
+        "page_type": "documentation",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.03186721429860995,
+        "four": 0.039525565214211134
+      },
+      "0712": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.02903469079939669,
+        "four": 0.05225146591468599
+      },
+      "0719": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.0014599657980040037,
+        "four": 0.006930164060205746
+      },
+      "2201": {
+        "page_type": "forum",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": -0.0002053088433749961,
+        "four": -0.0015461247821456636
+      },
+      "2865": {
+        "page_type": "documentation",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.36742538269917113,
+        "four": 0.40326472844949246
+      },
+      "2893": {
+        "page_type": "product",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.3923091453841487,
+        "four": 0.39101062880610027
+      },
+      "2894": {
+        "page_type": "product",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.5212944741576018,
+        "four": 0.5216653001730892
+      },
+      "4272": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.013544749128690636,
+        "four": 0.01667588191587932
+      },
+      "4289": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.0008731933114514145,
+        "four": 0.0026092772316952395
+      },
+      "4302": {
+        "page_type": "service",
+        "previous_status": "ok",
+        "status": "ok",
+        "word": 0.021597579144159607,
+        "four": 0.027143827061797743
+      }
+    }
+  }
+}

@@ -58,12 +58,13 @@ def read(path):
     return json.loads(path.read_bytes(), object_pairs_hook=batch.eff.ex.unique)
 
 
-def report(directory, reference, previous):
+def report(directory, reference, previous, pair="65-66"):
     cohorts = replay.cohorts()
-    versions = replay.PAIRS["65-66"]
-    recorded = read(directory / "results66.json")
+    versions = replay.PAIRS[pair]
+    candidate = pair.split("-")[1]
+    recorded = read(directory / f"results{candidate}.json")
     require(recorded["summary"] == replay.summarize(recorded, cohorts, versions), "invalid two-version run")
-    timed = read(directory / "peer66.json")
+    timed = read(directory / f"peer{candidate}.json")
     require(timed["summary"] == peer.summarize(timed, cohorts, recorded), "invalid paired run")
     require(timed["spider"] == reference["spider"] and previous["spider"] == recorded["binaries"]["previous"],
             "binary mismatch between article groups")
@@ -88,10 +89,14 @@ def main():
     action.add_argument("--write", type=Path)
     action.add_argument("--verify", type=Path)
     cli.add_argument("--directory", type=Path, default=HERE)
-    cli.add_argument("--reference", type=Path, default=HERE.parent / "readers64/results66.json")
-    cli.add_argument("--previous", type=Path, default=HERE.parent / "readers64/results65.json")
+    cli.add_argument("--pair", choices=("65-66", "66-67"), default="65-66")
+    cli.add_argument("--reference", type=Path)
+    cli.add_argument("--previous", type=Path)
     args = cli.parse_args()
-    data = report(args.directory, read(args.reference), read(args.previous))
+    earlier, current = args.pair.split("-")
+    base = HERE.parent / "readers64"
+    data = report(args.directory, read(args.reference or base / f"results{current}.json"),
+                  read(args.previous or base / f"results{earlier}.json"), args.pair)
     if args.write:
         with args.write.open("x") as out:
             print(json.dumps(data, indent=2), file=out)

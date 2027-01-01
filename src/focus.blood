@@ -35,6 +35,7 @@ priv struct FocusPage {
     heading: Option<u64> = .None
     peak: u64 = 0
     longest: u64 = 0
+    reviews: bool = false
 }
 
 priv fn focus_has(mark: str, words: [str]) -> bool {
@@ -127,6 +128,7 @@ priv fn focus_scan(page: bsoup.Soup, mut scan: FocusPage, mut skipped: Vec<bsoup
             let role = signal(page,node,"role","")
             let mark = if classes.is_empty() && id.is_empty() && role.is_empty() { "" }
                 else { std.text.ascii_lower_str("$id $classes $role") }
+            if !scan.reviews && mark.contains("reviews") { scan.reviews = true }
             let flags = focus_flags(tag,mark,parent.flags)
             let depth = if at == 0 { 0u64 } else { parent.depth+1 }
             let child = FocusSpan { node, parent: at, first: scan.runs.len(), depth, flags, header_cell: tag == "th" }
@@ -225,6 +227,12 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         let hits = selected[b]-selected[a]
         if hits == b-a { continue }
         let tag = page.name(span.node)
+        if tag == "ul" || tag == "ol" {
+            if focus_list(page,scan,span,selected) {
+                for i in a..b { keep[i] = true }
+            }
+            continue
+        }
         let table = tag == "table" && span.header_cell
         let paragraph = tag == "p" && b-a <= 48
         if !table && !paragraph && tag != "pre" && tag != "tr" { continue }
@@ -280,7 +288,11 @@ priv fn write_focus_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
         selected.push(accepted)
     }
     if !readable { return write_main_markdown(mut page)? }
+    focus_document(page,scan,selected.view_of(),mut keep)
     focus_complete(page,scan,selected.view_of(),mut keep)
+    focus_navigation(page,scan,mut keep)
+    focus_product_reviews(page,scan,selected.view_of(),mut keep)
+    focus_product_widgets(page,scan,mut keep)
     for i in 0..scan.runs.len() {
         if !keep[i] { page.decompose(scan.runs[i].node) }
     }

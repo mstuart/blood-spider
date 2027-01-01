@@ -1,0 +1,38 @@
+namespace spider
+
+priv fn focus_trail_menu() -> str {
+    let item = "<trail-link href='/road'>Old road survey archives</trail-link>"
+    "<nav>${item.repeat(64)}</nav>"
+}
+
+priv fn focus_trail_prose() -> str {
+    "<p>Walk through the field and cross the stream at the stone bridge before taking the path to the summit.</p>".repeat(4)
+}
+
+test "focus drops an external custom link menu on either side of a story" {
+    let story = "<main><h1>Ridge walk</h1><article>${focus_trail_prose()}</article></main>"
+    let menu = focus_trail_menu()
+    let out = focus_markdown("$menu$story$menu")?
+    assert !out.contains("Old road") && out.contains("stone bridge")
+    let site = focus_markdown("<body class='search-enabled'>$menu$story</body>")?
+    assert !site.contains("Old road") && site.contains("stone bridge")
+}
+
+test "focus protects a directory and navigation inside the primary landmark" {
+    let menu = focus_trail_menu()
+    let prose = focus_trail_prose()
+    assert focus_markdown(menu)?.contains("Old road")
+    assert focus_markdown("<main>$menu$prose</main>")?.contains("Old road")
+    assert focus_markdown("$menu$prose")?.contains("Old road")
+    for tag in ["form", "aside", "header"] {
+        assert focus_markdown("$menu<main><$tag>$prose</$tag></main>")?.contains("Old road")
+    }
+}
+
+test "focus protects navigation containing prose or unlinked custom text" {
+    let story = "<main><h1>Ridge walk</h1><article>${focus_trail_prose()}</article></main>"
+    let plain = focus_trail_menu().replace(" href='/road'", "")
+    let mixed = focus_trail_menu().replace("</nav>", "<p>The survey index includes maps from three separate expeditions along the original wagon road.</p></nav>")
+    assert focus_markdown("$plain$story")?.contains("Old road")
+    assert focus_markdown("$mixed$story")?.contains("Old road")
+}

@@ -1,0 +1,56 @@
+namespace spider
+
+// A review collection is useful on its own. Suppress it only after
+// keeping a substantial product description in the same container.
+priv fn focus_has_reviews(page: bsoup.Soup, scan: FocusPage, i: u64) -> bool {
+    let start = i+1
+    let stop = scan.spans[i].end
+    let next = scan.spans[i].first
+    let count = 0u64
+    for j in start..scan.spans.len() {
+        let part = scan.spans[j]
+        if part.first >= stop { break }
+        if part.first < next || part.end == part.first { continue }
+        let tag = page.name(part.node)
+        if tag != "article" && tag != "li" { continue }
+        let mark = article_marker(page,part.node)
+        if !mark.split_whitespace().any({ word => word == "review" || word == "product-review" }) { continue }
+        count += 1
+        if count >= 2 { return true }
+        next = part.end
+    }
+    false
+}
+
+priv fn focus_product_reviews(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
+    if !scan.reviews { return }
+    let description: Option<u64> = .None
+    let stop = 0u64
+    for i in 1..scan.spans.len() {
+        let span = scan.spans[i]
+        if span.first < stop || span.end == span.first || (span.flags & (2 | 4 | 8 | 512)) != 0 { continue }
+        let before = scan.sums[span.first]
+        let after = scan.sums[span.end]
+        if after.bytes-before.bytes < 240 { continue }
+        let tag = page.name(span.node)
+        if tag != "article" && tag != "section" && tag != "div" { continue }
+        let mark = article_marker(page,span.node)
+        if description == .Some(span.parent) &&
+            mark.split_whitespace().any({ word => word == "product-reviews" || word == "tab-reviews" ||
+                word == "woocommerce-tabs-panel--reviews" }) {
+            stop = span.end
+            if focus_has_reviews(page,scan,i) {
+                for k in span.first..span.end { keep[k] = false }
+            }
+            continue
+        }
+        if after.long-before.long < 2 || selected[span.end]-selected[span.first] < 2 { continue }
+        if !md_product_detail(mark) {
+            if tag != "article" || (span.flags & 2048) == 0 || mark.contains("review") { continue }
+            let parent = article_marker(page,scan.spans[span.parent].node)
+            if !parent.split_whitespace().any({ word => word == "product" }) { continue }
+        }
+        description = .Some(span.parent)
+        stop = span.end
+    }
+}

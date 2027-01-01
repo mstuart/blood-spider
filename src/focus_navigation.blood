@@ -1,0 +1,52 @@
+namespace spider
+
+// A directory may itself be the content. Only discard a menu when the
+// reader already retained substantial prose in a separate main or article.
+priv fn focus_story_prose(page: bsoup.Soup, scan: FocusPage, keep: [bool]) -> bool {
+    let count = 0u64
+    for i in 0..scan.runs.len() {
+        if !keep[i] || scan.sums[i+1].long == scan.sums[i].long { continue }
+        let run = scan.runs[i]
+        let flags = scan.spans[run.span].flags
+        if (flags & (1024u64 | 2048)) == 0 || (flags & 256) == 0 ||
+            (flags & (2 | 4 | 8 | 512)) != 0 { continue }
+        if focus_has_text(page.data(run.node)) {
+            count += 1
+            if count >= 2 { return true }
+        }
+    }
+    false
+}
+
+// Custom links lack the anchor flag used by the model. Look for a large
+// nav dominated by these elements, without counting nested labels twice.
+// Spans are in preorder, so the outer nav ranges are disjoint.
+priv fn focus_navigation(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<bool>) {
+    let stop = 0u64
+    let story = false
+    for i in 0..scan.spans.len() {
+        let nav = scan.spans[i]
+        if nav.first < stop || nav.end-nav.first < 16 || (nav.flags & 2) == 0 ||
+            (nav.flags & (1024u64 | 2048)) != 0 || page.name(nav.node) != "nav" { continue }
+        stop = nav.end
+        if scan.sums[stop].long != scan.sums[nav.first].long { continue }
+        let links = 0u64
+        let next = nav.first
+        let start = i+1
+        for j in start..scan.spans.len() {
+            let span = scan.spans[j]
+            if span.first >= stop { break }
+            if span.first < next || span.first == span.end { continue }
+            if page.has_attr(span.node,"href") && tag_name(page,span.node).contains("-") {
+                links += 1
+                next = span.end
+            }
+        }
+        if links < 16 || links*2 < stop-nav.first { continue }
+        if !story {
+            if !focus_story_prose(page,scan,keep.view_of()) { return }
+            story = true
+        }
+        for j in nav.first..stop { keep[j] = false }
+    }
+}

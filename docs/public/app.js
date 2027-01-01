@@ -5,18 +5,33 @@ const nav = document.querySelector("#site-nav");
 const dialog = document.querySelector("dialog");
 const input = dialog.querySelector("input");
 const results = dialog.querySelector("#results");
+const searchStatus = dialog.querySelector('[role="status"]');
 function toggleMenu(open) {
   nav.classList.toggle("open", open);
   menu.setAttribute("aria-expanded", String(open));
+  if (open) {
+    nav.querySelector("a").focus();
+  }
 }
 menu.addEventListener("click", () =>
   toggleMenu(!nav.classList.contains("open"))
 );
-document.addEventListener("click", (event) => {
-  if (!event.target.closest(".head")) {
+function closeOutsideMenu(event) {
+  if (
+    nav.classList.contains("open") &&
+    !event.target.closest("#menu, #site-nav")
+  ) {
     toggleMenu(false);
   }
-});
+}
+function returnToMenu() {
+  if (nav.classList.contains("open")) {
+    toggleMenu(false);
+    menu.focus();
+  }
+}
+document.addEventListener("click", closeOutsideMenu);
+document.addEventListener("focusin", closeOutsideMenu);
 theme.addEventListener("click", () => {
   const next = page.dataset.theme === "dark" ? "light" : "dark";
   page.dataset.theme = next;
@@ -81,7 +96,8 @@ function search() {
         .map(({ entry }) => entry)
     : window.docIndex.filter((entry) => !entry.href.includes("#"));
   results.replaceChildren();
-  for (const entry of entries.slice(0, 10)) {
+  const visible = entries.slice(0, 10);
+  for (const entry of visible) {
     const link = document.createElement("a");
     link.href = entry.href;
     link.textContent = entry.title;
@@ -91,14 +107,18 @@ function search() {
     link.addEventListener("click", () => dialog.close());
     results.append(link);
   }
-  if (!entries.length) {
-    const message = document.createElement("p");
-    message.textContent = "No results. Try “witness” or “crawl”.";
-    results.append(message);
+  const count = entries.length;
+  searchStatus.classList.toggle("visually-hidden", count > 0);
+  if (!count) {
+    searchStatus.textContent = "No results. Try “witness” or “crawl”.";
+  } else if (count > visible.length) {
+    searchStatus.textContent = `Showing ${visible.length} of ${count} results.`;
+  } else {
+    searchStatus.textContent = count === 1 ? "1 result." : `${count} results.`;
   }
 }
 function openSearch() {
-  toggleMenu(false);
+  returnToMenu();
   input.value = "";
   search();
   dialog.showModal();
@@ -129,9 +149,8 @@ document.addEventListener("keydown", (event) => {
     navigateResults(event);
     return;
   }
-  if (event.key === "Escape" && nav.classList.contains("open")) {
-    toggleMenu(false);
-    menu.focus();
+  if (event.key === "Escape") {
+    returnToMenu();
   }
   if (
     event.key === "/" ||
@@ -142,13 +161,22 @@ document.addEventListener("keydown", (event) => {
   }
 });
 const sections = [...document.querySelectorAll("article h2")];
-const anchors = [...document.querySelectorAll("aside a")];
+const anchors = document.querySelectorAll("aside a, .jump a");
+let currentSection;
 function highlightSection() {
-  const active = sections.findLastIndex(
+  const active = sections.findLast(
     (section) => section.getBoundingClientRect().top <= 150
   );
-  for (const [index, anchor] of anchors.entries()) {
-    anchor.classList.toggle("active", index === active);
+  if (active === currentSection) {
+    return;
+  }
+  currentSection = active;
+  for (const anchor of anchors) {
+    if (active && anchor.hash === `#${active.id}`) {
+      anchor.setAttribute("aria-current", "location");
+    } else {
+      anchor.removeAttribute("aria-current");
+    }
   }
 }
 if (anchors.length) {

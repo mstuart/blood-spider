@@ -80,16 +80,17 @@ def check(root):
 
     # GitHub source links resolve against this checkout, including directory READMEs.
     sources = {path: page.links for path, page in pages.items()}
-    sources[readme] = markdown(readme)[1]
+    for path in (readme, root / "docs/README.md", root / "examples/README.md", root / "CONTRIBUTING.md"):
+        sources[path] = markdown(path)[1]
     errors = checked = 0
     for source, links in sources.items():
         for line, href in links:
             url = urlsplit(href)
             path, fragment = unquote(url.path), unquote(url.fragment)
-            if source == readme:
+            if source.suffix == ".md":
                 if url.scheme or url.netloc or path.startswith("/"):
                     continue
-                target = root / path if path else source
+                target = source.parent / path if path else source
             elif url.hostname == "github.com" and (match := re.fullmatch(
                 r"/mstuart/blood-spider/(?:blob|tree)/main/(.*)", path
             )):
@@ -106,7 +107,7 @@ def check(root):
             if problem := issue(root, target.resolve(), fragment, pages):
                 errors += 1
                 print(f"{source.relative_to(root)}:{line}: {href}: {problem}", file=sys.stderr)
-    print(f"Checked {checked} links across {len(pages)} HTML pages and README.md. Found {errors} errors.")
+    print(f"Checked {checked} links across {len(pages)} HTML pages and {len(sources) - len(pages)} Markdown files. Found {errors} errors.")
     return int(bool(errors))
 
 

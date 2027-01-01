@@ -199,7 +199,10 @@ def check_collections(run, site, origin, folder, binary):
     assert markup.count("Named") == markup.count("Default") == 1
     assert not any(text in markup for text in ("Unused", "Skipped", "temporary-value", "123-987", "<slot"))
 
-    collect = dict(collect="x-list i", loadMore="x-list button", stableMs=150, timeoutMs=1500)
+    # The replacement fixture fetches a response and re-enables its
+    # control on a timer. Use the normal round budget for this success
+    # path. The explicit deadline tests below still use short budgets.
+    collect = dict(collect="x-list i", loadMore="x-list button", stableMs=150)
     scroll = dict(collect="p", scroll=True, stableMs=100, timeoutMs=800)
     # /scroll schedules its update 250 ms after the scroll event. Allow
     # time for event delivery and a stable sample on busy Chromium runners.
@@ -210,9 +213,11 @@ def check_collections(run, site, origin, folder, binary):
         page("/scroll", delayed_scroll, includeHtml=False),
         page("/scroll", dict(delayed_scroll, maxRounds=1)),
         capture="text")
-    shadow, plain, quiet = run(
+    shadow, plain = run(
         page("/replace", collect, {"extract": "x-list i"}, includeShadow=True),
         page("/replace", dict(collect, limit=2)),
+        capture="text")
+    quiet, = run(
         page("/quiet", dict(wait="p", minCount=2, stableMs=200), {"extract": "p"},
              dict(collect="p", loadMore="button", timeoutMs=800), dict(scroll, attr="missing")),
         capture="text")
@@ -313,7 +318,7 @@ def check_collections(run, site, origin, folder, binary):
 
     commands = [dict(op="open", url=origin + "/replace"),
                 dict(op="wait", selector="x-list i", stableMs=100, minCount=2),
-                dict(op="collect", selector="x-list i", loadMore="x-list button", timeoutMs=1500),
+                dict(op="collect", selector="x-list i", loadMore="x-list button"),
                 dict(op="capture", includeShadow=True), dict(op="capture", includeShadow="flatten"),
                 dict(op="navigate", url=example["url"]),
                 dict(op="collect", selector="li", keyAttr="data-id", fields=keyed["fields"],

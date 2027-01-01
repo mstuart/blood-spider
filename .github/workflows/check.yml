@@ -99,6 +99,10 @@ jobs:
         run: |
           python3 -IBS benchmarks/frontier_store/test.py
           python3 -IBS benchmarks/frontier_store/run.py --verify benchmarks/frontier_store/results.json
+          python3 -IBS benchmarks/frontier_retry/test.py
+          python3 -IBS benchmarks/frontier_retry/run.py --verify benchmarks/frontier_retry/results.json
+          python3 -IBS benchmarks/rolling_failures/test.py
+          python3 -IBS benchmarks/rolling_failures/run_failures.py --verify benchmarks/rolling_failures/results.json
           python3 -IBS benchmarks/small_rolling/test.py
           python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/results.json
           python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/contended.json
@@ -408,6 +412,7 @@ jobs:
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
+          python3 -IB scripts/rolling_failures.py ./spider ./spider-pool
           python3 -IBS scripts/rolling_budget.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool
           python3 -B scripts/frontier_https.py ./spider ./spider-pool

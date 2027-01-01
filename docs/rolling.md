@@ -54,13 +54,29 @@ If Spider reports `CrawlError.Limit` on a large HTTPS window, try `--window 16`.
 
 Leave off `--rolling` to wait for a complete window before emitting results. A failed exchange then discards that window. A positive robots delay forces serial operation in either mode.
 
+## Continue after a child request fails
+
+Add `--keep-going` if a missing or unavailable child page should leave a gap in your results while other pages continue. For example, run this against a local site you control that links to both a working page and a missing page.
+
+```sh
+./spider crawl http://127.0.0.1:8000/ --stream --rolling --keep-going \
+  --css h1 --depth 1 --limit 65 --jobs 4 --window 16 --delay-ms 0 --retries 0 \
+  --journal local-run --stats requests.json > headings.jsonl
+```
+
+If the seed succeeds and one child returns 404, expect the other headings in discovery order, a failure in `requests.json` and exit code `1`. Each failure has a zero-based visit index. Index zero is the seed. [Check the report](journal.md) before using the output as a complete result.
+
+The same option works with `--rolling-per-worker` on HTTP and with `--rolling --https-pool ./spider-pool` on HTTPS. A failed child still occupies its place in the window until earlier pages finish. A failed seed, a server backoff request on a retryable response, an invalid worker reply or a failed journal write can still end the crawl with code `2`. The stats file may then describe an earlier run.
+
+To recover after an interruption, repeat the command with `--resume` and a new output path. Spider replays saved results and continues with pending URLs. It skips committed failures. To retry those pages in a later crawl, use a new journal.
+
 ## Options and failures
 
 Both rolling options support raw pages, CSS, XPath, a schema, or one reader. To use a reader, replace `--css h1` in any example above with [`--articles`](articles.md), [`--collections`](collections.md), or [`--discover`](discover.md). You can add `--filter-controls` to `--collections`.
 
 Article and collection readers skip pages with no matching text. Discovery writes a report for every page and exits with `1` if the crawl finds no items or any report contains JSON-LD issues. Spider still follows eligible links on pages that yield no results.
 
-Both protocols require zero delay and zero retries. Use [`--journal DIR`](journal-window.md) to save each page before Spider writes its rows. Omit cookies, `--state`, automatic throttling, renderers, `--detail`, and `--keep-going`. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots, and path checks.
+Both protocols require zero delay and zero retries. Use [`--journal DIR`](journal-window.md) to save each page before Spider writes its rows. Omit cookies, `--state`, automatic throttling, renderers and `--detail`. Positive robots crawl delays force serial operation. Redirects wait for current requests to drain and use the usual origin, robots, and path checks.
 
 Each timeout starts when a worker opens a request. A retryable status with a nonempty `Retry-After` header stops admission without waiting for the body. A fatal error cancels outstanding work. Previously written lines remain valid, and the command exits with an error. Treat those lines as a partial result.
 

@@ -10,7 +10,8 @@ test "prose recovers a headed story divided into long lines in an otherwise empt
     let md = prose_markdown(html)?
     assert md.starts_with("## The bridge reopens today")
     assert md.contains("*$line*")
-    assert md.contains("More tomorrow.")\n    assert !md.contains(" ")
+    assert md.contains("More tomorrow.")
+    assert !md.contains(" ")
     assert prose_text(html)?.contains(POSTBACK_END)
     let doc = large_reader_document(html, "prose")?
     assert render_prose(mut doc, true)? == md

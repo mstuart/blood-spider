@@ -175,12 +175,14 @@ test "mixed memory follows a unique column only at 75 in either approval order" 
             moved.replace("<th>Tax","<th hidden>Tax"), moved.replace("<th>Tax","<th colspan=1>Tax"),
             moved.replace(">51<",">bad<"), moved.replace("<td>51","<td hidden>51"),
             moved.replace("<td>51","<td id=cost>51"), moved.replace("<td>6","<td data-field=cost>6"),
-            moved.replace(">51<","><table><tr><td>51</td></tr></table><"),
+            moved.replace(">51<","><table><caption>51</caption></table><"),
             moved.replace("<td>51</td>",""), moved.replace("<td>51","<td><s>19</s>51"),
         ] {
             let cost = extract_memory(bad,memory,75)?[0].fields[1]
             assert cost.status == "drift" && cost.value.is_empty()
         }
+        let nested = moved.replace(">51<","><table><tr><td>51</td></tr></table><")
+        assert extract_memory(nested,memory,75)?[0].fields[1].status == "ambiguous"
         assert (try extract_memory(moved.replace("key=A","key=B"),memory,75)) is .Err(ExtractError.Key)
     }
 }

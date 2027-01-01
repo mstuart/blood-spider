@@ -1,0 +1,61 @@
+namespace spider
+
+priv const POSTBACK_START: str = "<form method='POST'><input type='hidden' name='__VIEWSTATE' value='private'>"
+priv const POSTBACK_LEAD: str = "After a week of heavy rain the river finally receded enough for the engineers to inspect the railway bridge on foot."
+priv const POSTBACK_BODY: str = "The inspection team found several loose stones along the bank but reported no damage to the bridge or its foundations."
+priv const POSTBACK_END: str = "Regular trains will begin running again on Monday morning once the crews have removed the last of their equipment."
+
+test "prose reads a dominant unmarked column inside a postback form" {
+    let first = "<p><strong>$POSTBACK_LEAD</strong><span hidden>Draft</span></p>"
+    let middle = "<a name='chapter'><p>$POSTBACK_BODY</p></a>"
+    let last = "<p><a name='end'>$POSTBACK_END</a> <a href='/map'>Map</a></p>"
+    let body = "<main><section><div>$first$middle$last<p>More tomorrow.</p></div></section></main>"
+    let other = "<div><input type='text'><p>Read our daily newsletter for more information about this morning's news.</p></div>"
+    let html = "$POSTBACK_START$other$body</form>"
+    let plain = "$POSTBACK_LEAD\n$POSTBACK_BODY\n$POSTBACK_END Map\nMore tomorrow."
+    let markdown = "**$POSTBACK_LEAD**\n\n$POSTBACK_BODY\n\n$POSTBACK_END [Map](/map)\n\nMore tomorrow.\n"
+    assert prose_text(html)? == plain
+    assert prose_markdown(html)? == markdown
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, false)? == plain
+    let other_doc = large_reader_document(html, "prose")?
+    assert render_prose(mut other_doc, true)? == markdown
+    assert prose_text("$html<p>Existing story.</p>")? == "Existing story."
+}
+
+test "prose preserves direct postback paragraphs and quotation ownership" {
+    let quote = "<blockquote><p>$POSTBACK_BODY</p><p hidden>Draft</p></blockquote>"
+    let html = "$POSTBACK_START<h1>Bridge</h1><p>$POSTBACK_LEAD</p>$quote<p>$POSTBACK_END</p></form>"
+    assert prose_text(html)? == "$POSTBACK_LEAD\n$POSTBACK_BODY\n$POSTBACK_END"
+    assert prose_markdown(html)? == "$POSTBACK_LEAD\n\n> $POSTBACK_BODY\n\n$POSTBACK_END\n"
+}
+
+test "prose requires one postback with a direct hidden state field" {
+    let body = "<div><p>$POSTBACK_LEAD</p><p>$POSTBACK_BODY</p><p>$POSTBACK_END</p></div>"
+    let field = "<input type='hidden' name='__VIEWSTATE'>"
+    for start in ["<form>$field", "<form method='get'>$field", "<form method='post'>",
+        "<form method='post'><input name='__VIEWSTATE'>", "<form method='post'><div>$field</div>",
+        "<form method='post'><input type='hidden' name='__EVENTTARGET'>",
+        "<form role='search'></form>$POSTBACK_START", "<form method='post' action='/login'>$field"] {
+        let html = "$start$body</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
+test "prose declines ambiguous and interactive postback content" {
+    let pair = "<p>$POSTBACK_LEAD</p><p>$POSTBACK_BODY</p>"
+    let parts = "$pair<p>$POSTBACK_END</p>"
+    let body = "<div>$parts</div>"
+    let linked = "<p><a href='/other'>$POSTBACK_END</a></p>"
+    for inside in ["$body$body", "$body<section>$pair</section>", "$body<article>Title</article>",
+        "$pair$linked", "$pair<p hidden>$POSTBACK_END</p>", "<div hidden>$body</div>",
+        "<div class='related'>$body</div>", "<fieldset>$body</fieldset>", "<a href='/next'>$body</a>",
+        "$parts<input>", "$parts<button>Vote</button>", "$parts<div><textarea>Draft</textarea></div>",
+        "<div>$parts<span role='textbox'>Draft</span></div>", "$parts<p><em><label>Vote</label></em></p>",
+        "<input type='password'>$body", "<input type='email'>$body", "<input type='search'>$body"] {
+        let html = "$POSTBACK_START$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

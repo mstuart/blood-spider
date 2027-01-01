@@ -159,7 +159,9 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
         parent = node
         cursor = page.first_child(node)
     }
-    let body = story ?? return .None
+    // Return the form only when no story was marked. A rejected story,
+    // competing markers or a password prompt must never trigger a retry.
+    let body = story ?? return .Some(form)
     if passages < 2 && !prose_form_lines(page, body) { return .None }
     .Some(body)
 }
@@ -174,16 +176,23 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
         return move nodes
     }
     let found: Option<bsoup.Node> = .None
+    let forms = 0u64
     let cursor = page.root()
     while page.next_element(cursor) is .Some(node) {
         cursor = node
-        if !(page.kind(node) is .Tag) || page.name(node) != "form" || !prose_outer_form(page, node) { continue }
+        if !(page.kind(node) is .Tag) || page.name(node) != "form" { continue }
+        forms += 1
+        if !prose_outer_form(page, node) { continue }
         if found is .Some(_) { return [] }
         found = .Some(node)
     }
     let form = found ?? return []
     let prune: Vec<bsoup.Node> = []
     let story = prose_form_story(page, form, mut prune) ?? return []
+    if story == form {
+        if forms != 1 { return [] }
+        return prose_postback(mut page, form)?
+    }
     for node in prune { page.decompose(node) }
     let tail: Vec<bsoup.Node> = [story]
     try { page.insert_after(form, tail)? } catch { _ => fail ExtractError.Html }

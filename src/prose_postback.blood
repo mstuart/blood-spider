@@ -1,0 +1,102 @@
+namespace spider
+
+// A single page-wide POST with a direct Web Forms state field. Never
+// inspect field values or infer a postback from a form name or URL.
+priv fn prose_postback_state(page: bsoup.Soup, form: bsoup.Node) -> bool {
+    if !signal(page, form, "method", "").trim().eq_ignore_ascii_case("post") { return false }
+    for node in page.children(form) {
+        if page.kind(node) is .Tag && page.name(node) == "input" &&
+            signal(page, node, "type", "").eq_ignore_ascii_case("hidden") &&
+            signal(page, node, "name", "") == "__VIEWSTATE" { return true }
+    }
+    false
+}
+
+priv struct PostbackRun {
+    blocks: Vec<bsoup.Node> = []
+    passages: u64 = 0
+    words: u64 = 0
+}
+
+priv struct PostbackScan {
+    root: Option<bsoup.Node> = .None
+    story: PostbackRun = PostbackRun {}
+    total: u64 = 0
+}
+
+// Only anchors with destinations are links. Older documents often put
+// entire paragraphs inside a named bookmark. Ignore hidden inline text
+// in exactly the same way as the two renderers.
+priv fn prose_postback_text(page: bsoup.Soup, root: bsoup.Node, depth: u64,
+    linked: bool, mut plain: u64, mut links: u64) -> bool {
+    if depth >= 64 { return false }
+    for node in page.children(root) {
+        if page.kind(node) is .Text | .CData {
+            let words = prose_size(page.data(node))
+            if linked { links += words } else { plain += words }
+            continue
+        }
+        if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+        let tag = page.name(node)
+        if prose_form_control(page, node) || (md_block(tag) && tag != "p") { return false }
+        let anchor = tag == "a" && page.has_attr(node, "href")
+        if !prose_postback_text(page, node, depth+1, linked || anchor, mut plain, mut links) { return false }
+    }
+    true
+}
+
+// Count each paragraph or quotation under its immediate layout parent.
+// A quotation owns all its paragraphs, so it cannot also be a competing
+// container. Never aggregate sibling columns to manufacture a story.
+priv fn prose_postback_scan(page: bsoup.Soup, root: bsoup.Node, depth: u64,
+    mut run: PostbackRun, mut scan: PostbackScan) -> bool {
+    if depth >= 64 { return false }
+    for node in page.children(root) {
+        if !(page.kind(node) is .Tag) || prose_omit(page, node) || prose_form_control(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "a" && !page.has_attr(node, "href") && page.has_attr(node, "name") {
+            if !prose_postback_scan(page, node, depth+1, mut run, mut scan) { return false }
+        } else if tag == "div" || tag == "main" || tag == "section" {
+            if !prose_column_allowed(page, node) || md_story_module(article_marker(page, node)) { continue }
+            let child = PostbackRun {}
+            if !prose_postback_scan(page, node, depth+1, mut child, mut scan) { return false }
+        } else if tag == "p" || tag == "blockquote" {
+            let plain = 0u64
+            let links = 0u64
+            if !prose_postback_text(page, node, 0, false, mut plain, mut links) { continue }
+            if plain == 0 || links > plain { continue }
+            if plain >= 10 && links * 4 <= plain {
+                run.passages += 1
+                run.words += plain
+                scan.total += plain
+            }
+            if run.blocks.len() >= 20000 { return false }
+            run.blocks.push(node)
+        }
+    }
+    if page.name(root) != "a" && run.passages >= 3 && run.words >= 60 {
+        if scan.root.is_some() { return false }
+        scan.root = .Some(root)
+        scan.story = std.mem.replace(mut run, PostbackRun {})
+    }
+    true
+}
+
+// A postback can also serve a questionnaire. Require one dominant run
+// with no controls anywhere in its container. Move just the disjoint
+// blocks so Markdown pruning can still remove the whole surrounding form.
+priv fn prose_postback(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node> fails { ExtractError } {
+    if !prose_postback_state(page, form) { return [] }
+    let scan = PostbackScan {}
+    let run = PostbackRun {}
+    if !prose_postback_scan(page, form, 0, mut run, mut scan) { return [] }
+    let story = scan.root ?? return []
+    if scan.story.words * 4 < scan.total * 3 { return [] }
+    for node in page.descendants(story) {
+        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "button" || tag == "textarea" || tag == "select" || prose_form_control(page, node) { return [] }
+    }
+    try { page.insert_after(form, scan.story.blocks)? } catch { _ => fail ExtractError.Html }
+    move scan.story.blocks
+}

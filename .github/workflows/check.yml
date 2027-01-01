@@ -101,6 +101,7 @@ jobs:
           "$py" -m pip install --only-binary=:all: -r benchmarks/competition/requirements.txt
           "$py" -I -B benchmarks/competition/run.py --spider ./spider --require-complete > "$RUNNER_TEMP/results.json"
           "$py" -m pip install --only-binary=:all: -r benchmarks/markdown/requirements.txt
+          "$py" -I -B benchmarks/ispras/test.py
           "$py" -I -B benchmarks/markdown/test.py
           "$py" -I -B benchmarks/markdown/run.py --verify benchmarks/markdown/results.json
           "$py" -I -B benchmarks/markdown/check.py ./spider
@@ -298,7 +299,6 @@ jobs:
           "$py" -I -B scripts/xpath_parent.py ./spider
           "$py" -I -B scripts/xpath_groups.py ./spider
           "$py" -I -B benchmarks/daniel/test_preview_losses.py
-          "$py" -I -B benchmarks/ispras/test.py
           "$py" -I -B benchmarks/positions/verify.py
           "$py" -m pip install --only-binary=:all: -r spider_extract/requirements.txt -r spider_ops/requirements.txt
           sudo apt-get update

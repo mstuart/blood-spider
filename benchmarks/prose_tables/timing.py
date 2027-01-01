@@ -24,6 +24,9 @@ from run import READERS, canonical, digest, require
 
 CASES = ("linked_77x2", "numeric_4843x4")
 ROUNDS = 8
+# The published timing digest commits to the original runner, Python
+# binding, quality report, full schedule, durations and derived medians.
+ARCHIVE_050 = "03c1a37a5262ab2311a78407a7e2a50031dd06e35796f3bdccb478b7129cdd30"
 CLIENT = BINDING / "blood_spider/__init__.py"
 
 
@@ -106,6 +109,13 @@ def measure(quality, pages, binaries):
 
 def verify(quality, saved):
     expected = report(quality, saved["environment"], saved["rounds_ns"])
+    if saved.get("timing_sha256") == ARCHIVE_050:
+        # Rebuild the historical record with its actual source identities.
+        # Check the pin again after deriving every measurement from the rows.
+        del expected["timing_sha256"]
+        for name in ("runner_sha256", "client_sha256"):
+            expected[name] = saved.get(name)
+        expected["timing_sha256"] = digest(canonical(expected))
     require(canonical(saved) == canonical(expected), "timing report changed")
 
 

@@ -1,6 +1,6 @@
 # Benchmark Blood Spider
 
-[Check the preliminary results for author profiles and reader replies](wcxb/boundaries/). See which articles improved, what the reader missed and how much memory each worker retained.
+[Check whether author profiles and reader replies belong in a story](wcxb/boundaries/). Compare the experimental reader with 0.70, Trafilatura and Go Readability.
 
 [Compare Spider 0.70 with Trafilatura and Go Readability](regions/READERS70.md) on known articles and mixed pages. [Check three changes to batch processing](reader_throughput/FRAMES70.md) separately and together.
 

@@ -156,6 +156,9 @@ test("the agent index links to every Markdown guide and preserves code", async (
   expect(index).toContain("agents.md#handle-the-exit-code");
   expect(index).toContain("agents.md#check-a-saved-article-before-answering");
   expect(index).toContain("agents.md#check-which-items-a-finding-covers");
+  expect(index).toContain(
+    "agents.md#distinguish-an-announcement-from-a-suggestion"
+  );
   const files = new Set(
     Array.from(index.matchAll(markdownLink), (link) => link.groups.file)
   );

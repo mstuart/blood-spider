@@ -40,6 +40,7 @@ priv struct FocusPage {
     peak: u64 = 0
     longest: u64 = 0
     reviews: bool = false
+    comments: bool = false
 }
 
 priv fn focus_has(mark: str, words: [str]) -> bool {
@@ -177,6 +178,9 @@ priv fn focus_scan(page: bsoup.Soup, mut scan: FocusPage, mut skipped: Vec<bsoup
             let parent = scan.spans[at]
             if parent.depth >= MD_MAX_DEPTH-1 || scan.spans.len() >= 131072 { return false }
             let mark = focus_marker(page,node)
+            if !scan.comments && (tag == "div" || tag == "section") && mark.contains("comments") {
+                scan.comments = true
+            }
             if !scan.reviews && mark.contains("reviews") { scan.reviews = true }
             let tag_bits = focus_tag(mut scan,tag)
             let flags = focus_flags(mark,parent.flags | tag_bits)
@@ -359,6 +363,7 @@ priv fn write_focus_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
     focus_navigation(page,scan,mut keep)
     focus_product_reviews(page,scan,selected.view_of(),mut keep)
     focus_product_widgets(page,scan,mut keep)
+    focus_replies(page,scan,mut keep)
     for i in 0..scan.runs.len() {
         if !keep[i] { page.decompose(scan.runs[i].node) }
     }

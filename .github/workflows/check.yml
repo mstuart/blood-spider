@@ -586,6 +586,7 @@ jobs:
             python3 -IBS "$a/frames.py" --reference "$a/all69.json" --verify "$a/frame-$name.json"
           done
           python3 -IBS benchmarks/reader_throughput/check70.py "$sha"
+          sh benchmarks/wcxb/boundaries/verify.sh
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

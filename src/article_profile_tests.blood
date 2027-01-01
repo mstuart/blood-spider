@@ -1,0 +1,52 @@
+namespace spider
+
+test "article omits secondary Person profiles and preserves the byline and later prose" {
+    let lead = corridor_text()
+    let end = "The next repair. $lead"
+    let bio = "Ellis has covered the regional transit system for the past decade."
+    let scope = "itemprop='author' itemscope itemtype='https://schema.org/Person'"
+    let description = "<div itemprop='description'><p>$bio</p></div>"
+    let photo = "<img itemprop='image' src='/portrait.jpg'>"
+    let social = "<a itemprop='sameAs' href='/ellis'>Contact Ellis</a>"
+    let panel = "<section $scope><span itemprop='name'>Ellis Reed</span>$photo$description</section>"
+    let other = "<div $scope>$description<div>$social</div><span itemscope><b>Transit desk</b></span></div>"
+    let byline = "<div $scope>By <span itemprop='name'>Ellis Reed</span></div>"
+    let head = "<meta name='author' content='Ellis Reed'><h1>Repairs</h1>"
+    let extended = panel.replace("</p>", "</p><p>Previously a reporter covering weather.</p><p>Based in the valley.</p>")
+    for card in [panel, extended, other.replace("https:", "http:")] {
+        let html = "<article>$head<p>$lead</p>$byline$card<p>$end</p></article>"
+        let story = article(html)?
+        assert story.author == "Ellis Reed" && story.title == "Repairs"
+        assert story.blocks == 3 && story.text == "$lead\n\nBy Ellis Reed\n\n$end"
+        assert markdown(html)?.contains(bio)
+        let plain = "<div><h1>Repairs</h1><p>$lead</p><p>$end</p>$card</div>"
+        assert article(plain)?.text == "$lead\n\n$end"
+    }
+}
+
+test "article keeps primary profiles, ambiguous scopes and profiles wrapping story text" {
+    let lead = corridor_text()
+    let bio = "Ellis reported on infrastructure for a local newspaper before moving to the coast."
+    let desc = "<p itemprop='description'>$bio</p>"
+    let photo = "<img itemprop='image' src='/portrait.jpg'>"
+    let scope = "itemprop='author' itemscope itemtype='https://schema.org/Person'"
+    let panel = "<div $scope>$photo$desc</div>"
+    let intro = "<article><h1>Railways</h1><p>$lead</p>"
+    let end = "<p>$lead</p></article>"
+    assert article("<main><h1>Ellis</h1>$panel</main>")?.text == bio
+    assert article("$intro$panel</article>")?.text.contains(bio)
+    assert article("<article><h1>Ellis</h1>$panel<p>$lead</p>$end")?.text.contains(bio)
+    let wide = ""
+    for _ in 0..80 { wide.push("<span></span>") }
+    let deep = ""
+    for _ in 0..20 { deep = "<span>$deep</span>" }
+    for other in [panel.replace("Person", "Organization"), panel.replace("schema.org", "example.org"),
+        panel.replace("itemscope", ""), panel.replace("author", "author articleBody"),
+        panel.replace(photo, ""), panel.replace(photo, "<span itemscope>$photo</span>"),
+        panel.replace(desc, "<div itemscope>$desc</div>"), panel.replace(desc, "<p>$bio</p>"),
+        panel.replace(desc, "<h4>Reporting</h4>$desc"), panel.replace(desc, "$desc<p>$lead</p>"),
+        panel.replace(desc, "<div class='story-body'>$desc</div>"),
+        panel.replace(desc, "$desc$wide"), panel.replace(desc, "$desc$deep")] {
+        assert article("$intro$other$end")?.text.contains(bio)
+    }
+}

@@ -61,24 +61,26 @@ The price check now reports `candidate`. Review the proposed value of `"29.00"` 
 
 ## Separate an announcement from replies
 
-When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Extract the operator’s announcement first.
+When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Use the CLI built from the same checkout as this example.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider markdown examples/friday-ferry.html --focus
+```
+
+Both results include **20:15 at South Pier**. The article JSON names Mina Vale and keeps two paragraphs. Focused Markdown also includes her biography. East Pier appears in that biography because she covered a trial there last summer.
+
+Check where each statement comes from.
 
 ```sh
 ./spider extract examples/friday-ferry.html --css '#article-body p' --values
-```
-
-Expect two paragraphs. The first confirms **20:15 at South Pier**. The second explains what to do with an existing ticket.
-
-Check the two other sources before quoting a departure time.
-
-```sh
 ./spider extract examples/friday-ferry.html --css '.comments li' --values
 ./spider extract examples/friday-ferry.html --css '[itemprop=description]' --values
 ```
 
-The first of three comments asks for **21:00**. The operator hasn’t announced that time. East Pier appears in the author’s biography because she covered a trial there last summer.
+The selectors return two announcement paragraphs, three replies and one biography. A passenger asks for a **21:00** sailing in the first reply. The operator hasn't announced that time. To read the whole exchange in context, run `./spider markdown examples/friday-ferry.html` without flags.
 
-For an agent, keep each piece of text with its source selector. Only the announcement supports a claim about the schedule. [Compare the experimental readers](../benchmarks/wcxb/boundaries/) to see how automatically selecting the story affects accuracy.
+Keep each quote with its selector when you send the results to an agent. Only the announcement supports a claim about the schedule. [Compare the readers](../benchmarks/wcxb/boundaries/) on saved articles and mixed pages.
 
 ## Check a list against the story
 

@@ -1,10 +1,10 @@
 # Where does the story end?
 
-A passenger asks for a 21:00 ferry in a comment. The timetable says 20:15. A byline links to the author's biography, which mentions the wrong pier for this trip. [Run the Friday ferry example](../../../examples/README.md#separate-an-announcement-from-replies) to check each source.
+Try the [Friday ferry example](../../../examples/README.md#separate-an-announcement-from-replies). The operator announces a 20:15 sailing from South Pier. A passenger asks for 21:00. The author's biography mentions East Pier. Which time and place would you put on a departure board?
 
-**Preliminary results.** This branch contains the 0.70 reader, a new local fixture and a regression test using selectors. The numbers below describe a separate experimental build. Its source and raw run records are still in the development checkout. You can check the example on this branch. You need the experimental build to reproduce the comparison.
-
-The candidate `article` reader can exclude a separate author profile after a story while keeping the byline. The candidate `markdown --focus` reader can omit marked lists of replies after a story. It still includes the biography in this example. Both readers preserve the 20:15 announcement.
+* Use [`article`](../../../docs/articles.md#keep-the-byline-separate-from-the-biography) for the announcement and byline. The experimental reader can leave out a separate author profile after the story.
+* Use [`markdown --focus`](../../../docs/pages/api.md#choose-a-markdown-reader) for formatted content. It can omit a marked list of replies after a story in the same main region. It still includes the biography in this example.
+* Use plain `markdown` or select `.comments li` when the discussion matters.
 
 ## What changed since 0.70?
 
@@ -12,14 +12,7 @@ On 775 articles, **six improved on both measures and 769 stayed the same**. Five
 
 On one mixed development page, focused Markdown shrank from 3,956 words to 232. It kept all 120 previously matched words and 117 matched four-token sequences. The other 354 WCXB pages matched 0.70.
 
-The baseline and candidate both report `spider 0.70.0`. Use the full SHA-256 digests to distinguish them.
-
-| Executable | SHA-256 |
-| --- | --- |
-| 0.70 | `7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9` |
-| Experiment | `b88acec9c4a058a658646dc522cff09445452e91d50f95d2f2516309664723c8` |
-
-[Compare the earlier build](../../regions/READERS70.md) before attributing a change to the new readers.
+Both builds report `spider 0.70.0`. The [candidate source](https://github.com/mstuart/blood-spider/commit/95d4ac4097a3f500455ccee4258c5dcd3c54b02a) predates the change to sibling loading boxes. The baseline SHA-256 starts with `7c93d5d1` and the candidate with `b88acec9`. The [verification script](check.py) pins both full digests. [Compare the earlier build](../../regions/READERS70.md) before attributing a change to the new readers.
 
 We used authorized local copies of Murrough Foley’s [Web Content Extraction Benchmark](../) (WCXB, CC BY 4.0) and OpenDataLab’s [WebMainBench](../../webmain/) (Apache 2.0). We used the 330 articles, 253 mixed pages and WebMainBench during development. We kept the other WCXB groups separate for this change. All groups have prior results. **These comparisons measure progress on known pages.** A new evaluation on unseen sites is still needed.
 
@@ -29,7 +22,7 @@ Word F1 balances missing words against extra words. Four-token F1 counts sequenc
 
 ### Articles
 
-Article results give each page equal weight. The optional [stream retry](../guides65/STREAMS.md) can join fragments when `article` returns an empty body.
+[Article results](articles.json) give each page equal weight. The optional [stream retry](../guides65/STREAMS.md) can join fragments when `article` returns an empty body.
 
 | WCXB articles | Word F1 | Four-token F1 | Empty | Errors | Word wins / losses / ties |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +39,7 @@ Across 775 articles, the paired 95% interval for Spider minus Trafilatura barely
 
 ### Mixed pages
 
-Focused Markdown results give each site equal weight. On the 253 development pages, word F1 rose from 0.7935 and four-token F1 rose from 0.7466. The [102-page comparison](../transfer/) reproduced every previous output.
+[Focused Markdown results](mixed.json) give each site equal weight. On the 253 development pages, word F1 rose from 0.7935 and four-token F1 rose from 0.7466. The [102-page comparison](../transfer/) reproduced every previous output.
 
 | Pages | Word F1 | Four-token F1 | Empty | Errors | Word wins / losses / ties |
 | --- | --- | --- | --- | --- | --- |
@@ -56,7 +49,7 @@ Focused Markdown results give each site equal weight. On the 253 development pag
 
 Trafilatura won more pages in **both WCXB groups**. Larger gains on fewer pages can raise the average. The paired 95% site intervals for the word F1 difference include zero in both groups (−0.0116 to +0.0382 and −0.0032 to +0.0735). Giving each page equal weight instead puts Spider at 0.7963 versus 0.7877 on 253 pages and 0.8481 versus 0.8181 on 102 pages.
 
-For WebMainBench, we reran Spider on all 5,593 pages. Every status, count and output digest matched the [earlier replay](../../regions/focus69.json). The full comparison reuses [verified Trafilatura results](../../regions/READERS69.md#what-changed-on-mixed-pages). We ran both readers again on the same 128-page sample for timing.
+For [WebMainBench](regions.json), we reran Spider on all 5,593 pages. Every status, count and output digest matched the [earlier replay](../../regions/focus69.json). The full comparison reuses [verified Trafilatura results](../../regions/READERS69.md#what-changed-on-mixed-pages). We ran both readers again on the [same 128-page sample](efficiency.json) for timing.
 
 ### How uncertain are the four-token scores?
 
@@ -94,8 +87,43 @@ Against 0.70, the candidate finished faster in four of six rounds on 253 pages (
 
 ## Did the reader choice matter?
 
-On the 150-page replay, `article` beat both `prose` (0.9478 word F1 and 0.9376 four-token F1, one empty) and `markdown --focus` (0.9211 and 0.9092, no empties). All three readers had zero errors. Trafilatura still led on both measures.
+On the [150-page replay](replay.json), `article` beat both `prose` (0.9478 word F1 and 0.9376 four-token F1, one empty) and `markdown --focus` (0.9211 and 0.9092, no empties). All three readers had zero errors. Trafilatura still led on both measures.
 
-Go Readability 2.1.3 returned text on every page. It scored 0.95436 word F1 and 0.94654 four-token F1 versus Spider’s 0.95528 and 0.94655. Neither had an error. The paired 95% word interval (−0.0207 to +0.0196) leaves the order uncertain. For this comparison we averaged each page’s four-token F1. The Go report also includes a separate aggregate score.
+[Go Readability 2.1.3](go.json) returned text on every page. It scored 0.95436 word F1 and 0.94654 four-token F1 versus Spider’s 0.95528 and 0.94655. Neither had an error. The paired 95% word interval (−0.0207 to +0.0196) leaves the order uncertain. For this comparison [the checker](check.py) averages each page’s four-token F1. The Go report also includes a separate aggregate score.
 
 Both native workers returned plain text. Spider finished faster in all four pairs (769.7 versus 90.3 pages/s) and retained less memory (8.7 versus 12.9 MiB). These numbers cover the 150 articles only. In the [earlier 388-page prose comparison](../../regions/READERS70.md#where-did-go-readability-lead), Go retained less memory than Spider with the default allocator.
+
+## Verify the saved numbers
+
+From the repository root with Python 3.12, run the following offline. The checks check the recorded counts and output digests, recalculate the scores and compare the two runs of the same 150 pages. They validate recorded timing samples. New timings require running the workers.
+
+```sh
+sh benchmarks/wcxb/boundaries/verify.sh
+```
+
+## Run the readers again
+
+Prepare the [WCXB checkout and Python environment](../../regions/READERS70.md#rerun-the-readers-on-your-machine), [WebMainBench inputs](../../regions/README.md) and [Go Readability worker](../../reader_throughput/peer_go/). Use CPython 3.12.14 on Linux. Set `py` to the virtual environment's Python, `WCXB` to the local checkout, `FULL` to the compressed WebMainBench JSONL, `GO_PEER` to the Go worker and `CPU` to one available logical CPU. Set `out` to an empty directory.
+
+Use the recorded [0.70 build](../../regions/READERS70.md) as `BEFORE` and the experimental build as `AFTER`. The comparison requires the exact baseline build. For a local candidate, supply its own digest. Disconnect from the network before measuring.
+
+```sh
+set -eu
+g=benchmarks/wcxb/guides65
+m=benchmarks/wcxb/mixed_sites
+c=benchmarks/wcxb/readers64
+r=benchmarks/regions
+sha=$(sha256sum "$AFTER" | cut -d' ' -f1)
+measure() { taskset -c "$CPU" "$py" -B "$@"; }
+
+measure "$g/article_next.py" --sha256 "$sha" --wcxb "$WCXB" \
+  --spider "$AFTER" --measure "$out/articles.json"
+measure "$m/next.py" --version 0.70.0 --after-sha256 "$sha" --wcxb "$WCXB" \
+  --before "$BEFORE" --after "$AFTER" --measure "$out/mixed.json"
+measure "$c/compare.py" --wcxb "$WCXB" --spider "$AFTER" --measure "$out/replay.json"
+measure "$g/go_peer.py" --wcxb "$WCXB" --reference "$out/replay.json" \
+  --spider "$AFTER" --go "$GO_PEER" --measure "$out/go.json"
+measure "$r/development.py" --focus --full "$FULL" --spider "$AFTER" --run "$out/regions.json"
+measure "$r/efficiency.py" --focus --full "$FULL" --spider "$AFTER" \
+  --reference "$r/focus69.json" --measure "$out/efficiency.json"
+```

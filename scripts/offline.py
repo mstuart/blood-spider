@@ -39,6 +39,19 @@ B = """<article id="B"><a href="/b">Pen</a><b>3.15</b><i>0</i><em>false</em><sma
 
 
 class Offline(unittest.TestCase):
+    def test_ferry_announcement_keeps_the_schedule_separate_from_a_request(self):
+        page = EXAMPLES / "friday-ferry.html"
+        story = self.result("article", page)
+        self.assertEqual((story["author"], story["blocks"]), ("Mina Vale", 2))
+        focused = self.cli("markdown", page, "--focus")
+        for text in [story["text"], focused]:
+            self.assertIn("20:15", text)
+            self.assertIn("South Pier", text)
+            self.assertNotIn("21:00", text)
+        self.assertNotIn("East Pier", story["text"])
+        self.assertIn("East Pier", focused)
+        self.assertIn("21:00", self.cli("markdown", page))
+
     def test_ferry_announcement_and_reader_requests_have_different_sources(self):
         page = EXAMPLES / "friday-ferry.html"
         schedule = self.result("extract", page, "--css", "#article-body p", "--values")

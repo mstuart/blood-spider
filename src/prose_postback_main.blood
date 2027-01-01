@@ -10,11 +10,11 @@ priv fn prose_postback_widget(page: bsoup.Soup, node: bsoup.Node, form: bsoup.No
         if cursor == form { return found }
         for key in ["id", "class"] {
             let raw = signal(page, cursor, key, "")
+            if prose_form_widget(raw, true) { return false }
             let i = 0u64
             while i < raw.len() {
                 let word = prose_marker_word(raw, mut i)
                 if word == wanted { found = true }
-                if word == "login" || word == "signin" || word == "password" { return false }
             }
         }
     }
@@ -30,7 +30,7 @@ priv fn prose_postback_main(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup
     let run = PostbackRun {}
     if !prose_postback_scan(page, form, 0, mut run, mut scan) { return [] }
     let story = scan.root ?? return []
-    if scan.story.passages < 5 || scan.story.words < 150 || scan.story.words * 4 < scan.total * 3 ||
+    if scan.story.blocks.len() >= 20000 || scan.story.passages < 5 || scan.story.words < 150 || scan.story.words * 4 < scan.total * 3 ||
         !article_marker(page, story).split_whitespace().any({ word => word == "main-content" }) { return [] }
     let separate_widget = false
     for node in page.descendants(form) {
@@ -66,7 +66,8 @@ priv fn prose_postback_main(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup
         if tag != "h2" && tag != "h3" { continue }
         let plain = 0u64
         let links = 0u64
-        if !blocks.is_empty() || !prose_postback_text(page, node, 0, false, mut plain, mut links) ||
+        if !blocks.is_empty() || !prose_column_allowed(page, node) ||
+            !prose_postback_text(page, node, 0, false, mut plain, mut links) ||
             plain == 0 || links > 0 { return [] }
         blocks.push(node)
     }

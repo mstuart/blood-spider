@@ -19,7 +19,13 @@ priv fn prose_blog_body(page: bsoup.Soup) -> Option<bsoup.Node> {
     for node in page.children(article) {
         if !(page.kind(node) is .Tag) { continue }
         let prop = signal(page, node, "itemprop", "").trim()
-        if prop == "articleBody" { return .None }
+        if md_story_body(page, node, page.name(node), article_marker(page, node)) { return .None }
+        if prop != "text" {
+            for token in prop.split_whitespace() {
+                if token == "text" || token.ends_with("/text") || token == "articleBody" ||
+                    token.ends_with("/articleBody") { return .None }
+            }
+        }
         if prop != "text" { continue }
         if found.is_some() || page.name(node) != "div" || page.has_attr(node, "itemscope") { return .None }
         found = .Some(node)
@@ -51,7 +57,7 @@ priv fn prose_blog_inline(page: bsoup.Soup, node: bsoup.Node, depth: u64, linked
     let tag = page.name(node)
     if depth >= 8 || md_block(tag) || prose_owner(tag) || page.has_attr(node, "itemscope") ||
         page.has_attr(node, "itemprop") || !prose_column_allowed(page, node) ||
-        prose_form_control(page, node) { return false }
+        md_story_module(article_marker(page, node)) || prose_form_control(page, node) { return false }
     for child in page.children(node) {
         if !prose_blog_inline(page, child, depth+1, linked || tag == "a", mut words, mut links) { return false }
     }

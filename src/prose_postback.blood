@@ -57,7 +57,10 @@ priv fn prose_divided_paragraph(page: bsoup.Soup, node: bsoup.Node) -> bool {
     let lines = 0u64
     let words = 0u64
     for part in page.children(node) {
-        if page.kind(part) is .Text | .CData { words += prose_size(page.data(part)); continue }
+        if page.kind(part) is .Text | .CData {
+            if !page.clean_text(part).is_empty() { words += prose_size(page.data(part)) }
+            continue
+        }
         if !(page.kind(part) is .Tag) || prose_omit(page, part) { continue }
         if page.name(part) == "br" {
             if words >= 10 { lines += 1 }
@@ -94,6 +97,9 @@ priv fn prose_postback_text(page: bsoup.Soup, root: bsoup.Node, depth: u64,
     for node in page.children(root) {
         if page.kind(node) is .Text | .CData {
             let words = prose_size(page.data(node))
+            // A nonbreaking space can occupy an entire empty paragraph
+            // between a heading and the story. Never count it as prose.
+            if words == 0 || page.clean_text(node).is_empty() { continue }
             if linked { links += words } else { plain += words }
             continue
         }
@@ -115,6 +121,8 @@ priv fn prose_postback_scan(page: bsoup.Soup, root: bsoup.Node, depth: u64,
     for node in page.children(root) {
         if !(page.kind(node) is .Tag) || prose_omit(page, node) || prose_form_control(page, node) { continue }
         let tag = page.name(node)
+        if (tag == "p" || tag == "h2" || tag == "h3" || tag == "blockquote") &&
+            !prose_column_allowed(page, node) { continue }
         if tag == "a" && !page.has_attr(node, "href") && page.has_attr(node, "name") {
             if !prose_postback_scan(page, node, depth+1, mut run, mut scan) { return false }
         } else if tag == "div" || tag == "main" || tag == "section" {
@@ -161,11 +169,14 @@ priv fn prose_postback(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node
     let story = scan.root ?? return []
     if scan.story.words * 4 < scan.total * 3 { return [] }
     for node in page.descendants(story) {
-        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
+        if !(page.kind(node) is .Tag) { continue }
         let tag = page.name(node)
-        if tag == "button" || tag == "select" || prose_form_control(page, node) { return [] }
+        if tag == "select" { return [] }
+        if inactive_markup(page, node) { continue }
+        if tag == "button" || prose_form_control(page, node) { return [] }
     }
     if scan.story.divided && scan.story.passages < 3 {
+        if scan.story.blocks.len() >= 20000 { return [] }
         let heading = scan.story.heading ?? return []
         let blocks: Vec<bsoup.Node> = [heading]
         for block in scan.story.blocks { blocks.push(block) }

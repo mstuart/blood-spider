@@ -45,11 +45,17 @@ test "prose keeps the outer form story when a section name modifies the body mar
 test "prose rejects ambiguous or incidental compound form markers" {
     let parts = "<p>$FORM_LEAD</p><p>$FORM_TAIL</p>"
     let story = "<div class='article-feature-body'>$parts</div>"
-    for name in ["article--body", "article-local-news-body", "article-preview-body",
+    let explicit = "<article>$parts</article>"
+    let wrapped = "<form><div class='article-local-body'>$explicit</div></form>"
+    assert prose_text(wrapped)? == "$FORM_LEAD\n$FORM_TAIL"
+    assert prose_markdown(wrapped)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
+    for name in ["article-ad-body", "article-ads-body", "article-advert-body", "article-widget-body",
+        "article--body", "article-local-news-body", "article-preview-body",
         "article_search_body", "article-feature-body card", "other-article-feature-body"] {
         assert prose_text("<form><div class='$name'>$parts</div></form>")?.is_empty()
     }
     for content in ["$story$story", "<div class='cards'>$story</div>",
+        "<div data-component='ad'>$story</div>", "<div class='widget'>$story</div>",
         "<main class='article-local-body'>$parts</main>", "<div class='article-local-body'><p>$FORM_LEAD</p></div>"] {
         let html = "<form>$content</form>"
         assert prose_text(html)?.is_empty()

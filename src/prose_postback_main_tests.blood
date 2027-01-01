@@ -32,5 +32,11 @@ test "prose requires an isolated main column and rejects other interactive postb
         assert prose_text(html)?.is_empty()
         assert prose_markdown(html)?.is_empty()
     }
+    for marker in ["search sign-in", "search log-in", "search loginform", "search registration"] {
+        let panel = "<div class='$marker'><fieldset><input></fieldset></div>"
+        assert prose_text("$POSTBACK_START$story$panel</form>")?.is_empty()
+    }
+    let ad = story.replace("<h2>", "<h2 data-component='widget'>")
+    assert prose_text("$POSTBACK_START$poll$ad</form>")?.is_empty()
     assert prose_text("<form method='post'>$poll$story</form>")?.is_empty()
 }

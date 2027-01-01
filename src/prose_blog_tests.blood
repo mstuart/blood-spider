@@ -24,6 +24,10 @@ test "prose requires one visible blog body with independent lines and explicit e
     let post = "$BLOG_POST$body</article>"
     for html in ["$post$post", "$BLOG_POST$body$body</article>", "<article>$body</article>",
         post.replace("schema.org/", "example.org/"), post.replace("itemprop='text'", "itemprop='commentText'"),
+        "$BLOG_POST$body<div itemprop='articleBody description'>Other story</div></article>",
+        "$BLOG_POST$body<div itemprop='https://schema.org/articleBody'>Other story</div></article>",
+        "$BLOG_POST$body<div itemprop='text description'>Other story</div></article>",
+        post.replace(BLOG_MIDDLE, "$BLOG_MIDDLE<span class='preview'>Preview</span>"),
         post.replace("itemscope", ""), post.replace("twitter-tweet", "twitter-tweetish"),
         "<div class='replies'>$post</div>", "<main aria-hidden='true'>$post</main>",
         post.replace(BLOG_LAST, "<a href='/menu'>$BLOG_LAST</a>"),

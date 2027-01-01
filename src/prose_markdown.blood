@@ -1,5 +1,35 @@
 namespace spider
 
+// The reader has already pruned hidden content and bounded the tree
+// depth. Measure from each selected block, where md_join starts at zero.
+// Only redundant emphasis can be removed here, never structural tags.
+priv fn prose_compact_emphasis(mut page: bsoup.Soup, block: bsoup.Node) fails { ExtractError } {
+    let wrappers: Vec<bsoup.Node> = []
+    let deep = false
+    let depth = 0u64
+    let branch = block
+    let cursor = page.first_child(block)
+    loop {
+        if cursor is .Some(child) {
+            cursor = page.next_sibling(child)
+            if !(page.kind(child) is .Tag) { continue }
+            let tag = page.name(child)
+            if tag == "br" || tag == "img" || tag == "hr" { continue }
+            if depth >= MD_MAX_DEPTH { deep = true }
+            if md_emphasis(tag) { wrappers.push(child) }
+            depth += 1
+            branch = child
+            cursor = page.first_child(child)
+            continue
+        }
+        if branch == block { break }
+        depth -= 1
+        cursor = page.next_sibling(branch)
+        branch = page.parent(branch) ?? fail ExtractError.Html
+    }
+    if deep { md_compact(mut page, block, wrappers.view_of())? }
+}
+
 // Work on the disposable reader document. The caller can still use any
 // URL or formatting policy supported by the normal Markdown writer.
 priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
@@ -9,6 +39,7 @@ priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
     let work = 0u64
     let list = false
     for node in blocks {
+        prose_compact_emphasis(mut page, node)?
         let tag = page.name(node)
         let body = md_join(page,node,0,.Page,mut work)?
         if body.is_empty() { continue }
@@ -46,4 +77,20 @@ test "prose Markdown keeps block order and suppresses hidden inline content" {
     assert prose_markdown(html)? == "Read the **next** [map](/map).\n\n## Trails\n\n- East\n- West\n\n> Carry water.\n"
     assert prose_markdown("<p>Never use <a href='javascript:void(0)'>this</a> link.</p>")? == "Never use this link.\n"
     assert prose_markdown("<nav><p>Home</p></nav>")?.is_empty()
+}
+
+test "prose Markdown compacts repeated emphasis only inside overdeep blocks" {
+    let open = "<strong><em>".repeat(54)
+    let close = "</em></strong>".repeat(54)
+    let deep = "<p>See ${open}<a href='/map'>map</a><b hidden>secret</b>${close} first.</p>"
+    let shallow = "<p><b><strong>same</strong></b></p>"
+    assert prose_markdown("$deep$shallow")? == "See ***[map](/map)*** first.\n\n****same****\n"
+    assert (try markdown(deep)) is .Err(ExtractError.Limit)
+}
+
+test "prose Markdown still bounds semantic nesting and input depth" {
+    let links = "${"<a href='/map'>".repeat(100)}map${"</a>".repeat(100)}"
+    assert (try prose_markdown("<p>See $links first.</p>")) is .Err(ExtractError.Limit)
+    let styles = "${"<b>".repeat(1100)}deep${"</b>".repeat(1100)}"
+    assert (try prose_markdown("<p>$styles</p>")) is .Err(ExtractError.Limit)
 }

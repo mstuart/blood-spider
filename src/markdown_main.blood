@@ -100,6 +100,37 @@ priv fn md_layout(page: bsoup.Soup, node: bsoup.Node) -> bool {
     true
 }
 
+priv fn md_emphasis(tag: str) -> bool {
+    let marker = md_marker(tag)
+    marker == "*" || marker == "**" || marker == "~~"
+}
+
+// Process parents before children so no promoted descendant needs
+// to be moved twice. The caller chooses which wrappers are eligible.
+priv fn md_compact(mut page: bsoup.Soup, scope: bsoup.Node, wrappers: [bsoup.Node]) fails { ExtractError } {
+    for node in wrappers {
+        if node == scope || page.is_decomposed(node) { continue }
+        let tag = page.name(node)
+        if (tag == "div" || tag == "section") && !md_layout(page,node) { continue }
+        let marker = md_marker(tag)
+        if !marker.is_empty() {
+            // Keep the first occurrence of each inline style in a run.
+            // Parents are already compacted, so at most three can remain.
+            let ancestor = node
+            let duplicate = false
+            for _ in 0..3 {
+                ancestor = page.parent(ancestor) ?? break
+                if ancestor == scope { break }
+                let style = md_marker(page.name(ancestor))
+                if style == marker { duplicate = true; break }
+                if style.is_empty() || style.ends_with(" ") { break }
+            }
+            if !duplicate { continue }
+        }
+        try { page.unwrap(node)? } catch { _ => fail ExtractError.Html }
+    }
+}
+
 // Defer pruning until each subtree is measured. A form can wrap the whole
 // document and a layout class can enclose a complete article.
 priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.Node>,
@@ -147,10 +178,8 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
-            if stack.len() >= 96 { deep = true }
-            let marker = md_marker(tag)
-            if marker == "*" || marker == "**" || marker == "~~" ||
-                (stack.len() >= 24 && md_layout_wrapper(tag)) {
+            if stack.len() >= MD_MAX_DEPTH { deep = true }
+            if md_emphasis(tag) || (stack.len() >= 24 && md_layout_wrapper(tag)) {
                 wrappers.push(n)
             }
             let mark = article_marker(page,n)
@@ -234,31 +263,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
     // A menu outside the chosen subtree must not change the balance
     // between a title, an introduction and the remaining paragraphs.
     if directories.is_empty() { md_prune_chrome(mut page, current.prose, panels.view_of()) }
-    // Only compact unusually deep documents. Process parents before
-    // children so no promoted descendant needs to be moved twice.
-    if deep {
-        for node in wrappers {
-            if node == scope || page.is_decomposed(node) { continue }
-            let tag = page.name(node)
-            if (tag == "div" || tag == "section") && !md_layout(page,node) { continue }
-            let marker = md_marker(tag)
-            if !marker.is_empty() {
-                // Keep the first occurrence of each inline style in a run.
-                // Parents are already compacted, so at most three can remain.
-                let ancestor = node
-                let duplicate = false
-                for _ in 0..3 {
-                    ancestor = page.parent(ancestor) ?? break
-                    if ancestor == scope { break }
-                    let style = md_marker(page.name(ancestor))
-                    if style == marker { duplicate = true; break }
-                    if style.is_empty() || style.ends_with(" ") { break }
-                }
-                if !duplicate { continue }
-            }
-            try { page.unwrap(node)? } catch { _ => fail ExtractError.Html }
-        }
-    }
+    if deep { md_compact(mut page, scope, wrappers.view_of())? }
     scope
 }
 

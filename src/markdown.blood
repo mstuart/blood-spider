@@ -1,5 +1,7 @@
 namespace spider
 
+priv const MD_MAX_DEPTH: u64 = 96
+
 // Escape literal source text before adding any Markdown delimiters.
 priv fn md_literal(text: str) -> str {
     let s = text.replace("\\", "\\\\").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -210,7 +212,7 @@ priv fn md_rows(page: bsoup.Soup, parent: bsoup.Node, depth: u64, mut grid: MdGr
 // Inspect only visible branches. A hidden layout table or code block
 // cannot affect how its containing cell is rendered.
 priv fn md_flat(page: bsoup.Soup, node: bsoup.Node, depth: u64) -> bool {
-    if depth > 96 { return false }
+    if depth > MD_MAX_DEPTH { return false }
     for child in page.children(node) {
         if !(page.kind(child) is .Tag) || md_skip(page, child) { continue }
         let tag = page.name(child)
@@ -263,7 +265,7 @@ priv fn md_charge(size: u64, mut work: u64) fails { ExtractError } {
 }
 
 priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64, inline_edges: bool = false) -> str fails { ExtractError } {
-    if depth > 96 { fail .Limit }
+    if depth > MD_MAX_DEPTH { fail .Limit }
     let edges = inline_edges || mode is .Cell
     let context = mode
     if mode is .Page && page.name(node) == "table" {

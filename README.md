@@ -277,7 +277,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.56](CHANGELOG.md) | [Recover a product description, an older article or a single forum post](benchmarks/reader_throughput/#which-pages-changed-in-056) and [choose a selector for other layouts](docs/query.md#check-which-paragraphs-spider-kept) |
+| [0.57](CHANGELOG.md) | [Ignore sample links and separate nested prices](benchmarks/optional_markup/#ignore-sample-links-and-separate-nested-prices), [check crossed-out amounts](docs/memory.md) and [handle middleware failures](docs/pipeline.md) |
+| [0.56](https://github.com/mstuart/blood-spider/releases/tag/v0.56.0) | [Recover a product description, an older article or a single forum post](benchmarks/reader_throughput/#which-pages-changed-in-056) and [choose a selector for other layouts](docs/query.md#check-which-paragraphs-spider-kept) |
 | [0.55](https://github.com/mstuart/blood-spider/releases/tag/v0.55.0) | [Keep footer totals out of prices](benchmarks/optional_markup/#separate-direct-rows-from-a-footer), [check retry timing](benchmarks/rolling_failures/) and [wait for stable rows](docs/browser.md#collect-a-changing-list) |
 | [0.54](https://github.com/mstuart/blood-spider/releases/tag/v0.54.0) | [Keep the story heading and links](benchmarks/block_placement/#what-changes-with-the-headline-included), [read formatted measurements](benchmarks/office_values/#word-table-values) and [check Excel formula results](docs/documents.md#check-cached-formula-results-in-excel) |
 | [0.53](https://github.com/mstuart/blood-spider/releases/tag/v0.53.0) | [Copy highlighted source](benchmarks/numbered_code/#what-changes-with-highlighting), [recover long articles](benchmarks/reader_throughput/#which-pages-improved-in-053) and [set a request deadline in each client](docs/integrations.md#set-a-request-deadline). |

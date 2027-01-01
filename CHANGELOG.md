@@ -1,11 +1,13 @@
-# Blood Spider 0.56.0
+# Blood Spider 0.57.0
 
-## Recover more of a story
+## Keep examples out of extracted links
 
-Use `spider prose page.html --markdown` on [older articles, product descriptions and single posts](https://github.com/mstuart/blood-spider/blob/v0.56.0/docs/query.md#check-which-paragraphs-spider-kept). The reader can keep long inline passages between ordinary paragraphs, distinguish a description panel from a separate search form and skip an image attachment before a standalone post. For a discussion with replies, select each post directly.
+Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a text field contains sample markup. The repaired reader keeps that markup as text. It also separates prices when a table omits the ends of both a paragraph and its cell. Both CSS and XPath returned [39 of 39 expected answers](https://github.com/mstuart/blood-spider/tree/v0.57.0/benchmarks/optional_markup#ignore-sample-links-and-separate-nested-prices), up from 12. Leave the option off to keep the previous results.
 
-On [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.56.0/benchmarks/reader_throughput#which-pages-changed-in-056), Spider returned text on all 388, up from 387. Three scores improved and 385 held steady. Mean word F1 rose from 0.8504 to 0.8563. Trafilatura scored 0.8623.
+## Review a price that became inactive
 
-## Check an installed browser CLI
+Spider checks inline styles for hidden or crossed-out amounts even when a color precedes `line-through`. The [33 examples](https://github.com/mstuart/blood-spider/blob/v0.57.0/scripts/inline_style.py) include reordered declarations, escaped names and comments. All 132 field checks matched the expected outcome, up from 44. For classes and external stylesheets, inspect the rendered page.
 
-Run `python3 scripts/browser.py /path/to/spider` from the repository with the renderer dependencies installed. Browser plans and their CSS validation now use the executable you pass in, even if the checkout contains a different build.
+## Avoid repeating a failed middleware call
+
+If a queue middleware hook raises `TimeoutError`, `ConnectionResetError` or `BrokenPipeError`, the worker records a middleware failure and ends that seed. Check whether the hook already wrote any data before submitting it again. [Worker deadlines](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/pipeline.md) still follow the retry policy.

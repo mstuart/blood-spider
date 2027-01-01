@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.57, [compare CSS and XPath on 39 saved examples](optional_markup/#ignore-sample-links-and-separate-nested-prices). Check the timing repeats before budgeting for HTML repair. [Price checks](../scripts/inline_style.py) cover 33 inline styles across four extraction settings.
+
 For 0.56, [check the three pages that changed](reader_throughput/#which-pages-changed-in-056). The reader returned text on all 388 development pages for the first time. Trafilatura still matched more of the reference text on average.
 
 For 0.55, [check direct table rows with CSS and XPath](optional_markup/#separate-direct-rows-from-a-footer) and [compare ordered HTTP and HTTPS crawls with 94 failures](rolling_failures/#measured-results-for-055).

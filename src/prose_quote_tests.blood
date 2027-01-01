@@ -1,0 +1,42 @@
+namespace spider
+
+priv const QUOTE_LEAD: str = "On Thursday our volunteers gathered at the old boathouse for the first trip of the season. They had spent most of the winter replacing broken benches and painting the rails. Now the first boat was already arriving from the island. Several school groups were waiting to see the new dock in action."
+priv const QUOTE_SPEECH: str = "The first thing we wanted to do was give everyone the opportunity to travel across the water without needing to bring a car. Today we are ready to make that happen."
+priv const QUOTE_WALK: str = "Every morning a small group of guides will meet the boat and take visitors for a short walk along the shore to the oldest lighthouse."
+priv const QUOTE_CLASS: str = "Families with children can also ask about the daily classes at the marine center where they can watch the staff feed the otters."
+priv const QUOTE_END: str = "The last boat returns at six on weekdays and at seven on Saturdays and Sundays."
+
+test "prose restores direct lines around a selected quote without the date or sharing links" {
+    let nav = "<nav><p>Go to the next page</p></nav><ul><li>More <a href='/'>news</a></li><li>Other <a href='/'>features</a></li></ul>"
+    let top = "<span>July 9, 2026 13:00</span><br><br>$QUOTE_LEAD<br><blockquote>$QUOTE_SPEECH</blockquote>"
+    let line = "The <b>schedule</b> is <a href='/times'>available</a>.<i hidden>Draft</i> $QUOTE_WALK"
+    let share = "Share <a href='/share'>on social</a> <a href='/email'>by mail</a>"
+    let body = "<div class='text'>$top$line<br><br>$QUOTE_CLASS<br><br>$QUOTE_END<br><br>$share</div>"
+    let html = "<article>$nav$body</article>"
+    assert prose_text(html)? == "$QUOTE_LEAD $QUOTE_SPEECH The schedule is available. $QUOTE_WALK $QUOTE_CLASS $QUOTE_END"
+    assert prose_markdown(html)? == "$QUOTE_LEAD\n\n> $QUOTE_SPEECH\n\nThe **schedule** is [available](/times). $QUOTE_WALK  \n$QUOTE_CLASS  \n$QUOTE_END\n"
+}
+
+test "prose keeps exterior paragraphs and inline links at the end of a quoted story" {
+    let quote = "<blockquote><p>$QUOTE_SPEECH</p></blockquote>"
+    let lines = "$QUOTE_LEAD<br>$quote$QUOTE_WALK<br><br>$QUOTE_END <a href='/a'>East</a> or <a href='/b'>West</a>."
+    let html = "<article><p>Before.</p><div>$lines</div><p>After.</p></article>"
+    assert prose_text(html)? == "Before.\n$QUOTE_LEAD $QUOTE_SPEECH $QUOTE_WALK $QUOTE_END East or West.\nAfter."
+    assert prose_markdown(html)? == "Before.\n\n$QUOTE_LEAD\n\n> $QUOTE_SPEECH\n\n$QUOTE_WALK  \n$QUOTE_END [East](/a) or [West](/b).\n\nAfter.\n"
+}
+
+test "prose leaves ordinary quotes, competing blocks and marked modules alone" {
+    let quote = "<blockquote>$QUOTE_SPEECH</blockquote>"
+    let lines = "$QUOTE_LEAD<br>$quote$QUOTE_WALK<br><br>$QUOTE_END"
+    let ordinary = "<article><div><p>Before.</p>$lines<p>After.</p></div></article>"
+    assert prose_text(ordinary)? == "Before.\n$QUOTE_SPEECH\nAfter."
+    assert prose_markdown(ordinary)? == "Before.\n\n> $QUOTE_SPEECH\n\nAfter.\n"
+    for body in ["<div class='comments'>$lines</div>", "<div>$lines<span class='promo'>Offer</span></div>",
+        "<div>Short.<br>$quote$QUOTE_WALK<br>$QUOTE_CLASS<br>$QUOTE_END</div>",
+        "<div>$QUOTE_LEAD<br>$quote$QUOTE_WALK<br hidden>$QUOTE_END</div>",
+        "<div>$QUOTE_LEAD<br>$quote<a href='/a'>$QUOTE_WALK</a><br>$QUOTE_END</div>"] {
+        assert prose_text("<article>$body</article>")? == QUOTE_SPEECH
+        assert prose_markdown("<article>$body</article>")? == "> $QUOTE_SPEECH\n"
+    }
+    assert prose_text("<article><div>$lines$quote</div></article>")? == "$QUOTE_SPEECH\n$QUOTE_SPEECH"
+}

@@ -168,7 +168,11 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
 // itself excluded in both the ordinary block scan and Markdown pruning.
 priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
     let nodes = prose_nodes(page)?
-    if !nodes.is_empty() { return move nodes }
+    if !nodes.is_empty() {
+        let restored = prose_quote_lines(mut page, nodes.view_of())
+        if !restored.is_empty() { return move restored }
+        return move nodes
+    }
     let found: Option<bsoup.Node> = .None
     let cursor = page.root()
     while page.next_element(cursor) is .Some(node) {

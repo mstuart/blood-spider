@@ -1,0 +1,128 @@
+namespace spider
+
+// Direct, unlinked text supplies the evidence for a line. Keep the
+// inline markup for the two renderers, including links within sentences.
+priv struct ProseQuoteLine {
+    direct: u64 = 0
+    plain: u64 = 0
+    linked: u64 = 0
+    links: u64 = 0
+    marked: bool = false
+}
+
+priv fn prose_quote_inline(page: bsoup.Soup, node: bsoup.Node, depth: u64,
+    linked: bool, mut line: ProseQuoteLine) -> bool {
+    if page.kind(node) is .Text | .CData {
+        let words = prose_size(page.data(node))
+        if depth == 0 { line.direct += words }
+        if linked { line.linked += words } else { line.plain += words }
+        return true
+    }
+    if !(page.kind(node) is .Tag) || prose_omit(page, node) { return true }
+    let tag = page.name(node)
+    if depth >= 8 || md_block(tag) || prose_owner(tag) { return false }
+    let (weight, secondary) = prose_signals(page, node, tag, false, true)
+    if secondary || weight > 0 { line.marked = true }
+    if tag == "a" && page.has_attr(node, "href") { line.links += 1 }
+    for child in page.children(node) {
+        if !prose_quote_inline(page, child, depth+1, linked || tag == "a", mut line) { return false }
+    }
+    true
+}
+
+// A short date or time in its own span before the first line break.
+priv fn prose_quote_stamp(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if !(page.kind(node) is .Tag) || page.name(node) != "span" { return false }
+    let value = page.text(node)
+    if value.len() > 96 || prose_size(value) > 10 { return false }
+    let digits = 0u64
+    for i in 0..value.len() {
+        if std.text.is_ascii_digit(value.byte(i)) { digits += 1 }
+    }
+    digits >= 4 && (value.contains(":") || digits >= 5)
+}
+
+// Only expand a selected quotation in a single article DIV. A paragraph
+// or competing block inside the DIV keeps the ordinary ownership rules.
+// Validate the complete run before trimming either edge of the reader tree.
+priv fn prose_quote_body(mut page: bsoup.Soup, quote: bsoup.Node) -> Option<bsoup.Node> {
+    let body = page.parent(quote) ?? return .None
+    let article = page.parent(body) ?? return .None
+    if page.name(body) != "div" || page.name(article) != "article" ||
+        !prose_column_allowed(page, article) || !prose_column_allowed(page, body) ||
+        !prose_column_allowed(page, quote) { return .None }
+    let parts = page.children(body)
+    if parts.len() > 512 { return .None }
+    let line = ProseQuoteLine {}
+    let start = 0u64
+    let end = parts.len()
+    let stamp: Option<bsoup.Node> = .None
+    let lines = 0u64
+    let before = 0u64
+    let direct = 0u64
+    let linked = 0u64
+    let breaks = 0u64
+    let slots = parts.len() + 1
+    for i in 0..slots {
+        let last = i == parts.len()
+        if !last && parts[i] != quote {
+            let node = parts[i]
+            if !(page.kind(node) is .Tag) || page.name(node) != "br" || prose_omit(page, node) {
+                if !prose_quote_inline(page, node, 0, false, mut line) { return .None }
+                if start == 0 && prose_quote_stamp(page, node) { stamp = .Some(node) }
+                continue
+            }
+            breaks += 1
+        }
+        if last && (line.links >= 2 || (line.marked && line.links > 0)) && line.plain <= 3 && start > 0 {
+            end = start
+            break
+        }
+        if line.marked { return .None }
+        if start == 0 && (line.direct > 0 || line.links > 0 || last || parts[i] == quote) { stamp = .None }
+        if line.direct >= 12 { lines += 1 }
+        direct += line.direct
+        linked += line.linked
+        if !last && parts[i] == quote { before = lines }
+        start = i + 1
+        line = ProseQuoteLine {}
+    }
+    if before == 0 || before == lines || breaks < 2 || lines < 3 ||
+        direct < 60 || linked * 8 > direct { return .None }
+    if stamp is .Some(node) { page.decompose(node) }
+    for i in end..parts.len() { page.decompose(parts[i]) }
+    .Some(body)
+}
+
+// The ordinary selection may include short linked menu items alongside
+// the quotation. Never discard an exterior paragraph or another story.
+priv fn prose_quote_lines(mut page: bsoup.Soup, nodes: [bsoup.Node]) -> Vec<bsoup.Node> {
+    if nodes.len() > 32 { return [] }
+    let found: Option<bsoup.Node> = .None
+    for node in nodes {
+        if page.name(node) != "blockquote" { continue }
+        if found.is_some() { return [] }
+        found = .Some(node)
+    }
+    let quote = found ?? return []
+    let body = prose_quote_body(mut page, quote) ?? return []
+    let article = page.parent(body)
+    let kept: Vec<bsoup.Node> = []
+    for node in nodes {
+        if node == quote { kept.push(body); continue }
+        let tag = page.name(node)
+        let parent = page.parent(node) ?? page.root()
+        let menu = tag == "li" && (page.name(parent) == "ul" || page.name(parent) == "ol") &&
+            page.parent(parent) == article
+        let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
+        if menu || (heading && article == .Some(parent)) {
+            let line = ProseQuoteLine {}
+            for child in page.children(node) {
+                if !prose_quote_inline(page, child, 0, false, mut line) { line.links = 0; break }
+            }
+            if line.links > 0 && line.plain < 8 && line.linked * 4 >= line.plain { continue }
+        }
+        kept.push(node)
+    }
+    move kept
+}

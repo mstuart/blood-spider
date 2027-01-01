@@ -1,0 +1,76 @@
+namespace spider
+
+// A shared WAL connection can still write through its descriptors after a
+// rename. Check all three names again under the guard after each fetch.
+@derive(Copy, Eq)
+priv struct FrontierFiles {
+    main: std.sys.FileId
+    wal: std.sys.FileId
+    shm: std.sys.FileId
+}
+
+priv fn frontier_id(path: str) -> std.sys.FileId needs { std.sys.Fs } fails { bsqlite.Error } {
+    let info = std.sys.Fs.lstat(path) ?? fail bsqlite.Error.Io
+    if !(info.kind is .File) { fail .Io }
+    info.file_id() ?? fail bsqlite.Error.Io
+}
+
+priv fn frontier_files(path: str) -> FrontierFiles needs { std.sys.Fs } fails { bsqlite.Error } {
+    FrontierFiles { main: frontier_id(path)?, wal: frontier_id("$path-wal")?, shm: frontier_id("$path-shm")? }
+}
+
+priv fn check_frontier_files(path: str, files: Option<FrontierFiles>)
+    needs { std.sys.Fs } fails { bsqlite.Error } {
+    if files is .Some(saved) && frontier_files(path)? != saved { fail .Io }
+}
+
+priv struct FrontierWriter {
+    path: str
+    reuse: bool
+    files: Option<FrontierFiles> = .None
+    idle: Option<bsqlite.Database> = .None
+}
+
+// Both checkout and return run under frontier_guard. An error closes the
+// checked-out connection there, rolling back any unfinished transaction.
+priv fn checkout_writer(mut writer: FrontierWriter) -> bsqlite.Database needs { std.sys.Fs } fails { bsqlite.Error } {
+    if writer.files.is_some() {
+        check_frontier_files(writer.path, writer.files)?
+        return writer.idle.take() ?? fail bsqlite.Error.Usage
+    }
+    let db = bsqlite.Database.open_rw_trusted(writer.path)?
+    errdefer bsqlite.Database.close(move db)
+    db.set_busy_timeout(std.time.millis(5000))
+    let _ = db.exec("PRAGMA synchronous=FULL")?
+    // Windows writers and rollback journals hold exclusive locks until close.
+    if writer.reuse {
+        let mode = db.query("PRAGMA journal_mode")?
+        writer.reuse = !std.os.windows() && mode.rows[0].vals[0].as_str() == .Some("wal")
+    }
+    move db
+}
+
+priv fn close_idle(move idle: Option<bsqlite.Database>) needs { std.sys.Fs } {
+    match move idle {
+        .Some(db) => bsqlite.Database.close(move db),
+        .None => (),
+    }
+}
+
+priv fn return_writer(mut writer: FrontierWriter, move db: bsqlite.Database) needs { std.sys.Fs } {
+    if writer.files.is_none() { bsqlite.Database.close(move db); return }
+    close_idle(std.mem.replace(mut writer.idle, .Some(move db)))
+}
+
+priv fn close_writer(move writer: FrontierWriter) needs { std.sys.Fs, std.sys.Clock } {
+    // Serialize last-close checkpointing with opens, as for export_snapshot.
+    let path = writer.path.clone()
+    match move writer.idle {
+        .Some(db) => {
+            let guard = frontier_guard(path) ?? .None
+            defer unlock_journal(move guard)
+            bsqlite.Database.close(move db)
+        },
+        .None => (),
+    }
+}

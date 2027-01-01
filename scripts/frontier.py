@@ -352,6 +352,71 @@ def slow_export(folder, action="export"):
     assert first == first_again and latest["values"] == ["second"]
 
 
+def shared_worker(folder, peer, *, replace=False, rollback=False):
+    """Pause between commits and verify other processes can use the queue."""
+    arrived = threading.Event()
+    resume = threading.Event()
+
+    class Held(Site):
+        def do_GET(self):
+            if self.path == "/held":
+                arrived.set()
+                if not resume.wait(timeout=15):
+                    self.close_connection = True
+                    return
+            super().do_GET()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Held) as site:
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{site.server_port}"
+        invoke("enqueue", folder=folder, data=f"{origin}/before\n{origin}/held\n")
+        if rollback:
+            with closing(sqlite3.connect(folder / "frontier.db")) as db:
+                assert db.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+        args = [binary, "frontier", "work", folder, "--jobs", "1", "--delay-ms", "0"]
+        with subprocess.Popen(args, env=local_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as worker:
+            try:
+                assert arrived.wait(timeout=5), "second lease did not reach the server"
+                if not rollback:
+                    # A single idle WAL writer leaves its committed frames on disk.
+                    assert (folder / "frontier.db-wal").stat().st_size > 0
+                held = dict(pending=1, leased=1, succeeded=1, failed=0)
+                assert checked_status(folder) == held
+                assert call("export", folder=folder)["url"] == f"{origin}/before"
+                if replace:
+                    original = folder.rename(folder.with_name("moved-queue"))
+                    invoke("enqueue", folder=folder, data=f"{origin}/replacement\n")
+                elif not rollback:
+                    # Enable tracking after the first commit. A different worker
+                    # can process a peer origin and leave more work for this one.
+                    assert call("changes", folder=folder)["id"] == 1
+                    invoke("enqueue", folder=folder, data=f"{peer}/peer\n{origin}/added\n")
+                    assert call("work", "--limit", "1", "--delay-ms", "0", folder=folder) == dict(
+                        processed=1, failed=0)
+                    assert checked_status(folder) == dict(pending=2, leased=1, succeeded=2, failed=0)
+                    assert call("changes", "--after", "1", folder=folder)["id"] == 3
+                assert worker.poll() is None
+                resume.set()
+                output, error = worker.communicate(timeout=5)
+                if replace:
+                    assert worker.returncode == 2, (output, error)
+                    assert checked_status(original) == held
+                    assert checked_status(folder) == dict(pending=1, leased=0, succeeded=0, failed=0)
+                    return
+                assert worker.returncode == 0, error
+                assert json.loads(output) == dict(processed=2 if rollback else 3, failed=0)
+                assert checked_status(folder) == dict(
+                    pending=0, leased=0, succeeded=2 if rollback else 4, failed=0)
+                if not rollback:
+                    changes = invoke("changes", folder=folder).splitlines()
+                    assert [json.loads(row)["id"] for row in changes] == [1, 3, 2, 4]
+            finally:
+                resume.set()
+                if worker.poll() is None:
+                    worker.kill()
+                site.shutdown()
+
+
 def kill_worker(folder, origin):
     # Synchronize on a real in-flight HTTP request, not process startup time.
     invoke("enqueue", folder=folder, data=f"{origin}/slow\n{origin}/other\n")
@@ -361,6 +426,8 @@ def kill_worker(folder, origin):
     ) as worker:
         try:
             assert started.wait(timeout=5), "worker never requested a page"
+            if os.name == "posix":
+                assert (folder / "frontier.db-wal").stat().st_size > 0
             assert worker.poll() is None
         finally:
             worker.kill()
@@ -1057,6 +1124,9 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     if os.name=="posix":
         queue.chmod(0o755)
         invoke("status",code=2)
+        shared_worker(Path(tmp) / "shared-worker", origin)
+        shared_worker(Path(tmp) / "replaced-worker", origin, replace=True)
+        shared_worker(Path(tmp) / "rollback-worker", origin, rollback=True)
         pool_startup(Path(tmp) / "pool-startup", origin)
         slow_export(Path(tmp) / "slow-export")
         slow_export(Path(tmp) / "slow-changes", "changes")

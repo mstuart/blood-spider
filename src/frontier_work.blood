@@ -139,7 +139,7 @@ priv fn execute_work(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<Worke
 }
 
 priv fn execute_lease(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<WorkerPolicy>,
-    mut pool: Option<std.sys.PipeChild>, local_path: str)
+    mut pool: Option<std.sys.PipeChild>, local_path: str, files: Option<FrontierFiles> = .None)
     -> WorkResult needs { std.sys.Fs, std.sys.Clock, std.sys.Process, http.Client } fails { Problem } {
     if !valid_lease(lease,frontier_now()) { fail problem("invalid or expired lease") }
     let opts = cfg.net.clone()
@@ -150,7 +150,7 @@ priv fn execute_lease(cfg: FrontierConfig, lease: WorkLease, mut cache: Vec<Work
             // A local worker owns its claim and hasn't sent any requests yet.
             // After dispatch only expiry or an explicit release can return it.
             if !local_path.is_empty() {
-                release_work(local_path,lease,0) ?? fail problem("cannot open HTTPS pool or release local claim")
+                release_work(local_path,lease,0,files) ?? fail problem("cannot open HTTPS pool or release local claim")
             }
             fail problem("cannot open HTTPS pool")
         }
@@ -257,11 +257,13 @@ priv fn frontier_command(args: [str]) -> u8
         release_work(path,claim,cfg.retry_delay_ms) ?? fail problem("stale or invalid claim, or queue unavailable")
         return write_result("", "{\"released\":${claim.items.len()}}\n",0)?
     }
+    let writer = FrontierWriter { path: path.clone(), reuse: cfg.action == "work" }
+    defer close_writer(move writer)
     if cfg.action == "complete" {
         let raw = frontier_input()?
         let result = std.json.decode_bytes<WorkResult>(raw) ?? fail problem("invalid worker reply")
         let receipt = if cfg.idempotent { std.enc.hex_32(std.crypto.sha256(raw)) } else { "" }
-        if (try commit_work(path,result,receipt)) is .Err(_) {
+        if (try commit_work(mut writer,result,receipt)) is .Err(_) {
             if !cfg.idempotent || !(known_completion(path,result,receipt) ?? false) {
                 fail problem("stale or invalid reply, or queue unavailable")
             }
@@ -276,10 +278,10 @@ priv fn frontier_command(args: [str]) -> u8
     while processed < cfg.limit {
         let width = frontier_width(cfg,cfg.limit-processed)?
         let refresh = false
-        let next = take_work(path,width,cfg.lease_ms,cfg.adaptive,mut refresh) ?? fail problem("cannot lease queue")
+        let next = take_work(mut writer,width,cfg.lease_ms,cfg.adaptive,mut refresh) ?? fail problem("cannot lease queue")
         let .Some(lease) = next else {
             if cfg.action == "claim" { break }
-            let ready = wait_for_work(path) ?? fail problem("cannot read queue schedule")
+            let ready = wait_for_work(path,writer.files) ?? fail problem("cannot read queue schedule")
             if !ready { break }
             continue
         }
@@ -292,8 +294,8 @@ priv fn frontier_command(args: [str]) -> u8
             close_pool(pool.take())
             pool_origin = lease.origin.clone()
         }
-        let result = execute_lease(cfg,lease,mut cache,mut pool,path)?
-        commit_work(path,result) ?? fail problem("work lease expired or queue unavailable")
+        let result = execute_lease(cfg,lease,mut cache,mut pool,path,writer.files)?
+        commit_work(mut writer,result) ?? fail problem("work lease expired or queue unavailable")
         processed += result.pages.len()
         for page in result.pages {
             if !page.error.is_empty() {

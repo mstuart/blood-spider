@@ -3,13 +3,23 @@ namespace spider
 // A single expiring scheduling slot per origin allows concurrent processes to
 // visit different origins. A slot holds at most 16 parallel requests. Never
 // hold an SQL write transaction open while waiting for a remote worker.
-priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool, mut refresh: bool)
+priv fn take_work(mut writer: FrontierWriter, width: u64, duration: u64, adaptive: bool, mut refresh: bool)
     -> Option<WorkLease> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
-    let guard = frontier_guard(path)?
+    let guard = frontier_guard(writer.path)?
     defer unlock_journal(move guard)
-    let db = bsqlite.Database.open_rw_trusted(path)?
-    defer bsqlite.Database.close(move db)
-    db.set_busy_timeout(std.time.millis(5000))
+    let db = checkout_writer(mut writer)?
+    errdefer bsqlite.Database.close(move db)
+    let next = issue_lease(mut db,width,duration,adaptive,mut refresh)?
+    // A new WAL may not exist until the first successful lease commit.
+    if writer.reuse && writer.files.is_none() && next.is_some() {
+        writer.files = .Some(frontier_files(writer.path)?)
+    }
+    return_writer(mut writer, move db)
+    move next
+}
+
+priv fn issue_lease(mut db: bsqlite.Database, width: u64, duration: u64, adaptive: bool, mut refresh: bool)
+    -> Option<WorkLease> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let _ = db.exec("BEGIN IMMEDIATE")?
     ensure_counts(mut db)?
     loop {
@@ -54,9 +64,10 @@ priv fn take_work(path: str, width: u64, duration: u64, adaptive: bool, mut refr
 
 // A lease that expires before the next cooldown is also a scheduling deadline.
 // Only wait if there is unleased work. A queue of exclusively live leases is idle.
-priv fn frontier_wait(path: str) -> Option<u64> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+priv fn frontier_wait(path: str, files: Option<FrontierFiles>) -> Option<u64> needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
+    check_frontier_files(path,files)?
     let db = bsqlite.Database.open(path)?
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
@@ -85,9 +96,9 @@ priv fn frontier_wait(path: str) -> Option<u64> needs { std.sys.Fs, std.sys.Cloc
 
 // Enqueues and early releases can move the deadline up while we sleep.
 // Recheck without opening a write transaction or holding a lock across sleep.
-priv fn wait_for_work(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
+priv fn wait_for_work(path: str, files: Option<FrontierFiles>) -> bool needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     loop {
-        let next = frontier_wait(path)?
+        let next = frontier_wait(path,files)?
         let .Some(delay) = next else { return false }
         sleep_ms(std.num.min<u64>(delay,1000))
         if delay <= 1000 { return true }
@@ -120,7 +131,7 @@ priv fn next_width(result: WorkResult) -> u64 {
 
 // Recheck the ticket, deadline, count, task identities and discovery budget
 // against durable state before publishing any result or child URL.
-priv fn commit_work(path: str, result: WorkResult, receipt: str = "")
+priv fn commit_work(mut writer: FrontierWriter, result: WorkResult, receipt: str = "")
     needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let lease = result.lease
     let now_ms = frontier_now()
@@ -135,11 +146,10 @@ priv fn commit_work(path: str, result: WorkResult, receipt: str = "")
             if interval == 0 || interval > result.delay_ms || result.elapsed_ms < result.delay_ms { fail .Usage }
         } else if last.status == 0 || !retry_failure(last) { fail .Usage }
     } else if result.deferred.is_some() || result.crawl_delay_ms.is_some() { fail .Usage }
-    let guard = frontier_guard(path)?
+    let guard = frontier_guard(writer.path)?
     defer unlock_journal(move guard)
-    let db = bsqlite.Database.open_rw_trusted(path)?
-    defer bsqlite.Database.close(move db)
-    db.set_busy_timeout(std.time.millis(5000))
+    let db = checkout_writer(mut writer)?
+    errdefer bsqlite.Database.close(move db)
     let _ = db.exec("BEGIN IMMEDIATE")?
     ensure_counts(mut db)?
     let now = frontier_now()
@@ -190,6 +200,7 @@ priv fn commit_work(path: str, result: WorkResult, receipt: str = "")
     if !receipt.is_empty() { save_receipt(mut db,result.pages[0].id,receipt)? }
     if frontier_now() >= lease.expires { fail .Usage }
     let _ = db.exec("COMMIT")?
+    return_writer(mut writer, move db)
 }
 
 // Older queues lack a summary row. A read can always fall back to counting

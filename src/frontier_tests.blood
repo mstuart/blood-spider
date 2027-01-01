@@ -67,3 +67,48 @@ test "frontier distinguishes a robots request timeout from insufficient time for
         for req in requests { assert req.url == "http://example.test/robots.txt" }
     }
 }
+
+test "frontier reuses an idle WAL writer and rolls back an invalid completion" {
+    if std.os.windows() { return }
+    provide { std.sys.Clock.Test, std.sys.MemFs } {
+        let path = "/frontier.db"
+        frontier_init(path)?
+        frontier_load(path,["http://example.test/a"],0)?
+        let writer = FrontierWriter { path: path.clone(), reuse: true }
+        defer close_writer(move writer)
+        let refresh = false
+        let first = take_work(mut writer,1,60000,false,mut refresh)?
+        let lease = first ?? fail bsqlite.Error.Corrupt
+        assert writer.idle is .Some(db) && !db.is_in_transaction()
+        let files = writer.files
+        assert files.is_some()
+        // A separate writer can enqueue another visit while the lease is live.
+        frontier_load(path,["http://example.test/b"],0)?
+        let page = WorkPage { id: 1, url: "http://example.test/a", status: 200 }
+        let result = WorkResult { lease: move lease, elapsed_ms: 1, delay_ms: 0, pages: [move page] }
+        commit_work(mut writer,result)?
+        assert writer.files == files
+        assert writer.idle is .Some(saved) && !saved.is_in_transaction() && saved.total_changes() >= 5
+        let second = take_work(mut writer,1,60000,false,mut refresh)?
+        result.lease = second ?? fail bsqlite.Error.Corrupt
+        assert result.lease.ticket == 2 && result.lease.items[0].id == 2
+        // The old page fails after the UPDATE to origins. Close must undo it.
+        assert (try commit_work(mut writer,result)) is .Err(.Usage)
+        assert writer.idle.is_none()
+        assert frontier_summary(path)? == "{\"pending\":1,\"succeeded\":1,\"failed\":0,\"leased\":1}\n"
+    }
+}
+
+test "frontier refuses a replacement for any open queue file" {
+    provide { std.sys.MemFs } {
+        let path = "/frontier.db"
+        for name in [path.clone(),"$path-wal","$path-shm"] { std.sys.write_text(name,"")? }
+        for name in [path.clone(),"$path-wal","$path-shm"] {
+            let files = frontier_files(path)?
+            check_frontier_files(path,.Some(files))?
+            std.sys.Fs.rename(name,"$name-old")?
+            std.sys.write_text(name,"")?
+            assert (try check_frontier_files(path,.Some(files))) is .Err(.Io)
+        }
+    }
+}

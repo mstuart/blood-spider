@@ -12,11 +12,12 @@ priv fn return_ticket(mut db: bsqlite.Database, lease: WorkLease, item: WorkItem
 // Release an abandoned claim without writing a result. Retain the origin's
 // ticket counter so the next claim always fences off the previous worker.
 // The guard and transaction serialize a competing completion or new claim.
-priv fn release_work(path: str, lease: WorkLease, delay: u64)
+priv fn release_work(path: str, lease: WorkLease, delay: u64, files: Option<FrontierFiles> = .None)
     needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     if delay > 60000 || !valid_lease(lease,frontier_now()) { fail .Usage }
     let guard = frontier_guard(path)?
     defer unlock_journal(move guard)
+    check_frontier_files(path,files)?
     let db = bsqlite.Database.open_rw_trusted(path)?
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))

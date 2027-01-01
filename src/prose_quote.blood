@@ -2,6 +2,7 @@ namespace spider
 
 // Direct, unlinked text supplies the evidence for a line. Keep the
 // inline markup for the two renderers, including links within sentences.
+@derive(Copy)
 priv struct ProseQuoteLine {
     direct: u64 = 0
     plain: u64 = 0
@@ -47,7 +48,12 @@ priv fn prose_quote_stamp(page: bsoup.Soup, node: bsoup.Node) -> bool {
 // Validate the complete run before trimming either edge of the reader tree.
 priv fn prose_quote_body(mut page: bsoup.Soup, quote: bsoup.Node) -> Option<bsoup.Node> {
     let body = page.parent(quote) ?? return .None
-    let article = page.parent(body) ?? return .None
+    let outer = page.parent(body) ?? return .None
+    // A layout wrapper can hold the headline, date and navigation beside
+    // the story. Do not cross a comments panel or another marked module.
+    if !prose_column_allowed(page, outer) { return .None }
+    let article = outer
+    if page.name(outer) == "div" { article = page.parent(outer) ?? return .None }
     if page.name(body) != "div" || page.name(article) != "article" ||
         !prose_column_allowed(page, article) || !prose_column_allowed(page, body) ||
         !prose_column_allowed(page, quote) { return .None }
@@ -62,9 +68,17 @@ priv fn prose_quote_body(mut page: bsoup.Soup, quote: bsoup.Node) -> Option<bsou
     let direct = 0u64
     let linked = 0u64
     let breaks = 0u64
-    let slots = parts.len() + 1
+    let limit = parts.len()
+    while limit > 0 {
+        let child = parts[limit - 1]
+        if page.kind(child) is .Tag && page.name(child) == "br" ||
+            page.kind(child) is .Text && page.data(child).trim().is_empty() {
+            limit -= 1
+        } else { break }
+    }
+    let slots = limit + 1
     for i in 0..slots {
-        let last = i == parts.len()
+        let last = i == limit
         if !last && parts[i] != quote {
             let node = parts[i]
             if !(page.kind(node) is .Tag) || page.name(node) != "br" || prose_omit(page, node) {

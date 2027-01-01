@@ -11,8 +11,13 @@ test "prose restores direct lines around a selected quote without the date or sh
     let top = "<span>July 9, 2026 13:00</span><br><br>$QUOTE_LEAD<br><blockquote>$QUOTE_SPEECH</blockquote>"
     let line = "The <b>schedule</b> is <a href='/times'>available</a>.<i hidden>Draft</i> $QUOTE_WALK"
     let share = "Share <a href='/share'>on social</a> <a href='/email'>by mail</a>"
-    let body = "<div class='text'>$top$line<br><br>$QUOTE_CLASS<br><br>$QUOTE_END<br><br>$share</div>"
+    let body = "<div class='text'>$top$line<br><br>$QUOTE_CLASS<br><br>$QUOTE_END<br><br>$share<br><br></div>"
     let html = "<article>$nav$body</article>"
+    let wrapped = "<article><div class='layout'>$nav$body</div></article>"
+    assert prose_text(wrapped)? == prose_text(html)?
+    assert prose_markdown(wrapped)? == prose_markdown(html)?
+    let panel = "<article><div class='comments'>$body</div></article>"
+    assert !prose_text(panel)?.contains(QUOTE_WALK)
     assert prose_text(html)? == "$QUOTE_LEAD $QUOTE_SPEECH The schedule is available. $QUOTE_WALK $QUOTE_CLASS $QUOTE_END"
     assert prose_markdown(html)? == "$QUOTE_LEAD\n\n> $QUOTE_SPEECH\n\nThe **schedule** is [available](/times). $QUOTE_WALK  \n$QUOTE_CLASS  \n$QUOTE_END\n"
 }

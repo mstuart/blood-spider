@@ -160,15 +160,18 @@ async function settle(page, locator, options, accept, checkOwner) {
 }
 
 export async function waitForList(page, locator, options, checkOwner) {
+  const deadline = performance.now() + options.timeoutMs;
   const min = options.minCount ?? 1;
   const enough = values => values.length >= min ? true : undefined;
   // Frame waits already track their document through the owner. A count
   // alone needs only one sample, so it cannot inherit a stability window.
   if (checkOwner || !options.stableMs) {
     await settle(page, locator, options, enough, checkOwner);
+    // Collections need the last sample to report no progress, but a wait
+    // cannot succeed if that sample finished after its deadline.
+    if (performance.now() > deadline) throw new DOMException("", "TimeoutError");
     return;
   }
-  const deadline = performance.now() + options.timeoutMs;
   while (performance.now() < deadline) {
     const initialDocument = await page.evaluateHandle(() => document);
     try {

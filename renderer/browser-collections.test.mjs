@@ -47,6 +47,29 @@ const action = {
   stableMs: 80, timeoutMs: 600, maxRounds: 8,
 };
 
+test("a count-only wait rejects a matching sample that finishes after the deadline", async t => {
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  function wait(readyAt, delay) {
+    const page = {
+      waitForTimeout(ms) { now += ms; },
+      locator: () => ({
+        evaluateAll(fn, options) {
+          if (now < readyAt) return fn([], options);
+          now += delay;
+          return fn([{ textContent: delay ? "late" : "ready" }], options);
+        },
+      }),
+    };
+    return perform(page, { wait: "li", minCount: 1, timeoutMs: 100 }, "http://127.0.0.1", 3000);
+  }
+  await assert.rejects(wait(100, 600), { name: "TimeoutError" });
+  assert.equal(now, 700);
+  now = 0;
+  await wait(50, 0);
+  assert.equal(now, 50);
+});
+
 test("plan action timeouts report only the indices and a known kind", async ({ mock }) => {
   // Run real polling loops against a stopped list and a virtual clock.
   let now = 0;

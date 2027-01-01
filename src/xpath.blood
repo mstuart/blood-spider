@@ -74,15 +74,31 @@ priv fn xpath_literal(s: str, mut i: u64) -> str fails { ExtractError } {
     s[start..i-1].clone()
 }
 
+// XPath permits XML whitespace between tokens, including a function
+// name and its opening parenthesis. Never rewrite quoted literal bytes.
+priv fn xpath_call(s: str, mut i: u64, name: str, empty: bool = false) -> bool {
+    if !s.matches_at(i, name) { return false }
+    let next = i + name.len()
+    skip_spaces(s, mut next)
+    if next >= s.len() || s.byte(next) != '(' { return false }
+    next += 1
+    skip_spaces(s, mut next)
+    if empty {
+        if next >= s.len() || s.byte(next) != ')' { return false }
+        next += 1
+    }
+    i = next
+    true
+}
+
 priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
     let positioned = part.position != 0 || part.last
     i += 1
     skip_spaces(s, mut i)
     if i >= s.len() { fail .XPath }
-    if s[i..s.len()].starts_with("last()") {
+    if xpath_call(s, mut i, "last", true) {
         if positioned { fail .XPath }
         part.last = true
-        i += 6
     } else if std.text.is_ascii_digit(s.byte(i)) {
         if positioned { fail .XPath }
         let start = i
@@ -91,23 +107,16 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
         if part.position == 0 { fail .XPath }
     } else {
         let criterion = AttributeTest { name: "" }
-        if s[i..s.len()].starts_with("not(") {
+        if xpath_call(s, mut i, "not") {
             criterion.negate = true
-            i += 4
-            skip_spaces(s, mut i)
         }
-        if s[i..s.len()].starts_with("contains(") {
+        if xpath_call(s, mut i, "contains") {
             criterion.op = "contains"
-            i += 9
-        } else if s[i..s.len()].starts_with("starts-with(") {
+        } else if xpath_call(s, mut i, "starts-with") {
             criterion.op = "starts-with"
-            i += 12
         }
-        skip_spaces(s, mut i)
-        if s[i..s.len()].starts_with("normalize-space(") {
+        if xpath_call(s, mut i, "normalize-space") {
             criterion.normalize = true
-            i += 16
-            skip_spaces(s, mut i)
         }
         if i < s.len() && s.byte(i) == '.' {
             criterion.context = true
@@ -118,9 +127,7 @@ priv fn predicate(s: str, mut i: u64, mut part: Step) fails { ExtractError } {
             i += 1
             skip_spaces(s, mut i)
             criterion.name = path_name(s, mut i)?
-        } else if s[i..s.len()].starts_with("text()") {
-            i += 6
-        } else { fail .XPath }
+        } else if !xpath_call(s, mut i, "text", true) { fail .XPath }
         skip_spaces(s, mut i)
         if criterion.normalize {
             if i >= s.len() || s.byte(i) != ')' { fail .XPath }
@@ -280,11 +287,19 @@ priv fn parse_xpath(s: str, projections: bool = false) -> PathQuery fails { Extr
         let part = s[start..i].trim()
         start = i+1
         let mode = ""
-        if projections && part.ends_with("/text()") {
-            let deep = part.ends_with("//text()")
-            let suffix = if deep { 8u64 } else { 7u64 }
-            mode = if deep { "text" } else { "direct" }
-            part = if suffix == part.len() { "." } else { part[0..part.len()-suffix].clone() }
+        if projections && part.ends_with(")") {
+            // A final node test uses the same whitespace rules as a predicate.
+            // Keep the two slashes of the descendant abbreviation adjacent.
+            let i = part.len()
+            while i > 0 && part.byte(i-1) != '/' { i -= 1 }
+            let after = i
+            skip_spaces(part, mut after)
+            if i > 0 && xpath_call(part, mut after, "text", true) && after == part.len() {
+                let deep = i >= 2 && part.byte(i-2) == '/'
+                let end = if deep { i-2 } else { i-1 }
+                mode = if deep { "text" } else { "direct" }
+                part = if end == 0 { "." } else { part[0..end].trim() }
+            }
         }
         let branch = parse_branch(part)?
         if !mode.is_empty() && !branch.attr.is_empty() { fail .XPath }

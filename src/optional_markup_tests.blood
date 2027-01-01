@@ -256,3 +256,15 @@ test "repair HTML keeps adjacent item paragraphs local to each list" {
     let wrapped = Document.parse_compatible("<ul><li><div><p>A<li>B</div></li></ul>")?
     assert wrapped.css("ul > li")?.len() == 1
 }
+
+test "Full HTML repair normalizes source line endings before decoding references" {
+    let raw = "<p id=a title='x\ry'>x\r\ny</p><p id=b title='x&#13;y'>x&#13;y</p><p id=c title='x\r\ny'>x\ry</p>"
+    let doc = Document.parse_compatible(raw)?
+    let literal = doc.xpath("//p[@title='x\ny'][text()='x\ny']/@id")?
+    assert literal.len() == 2 && literal[0] == "a" && literal[1] == "c"
+    let entity = doc.xpath("//p[@title='x\ry'][.='x\ry']/@id")?
+    assert entity.len() == 1 && entity[0] == "b"
+    assert Document.parse(raw)?.xpath("//p[.='x\r\ny']/@id")?[0] == "a"
+    let mixed = Document.parse_compatible("<p>x\ry</p>\r\n<textarea>\r\nA\rB&#13;C</textarea>")?
+    assert mixed.xpath("//textarea[.='A\nB\rC']")?.len() == 1
+}

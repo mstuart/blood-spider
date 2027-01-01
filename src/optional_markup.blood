@@ -11,7 +11,14 @@ pub fn Document.parse_compatible(html: str, repair: HtmlRepair = .Both) -> Docum
     let first_attribute = !(repair is .EndTags)
     let optional_ends = !(repair is .Attributes)
     if html.len() > PAGE_BYTES { fail .Limit }
-    let page = if repair is .Both { parse_literal_html(html)? } else { parse_reader_html(html, first_attribute)? }
+    // In full repair mode, normalize source line endings before tokenizing
+    // and decoding character references. An authored &#13; must remain CR.
+    let page = if repair is .Both {
+        if html.contains("\r") {
+            let normalized = html.replace("\r\n", "\n").replace("\r", "\n")
+            parse_literal_html(normalized)?
+        } else { parse_literal_html(html)? }
+    } else { parse_reader_html(html, first_attribute)? }
     if optional_ends { optional_siblings(mut page)? }
     Document { page: move page }
 }

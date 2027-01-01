@@ -381,3 +381,24 @@ test "XPath ancestor steps require a source element and an element test" {
         assert (try parse_xpath(path, true)) is .Err(ExtractError.XPath)
     }
 }
+
+test "XPath function tokens allow XML spaces without changing literal content" {
+    let doc = Document.parse("<p id=a>A  B</p><p id=b>A B</p><p id=c hidden>A  B</p>")?
+    let ids = doc.xpath("//p[not (@hidden)][text ( ) = 'A  B']/@id")?
+    assert ids.len() == 1 && ids[0] == "a"
+    let last = doc.xpath("(//p[not ( @hidden )])[last \t(\n )]/@id")?
+    assert last.len() == 1 && last[0] == "b"
+    let nested = doc.xpath("//p[contains ( normalize-space \r( text ( ) ), 'A B' )][starts-with (., 'A  ')]/@id")?
+    assert nested.len() == 2 && nested[0] == "a" && nested[1] == "c"
+    assert doc.xpath("//p[normalize-space ( ) = 'A B']")?.len() == 3
+    let mixed = Document.parse("<p>A<b>B</b></p>")?
+    let direct = mixed.xpath("//p / text ( )")?
+    let deep = mixed.xpath("//p // text \r(\n )")?
+    assert direct.len() == 1 && direct[0] == "A"
+    assert deep.len() == 1 && deep[0] == "A B"
+    assert (try parse_xpath("//p/ text ( )")) is .Err(ExtractError.XPath)
+    for path in ["//p/te xt()", "//p/text (.)", "//p/ /text()", "//p[last (1)]", "//p[text (.)]", "//p[not ( )]", "//p[te xt ()]",
+        "//p[contains (. 'B')]", "//p[last\u{a0}()]", "//p[last ( ]"] {
+        assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
+    }
+}

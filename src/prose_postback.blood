@@ -162,6 +162,72 @@ priv fn prose_postback_scan(page: bsoup.Soup, root: bsoup.Node, depth: u64,
     true
 }
 
+// The ordinary walk stops at tables. Scan each eligible cell once,
+// keeping the paragraph mass already counted outside the tables.
+// Nested tables start independent runs even inside a larger cell.
+priv fn prose_postback_cells(page: bsoup.Soup, root: bsoup.Node, depth: u64, mut scan: PostbackScan) -> bool {
+    if depth >= 64 { return false }
+    let owner = page.name(root)
+    for node in page.children(root) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let allowed = match owner {
+            "table" => tag == "tbody" || tag == "tr",
+            "tbody" => tag == "tr",
+            "tr" => tag == "td",
+            _ => tag == "table" || tag == "div" || tag == "main" || tag == "section",
+        }
+        if !allowed || prose_omit(page, node) || md_offscreen(page, node) ||
+            prose_form_control(page, node) || !prose_column_allowed(page, node) { continue }
+        let mark = article_marker(page, node)
+        if md_story_module(mark) || md_secondary(mark) { continue }
+        if tag == "td" {
+            let run = PostbackRun {}
+            if !prose_postback_scan(page, node, depth+1, mut run, mut scan) { return false }
+        }
+        if !prose_postback_cells(page, node, depth+1, mut scan) { return false }
+    }
+    true
+}
+
+priv fn prose_postback_layout(page: bsoup.Soup, form: bsoup.Node, mut scan: PostbackScan) -> bool {
+    if !prose_hidden_post(page, form) || !prose_column_allowed(page, form) { return false }
+    let table = false
+    for node in page.descendants(form) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let role = grid_role(page, node)
+        if tag == "table" { table = true }
+        if tag == "th" || tag == "thead" || tag == "tfoot" || tag == "caption" ||
+            role == "rowheader" || role == "columnheader" || role == "grid" || role == "table" ||
+            page.has_attr(node, "headers") || page.has_attr(node, "scope") ||
+            page.has_attr(node, "onclick") || page.has_attr(node, "tabindex") ||
+            tag == "label" || tag == "legend" || tag == "output" || tag == "datalist" || tag == "search" ||
+            (tag == "input" && page.parent(node) != .Some(form)) ||
+            (!role.is_empty() && prose_form_control(page, node)) { return false }
+    }
+    if !table || !prose_postback_cells(page, form, 0, mut scan) { return false }
+    // The normal scan also recognizes bookmarks and a single divided
+    // paragraph. Here the evidence must be direct paragraphs or quotes.
+    let story = scan.root ?? return false
+    if scan.story.passages < 3 || scan.story.words < 60 { return false }
+    let cursor = story
+    // Promotion detaches the blocks from their original wrappers. Check
+    // the entire ancestry before navigation or invisible text can escape.
+    while cursor != page.root() {
+        let mark = article_marker(page, cursor)
+        if page.name(cursor) == "a" || md_secondary(mark) || md_story_module(mark) ||
+            md_offscreen(page, cursor) || !prose_column_allowed(page, cursor) { return false }
+        cursor = page.parent(cursor) ?? return false
+    }
+    for block in scan.story.blocks {
+        let mark = article_marker(page, block)
+        if page.parent(block) != .Some(story) || md_secondary(mark) || md_story_module(mark) ||
+            md_offscreen(page, block) { return false }
+    }
+    true
+}
+
 // A postback can also serve a questionnaire. Require one dominant run
 // with no controls anywhere in its container. Move just the disjoint
 // blocks so Markdown pruning can still remove the whole surrounding form.
@@ -170,6 +236,7 @@ priv fn prose_postback(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node
     let scan = PostbackScan {}
     let run = PostbackRun {}
     if !prose_postback_scan(page, form, 0, mut run, mut scan) { return [] }
+    if scan.root.is_none() && !prose_postback_layout(page, form, mut scan) { return [] }
     let story = scan.root ?? return []
     if scan.story.words * 4 < scan.total * 3 { return [] }
     for node in page.descendants(story) {

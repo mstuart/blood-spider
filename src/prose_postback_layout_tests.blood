@@ -1,0 +1,67 @@
+namespace spider
+
+test "prose recovers just the direct paragraphs and quotation in a postback layout" {
+    let lead = "<p><strong>$POSTBACK_LEAD</strong><span hidden>Draft</span></p>"
+    let quote = "<blockquote><p>$POSTBACK_BODY</p></blockquote>"
+    let body = "$lead$quote<p>$POSTBACK_END <a href='/map'>Map</a></p>"
+    let plain = "$POSTBACK_LEAD\n$POSTBACK_BODY\n$POSTBACK_END Map"
+    let md = "**$POSTBACK_LEAD**\n\n> $POSTBACK_BODY\n\n$POSTBACK_END [Map](/map)\n"
+    let menu = "<td><a href='/'>Index</a></td>"
+    for parts in [body.clone(), "<div>$body</div>", "<table><tr><td><section>$body</section></td></tr></table>"] {
+        let html = "$POSTBACK_START<div><table><tbody><tr>$menu<td>$parts</td></tr></tbody></table></div></form>"
+        assert prose_text(html)? == plain
+        assert prose_markdown(html)? == md
+        let doc = large_reader_document(html, "prose")?
+        assert render_prose(mut doc, true)? == md
+        assert prose_text("$html<p>Existing story.</p>")? == "Existing story."
+    }
+}
+
+test "prose keeps postback columns separate and checks mass inside and outside tables" {
+    let pair = "<p>$POSTBACK_LEAD</p><p>$POSTBACK_BODY</p>"
+    let end = "<p>$POSTBACK_END</p>"
+    let cell = "<td>$pair$end</td>"
+    let table = "<table><tr>$cell</tr></table>"
+    let plain = "$POSTBACK_LEAD\n$POSTBACK_BODY\n$POSTBACK_END"
+    // The body has exactly sixty words. Twenty more is the inclusive limit.
+    assert prose_text("$POSTBACK_START<p>$POSTBACK_BODY</p>$table</form>")? == plain
+    let other = "<div>$end$pair</div>"
+    assert prose_text("$POSTBACK_START$table$other</form>")? == "$POSTBACK_END\n$POSTBACK_LEAD\n$POSTBACK_BODY"
+    let divided = "<div><h2>Repairs are complete</h2><p>$POSTBACK_LEAD<br>$POSTBACK_BODY<br>$POSTBACK_END"
+    let long = "$divided<br>$POSTBACK_LEAD<br>$POSTBACK_BODY<br>$POSTBACK_END</p></div>"
+    for cells in ["$cell$cell", "$cell<td><p>$POSTBACK_LEAD</p></td>", "<td>$pair</td><td>$end</td>",
+        "<td>$end$end$end</td>", "<td>$pair<p hidden>$POSTBACK_END</p></td>",
+        "<td>$pair<p><a href='/'>$POSTBACK_END</a></p></td>", "<td>$pair<a name='part'>$end</a></td>",
+        "<td><blockquote>$pair$end</blockquote></td>", "<td>$long</td>",
+        "<td>$pair<p class='nav'>$POSTBACK_END</p></td>",
+        "<td><section style='position:fixed;left:-9999px;top:-9999px'>$pair$end</section></td>",
+        "<td><div class='nav'>$pair$end</div></td>"] {
+        let html = "$POSTBACK_START<table><tr>$cells</tr></table></form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+    assert prose_text("$POSTBACK_START$table<p>$POSTBACK_LEAD</p></form>")?.is_empty()
+}
+
+test "prose excludes interactive forms and data grids from the postback layout retry" {
+    let parts = "<p>$POSTBACK_LEAD</p><p>$POSTBACK_BODY</p><p>$POSTBACK_END</p>"
+    let cell = "<td>$parts</td>"
+    let table = "<table><tr>$cell</tr></table>"
+    let field = "<input type='hidden' name='__VIEWSTATE'>"
+    for start in ["<form method='get'>$field", "<form method='post'>", "<form method='post'><div>$field</div>",
+        "<form method='post'><input type='hidden' name='other'>", "<form role='search'></form>$POSTBACK_START"] {
+        assert prose_text("$start$table</form>")?.is_empty()
+    }
+    assert prose_text("<div class='nav'>$POSTBACK_START$table</form></div>")?.is_empty()
+    assert prose_markdown("<form method='post' class='preview'>$field$table</form>")?.is_empty()
+    for inside in ["$table<input>", "<button>Vote</button>$table", "$table<select hidden></select>",
+        "<div role='textbox'>Reply</div>$table", "<div hidden>$table</div>", "<div class='related'>$table</div>",
+        "<table><tr hidden>$cell</tr></table>", "<table><tr><td class='sidebar'>$parts</td></tr></table>",
+        "<table><tr><td>$parts<label>Vote</label></td></tr></table>", "<table><tr><th>Title</th>$cell</tr></table>",
+        "<table><thead><tr>$cell</tr></thead></table>", "<table><tr><td headers='key'>$parts</td></tr></table>",
+        "<table role='grid'><tr>$cell</tr></table>", "<table><tr><td role='rowheader'>Title</td>$cell</tr></table>"] {
+        let html = "$POSTBACK_START$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

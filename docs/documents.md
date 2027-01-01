@@ -46,13 +46,13 @@ python3 -m spider_extract read slides.pptx
 
 Read `text` for the joined body, `blocks` for individual passages, `metadata` for declared fields and `evidence` for the source of each metadata value. Inspect `issues` even when part of the document was readable.
 
-| File        | Text and location                                                                        | Limits of interpretation                                                                                                 |
-| ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                        |
-| PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. [OCR](#read-scanned-pdf-pages) is opt-in. Empty pages and form widgets raise review issues. |
-| DOCX        | Body paragraphs and tables with [formatted values](#read-formatted-values-in-word), then referenced notes | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.     |
-| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Dates can appear as serial numbers. Check [cached formula results](#check-cached-formula-results-in-excel) before using them. |
-| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                               |
+| File        | Text and location                                                                                         | Limits of interpretation                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| HTML or HTM | Static text blocks with an element XPath                                                                  | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                             |
+| PDF         | Text operators grouped by one-based page, plus PDF Info fields                                            | Encrypted PDFs are rejected. [OCR](#read-scanned-pdf-pages) is opt-in. Empty pages and form widgets raise review issues.      |
+| DOCX        | Body paragraphs and tables with [formatted values](#read-formatted-values-in-word), then referenced notes | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.          |
+| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address                          | Dates can appear as serial numbers. Check [cached formula results](#check-cached-formula-results-in-excel) before using them. |
+| PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path                  | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                                    |
 
 For PDFs, check glyphs and column order against the original page. Some viewers draw form field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
 
@@ -108,11 +108,11 @@ An XLSX file can store a placeholder zero until a spreadsheet application recalc
 
 In the [Excel comparison](../benchmarks/office_values/README.md#excel-formula-results), only `Orders!A4` contains the array formula for `A4:C5`. All six cells store zeros. Compare the result in `B4` with two literal zeros outside the range.
 
-| Cell | `text` | `confidence` | `reason` |
-| --- | --- | ---: | --- |
-| `Orders!B4` | `"0"` | 55 | `Cached formula result may be stale` |
-| `Orders!D4` | `"0"` | 85 | `Stored cell value without display formatting` |
-| `Control!B4` | `"0"` | 85 | `Stored cell value without display formatting` |
+| Cell         | `text` | `confidence` | `reason`                                       |
+| ------------ | ------ | -----------: | ---------------------------------------------- |
+| `Orders!B4`  | `"0"`  |           55 | `Cached formula result may be stale`           |
+| `Orders!D4`  | `"0"`  |           85 | `Stored cell value without display formatting` |
+| `Control!B4` | `"0"`  |           85 | `Stored cell value without display formatting` |
 
 The same warning applies to ordinary formulas and every stored result in a declared array range. If you need current values, recalculate and save the workbook in a trusted spreadsheet application before reading it again. Spider still labels the results as cached.
 

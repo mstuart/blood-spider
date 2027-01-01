@@ -114,6 +114,12 @@ When you can inspect only a few saved pages, [rank them by reader disagreement](
 
 When you run the review script from a source checkout, add `--persistent` to reuse the two readers. Check the exit code even when the script returns a full queue. Code `1` means at least one reader found no words. With code `2`, inspect stderr and any error records before retrying. A worker shutdown failure can leave the queue empty.
 
+## Score a saved page against expected text
+
+If you have a reviewed answer, [compare Spider and Trafilatura on the saved HTML](../benchmarks/local_pages/README.md). Keep the reference fixed for both readers. Check the page ID, input hash, and reference hash before you compare runs.
+
+Read the exit code first. Code `0` can include empty answers. On code `1`, keep the report and flag the failed rows. On code `2`, discard the output and fix the inputs or setup. A higher average alone doesn't tell you which reader got a particular price or date right. Check that field against the saved page.
+
 ## Distinguish an announcement from a suggestion
 
 A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.

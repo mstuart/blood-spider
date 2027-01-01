@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+[Score your own saved HTML](local_pages/). Compare Spider and Trafilatura on the same labeled files. Check word and four-token F1, empty answers, and failures for each reader.
+
 [Decide when to retry an empty article](reader_examples/). Check the new loading layout, the combined reader’s scores on known pages and [the cost of opening a Python worker](reader_examples/#when-should-i-keep-a-python-worker-open).
 
 [Compare 1,018 multilingual pages](reader_examples/RELEASE.md) by language. Review the two changed pages and check the cost of starting one CLI process per file.

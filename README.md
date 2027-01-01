@@ -78,6 +78,8 @@ For a folder of saved stories, [keep a Python reader open](docs/integrations.md#
 
 ## Compare readers
 
+[Compare Spider and Trafilatura on your own saved pages](benchmarks/local_pages/). Start with a ticket table and a short announcement, then supply your own expected text.
+
 On 775 saved articles, the experimental reader in this branch returned text on 770. [Retrying empty articles](docs/articles.md#recover-a-story-split-across-saved-html) recovered two more. Trafilatura 2.4.0 returned text on all 775 and led on the 150-article subset.
 
 | WCXB sample | Spider word F1 | Trafilatura word F1 | Spider four-token F1 | Trafilatura four-token F1 |

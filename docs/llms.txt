@@ -14,6 +14,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 - [Try the offline examples](../examples/README.md)
 - [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
 - [Rank saved files for review](agents.md#prioritize-files-for-review)
+- [Score a saved page against expected text](agents.md#score-a-saved-page-against-expected-text)
 - [Check a recovered article against the saved page](agents.md#check-a-saved-article-before-answering)
 - [Separate an announcement from a suggestion](agents.md#distinguish-an-announcement-from-a-suggestion)
 - [Check which items a finding covers](agents.md#check-which-items-a-finding-covers)

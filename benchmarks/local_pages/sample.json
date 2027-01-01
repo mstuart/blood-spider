@@ -1,0 +1,16 @@
+[
+  {
+    "id": "depot",
+    "site": "dispatch",
+    "kind": "article",
+    "html": "depot.html",
+    "reference": "The depot on Quarry Street will reopen on Tuesday after six weeks of repairs to the roof. Drivers will use the east gate until the new traffic lights are ready.\n\nThe first bus leaves at seven in the morning. A temporary shelter near the ticket office will stay in place until the end of the month."
+  },
+  {
+    "id": "tickets",
+    "site": "station",
+    "kind": "mixed",
+    "html": "tickets.html",
+    "reference": "Buying a ticket\nPay the driver in cash or use the machine on platform two.\nTicket Price\nSingle 3 euros\nReturn 5 euros\nChildren under five travel free with an adult."
+  }
+]

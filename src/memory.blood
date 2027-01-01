@@ -16,7 +16,7 @@ priv struct Revision {
     plan: PreparedContract
     rows: Vec<Row>
     positions: Map<str, u64>
-    layout: Option<MemoryLayout>
+    layout: Option<MemoryLayout> = .None
 }
 
 /// A validated set of approved layouts. Reuse it across pages without

@@ -9,7 +9,16 @@ from tempfile import TemporaryDirectory
 BINARY = Path(sys.argv[1]).resolve(strict=True)
 REPAIR = "--repair-html"
 GROUPS = "<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</select>"
+SHOP = '<head><title>Shop</title><body><a href="/buy">Buy</a></body>'
+FARES = ("<table><colgroup id=item><col><colgroup id=price><col><thead><tr><th>Route<th>Fare"
+         "<tbody><tr><td>Bus<td>21<tr><td>Rail<td>25<tfoot><tr><td>Total<td>46</table>")
 CASES = [
+    (f"<!doctype html><html>{SHOP}</html>", "html > body a::attr(href)", "//html/body//a/@href", [], ["/buy"]),
+    (SHOP, "head a::attr(href)", "//head//a/@href", ["/buy"], []),
+    (SHOP, "head", "//head", ["Shop Buy"], ["Shop"]),
+    (FARES, "table > colgroup::attr(id)", "//table/colgroup/@id", ["item"], ["item", "price"]),
+    (FARES, "table > tbody > tr > td:last-child", "//table/tbody/tr/td[last()]", [], ["21", "25"]),
+    ("<table><colgroup><col><tr><td>Local</table>", "table > tr > td", "//table/tr/td", [], ["Local"]),
     ("<ul><li><p>A<li><p>B</ul>", "ul > li", "//ul/li", ["A B"], ["A", "B"]),
     ("<table><tbody><tr><td><p>Item<td><p>15<tr><td><p>Bar<td><p>17</table>",
      "tbody > tr > td:nth-child(2)", "//tbody/tr/td[2]", [], ["15", "17"]),

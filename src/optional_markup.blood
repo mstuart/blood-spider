@@ -33,7 +33,8 @@ priv fn ends_paragraph(tag: str) -> bool {
 priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
     let tag = page.name(node)
     let parent = page.parent(node) ?? return .None
-    if page.name(parent) == "p" {
+    let paragraph = page.name(parent) == "p"
+    if paragraph {
         if ends_paragraph(tag) { return .Some(parent) }
         // The final paragraph's end tag may be omitted together with
         // the enclosing item or cell. Look through just that paragraph,
@@ -45,6 +46,15 @@ priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node>
     let outer = page.name(parent)
     let grand = page.parent(parent) ?? return .None
     let container = page.name(grand)
+    if tag == "body" && outer == "head" && (container == "html" || grand == page.root()) {
+        return .Some(parent)
+    }
+    // Only a direct child can end a column group. Keep authored rows
+    // directly under the table when there is no explicit row group.
+    if !paragraph && outer == "colgroup" && container == "table" &&
+        (tag == "colgroup" || tag == "thead" || tag == "tbody" || tag == "tfoot" || tag == "tr") {
+        return .Some(parent)
+    }
     if tag == "li" && outer == "li" && (container == "ol" || container == "ul" || container == "menu") {
         return .Some(parent)
     }

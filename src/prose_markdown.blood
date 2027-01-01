@@ -17,7 +17,9 @@ priv fn prose_compact_inline(mut page: bsoup.Soup, block: bsoup.Node) fails { Ex
             let tag = page.name(child)
             if tag == "br" || tag == "img" || tag == "hr" { continue }
             if depth >= MD_MAX_DEPTH { deep = true }
-            if md_emphasis(tag) || (depth >= 24 && (tag == "span" || tag == "font")) {
+            // Unknown inline wrappers can form the same long chains as
+            // spans. Keep explicit block structure, links and code intact.
+            if md_emphasis(tag) || (depth >= 24 && md_inline_wrapper(tag)) {
                 wrappers.push(child)
             }
             depth += 1

@@ -35,6 +35,7 @@ priv fn control_names(fp: Fingerprint) -> ControlNames {
 
 // Historical alternatives apply only to the same kind of label. A missing
 // name is neutral here, and an alias cannot waive a latest-layout mismatch.
+@derive(Copy)
 priv struct LabelEvidence {
     approved: bool = false
     changed: u64 = 0
@@ -62,6 +63,8 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
     let evidence = Evidence {}
     let check_product = false
     let labeled: Vec<u64> = []
+    let retired: Vec<u64> = []
+    let selector_matched = false
     for i in 0..n {
         let rev = memory.revisions[i]
         let pos = rev.positions.get_cloned(key) ?? fail ExtractError.Key
@@ -71,6 +74,7 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
         if hits.len() > 1 {
             return problem_field(field, "ambiguous", "snapshot $source selector has multiple hits, review the row")
         }
+        if hits.len() == 1 { selector_matched = true }
         if hits.len() == 1 && competing(mut evidence, hits[0], source) {
             return problem_field(field, "conflict", "snapshot $source selector disagrees with snapshot ${evidence.source} evidence")
         }
@@ -98,8 +102,8 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             return problem_field(field, "drift", "snapshot $source grouped column changed or cannot be confirmed")
         }
         if !marked(fp) && fp.anchor.name.is_empty() {
-            if hits.len() == 1 && (!fp.prefix.is_empty() || !fp.reference.is_empty() || fp.legend.is_some()) {
-                labeled.push(source)
+            if !fp.prefix.is_empty() || !fp.reference.is_empty() || fp.legend.is_some() {
+                if hits.len() == 1 { labeled.push(source) } else { retired.push(source) }
             }
             continue
         }
@@ -132,11 +136,14 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             }
         }
     }
-    // A retired selector can constrain the product. Only surviving selectors
-    // on the agreed node can constrain labels, and never supply identity.
+    // A retired selector cannot overrule a matching selector's labels.
+    // If all selectors disappeared, check earlier labels on the identity
+    // candidate before allowing it to supply an otherwise unverified value.
     let can_propose = !evidence.supporting.is_empty() &&
         direct.status != "conflict" && direct.status != "ambiguous" && direct.status != "invalid"
-    let check_labels = !labeled.is_empty() && (direct.status == "ok" || can_propose)
+    let identity_only = !selector_matched && can_propose
+    let check_labels = (!labeled.is_empty() && (direct.status == "ok" || can_propose)) ||
+        (identity_only && !retired.is_empty())
     if (check_product || check_labels) && evidence.node is .Some(target) {
         let now = identify(page, labels, scope, target, col.attr)
         let names = control_names(now)
@@ -155,7 +162,9 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
             if !check_labels { continue }
             // A supporting identity already passed the stricter label checks
             // above. Its saved name can confirm an approved alternative.
-            if !evidence.supporting.any({ s => s == source }) &&
+            let relocated = identity_only && retired.any({ s => s == source }) &&
+                !old.tag.is_empty() && old.tag == now.tag && old.parent == now.parent && old.context == now.context
+            if !relocated && !evidence.supporting.any({ s => s == source }) &&
                 (!labeled.any({ s => s == source }) || similarity(old,now).changed) { continue }
             let saved = control_names(old)
             compare_label(mut prefix,old.prefix,now.prefix,source)

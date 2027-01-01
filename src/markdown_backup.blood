@@ -4,7 +4,10 @@ namespace spider
 // mode for their children. In malformed archives, text such as <handle>
 // can turn into a very deep chain of unfamiliar inline elements.
 priv fn md_layout_wrapper(tag: str) -> bool {
-    if tag == "div" || tag == "section" { return true }
+    tag == "div" || tag == "section" || md_inline_wrapper(tag)
+}
+
+priv fn md_inline_wrapper(tag: str) -> bool {
     if md_block(tag) || !md_marker(tag).is_empty() { return false }
     match tag {
         "a" | "br" | "img" | "code" | "li" | "td" | "th" | "thead" | "tbody" | "tfoot" |

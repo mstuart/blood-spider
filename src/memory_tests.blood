@@ -188,7 +188,15 @@ test "a historical label can veto recovery but cannot supply or strengthen ident
     assert extract_memory("Total <b class=price>4</b>",memory,75)?[0].fields[0].status == "missing"
     let split = "Tax <b class=price>4</b><b data-field=due>4</b>"
     assert extract_memory(split,memory,75)?[0].fields[0].status == "conflict"
-    // A retired selector has no vote even when its former label differs.
+    // Without any surviving selector, an identity still needs consistent
+    // labels. The old prefix alone cannot identify a replacement.
+    for minimum in [0u64,75u64] {
+        let changed = extract_memory("Tax <b class=new data-field=due>4</b>",memory,minimum)?[0].fields[0]
+        assert changed.status == "drift" && changed.value.is_empty()
+    }
+    let same = extract_memory("Total <b class=new data-field=due>4</b>",memory,75)?[0].fields[0]
+    assert same.status == "recovered" && same.confidence == 88
+    // A retired selector has no vote when the approved selector still hits.
     let retired = "Tax <b class=total data-field=due>4</b>"
     assert extract_memory(retired,memory,75)?[0].fields[0].status == "ok"
 }

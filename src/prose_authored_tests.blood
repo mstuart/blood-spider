@@ -28,3 +28,12 @@ test "prose retains short cells and headers from a Markdown table" {
     assert md.contains("| Plan | Price |")
     assert md.contains("| Free | 0 |")
 }
+
+test "prose keeps links through deeply nested custom inline elements" {
+    for n in [95u64,96u64,200u64] {
+        let start = "<x-detail>".repeat(n)
+        let end = "</x-detail>".repeat(n)
+        let html = "<p>See $start<a href='/one'>page one</a><span hidden>draft</span>$end now.</p>"
+        assert prose_markdown(html)? == "See [page one](/one) now.\n"
+    }
+}

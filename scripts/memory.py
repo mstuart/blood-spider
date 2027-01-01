@@ -68,6 +68,7 @@ def check_markerless_labels(directory):
     for latest, current, accepted in [
         (bare, "<b class=price>4</b>", ("ok", 90)),
         (marked, "<b class=price data-field=due>4</b>", ("recovered", 88)),
+        (marked, "<b class=new data-field=due>4</b>", ("recovered", 88)),
     ]:
         run("learn", first, latest, "--approve", "--output", memory)
         page.write_text("Tax " + current)

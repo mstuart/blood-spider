@@ -75,6 +75,58 @@ test "repair HTML keeps option group boundaries local" {
     assert doc.css("span > optgroup")?[0] == "Inline"
 }
 
+test "repair HTML ends the head at an explicit body with or without html" {
+    let fragment = "<head><title>Shop</title><body><a href='/buy'>Buy</a></body>"
+    let html = "<!doctype html><html>$fragment</html>"
+    assert Document.parse(html)?.css("html > body a")?.is_empty()
+    assert Document.parse_compatible(html, .Attributes)?.xpath("//head")?[0] == "Shop Buy"
+    for mode in [HtmlRepair.EndTags, HtmlRepair.Both] {
+        let doc = Document.parse_compatible(html, mode)?
+        assert doc.css("html > body a::attr(href)")?[0] == "/buy"
+        assert doc.xpath("//html/body//a/@href")?[0] == "/buy"
+        assert doc.css("head a")?.is_empty()
+        assert doc.xpath("//head")?[0] == "Shop"
+        let bare = Document.parse_compatible(fragment, mode)?
+        assert bare.css("head + body a")?[0] == "Buy"
+        assert bare.css("html")?.is_empty()
+    }
+    let wrapped = Document.parse_compatible("<div>$fragment</div>")?
+    assert wrapped.css("div > head > body a")?[0] == "Buy"
+    assert Document.parse_compatible("<head><title>Shop</title><a>Buy</a>")?.css("head > a")?[0] == "Buy"
+}
+
+test "repair HTML closes adjacent column groups before the table header" {
+    let html = "<table><colgroup id=item><col><colgroup id=price><col><thead><tr><th>Route<th>Fare<tbody><tr><td>Bus<td>21<tr><td>Rail<td>25<tfoot><tr><td>Total<td>46</table>"
+    assert Document.parse(html)?.xpath("//table/tbody/tr/td[last()]")?.is_empty()
+    assert Document.parse_compatible(html, .Attributes)?.css("table > colgroup")?.len() == 1
+    for mode in [HtmlRepair.EndTags, HtmlRepair.Both] {
+        let doc = Document.parse_compatible(html, mode)?
+        let ids = doc.css("table > colgroup::attr(id)")?
+        assert ids.len() == 2 && ids[0] == "item" && ids[1] == "price"
+        assert doc.css("table > colgroup > col")?.len() == 2
+        assert doc.css("table > thead > tr > th:last-child")?[0] == "Fare"
+        let fares = doc.xpath("//table/tbody/tr/td[last()]")?
+        assert fares.len() == 2 && fares[0] == "21" && fares[1] == "25"
+        assert doc.css("table > tbody > tr > td:last-child")? == fares
+        assert doc.xpath("//table/tfoot/tr/td[last()]")?[0] == "46"
+    }
+}
+
+test "repair HTML closes column groups at sections and direct rows within their own table" {
+    let inner = "<table><colgroup><col></colgroup><colgroup><col><tbody><tr><td>Inner</table>"
+    let doc = Document.parse_compatible("<table id=outer><colgroup><col><col><tr><td>$inner<td>Outer</table>")?
+    assert doc.css("#outer > tr > td:last-child")?[0] == "Outer"
+    assert doc.css("#outer > tbody")?.is_empty()
+    assert doc.css("td > table > colgroup")?.len() == 2
+    assert doc.css("td > table > tbody")?[0] == "Inner"
+    let footer = Document.parse_compatible("<table><colgroup><col><tfoot><tr><td>Total</table>")?
+    assert footer.css("table > tfoot")?[0] == "Total"
+    let invalid = "<div><colgroup><tbody>Fragment</div><table><colgroup><p><tr>Wrapped</table>"
+    let page = Document.parse_compatible(invalid)?
+    assert page.css("colgroup > tbody")?[0] == "Fragment"
+    assert page.css("colgroup > p > tr")?[0] == "Wrapped"
+}
+
 test "repair HTML separates table headers bodies and footers with open cells" {
     let html = "<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>"
     assert Document.parse(html)?.css("table > tbody")?.is_empty()

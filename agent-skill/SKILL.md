@@ -48,6 +48,8 @@ For the main story, run `spider article page.html` and inspect the body before i
 
 ## Check who made a statement
 
+For a limited review of saved HTML, run `python3 -IBS examples/review_articles.py --budget 2 FILE1 FILE2 FILE3`. Preserve the filename and status. Verify claims against the source. A large gap in word counts signals a need for review. A small gap cannot confirm that the readers agree.
+
 Use the notice or article body for an announced decision. Inspect comments separately for proposals and author profiles for background. With `examples/friday-ferry.html`, `spider article` reports a departure at 20:15. The first comment asks for 21:00. Use plain `markdown` or a selector to recover replies omitted by `--focus`. Keep the sources separate when answering.
 
 ## Check what a list establishes

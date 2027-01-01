@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+[Choose which saved articles to review](reader_examples/REVIEW.md). Compare two ways to spend a 15-page review budget on 150 known articles.
+
 [Check whether author profiles and reader replies belong in a story](wcxb/boundaries/). Compare the experimental reader with 0.70, Trafilatura and Go Readability.
 
 [Compare Spider 0.70 with Trafilatura and Go Readability](regions/READERS70.md) on known articles and mixed pages. [Check three changes to batch processing](reader_throughput/FRAMES70.md) separately and together.

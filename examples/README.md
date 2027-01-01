@@ -6,6 +6,7 @@ Choose a task and run it on the saved HTML. The commands work offline.
 - [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
 - [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
 - [Separate an announcement from replies](#separate-an-announcement-from-replies) before quoting a time.
+- [Choose articles to review](#choose-articles-to-review) when you can only inspect a few files.
 - [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
 
 ## Set up the CLI
@@ -58,6 +59,33 @@ In [moved.html](moved.html), only the witness still matches. This command also e
 ```
 
 The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Choose articles to review
+
+If you have time to check two of three saved pages, start with the files where the article and prose readers disagree most about the length of the story. Run the [review script](review_articles.py) with Python 3.10 or later and the CLI from the same checkout.
+
+```sh
+python3 -IBS examples/review_articles.py --budget 2 \
+  examples/article.html examples/harbor-guide.html examples/responsive.html
+```
+
+The script prints one JSON object per selected file. It reads every input, even when the budget is smaller than the number of files. Set `SPIDER_BIN` if your executable is elsewhere.
+
+| Check first | Article words | Prose words | What to inspect |
+| --- | ---: | ---: | --- |
+| `responsive.html` | 66 | 89 | Check whether instructions appear twice in the desktop and mobile layouts. |
+| `harbor-guide.html` | 68 | 59 | Check the boarding points in the table. |
+
+The third file has 23 words in each result. Equal counts can hide different text. To inspect the first file, compare both answers with the [saved page](responsive.html).
+
+```sh
+./spider article examples/responsive.html --text
+./spider prose examples/responsive.html
+```
+
+The `gap` field divides the difference in word counts by the larger count. Errors come first, then files where neither reader found words. Both cases have a null gap. Other files follow in descending order of gap. Ties keep input order. The script leaves both answers unchanged.
+
+Use local UTF-8 HTML files up to 2 MiB each. The encoded JSON line must fit in 4 MiB. The command exits with `2` for any error, `1` if a reader found no words and there were no errors, or `0` otherwise. It warns on stderr about incomplete results beyond the budget.
 
 ## Separate an announcement from replies
 

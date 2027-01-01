@@ -34,6 +34,10 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
+## Check a batch before importing it
+
+[Choose articles to review](../examples/README.md#choose-articles-to-review) with a fixed budget. The example compares word counts from `article` and `prose` on the same saved file. A large gap can point to duplicated text or a missing table. Read the original before choosing either answer.
+
 ## Keep the byline separate from the biography
 
 The [Friday ferry notice](../examples/friday-ferry.html) includes a biography below the story. Compare the two outputs.

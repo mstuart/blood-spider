@@ -108,6 +108,10 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
 
+## Prioritize files for review
+
+When you can inspect only a few saved pages, [rank them by reader disagreement](../examples/README.md#choose-articles-to-review). Keep the filename, both word counts and the status. If the command reports an error or an empty result outside the budget, keep those files pending. Check the original markup before quoting either reader. A longer answer can repeat an entire mobile layout.
+
 ## Distinguish an announcement from a suggestion
 
 A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.

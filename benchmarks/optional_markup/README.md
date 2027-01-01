@@ -74,6 +74,31 @@ The [dropdown comparison](optgroups49.json) covers six generated pages with diff
 
 With repair enabled, each selector language gained 13 exact results and lost none. Four previously empty selections gained values. The default results stayed the same. On these pages, lxml can nest consecutive groups when the end tags are missing, so direct-child queries miss the later group. These counts apply to these saved dropdowns only.
 
+## Separate prices after an omitted paragraph end
+
+On `<p id=price>29<section id=was>49</section>` the old price belongs outside the paragraph. Read the current price with `--css '#price' --values --repair-html` or use the equivalent XPath. Without repair the selector can return both numbers.
+
+[The 0.52 comparison](paragraphs52.json) covers 32 following tags that end a paragraph, six inline controls and one explicit close. Four checks per page compare the price, direct children, child order and full surrounding text.
+
+| Reader | Exact arrays out of 156 |
+| --- | ---: |
+| Spider 0.51 and 0.52, default | 60 |
+| Spider 0.51 with repair | 63 |
+| Spider 0.52 with repair | 156 |
+| Cheerio 1.2.0 with parse5 7.3.0 | 156 |
+| lxml 6.1.1 with libxml2 2.14.6 | 117 |
+
+Each Spider score applies separately to CSS and XPath. Default output stayed the same. Repair gained 93 exact matches over 0.51 without losing any. The expected arrays come from the generated layouts. These examples cover omitted paragraph ends in one container and leave other HTML parsing rules untested.
+
+Run after installing the [comparison dependencies](#reproduce). The offline verifier needs only Python.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IB "$d/paragraphs.py" ../spider-0.51 ./spider > /tmp/paragraphs.json
+python3 -IBS "$d/paragraphs.py" --verify /tmp/paragraphs.json
+python3 -IBS "$d/paragraphs.py" --verify "$d/paragraphs52.json"
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

@@ -44,7 +44,11 @@ priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError }
     for node in blocks {
         if deep { prose_compact_inline(mut page, node)? }
         let tag = page.name(node)
-        let body = md_join(page,node,0,.Page,mut work)?
+        let body = if tag == "tbody" {
+            let source = prose_code_text(page, node, true)?
+            md_charge(source.len(), mut work)?
+            md_code(source, true, "")
+        } else { md_join(page,node,0,.Page,mut work)? }
         if body.is_empty() { continue }
         if !out.is_empty() {
             if list && tag == "li" { out.push("\n") } else { out.push("\n\n") }

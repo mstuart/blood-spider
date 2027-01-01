@@ -1,0 +1,59 @@
+namespace spider
+
+priv fn prose_code_example() -> str {
+    let head = "<thead><tr><th class='lineno'>Line</th><th> </th></tr></thead>"
+    let rows = ""
+    let i = 0u64
+    for source in ["def clamp(x, cap):", "    if x &lt; cap:", "\treturn x  ", "", "    return cap", ""] {
+        i += 1
+        rows.push("<tr><th id='L$i'><a href='#L$i'>$i</a></th><td>$source</td></tr>")
+    }
+    "<table class='code'>$head<tbody>$rows</tbody></table>"
+}
+
+test "numbered file previews retain source whitespace and omit line links in both prose modes" {
+    let table = prose_code_example()
+    let viewer = "<div id='preview' class='searchable'>\n$table\n</div>"
+    let html = "<div id='main'><div id='content'>$viewer</div></div>"
+    let source = "def clamp(x, cap):\n    if x < cap:\n\treturn x  \n\n    return cap\n"
+    assert prose_text(html)? == source
+    assert prose_markdown(html)? == "```\n$source\n```\n"
+    assert prose_text("<article><p>Before.</p>$table<p>After.</p></article>")? == "Before.\n$source\nAfter."
+}
+
+test "numbered source lines cannot close their Markdown fence" {
+    let table = prose_code_example().replace("<td></td>", "<td>````</td>")
+    let source = "def clamp(x, cap):\n    if x < cap:\n\treturn x  \n````\n    return cap\n````"
+    assert prose_markdown(table)? == "`````\n$source\n`````\n"
+    assert prose_text(table)? == source
+}
+
+test "a numbered listing needs a source header, matching consecutive links and only plain code" {
+    let table = prose_code_example()
+    for invalid in [table.replace("class='code'", "class='barcode'"), table.replace("lineno", "number"),
+        table.replace("<th> </th>", "<th>Page</th>"), table.replace("L6", "L7"), table.replace("#L5", "/other"),
+        table.replace(">6</a>", ">3</a>"), table.replace("<td></td>", "<td><span>nested</span></td>"),
+        table.replace("<td></td>", "<td><a href='/next'>Next</a></td>"), table.replace("<td>", "<td colspan='2'>"),
+        table.replace("<td></td>", "<td><button>Run</button></td>"), table.replace("<td></td>", "<td><input></td>"),
+        table.replace("<td></td>", "<td><span hidden>draft</span></td>"), table.replace("<td>", "<td contenteditable>"),
+        table.replace("id='L6'", "id='L6' hidden"), table.replace("<td>", "<td aria-hidden='true'>"),
+        table.replace("<tbody>", "<tbody style='display:none'>"), table.replace("<tr>", "<tr role='button'>")] {
+        let html = "<div id='preview'>$invalid</div>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
+test "the file viewer exception does not promote navigation or secondary grids" {
+    let table = prose_code_example()
+    let viewer = "<div id='preview'>$table</div>"
+    for html in ["<div role='navigation'>$viewer</div>", "<div class='sidebar'>$viewer</div>",
+        "<div class='site-nav'>$viewer</div>", "<div id='fileNavBar'>$viewer</div>",
+        "<div id='preview' class='navbar'>$table</div>", viewer.replace("class='code'", "class='code top_pager'"),
+        "<nav>$viewer</nav>", "<div class='preview'>$table</div>", "<div id='preview' class='card'>$table</div>",
+        "<div id='preview'><a href='/next'>Next</a>$table</div>", "<div id='preview'>$table$table</div>",
+        viewer.replace("class='code'", "class='code nav'"), viewer.replace("<tbody>", "<tbody class='related'>")] {
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

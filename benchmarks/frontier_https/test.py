@@ -1,6 +1,7 @@
 """Check lease accounting, pair order, and offline verification without a network."""
 
 from hashlib import sha256
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -59,11 +60,31 @@ class BenchmarkTests(unittest.TestCase):
                       binaries_sha256=dict(before="ab" * 32, after="cd" * 32, pool="ef" * 32),
                       summary=summary)
         run.verify(report)
+        sources = report["config"]["sources"]
+        for name, digest in run.SOURCES_041.items():
+            with self.subTest(name=name), patch.dict(sources, {name: digest}):
+                with self.assertRaisesRegex(ValueError, "protocol"):
+                    run.verify(report)
+        with patch.dict(sources, run.SOURCES_041):
+            # A new report cannot claim the old pair of sources.
+            with self.assertRaisesRegex(ValueError, "protocol"):
+                run.verify(report, sha256(json.dumps(report).encode()).hexdigest())
         for obj, field, value in ((preflight[1], "helper_starts", 2), (trials[0], "pair", 2),
                                   (trials[0], "export_sha256", ""), (trials[0], "tls_accepts", 0),
                                   (trials[0], "wall_ns", 1), (summary["4"]["cpu_ms"], "after_wins", 5)):
             with self.subTest(field=field), patch.dict(obj, {field: value}), self.assertRaises(ValueError):
                 run.verify(report)
+
+    def test_published_report(self):
+        raw = Path(__file__).with_name("results.json").read_bytes()
+        report = json.loads(raw)
+        digest = sha256(raw).hexdigest()
+        self.assertEqual(digest, run.REPORT_041)
+        run.verify(report, digest)
+        for name in report["config"]["sources"]:
+            with self.subTest(name=name), patch.dict(report["config"]["sources"], {name: "ab" * 32}):
+                with self.assertRaisesRegex(ValueError, "protocol"):
+                    run.verify(report, digest)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
+import { ChildProcess, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { Spider, SpiderError } from "./index.js";
@@ -479,6 +480,65 @@ ${body}\n`, { mode: 0o700 });
 
 async function stubSession(t, body, timeoutMs) {
   return (await stubClient(t, body, timeoutMs)).extractSession({ schema: "stub" });
+}
+
+function mockBatch(t, reply) {
+  t.mock.method(ChildProcess.prototype, "spawn", function () {
+    this.stdio = [new PassThrough(), new PassThrough(), new PassThrough()];
+    [this.stdin, this.stdout, this.stderr] = this.stdio;
+    this.stdin.once("finish", () => reply(this));
+  });
+  return new Spider({ binary: "stub" });
+}
+
+for (const overflow of [null, "stdout", "stderr"]) {
+  const scenario = overflow ? `reject one extra ${overflow} byte` : "allow 64 MiB on each pipe";
+  test(`one-shot batches ${scenario} and keep the first 512 diagnostic bytes`, async t => {
+    // Reuse one chunk and exit with a command error to avoid copying or parsing 64 MiB.
+    const chunk = Buffer.alloc(1024 ** 2, ".");
+    const prefix = "π".repeat(256);
+    Buffer.from(prefix).copy(chunk);
+    const client = mockBatch(t, child => {
+      for (let i = 0; i < 64; ++i) {
+        child.stdout.write(chunk);
+        child.stderr.write(chunk.subarray(0, 3)); // Split a UTF-8 character.
+        child.stderr.write(chunk.subarray(3));
+      }
+      if (overflow) child[overflow].write("!");
+      child.emit("close", 2, null);
+    });
+    const code = overflow ? "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" : 2;
+    await assert.rejects(client.markdown("x"), error => {
+      assert(error instanceof SpiderError);
+      assert.equal(error.message, `Spider batch markdown failed (${code}) ${prefix}`);
+      assert.equal(error.cause.code, code);
+      if (overflow) {
+        assert(error.cause instanceof RangeError);
+        assert.equal(error.cause.message, `${overflow} maxBuffer length exceeded`);
+      }
+      return true;
+    });
+  });
+}
+
+for (const [stream, code] of [["stdout", 0], ["stderr", 0], ["stdin", 0], ["stdin", 1], ["stdin", 2]]) {
+  test(`one-shot batches handle ${stream} failure with exit code ${code}`, async t => {
+    const failure = Object.assign(new Error("pipe failure"), { code: stream === "stdin" ? "EPIPE" : "EIO" });
+    const client = mockBatch(t, child => {
+      child.stderr.write("invalid schema");
+      child[stream].emit("error", failure);
+      child.emit("close", code, null);
+    });
+    const request = client.extract("x", { schema: "stub" });
+    if (code === 2) {
+      // A CLI option error takes precedence over an early close of stdin.
+      await assert.rejects(request, {
+        name: "SpiderError", message: "Spider batch extract failed (2) invalid schema",
+      });
+    } else {
+      await assert.rejects(request, { name: "SpiderError", cause: failure });
+    }
+  });
 }
 
 test("archive sessions resolve each page against its own URL across calls", async () => {

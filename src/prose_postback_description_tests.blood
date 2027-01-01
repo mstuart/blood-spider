@@ -15,7 +15,7 @@ test "prose isolates the first description tab on a postback product page" {
     let post = "$POSTBACK_START$options$quantity$tabs$signup$modal</form>"
     let plain = "$POSTBACK_LEAD\n$line\n$line\n$line"
     let markdown = "*$POSTBACK_LEAD*\n\n$line\n\n$line\n\n$line\n"
-    for html in [post, "$DESCRIPTION_SEARCH$post", "$post$DESCRIPTION_SEARCH"] {
+    for html in [post.clone(), "$DESCRIPTION_SEARCH$post", "$post$DESCRIPTION_SEARCH"] {
         assert prose_text(html)? == plain
         assert prose_markdown(html)? == markdown
     }

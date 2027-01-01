@@ -23,3 +23,26 @@ for (const route of ["benchmarks", "report"]) {
     ).toBe(true);
   });
 }
+
+for (const route of ["benchmarks", "report"]) {
+  test(`separate labeled articles from mixed pages on ${route}`, async ({
+    page,
+  }) => {
+    await page.goto(`/${route}.html#readers`);
+    const section = page.locator("#readers");
+    await expect(section.getByRole("table")).toHaveCount(4);
+    await expect(
+      section.getByRole("table", { name: "Labeled WCXB articles" })
+    ).toContainText("0.9553");
+    await expect(
+      section.getByRole("table", { name: "Prose reader accuracy by page" })
+    ).toContainText("0.8749");
+    await expect(
+      section.getByRole("table", { name: "Mixed-page accuracy by site" })
+    ).toContainText("0.8465");
+    await expect(section).toContainText("no article labels");
+    expect(
+      await section.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+    ).toBe(true);
+  });
+}

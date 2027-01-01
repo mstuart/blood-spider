@@ -1,8 +1,10 @@
 # Benchmark Blood Spider
 
-For 0.63, [compare the article and mixed readers](regions/PROSE.md) with Trafilatura and check article scores against Go Readability.
+For 0.64, [compare labeled articles and mixed layouts](regions/READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
 
-For 0.62, [compare article and mixed-page extraction](regions/READERS.md). See the scores, timing, retained memory and page-level losses. [Rebuild the optional layout model](regions/FOCUS.md) from the screened training split.
+For 0.63, [compare the prose and focus readers](regions/PROSE.md) with Trafilatura and check prose scores against Go Readability.
+
+For 0.62, [compare the prose and focus readers](regions/READERS.md). See the scores, timing, retained memory and page-level losses. [Rebuild the optional layout model](regions/FOCUS.md) from the screened training split.
 
 For 0.61, [compare speed, memory, and accuracy with Trafilatura](reader_throughput/#how-does-061-compare-with-trafilatura), [compare XPath spacing and batch costs with lxml](xpath_spacing/), [check article extraction inside forms](postback_layouts/) and [measure a second read on empty results](prose_regions/#retry-empty-results-in-061).
 

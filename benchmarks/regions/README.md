@@ -1,6 +1,8 @@
 # Screen WebMainBench HTML regions
 
-For 0.63, [check what changed on articles and mixed pages](PROSE.md).
+For 0.64, [compare labeled articles and mixed layouts](READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
+
+For 0.63, [check the two WebMainBench samples](PROSE.md).
 
 For Spider 0.62, [compare the main and focus readers](READERS.md) or [rebuild the layout model](FOCUS.md).
 

@@ -94,6 +94,14 @@ export function checkReaders(spider: Spider, html: string) {
   const batch: Promise<Page<string>[]> = worker.proseMany(new Set([html]));
   const closed: Promise<void> = worker.close();
   spider.markdownSession({ main: true, largeFile: true });
+  const focus: MarkdownOptions = { ...large, focus: true };
+  spider.markdown(html, focus);
+  spider.markdownMany([html], focus);
+  spider.markdownSession(focus);
+  // @ts-expect-error Focus requires a boolean.
+  spider.markdown(html, { focus: "yes" });
+  // @ts-expect-error Focus applies only to the Markdown reader.
+  spider.proseSession({ focus: true });
   spider.collectionMany([html], { filterControls: true, largeFile: true });
   // @ts-expect-error The session fixes the output format at startup.
   worker.prose(html, options);

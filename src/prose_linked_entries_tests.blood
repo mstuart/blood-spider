@@ -19,3 +19,32 @@ test "linked entries keep their title and substantial description without nested
         assert !prose_markdown(other)?.contains("Field notes")
     }
 }
+
+test "short notes outside a nested archive cell do not suppress its linked summaries" {
+    let line = "The crew records conditions at the landing before departure and again on the return voyage across the bay each day."
+    let items = ""
+    for i in 0..10 {
+        let title = "<p><a href='/log-$i'>Log $i</a></p>"
+        items.push("<a href='/log-$i'><div>$title<p>$line</p></div></a>")
+    }
+    let archive = "<div>$items</div>"
+    let cell = "<table><tr><td><font>$archive</font></td></tr></table>"
+    let note = "<p>The logs are listed in order from the beginning of the season.</p>"
+    let wrap = "<table><tr><td>BODY</td></tr></table>"
+    let text = prose_text(cell)?
+    let md = prose_markdown(cell)?
+    assert text.starts_with("Log 0\n$line")
+    assert md.contains("[Log 9](/log-9)")
+    for body in ["$note$cell", "$cell$note", "$note$cell$note"] {
+        let html = wrap.replace("BODY", body)
+        assert prose_text(html)? == text
+        assert prose_markdown(html)? == md
+    }
+    let duplicate = cell.replace("/log-1", "/log-0")
+    for body in ["$note$archive", "$note$note$note$cell", "<p>$line $line $line</p>$cell",
+        cell.replace("<font>", "<font>$note"), "$note<div class='related'>$cell</div>", "$note$duplicate"] {
+        let html = wrap.replace("BODY", body)
+        assert !prose_text(html)?.contains("Log 0")
+        assert !prose_markdown(html)?.contains("/log-0")
+    }
+}

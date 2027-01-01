@@ -244,8 +244,8 @@ export async function benchmarks(repo, icon, esc) {
   return `<article class="bench">
  <div class="eyebrow"><span class="slashes"></span>Blood Spider <i>/</i> Benchmarks</div>
  <h1>Benchmarks</h1>
- <p><a href="report.html">Read the offline report on how often the scrapers got it right ${icon("up")}</a></p>
- <p>Compare <a href="#articles">article text</a>, <a href="#selectors">selectors</a>, <a href="#accuracy">field accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>.</p>
+ <p><a href="report.html">Read the offline report on extraction accuracy and speed ${icon("up")}</a></p>
+ <p>Compare <a href="#readers">article and mixed-page readers</a>, <a href="#articles">earlier article tests</a>, <a href="#selectors">selectors</a>, <a href="#accuracy">field accuracy</a>, <a href="#workers">pipeline workers</a> or <a href="#https">HTTPS crawls</a>.</p>
  ${await qualityOverview(repo)}
  ${await articleComparison(repo, esc)}
  <h2 id="selectors"><a href="#selectors">Selector speed · 0.4</a></h2>

@@ -1,18 +1,17 @@
-# Blood Spider 0.63.0
+# Blood Spider 0.64.0
 
-## Keep a corrected timetable in Markdown
+## Read mixed pages in Node.js and Rust
 
-The [sample timetable](https://github.com/mstuart/blood-spider/blob/v0.63.0/examples/README.md#read-a-timetable-with-a-correction) includes a caption, linked station names and a corrected boarding point. Run these commands from the folder containing the CLI and examples.
+Try `await spider.markdown(html, { focus: true })` in Node.js or `spider.markdown_focus(&html)?` in Rust. Both clients support batches and persistent workers. [Run the same ferry example in Python, Node.js, or Rust](https://github.com/mstuart/blood-spider/blob/v0.64.0/docs/integrations.md#read-a-mixed-layout).
 
-```sh
-./spider prose examples/connection-table.html --markdown
-./spider extract examples/connection-table.html --css 'tbody tr:first-child .current' --values
-```
+## Choose the output an agent needs
 
-The first route keeps its link, hours and active entrance together. The second command prints `["North entrance"]`. A query for the entire cell would also include the old entrance.
+The offline `spider_read` tool accepts `prose`, `prose_markdown`, and experimental `focus_markdown`. The tool still reads only supplied HTML. [Check the result field for each mode](https://github.com/mstuart/blood-spider/blob/v0.64.0/docs/pages/guide.md#connect-an-mcp-client).
 
-## Keep the author's discussion
+## Keep linked summaries in an archive
 
-The prose reader checks for a bibliography and citations before dropping an article section named `discussion`. It can also recover linked summaries in older table layouts and recognize published steps beside voting controls.
+The prose reader can now keep an archive in its own table cell when a short note appears outside it. One of 388 previously scored WebMainBench pages improved. The other 387 outputs stayed the same.
 
-[Compare article accuracy, speed and retained memory](https://github.com/mstuart/blood-spider/blob/v0.63.0/benchmarks/regions/PROSE.md). These results cover known development pages. Check a saved page from your site before changing a production import.
+## Compare articles and mixed layouts separately
+
+Our earlier description of the 388 WebMainBench pages as articles was incorrect. The source contains mixed layouts and provides no article labels. On 150 known WCXB articles, Trafilatura recovered more reference text on average. Spider finished faster and retained less memory. [Compare all three samples and see where Go Readability used less memory](https://github.com/mstuart/blood-spider/blob/v0.64.0/benchmarks/regions/READERS64.md).

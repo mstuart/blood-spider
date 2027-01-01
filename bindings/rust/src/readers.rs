@@ -52,6 +52,10 @@ const MAIN: Reader = Reader {
     flag: Some("--main"),
     ..MARKDOWN
 };
+const FOCUS: Reader = Reader {
+    flag: Some("--focus"),
+    ..MARKDOWN
+};
 const PROSE: Reader = Reader {
     mode: "prose",
     key: "text",
@@ -132,6 +136,10 @@ macro_rules! reader_methods {
             markdown_main, markdown_main_many, String, MAIN
         );
         reader!(
+            /// Render Markdown from blocks selected by Spider's experimental layout model.
+            markdown_focus, markdown_focus_many, String, FOCUS
+        );
+        reader!(
             /// Read prose blocks as plain text separated by newlines.
             prose, prose_many, String, PROSE
         );
@@ -148,6 +156,11 @@ macro_rules! reader_methods {
         /// Start an offline worker for main-content Markdown.
         pub fn markdown_main_session(&self) -> io::Result<MarkdownSession> {
             MarkdownSession::start(self.reader_settings(), MAIN)
+        }
+
+        /// Start an offline Markdown worker that uses experimental `--focus` on every page.
+        pub fn markdown_focus_session(&self) -> io::Result<MarkdownSession> {
+            MarkdownSession::start(self.reader_settings(), FOCUS)
         }
 
         /// Start an offline worker for plain-text prose.
@@ -205,6 +218,7 @@ mod tests {
         for (reader, flag) in [
             (PROSE_MARKDOWN, "--markdown"),
             (MAIN, "--main"),
+            (FOCUS, "--focus"),
             (FILTERED, "--filter-controls"),
         ] {
             let cmd = reader.command(&spider, true);

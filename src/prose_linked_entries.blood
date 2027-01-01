@@ -48,11 +48,13 @@ priv fn prose_entry_group(page: bsoup.Soup, group: bsoup.Node, total: u64) -> Ve
     move blocks
 }
 
-// Only search a rejected link-heavy cell with no independent prose.
-// Inspect the first plausible group once, never the full subtree for
-// each nested wrapper. A menu beside a real story cannot qualify.
+// Short notes elsewhere in the layout need not veto an archive that
+// occupies a cell of its own. Still reject competing prose and check
+// only the first plausible group, even in deeply nested tables.
 priv fn prose_linked_entries(page: bsoup.Soup, frame: ProseFrame) -> Vec<bsoup.Node> {
-    if frame.words < 180 || frame.linked * 4 < frame.words * 3 || frame.paragraphs > 0 || frame.anchor { return [] }
+    if frame.words < 180 || frame.linked * 4 < frame.words * 3 || frame.anchor { return [] }
+    let isolated = frame.paragraphs == 0
+    if !isolated && (frame.paragraphs >= 3 || frame.words - frame.linked >= 40) { return [] }
     for node in page.descendants(frame.node) {
         if !(page.kind(node) is .Tag) || page.name(node) != "a" ||
             !prose_cell_wrapper(page, node, "div") { continue }
@@ -61,8 +63,18 @@ priv fn prose_linked_entries(page: bsoup.Soup, frame: ProseFrame) -> Vec<bsoup.N
         let cursor = group
         for _ in 0..32 {
             if !prose_code_allowed(page, cursor) { return [] }
-            if cursor == frame.node { return prose_entry_group(page, group, frame.words) }
-            cursor = page.parent(cursor) ?? return []
+            if cursor == frame.node {
+                if !isolated { return [] }
+                return prose_entry_group(page, group, frame.words)
+            }
+            let parent = page.parent(cursor) ?? return []
+            if !isolated {
+                // Each wrapper up to the inner cell must contain only
+                // the archive branch, with no intervening text or notes.
+                if !prose_cell_wrapper(page, parent, page.name(cursor)) { return [] }
+                if page.name(parent) == "td" && parent != frame.node { isolated = true }
+            }
+            cursor = parent
         }
         return []
     }

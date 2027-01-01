@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.63 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.64 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -242,6 +242,34 @@ fn main() -> std::io::Result<()> {
 ```
 
 Call `markdown_session()?` to include the menu. Close the worker to check its final status.
+
+## Read a mixed layout
+
+Try Spider's experimental `--focus` mode when a page mixes instructions and tables with recommendations. The built-in layout model selects content blocks offline.
+
+Run this example from the repository root with `SPIDER_BIN` set to the CLI path. Both readers keep the boarding table. On this page, only `markdown_main` includes the "More trips" links.
+
+```rust
+use blood_spider::{Page, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = std::fs::read_to_string("examples/harbor-guide.html")?;
+    let spider = Spider::default();
+    println!("{}", spider.markdown_main(&html)?);
+
+    let mut session = spider.markdown_focus_session()?;
+    for page in session.markdown_many(&[&html, ""])? {
+        match page {
+            Page::Ok(text) => println!("{text}"),
+            Page::Empty(_) => println!("Empty Markdown"),
+            Page::Error(reason) => println!("Rejected {reason}"),
+        }
+    }
+    session.close()
+}
+```
+
+Use `spider.markdown_focus(&html)?` for one page or `spider.markdown_focus_many(&pages)?` for one batch. The model can omit image labels or words within a sentence. Use a selector for values your application needs.
 
 ## Reuse a link resolver
 

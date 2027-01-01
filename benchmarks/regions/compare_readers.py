@@ -1,4 +1,7 @@
-"""Compare saved article and mixed-reader scores with site-clustered uncertainty."""
+"""Compare two mixed-layout WebMainBench samples with site-clustered uncertainty.
+
+The legacy JSON key "articles" identifies the prose reader on 388 pages.
+The source has no article labels. "mixed" identifies the HTML-region sample."""
 
 import argparse
 import json
@@ -79,7 +82,7 @@ def compare(article_path, mixed_path):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("articles", type=Path)
+    cli.add_argument("articles", type=Path, metavar="PROSE_REPORT")
     cli.add_argument("mixed", type=Path)
     args = cli.parse_args()
     print(json.dumps(compare(args.articles, args.mixed), indent=2))

@@ -1,8 +1,10 @@
 # Compare resident Python Markdown readers
 
-For 0.63, [check the latest article run and mixed-page replay](../regions/PROSE.md).
+For 0.64, [compare labeled articles and mixed layouts](../regions/READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
 
-For 0.62, [compare articles and mixed pages](../regions/READERS.md). The report covers text overlap, paired timings, retained memory and page-level regressions.
+For 0.63, [check the prose and focus replays](../regions/PROSE.md).
+
+For 0.62, [compare the prose and focus readers](../regions/READERS.md). The report covers text overlap, paired timings, retained memory and page-level regressions.
 
 Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. We started with 97 mixed pages from 84 sites and [repeated the test on all 388 pages](#how-quickly-did-both-readers-process-all-388-pages) from 305 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
 
@@ -293,7 +295,7 @@ The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [
 | Spider 0.61 | 17.5 | 49.1 | 51.7 | 56.0 |
 | Trafilatura 2.4.0 with 0.61 | 32.4 | 129.0 | 130.5 | 135.2 |
 
-Spider retained less memory in these runs. Earlier versions returned fewer articles on the 388-page input. Both readers returned all 388 in the 0.56 comparison. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
+Spider retained less memory in these runs. Earlier versions returned text for fewer pages on the 388-page input. Both readers returned all 388 in the 0.56 comparison. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
 ## Repeat or check a run
 

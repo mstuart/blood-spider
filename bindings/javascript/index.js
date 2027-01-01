@@ -87,9 +87,17 @@ function booleanArgs(options, flags) {
 const readerFlags = {
   article: { largeFile: "--large-file" },
   collection: { filterControls: "--filter-controls", largeFile: "--large-file" },
-  markdown: { main: "--main", largeFile: "--large-file" },
+  markdown: { main: "--main", focus: "--focus", largeFile: "--large-file" },
   prose: { markdown: "--markdown", largeFile: "--large-file" },
 };
+
+function readerArgs(mode, options) {
+  const args = booleanArgs(options, readerFlags[mode]);
+  if (mode === "markdown" && args.includes("--main") && args.includes("--focus")) {
+    throw new RangeError("main and focus are mutually exclusive");
+  }
+  return args;
+}
 
 function replyKey(mode, args) {
   if (mode === "prose") return args.includes("--markdown") ? "markdown" : "text";
@@ -441,7 +449,7 @@ export class Spider {
     const rule = mode === "extract" ? extractArgs(arg) : undefined;
     if (rule) args.push(...rule.args);
     if (mode === "jsonld") args.push(...jsonldArgs(options));
-    if (Object.hasOwn(readerFlags, mode)) args.push(...booleanArgs(options, readerFlags[mode]));
+    if (Object.hasOwn(readerFlags, mode)) args.push(...readerArgs(mode, options));
     const archive = mode === "links" && options?.archive === true;
     if (["css", "xpath", "links"].includes(mode) && !archive) {
       if (typeof arg !== "string" || !arg.trim() || arg.includes("\0")) {
@@ -522,14 +530,14 @@ export class Spider {
     return this.#batch("prose", pages, undefined, options);
   }
   proseSession(options) {
-    const args = booleanArgs(options, readerFlags.prose);
+    const args = readerArgs("prose", options);
     return new ProseSession(this.binary, this.timeoutMs, "prose", { args });
   }
   collectionMany(pages, options) {
     return this.#batch("collection", pages, undefined, options);
   }
   markdownSession(options) {
-    const args = booleanArgs(options, readerFlags.markdown);
+    const args = readerArgs("markdown", options);
     return new MarkdownSession(this.binary, this.timeoutMs, "markdown", { args });
   }
   markdownMany(pages, options) {

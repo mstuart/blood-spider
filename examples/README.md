@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.63.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.64.0`.
 
 ## Catch a crossed-out price
 
@@ -88,6 +88,8 @@ The [harbor guide](harbor-guide.html) contains directions, a boarding table, and
 - `prose --markdown` keeps the directions but skips the table on this page.
 
 Before importing the results, check that the fish market still pairs with West Pier and the botanical garden with North Pier. If a table cell is required, select it directly from the HTML.
+
+Run the same comparison in [Python](../bindings/python/README.md#read-a-mixed-layout), [Node.js](../bindings/javascript/README.md#read-a-mixed-layout), or [Rust](../bindings/rust/README.md#read-a-mixed-layout). Each client reads the guide and an empty page in one session. Expect `Empty Markdown` for the second page. For an agent, [check the destination and pier together](../docs/agents.md#choose-what-to-send-to-the-model).
 
 ## Read a timetable with a correction
 

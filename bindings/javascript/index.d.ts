@@ -98,6 +98,8 @@ export interface ProseOptions extends ReaderOptions {
 
 export interface MarkdownOptions extends ReaderOptions {
   main?: boolean;
+  /** Select text with Spider's experimental layout model. Cannot be enabled with main. */
+  focus?: boolean;
 }
 
 export interface SelectorOptions {

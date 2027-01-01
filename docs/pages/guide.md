@@ -214,7 +214,19 @@ Parse the text result as JSON. The `markdown` property holds the heading and par
 { "ok": true, "markdown": "# Routes\n\nTake the north line.\n" }
 ```
 
-Choose `markdown` for the whole page, `article` for a story and its metadata, or `collection` for a directory. Each mode returns the same JSON as the [batch command](api.md#process-saved-pages-in-a-batch). If the reader finds no content, it returns `ok: false` with the empty result. A malformed request returns a tool error.
+Choose a mode based on what you need. Each mode returns the same JSON as the corresponding [batch command](api.md#process-saved-pages-in-a-batch).
+
+| You need                                | Mode                            | Result field |
+| --------------------------------------- | ------------------------------- | ------------ |
+| Story body as plain text                | `prose`                         | `text`       |
+| Story body with links and headings      | `prose_markdown`                | `markdown`   |
+| Story with metadata                     | `article`                       | `article`    |
+| Directory or listing                    | `collection`                    | `collection` |
+| Instructions and tables on a mixed page | `focus_markdown` (experimental) | `markdown`   |
+| The main region of a page               | `main_markdown`                 | `markdown`   |
+| The whole page                          | `markdown`                      | `markdown`   |
+
+If the reader finds no content, it returns `ok: false` with an empty result. A malformed request returns a tool error. For a required value, [check the original row](../agents.md#choose-what-to-send-to-the-model) before you use it.
 
 Call `spider_extract` with the following arguments.
 

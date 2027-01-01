@@ -2,6 +2,7 @@
 """One request at a time over stdio. Run python3 scripts/interactive.py ./spider."""
 import json
 import os
+from pathlib import Path
 import select
 import subprocess
 import sys
@@ -38,7 +39,12 @@ def session(proc):
                     clientInfo={"name": "probe", "version": "1.0"})
     assert "tools" in hello["capabilities"]
     request(proc, None, "notifications/initialized")
-    names = {tool["name"] for tool in request(proc, 2, "tools/list")["tools"]}
+    tools = request(proc, 2, "tools/list")["tools"]
+    names = {tool["name"] for tool in tools}
+    reader = next(tool for tool in tools if tool["name"] == "spider_read")
+    modes = reader["inputSchema"]["properties"]["mode"]["enum"]
+    assert set(modes) == {"article", "collection", "markdown", "main_markdown",
+                          "prose", "prose_markdown", "focus_markdown"}
     assert names == {"spider_extract", "spider_compare", "spider_read"}
     schema = {"fields": [{"name":"title", "css":"p"}]}
     a, b = "<p>青 🐍</p>", "<p>日本</p>"
@@ -52,7 +58,20 @@ def session(proc):
     assert bad["isError"]
     read = request(proc, 7, "tools/call", name="spider_read", arguments=dict(mode="main_markdown", html=a))
     assert json.loads(read["content"][0]["text"]) == {"ok": True, "markdown": "青 🐍\n"}
-    assert request(proc, 8, "ping") == {}
+    page = Path(__file__).resolve().parents[1] / "examples/harbor-guide.html"
+    html = page.read_text(encoding="utf8")
+    for i, (mode, batch, flag) in enumerate([
+        ("focus_markdown", "markdown", "--focus"), ("prose_markdown", "prose", "--markdown"),
+        ("prose", "prose", None),
+    ], 8):
+        command = [proc.args[0], "batch", batch] + ([flag] if flag else [])
+        expected = subprocess.check_output(command, input=(json.dumps(html) + "\n").encode(), timeout=5)
+        part = request(proc, i, "tools/call", name="spider_read", arguments=dict(mode=mode, html=html))
+        assert not part.get("isError") and json.loads(part["content"][0]["text"]) == json.loads(expected)
+    denied = request(proc, 11, "tools/call", name="spider_read",
+                     arguments=dict(mode="focus_markdown", html=html, file="other.html"))
+    assert denied["isError"]
+    assert request(proc, 12, "ping") == {}
     proc.stdin.close()
     assert proc.wait(timeout=3) == 0 and not proc.stderr.read() and not proc.stdout.read()
 

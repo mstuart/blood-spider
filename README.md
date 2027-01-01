@@ -68,7 +68,9 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 ## Compare readers
 
-Compare [accuracy, speed, memory and missed matches](benchmarks/regions/PROSE.md) on saved articles and mixed pages. The results include the CLI commands, scoring method and raw counts. Use your own pages to decide which details you need to preserve.
+Start with [150 labeled articles](benchmarks/wcxb/readers64/) if you need a story body. Spider’s `article` reader finished faster and retained less memory. Trafilatura matched more reference text on average.
+
+For pages that mix text, links, and tables, [compare two WebMainBench samples](benchmarks/regions/READERS64.md). The report includes page-level losses, empty answers, timings, and commands to reproduce the results.
 
 ## Build and run
 

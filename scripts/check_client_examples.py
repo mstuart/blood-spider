@@ -227,16 +227,21 @@ def check_crawl(work, env, source, filename, command, *, gate_timeout=10):
 
 
 def check_focus(work, load_wheel, run, binary):
-    """Run the Python mixed-page example independently of the main reader example."""
-    snippet = client_example("python", "python", "Read a mixed layout")
-    (work / "focus.py").write_text(load_wheel + snippet, encoding="utf8")
-    output = run(sys.executable, "-I", "-S", "-B", "focus.py")
-    expected = []
-    for mode in ("--main", "--focus"):
-        text = run(binary, "markdown", "examples/harbor-guide.html", mode)
-        expected.append(text)
-    if output != "".join(text + "\n" for text in expected) + "Empty Markdown\n":
-        raise ValueError("Python mixed-page example differs from the main or focus reader")
+    """Compare the three published client examples with the matching native readers."""
+    main, focus = [run(binary, "markdown", "examples/harbor-guide.html", mode)
+                   for mode in ("--main", "--focus")]
+    if "More trips" not in main or "More trips" in focus or "| Fish market | West Pier |" not in focus:
+        raise ValueError("mixed-page fixture no longer distinguishes the readers")
+    expected = f"{main}\n{focus}\nEmpty Markdown\n"
+    for language, fence, filename, prefix, command in (
+        ("python", "python", "focus.py", load_wheel, [sys.executable, "-I", "-S", "-B", "focus.py"]),
+        ("javascript", "js", "focus.mjs", "", ["node", "focus.mjs"]),
+        ("rust", "rust", "src/main.rs", "", ["cargo", "run", "--quiet", "--offline"]),
+    ):
+        snippet = client_example(language, fence, "Read a mixed layout")
+        (work / filename).write_text(prefix + snippet, encoding="utf8")
+        if run(*command) != expected:
+            raise ValueError(f"{language} mixed-page example differs from the main or focus reader")
 
 
 def exercise(directory, binary, work, pool=None):
@@ -262,7 +267,6 @@ def exercise(directory, binary, work, pool=None):
     with ZipFile(wheel) as archive:
         archive.getinfo("blood_spider/py.typed")
     load_wheel = f"import sys\nsys.path.insert(0, {str(wheel)!r})\n"
-    check_focus(work, load_wheel, run, binary)
     (work / "example.py").write_text(load_wheel + py, encoding="utf8")
     python_out = run(sys.executable, "-I", "-S", "-B", "example.py")
     guide = (ROOT / "docs/integrations.md").read_text(encoding="utf8")
@@ -290,6 +294,7 @@ def exercise(directory, binary, work, pool=None):
     )
     shutil.copyfile(crate / "Cargo.lock", work / "Cargo.lock")
     rust_out = run("cargo", "run", "--quiet", "--offline")
+    check_focus(work, load_wheel, run, binary)
 
     for subject in ("Markdown", "JSON-LD"):
         heading = f"Reuse a {subject} worker"

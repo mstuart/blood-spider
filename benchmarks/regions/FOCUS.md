@@ -14,7 +14,7 @@ When the reader finds fewer than five text runs or selects only whitespace or AS
 
 The [pinned WebMainBench snapshot](https://huggingface.co/datasets/opendatalab/WebMainBench/tree/5da0972e9b58d0c7891ae75053ced97c268f52e3) supplies human-selected regions. See the [license and notices](../../THIRD-PARTY-NOTICES.md). Use a local copy you are authorized to process. Do not commit HTML, reference text, raw reader output or a feature matrix.
 
-1. [Screen the training split](training.py). Start with the 939 records excluded from the mixed comparison solely because their sites appeared in earlier research. Reject all retained site, document and raw HTML matches from the 388 article and 5,593 mixed pages. The remaining 546 pages cover 161 sites. These sites can overlap with older external benchmarks.
+1. [Screen the training split](training.py). Start with the 939 records excluded from the mixed comparison solely because their sites appeared in earlier research. Reject all retained site, document and raw HTML matches from the 388 Markdown-reference and 5,593 HTML-region pages. The remaining 546 pages cover 161 sites. These sites can overlap with older external benchmarks.
 2. [Remove annotation markup](screen.py) before finding text runs. [Assign approximate labels](focus_features.py) using one-, two- and three-token overlap with the reference. Repeated phrases can give a run the wrong label.
 3. [Fit the classifier](focus_train.py) on 133,736 numeric rows. Group identifiers, label and token counts used for weighting are excluded from the 88 input features. The final fit includes all five training groups. [Export the trees](focus_export.py) with integer thresholds and rounded scores.
 

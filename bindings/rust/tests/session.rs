@@ -44,6 +44,34 @@ fn markdown_sessions_keep_mode_across_empty_and_rejected_pages() -> Result<()> {
 }
 
 #[test]
+fn markdown_focus_keeps_the_table_and_omits_recommendations_across_calls() -> Result<()> {
+    let spider = Spider::default();
+    let html = std::fs::read_to_string(example("harbor-guide.html"))?;
+    let focused = spider.markdown_focus(&html)?;
+    assert!(focused.contains("| Botanical garden | North Pier |"));
+    assert!(!focused.contains("More trips"));
+    assert!(spider.markdown_main(&html)?.contains("More trips"));
+
+    let deep = "<div>".repeat(1025);
+    let pages = ["", &deep, &html];
+    let expected = [
+        Page::Empty(String::new()),
+        Page::Error("limit".into()),
+        Page::Ok(focused.clone()),
+    ];
+    assert_eq!(spider.markdown_focus_many(&pages)?, expected);
+    let mut session = spider.markdown_focus_session()?;
+    assert_eq!(session.markdown_many(&pages)?, expected);
+    assert_eq!(session.markdown(&html)?, focused);
+    session.close()?;
+
+    let padded = format!("{html}{}", " ".repeat(2 * 1024 * 1024));
+    let mut large = spider.large_file().markdown_focus_session()?;
+    assert_eq!(large.markdown(&padded)?, focused);
+    large.close()
+}
+
+#[test]
 fn archive_session_resolves_each_page_against_its_own_url() -> Result<()> {
     let spider = Spider::default();
     let html = r#"<a href="next#top">東京</a><a href="https://a.test/more">More</a>"#;

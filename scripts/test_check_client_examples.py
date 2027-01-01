@@ -128,12 +128,21 @@ class ClientExamplesTest(unittest.TestCase):
         self.assertNotIn("focus=True", main)
         with tempfile.TemporaryDirectory() as temp:
             work = Path(temp)
-            correct = "main\n\nfocus\n\nEmpty Markdown\n"
-            check_focus(work, "", Mock(side_effect=[correct, "main\n", "focus\n"]), "spider")
+            (work / "src").mkdir()
+            broad = "More trips\n"
+            focused = "| Fish market | West Pier |\n"
+            correct = f"{broad}\n{focused}\nEmpty Markdown\n"
+            cases = [broad, focused, correct, correct, correct]
+            check_focus(work, "", Mock(side_effect=cases), "spider")
             self.assertEqual((work / "focus.py").read_text(encoding="utf8"), example)
-            for wrong in (correct.replace("focus", "main"), correct.removesuffix("Empty Markdown\n")):
-                with self.assertRaisesRegex(ValueError, "mixed-page"):
-                    check_focus(work, "", Mock(side_effect=[wrong, "main\n", "focus\n"]), "spider")
+            for index, language in enumerate(("python", "javascript", "rust"), 2):
+                for wrong in (correct.replace(focused, broad), correct.removesuffix("Empty Markdown\n")):
+                    replies = cases.copy()
+                    replies[index] = wrong
+                    with self.assertRaisesRegex(ValueError, f"{language} mixed-page"):
+                        check_focus(work, "", Mock(side_effect=replies), "spider")
+            with self.assertRaisesRegex(ValueError, "fixture"):
+                check_focus(work, "", Mock(side_effect=[broad, broad]), "spider")
 
     def test_offline_examples_still_extract(self):
         python, node, rust = blocks()

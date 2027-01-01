@@ -220,6 +220,42 @@ test("main Markdown keeps empty output distinct from rejected pages", async () =
   }
 });
 
+test("Markdown validates focus before starting a worker", async () => {
+  const offline = new Spider({ binary: "/missing/spider" });
+  for (const [options, error] of [
+    [{ focus: 1 }, { name: "TypeError", message: /focus/ }],
+    [{ main: true, focus: true }, { name: "RangeError", message: /mutually exclusive/ }],
+  ]) {
+    await assert.rejects(offline.markdown("page", options), error);
+    await assert.rejects(offline.markdownMany([], options), error);
+    assert.throws(() => offline.markdownSession(options), error);
+  }
+  assert.throws(() => offline.proseSession({ focus: true }), TypeError);
+});
+
+test("Markdown focus selects the boarding table across pages, batches and sessions", async () => {
+  const html = await readFile(new URL("../../examples/harbor-guide.html", import.meta.url), "utf8");
+  const deep = "<div>".repeat(1025);
+  const focus = { focus: true };
+  assert.match(await spider.markdown(html, { main: true, focus: false }), /More trips/);
+  const value = await spider.markdown(html, focus);
+  assert.match(value, /Fish market \| West Pier/);
+  assert.doesNotMatch(value, /More trips/);
+  await assert.rejects(spider.markdown(deep, focus), { name: "SpiderError", pageError: "limit" });
+  const pages = ["", deep, html];
+  const expected = [{ ok: false, value: "" }, { ok: false, error: "limit" }, { ok: true, value }];
+  assert.deepEqual(await spider.markdownMany(pages, focus), expected);
+  const options = { main: false, focus: true, largeFile: true };
+  const session = spider.markdownSession(options);
+  options.focus = false;
+  try {
+    assert.deepEqual(await session.markdownMany(pages), expected);
+    assert.equal(await session.markdown(html + " ".repeat(2 * 1024 ** 2)), value);
+  } finally {
+    await session.close();
+  }
+});
+
 test("Markdown sessions keep the selected mode across empty and rejected pages", async () => {
   const nav = "<nav>Menu</nav>";
   const html = nav + "<main><h2>Café</h2></main>";

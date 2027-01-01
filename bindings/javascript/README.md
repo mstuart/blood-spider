@@ -1,6 +1,6 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.63 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Node.js 20+ and a trusted Spider 0.64 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```js
 import { Spider } from "blood-spider";
@@ -226,6 +226,35 @@ try {
 ```
 
 Call `markdownSession()` without options to include the menu. Close the worker to check its final status.
+
+## Read a mixed layout
+
+Try `{ focus: true }` when a page mixes instructions, tables, and unrelated links. This experimental reader uses a layout model built into Spider and runs offline.
+
+After installing the client and setting `SPIDER_BIN`, run this example as a Node.js ES module from the repository root.
+
+```js
+import { readFile } from "node:fs/promises";
+import { Spider } from "blood-spider";
+
+const html = await readFile("examples/harbor-guide.html", "utf8");
+const spider = new Spider();
+console.log(await spider.markdown(html, { main: true }));
+
+const session = spider.markdownSession({ focus: true });
+try {
+  for (const page of await session.markdownMany([html, ""])) {
+    if (page.error) console.log("Rejected", page.error);
+    else console.log(page.ok ? page.value : "Empty Markdown");
+  }
+} finally {
+  await session.close();
+}
+```
+
+Both readers keep the boarding table. Only `main` keeps the "More trips" links. The blank page prints `Empty Markdown`. The model can omit image labels or words within a sentence, so use a selector for required fields.
+
+For one page, call `await spider.markdown(html, { focus: true })`. For one batch, use `await spider.markdownMany(pages, { focus: true })`. Enabling both `main` and `focus` causes a `RangeError` before Spider starts.
 
 ## Reuse a link resolver
 

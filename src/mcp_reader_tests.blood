@@ -29,3 +29,15 @@ test "offline MCP reader validates input and cannot accept file or network capab
     let large: Option<str> = try tool_result("spider_read","{\"mode\":\"article\",\"html\":\"$huge\"}")
     assert large is .None
 }
+
+test "offline MCP serves prose and focused Markdown with the batch reply format" {
+    let story = "<article><h1>Routes</h1><div itemprop='articleBody'><p>Take the <strong>north</strong> line to the old harbor.</p></div></article>"
+    let raw = std.json.encode(story)
+    let plain = tool_result("spider_read","{\"mode\":\"prose\",\"html\":$raw}")?
+    let body = tool_result("spider_read","{\"mode\":\"prose_markdown\",\"html\":$raw}")?
+    let mixed = tool_result("spider_read","{\"mode\":\"focus_markdown\",\"html\":$raw}")?
+    assert plain == batch_record("prose",raw).line.trim()
+    assert body == batch_record("prose",raw,"",.None,.None,BatchFlags { filtered: true }).line.trim()
+    assert mixed == batch_record("markdown",raw,"",.None,.None,BatchFlags { focus: true }).line.trim()
+    assert plain.contains("the north line") && body.contains("**north**")
+}

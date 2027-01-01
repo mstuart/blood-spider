@@ -27,6 +27,12 @@ JOBS = (4, 16)
 CASES = ("before", "after")
 SEED = 4100
 OPTIONS = ["--css", "title", "--delay-ms", "0", "--retries", "0", "--robots-ttl-ms", "0"]
+# Only the published 0.41 report used this runner and release-specific pool test.
+REPORT_041 = "4f740a41e0ebfb9ce843f0deb0503becc918af17576eec995df58a1bcdce550e"
+SOURCES_041 = {
+    "benchmarks/frontier_https/run.py": "97de1a87377ba221a67a626631ba13a8af6d50653790e4ae7643d88bafbd87c6",
+    "pool/test.py": "1f14b3d2b3980cf3e19399afcde6bda16a79126df3482c8427e8f56e6a8c1c06",
+}
 
 
 def check(actual, expected, name):
@@ -220,8 +226,11 @@ def host_info():
                 cpu_max=quota.read_text().strip() if quota.is_file() else None)
 
 
-def verify(report):
-    check(report["config"], config(), "protocol")
+def verify(report, report_digest=None):
+    protocol = config()
+    if report_digest == REPORT_041:
+        protocol["sources"].update(SOURCES_041)
+    check(report["config"], protocol, "protocol")
     files = report["binaries_sha256"]
     for name in (*CASES, "pool"):
         check(len(bytes.fromhex(files[name])), 32, name)
@@ -280,8 +289,9 @@ def main():
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()
     if args.verify:
-        report = json.loads(args.verify.read_text())
-        verify(report)
+        raw = args.verify.read_bytes()
+        report = json.loads(raw)
+        verify(report, sha256(raw).hexdigest())
         print(json.dumps(report["summary"], indent=2))
     else:
         if not all((args.before, args.after, args.pool)):

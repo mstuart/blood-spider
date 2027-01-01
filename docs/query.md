@@ -277,7 +277,9 @@ For long stories in older Web Forms pages, Spider can recognize a heading follow
 
 This fallback skips competing stories and groups with controls. A page with a questionnaire or multiple forms may still return no text. If the result is empty, compare `./spider markdown page.html --main` against the original before using it. Main Markdown can include more of the surrounding page.
 
-On a product page, target the description if the full page includes reviews, other tabs or forms. Check the tab order and the ID suffix in your saved HTML first. This selector requires a description panel immediately inside the tab container and reads only its direct paragraphs.
+For a product description inside a Web Forms page, Spider can recognize a separate search form beside the product form. The first link in `ul.tabs` must point to the first panel in the adjacent `div.tab-content`. Spider looks for a description with at least 180 words that accounts for at least three quarters of the text it counted. It skips the other panels. Check the result before using this fallback across a catalog.
+
+For a shorter description or a different tab order, select the panel directly. Check the tab order and the ID suffix in your saved HTML first. This selector requires a description panel immediately inside the tab container and reads only its direct paragraphs.
 
 ```sh
 printf '%s\n' '<form method="post"><nav class="tabs"></nav><div class="tab-content"><div id="itemDescription"><p>Oak frame.</p><p>Two shelves.</p></div><div id="itemReviews"><p>Five stars.</p></div></div></form>' > item.html
@@ -285,6 +287,10 @@ printf '%s\n' '<form method="post"><nav class="tabs"></nav><div class="tab-conte
 ```
 
 You should see `["Oak frame.","Two shelves."]`. The review stays out of the result.
+
+Some older pages alternate paragraphs with long passages in `font` or `span` tags. Spider can add those passages when they share the selected paragraphs’ container and have little linked text. Check that your opening paragraph survived. If a page groups other topics in that container, select the story directly.
+
+For a forum page that returns only a short author line, check how many posts the page contains. Spider can recover a single post with a distinct body and skip a leading image attachment. To read multiple replies, select each post separately. For example, if each post uses `.postbody` with a direct child named `.content`, run `./spider extract thread.html --css '.postbody > .content' --values`.
 
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 

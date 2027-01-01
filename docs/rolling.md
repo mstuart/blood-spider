@@ -50,6 +50,8 @@ On a [local HTTPS crawl with 256 child pages of about 512 kB each](https://githu
 
 The helper sends responses in discovery order. Spider can extract a heading and release its page while the helper fetches later URLs. A slow first page still delays output. If a response redirects, Spider buffers the rest of that window before it follows the redirect. This keeps later responses separate from the next request. The 32 MiB limits for wire bytes and decoded bytes still apply to the entire window.
 
+If Spider reports `CrawlError.Limit` on a large HTTPS window, try `--window 16`. At 1.8 MiB per page, only 17 pages fit in a window. A smaller window still requires each page to fit within 2 MiB. Older helpers can report a wire limit as `CrawlError.Transport`. A disconnected helper can also cause that error.
+
 Leave off `--rolling` to wait for a complete window before emitting results. A failed exchange then discards that window. A positive robots delay forces serial operation in either mode.
 
 ## Options and failures

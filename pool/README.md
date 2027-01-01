@@ -13,6 +13,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
 python3 pool/test.py ./spider-pool
 python3 -I -B pool/incremental.py ./spider-pool
 python3 -I -B pool/reuse.py ./spider-pool
+python3 -IBS scripts/rolling_budget.py ./spider ./spider-pool
 python3 scripts/https.py ./spider ./spider-pool
 ```
 
@@ -86,11 +87,13 @@ The protocols use the same response format. Read one binary frame per URL in inp
 | 0 | Complete HTTP response, including 4xx and 5xx statuses |
 | 1 | Transient network failure |
 | 2 | Timeout |
-| 3 | Body exceeds the transfer limit |
+| 3 | A body or the whole window exceeds its transfer limit |
 | 4 | Rejected URL, failed certificate check, or other transport failure |
 | 5 | Invalid response metadata, including duplicate fields or values over 8192 bytes in the four headers above |
 
 For every nonzero result code, the status and lengths are zero. The worker flushes stdout after each batch.
+
+If the BSR1 wire limit stops a refill while URLs are still queued, the worker sends a final code 3 frame after the ordered prefix, then exits with an error. This frame applies to the whole window. It can arrive while earlier URLs are still in progress. Treat a missing or truncated frame as a transport failure.
 
 ## Opt in to memory-backed window transfers on Linux
 

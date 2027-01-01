@@ -65,7 +65,7 @@ typedef struct {
 typedef struct {
     CURLU *url;
     CURL *easy;
-    bool added, trailers, mapped, done;
+    bool added, trailers, mapped, done, window_limit;
     unsigned seen;
     uint32_t code, status, lengths[FIELDS];
     char values[FIELDS][MAX_VALUE];
@@ -135,12 +135,17 @@ static bool same_origin(Pool *p, CURLU *url, const char *raw) {
 
 static size_t body(char *data, size_t size, size_t n, void *ctx) {
     Slot *s = ctx;
-    if (size != 1 || n > s->limit - s->used || (s->remaining && n > *s->remaining)) {
+    if (size != 1 || n > s->limit - s->used) {
         s->code = TOO_LARGE;
         return 0;
     }
     if (!n) return 0;
     if (s->remaining) {
+        if (n > *s->remaining) {
+            s->window_limit = true;
+            s->code = TOO_LARGE;
+            return 0;
+        }
         // BSR1 reserves bytes as they arrive. Count the entire window, even
         // after earlier slots have been flushed, and round up by at most 16 KiB.
         if (s->used + n > s->capacity) {
@@ -239,7 +244,7 @@ static bool prepare(Pool *p, Slot *s, const char *raw, long timeout, long limit,
     s->code = s->status = s->seen = 0;
     s->used = s->capacity = 0;
     s->remaining = remaining;
-    s->done = s->trailers = false;
+    s->done = s->trailers = s->window_limit = false;
     memset(s->lengths, 0, sizeof(s->lengths));
     if (!s->url) s->url = curl_url();
     if (!s->url) return false;
@@ -282,19 +287,19 @@ static uint32_t result(Slot *s, CURLcode code) {
 
 // Check headers even if the response body is still arriving. Spider handles
 // retry policy, but a queued URL must not start after a server backoff.
-static bool can_refill(Slot *slots, long started) {
+static const Slot *refill_blocker(Slot *slots, long started) {
     for (long i = 0; i < started; i++) {
         Slot *s = &slots[i];
-        if (s->remaining && (s->code == CONTENT || s->code == TOO_LARGE)) return false;
+        if (s->remaining && (s->code == CONTENT || s->code == TOO_LARGE)) return s;
         if (!s->lengths[2]) continue; // Retry-After
         long status;
-        if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status)) return false;
+        if (curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &status)) return s;
         switch (status) {
             case 408: case 429: case 500: case 502: case 503: case 504:
-                return false;
+                return s;
         }
     }
-    return true;
+    return NULL;
 }
 
 static void completions(CURLM *multi, Slot *slots, long count) {
@@ -332,7 +337,15 @@ static bool perform(CURLM *multi, Slot *slots, long count, long jobs, bool refil
         }
         if (curl_multi_perform(multi, &running)) return false;
         if (refill) completions(multi, slots, next);
-        if (next < count && running < jobs && !can_refill(slots, next)) return false;
+        if (next < count && running < jobs) {
+            const Slot *blocked = refill_blocker(slots, next);
+            if (blocked) {
+                // The window as a whole failed. End the flushed prefix with
+                // a bodyless limit frame even if earlier slots are unfinished.
+                if (blocked->window_limit && reply(blocked, false)) fflush(stdout);
+                return false;
+            }
+        }
         if (refill && sent < next && slots[sent].done) {
             // Flush only a contiguous prefix. Preserve the headers for every
             // backoff check, including transfers whose bodies are incomplete.

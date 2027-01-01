@@ -53,11 +53,11 @@ Start with a trusted URL on a site you have permission to crawl. Use `follow` to
 
 Use the [article reader](articles.md) for story text and publisher metadata or the [collection reader](collections.md) for directories and schedules where short links matter. Each call starts a separate crawl. Spider extracts the text before sending records to your application.
 
-| Client example | Read stories | Read listings with likely controls removed |
-| --- | --- | --- |
-| [Python](../bindings/python/examples/crawl_readers.py) | `spider.crawl_articles(url)` | `spider.crawl_collections(url, filter_controls=True)` |
-| [Node.js](../bindings/javascript/examples/crawl_readers.mjs) | `spider.crawlArticles(url)` | `spider.crawlCollections(url, { filterControls: true })` |
-| [Rust](../bindings/rust/examples/crawl_readers.rs) | `spider.crawl_articles(url, options)?` | `spider.crawl_collections(url, options, true)?` |
+| Client example                                               | Read stories                           | Read listings with likely controls removed               |
+| ------------------------------------------------------------ | -------------------------------------- | -------------------------------------------------------- |
+| [Python](../bindings/python/examples/crawl_readers.py)       | `spider.crawl_articles(url)`           | `spider.crawl_collections(url, filter_controls=True)`    |
+| [Node.js](../bindings/javascript/examples/crawl_readers.mjs) | `spider.crawlArticles(url)`            | `spider.crawlCollections(url, { filterControls: true })` |
+| [Rust](../bindings/rust/examples/crawl_readers.rs)           | `spider.crawl_articles(url, options)?` | `spider.crawl_collections(url, options, true)?`          |
 
 In Rust, start with `CrawlOptions::default()` for `options`. To turn off the extra menu and filter detection, pass `false` as the last argument in Rust or omit the filter option in Python and Node.js. Filtering affects the extracted text only. Use `follow` to select links.
 

@@ -32,3 +32,16 @@ test "prose recognizes a news text or item body only with enough direct paragrap
     }
     assert prose_text("$aside<div class='other-item-body'>$body</div>")?.contains("Other routes.")
 }
+
+test "prose can isolate one small news brief on a page of links" {
+    let line = "The afternoon ferry now carries passengers from the east bank to the central station every hour during the summer months."
+    let brief = "<div class='item-body-text'><p>$line</p><p>$line</p><p>$line</p></div>"
+    let summaries = "<div>Other routes open to all travelers this weekend on the north coast.</div>".repeat(35)
+    let links = "<a href='/'>Today tomorrow morning noon afternoon evening</a>".repeat(16)
+    let html = "$brief$links$summaries"
+    assert prose_text(html)? == "$line\n$line\n$line"
+    assert prose_markdown(html)? == "$line\n\n$line\n\n$line\n"
+    assert prose_text("$brief$summaries")?.contains("Other routes")
+    assert prose_text("$brief$html")?.contains("Other routes")
+    assert prose_text("<article>$summaries</article>$brief$links")?.contains("Other routes")
+}

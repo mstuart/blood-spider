@@ -41,6 +41,7 @@ priv struct ProseBlock {
 
 @derive(Copy)
 priv struct ProseRange {
+    news: bool = false
     start: u64
     end: u64
     weight: u64
@@ -56,6 +57,7 @@ priv struct ProseMixed {
 }
 
 priv struct ProseScan {
+    linked: u64 = 0
     mixed: Option<ProseMixed> = .None
     ambiguous: bool = false
     blocks: Vec<ProseBlock> = []
@@ -250,10 +252,11 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
     let candidate = (tag == "div" || tag == "section") && end - frame.start >= 3 && mass >= 50
     let secondary = marked && !(candidate && tag == "div" && frame.linked * 4 <= mass &&
         prose_sidebar_layout(page, frame, scan, mass))
-    if weight == 0 && !secondary && candidate && frame.linked * 4 <= mass &&
-        prose_news_paragraphs(page, frame, scan) { weight = 5 }
+    let news = !secondary && candidate && frame.linked * 4 <= mass &&
+        prose_news_paragraphs(page, frame, scan)
+    if news { weight = 5 }
     if secondary || weight > 0 || candidate {
-        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, linked: frame.linked })
+        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, news, linked: frame.linked })
     }
 }
 
@@ -426,6 +429,7 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         cursor = page.next_sibling(frame.node)
         frame = move parent
     }
+    scan.linked = frame.linked
     // Keep the original selection on modern pages or competing columns.
     if scan.mixed is .Some(candidate) {
         for span in scan.ranges {
@@ -489,8 +493,14 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
     let rank = 0u64
     let start = 0u64
     let end = scan.blocks.len()
+    let briefs = 0u64
+    let brief: Option<ProseRange> = .None
     for span in scan.ranges {
         let mass = scan.sums[span.end] - scan.sums[span.start]
+        if span.news && mass >= 50 {
+            briefs += 1
+            if scan.linked >= mass + span.linked { brief = .Some(span) }
+        }
         // Without landmarks, narrow only around all protected text and
         // only when doing so removes evidence of peripheral navigation.
         if fallback && !span.secondary && bounds.paragraphs >= 3 &&
@@ -507,6 +517,12 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
             start = span.start
             end = span.end
         }
+    }
+    // A short news brief can be less than a quarter of an index-heavy
+    // page. Never displace an already chosen story or pick among briefs.
+    if rank == 0 && briefs == 1 && brief is .Some(story) {
+        start = story.start
+        end = story.end
     }
     let nodes: Vec<bsoup.Node> = []
     suppressed = 0

@@ -38,6 +38,7 @@ priv fn prose_news_tail(page: bsoup.Soup, frame: ProseFrame, node: bsoup.Node, s
 priv fn prose_news_paragraphs(page: bsoup.Soup, frame: ProseFrame, scan: ProseScan) -> bool {
     let marker = article_marker(page, frame.node)
     if !marker.split_whitespace().any({ part => part == "item-body" || part == "itembody" ||
+        part == "item-body-text" || part == "itembodytext" ||
         part == "news-text" || part == "newstext" }) { return false }
     let count = 0u64
     for i in frame.start..scan.blocks.len() {

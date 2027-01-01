@@ -58,6 +58,22 @@ We ran a separate 1,000-row table with ten bodies on CPU 2. Each median includes
 
 With missing tags, 0.48 took longer in both runs and returned all 1,000 values. The 0.47 query returned none. Both versions returned all values with explicit closing tags. The variation between runs makes these short measurements unsuitable for predicting throughput.
 
+## Read a dropdown with several groups
+
+A new `optgroup` can end a preceding option or group in the same `select`. In [the guide example](../../docs/query.md#repair-common-html-omissions-in-saved-pages), `All` belongs to the dropdown itself and the remaining choices belong to groups A and B. With `--repair-html`, selecting `select > optgroup` now reaches both groups.
+
+The [dropdown comparison](optgroups49.json) covers six generated pages with different combinations of optional closing tags. Four selector pairs per page read group labels, grouped options, ungrouped options and all options. The expected results come from the intended tree. A correct result can be empty when a dropdown has no ungrouped options.
+
+| Reader | Exact CSS results out of 24 | Exact XPath results out of 24 |
+| --- | ---: | ---: |
+| Spider 0.48 and 0.49, default | 9 | 9 |
+| Spider 0.48 with repair | 11 | 11 |
+| Spider 0.49 with repair | 24 | 24 |
+| Cheerio 1.2.0 with parse5 7.3.0 | 24 | — |
+| lxml 6.2.1 with libxml2 2.14.6 | — | 16 |
+
+With repair enabled, each selector language gained 13 exact results and lost none. Four previously empty selections gained values. The default results stayed the same. On these pages, lxml can nest consecutive groups when the end tags are missing, so direct-child queries miss the later group. These counts apply to these saved dropdowns only.
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.
@@ -70,8 +86,12 @@ d=benchmarks/optional_markup
 python3 -IBS "$d/test_sections.py"
 python3 -IBS "$d/sections.py" --verify "$d/sections48.json"
 python3 -IBS "$d/sections.py" --verify "$d/repeat48.json"
-python3 -IB "$d/sections.py" /path/to/spider-0.47 ./spider > sections.json
+python3 -IB "$d/sections.py" /path/to/spider-0.47 /path/to/spider-0.48 > sections.json
 python3 -IBS "$d/sections.py" --verify sections.json
+python3 -IBS "$d/test_optgroups.py"
+python3 -IBS "$d/optgroups.py" --verify "$d/optgroups49.json"
+python3 -IB "$d/optgroups.py" /path/to/spider-0.48 ./spider > groups.json
+python3 -IBS "$d/optgroups.py" --verify groups.json
 ```
 
 [The batch comparison](cli.py) checks every default result against the previous binary, requires all repaired values to match Cheerio and verifies the exact lxml disagreements. [The CLI test](../../scripts/repair_html.py) checks direct extraction, plans with subtree removal, both batch selectors, mixed valid and invalid frames, input limits and rejected flag combinations. It also tests duplicate attributes whose raw values can decode to identical text.

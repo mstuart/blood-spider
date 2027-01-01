@@ -250,13 +250,26 @@ Check the [timetable](/timetable) before you leave.
 
 Spider scores sections by how many words appear outside links. It favors a substantial article body over more general containers. A small group of sharing controls, comments or recommendations can drop out even inside the selected section. This can remove useful paragraphs from discussions and omit a story split across several articles. Compare a few pages with the full Markdown output.
 
+A blog post may share a page with a long discussion. If the first pass returns no blocks, Spider looks for a single `BlogPosting` article with a clearly labelled text body. It can keep long lines around embedded posts and leave out the replies. Use a separate selector if you need the conversation.
+
 A rendered Markdown article can contain headings and lists made entirely of links. Spider keeps those links and short table cells when a `markdown` or `markdown-body` wrapper sits directly inside `<article>` and contains at least two paragraph elements. Check resource lists for unwanted links. Keep navigation in a separate `<nav>` when preparing HTML for extraction.
 
 Deeply nested copies of bold or italic formatting can push a short page past the Markdown depth limit. Spider removes redundant emphasis and deeply nested `span` and `font` wrappers in affected prose blocks. It keeps links and code. If a page still reaches the limit, try plain text and check for missing passages.
 
 Some sites wrap a complete story in a form. If the first pass finds no prose, Spider looks for a single clearly marked story. On a page with one Web Forms postback, it can also use a dominant group of paragraphs and quotations. It checks for a direct hidden `__VIEWSTATE` field without reading its value. It never submits the form.
 
+For long stories in older Web Forms pages, Spider can recognize a heading followed by a paragraph with several substantial lines. It also checks for a titled main column beside separate search and poll controls. It keeps the article text and leaves those controls behind.
+
 This fallback skips competing stories and groups with controls. A page with a questionnaire or multiple forms may still return no text. If the result is empty, compare `./spider markdown page.html --main` against the original before using it. Main Markdown can include more of the surrounding page.
+
+On a product page, target the description if the full page includes reviews, other tabs or forms. Check the tab order and the ID suffix in your saved HTML first. This selector requires a description panel immediately inside the tab container and reads only its direct paragraphs.
+
+```sh
+printf '%s\n' '<form method="post"><nav class="tabs"></nav><div class="tab-content"><div id="itemDescription"><p>Oak frame.</p><p>Two shelves.</p></div><div id="itemReviews"><p>Five stars.</p></div></div></form>' > item.html
+./spider extract item.html --css 'form[method=post] .tabs + .tab-content > div:first-child[id$=Description i] > p' --values
+```
+
+You should see `["Oak frame.","Two shelves."]`. The review stays out of the result.
 
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 
@@ -376,6 +389,16 @@ printf '%s\n' '{"steps":[{"css":"ul > li"}]}' > trees.json
 printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch css li --repair-html
 printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch xpath '//li' --repair-html
 ```
+
+An exported dropdown can start a second group without closing the first group or its last option. To read the group labels in order, select direct children of `select`.
+
+```sh
+printf '%s\n' '<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</select>' > choices.html
+./spider extract choices.html --css 'select > optgroup::attr(label)' --values --repair-html
+./spider extract choices.html --xpath '//select/optgroup/@label' --values --repair-html
+```
+
+Both queries return `["A","B"]`. Use `select > option` to read just the ungrouped choice, `All`. Use `option` for all four choices.
 
 In an exported price table, a missing closing tag can make the last price include a footer total. Select the body rows to keep the total separate.
 

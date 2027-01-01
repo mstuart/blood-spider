@@ -76,11 +76,42 @@ The original 97 pages missed three depth errors. In the [0.48 comparison](mixed4
 
 Spider 0.48 scored higher than Trafilatura on 127 pages, lower on 209 and tied on 52 by word F1. A nonempty reply can still miss an important passage. Inspect a few pages before processing a new site.
 
+## Which forms and blog posts did the reader recover?
+
+[Spider 0.49](mixed49.json) returned Markdown on **387 of 388** pages, up from 383. All four changes came from the 291 pages outside the original sample. Every other Spider result and status stayed the same. We inspected the misses before developing these rules.
+
+| All 388 pages | Returned Markdown | Empty | Error | Word F1 | Four-word F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spider 0.48 | 383 | 5 | 0 | 0.8335 | 0.8122 |
+| Spider 0.49 | 387 | 1 | 0 | 0.8417 | 0.8203 |
+| Trafilatura 2.4.0 | 388 | 0 | 0 | 0.8623 | 0.8426 |
+
+Spider scored higher than Trafilatura on 128 pages, lower on 207 and tied on 53 by word F1. Look at what changed before deciding whether a saved page needs a selector.
+
+| Recovered content | Reference words | Words matched | Extra words |
+| --- | ---: | ---: | ---: |
+| Article with a section name in its body marker | 619 | 613 | 0 |
+| Main column beside search and poll controls | 947 | 945 | 10 |
+| Long paragraph with line breaks under a heading | 231 | 231 | 0 |
+| Blog post with embedded social posts | 1,510 | 159 | 0 |
+
+The blog reference includes reader replies. Spider kept the post and excluded the replies, giving word F1 of only 0.1905. For a discussion archive, collect comments separately.
+
+The remaining empty result was a product page with multiple forms. A [CSS query for the description](../../docs/query.md#read-the-body-of-a-story) returned three paragraphs. All 316 words matched the 407-word reference. This manual selection does not count as a successful article in the scores.
+
 ## How quickly did both readers process all 388 pages?
 
 [Six paired rounds](all48.json) on CPU 2 used the same large-file article settings as the 97-page test. Spider processed a median of **413.75 attempts per second** and Trafilatura processed **19.18**. Spider finished first in all six rounds. The median of the paired time ratios was 20.96. The rates include all five empty replies. Each of the 388 Spider outputs and statuses matched the comparison above. All 388 Trafilatura replies matched the archive.
 
 The two samples have different page sizes and content. Comparing the rates across samples cannot tell you whether an upgrade will speed up your workload. The shared host recorded 323 additional CPU throttling events during the measurement, including setup and scoring. These timings cover warm conversions on saved HTML. They exclude network requests and retries.
+
+## Did 0.49 slow down the article reader?
+
+The separate runs with Trafilatura showed a drop from 414 to 311 Spider attempts per second. To check that difference, we ran [both Spider builds side by side](paired49.json) on CPU 2. We warmed a Python session for each build and used the same 388 inputs in each of ten pairs. Each pair had a new page order. The two builds alternated which ran first. Each call included submission and the reply. We verified every status and output hash against [the quality run](mixed49.json) outside the timer.
+
+Spider 0.49 finished first in nine pairs. Median rates were 251.54 attempts per second for 0.48 and 282.75 for 0.49. The median paired ratio of 0.48 time to 0.49 time was 1.15. The earlier drop did not repeat. Host throttling affected every measured pass. Rates ranged from 182 to 338 attempts per second for 0.48 and 229 to 378 for 0.49. Rerun on your own hardware before estimating a speedup.
+
+The [0.49 run](all49.json) repeated the 388-page test on the same CPU. Spider finished first in 6 of six rounds. Median rates were 311.24 attempts per second for Spider and 19.59 for Trafilatura, including the empty Spider result. The median paired time ratio was 17.60. The host recorded 697 additional CPU throttling events. Both readers' rates can vary with background load, so compare them within a run.
 
 ## How much memory stayed resident?
 
@@ -97,12 +128,14 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [larger run](retained48.json) used all 388 pages. Keep it separate when comparing memory use across releases.
+The [0.48](retained48.json) and [0.49](retained49.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
 | Spider 0.48 | 19.3 | 49.1 | 48.3 | 52.3 |
-| Trafilatura 2.4.0 | 31.9 | 129.4 | 100.5 | 106.3 |
+| Trafilatura 2.4.0 with 0.48 | 31.9 | 129.4 | 100.5 | 106.3 |
+| Spider 0.49 | 18.8 | 48.1 | 48.6 | 53.0 |
+| Trafilatura 2.4.0 with 0.49 | 33.5 | 131.4 | 110.4 | 115.0 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
@@ -160,7 +193,7 @@ python3 -IBS "$r/check_sample.py"
   --baseline ./spider-0.46 --spider ./spider-0.47 --corpus "$work/webmain.jsonl"
 ```
 
-To compare the two later builds, select `--pair 47-48`. Both scripts accept the local JSONL used above. For exact output replay, keep the two executables and the matching Python client.
+To compare later builds, choose the pair that matches your executables. Both scripts accept the local JSONL used above. For exact output replay, keep the two executables and the matching Python client.
 
 ```sh
 python3 -IBS "$r/mixed.py" --pair 47-48 --verify "$r/mixed48.json"
@@ -170,6 +203,19 @@ python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all48.json"
 "$py" -IB "$r/measure.py" --spider ./spider-0.48 --corpus "$work/webmain.jsonl" \
   --prose --large-file --all-known --replay "$r/all48.json"
 python3 -IBS "$r/footprint.py" --report "$r/all48.json" --verify "$r/retained48.json"
+python3 -IBS "$r/mixed.py" --pair 48-49 --verify "$r/mixed49.json"
+"$py" -IB "$r/mixed.py" --pair 48-49 --replay "$r/mixed49.json" \
+  --baseline ./spider-0.48 --spider ./spider-0.49 --corpus "$work/webmain.jsonl"
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all49.json"
+"$py" -IB "$r/measure.py" --spider ./spider-0.49 --corpus "$work/webmain.jsonl" \
+  --prose --large-file --all-known --replay "$r/all49.json"
+python3 -IBS "$r/footprint.py" --report "$r/all49.json" --verify "$r/retained49.json"
+python3 -IBS "$r/test_paired.py"
+python3 -IBS "$r/paired.py" --mixed "$r/mixed49.json" --pair 48-49 --verify "$r/paired49.json"
+taskset -c 2 "$py" -IB "$r/paired.py" --mixed "$r/mixed49.json" --pair 48-49 \
+  --baseline ./spider-0.48 --spider ./spider-0.49 --corpus "$work/webmain.jsonl" \
+  --measure "$work/pair-48-49.json"
+python3 -IBS "$r/check_sample.py"
 ```
 
 ## Sample by input size

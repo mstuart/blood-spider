@@ -110,12 +110,14 @@ def origin(mode, count):
             thread.join()
 
 
-def check(binary, schedule, mode, count, window=16, jobs=2):
+def check(binary, schedule, mode, count, window=16, jobs=2, keep=False):
     with origin(mode, count) as site:
         url = f"http://127.0.0.1:{site.server_port}/"
         command = [binary, "crawl", url, "--depth", "2", "--stream", schedule,
                    "--jobs", str(jobs), "--window", str(window), "--delay-ms", "0", "--retries", "0",
                    "--css", "h1", "--limit", str(count + 2)]
+        if keep:
+            command.append("--keep-going")
         run = subprocess.run(command, capture_output=True, timeout=4, env=environment())
         paths = [p for p, *_ in site.clients]
         assert paths[:2] == ["/robots.txt", "/"] and "/private" not in paths, paths
@@ -152,10 +154,9 @@ if __name__ == "__main__":
     executable = args.binary.resolve(strict=True)
     flag = "--rolling-per-worker" if args.per_worker else "--rolling"
     check(executable, flag, "order", 72, jobs=4)
-    check(executable, flag, "retry", 6)
-    check(executable, flag, "duplicate", 6)
-    check(executable, flag, "partial", 6)
-    check(executable, flag, "oversize", 6)
+    for mode in ("retry", "duplicate", "partial", "oversize"):
+        for keep in (False, True):
+            check(executable, flag, mode, 6, keep=keep)
     check(executable, flag, "redirect", 4)
     check(executable, flag, "budget", 20, 4)
     check(executable, flag, "bytes", 5, 2)

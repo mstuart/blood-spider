@@ -8,12 +8,14 @@ priv const ROLLING_MAX_AHEAD: u64 = 64
 priv struct RollingJob {
     id: u64
     url: str
+    keep_going: bool
 }
 
 priv struct RollingResult {
     worker: u64
     id: u64
-    output: Result<Reply, CrawlError>
+    // An outer error cancels the wave. Inner errors are ordered attempts.
+    output: Result<Result<Reply, CrawlError>, CrawlError>
 }
 
 @derive(Copy)
@@ -22,10 +24,21 @@ priv struct RollingOutput {
     issues: bool = false
 }
 
-priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Reply
+// As in native_wave, check retryability before mapping client errors.
+// Both a transient disconnect and an invalid response can map to Transport.
+priv fn rolling_client_error(error: http.ClientError, keep_going: bool)
+    -> Result<Reply, CrawlError> fails { CrawlError } {
+    if !keep_going || !error.is_retryable() { fail native_error(error) }
+    .Err(native_error(error))
+}
+
+priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>, keep_going: bool)
+    -> Result<Reply, CrawlError>
     needs { http.Client } fails { CrawlError } {
     let request = native_request(url, timeout, PAGE_BYTES)?
-    let opened = try { http.Client.open(request)? } catch { err => fail native_error(err) }
+    let opened = try { http.Client.open(request)? } catch {
+        err => return rolling_client_error(err, keep_going)?,
+    }
     let (status, headers, body) = http.OpenedResponse.into_parts(move opened)
     defer http.Client.close_body_quiet(move body)
     // Never drain a slow body before publishing a rate limit. Invalid or
@@ -42,7 +55,9 @@ priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Rep
     let data: Vec<u8> = []
     loop {
         let ask = std.num.min<u64>(65536, PAGE_BYTES+1-data.len())
-        let chunk = try { http.Client.read_body(mut body, ask)? } catch { err => fail native_error(err) }
+        let chunk = try { http.Client.read_body(mut body, ask)? } catch {
+            err => return rolling_client_error(err, keep_going)?,
+        }
         let http.ClientBodyChunk { data: bytes, done } = move chunk
         if bytes.len() > PAGE_BYTES-data.len() { fail .Limit }
         if !done && bytes.is_empty() { fail .Transport }
@@ -52,7 +67,7 @@ priv fn rolling_fetch(url: str, timeout: u64, stop: std.sync.Atomic<u32>) -> Rep
         else { data.push_bytes(bytes.view_of()) }
         if done { break }
     }
-    native_reply(http.ClientResponse { status, headers: move headers, body: move data }, PAGE_BYTES)?
+    .Ok(native_reply(http.ClientResponse { status, headers: move headers, body: move data }, PAGE_BYTES)?)
 }
 
 priv fn rolling_worker(worker: u64, timeout: u64, tasks: std.sync.Channel<RollingJob>,
@@ -60,7 +75,7 @@ priv fn rolling_worker(worker: u64, timeout: u64, tasks: std.sync.Channel<Rollin
     loop {
         let job = tasks.recv() ?? return
         if stop.load(std.sync.Ordering.Acquire) != 0 { return }
-        let output = try rolling_fetch(job.url, timeout, stop)
+        let output = try rolling_fetch(job.url, timeout, stop, job.keep_going)
         if output is .Err(_) { stop.store(1u32, std.sync.Ordering.Release) }
         if done.send(RollingResult { worker, id: job.id, output: move output }) is .Err(_) { return }
     }
@@ -87,7 +102,7 @@ priv fn rolling_pump(plan: WavePlan, mut stream: CrawlStream, spec: Contract,
     defer close_pool(move pool)
     let limit = stream.opts.window * PAGE_BYTES
     let count = std.num.min<u64>(ROLLING_MAX_AHEAD, stream.opts.window*4)
-    let ready: Vec<Option<Reply>> = []
+    let ready: Vec<Option<Result<Reply, CrawlError>>> = []
     for i in 0..count { ready.push(.None) }
     // Reuse the lowest free lane first. A single-link chain stays on the
     // seed connection even when the operator configured sixteen workers.
@@ -103,9 +118,11 @@ priv fn rolling_pump(plan: WavePlan, mut stream: CrawlStream, spec: Contract,
         // work first so a redirect never takes an extra slot or races a 429.
         let drain = false
         while ready[first % count] is .Some(value) && stop.load(std.sync.Ordering.Acquire) == 0 {
-            if redirect_status(value.status) && active > 0 { drain = true; break }
+            if value is .Ok(response) {
+                if redirect_status(response.status) && active > 0 { drain = true; break }
+                used -= response.body.len()
+            }
             let reply = std.mem.replace(mut ready[first % count], .None) ?? fail problem("missing response")
-            used -= reply.body.len()
             commit_stream_reply(plan, first, move reply, mut stream, spec,
                 selection, mut emitted, mut pool)?
             first += 1
@@ -113,7 +130,7 @@ priv fn rolling_pump(plan: WavePlan, mut stream: CrawlStream, spec: Contract,
         if first == urls.len() { break }
         while !drain && submitted < urls.len() && active < stream.opts.jobs &&
             submitted-first < count && used <= limit-PAGE_BYTES && stop.load(std.sync.Ordering.Acquire) == 0 {
-            let job = RollingJob { id: submitted, url: urls[submitted].clone() }
+            let job = RollingJob { id: submitted, url: urls[submitted].clone(), keep_going: stream.opts.keep_going }
             let lane = if tasks.len() == 1 { 0u64 } else {
                 for i in 0..tasks.len() {
                     if !busy[i] { break i }
@@ -134,7 +151,10 @@ priv fn rolling_pump(plan: WavePlan, mut stream: CrawlStream, spec: Contract,
             .Ok(r) => move r,
             .Err(e) => fail problem("crawl failed ($e)"),
         }
-        used = used-PAGE_BYTES+reply.body.len()
+        // A failed request releases its byte reservation but still occupies
+        // a lookahead slot until all earlier visits have been committed.
+        used -= PAGE_BYTES
+        if reply is .Ok(response) { used += response.body.len() }
         ready[id % count] = .Some(move reply)
     }
 }

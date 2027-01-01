@@ -42,7 +42,7 @@ python3 -I -B "$runner" --verify "$report"
 python3 -I -B benchmarks/frontier_https/test.py
 ```
 
-The runner prints the summary after validating all 32 timed runs. The offline verifier checks the runner and fixture hashes, order, counts, expected export digests, timing bounds, and summary. Only live runs check the executables, HTTP requests, database, and actual output.
+The runner prints the summary after validating all 32 timed runs. The offline verifier checks the runner and fixture hashes, order, counts, expected export digests, timing bounds, and summary. It uses the original runner and pool test hashes only for a byte-for-byte copy of the published 0.41 report. New reports must match the current sources. Only live runs check the executables, HTTP requests, database, and actual output.
 
 ## What the runner checks
 

@@ -63,6 +63,21 @@ class ReaderComparison(unittest.TestCase):
             self.assertEqual(summary["paired_median_trafilatura_ns_over_spider_ns"], 3)
             self.assertEqual(summary["spider_faster_rounds"], 6)
             self.assertEqual(summary["spider"]["median_pages_s"], 9.7e9)
+            whole = p.sample(cohort, sizes, False, True)
+            self.assertEqual(len(whole), 388)
+            self.assertEqual(whole, p.page_order(cohort, 0))
+            with self.assertRaises(ValueError):
+                p.sample(cohort, sizes, True, True)
+            with self.assertRaises(ValueError):
+                p.check_reader(data, False, True)
+            wrong = copy.deepcopy(data)
+            wrong["environment"]["all_known"] = True
+            with self.assertRaises(ValueError):
+                p.verify(wrong, False)
+            for value in (False, 1, "true", None):
+                wrong["environment"]["all_known"] = value
+                with self.assertRaises(ValueError):
+                    p.verify(wrong, False)
             p.check_reader(data, False)
             with self.assertRaises(ValueError):
                 p.check_reader(data, True)

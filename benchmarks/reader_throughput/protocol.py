@@ -48,9 +48,12 @@ def page_order(keys, number):
     return sorted(keys, key=lambda key: digest(f"{number}/{key}"))
 
 
-def sample(cohort, sizes, smoke):
+def sample(cohort, sizes, smoke, all_known=False):
     require(len(sizes) == len(cohort) and fingerprint(sizes) == FRAME_PIN, "wrong frame sizes")
     require(all(type(n) is int and 0 < n <= 4 * 1024**2 for n in sizes), "frame exceeds limit")
+    if all_known:
+        require(not smoke, "choose --smoke or --all-known")
+        return page_order(cohort, 0)
     ranked = sorted(zip(sizes, sorted(cohort), strict=True))
     chosen = []
     for start in range(0, len(ranked), 4):
@@ -85,7 +88,7 @@ def positive(value):
 def summarize(report, smoke):
     cohort, previous, _, corpus = inputs()
     sizes = report["frame_bytes"]
-    keys = sample(cohort, sizes, smoke)
+    keys = sample(cohort, sizes, smoke, report["environment"].get("all_known", False))
     rows = report["rows"]
     require(rows.keys() == set(keys), "missing or extra page")
     for key in keys:
@@ -146,6 +149,9 @@ def verify(report, smoke):
             "wrong report fields")
     env = report["environment"]
     fields = {"python", "platform", "spider", "binary_sha256", "client_sha256"}
+    if "all_known" in env:
+        require(env["all_known"] is True, "invalid all-known flag")
+        fields.add("all_known")
     if "prose" in env:
         require(env["prose"] is True, "invalid prose flag")
         fields.add("prose")
@@ -161,7 +167,8 @@ def verify(report, smoke):
     require(canonical(report["summary"]) == canonical(summarize(report, smoke)), "wrong summary")
 
 
-def check_reader(report, prose):
+def check_reader(report, prose, all_known=False):
+    require(all_known == report["environment"].get("all_known", False), "use the recorded --all-known setting")
     require(prose == report["environment"].get("prose", False), "use the recorded --prose setting")
 
 
@@ -176,7 +183,8 @@ if __name__ == "__main__":
     cli.add_argument("--verify", required=True, type=Path)
     cli.add_argument("--smoke", action="store_true")
     cli.add_argument("--prose", action="store_true")
+    cli.add_argument("--all-known", action="store_true")
     args = cli.parse_args()
     report = read(args.verify, args.smoke)
-    check_reader(report, args.prose)
+    check_reader(report, args.prose, args.all_known)
     print(json.dumps(report["summary"], indent=2))

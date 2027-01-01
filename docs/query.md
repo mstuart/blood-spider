@@ -252,7 +252,7 @@ Spider scores sections by how many words appear outside links. It favors a subst
 
 A rendered Markdown article can contain headings and lists made entirely of links. Spider keeps those links and short table cells when a `markdown` or `markdown-body` wrapper sits directly inside `<article>` and contains at least two paragraph elements. Check resource lists for unwanted links. Keep navigation in a separate `<nav>` when preparing HTML for extraction.
 
-Deeply nested copies of bold or italic formatting can push a short page past the Markdown depth limit. Spider removes redundant emphasis in affected prose blocks. If a page still reaches the limit, try plain text and check for missing passages.
+Deeply nested copies of bold or italic formatting can push a short page past the Markdown depth limit. Spider removes redundant emphasis and deeply nested `span` and `font` wrappers in affected prose blocks. It keeps links and code. If a page still reaches the limit, try plain text and check for missing passages.
 
 Some sites wrap a complete story in a form. If the first pass finds no prose, Spider looks for a single clearly marked story. On a page with one Web Forms postback, it can also use a dominant group of paragraphs and quotations. It checks for a direct hidden `__VIEWSTATE` field without reading its value. It never submits the form.
 
@@ -376,6 +376,16 @@ printf '%s\n' '{"steps":[{"css":"ul > li"}]}' > trees.json
 printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch css li --repair-html
 printf '%s\n' '"<ul><li>Oak<li>Pine</ul>"' | ./spider batch xpath '//li' --repair-html
 ```
+
+In an exported price table, a missing closing tag can make the last price include a footer total. Select the body rows to keep the total separate.
+
+```sh
+printf '%s\n' '<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>' > prices.html
+./spider extract prices.html --css 'table > tbody > tr > td:nth-child(2)' --values --repair-html
+./spider extract prices.html --xpath '//table/tbody/tr/td[2]' --values --repair-html
+```
+
+Both selectors return `["10","20"]`. A new `tbody` or `tfoot` can close the previous `thead` or `tbody` in the same table, including its last row and cell. If the HTML omits the opening `tbody` too, select the rows that are direct children of `table`.
 
 This mode keeps the first occurrence of a repeated attribute. It separates directly nested list items, definition terms and descriptions, paragraphs, options, table rows and cells when they share the expected container. Explicitly nested lists and tables stay nested. The repair covers these local patterns only. It does not insert implicit elements such as `tbody` or implement the full HTML5 parsing algorithm.
 

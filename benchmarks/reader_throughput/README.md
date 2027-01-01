@@ -1,6 +1,6 @@
 # Compare resident Python Markdown readers
 
-Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. The workload includes 97 mixed pages from 84 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
+Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. We started with 97 mixed pages from 84 sites and [repeated the test on all 388 pages](#how-quickly-did-both-readers-process-all-388-pages) from 305 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
 
 ## What happened on these pages
 
@@ -64,6 +64,24 @@ All three gains came from the sample we inspected. No other page changed. Mean f
 
 For the timed sample, median throughput was 461.07 attempts/s for Spider and 24.23 for Trafilatura. Spider finished first in all six pairs, with a median paired elapsed-time ratio of 19.66. We pinned both readers to logical CPU 2. CPU quota counters recorded no throttling during this repeat. The [sample check](check_sample.py) matches every timed output to the larger comparison. Scores on the 97-page sample do not predict performance or accuracy elsewhere.
 
+## Did deeper pages need a different fix?
+
+The original 97 pages missed three depth errors. In the [0.48 comparison](mixed48.json), each of those pages had many layers of `span` or `font` tags. Removing unnecessary formatting inside deep blocks restored 1,412 of 1,419 reference words. The results included 90 extra words. All three pages came from the additional 291 pages we inspected after the first run. No other Spider output or status changed. This is a development result.
+
+| All 388 pages | Returned Markdown | Empty | Error | Word F1 | Four-word F1 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spider 0.47 | 380 | 5 | 3 | 0.8260 | 0.8047 |
+| Spider 0.48 | 383 | 5 | 0 | 0.8335 | 0.8122 |
+| Trafilatura 2.4.0 | 388 | 0 | 0 | 0.8623 | 0.8426 |
+
+Spider 0.48 scored higher than Trafilatura on 127 pages, lower on 209 and tied on 52 by word F1. A nonempty reply can still miss an important passage. Inspect a few pages before processing a new site.
+
+## How quickly did both readers process all 388 pages?
+
+[Six paired rounds](all48.json) on CPU 2 used the same large-file article settings as the 97-page test. Spider processed a median of **413.75 attempts per second** and Trafilatura processed **19.18**. Spider finished first in all six rounds. The median of the paired time ratios was 20.96. The rates include all five empty replies. Each of the 388 Spider outputs and statuses matched the comparison above. All 388 Trafilatura replies matched the archive.
+
+The two samples have different page sizes and content. Comparing the rates across samples cannot tell you whether an upgrade will speed up your workload. The shared host recorded 323 additional CPU throttling events during the measurement, including setup and scoring. These timings cover warm conversions on saved HTML. They exclude network requests and retries.
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -78,6 +96,13 @@ Each value below is the median across four fresh processes or process groups, in
 | 0.46 | Trafilatura | 32.3 | 60.8 | 60.8 | 65.5 |
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
+
+The [larger run](retained48.json) used all 388 pages. Keep it separate when comparing memory use across releases.
+
+| Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.48 | 19.3 | 49.1 | 48.3 | 52.3 |
+| Trafilatura 2.4.0 | 31.9 | 129.4 | 100.5 | 106.3 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
@@ -135,11 +160,23 @@ python3 -IBS "$r/check_sample.py"
   --baseline ./spider-0.46 --spider ./spider-0.47 --corpus "$work/webmain.jsonl"
 ```
 
+To compare the two later builds, select `--pair 47-48`. Both scripts accept the local JSONL used above. For exact output replay, keep the two executables and the matching Python client.
+
+```sh
+python3 -IBS "$r/mixed.py" --pair 47-48 --verify "$r/mixed48.json"
+"$py" -IB "$r/mixed.py" --pair 47-48 --replay "$r/mixed48.json" \
+  --baseline ./spider-0.47 --spider ./spider-0.48 --corpus "$work/webmain.jsonl"
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all48.json"
+"$py" -IB "$r/measure.py" --spider ./spider-0.48 --corpus "$work/webmain.jsonl" \
+  --prose --large-file --all-known --replay "$r/all48.json"
+python3 -IBS "$r/footprint.py" --report "$r/all48.json" --verify "$r/retained48.json"
+```
+
 ## Sample by input size
 
 Check the corpus hash, all 545 page IDs and the input and reference hashes for the 388 known pages before invoking either reader. Count UTF-8 bytes in each Python client's JSON string frame, with `ensure_ascii=False` and excluding the line terminator. The report stores the 388 lengths in ascending order of ID digest. The verifier pins the SHA-256 of this compact JSON array. Every frame fits the 4 MiB limit. Each call sends just one page.
 
-Sort pages by length, breaking ties by ID digest. Divide the sorted pages into adjacent groups of four. In each group take the page with the lowest SHA-256 of `reader-throughput/1/` followed by the lowercase hex ID digest. This keeps a range of page sizes while bounding repeated conversions. We chose one in four after a small runtime pilot. The choice within each group uses no extraction results. The 97 frames total 16,515,803 bytes and the largest is 3,053,429 bytes.
+Sort pages by length, breaking ties by ID digest. Divide the sorted pages into adjacent groups of four. In each group take the page with the lowest SHA-256 of `reader-throughput/1/` followed by the lowercase hex ID digest. This keeps a range of page sizes while bounding repeated conversions. We chose one in four after a small runtime pilot. The choice within each group uses no extraction results. The 97 frames total 16,515,803 bytes and the largest is 3,053,429 bytes. With `--all-known`, the runner checks the same 388 sizes and uses every one of the 63,915,343 input bytes. This mode skips the sampling step and rejects `--smoke`.
 
 ## Time the calls
 

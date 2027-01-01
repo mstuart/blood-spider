@@ -1,13 +1,13 @@
-# Blood Spider 0.47.0
+# Blood Spider 0.48.0
 
-## Recover an article inside a page-wide form
+## Keep the total out of the last price
 
-If `prose` returns an empty body on an older Web Forms page, [try the new reader](https://github.com/mstuart/blood-spider/blob/v0.47.0/docs/query.md#read-the-body-of-a-story). It can recover one dominant group of paragraphs and quotations when the page has a single postback form. Spider checks the hidden state field's name and type. It ignores the value and never submits the form.
+Use [`--repair-html` on saved HTML](https://github.com/mstuart/blood-spider/blob/v0.48.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a table starts a new body or footer without closing its previous section. Both CSS and XPath now return `20` for the last price in the example. The earlier result included `Total 30`. The default parser is unchanged.
 
-Competing stories, controls inside the selected group or multiple forms can still leave you with no article. Compare the result with `spider markdown page.html --main` before processing an archive.
+With repair enabled, each selector language returned [96 exact results out of 96](https://github.com/mstuart/blood-spider/tree/v0.48.0/benchmarks/optional_markup), up from 67. Cheerio and lxml also passed all 96. The repaired query took longer on a 1,000-row table with omitted tags in both runs. It now returns all 1,000 values where the previous version returned none.
 
-## Check the limits on mixed pages
+## Recover articles with deeply nested formatting
 
-On [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.47.0/benchmarks/reader_throughput), the article reader returned Markdown for 380 pages, up from 377. All three gains came from the 97 pages used to investigate the problem. None of the other 291 pages changed. Five pages still yielded no story and three reached the Markdown depth limit.
+`spider prose saved.html --markdown` can now read some articles that hit the Markdown depth limit because of repeated `span` and `font` wrappers. Links and code stay in place. Use plain text if a page still reaches the limit.
 
-Across all 388 pages, word F1 rose from 0.8188 to 0.8260. Trafilatura returned text on all 388 and scored 0.8623. Spider finished first in six paired rounds on the 97-page sample. Median proportional memory after two passes was 42.0 MiB for Spider, including the Python client, and 63.6 MiB for Trafilatura. These measurements reflect one host and include one empty Spider result.
+On [388 known development pages](https://github.com/mstuart/blood-spider/tree/v0.48.0/benchmarks/reader_throughput), Spider recovered three articles and returned five empty results. Word F1 rose from 0.8260 to 0.8335. Trafilatura returned text for every page and scored 0.8623. Including empty replies, Spider processed 414 attempts per second and Trafilatura processed 19 on one logical CPU. Check the result before relying on the faster reader for a new site.

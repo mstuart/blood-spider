@@ -99,7 +99,8 @@ def reference(path, smoke):
 
 def passes(report, smoke):
     cohort, _, _, _ = p.inputs()
-    keys = p.sample(cohort, report["frame_bytes"], smoke)
+    keys = p.sample(cohort, report["frame_bytes"], smoke,
+                    not smoke and report["environment"].get("all_known", False))
     return dict(zip(STAGES, (keys[:1], keys, p.page_order(keys, 1)), strict=True))
 
 

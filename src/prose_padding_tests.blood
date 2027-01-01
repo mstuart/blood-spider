@@ -1,0 +1,18 @@
+namespace spider
+
+test "prose treats nonbreaking padding around navigation like ordinary spaces" {
+    let story = "<p>Staff report that a rescue team will visit the island early tomorrow morning.</p>"
+    let link = "<a href='/'>Older</a>"
+    let plain = "<ul><li> $link </li></ul>$story"
+    assert !prose_text(plain)?.contains("Older")
+    for spacer in ["&nbsp;", " &#8239; ", "<span>&#8199;</span>", "\u{3000}", "&nbsp; &nbsp;"] {
+        let padded = "<ul><li>$spacer$link$spacer</li></ul>$story"
+        assert prose_text(padded)? == prose_text(plain)?
+        assert prose_markdown(padded)? == prose_markdown(plain)?
+    }
+    for label in ["Updates", "Îles", "Север", "交通", "1", "&nbsp;Updates"] {
+        let html = "<ul><li><span>$label</span>$link&nbsp;</li></ul>$story"
+        assert prose_text(html)?.contains("Older")
+        assert prose_markdown(html)?.contains("[Older](/)")
+    }
+}

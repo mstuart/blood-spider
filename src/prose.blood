@@ -19,6 +19,7 @@ priv struct ProseFrame {
     breaks: u64 = 0
     linked: u64 = 0
     anchor: bool = false
+    spacers: u64 = 0
     owner: bool = false
     nested: bool = false
     children: bool = false
@@ -316,7 +317,10 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         prose_mixed_safe(page, frame.node, .Some(frame.node), true)
     if frame.owner || (prose_container(tag) && (!frame.children || lines)) {
         let plain = frame.words - frame.linked
-        if plain == 0 || frame.linked > plain { return }
+        // An editor may pad links with nonbreaking spaces. If every
+        // unlinked word is spacing, this is still a link-only block.
+        // Keep the original layout counts for mixed prose and tables.
+        if plain == 0 || frame.linked > plain || (frame.linked > 0 && frame.spacers == plain) { return }
         let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
         let mass = if plain >= 8 && !heading { plain } else { 0u64 }
         if mass == 0 && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
@@ -397,10 +401,20 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         if cursor is .Some(node) {
             cursor = page.next_sibling(node)
             if page.kind(node) is .Text | .CData {
-                let count = prose_size(page.data(node))
+                let raw = page.data(node)
+                let count = prose_size(raw)
                 frame.words += count
                 frame.direct += count
-                if frame.anchor { frame.linked += count }
+                if frame.anchor {
+                    frame.linked += count
+                } else if count > 0 && frame.words - frame.linked == frame.spacers + count {
+                    let first = raw.trim()
+                    if !first.is_empty() {
+                        let b = first.byte(0)
+                        if (b == 0xc2 || b == 0xe1 || b == 0xe2 || b == 0xe3) &&
+                            page.clean_text(node).is_empty() { frame.spacers += count }
+                    }
+                }
                 continue
             }
             if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
@@ -435,6 +449,7 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
         parent.children = parent.children || block
         parent.words += frame.words
         parent.linked += frame.linked
+        parent.spacers += frame.spacers
         cursor = page.next_sibling(frame.node)
         frame = move parent
     }

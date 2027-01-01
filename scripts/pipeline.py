@@ -36,6 +36,15 @@ class Fixture(BaseHTTPRequestHandler):
         path = self.path
         self.server.counts[path] += 1
         if path == "/robots.txt":
+            if hasattr(self.server, "blocked") and self.server.counts[path] == 1:
+                self.connection.settimeout(10)
+                self.server.blocked.set()
+                try:
+                    assert not self.connection.recv(1)
+                except ConnectionResetError:
+                    pass
+                self.server.disconnected.set()
+                return
             text = "User-agent: *\nDisallow: /blocked\n"
         else:
             if path in ("/one", "/two"):
@@ -105,6 +114,99 @@ def protocol(exe, env, plan, server):
                                 capture_output=True, timeout=5)
         assert result.returncode == 2 and not result.stdout, result
     return frames[:2]
+
+
+async def cancellation_boundaries():
+    # Suspend delivery of the handle after the OS has launched a real child.
+    # A second cancellation while reaping must not detach the cleanup task.
+    create = asyncio.create_subprocess_exec
+    for persistent in (False, True):
+        started, deliver = asyncio.Event(), asyncio.Event()
+        waiting, finish = asyncio.Event(), asyncio.Event()
+        children = []
+
+        async def delayed(*args, **kwargs):
+            child = await create(*args, **kwargs)
+            children.append(child)
+            wait = child.wait
+
+            async def gated_wait():
+                waiting.set()
+                await finish.wait()
+                return await wait()
+
+            child.wait = gated_wait
+            started.set()
+            await deliver.wait()
+            return child
+
+        with patch("pipeline.worker.asyncio.create_subprocess_exec", delayed):
+            task = asyncio.create_task(spawn(sys.executable, "-c", "import time; time.sleep(15)",
+                                             persistent=persistent))
+            try:
+                async with asyncio.timeout(5):
+                    await started.wait()
+                    task.cancel()
+                    deliver.set()
+                    await waiting.wait()
+                    task.cancel()
+                    await asyncio.sleep(0)
+                    assert not task.done()
+                    finish.set()
+                    await asyncio.gather(task, return_exceptions=True)
+                    assert task.cancelled() and children[0].returncode is not None
+            finally:
+                deliver.set()
+                finish.set()
+                for child in children:
+                    if child.returncode is None:
+                        child.kill()
+                    await child.wait()
+
+
+def terminated_workers(exe, env, plan, directory):
+    # The first robots request on each origin hangs while we terminate only
+    # the Python parent. The client must close it before a replacement runs.
+    base = [sys.executable, "-m", "pipeline"]
+    db = Path(directory, "terminated.db")
+    path = Path(directory, "terminated.json")
+    worker = [*base, "work", "--workers", "1", "--spider", exe]
+    with fixture(None) as left, fixture(None) as right, ThreadingHTTPServer(("127.0.0.1", 0), Handler) as host:
+        for site in (left, right):
+            site.blocked = threading.Event()
+            site.disconnected = threading.Event()
+        seeds = [{"url": left.url + "/left"}, {"url": right.url + "/right"}]
+        path.write_text(json.dumps(dict(plan, seeds=seeds)))
+        subprocess.run([*base, "init", db, path], cwd=ROOT, env=env, check=True, capture_output=True, timeout=5)
+        queue = host.queue = Queue(db)
+        host.authorization = "Bearer " + env["SPIDER_PIPELINE_TOKEN"]
+        thread = threading.Thread(target=host.serve_forever, daemon=True)
+        thread.start()
+        workers = []
+        try:
+            for args in ([db], ["--persistent", "--coordinator", f"http://127.0.0.1:{host.server_port}"]):
+                workers.append(subprocess.Popen([*worker, *args], cwd=ROOT, env=env))
+            assert left.blocked.wait(5) and right.blocked.wait(5)
+            for process in workers:
+                process.terminate()
+            for process in workers:
+                assert process.wait(timeout=5) == 143
+            assert left.disconnected.wait(1) and right.disconnected.wait(1)
+            report = queue.status()
+            assert report["leased"] == 2 and report["records"] == 0, report
+            # Poll and claim as soon as the original leases expire.
+            subprocess.run([*worker, db], cwd=ROOT, env=env, check=True, timeout=12)
+            report = queue.status()
+            assert report["attempts"] == 4 and report["records"] == report["done"] == 2, report
+            assert left.counts == Counter({"/robots.txt": 2, "/left": 1}), left.counts
+            assert right.counts == Counter({"/robots.txt": 2, "/right": 1}), right.counts
+        finally:
+            for process in workers:
+                if process.poll() is None:
+                    process.kill()
+                process.wait()
+            host.shutdown()
+            thread.join()
 
 
 async def stalled_leases(job):
@@ -666,6 +768,10 @@ def main(binary):
         worker = ["work", "--persistent", "--spider", exe, "--workers", "1"]
         plan = json.loads((ROOT / "examples/pipeline.json").read_text())
         plan.update(crawl=dict(depth=1, limit=3, retries=0, delay_ms=0), lease_seconds=3, max_attempts=2)
+
+        asyncio.run(cancellation_boundaries())
+        if os.name == "posix":
+            terminated_workers(exe, env, plan, directory)
 
         def run(*args, code=0, environment=env):
             result = subprocess.run([*base, *args], env=environment, cwd=ROOT, timeout=25,

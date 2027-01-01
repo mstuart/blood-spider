@@ -191,6 +191,10 @@ If both replies fail, restore the tunnel and restart the worker against the same
 
 ## Recover an interrupted run
 
+On POSIX systems, send `SIGTERM` to the `python3 -m pipeline work` process and wait for it to exit. It stops its native Spider processes and exits with code 143. This works with local and remote queues, with or without `--persistent`. A blocking middleware hook or a pending coordinator call can delay shutdown. A forced stop with `SIGKILL` skips cleanup and can leave a child fetching pages.
+
+Stopping a worker leaves unfinished leases in place until they expire. Each one counts toward `max_attempts`. Requests already sent can still reach the site, and the coordinator can commit a batch it already received. Check `status` on the coordinator before resuming.
+
 Run `work` again against the same database. Workers renew leases every third of the lease period. The next claim or status check requeues an expired lease unless the seed exhausted its attempts. The replacement worker starts that seed from the beginning. A late result from the previous worker can't overwrite a committed batch.
 
 Workers measure each lease on a monotonic clock from the start of the claim or last successful renewal request. Time spent waiting for the reply counts against the lease. A worker reserves the final quarter-second for cleanup. If a claim arrives too late, the worker skips it. If renewal stalls past that cutoff, the worker stops its child and discards the uncommitted rows even when `--timeout` would allow a longer crawl. A pending network or SQLite call can still finish in the background. Choose a longer lease if the coordinator regularly takes several seconds to reply.

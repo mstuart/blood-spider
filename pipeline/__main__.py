@@ -7,6 +7,7 @@ from http.client import HTTPException
 import json
 import os
 from pathlib import Path
+import signal
 import sqlite3
 import stat
 import sys
@@ -58,6 +59,34 @@ def export_stream(database, path):
             os.close(directory)
 
 
+async def run_workers(queue, args):
+    # Only the CLI owns signal handling. Native crawls run in separate
+    # sessions, so terminating the supervisor alone would leave them running.
+    if os.name != "posix":
+        return await work(queue, args)
+    loop = asyncio.get_running_loop()
+    owner = asyncio.current_task()
+    stopping = False
+
+    def terminate():
+        nonlocal stopping
+        if not stopping:
+            stopping = True
+            owner.cancel()
+
+    previous = signal.getsignal(signal.SIGTERM)
+    loop.add_signal_handler(signal.SIGTERM, terminate)
+    try:
+        return await work(queue, args)
+    except asyncio.CancelledError:
+        if not stopping:
+            raise
+        return 128 + signal.SIGTERM
+    finally:
+        loop.remove_signal_handler(signal.SIGTERM)
+        signal.signal(signal.SIGTERM, previous)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="python3 -m pipeline", description="Distribute Blood Spider seed crawls")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -97,7 +126,7 @@ def main():
         integer(args.timeout, 1, 86400)
         integer(args.idle_timeout, 0, 86400)
         queue = Remote(args.coordinator) if args.coordinator else Queue(args.database)
-        return asyncio.run(work(queue, args))
+        return asyncio.run(run_workers(queue, args))
     if args.command == "init":
         initialize(args.database, args.plan, middleware(args.middleware)[0])
     queue = Queue(args.database)

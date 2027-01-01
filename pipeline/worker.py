@@ -169,27 +169,62 @@ async def read_records(stream, job, hooks, request_id=None):
     return {"records": records, "filtered": filtered}
 
 
+async def finish_cleanup(future):
+    # A timeout, lease loss and supervisor shutdown can overlap. Keep the
+    # reap operation alive and join it before propagating cancellation.
+    cancelled = False
+    while not future.done():
+        try:
+            await asyncio.shield(future)
+        except asyncio.CancelledError:
+            cancelled = True
+    result = future.result()
+    if cancelled:
+        raise asyncio.CancelledError
+    return result
+
+
 async def spawn(binary, *command, persistent=False):
     env = os.environ.copy()
     env.pop("SPIDER_PIPELINE_TOKEN", None)
-    return await asyncio.create_subprocess_exec(
+    creating = asyncio.create_task(asyncio.create_subprocess_exec(
         binary, *command, stdout=asyncio.subprocess.PIPE,
         stdin=asyncio.subprocess.PIPE if persistent else asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL if persistent else asyncio.subprocess.PIPE,
-        limit=1024 * 1024, env=env, start_new_session=os.name == "posix")
+        limit=1024 * 1024, env=env, start_new_session=os.name == "posix"))
+    try:
+        return await asyncio.shield(creating)
+    except asyncio.CancelledError:
+        # The OS may already have started a child, but the pipe transports
+        # are not connected yet. Wait for its handle before stopping it.
+        async def discard():
+            process = await creating
+            await stop(process)
+
+        await finish_cleanup(asyncio.create_task(discard()))
+        raise
 
 
-async def stop(process):
+async def stop(process, errors=None):
     if process.returncode is None:
         with suppress(ProcessLookupError):
             if os.name == "posix":
                 os.killpg(process.pid, signal.SIGKILL)
             else:
                 process.kill()
-    # Drain the pipe after cancellation, even if a malformed row filled it.
-    while await process.stdout.read(65536):
-        pass
-    await process.wait()
+    # An interrupted spawn may not yet have a one-shot stderr reader.
+    if process.stderr is not None and errors is None:
+        errors = asyncio.create_task(process.stderr.read())
+
+    async def reap():
+        # Drain the pipe even if a malformed row filled it.
+        while await process.stdout.read(65536):
+            pass
+        await process.wait()
+        if errors is not None:
+            await errors
+
+    await finish_cleanup(asyncio.create_task(reap()))
 
 
 async def crawl(binary, job, hooks):
@@ -220,8 +255,7 @@ async def crawl(binary, job, hooks):
                 error = "no matches or rejected rows"
             return failure(error, killed=code < 0)
         finally:
-            await stop(process)
-            await errors
+            await stop(process, errors)
 
 
 class Slot:
@@ -381,8 +415,18 @@ async def work(queue, args):
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise ValueError("expected an executable spider binary")
     signature, hooks = middleware(args.middleware, load=True)
-    results = await asyncio.gather(*(worker(queue, Slot(binary, args.persistent, hooks), signature, args)
-                                     for _ in range(args.workers)))
+    slots = [asyncio.create_task(worker(queue, Slot(binary, args.persistent, hooks), signature, args))
+             for _ in range(args.workers)]
+    try:
+        results = await asyncio.gather(*slots)
+    except BaseException:
+        # A single slot can fail while its peers are still starting or
+        # stopping children. Join them before asyncio.run closes the loop.
+        for task in slots:
+            if not task.done() and not task.cancelling():
+                task.cancel()
+        await finish_cleanup(asyncio.gather(*slots, return_exceptions=True))
+        raise
     conflicts = max(count for _, count in results)
     if conflicts:
         print(f"pipeline: {conflicts} {'key has' if conflicts == 1 else 'keys have'} conflicting values. "

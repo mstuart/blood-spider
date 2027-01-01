@@ -199,12 +199,17 @@ class ClientTest(unittest.TestCase):
             self.assertTrue(recovered.ok)
             self.assertEqual([row.data["price"] for row in recovered.unwrap()], [14, 19])
             self.assertEqual([row.status["price"] for row in recovered.unwrap()], ["recovered", "ok"])
+            lines = self.spider.extract_lines(["", changed], memory=memory, recover_at=88)
+            self.assertIn('"price":"recovered"', lines[1])
             with self.spider.extract_session(memory=memory, recover_at=88) as session:
+                self.assertEqual(session.extract_lines(["", changed]), lines)
                 self.assertEqual(session.extract_many(["", changed]), [missing, recovered])
                 self.assertEqual(session.extract(changed), recovered.unwrap())
             baseline = self.spider.extract_many([changed], baseline=snapshots[0], recover_at=88)
             with self.spider.extract_session(baseline=snapshots[0], recover_at=88) as session:
                 self.assertEqual(session.extract_many([changed]), baseline)
+                self.assertEqual(session.extract_lines([changed]),
+                                 self.spider.extract_lines([changed], baseline=snapshots[0], recover_at=88))
             self.assertEqual(memory.read_bytes(), saved)
 
     def test_invalid_memory_options(self):

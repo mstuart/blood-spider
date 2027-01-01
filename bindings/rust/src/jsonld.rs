@@ -208,7 +208,9 @@ impl Spider {
 
     /// Read a single report, retaining any issues alongside the successful matches.
     pub fn jsonld(&self, html: &str, type_name: Option<&str>) -> io::Result<JsonLdReport> {
-        self.jsonld_many(&[html], type_name)?.remove(0).into_report()
+        self.jsonld_many(&[html], type_name)?
+            .remove(0)
+            .into_report()
     }
 }
 

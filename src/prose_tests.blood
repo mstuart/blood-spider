@@ -138,6 +138,36 @@ test "prose keeps lines inside an explicit article body with an empty placeholde
     assert prose_text("<section class='story-body'>$lines$empty$hidden</section>")? == "$first $next $last"
 }
 
+test "prose counts inline lines around empty sharing slots before weighing comments" {
+    let line = "The river boats carry local passengers across the busy port every evening before the buses leave."
+    let part = "<span>$line</span>"
+    let slots = "<div class='share-buttons'></div><div></div>"
+    let lines = "$part<br>$part<br>$part"
+    let body = "<div class='content-container'><h2>Port News</h2><div>$lines$slots</div></div>"
+    let comments = "<div class='comments'><div>Passengers gather around the loose railing to discuss repairs.</div></div>"
+    let html = "$body$comments"
+    assert prose_text(html)? == "Port News\n$line $line $line"
+    assert prose_markdown(html)? == "## Port News\n\n$line  \n$line  \n$line\n"
+    let linked = "<div>$part<br>$part <a href='/map'>Map</a><br>$part$slots</div>"
+    assert prose_text(linked)? == "$line $line Map $line"
+    assert prose_markdown(linked)? == "$line  \n$line [Map](/map)  \n$line\n"
+}
+
+test "prose requires independent lines and childless sharing slots outside marked regions" {
+    let line = "The river boats carry local passengers across the busy port every evening before the buses leave."
+    let lines = "$line<br>$line<br>$line"
+    let slot = "<div class='share'></div>"
+    let body = "<div>$lines$slot</div>"
+    for html in ["<div>$line $line $line<br><br>$slot</div>", "<div>$line $line $line$slot</div>",
+        "<div>$lines<div class='share'><span></span></div></div>", "<div>$lines<div class='share'>Send</div></div>",
+        "<div>$lines<div class='share navigation'></div></div>", "<div>$lines$slot<div role='navigation'></div></div>",
+        "<div>$lines$slot<span class='related'>Other</span></div>", "<div class='comments'>$body</div>",
+        "<article>$body</article>", "<div itemprop='articleBody'>$lines$slot</div>"] {
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
 test "prose requires independent inline lines and rejects widgets in marked bodies" {
     let line = "The main crossing stays open every day for passengers traveling between the two islands."
     let start = "<div itemprop='articleBody'><div></div>"

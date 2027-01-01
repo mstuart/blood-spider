@@ -1,7 +1,7 @@
 namespace spider
 
-// Some publishers put the entire page inside a postback form. Only retry
-// an empty reading, and only under ordinary, visible layout wrappers.
+// Some publishers put the entire page inside a postback form. Only
+// inspect forms under ordinary, visible layout wrappers.
 priv fn prose_form_part(word: str) -> bool {
     match word {
         "login" | "signin" | "search" | "searchbox" | "feedback" | "register" |
@@ -61,6 +61,53 @@ priv fn prose_outer_form(page: bsoup.Soup, node: bsoup.Node) -> bool {
         if prose_omit(page, cursor) || prose_form_control(page, cursor) { return false }
     }
     false
+}
+
+// A short, unlinked title can be the sole surviving item in a trail
+// of links. Do not displace an ordinary list item or a longer passage.
+priv fn prose_breadcrumb(page: bsoup.Soup, title: bsoup.Node) -> bool {
+    if page.name(title) != "li" { return false }
+    let list = page.parent(title) ?? return false
+    if page.name(list) != "ol" || !signal(page, list, "class", "").split_whitespace().any({
+        word => word.eq_ignore_ascii_case("breadcrumbs")
+    }) { return false }
+    let line = ProseQuoteLine {}
+    for child in page.children(title) {
+        if !prose_quote_inline(page, child, 0, false, mut line) { return false }
+    }
+    if line.links > 0 || line.linked > 0 || line.plain == 0 || line.plain > 20 { return false }
+    let links = 0u64
+    let last = false
+    for item in page.children(list) {
+        if !(page.kind(item) is .Tag) || prose_omit(page, item) { continue }
+        if last || page.name(item) != "li" { return false }
+        if item == title { last = true; continue }
+        for child in page.children(item) {
+            if page.kind(child) is .Tag && page.name(child) == "a" && !prose_omit(page, child) &&
+                !signal(page, child, "href", "").trim().is_empty() && !page.clean_text(child).is_empty() {
+                links += 1
+                break
+            }
+        }
+    }
+    last && links >= 2
+}
+
+// Check the whole form, including controls under branches that the
+// visible story walk would skip. Never read a field's value.
+priv fn prose_hidden_post(page: bsoup.Soup, form: bsoup.Node) -> bool {
+    if !signal(page, form, "method", "").trim().eq_ignore_ascii_case("post") { return false }
+    let direct = false
+    for node in page.descendants(form) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "textarea" || tag == "select" || tag == "fieldset" || tag == "button" ||
+            tag == "form" || page.has_attr(node, "contenteditable") { return false }
+        if tag != "input" { continue }
+        if !signal(page, node, "type", "").eq_ignore_ascii_case("hidden") { return false }
+        if page.parent(node) == .Some(form) { direct = true }
+    }
+    direct
 }
 
 // A news-content class can also label a list of headlines. Ignore only
@@ -131,13 +178,14 @@ priv fn prose_form_body(page: bsoup.Soup, node: bsoup.Node, tag: str, mark: str)
 // Find a single explicit story. Ignore controls even when they occur
 // inside inline formatting. Neither links nor hidden text supply evidence.
 priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsoup.Node>,
-    mut candidate: bool, retry: bool = false) -> Option<bsoup.Node> {
+    mut candidate: bool, retry: bool = false, breadcrumb: bool = false) -> Option<bsoup.Node> {
     let story: Option<bsoup.Node> = .None
     let inside = false
     let link: Option<bsoup.Node> = .None
     let paragraph: Option<bsoup.Node> = .None
     let words = 0u64
     let passages = 0u64
+    let total = 0u64
     let depth = 0u64
     let parent = form
     let cursor = page.first_child(form)
@@ -145,7 +193,7 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
         let .Some(node) = cursor else {
             if parent == form { break }
             if paragraph == .Some(parent) {
-                if words >= 8 { passages += 1 }
+                if words >= 8 { passages += 1; total += words }
                 paragraph = .None
             }
             if link == .Some(parent) { link = .None }
@@ -157,7 +205,9 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
         }
         cursor = page.next_sibling(node)
         if page.kind(node) is .Text | .CData {
-            if link is .None && paragraph is .Some(_) { words += prose_size(page.data(node)) }
+            if link is .None && paragraph is .Some(_) && (!breadcrumb || !page.clean_text(node).is_empty()) {
+                words += prose_size(page.data(node))
+            }
             continue
         }
         if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
@@ -201,6 +251,8 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
     // Return the form only when no story was marked. A rejected story,
     // competing markers or a password prompt must never trigger a retry.
     let body = story ?? return .Some(form)
+    if breadcrumb && (page.name(body) != "article" || passages < 2 || total < 60 ||
+        !prose_column_allowed(page, body) || !md_story_context(page, body)) { return .None }
     if passages < 2 && !prose_form_lines(page, body) { return .None }
     .Some(body)
 }
@@ -209,12 +261,12 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
 // itself excluded in both the ordinary block scan and Markdown pruning.
 priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
     let nodes = prose_nodes(page)?
-    if !nodes.is_empty() {
+    let breadcrumb = !nodes.is_empty()
+    if breadcrumb {
         let restored = prose_quote_lines(mut page, nodes.view_of())
         if !restored.is_empty() { return move restored }
-        return move nodes
-    }
-    if prose_blog_lines(mut page) is .Some(body) { return [body] }
+        if nodes.len() != 1 || !prose_breadcrumb(page, nodes[0]) { return move nodes }
+    } else if prose_blog_lines(mut page) is .Some(body) { return [body] }
     let found: Option<bsoup.Node> = .None
     let forms = 0u64
     let cursor = page.root()
@@ -223,15 +275,19 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
         if !(page.kind(node) is .Tag) || page.name(node) != "form" { continue }
         forms += 1
         if !prose_outer_form(page, node) { continue }
-        if found is .Some(_) { return [] }
+        if found is .Some(_) { return move nodes }
         found = .Some(node)
     }
-    let form = found ?? return []
+    let .Some(form) = found else { return move nodes }
+    if breadcrumb && !prose_hidden_post(page, form) { return move nodes }
     let prune: Vec<bsoup.Node> = []
     // Give explicit article markup priority, even inside a weaker
     // compound body. Only retry an otherwise unmarked form.
     let candidate = false
-    let story = prose_form_story(page, form, mut prune, mut candidate) ?? return []
+    let .Some(story) = prose_form_story(page, form, mut prune, mut candidate, false, breadcrumb) else {
+        return move nodes
+    }
+    if story == form && breadcrumb { return move nodes }
     if story == form && candidate {
         story = prose_form_story(page, form, mut prune, mut candidate, true) ?? return []
     }

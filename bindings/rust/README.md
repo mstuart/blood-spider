@@ -1,6 +1,6 @@
 # Blood Spider for Rust
 
-Requires Rust 1.85+ and a trusted Spider 0.52 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Rust 1.85+ and a trusted Spider 0.53 executable. Add `blood-spider = { path = "/absolute/path/to/blood-spider/bindings/rust" }` under `[dependencies]` in Cargo.toml. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```rust
 use blood_spider::Spider;
@@ -63,7 +63,9 @@ use blood_spider::{CrawlOptions, Spider};
 fn main() -> std::io::Result<()> {
     let url = "https://example.org/catalog/";
     let options = CrawlOptions { follow: Some("a.product"), depth: 1, limit: 25 };
-    for page in Spider::default().crawl_pages(url, options)? {
+    let spider = Spider::default();
+    let client = spider.with_request_timeout_ms(5000);
+    for page in client.crawl_pages(url, options)? {
         let page = page?;
         println!("{} {} {} {}", page.depth, page.status, page.url, page.html.len());
     }
@@ -74,6 +76,10 @@ fn main() -> std::io::Result<()> {
 The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted product page at depth 1 in discovery order. Each line prints the depth, HTTP status, final URL, and decoded HTML size in bytes. The CLI enforces same-origin navigation, robots rules, and deduplication.
 
 `CrawlOptions::default()` follows links on `a` and `area` elements to depth 2, with a limit of 50 page attempts including the seed. You can set `follow` to a CSS selector of up to 512 UTF-8 bytes, `depth` to 0 through 32, and `limit` to 1 through 1,000.
+
+The example gives each native request five seconds. `with_request_timeout_ms` returns a borrowed `CrawlClient` for page, article and collection streams, including the `*_with_schedule` methods. For pooled HTTPS, call it on the client returned by `with_https_pool`. Values outside 1 to 120,000 milliseconds fail with `InvalidInput` before startup. Calling the original client directly omits `--timeout-ms` and keeps the CLI default of 15 seconds.
+
+Several requests, retries and delays can occur between stream results. Allow enough time for them when setting `Spider::timeout`.
 
 Exhaust the `CrawlStream` and check each result with `?` to catch a nonzero exit even after the last page. A malformed reply or timeout also returns an I/O error and ends the stream. Each `next()` gets its own `Spider::timeout` (30 seconds by default), including the final wait for process exit. Time spent processing a page doesn't count. Rust reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
 
@@ -293,6 +299,25 @@ Use `Rule::Baseline("saved.json")` for strict checks against a recorded baseline
 
 `extract(html, rule)` returns a single `Extraction`. A page error such as `ExtractError::NoRows` affects that page alone. Invalid options, process failures, timeouts and malformed replies fail the whole call with an I/O error.
 
+### Keep exact prices and identifiers
+
+`extract_lines` returns one validated JSON reply per page in input order, without the line ending. It preserves trailing zeros, large integers and exponent spellings. Typed extraction uses `serde_json::Value`, which can round fractional prices or reject numbers outside its range.
+
+```rust
+use blood_spider::{Rule, Spider};
+
+fn main() -> std::io::Result<()> {
+    let html = std::fs::read_to_string("examples/original.html")?;
+    let rule = Rule::Schema("examples/product.json");
+    let lines = Spider::default().extract_lines(&[&html, ""], rule)?;
+    assert!(lines[0].contains(r#""price":29.00"#));
+    assert_eq!(lines[1], r#"{"ok":false,"error":"no_rows"}"#);
+    Ok(())
+}
+```
+
+A rejected page has an `error`. When `ok` is false and the reply contains `rows`, inspect each row’s `status` before using its values. For calculations, parse the original number with a decimal type that supports the precision you need.
+
 ## Reuse a worker across batches
 
 Point `SPIDER_BIN` at the CLI itself, or use `exec` in a shell wrapper. When an offline call times out on POSIX, Rust stops the worker's process group while it still owns the process ID. A helper that leaves the group or keeps a pipe open after the wrapper has been reaped can survive. On Windows only the direct child is stopped.
@@ -316,7 +341,7 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
-Calls take `&mut self` and return results in input order. Reviews and page errors leave the worker available for later calls. Call `close()` to finish the stream and verify the cumulative exit status, including earlier reviews and errors. Dropping an open session stops the worker without reporting its exit status.
+Use `session.extract_lines(&pages)?` on the same worker to preserve numeric tokens. You can mix it with `extract` and `extract_many`. Calls take `&mut self` and return results in input order. Reviews and page errors leave the worker available for later calls. Call `close()` to finish the stream and verify the cumulative exit status, including earlier reviews and errors. Dropping an open session stops the worker without reporting its exit status.
 
 - Each call accepts up to 1,000 pages, 4 MiB per encoded JSON string and 16 MiB total including line endings. Spider still applies the 2 MiB HTML limit per page. A local input validation failure sends nothing and leaves the session usable.
 - The client buffers up to 64 MiB of stdout per call and accepts up to 16 KiB of diagnostics over the worker's lifetime. The configured timeout (30 seconds by default) applies separately to each exchange and to shutdown. Idle time between calls does not count.

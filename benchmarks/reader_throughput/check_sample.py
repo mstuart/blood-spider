@@ -82,5 +82,5 @@ def check_successor(previous, version):
 if __name__ == "__main__":
     crosscheck()
     check_all()
-    for previous, version in ((48, 49), (49, 50), (50, 52)):
+    for previous, version in ((48, 49), (49, 50), (50, 52), (52, 53)):
         check_successor(previous, version)

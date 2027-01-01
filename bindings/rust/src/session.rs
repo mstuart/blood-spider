@@ -1,8 +1,9 @@
 //! Bounded subprocess I/O for offline batches, persistent sessions and live crawls.
 use super::{
-    decode_batch, decode_extraction, decode_page, encode_input, exit_failed, invalid, jsonld,
-    read_pipe, readers::Reader, verify_status, ArchivePage, Extraction, InputPage, JsonLdPage,
-    JsonLdReport, Page, Rule, Spider, OUTPUT_LIMIT, STDERR_LIMIT,
+    decode_batch, decode_extraction, decode_extraction_line, decode_page, encode_input,
+    exit_failed, invalid, jsonld, read_pipe, readers::Reader, verify_status, ArchivePage,
+    Extraction, InputPage, JsonLdPage, JsonLdReport, Page, Rule, Spider, OUTPUT_LIMIT,
+    STDERR_LIMIT,
 };
 use std::{
     io::{self, BufRead, BufReader, Error, ErrorKind, Read, Write},
@@ -115,6 +116,13 @@ impl ExtractSession {
         let recovery = self.recovery;
         self.batch
             .run(pages, |line| decode_extraction(line, recovery))
+    }
+
+    /// Preserve numeric tokens in validated native replies without line endings.
+    pub fn extract_lines(&mut self, pages: &[&str]) -> io::Result<Vec<String>> {
+        let recovery = self.recovery;
+        self.batch
+            .run(pages, |line| decode_extraction_line(line, recovery))
     }
 
     /// Close stdin and check the entire stream, including replies to earlier calls.

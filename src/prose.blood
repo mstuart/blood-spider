@@ -156,7 +156,7 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
 // A directional sidebar class can describe both columns. Only discount
 // that one marker. A second module label still disqualifies the layout.
 priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = false,
-    table_part: bool = false) -> bool {
+    table_part: bool = false, empty_share: bool = false) -> bool {
     let role = grid_role(page, node)
     if !role.is_empty() && (layout || (role != "main" && role != "article" &&
         !(table_part && prose_table_role(page.name(node), role)))) { return false }
@@ -174,6 +174,7 @@ priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = 
             let i = 0u64
             while i < token.len() {
                 let word = prose_marker_word(token, mut i)
+                if empty_share && word == "share" { continue }
                 if prose_module_part(word) || word == "ad" || word == "ads" ||
                     word == "advert" || word == "widget" { return false }
             }
@@ -289,8 +290,8 @@ priv fn prose_size(raw: str) -> u64 {
 // A single legacy DIV may contain several long lines separated by BR
 // and a small block such as a dateline. Adopting it also renders its
 // descendants, so reject marked modules even if they produced no blocks.
-priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node> = .None,
-    explicit_body: bool = false) -> bool {
+priv fn prose_mixed_context(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node>,
+    explicit_body: bool) -> bool {
     let node = root
     while node != page.root() {
         let (weight, secondary) = prose_signals(page, node, tag_name(page, node), false, true)
@@ -298,6 +299,12 @@ priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup
         if outer == .Some(node) { break }
         node = page.parent(node) ?? return false
     }
+    true
+}
+
+priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup.Node> = .None,
+    explicit_body: bool = false) -> bool {
+    if !prose_mixed_context(page, root, outer, explicit_body) { return false }
     for child in page.descendants(root) {
         if !(page.kind(child) is .Tag) { continue }
         let tag = tag_name(page, child)
@@ -309,15 +316,43 @@ priv fn prose_mixed_safe(page: bsoup.Soup, root: bsoup.Node, outer: Option<bsoup
     true
 }
 
+// An empty sharing slot can be the only reason a line-broken story
+// looks like a wrapper. Count it as a normal block before weighing the
+// surrounding comments. Never absorb a populated slot or a second module.
+priv fn prose_share_lines(page: bsoup.Soup, root: bsoup.Node) -> bool {
+    let share = false
+    let lines = 0u64
+    let line = ProseQuoteLine {}
+    for node in page.children(root) {
+        if page.kind(node) is .Tag && page.name(node) == "div" {
+            if page.first_child(node).is_some() || !prose_column_allowed(page, node, false, false, true) { return false }
+            let (weight, secondary) = prose_signals(page, node, "div", false)
+            if weight > 0 { return false }
+            if secondary { share = true }
+            continue
+        }
+        if !prose_quote_inline(page, node, 0, false, mut line) || line.marked { return false }
+        if page.kind(node) is .Tag && page.name(node) == "br" && !prose_omit(page, node) {
+            if line.plain >= 10 { lines += 1 }
+            line = ProseQuoteLine {}
+        }
+    }
+    if line.plain >= 10 { lines += 1 }
+    share && lines >= 3 && prose_mixed_context(page, root, .None, false)
+}
+
 priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fails { ExtractError } {
     let tag = tag_name(page, frame.node)
     // An empty placeholder inside a marked article body can make its
     // surrounding lines look like a wrapper. Require all words to come
     // from direct or inline text and no child blocks to have survived.
-    let lines = frame.children && frame.start == scan.blocks.len() && frame.breaks >= 2 &&
-        frame.direct >= 40 && frame.direct == frame.words && frame.linked * 8 <= frame.words &&
-        prose_container(tag) && md_story_body(page, frame.node, tag, article_marker(page, frame.node)) &&
-        prose_mixed_safe(page, frame.node, .Some(frame.node), true)
+    let lines = false
+    if frame.children && frame.start == scan.blocks.len() && frame.breaks >= 2 &&
+        frame.direct >= 40 && frame.direct == frame.words && frame.linked * 8 <= frame.words && prose_container(tag) {
+        if md_story_body(page, frame.node, tag, article_marker(page, frame.node)) {
+            lines = prose_mixed_safe(page, frame.node, .Some(frame.node), true)
+        } else if tag == "div" { lines = prose_share_lines(page, frame.node) }
+    }
     if frame.owner || (prose_container(tag) && (!frame.children || lines)) {
         let plain = frame.words - frame.linked
         // An editor may pad links with nonbreaking spaces. If every

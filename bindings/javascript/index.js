@@ -149,7 +149,7 @@ function checkJsonLd(report, ok) {
   }
 }
 
-function checkRows(rows, ok, recovery) {
+function checkRows(rows, ok, recovery, preserveLine) {
   if (!Array.isArray(rows) || !rows.length) throw new Error("Expected rows");
   const keys = new Set();
   for (const row of rows) {
@@ -174,8 +174,8 @@ function checkRows(rows, ok, recovery) {
       }
       if (state === "ok" || state === "recovered") {
         if (typeof value === "number") {
-          if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
-            throw new Error("Unsafe numeric value. Use a text field for large IDs.");
+          if (!preserveLine && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
+            throw new Error("Unsafe numeric value. Use extractLines to retain the original digits.");
           }
         } else if (!["string", "boolean"].includes(typeof value)) {
           throw new Error("Expected a scalar");
@@ -258,7 +258,7 @@ function decode(mode, key, raw, recovery, preserveLine) {
   }
   const value = row[key];
   if (mode === "extract") {
-    checkRows(value, row.ok, recovery);
+    checkRows(value, row.ok, recovery, preserveLine);
   } else if (mode === "jsonld") {
     checkJsonLd(value, row.ok);
   } else if (mode === "article" || mode === "collection") {
@@ -479,6 +479,9 @@ export class Spider {
     return new ExtractSession(this.binary, this.timeoutMs, "extract", extractArgs(options));
   }
 
+  extractLines(pages, options) {
+    return this.#batch("extract", pages, options, undefined, true);
+  }
   extractMany(pages, options) {
     return this.#batch("extract", pages, options);
   }
@@ -575,13 +578,14 @@ function crawlOrigin(url) {
   return parsed.origin;
 }
 
-function scheduleArgs({ jobs, delayMs, retries, window, rolling, rollingPerWorker }, secure, httpsPool) {
+function scheduleArgs({ jobs, delayMs, retries, requestTimeoutMs, window, rolling, rollingPerWorker }, secure, httpsPool) {
   const args = [];
   if (secure && httpsPool !== undefined) args.push("--https-pool", httpsPool);
   for (const [name, flag, value, min, max] of [
     ["jobs", "--jobs", jobs, 1, 16],
     ["delayMs", "--delay-ms", delayMs, 0, 60000],
     ["retries", "--retries", retries, 0, 5],
+    ["requestTimeoutMs", "--timeout-ms", requestTimeoutMs, 1, 120000],
     ["window", "--window", window, jobs ?? 2, secure ? 64 : 16],
   ]) {
     if (value === undefined) continue;
@@ -651,7 +655,8 @@ class CrawlStream {
   constructor(binary, timeout, url, options = {}, httpsPool, reader) {
     this.#reader = reader;
     this.#origin = crawlOrigin(url);
-    const keys = ["follow", "depth", "limit", "signal", "jobs", "delayMs", "retries", "window", "rolling", "rollingPerWorker"];
+    const keys = ["follow", "depth", "limit", "signal", "jobs", "delayMs", "retries",
+      "requestTimeoutMs", "window", "rolling", "rollingPerWorker"];
     if (reader === "collection") keys.push("filterControls");
     if (!object(options) || Object.keys(options).some(key => !keys.includes(key))) {
       throw new TypeError(`Expected crawl options from ${keys.join(", ")}`);
@@ -972,6 +977,9 @@ class BatchSession {
 }
 
 class ExtractSession extends BatchSession {
+  extractLines(pages) {
+    return this.exchange(pages, true);
+  }
   extractMany(pages) {
     return this.exchange(pages);
   }

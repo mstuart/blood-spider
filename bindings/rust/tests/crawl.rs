@@ -191,6 +191,7 @@ fn readers_follow_links_on_a_skipped_seed() -> Result<()> {
         <p>Tickets for the new crossing go on sale on Monday.</p></article>"#,
     ))?;
     let articles = spider
+        .with_request_timeout_ms(5000)
         .crawl_articles_with_schedule(&url, options, schedule)?
         .collect::<Result<Vec<CrawlArticle>>>()?;
     server.join().unwrap()?;
@@ -423,6 +424,70 @@ mod stubs {
 
     fn stub() -> Spider {
         Spider::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/crawl_worker.sh"))
+    }
+
+    #[test]
+    fn native_request_timeout_is_optional_and_independent_of_stream_deadlines() -> Result<()> {
+        let options = CrawlOptions::default();
+        let url = "https://example.test/docs-args";
+        let http = "http://example.test/schedule";
+        let spider = stub();
+        for ms in [0, 120_001, u32::MAX] {
+            let missing = Spider::new("missing");
+            let timed = missing.with_request_timeout_ms(ms);
+            assert_eq!(
+                timed.crawl_pages(http, options).unwrap_err().kind(),
+                ErrorKind::InvalidInput
+            );
+            assert_eq!(
+                timed.crawl_articles(url, options).unwrap_err().kind(),
+                ErrorKind::InvalidInput
+            );
+            assert_eq!(
+                timed
+                    .crawl_collections(url, options, true)
+                    .unwrap_err()
+                    .kind(),
+                ErrorKind::InvalidInput
+            );
+        }
+        let timed = spider.with_request_timeout_ms(1);
+        let pages = timed
+            .crawl_pages(http, options)?
+            .collect::<Result<Vec<_>>>()?;
+        assert_eq!(pages[0].html, "--timeout-ms|1");
+        let pages = spider
+            .crawl_pages(http, options)?
+            .collect::<Result<Vec<_>>>()?;
+        assert_eq!(pages[0].html, "");
+
+        let pooled = spider.with_https_pool("./pool");
+        let timed = pooled.with_request_timeout_ms(120_000);
+        let articles = timed
+            .crawl_articles(url, options)?
+            .collect::<Result<Vec<_>>>()?;
+        assert_eq!(
+            articles[0].article.text,
+            "--https-pool|./pool|--timeout-ms|120000|--articles"
+        );
+        let schedule = CrawlSchedule {
+            delay_ms: 0,
+            retries: 0,
+            window: Some(64),
+            rolling: true,
+            ..Default::default()
+        };
+        let lists = timed
+            .crawl_collections_with_schedule(url, options, schedule, true)?
+            .collect::<Result<Vec<_>>>()?;
+        assert_eq!(
+            lists[0].collection.text,
+            concat!(
+                "--https-pool|./pool|--timeout-ms|120000|--jobs|2|--delay-ms|0|--retries|0",
+                "|--window|64|--rolling|--collections|--filter-controls"
+            )
+        );
+        Ok(())
     }
 
     #[test]

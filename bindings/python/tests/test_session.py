@@ -225,6 +225,18 @@ class ProtocolTest(unittest.TestCase):
                     session.extract_many(["x"])
                 self.check_closed(session, proc)
 
+    def test_raw_replies_validate_frames_and_accumulate_failures(self):
+        session, proc = self.worker("input(); print(failed); input(); print(good); sys.stdin.read()")
+        self.assertEqual(session.extract_lines([""]), ['{"ok":false,"error":"no_rows"}'])
+        self.assertEqual(session.extract("x")[0].data, {"x": 42})
+        with self.assertRaisesRegex(SpiderError, "exit status"):
+            session.close()
+        self.check_closed(session, proc)
+        session, proc = self.worker("input(); print(good.replace('42', 'null')); sys.stdin.read()")
+        with self.assertRaisesRegex(SpiderError, "invalid extract reply"):
+            session.extract_lines(["x"])
+        self.check_closed(session, proc)
+
     def test_early_exit_and_incomplete_reply(self):
         for body in ("input()", "input(); sys.stdout.write('unfinished')"):
             with self.subTest(body=body):

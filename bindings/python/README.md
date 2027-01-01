@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.52 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.53 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -51,7 +51,9 @@ Replace the example URL with a catalog that links to products through `a.product
 from blood_spider import Spider
 
 url = "https://example.org/catalog/"
-with Spider(timeout=30).crawl_pages(url, follow="a.product", depth=1, limit=25) as pages:
+with Spider(timeout=30).crawl_pages(
+    url, follow="a.product", depth=1, limit=25, request_timeout_ms=5000,
+) as pages:
     for page in pages:
         print(page.depth, page.status, page.url, len(page.html))
 ```
@@ -60,7 +62,9 @@ The iterator yields a `CrawlPage` for the seed at depth 0, then each accepted pr
 
 Exhaust the iterator to check completion. A nonzero exit raises `SpiderError` even if the CLI already returned pages. A malformed reply or timeout also raises `SpiderError` and stops the crawl. Each `next()` has its own timeout in seconds, including the final wait for process exit. Time spent processing a page doesn't count. Python reads one bounded record at a time, with up to 2 MiB of HTML per page and 1 MiB of diagnostics per crawl.
 
-Use one consumer per `CrawlStream`. If you break out of the loop or raise an exception, leaving `with` cancels the remaining crawl and waits for the CLI to stop. You can also call `pages.close()`. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
+Set `request_timeout_ms` on `crawl_pages`, `crawl_articles` or `crawl_collections` to pass the CLI’s `--timeout-ms` option. It accepts an integer from 1 to 120,000 milliseconds. Omit it to keep the CLI default. In the example, each request has a five-second timeout and Python waits up to 30 seconds for the next record. Retries, delays and skipped pages can all contribute to that wait.
+
+Use one consumer per crawl stream. If you break out of the loop or raise an exception, leaving `with` cancels the remaining crawl and waits for the CLI to stop. You can also call `pages.close()` from another thread to interrupt a waiting `next()`. The waiting call raises `StopIteration` and `close()` waits for cleanup. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
 ## Stream articles and collections
 
@@ -127,6 +131,8 @@ for page in Spider().jsonld_many([html, partial], type_name="Offer"):
 
 Both reports contain an offer at `/offers`. The second has `ok=False` and an `invalid_json` issue for script 1. A page without matches also has `ok=False` and retains its report. Check `report.issues` before importing values. Python decodes JSON-LD fractions as `decimal.Decimal` and integers as `int`.
 
+Use `Spider().jsonld_lines(pages, type_name="Offer")` to keep the original JSON reply for each saved page, including partial reports, empty reports and errors. It returns a list of strings in input order without the final line feeds. This also works for numeric identifiers longer than Python’s integer conversion limit. In a session, use `session.jsonld_lines(pages)` with the worker’s fixed type filter.
+
 ## Reuse a JSON-LD worker
 
 When saved articles arrive in batches, choose a type once for the session. The first batch below prints `/story` for a complete report and `invalid_json` for a broken script. The next call prints `/story` again.
@@ -191,6 +197,27 @@ rows = Spider().extract(html, schema="examples/product.json")
 ```
 
 Read the price from `rows[0].data["price"]`. Check the row’s `status` for fields that need review. Use `extract_many` for multiple pages. See [how to detect changes with a baseline](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md#check-typed-rows-against-a-saved-page).
+
+### Keep exact prices
+
+Typed extraction uses Python `float` for fractional prices. Two prices can round to the same value. Use `extract_lines` for the original CLI digits, then parse the price with `Decimal` if you need to calculate with it. This example uses the repository’s product schema.
+
+```python
+import json
+from decimal import Decimal
+from pathlib import Path
+from blood_spider import Spider
+
+template = Path("examples/original.html").read_text(encoding="utf-8")
+prices = ["123456789012345.68", "123456789012345.69"]
+pages = [template.replace("29.00", price) for price in prices]
+for line in Spider().extract_lines(pages, schema="examples/product.json"):
+    reply = json.loads(line, parse_float=Decimal)
+    if reply["ok"]:
+        print(reply["rows"][0]["data"]["price"])
+```
+
+Each string contains one validated reply in page order without its final line feed. Check `error` for a rejected page. If a reply has `rows` and `ok` is false, inspect each row’s `status` before using its data. The same rules apply to `session.extract_lines(pages)` on an extraction worker. Both lines methods can share a session with their typed counterparts. Closing the worker checks the exit status across all replies.
 
 ## Check several approved layouts
 

@@ -70,6 +70,43 @@ fn archive_session_resolves_each_page_against_its_own_url() -> Result<()> {
 }
 
 #[test]
+fn extraction_lines_keep_prices_reviews_and_page_errors() -> Result<()> {
+    let spider = Spider::default();
+    let schema = example("product.json");
+    let rule = Rule::Schema(&schema);
+    let original = std::fs::read_to_string(example("original.html"))?;
+    let prices = [
+        "29.00",
+        "123456789012345.68",
+        "123456789012345.69",
+        "9007199254740993",
+    ];
+    let html = prices.map(|price| original.replace("29.00", price));
+    let invalid = original.replace("29.00", "invalid");
+    let mut pages = html.each_ref().map(String::as_str).to_vec();
+    pages.extend([invalid.as_str(), ""]);
+    let lines = spider.extract_lines(&pages, rule)?;
+    assert!(lines.iter().all(|line| !line.contains('\n')));
+    for (line, price) in lines.iter().zip(prices) {
+        assert!(line.contains(&format!(r#""price":{price}"#)));
+    }
+    assert!(lines[4].contains(r#""price":null"#));
+    assert!(lines[4].contains(r#""price":"invalid""#));
+    assert_eq!(lines[5], r#"{"ok":false,"error":"no_rows"}"#);
+    assert!(spider.extract_lines(&[], rule)?.is_empty());
+
+    let mut session = spider.extract_session(rule)?;
+    assert_eq!(
+        session.extract_lines(&[""; 1001]).unwrap_err().kind(),
+        ErrorKind::InvalidInput
+    );
+    assert_eq!(session.extract_lines(&pages)?, lines);
+    assert!(session.extract_lines(&[])?.is_empty());
+    assert!(matches!(session.extract(&original)?, Extraction::Ok(_)));
+    session.close()
+}
+
+#[test]
 fn invalid_input_does_not_send_partial_requests() -> Result<()> {
     let schema = example("product.json");
     let rule = Rule::Schema(&schema);
@@ -136,6 +173,33 @@ mod stubs {
                 1 => session.close()?,
                 _ => assert_eq!(session.close().unwrap_err().kind(), ErrorKind::Other),
             }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn extraction_lines_check_framing_recovery_and_exit() -> Result<()> {
+        let spider = stub();
+        let rule = Rule::Schema("cumulative 0");
+        let pages = ["one", "two", "three"];
+        assert_eq!(
+            spider.extract_lines(&pages, rule).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+        let mut session = spider.extract_session(rule)?;
+        session.extract_lines(&pages)?;
+        assert_eq!(session.close().unwrap_err().kind(), ErrorKind::InvalidData);
+
+        for mode in ["no-newline", "recovered", "encoding"] {
+            let mut broken = spider.extract_session(Rule::Schema(mode))?;
+            assert_eq!(
+                broken.extract_lines(&["test"]).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+            assert_eq!(
+                broken.extract("again").unwrap_err().kind(),
+                ErrorKind::BrokenPipe
+            );
         }
         Ok(())
     }

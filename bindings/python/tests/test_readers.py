@@ -1,3 +1,4 @@
+import json
 import subprocess
 import unittest
 from unittest.mock import patch
@@ -18,6 +19,30 @@ LARGE = "<!--" + "x" * (2 * 1024**2) + "-->" + STORY
 class ReaderTests(unittest.TestCase):
     def setUp(self):
         self.spider = Spider()
+
+    def test_reject_inconsistent_articles_and_ambiguous_prose(self):
+        article = dict(title="", author="", published="", canonical="", text="A sample line", blocks=1)
+        for fields in (
+            dict(blocks=2), dict(text="first\n\nsecond"), dict(text="a\nb"), dict(text="a\rb"),
+            dict(text="a\n\n \t", blocks=2), dict(blocks=True), dict(author="\ud800"), dict(extra=1),
+        ):
+            frame = json.dumps(dict(ok=True, article={**article, **fields})).encode() + b"\n"
+            proc = subprocess.CompletedProcess([], 0, frame)
+            with self.subTest(fields=fields), patch("blood_spider._execute", return_value=proc):
+                with self.assertRaisesRegex(SpiderError, "invalid article reply"):
+                    self.spider.article("x")
+        frame = b'{"ok":true,"text":"first","markdown":"another"}\n'
+        proc = subprocess.CompletedProcess([], 0, frame)
+        for markdown in (True, False):
+            with patch("blood_spider._execute", return_value=proc):
+                with self.assertRaisesRegex(SpiderError, "invalid prose reply"):
+                    self.spider.prose("x", markdown=markdown)
+            with self.spider.prose_session(markdown=markdown) as session:
+                with patch.object(session._pipes, "exchange", return_value=frame):
+                    with self.assertRaisesRegex(SpiderError, "invalid prose reply"):
+                        session.prose("x")
+                with self.assertRaisesRegex(SpiderError, "closed"):
+                    session.prose("x")
 
     def test_prose_keeps_empty_and_rejected_results_distinct(self):
         self.assertEqual(self.spider.prose(STORY), BODY)

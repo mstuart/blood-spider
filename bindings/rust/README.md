@@ -79,7 +79,7 @@ Exhaust the `CrawlStream` and check each result with `?` to catch a nonzero exit
 
 Breaking out of the loop above drops the stream, cancels the remaining crawl, and waits for the CLI to stop. If you iterate by mutable reference, call `pages.close()` or drop the stream to cancel. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
-### Stream articles and collections
+## Stream articles and collections
 
 Use `crawl_articles` for stories or `crawl_collections` for directories and schedules. Each call starts a separate crawl. Spider follows links on pages it skips, so the first result can come from a linked page. Each `CrawlArticle` or `CrawlCollection` includes the final URL in `source`. The publisher's `article.canonical` can differ from that URL.
 

@@ -4,7 +4,7 @@
 
 If you process an archive with many publishers, look at the site averages. They give each of the 105 sites the same weight. The page averages give more influence to a site with ten pages than one with a single page. On this collection the gap in word F1 shrinks to 0.0095 when every page has the same weight.
 
-[See the 0.42 follow-up](#compare-later-builds) for the effect of reading stories that surround empty placeholders.
+[Compare later builds](#compare-later-builds) to see how much the reader changed after we reviewed the articles.
 
 ## Compare the first results
 
@@ -52,7 +52,24 @@ In [0.42](layouts42.json), both prose modes recovered ten stories from one site.
 | Spider 0.42 prose Markdown | 0.8395 | 0.7733 | 0.8701 | 0.7994 | 623 | 2 |
 | Trafilatura 2.4.0 Markdown | 0.8650 | 0.7968 | 0.8664 | 0.7959 | 625 | 0 |
 
-The page average now favors Spider. The site average still favors Trafilatura. Spider text scored higher on 54 sites and lower on 33, with 18 ties. Its losses outweighed its wins. The paired 95% interval for the site difference spans −0.0627 to +0.0112 for text and −0.0650 to +0.0088 for Markdown. Both include a tie. Use the original comparison above to judge performance before we examined the pages.
+In 0.42, the page average favors Spider and the site average favors Trafilatura. Spider text scored higher on 54 sites and lower on 33, with 18 ties. Its losses outweighed its wins. The paired 95% interval for the site difference spans −0.0627 to +0.0112 for text and −0.0650 to +0.0088 for Markdown. Both include a tie. Use the original comparison above to judge performance before we examined the pages.
+
+### What changed in 0.43?
+
+[Spider 0.43](layouts43.json) returned text for both previously empty pages. It can find a story inside a form, keep a single brief beside a list of headlines and skip groups of other stories inside the same container. This comparison uses the same 625 development pages and the original Trafilatura outputs.
+
+| Reader | Site word F1 | Site four-word F1 | Page word F1 | Page four-word F1 | With text |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spider 0.43 prose | 0.8817 | 0.8123 | 0.8927 | 0.8211 | 625 |
+| Trafilatura 2.4.0 text | 0.8652 | 0.7972 | 0.8667 | 0.7965 | 625 |
+| Spider 0.43 prose Markdown | 0.8790 | 0.8096 | 0.8900 | 0.8183 | 625 |
+| Trafilatura 2.4.0 Markdown | 0.8650 | 0.7968 | 0.8664 | 0.7959 | 625 |
+
+Against 0.42, both modes improved on **23 pages from six sites** for both metrics. The other 602 pages tied. Each mode gained 803 matching tokens and lost 30, removed 4,030 extra tokens and added 137. Nine pages lost matches. On one page, Spider dropped 16 matching tokens along with 281 extra ones. Inspect endings if you need the full story.
+
+Against Trafilatura, Spider text won on 57 sites, lost on 29 and tied on 19. Markdown won on 56, lost on 32 and tied on 17. Both paired 95% intervals for the site difference include zero (−0.0063 to +0.0392 for text and −0.0088 to +0.0366 for Markdown). Use the original comparison above for performance on unfamiliar pages.
+
+### Verify later builds
 
 From the repository root, verify the saved counts without a browser, third-party packages or the original pages.
 
@@ -60,13 +77,14 @@ From the repository root, verify the saved counts without a browser, third-party
 r=benchmarks/ispras
 python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
+python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
 ```
 
 To check a new reader, use the [offline Python environment and data](EXPERIMENT.md#replay-the-readers-offline). Set `work` to a directory outside the checkout with `russian.json`. Choose a new report path.
 
 ```sh
 "$py" -IB "$r/development.py" --measure "$work/build.json" \
-  --spider ./spider --source "$work/russian.json" --against "$r/layouts41.json"
+  --spider ./spider --source "$work/russian.json" --against "$r/layouts43.json"
 "$py" -IB "$r/development.py" --replay "$work/build.json" \
   --spider ./spider --source "$work/russian.json"
 ```

@@ -74,3 +74,12 @@ All 191 pages across 97 sites produced the same article and prose results in [0.
 p=benchmarks/publishers
 python3 -IBS "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
 ```
+
+## Check for regressions in 0.43
+
+[Spider 0.43](layouts43.json) matched [0.42](layouts42.json) on every output digest, status and token count across 191 pages. Site mean word F1 for prose stayed at 0.9447 for text and 0.9446 for Markdown. The changes on [Russian pages](../ispras/RESULTS.md#compare-later-builds) had no effect on these 97 sites.
+
+```sh
+p=benchmarks/publishers
+python3 -IBS "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.json"
+```

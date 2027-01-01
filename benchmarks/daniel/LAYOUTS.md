@@ -1,5 +1,14 @@
 # Prose extraction on older news layouts
 
+## Which pages changed in 0.43?
+
+Five Chinese pages from one site scored higher on word F1 in [0.43](layouts43.json) than [0.42](layouts42.json). The other 1,166 tied, including eight empty results. Both prose modes dropped 87 extra tokens. Three pages also lost one matching token each. Site mean word F1 changed from 0.82242 to 0.82245 for text and from 0.81753 to 0.81756 for Markdown. These pages are development data.
+
+```sh
+d=benchmarks/daniel
+python3 -IBS "$d/compare_prose.py" "$d/layouts42.json" "$d/layouts43.json"
+```
+
 ## Which pages changed in 0.42?
 
 Spider can now keep an opening paragraph in its own table row and separate a marked story from a menu in the same cell. Compare the [0.42 report](layouts42.json) with [0.41](layouts41.json). Both plain text and Markdown improved word and four-token F1 on **16 pages from three sites**. The other 1,155 tied, including eight empty results. Fourteen improvements were in Chinese, one in English and one in Russian.

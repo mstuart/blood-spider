@@ -486,11 +486,11 @@ We used these pages to improve Spider. Check a fresh sample from your own sites 
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
 | --- | --- | ---: | ---: |
-| [625 Russian news pages](benchmarks/ispras/RESULTS.md#compare-later-builds) | 0.42 prose text, word F1 | 0.8420 | 0.8652 |
-| [191 newer news articles](benchmarks/publishers/PROSE.md#check-for-regressions-in-042) | 0.42 prose Markdown, word F1 | 0.9446 | 0.9233 |
-| [1,171 older news pages](benchmarks/daniel/LAYOUTS.md) | 0.42 prose text, word F1 | 0.8224 | 0.8535 |
+| [625 Russian news pages](benchmarks/ispras/RESULTS.md#compare-later-builds) | 0.43 prose text, word F1 | 0.8817 | 0.8652 |
+| [191 newer news articles](benchmarks/publishers/PROSE.md#check-for-regressions-in-043) | 0.43 prose Markdown, word F1 | 0.9446 | 0.9233 |
+| [1,171 older news pages](benchmarks/daniel/LAYOUTS.md) | 0.43 prose text, word F1 | 0.8224 | 0.8535 |
 
-On the Russian pages, Spider 0.42 recovered ten missing articles from one site. It led when each page had equal weight (0.8727 vs. 0.8667) and trailed when each site had equal weight. On older pages the [article reader](benchmarks/daniel/DEVELOPMENT.md) can keep useful text the prose reader drops.
+Spider 0.43 returned text on all 625 Russian pages. It scored higher than Trafilatura on 57 sites, lower on 29 and tied on 19. The paired 95% interval for the site difference includes a tie (−0.0063 to +0.0392). On older pages the [article reader](benchmarks/daniel/DEVELOPMENT.md) can keep useful text the prose reader drops.
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 

@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import events from "node:events";
 import { isIPv4 } from "node:net";
 
@@ -314,6 +314,88 @@ function unwrap([page]) {
 }
 
 const maxBuffer = 64 * 1024 ** 2;
+const detached = process.platform !== "win32";
+
+function spawnSpider(binary, args, stdio = "pipe") {
+  return spawn(binary, args, { windowsHide: true, detached, stdio });
+}
+
+function stopSpider(child) {
+  // A wrapper can exit long before its inherited pipes close. Once Node
+  // has reaped it, the PID is no longer ours to use as a process group ID.
+  if (child.pid > 1 && child.exitCode === null && child.signalCode === null) {
+    if (detached) {
+      try { process.kill(-child.pid, "SIGKILL"); }
+      catch { child.kill("SIGKILL"); }
+    } else child.kill("SIGKILL");
+  }
+  for (const stream of child.stdio ?? []) stream?.destroy();
+}
+
+// execFile cannot start a private process group. Drain both pipes while
+// writing the request, and keep the deadline active until both reach EOF.
+function runBatch(binary, args, frames, timeout) {
+  return new Promise((resolve, reject) => {
+    const child = spawnSpider(binary, args);
+    const prefix = `Spider batch ${args[1]}`;
+    const chunks = [];
+    let bytes = 0;
+    let stderr = Buffer.alloc(0);
+    let stderrBytes = 0;
+    let writeError, stopped = false;
+    const timer = setTimeout(() => stop(new SpiderError(`${prefix} timed out`)), timeout);
+    function stop(error) {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      reject(error);
+      stopSpider(child);
+    }
+    function fail(cause) {
+      const reason = `failed (${cause.code ?? cause.signal}) ${stderr.toString().trim()}`;
+      stop(new SpiderError(`${prefix} ${reason}`.trim(), { cause }));
+    }
+    function overflow(stream) {
+      const cause = new RangeError(`${stream} maxBuffer length exceeded`);
+      cause.code = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
+      fail(cause);
+    }
+    child.on("error", fail);
+    // A failed spawn (e.g. EMFILE) can emit an error without creating pipes.
+    if (!child.stdio) return;
+    child.stdout.on("data", chunk => {
+      bytes += chunk.length;
+      if (bytes > maxBuffer) return overflow("stdout");
+      chunks.push(chunk);
+    });
+    child.stderr.on("data", chunk => {
+      stderrBytes += chunk.length;
+      if (stderrBytes > maxBuffer) return overflow("stderr");
+      if (stderr.length < 512) {
+        stderr = Buffer.concat([stderr, chunk.subarray(0, 512 - stderr.length)]);
+      }
+    });
+    child.stdout.on("error", fail);
+    child.stderr.on("error", fail);
+    child.once("close", (code, signal) => {
+      clearTimeout(timer);
+      if (stopped) return;
+      if (code !== 0 && code !== 1) {
+        const cmd = [binary, ...args].join(" ");
+        fail(Object.assign(new Error(`Command failed: ${cmd}\n${stderr}`), {
+          cmd, code, signal, killed: child.killed,
+        }));
+      } else if (writeError) {
+        reject(new SpiderError("Failed to send pages to Spider", { cause: writeError }));
+      } else {
+        resolve({ output: Buffer.concat(chunks, bytes), failed: code === 1 });
+      }
+    });
+    // Spider may reject the selector before it reads even the first page.
+    child.stdin.on("error", error => { writeError = error; });
+    child.stdin.end(frames.join(""));
+  });
+}
 
 export class Spider {
   #httpsPool;
@@ -362,51 +444,7 @@ export class Spider {
       }
     }
     const frames = encode(pages, archive);
-    const { output, failed } = await new Promise((resolve, reject) => {
-      const options = {
-        killSignal: "SIGKILL",
-        windowsHide: true,
-        encoding: "buffer",
-        maxBuffer,
-      };
-      let writeError, deadline;
-      const child = execFile(
-        this.binary,
-        args,
-        options,
-        (error, stdout, stderr) => {
-          clearTimeout(deadline);
-          if (error && error.code !== 1) {
-            const reason = `failed (${error.code ?? error.signal}) ${stderr.subarray(0, 512).toString().trim()}`;
-            reject(
-              new SpiderError(`Spider batch ${mode} ${reason}`.trim(), {
-                cause: error,
-              }),
-            );
-          } else if (writeError) {
-            reject(
-              new SpiderError("Failed to send pages to Spider", {
-                cause: writeError,
-              }),
-            );
-          } else {
-            resolve({ output: stdout, failed: Boolean(error) });
-          }
-        },
-      );
-      // execFile can report success after its own timeout if a wrapper
-      // exited with code 0 but a descendant still holds the output pipes.
-      deadline = setTimeout(() => {
-        reject(new SpiderError(`Spider batch ${mode} timed out`));
-        child.kill("SIGKILL");
-        for (const stream of child.stdio) stream?.destroy();
-      }, this.timeoutMs);
-      // Spider may reject the selector before it reads even the first page.
-      child.stdin?.on("error", (error) => {
-        writeError = error;
-      });
-      child.stdin?.end(frames.join(""));
-    });
+    const { output, failed } = await runBatch(this.binary, args, frames, this.timeoutMs);
     const results = replies(mode, replyKey(mode, args), output, frames.length, rule?.recovery, preserveLines);
     if (failed !== results.some((row) => !row.ok)) {
       throw new SpiderError("Spider exit status disagrees with its replies");
@@ -594,7 +632,6 @@ class CrawlStream {
   #child;
   #frames;
   #done;
-  #exited = false;
   #busy = false;
   #closed = false;
   #failure;
@@ -640,9 +677,7 @@ class CrawlStream {
       this.#done = Promise.resolve();
       return;
     }
-    const child = this.#child = spawn(binary, args, {
-      windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = this.#child = spawnSpider(binary, args, ["ignore", "pipe", "pipe"]);
     // Prevent Node from draining unread output if the CLI exits before the first next().
     child.stdout.on("readable", () => {});
     this.#frames = crawlFrames(child.stdout);
@@ -661,7 +696,6 @@ class CrawlStream {
     }
     this.#done = new Promise(resolve => {
       child.once("close", (code, signal) => {
-        this.#exited = true;
         resolve({ code, signal, detail: stderr.toString().trim() });
       });
     });
@@ -730,17 +764,7 @@ class CrawlStream {
     this.#failure = error;
     this.#frames = undefined;
     this.#seen.clear();
-    const child = this.#child;
-    if (!this.#exited && child.pid) {
-      // On POSIX the CLI and its HTTPS helper share a private process group.
-      if (process.platform === "win32") child.kill("SIGKILL");
-      else {
-        try { process.kill(-child.pid, "SIGKILL"); }
-        catch { child.kill("SIGKILL"); }
-      }
-    }
-    child.stdout.destroy();
-    child.stderr.destroy();
+    stopSpider(this.#child);
   }
 
   async close() {
@@ -810,9 +834,7 @@ class BatchSession {
     this.#key = replyKey(mode, args);
     this.#timeout = timeout;
     this.#recovery = recovery;
-    const child = this.#child = spawn(binary, ["batch", mode, ...args], {
-      windowsHide: true,
-    });
+    const child = this.#child = spawnSpider(binary, ["batch", mode, ...args]);
     let stderr = Buffer.alloc(0);
     let bytes = 0;
     child.stderr.on("data", (chunk) => {
@@ -843,8 +865,7 @@ class BatchSession {
   #fail(message, cause) {
     if (this.#failure) return;
     this.#failure = new SpiderError(message, { cause });
-    this.#child.kill("SIGKILL");
-    for (const stream of this.#child.stdio) stream.destroy();
+    stopSpider(this.#child);
     this.#pending?.reject(this.#failure);
   }
 

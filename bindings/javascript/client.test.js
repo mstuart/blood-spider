@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { Spider, SpiderError } from "./index.js";
 import "./crawl-cases.js";
 
@@ -601,6 +602,71 @@ test("framing, protocol and process failures terminate the session", async (t) =
   const missing = new Spider({ binary: "/missing/spider" }).extractSession({ schema: "stub" });
   await assert.rejects(missing.extract("one"), /ENOENT/);
   await missing.close();
+});
+
+for (const scenario of ["one-shot timeout", "session timeout", "shutdown timeout", "invalid reply"]) {
+  test(`batch cleanup stops a wrapper's helper on ${scenario}`, {
+    skip: process.platform === "win32",
+  }, async t => {
+    // A killed grandchild can remain a zombie. Check for continuing work
+    // and bound the helper's lifetime even on failure.
+    const helper = `
+      const beat = () => require("node:fs").appendFileSync(process.argv[1], ".");
+      beat();
+      console.log("ready");
+      setTimeout(() => process.exit(), 5000);
+      setInterval(beat, 20);
+    `;
+    const client = await stubClient(t, `
+      const helper = require("node:child_process").spawn(process.execPath,
+        ["-e", ${JSON.stringify(helper)}, __filename + ".beats"]);
+      helper.stdout.once("data", () => {
+        if (${scenario === "invalid reply"}) console.log("{}");
+        if (${scenario === "shutdown timeout"}) console.log(ok);
+      });
+    `, 800);
+    const options = { schema: "stub" };
+    if (scenario === "one-shot timeout") {
+      await assert.rejects(client.extract("x", options), /timed out/);
+    } else {
+      const session = client.extractSession(options);
+      if (scenario === "shutdown timeout") {
+        await session.extract("x");
+        await assert.rejects(session.close(), /timed out/);
+      } else {
+        await assert.rejects(session.extract("x"), scenario === "invalid reply" ? /Invalid extract reply/ : /timed out/);
+        await session.close();
+      }
+    }
+    const beats = () => readFile(client.binary + ".beats", "utf8");
+    const stopped = await beats();
+    await delay(150);
+    assert.equal(await beats(), stopped);
+  });
+}
+
+test("batch cleanup does not signal a reaped wrapper", { skip: process.platform === "win32" }, async t => {
+  const kill = t.mock.method(process, "kill", () => true);
+  const held = await stubClient(t, `
+    lines.once("line", () => {
+      require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 1500)"],
+        { stdio: "inherit" }).unref();
+      console.log(ok);
+    });
+  `, 500);
+  await assert.rejects(held.extract("x", { schema: "stub" }), /timed out/);
+  const failed = await stubClient(t, `
+    lines.once("line", () => {
+      process.stderr.write("invalid schema", () => process.exit(2));
+    });
+  `);
+  await assert.rejects(failed.extract("x", { schema: "stub" }), {
+    name: "SpiderError", message: "Spider batch extract failed (2) invalid schema",
+  });
+  const session = failed.extractSession({ schema: "stub" });
+  await assert.rejects(session.extract("x"), /exited unexpectedly/);
+  await session.close();
+  assert.equal(kill.mock.callCount(), 0);
 });
 
 test("session deadlines cover stalled requests and stalled shutdown", async (t) => {

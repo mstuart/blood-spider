@@ -1,6 +1,6 @@
 {
   "version": "spider 0.53.0",
-  "binary_sha256": "7ffa074bfe4d68fd12775c20c9783c186c97ac8a2e500977951d10ec86707dbb",
+  "binary_sha256": "ceadbc71753a578753cfb757b566e4584ee5854bf436cccda77f22c005027d00",
   "baseline_sha256": "244e219513d705ba0d42db21ac3124d0e6ecd907e617c33791f1a0a56619b13e",
   "cohort_sha256": "8d56f17025f1c52074aeb1008b9738232bf414a2a33cdb9adb65f382299a2fa2",
   "corpus_tree_sha256": "2301eeead93c5640af5fad192bd9478198a767fc33d605fb70d28063f46b538d",
@@ -18757,7 +18757,7 @@
       ]
     }
   },
-  "inputs_sha256": "dfe52422f1d98547111cd4fae91060bfd085840c0ac30a27a7bd6418651dcbd7",
+  "inputs_sha256": "214ba10cff59e1be9f056462d8299f30c209953c628c37afb869898dc2093c2e",
   "summary": {
     "readers": {
       "text": {

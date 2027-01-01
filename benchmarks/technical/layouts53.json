@@ -1,5 +1,5 @@
 {
-  "binary_sha256": "7ffa074bfe4d68fd12775c20c9783c186c97ac8a2e500977951d10ec86707dbb",
+  "binary_sha256": "ceadbc71753a578753cfb757b566e4584ee5854bf436cccda77f22c005027d00",
   "development": "spider 0.53.0",
   "first_sha256": "c13e80263063964ca54ac1048b6af4fd7fc027ce860effb89240ccd75aefa73e",
   "rows": [
@@ -382,7 +382,7 @@
     }
   ],
   "script_sha256": "0826feb6f89e5f4daf63d1ce14b0b60fe278b8356aded40286f4421004968103",
-  "sha256": "fca34e8feecfbb42e138159db5fb9ff7bfd1b8be8f418717d1233d5204a7a137",
+  "sha256": "6061ce98401831463f3b1ceff382243a6c1b73012d046ba0409f24bfdd469e66",
   "summary": {
     "pages": {
       "count": 13,

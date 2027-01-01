@@ -79,7 +79,13 @@ The two paragraphs say the card is **free from Monday**. The reader skips the pr
 ./spider markdown examples/articles/library-services.html --focus
 ```
 
-Look for **20 cents a page** in the link to `/printing`. The five-dollar charge belongs to `/bags`. The room link gives a booking window and no price.
+Check the first link in the output.
+
+```md
+[Print a document Color printing costs 20 cents a page at the public computers.](/printing)
+```
+
+Each service gets its own line. The five-dollar charge belongs to `/bags`. The room link gives a booking window and no price. [Check the price against a single link](../docs/agents.md#keep-a-price-with-its-service) before an agent uses it.
 
 ## Choose articles to review
 

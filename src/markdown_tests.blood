@@ -101,3 +101,17 @@ test "Markdown preserves distinct URLs and escapes unmatched delimiters" {
     assert markdown(html)? == "[A](/a\\(b\\)) [B](/a%28b%29) [C](/x\\)?q=\\(a&amp;b=1 \"Go\")\n"
     assert markdown("<a href='/x)[](/y'>D</a>")? == "[D](/x\\)[]\\(/y)\n"
 }
+
+test "main markdown keeps a card link on its own line without exposing a heading prefix" {
+    let head = "<h2>Library</h2>"
+    for level in ["h1","h2","h3","h4","h5","h6"] {
+        let link = "<a href='/rooms' title='Desk'><$level>Book a room</$level><p>Use your library card.</p></a>"
+        let out = main_markdown("<main>$head$link$link</main>")?
+        let card = "[Book a room Use your library card.](/rooms \"Desk\")"
+        assert out == "## Library\n\n$card\n\n$card\n"
+    }
+    let source = "<a href='/map'><p>### Marker</p><p>Find the gate.</p></a>"
+    assert main_markdown("<main>$head$source</main>")?.contains("[\\### Marker Find the gate.](/map)")
+    let inline = "<p>Use <a href='/map'>the map</a> first.</p>"
+    assert main_markdown("<main>$head$inline</main>")?.contains("Use [the map](/map) first.")
+}

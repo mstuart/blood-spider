@@ -1,0 +1,9 @@
+{
+  "rows": "main section a[href]",
+  "key": "destination",
+  "fields": [
+    { "name": "destination", "css": ":scope", "attr": "href" },
+    { "name": "service", "css": "h3" },
+    { "name": "description", "css": "p" }
+  ]
+}

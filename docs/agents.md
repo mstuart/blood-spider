@@ -96,6 +96,30 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Keep a price with its service
+
+The [library directory](../examples/articles/library-services.html) lists two prices and a booking window. To answer “How much does color printing cost?”, read the descriptions first. Then [extract one row per link](../examples/articles/services.json). Both commands use the saved page.
+
+```sh
+page=examples/articles/library-services.html
+./spider markdown "$page" --focus
+./spider extract "$page" --schema examples/articles/services.json
+```
+
+After a successful extraction, find the row with `key` equal to `/printing`. Check that `ok` is `true` and read the service and description from that row's `data`.
+
+```json
+{
+  "destination": "/printing",
+  "service": "Print a document",
+  "description": "Color printing costs 20 cents a page at the public computers."
+}
+```
+
+Answer **20 cents per page at the public computers**. Cite the saved file and `/printing`. The five-dollar price belongs to `/bags`. The directory gives no price for `/rooms`, so leave the room price unknown.
+
+If extraction exits with `1`, hold the answer for review. Two paragraphs under one service make the description ambiguous. Two links with the same destination can fail the entire command before it prints any rows. Check the exit code before parsing stdout.
+
 ## Keep a source for each batch result
 
 [Read several pages with one worker](../examples/README.md#read-several-pages-with-one-worker) to get one record per file. Check the exit code before importing any results. The Python example uses its own status fields.

@@ -52,10 +52,31 @@ assert len(announcement.strip().split("\n\n")) == 2
 assert "free of charge" in announcement and "20 cents" not in announcement
 assert "20 cents" in run("markdown", news)
 directory = run("markdown", services, "--focus")
+assert "[###" not in directory
+assert "](/printing)\n\n[Buy a book bag " in directory
+assert "](/bags)\n\n[Book a room " in directory
 for detail, destination in (("20 cents", "/printing"), ("five dollars", "/bags"), ("two weeks", "/rooms")):
     assert directory.count(detail) == 1 and directory.count(f"]({destination})") == 1
     label = directory.split(f"]({destination})")[0].rsplit("[", 1)[-1]
     assert detail in label
+schema = services.with_name("services.json")
+rows = json.loads(run("extract", services, "--schema", schema))
+assert [row["key"] for row in rows] == ["/printing", "/bags", "/rooms"]
+assert all(row["ok"] for row in rows)
+assert rows[0]["data"] == {
+    "destination": "/printing", "service": "Print a document",
+    "description": "Color printing costs 20 cents a page at the public computers.",
+}
+with tempfile.TemporaryDirectory() as folder:
+    changed = Path(folder) / "services.html"
+    original = services.read_text()
+    changed.write_text(original.replace("/bags", "/printing"))
+    assert not run("extract", changed, "--schema", schema, status=1).strip()
+    changed.write_text(original.replace("</p></div>", "</p><p>Other price</p></div>", 1))
+    first = json.loads(run("extract", changed, "--schema", schema, status=1))[0]
+    assert not first["ok"] and first["data"]["description"] is None
+    assert any(check["name"] == "description" and check["status"] == "ambiguous"
+               for check in first["checks"])
 assert run("article", GUIDE, "--text", status=1) == ""
 guide = json.loads(run("article", GUIDE, "--resolve-streams"))
 assert guide["title"] == "How to photograph a changing shoreline"

@@ -67,7 +67,8 @@ test "focus keeps headings and descriptions together in a linked directory" {
     let reef = focus_trail_card("reef")
     let cards = "$bay$wood$reef"
     let out = focus_markdown("<main><h1>Ways to reach the shore</h1>$lead<section>$cards</section></main>")?
-    assert out.contains("Trail to the bay") && out.contains("edge of the bay.](/bay)")
+    assert out.contains("[Trail to the bay Follow the path along the edge of the bay.](/bay)\n\n[Trail to the wood")
+    assert !out.contains("[###")
     assert out.contains("Trail to the wood") && out.contains("edge of the wood.](/wood)")
     assert out.contains("Trail to the reef") && out.contains("edge of the reef.](/reef)")
 }

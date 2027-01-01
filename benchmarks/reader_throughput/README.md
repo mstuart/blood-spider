@@ -113,6 +113,22 @@ Spider 0.49 finished first in nine pairs. Median rates were 251.54 attempts per 
 
 The [0.49 run](all49.json) repeated the 388-page test on the same CPU. Spider finished first in 6 of six rounds. Median rates were 311.24 attempts per second for Spider and 19.59 for Trafilatura, including the empty Spider result. The median paired time ratio was 17.60. The host recorded 697 additional CPU throttling events. Both readers' rates can vary with background load, so compare them within a run.
 
+## What did article tables change?
+
+[Spider 0.50](mixed50.json) improved two of the 388 known pages on both word and four-word F1. The other 386 results matched 0.49. The scores include the empty product page. These are development scores. The table cases were known during development.
+
+| Markdown reader | Nonempty pages | Word F1 | Four-word F1 |
+| --- | ---: | ---: | ---: |
+| Spider 0.49 | 387 | 0.8417 | 0.8203 |
+| Spider 0.50 | 387 | 0.8445 | 0.8234 |
+| Trafilatura 2.4.0 | 388 | 0.8623 | 0.8426 |
+
+On the longest changed page, the number of matching words rose from 3,516 to 129,090 out of 129,114. Trafilatura matched the same number. On the other improved page Spider matched 490 of 493 words, with 30 extra words. Trafilatura matched all 493 without adding words. On a third page a preview contained source code with numbered lines. Spider left its result unchanged, at 344 matching words out of 521. Trafilatura matched 507. The [generated table comparison](../prose_tables/) checks whether each reading is still associated with the correct row.
+
+[Ten alternating pairs](paired50.json) compared both Spider versions on one logical CPU. The median rates were 461.00 attempts per second for 0.49 and 411.38 for 0.50. Version 0.50 finished first in 4 of ten pairs. The median ratio of 0.49 time to 0.50 time was 0.930. A ratio below one means the new reader took longer. The older reader skipped large parts of the longest table.
+
+In [six separate pairs against Trafilatura](all50.json), Spider finished first in 6 rounds at a median 357.74 attempts per second, compared with 18.34 for Trafilatura. The paired median time ratio was 19.49. Both readers ran in a shared environment that recorded 636 CPU throttling events during this run. Compare the readers within each experiment. Raw rates across runs include variation in available CPU time.
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -128,7 +144,7 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [0.48](retained48.json) and [0.49](retained49.json) runs used all 388 pages. Compare them separately from the smaller samples.
+The [0.48](retained48.json), [0.49](retained49.json) and [0.50](retained50.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -136,6 +152,8 @@ The [0.48](retained48.json) and [0.49](retained49.json) runs used all 388 pages.
 | Trafilatura 2.4.0 with 0.48 | 31.9 | 129.4 | 100.5 | 106.3 |
 | Spider 0.49 | 18.8 | 48.1 | 48.6 | 53.0 |
 | Trafilatura 2.4.0 with 0.49 | 33.5 | 131.4 | 110.4 | 115.0 |
+| Spider 0.50 | 18.7 | 48.2 | 50.4 | 54.6 |
+| Trafilatura 2.4.0 with 0.50 | 32.8 | 98.8 | 62.7 | 67.8 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
@@ -215,8 +233,14 @@ python3 -IBS "$r/paired.py" --mixed "$r/mixed49.json" --pair 48-49 --verify "$r/
 taskset -c 2 "$py" -IB "$r/paired.py" --mixed "$r/mixed49.json" --pair 48-49 \
   --baseline ./spider-0.48 --spider ./spider-0.49 --corpus "$work/webmain.jsonl" \
   --measure "$work/pair-48-49.json"
+python3 -IBS "$r/mixed.py" --pair 49-50 --verify "$r/mixed50.json"
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all50.json"
+python3 -IBS "$r/footprint.py" --report "$r/all50.json" --verify "$r/retained50.json"
+python3 -IBS "$r/paired.py" --mixed "$r/mixed50.json" --pair 49-50 --verify "$r/paired50.json"
 python3 -IBS "$r/check_sample.py"
 ```
+
+To time your own builds, repeat the 0.48 and 0.49 comparison above with `--pair 49-50`, the 0.49 baseline and 0.50 candidate. Use new paths for each measured report. The paired timer checks both binaries against the hashes in your mixed report.
 
 ## Sample by input size
 

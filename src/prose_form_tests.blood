@@ -63,3 +63,41 @@ test "prose form markers distinguish research and commentary from controls" {
     assert prose_text(html)? == "$FORM_LEAD\n$FORM_TAIL"
     assert prose_markdown(html)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
 }
+
+priv const FORM_LINE: str = "Every morning the volunteers will meet at the bridge to check both gates before the first departure."
+priv const FORM_END: str = "After the last crossing they will inspect the railings and replace any missing signs before they leave."
+
+test "prose reads sibling text blocks in a postback story beside a list of headlines" {
+    let first = "<div>$FORM_LINE<br><br></div>"
+    let last = "<div>$FORM_END</div>"
+    let controls = "<div class='related'>$FORM_LINE</div><label>Vote</label><input value='draft'>"
+    let body = "<div class='article-content'>$first$controls$last</div>"
+    let links = "<a href='/next'><div>Next crossing</div></a>".repeat(3)
+    let menu = "<div class='news-content'><div><div>$links</div></div></div>"
+    for content in ["$menu$body", "$body$menu"] {
+        let html = "<form method='post'><main><h1>Bridge</h1>$content</main></form>"
+        assert prose_text(html)? == "$FORM_LINE\n$FORM_END"
+        assert prose_markdown(html)? == "$FORM_LINE\n\n$FORM_END\n"
+    }
+}
+
+test "prose rejects form prompts, navigation and competing bodies beside text blocks" {
+    let first = "<div>$FORM_LINE</div>"
+    let last = "<div>$FORM_END</div>"
+    let body = "<div class='article-content'>$first$last</div>"
+    let links = "<a href='/next'>$FORM_END</a>".repeat(3)
+    let menu = "<div class='news-content'>$links</div>"
+    for content in ["$menu", "<div>$first$last</div>", "<article>$first$last</article>",
+        "<div class='story-body'>$first<div>$links</div></div>",
+        "<div class='story-body'>$first<div hidden>$FORM_END</div></div>",
+        "<div class='story-body'>$first<div role='textbox'>$FORM_END</div></div>",
+        "<div class='story-body'>$first<div><label>$FORM_END</label></div></div>",
+        "<div role='navigation'>$body</div>", "<div class='related'>$body</div>",
+        "<input type='password'>$body", "$body$body",
+        "$body<div class='news-content'>Other story$links</div>",
+        "$body<div itemprop='articleBody'>$links</div>"] {
+        let html = "<form>$content</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

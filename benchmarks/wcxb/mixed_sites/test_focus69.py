@@ -89,5 +89,35 @@ class Focus69(unittest.TestCase):
                 f.summarize(changed, self.info, self.sources)
 
 
+class MixedIntervals(unittest.TestCase):
+    def test_empty_counts_as_a_loss_and_sites_get_equal_weight(self):
+        import intervals70 as intervals
+
+        cohort = {k: [site, "", "", "", "", 4] for k, site in zip("abc", "112")}
+        full = f.c.counts(GOLD, TEXT, "ok")
+        empty = f.c.counts(GOLD, "", "empty")
+        left = dict(a=full, b=full, c=empty)
+        right = dict(a=empty, b=empty, c=full)
+        result = intervals.paired(cohort, left, right, 4)
+        self.assertEqual((result["wins"], result["losses"], result["ties"]), (2, 1, 0))
+        self.assertEqual(result["site_difference"], 0)
+        self.assertAlmostEqual(result["page_difference"], 1 / 3)
+        with self.assertRaises(ValueError):
+            intervals.paired(cohort, dict(a=full, b=full), right, 4)
+
+    def test_archived_four_token_intervals(self):
+        import intervals70 as intervals
+
+        groups = intervals.baseline()
+        for name, wins, losses, ties, low, high in (
+            ("mixed_sites", 125, 125, 3, -0.00834787, 0.04589273),
+            ("transfer", 46, 56, 0, -0.01040962, 0.06722025),
+        ):
+            item = groups[name]["four"]
+            self.assertEqual((item["wins"], item["losses"], item["ties"]), (wins, losses, ties))
+            self.assertAlmostEqual(item["site_interval_95"][0], low)
+            self.assertAlmostEqual(item["site_interval_95"][1], high)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -58,6 +58,26 @@ Trafilatura won more pages in **both WCXB groups**. Larger gains on fewer pages 
 
 For WebMainBench, we reran Spider on all 5,593 pages. Every status, count and output digest matched the [earlier replay](../../regions/focus69.json). The full comparison reuses [verified Trafilatura results](../../regions/READERS69.md#what-changed-on-mixed-pages). We ran both readers again on the same 128-page sample for timing.
 
+### How uncertain are the four-token scores?
+
+The original mixed-page protocol reports a paired interval for words. We added the same calculation for four-token sequences on the [0.70 baseline](../mixed_sites/focus70.json). This table covers the earlier build. The experimental reader changed one of the 253 pages.
+
+| WCXB baseline | Spider minus Trafilatura, four-token F1 | Paired 95% interval | Page wins / losses / ties |
+| --- | ---: | --- | --- |
+| 253 pages | +0.01859 | −0.00835 to +0.04589 | 125 / 125 / 3 |
+| 102 pages | +0.02625 | −0.01041 to +0.06722 | 46 / 56 / 0 |
+
+Both intervals include zero. On the 102 pages, the experimental reader reproduced every 0.70 answer, so the same interval applies there. The average advantage alone does not establish a lead on new sites.
+
+To check this table, run the following commands offline from the repository root with Python 3.12.
+
+```sh
+python3 -IBS benchmarks/wcxb/mixed_sites/intervals70.py
+python3 -IBS benchmarks/wcxb/mixed_sites/test_focus69.py
+```
+
+The [script](../mixed_sites/intervals70.py) checks the saved observations and reproduces the original word intervals before reporting the four-token comparison. It gives each site one vote, keeps pages from the same site together and draws 10,000 samples with replacement. Page wins use one vote per page.
+
 ## What did extraction cost?
 
 We pinned each comparison to one Linux CPU and ran the workloads in sequence. The WCXB article and mixed comparisons changed reader order over six timed rounds after warmup. Rates use median elapsed time on the same saved pages. They exclude startup, downloads, browser work and scoring. Proportional set size (PSS) counts private memory and a share of shared memory. We measured the memory each worker retained after a pass. The WebMainBench sample used four timed rounds. Peak memory may be higher.

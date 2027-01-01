@@ -308,6 +308,8 @@ jobs:
           python3 -IBS "$w/paired.py" --mixed "$w/mixed54.json" --pair 53-54 --verify "$w/paired54.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed56.json" --pair 54-56 --verify "$w/paired56.json"
           python3 -IBS "$w/check_sample.py"
+          python3 -IBS benchmarks/optional_markup/test_literal.py
+          python3 -IBS benchmarks/optional_markup/literal.py --verify benchmarks/optional_markup/literal57.json
           python3 -IBS benchmarks/optional_markup/test_direct_rows.py
           python3 -IBS benchmarks/optional_markup/direct_rows.py --verify benchmarks/optional_markup/direct_rows55.json
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
@@ -554,6 +556,7 @@ jobs:
           python3 -B benchmarks/css_selectors/escapes.py ./spider --chromium "$CHROMIUM_PATH"
           python3 scripts/render.py ./spider
           node --test --test-concurrency=1 renderer/browser-api.test.mjs renderer/browser-collections.test.mjs renderer/browser-frames.test.mjs renderer/browser-select.test.mjs renderer/browser-pagination.test.mjs renderer/browser-count.test.mjs renderer/browser-api-count.test.mjs
+          python3 -IBS scripts/inline_style.py ./spider --chromium "$CHROMIUM_PATH"
           python3 -IBS scripts/browser_binary_test.py
           python3 scripts/browser.py ./spider
           node bridge/installed-test.mjs

@@ -189,6 +189,31 @@ For [six timed pairs with Trafilatura](all54.json), both readers used one logica
 | Spider 0.54 | 285.94 | 0.8504 | 0.8294 |
 | Trafilatura 2.4.0 | 16.15 | 0.8623 | 0.8426 |
 
+## Which pages changed in 0.56?
+
+[The paired outputs](mixed56.json) compare the last measured reader, 0.54, with 0.56. Both ran `batch prose --markdown --large-file` without adding titles. Version 0.55 changed saved selectors and networking, so the comparison skips that release. These 388 pages from 305 sites informed development. They can show regressions but cannot predict accuracy on unfamiliar sites.
+
+All three changed pages improved on word F1 and four-token F1. The table shows word F1. The other 385 scores stayed the same.
+
+| Page | What the reader recovered | Spider 0.54 | Spider 0.56 | Trafilatura |
+| --- | --- | ---: | ---: | ---: |
+| `03166403` | A single forum post after an attachment, replacing an author line | 0.0000 | 0.9711 | 0.8796 |
+| `6a871b12` | A description tab on a product page with a separate search form | 0.0000 | 0.8741 | 0.9628 |
+| `745ae44f` | Long passages in an older article with inline formatting | 0.4590 | 0.9150 | 0.9798 |
+
+Both readers returned Markdown for every page. Full coverage still leaves omissions. For example, Spider matched 316 of 407 reference words on the product page and Trafilatura matched 401. Across 388 pages, Spider had higher word F1 on 132, lower on 202 and tied on 54. [Choose a narrower selector](../../docs/query.md#check-which-paragraphs-spider-kept) when a particular field matters.
+
+All saved observations stayed the same as 0.54 on [191 publisher pages](../publishers/layouts56.json), [1,171 older articles](../daniel/layouts56.json) and [625 Russian articles](../ispras/layouts56.json).
+
+In [ten alternating pairs](paired56.json), 0.56 finished first six times. Median rates were 246.02 attempts/s for 0.54 and 389.53 for 0.56. The median paired time ratio was 1.314. Worker CPU time favored each build in five pairs. Treat the wall-time lead on this shared machine as inconclusive.
+
+In a [separate comparison with Trafilatura](all56.json) on one logical CPU, Spider finished first in 6 of six pairs. The median paired ratio of Trafilatura time to Spider time was 17.75. The [retained memory comparison](retained56.json) used four fresh pairs on the same input.
+
+| Reader | Median attempts/s | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: |
+| Spider 0.56 | 311.36 | 0.8563 | 0.8354 |
+| Trafilatura 2.4.0 | 16.98 | 0.8623 | 0.8426 |
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -204,7 +229,7 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json), [0.53](retained53.json) and [0.54](retained54.json) runs used all 388 pages. Compare them separately from the smaller samples.
+The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json), [0.53](retained53.json), [0.54](retained54.json) and [0.56](retained56.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -220,8 +245,10 @@ The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [
 | Trafilatura 2.4.0 with 0.53 | 32.1 | 129.2 | 128.9 | 135.6 |
 | Spider 0.54 | 18.1 | 49.2 | 53.6 | 57.6 |
 | Trafilatura 2.4.0 with 0.54 | 32.6 | 130.3 | 126.6 | 131.3 |
+| Spider 0.56 | 18.0 | 49.2 | 53.4 | 57.4 |
+| Trafilatura 2.4.0 with 0.56 | 31.7 | 129.6 | 129.5 | 135.1 |
 
-Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
+Spider retained less memory in these runs. Earlier versions returned fewer articles on the 388-page input. Both readers returned all 388 in the 0.56 comparison. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
 ## Repeat or check a run
 

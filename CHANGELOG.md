@@ -1,13 +1,11 @@
-# Blood Spider 0.55.0
+# Blood Spider 0.56.0
 
-## Keep a footer total out of the last price
+## Recover more of a story
 
-Use `--repair-html` with [saved CSS and XPath queries](https://github.com/mstuart/blood-spider/blob/v0.55.0/docs/query.md#keep-a-footer-total-out-of-the-last-price) when a table omits closing tags and puts its rows directly under `table`. In [26 checks](https://github.com/mstuart/blood-spider/tree/v0.55.0/benchmarks/optional_markup#separate-direct-rows-from-a-footer), repaired queries returned 26 exact answers, up from 10. Defaults stayed unchanged.
+Use `spider prose page.html --markdown` on [older articles, product descriptions and single posts](https://github.com/mstuart/blood-spider/blob/v0.56.0/docs/query.md#check-which-paragraphs-spider-kept). The reader can keep long inline passages between ordinary paragraphs, distinguish a description panel from a separate search form and skip an image attachment before a standalone post. For a discussion with replies, select each post directly.
 
-## Respect retry advice after an interrupted body
+On [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.56.0/benchmarks/reader_throughput#which-pages-changed-in-056), Spider returned text on all 388, up from 387. Three scores improved and 385 held steady. Mean word F1 rose from 0.8504 to 0.8563. Trafilatura scored 0.8623.
 
-If an HTTPS response ends early after sending a 429 or 503 and a valid `Retry-After` header, Spider preserves the pause for that origin. It discards the incomplete body. An interrupted 200 response still counts as a failed request.
+## Check an installed browser CLI
 
-## Wait for the new list after a reload
-
-Browser collection restarts the stability timer when a frame or page reloads at the same URL. Allow enough time for the replacement document to show the full list. A list that never settles before the deadline fails the collection.
+Run `python3 scripts/browser.py /path/to/spider` from the repository with the renderer dependencies installed. Browser plans and their CSS validation now use the executable you pass in, even if the checkout contains a different build.

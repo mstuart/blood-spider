@@ -399,6 +399,7 @@ fn reject_invalid_schedules_before_spawn() {
         },
         CrawlSchedule {
             rolling: true,
+            window: Some(1),
             ..fixed
         },
         CrawlSchedule {
@@ -476,6 +477,14 @@ mod stubs {
                 format!("{prefix}|{args}|16|--rolling-per-worker"),
             ),
             (https, fixed, format!("{prefix}|{helper}|{args}|16")),
+            (
+                https,
+                CrawlSchedule {
+                    rolling: true,
+                    ..fixed
+                },
+                format!("{prefix}|{helper}|{args}|16|--rolling"),
+            ),
             (
                 https,
                 CrawlSchedule {

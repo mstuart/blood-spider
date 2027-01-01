@@ -550,7 +550,6 @@ function scheduleArgs({ jobs, delayMs, retries, window, rolling, rollingPerWorke
   if (modes.length > 1) throw new TypeError("Choose either rolling or rollingPerWorker");
   if (modes.length && window === undefined) throw new TypeError("Rolling crawls require a window");
   if (secure && rollingPerWorker) throw new TypeError("rollingPerWorker requires HTTP");
-  if (secure && rolling && window <= 16) throw new RangeError("HTTPS rolling requires a window from 17 to 64");
   return args.concat(modes);
 }
 

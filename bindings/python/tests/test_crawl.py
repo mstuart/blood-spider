@@ -213,7 +213,7 @@ class CrawlProtocolTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Spider().crawl_pages(URL, window=2, **windowed)
             for options in (
-                dict(window=65), dict(window=16, rolling=True), dict(window=17, rolling_per_worker=True),
+                dict(window=65), dict(window=1, rolling=True), dict(window=17, rolling_per_worker=True),
             ):
                 with self.subTest(options=options), self.assertRaises(ValueError):
                     spider.crawl_pages(URL, **windowed, **options)
@@ -243,7 +243,7 @@ class CrawlProtocolTest(unittest.TestCase):
         check(http, [*zeros, "--window", "16", "--rolling"],
               delay_ms=0, retries=0, window=16, rolling=True)
         check(URL, [*pool, *zeros, "--window", "2"], delay_ms=0, retries=0, window=2)
-        for size in (17, 64):
+        for size in (2, 4, 16, 17, 64):
             check(URL, [*pool, *zeros, "--window", str(size), "--rolling"],
                   delay_ms=0, retries=0, window=size, rolling=True)
 

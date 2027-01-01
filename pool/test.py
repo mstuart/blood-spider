@@ -361,7 +361,9 @@ def check_framing(binary, site):
                  b"BSP1 +1 1 524288\n", b"BSP1 1 1 524288 x\n", b"BSP1 1 1 524288",
                  good + b"\n", good + b"x" * 8193 + b"\n", good + b"x\x00y\n",
                  good + b"x\r\n", good + b"x", request([site.url + "/ok", "x"])[:-1]]
-    for header in ("BSR1 16 1 2097152 4", "BSR1 65 1 2097152 4", "BSR1 17 1 2097152 17",
+    for header in ("BSI1 1 1 2097152 1", "BSI1 17 1 2097152 1", "BSI1 2 1 2097152 3",
+                   "BSI1 2 1 524288 1", "BSI1 2 1 2097152 0", "BSI1 2 1 2097152",
+                   "BSR1 16 1 2097152 4", "BSR1 65 1 2097152 4", "BSR1 17 1 2097152 17",
                    "BSR1 17 1 524288 4", "BSW1 17 1 2097152 4", "BSW1 1 1 2097152", "BSW1 1 1 2097152 0", "BSW1 1 1 2097152 17",
                    "BSW1 1 1 524288 1", "BSW1 1 1 2097152 2 x", "BSP1 1 1 2097152 1"):
         malformed.append(f"{header}\n{site.url}/invalid\n".encode())

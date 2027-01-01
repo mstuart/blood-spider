@@ -144,7 +144,7 @@ The loop prints the seed URL first, then linked URLs in discovery order. Up to f
 | Protocol | Fixed window | `rolling` | `rolling_per_worker` |
 | --- | --- | --- | --- |
 | HTTP | `jobs` through 16 | `jobs` through 16 | `jobs` through 16 |
-| HTTPS with helper | `jobs` through 64 | 17 through 64 | Unsupported |
+| HTTPS with helper | `jobs` through 64 | `jobs` through 64 | Unsupported |
 
 Choose at most one [rolling mode](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md). Both require a window. For HTTP, `rolling` shares connections and `rolling_per_worker` lets each worker keep its own connection. Leave both flags false to wait for the full window before receiving its pages.
 

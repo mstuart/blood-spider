@@ -41,6 +41,11 @@ test "per-worker rolling uses native HTTP and never silently changes pool modes"
     args.push("--https-pool")
     args.push("spider-pool")
     assert read_args(args.view_of())?.rolling
+    for size in ["2","4","16","17","64"] {
+        args[5] = size.clone()
+        assert read_args(args.view_of())?.rolling
+    }
+    args[5] = "16"
     args[3] = "--rolling-per-worker"
     assert (try read_args(args.view_of())) is .Err(_)
 }

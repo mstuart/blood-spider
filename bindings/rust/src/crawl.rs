@@ -49,7 +49,7 @@ pub struct CrawlSchedule {
     pub retries: u8,
     /// From `jobs` through 16 for HTTP or 64 for HTTPS with [`Spider::with_https_pool`].
     pub window: Option<u8>,
-    /// Stream in discovery order as requests finish. HTTPS requires a window of 17 to 64.
+    /// Stream in discovery order as requests finish. HTTPS requires a matching helper.
     pub rolling: bool,
     /// Give each HTTP worker its own connection. Use instead of `rolling`.
     pub rolling_per_worker: bool,
@@ -112,10 +112,8 @@ impl CrawlSchedule {
                 "window must be at least jobs and at most 16 for HTTP or 64 for HTTPS",
             ));
         }
-        if https && (self.rolling_per_worker || (self.rolling && window <= 16)) {
-            return Err(input(
-                "use rolling with a window of 17 to 64 to stream an HTTPS window",
-            ));
+        if https && self.rolling_per_worker {
+            return Err(input("rolling_per_worker requires HTTP"));
         }
         command.args(["--window", &window.to_string()]);
         if self.rolling {

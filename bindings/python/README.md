@@ -106,7 +106,7 @@ Omit the scheduling options to keep the CLI defaults of 2 jobs, a 250 ms delay, 
 
 For a fixed window, omit both rolling options. Spider waits for the whole window before emitting its pages. For HTTP, choose `rolling=True` to share a connection pool or `rolling_per_worker=True` to let each worker keep its own connection. Choose only one.
 
-For any HTTPS window, create the client with `Spider(https_pool="/absolute/path/to/spider-pool")`. Replace the path with your matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports `rolling=True` with a window of 17 to 64. See [rolling schedules](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) for buffering and failure behavior.
+For any HTTPS window, create the client with `Spider(https_pool="/absolute/path/to/spider-pool")`. Replace the path with your matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports `rolling=True` with a window from `jobs` through 64. See [rolling schedules](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) for buffering and failure behavior.
 
 ## Read embedded JSON-LD
 

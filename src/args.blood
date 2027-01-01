@@ -276,7 +276,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
     }
     if cfg.rolling {
         let url = std.text.ascii_lower_str(cfg.input)
-        let secure = url.starts_with("https://") && !cfg.net.https_pool.is_empty() && cfg.net.window > 16
+        let secure = url.starts_with("https://") && !cfg.net.https_pool.is_empty()
         let plain = url.starts_with("http://") && cfg.net.https_pool.is_empty() && cfg.net.window <= 16
         if (cfg.per_worker && !plain) || (!secure && !plain) || !cfg.stream || cfg.net.window == 0 ||
             !cfg.net.renderer.is_empty() || cfg.net.keep_going || !cfg.baseline.is_empty() || !cfg.memory.is_empty() { fail .Option }

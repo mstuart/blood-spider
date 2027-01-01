@@ -36,7 +36,7 @@ Both settings use the same request limits, ordering and backpressure. Choose one
 
 ## Read HTTPS pages as they arrive
 
-Use the matching [HTTPS helper](https.md#refill-a-larger-https-window) and set `--window` from 17 through 64. Replace the URL with a site where you can send concurrent requests without a delay.
+Use the matching [HTTPS helper](https.md#refill-a-larger-https-window) and set `--window` between `--jobs` and 64. A window of 16 leaves room for sixteen full 2 MiB pages within the 32 MiB decoded limit. Update the helper together with the CLI, including when a larger window ends with a smaller group of pages. Replace the URL with a site where you can send concurrent requests without a delay.
 
 ```sh
 ./spider crawl https://example.com/ --https-pool ./spider-pool \

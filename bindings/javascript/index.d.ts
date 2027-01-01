@@ -20,7 +20,7 @@ export interface CrawlOptions {
   retries?: number;
   /** At least jobs, up to 16 for HTTP or 64 with the HTTPS helper. Set delayMs and retries to 0. */
   window?: number;
-  /** Stream in discovery order during a window. HTTPS requires a window of at least 17. */
+  /** Stream in discovery order during a window. HTTPS requires a matching helper. */
   rolling?: boolean;
   /** Use a separate HTTP connection per worker. Requires a window and excludes rolling. */
   rollingPerWorker?: boolean;

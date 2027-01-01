@@ -70,7 +70,7 @@ priv fn close_store(move store: Option<std.os.Fd>) needs { std.sys.Fs } {
 // One request header covers the whole window. Reuse these bounds for
 // both buffered waves and incremental HTTPS output.
 priv fn write_pool_batch(mut child: std.sys.PipeChild, urls: [str], pending: [u64], timeout: u64,
-    max: u64, isolated: bool, capacity: u64, shared: bool) -> u64
+    max: u64, isolated: bool, capacity: u64, shared: bool, rolling: bool = false) -> u64
     needs { std.sys.Process, std.sys.Clock } fails { CrawlError } {
     let input = "BSP1 ${pending.len()} $timeout $max\n"
     let budget = timeout
@@ -81,8 +81,12 @@ priv fn write_pool_batch(mut child: std.sys.PipeChild, urls: [str], pending: [u6
     // pipe replies and keep the same total payload budget at each stage.
     let refill = pending.len() > 16
     if refill && (!queued || pending.len() > 64 || max != PAGE_BYTES || isolated) { fail .Options }
-    if queued || shared {
-        let protocol = if refill { "BSR1" } else if shared { "BSM1" } else { "BSW1" }
+    // A short rolling group still needs ordered early frames, even
+    // when the entire group fits in the first set of active requests.
+    let short = rolling && !refill && pending.len() > 1
+    if short && (shared || isolated || capacity == 0 || max != PAGE_BYTES) { fail .Options }
+    if queued || shared || short {
+        let protocol = if refill { "BSR1" } else if short { "BSI1" } else if shared { "BSM1" } else { "BSW1" }
         let jobs = std.num.min<u64>(capacity,pending.len())
         input = "$protocol ${pending.len()} $timeout $max $jobs\n"
     }

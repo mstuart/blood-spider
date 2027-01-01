@@ -91,7 +91,8 @@ static int line(char *buf, size_t limit) {
 
 static bool batch_header(char *s, long *count, long *timeout, long *limit, long *jobs) {
     bool refill = !strncmp(s, "BSR1 ", 5);
-    bool window = refill || !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
+    bool incremental = !strncmp(s, "BSI1 ", 5);
+    bool window = incremental || refill || !strncmp(s, "BSW1 ", 5) || !strncmp(s, "BSM1 ", 5);
     if (!window && strncmp(s, "BSP1 ", 5)) return false;
     s += 5;
     long *fields[] = {count, timeout, limit, jobs};
@@ -103,6 +104,7 @@ static bool batch_header(char *s, long *count, long *timeout, long *limit, long 
     }
     if (!window) *jobs = *count;
     bool valid_count = refill ? *count > MAX_BATCH && *count <= MAX_REFILL : *count <= MAX_BATCH;
+    if (incremental && (*count < 2 || *jobs > *count)) return false;
     return valid_count && *timeout <= 120000 && *jobs <= MAX_BATCH &&
            ((!window && *limit == 524288) || *limit == 2097152);
 }
@@ -371,8 +373,7 @@ static bool reply(const Slot *s, bool shared) {
 }
 
 static bool batch(Pool *p, Slot *slots, long count, long timeout, long limit, long jobs,
-                  char *store, bool shared) {
-    bool refill = count > MAX_BATCH;
+                  char *store, bool shared, bool refill) {
     p->remaining = STORE_BYTES;
     // Validate every input line before issuing the first GET.
     for (long i = 0; i < count; i++) {
@@ -434,8 +435,10 @@ int main(void) {
                 curl_multi_setopt(p.multi, CURLMOPT_MAX_TOTAL_CONNECTIONS, (long)MAX_BATCH) ||
                 curl_multi_setopt(p.multi, CURLMOPT_MAXCONNECTS, (long)MAX_BATCH)) goto done;
         }
-        // Fixed batches share the 16-slot store. BSR1 always uses the pipe.
-        if (!batch(&p, slots, count, timeout, limit, jobs, store, shared)) break;
+        // Both incremental protocols must own each body until its frame
+        // is flushed. Only fixed batches may use the mapped store.
+        bool refill = count > MAX_BATCH || !strncmp(buf, "BSI1 ", 5);
+        if (!batch(&p, slots, count, timeout, limit, jobs, store, shared, refill)) break;
     }
 done:
     if (slots) {

@@ -144,7 +144,7 @@ Omit scheduling options to keep the CLI defaults. Set both `delayMs` and `retrie
 
 With a fixed window, Spider waits for the whole window before yielding its pages. To read pages sooner over HTTP, set either `rolling: true` to share a connection pool or `rollingPerWorker: true` to let each worker reuse its own connection. Both options require a window and default to `false`.
 
-For any HTTPS window, configure the matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md) with `new Spider({ httpsPool: "/absolute/path/to/spider-pool" })`. Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports [rolling output](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) with `rolling: true` and a window of 17 to 64.
+For any HTTPS window, configure the matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md) with `new Spider({ httpsPool: "/absolute/path/to/spider-pool" })`. Choose a trusted executable yourself. It runs with your permissions and receives full URLs. The client uses it only for HTTPS crawls. HTTPS supports [rolling output](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md) with `rolling: true` and a window from `jobs` through 64.
 
 ## Read embedded JSON-LD
 

@@ -42,7 +42,7 @@ priv fn drain_secure(mut child: std.sys.PipeChild, plan: WavePlan,
     for i in 0..urls.len() { pending.push(i) }
     let deadline = try {
         write_pool_batch(mut child, urls, pending.view_of(), session.stream.opts.timeout_ms,
-            PAGE_BYTES, false, session.stream.opts.jobs, false)?
+            PAGE_BYTES, false, session.stream.opts.jobs, false, true)?
     } catch { e => fail problem("crawl failed ($e)") }
     let frames = PoolFrames { bytes: std.bytes.Bytes.with_capacity(16384), deadline }
     let empty: Option<std.os.Fd> = .None

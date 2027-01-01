@@ -161,6 +161,7 @@ test("only explicit scheduling flags reach the CLI and only HTTPS uses the helpe
     [http, { ...fast, rollingPerWorker: true }, [...fixed, "--rolling-per-worker"]],
     [url, {}, helper],
     [url, fast, [...helper, ...fixed]],
+    [url, { ...fast, rolling: true }, [...helper, ...fixed, "--rolling"]],
     [url, { delayMs: 0, retries: 0, window: 17, rolling: true }, [...helper, ...zero, "--window", "17", "--rolling"]],
     ["HTTPS://example.test/", { ...fast, window: 64 }, [...helper, "--jobs", "2", ...zero, "--window", "64"]],
   ]) {
@@ -194,7 +195,7 @@ test("invalid schedules and helper paths fail before spawn", () => {
   ]) assert.throws(() => spider.crawlPages(http, bad), TypeError);
   assert.throws(() => new Spider({ binary }).crawlPages(url, fast), /httpsPool/);
   assert.throws(() => spider.crawlPages(url, { ...fast, window: 65 }), RangeError);
-  assert.throws(() => spider.crawlPages(url, { ...fast, rolling: true }), RangeError);
+  assert.throws(() => spider.crawlPages(url, { ...fast, window: 1, rolling: true }), RangeError);
   assert.throws(() => spider.crawlPages(url, { ...fast, window: 17, rollingPerWorker: true }), TypeError);
 });
 

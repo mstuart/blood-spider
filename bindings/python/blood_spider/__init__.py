@@ -1165,8 +1165,6 @@ class _CrawlIterator(_Worker, Iterator[T]):
                 raise ValueError("rolling modes require a window")
             if secure and rolling_per_worker:
                 raise ValueError("rolling_per_worker requires HTTP")
-            if secure and window <= 16:
-                raise ValueError("rolling over HTTPS requires a window from 17 to 64")
             args.extend(modes)
         self._limit = limit
         self._depth = depth

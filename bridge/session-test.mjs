@@ -13,7 +13,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 const [origin, other, directory] = process.argv.slice(2);
 const script = fileURLToPath(new URL("./server.mjs", import.meta.url));
 const args = [script, "--browser-origin", origin, "--block", "media,image", "--capture", "text"];
-const identity = { name: "session-test", version: "0.45.0" };
+const identity = { name: "session-test", version: "0.46.0" };
 const stdio = new Client(identity);
 const http = new Client(identity);
 const token = randomBytes(32).toString("hex");

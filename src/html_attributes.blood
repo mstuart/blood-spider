@@ -232,9 +232,9 @@ priv fn repair_blank_leaf(mut page: bsoup.Soup, node: bsoup.Node, html: str, fro
 // brackets. Never scan for markup in comments, content, or raw scripts.
 priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64,
     first_attribute: bool, blank_leaves: bool) fails { ExtractError } {
-    if blank_leaves { repair_blank_leaf(mut page, node, html, start, stop)? }
     let bytes: [u8] = html
-    if !first_attribute && std.bytes.find_byte(bytes, start, stop, '&') == stop { return }
+    let references = std.bytes.find_byte(bytes, start, stop, '&') != stop
+    if !first_attribute && !references { return }
     let i = start+1
     while i < stop && !std.text.is_ascii_space(bytes[i]) && bytes[i] != '>' { i += 1 }
     let repairs: Vec<AttributeRepair> = []
@@ -250,7 +250,10 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         // example, &region and ®ion). Equality alone cannot establish
         // which source occurrence belongs to the parsed attribute.
         let key = std.text.ascii_lower_str(html[name..end].clone())
-        if !first_attribute || selected.get_cloned(key) is .None { selected.insert(key.clone(), name) }
+        // With no reference anywhere in this span, only list attributes
+        // can need a repair. Do not index unrelated names in the map.
+        let track = references || possible_list_name(key)
+        if track && (!first_attribute || selected.get_cloned(key) is .None) { selected.insert(key.clone(), name) }
         while i < stop && std.text.is_ascii_space(bytes[i]) { i += 1 }
         if i == stop || bytes[i] != '=' { continue }
         i += 1
@@ -267,6 +270,7 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         if i == stop { break }
         let raw = html[first..i]
         if quoted { i += 1 }
+        if !track { continue }
         let amp = ambiguous_reference(raw, 0)
         if amp == raw.len() {
             // Look up only the first occurrence of each list name, even on a tag with many duplicates.
@@ -276,6 +280,13 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
         // A lookup in bsoup is linear in the attributes on this tag.
         if repairs.len() == 128 { fail .Limit }
         repairs.push(AttributeRepair { name: move key, position: name, first, end: first + raw.len(), amp })
+    }
+    // The scanner above already skipped quoted values. An all-blank
+    // text child must start with whitespace or a character reference.
+    // The full leaf check still verifies the start and end tags.
+    if blank_leaves && i+1 < stop && bytes[i] == '>' &&
+        (link_space(bytes[i+1]) || bytes[i+1] == '&') {
+        repair_blank_leaf(mut page, node, html, start, stop)?
     }
     for fix in repairs {
         if selected.get_cloned(fix.name) == .Some(fix.position) {

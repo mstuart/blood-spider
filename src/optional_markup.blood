@@ -14,8 +14,13 @@ pub fn Document.parse_compatible(html: str, repair: HtmlRepair = .Both) -> Docum
     // In full repair mode, normalize source line endings before tokenizing
     // and decoding character references. An authored &#13; must remain CR.
     let page = if repair is .Both {
-        if html.contains("\r") {
-            let normalized = html.replace("\r\n", "\n").replace("\r", "\n")
+        let bytes: [u8] = html
+        if std.bytes.find_byte(bytes, 0, html.len(), 13) != html.len() {
+            let normalized = html.replace("\r\n", "\n")
+            let lines: [u8] = normalized
+            if std.bytes.find_byte(lines, 0, normalized.len(), 13) != normalized.len() {
+                normalized = normalized.replace("\r", "\n")
+            }
             parse_literal_html(normalized)?
         } else { parse_literal_html(html)? }
     } else { parse_reader_html(html, first_attribute)? }

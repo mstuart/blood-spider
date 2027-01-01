@@ -277,6 +277,8 @@ Use `extract(html, { memory: "layouts.json" })` to review a single page. Without
 
 ## Reuse the extractor across batches
 
+Point `SPIDER_BIN` at the CLI itself, or use `exec` in a shell wrapper. When an offline call times out on POSIX, Node.js stops the worker's process group while it still owns the process ID. A helper that leaves the group or keeps a pipe open after the wrapper has been reaped can survive. On Windows only the direct child is stopped.
+
 Use a session when pages arrive in several batches with the same extraction rules. This example uses the product example from the repository root.
 
 ```js

@@ -11,7 +11,14 @@ export SPIDER_BIN="$PWD/spider"
 
 An explicit binary path takes precedence over `SPIDER_BIN`. The default is `spider` on PATH. Install only the client you need. None of the packages bundles the CLI.
 
-For a one-shot batch, the timeout covers the child process and its input, output and diagnostic pipes. A successful exit with an open output pipe can still time out. Point `SPIDER_BIN` directly at the CLI or use `exec` in a shell wrapper. The client stops its direct child on timeout. A separate helper that inherits the pipes can keep running and hold a reader thread open until it closes them.
+Point `SPIDER_BIN` directly at the CLI. If you need a shell wrapper, finish it with `exec` so the CLI replaces the shell. This example forwards all arguments and leaves no shell waiting for the result.
+
+```sh
+#!/bin/sh
+exec /opt/spider/bin/spider "$@"
+```
+
+A one-shot batch can time out even after the command exits if a helper still holds an output pipe open. On POSIX, each client starts the worker in its own process group. On timeout it stops that group while it still owns the process ID. A helper can survive if it starts a new session or if the client has already collected the wrapper's exit status. On Windows the client can stop only its direct child. Close inherited pipes in helpers that need to run independently.
 
 ## Handle a rejected page
 

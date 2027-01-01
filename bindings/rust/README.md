@@ -295,6 +295,8 @@ Use `Rule::Baseline("saved.json")` for strict checks against a recorded baseline
 
 ## Reuse a worker across batches
 
+Point `SPIDER_BIN` at the CLI itself, or use `exec` in a shell wrapper. When an offline call times out on POSIX, Rust stops the worker's process group while it still owns the process ID. A helper that leaves the group or keeps a pipe open after the wrapper has been reaped can survive. On Windows only the direct child is stopped.
+
 Use an `ExtractSession` when pages arrive over time. Choose the same `Rule` you would pass to `extract_many`. Each session runs one local `spider batch extract` process and loads that file once. To pick up a replacement file or change recovery settings, close the session and open another.
 
 ```rust

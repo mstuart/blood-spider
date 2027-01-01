@@ -209,6 +209,8 @@ Use `extract(html, memory="layouts.json")` to review a single page. Without `rec
 
 ## Reuse one extraction worker
 
+Point `SPIDER_BIN` at the CLI itself, or use `exec` in a shell wrapper. When an offline call times out on POSIX, Python stops the worker's process group while it still owns the process ID. A helper that leaves the group or keeps a pipe open after the wrapper has been reaped can survive. On Windows only the direct child is stopped.
+
 Use a session for a sequence of calls with the same rule. This example assumes the repository root as the working directory.
 
 ```python

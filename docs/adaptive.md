@@ -365,7 +365,19 @@ Saved HTML cannot establish computed visibility. Spider checks up to 64 levels o
 
 ## Use existing snapshots
 
-Spider 0.5 reads versions 1 and 2. It rebuilds missing column and linked label information, context and duplicate checks from the saved HTML in memory. The expected values stay intact. New recordings still use version 2. Older readers can reject optional fingerprint fields such as `column` and `reference`, so keep your original fixtures when comparing releases.
+You can use version 1 and 2 snapshots with `test`, `diff`, `replay`, and `extract --baseline`. Spider [rebuilds missing fingerprint information](#upgrade-a-saved-baseline) from the embedded HTML in memory. It preserves the expected values and leaves the file unchanged.
+
+The `learn` command requires **version 2 snapshots**. Its output is a **version 1 memory file** containing those snapshots. If you see `expected memory version 1 and snapshot version 2`, check the top-level `version` in each input. For a version 1 snapshot, record the original HTML and schema again under a new filename. Keep the original for comparison and for older readers that may reject newer fingerprint fields.
+
+For example, the [bundled snapshot](../examples/regression.json) uses version 1. From the repository root, create a version 2 copy and compare the results.
+
+```sh
+dir=$(mktemp -d)
+./spider record examples/original.html --schema examples/product.json --output "$dir/product.json"
+./spider diff examples/regression.json "$dir/product.json"
+```
+
+Expect `{"ok":true,"changes":[]}`. Review any differences before approving a new recording. To [build a memory file](memory.md#try-a-page-with-two-layouts), use two to eight compatible version 2 snapshots with distinct HTML.
 
 ## Reproduce the offline comparison
 

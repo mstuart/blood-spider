@@ -1,0 +1,82 @@
+<svg
+  aria-labelledby="name"
+  height="262"
+  role="img"
+  viewBox="0 0 1200 262"
+  width="1200"
+  xmlns="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+>
+  <title id="name">Blood Spider</title>
+  <defs>
+    <pattern height="17" id="grid" patternUnits="userSpaceOnUse" width="17">
+      <circle cx="1" cy="1" fill="#211e17" opacity=".48" r=".86" />
+    </pattern>
+    <linearGradient id="paper">
+      <stop offset=".49" stop-color="#fff6e6" />
+      <stop offset=".69" stop-color="#fff6e6" stop-opacity="0" />
+    </linearGradient>
+    <g id="strand">
+      <path
+        d="M0 0H390M56 0Q46 8 53 19M86 0Q71 13 81 29M122 0Q98 20 115 42M164 0Q132 25 154 56M218 0Q179 35 205 75M281 0Q226 40 264 96M360 0Q294 50 338 123"
+        fill="none"
+        stroke="#26231d"
+      />
+      <circle cx="86" r="2.4" />
+      <circle cx="164" r="2.8" />
+      <circle cx="281" r="3.5" />
+    </g>
+    <g id="sector">
+      <use xlink:href="#strand" />
+      <use transform="rotate(20)" xlink:href="#strand" />
+      <use transform="rotate(40)" xlink:href="#strand" />
+    </g>
+    <g id="legs">
+      <path d="M-4 2 -38 -23 -59 -59 -53 -110 -68 -62 -47 -22Z" />
+      <path
+        d="M-5 4 -49 -8 -81 -34 -113 -34 -142 -13 -111 -29 -85 -26 -54 1Z"
+      />
+      <path d="M-5 6 -55 12 -97 36 -120 78 -107 31 -65 5Z" />
+      <path d="M-6 9 -48 46 -71 78 -70 124 -81 77 -58 42Z" />
+    </g>
+  </defs>
+  <path d="M0 0h1200v262H0z" fill="#fff6e6" />
+  <path d="M0 0h1200v262H0z" fill="url(#grid)" />
+  <g fill="#211e17" transform="translate(948 119) rotate(-9)">
+    <use xlink:href="#sector" />
+    <use transform="rotate(60)" xlink:href="#sector" />
+    <use transform="rotate(120)" xlink:href="#sector" />
+    <use transform="rotate(180)" xlink:href="#sector" />
+    <use transform="rotate(240)" xlink:href="#sector" />
+    <use transform="rotate(300)" xlink:href="#sector" />
+    <path d="M-345 289 345 -289" stroke="#f04409" stroke-width="2.6" />
+  </g>
+  <path d="M0 0h1200v262H0z" fill="url(#paper)" />
+  <g fill="#f04409" transform="translate(948 119) scale(.95)">
+    <use xlink:href="#legs" />
+    <use transform="scale(-1 1)" xlink:href="#legs" />
+    <path
+      d="M0 9C-17 11 -35 35 -28 64C-20 100 20 100 28 64C35 35 17 11 0 9Z"
+      stroke="#251c14"
+      stroke-width="1.7"
+    />
+    <path
+      d="M0 12Q-29 25 -28 53M0 12Q-34 40 -21 78M0 12Q-29 55 -12 87M0 12Q-17 60 -3 90M0 12Q0 74 7 88M0 12Q18 55 16 85M0 12Q28 47 24 76M0 12Q31 39 28 59"
+      fill="none"
+      stroke="#401906"
+      stroke-width="1.1"
+    />
+    <circle r="12" stroke="#251c14" stroke-width="1.6" />
+  </g>
+  <text
+    fill="#11100f"
+    font-family="Helvetica Neue, Helvetica, Arial, Liberation Sans, sans-serif"
+    font-size="116"
+    font-weight="700"
+    letter-spacing="-7"
+    x="64"
+    y="168"
+  >
+    Blood Spider
+  </text>
+</svg>

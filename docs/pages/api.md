@@ -1,10 +1,10 @@
 # Reference
 
-Blood Spider 0.55.0 targets Blood 0.0.27. Run `spider --help` for a compact command list. The [guide](guide.md) covers worked examples.
+Blood Spider 0.55.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
-`INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
+`INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. Spider reads [version 1 and 2 snapshots](../adaptive.md#use-existing-snapshots) and writes version 2. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
 
 | Command                                                              | Result                                                                                                                                                             |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,7 +18,7 @@ Blood Spider 0.55.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `batch jsonld [--type NAME]`                                         | [Read embedded JSON-LD](../jsonld.md#read-several-saved-pages) from a stream of saved pages and keep each page's items and issues                                  |
 | `frontier status DIR`, `frontier export DIR`                         | Print queue counts as JSON or stream one JSON record per completed URL.                                                                                            |
 | `discover INPUT`                                                     | [Find records](../discover.md) and inspect their sources, field evidence and pagination hints                                                                      |
-| `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed layouts](../memory.md). Use `--output FILE` to save them.                                                                           |
+| `learn SNAPSHOT SNAPSHOT ... --approve`                              | [Combine two to eight reviewed version 2 snapshots](../memory.md). Use `--output FILE` to save the memory file.                                                    |
 | `extract INPUT --memory FILE`                                        | Check the latest approved layout. Add `--recover-at 75` to allow supported replacements.                                                                           |
 | `collection INPUT [--text] [--filter-controls] [--large-file]`       | [Read a list or directory](../collections.md) with headings and linked text.                                                                                       |
 | `article INPUT [--text] [--large-file]`                              | [Read the main story](../articles.md) with metadata in JSON or print the body as plain text                                                                        |
@@ -44,9 +44,9 @@ Blood Spider 0.55.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `replay SNAPSHOT`                                                    | Extract the saved HTML offline. Use `--schema FILE` to try a new schema without the prior fingerprints                                                             |
 | `test SNAPSHOT`                                                      | Compare a fresh extraction of the saved page with its expected rows. `--against FILE` substitutes a local HTML file                                                |
 | `diff BEFORE AFTER`                                                  | Compare the schemas and expected rows of two snapshots without fetching or executing anything                                                                      |
-| `export DIR`                                                         | [Read a journal offline](../offline.md) and write JSON Lines. Select `--schema FILE`, `--css CSS`, `--xpath PATH`, `--articles` or `--discover`.                   |
+| `export DIR`                                                         | [Read a journal offline](../offline.md) as JSON Lines. Choose `--schema FILE`, `--css CSS`, `--xpath PATH`, `--articles`, `--collections`, or `--discover`.        |
 | `audit DIR --schema FILE`                                            | [Check page and field coverage](../audit.md) before exporting. Add `--min-coverage N` to set the minimum percentage of covered pages.                              |
-| `crawl URL`                                                          | Pages in breadth-first order, stories with `--articles` or extracted rows with `--css`, `--xpath` or `--schema`                                                    |
+| `crawl URL`                                                          | Visit pages in breadth-first order. Choose `--schema FILE`, `--css CSS`, `--xpath PATH`, `--articles`, `--collections`, or `--discover`.                           |
 | `mcp [--origin URL]`                                                 | Serve [offline tools](guide.md#connect-an-mcp-client) or [enable GET requests on one origin](../webmcp.md)                                                         |
 
 For saved HTML with duplicate attributes or omitted closing tags, [try `--repair-html`](../query.md#repair-common-html-omissions-in-saved-pages) on a query, a direct selector or a CSS or XPath batch.
@@ -61,7 +61,7 @@ Use `prose --markdown` to [keep table rows](../query.md#keep-a-table-in-a-story)
 
 ### Process saved pages in a batch
 
-Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`. With `--include-title`, the heading appears in the same string as the body.
+Use `./spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `./spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`./spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`. With `--include-title`, the heading appears in the same string as the body.
 
 For `batch article`, `batch collection`, `batch jsonld`, `batch markdown` and `batch prose`, send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
@@ -76,7 +76,7 @@ Each complete line produces one JSON object in order. The `article` and `collect
 
 Use [`batch jsonld --type Offer`](../jsonld.md#read-several-saved-pages) to look for nested offers on every page. Omit `--type` for root objects and graph members. The `jsonld` key holds `scripts`, `items`, and `issues`. A page with no matches or any script issues has `ok: false` and retains the report.
 
-The default limit is 2 MiB of HTML per page. For `batch article`, `batch collection`, `batch markdown` and `batch prose`, append `--large-file` to accept larger pages. A JSON string must still fit in 4 MiB including quotes and escapes, excluding the required LF or CRLF. For example, a 3 MiB page with many quotation marks might fit as a file but exceed the limit after encoding. Read that file with `spider markdown page.html --main --large-file`.
+The default limit is 2 MiB of HTML per page. For `batch article`, `batch collection`, `batch markdown` and `batch prose`, append `--large-file` to accept larger pages. A JSON string must still fit in 4 MiB including quotes and escapes, excluding the required LF or CRLF. For example, a 3 MiB page with many quotation marks might fit as a file but exceed the limit after encoding. Read that file with `./spider markdown page.html --main --large-file`.
 
 Check both the reply and the final status. The process exits with code 1 if any record has `ok: false`. An oversized line, a missing final newline or an I/O error stops the stream with code 2. Earlier lines can already have reached stdout.
 
@@ -107,29 +107,29 @@ The first reply has `data.price` of 29 and `status.price` of `recovered`. In the
 
 ### Reuse one selector across a batch
 
-Run `spider batch css SELECTOR` or `spider batch xpath PATH` to compile one selector before Spider reads the first line. These modes use the same selectors as `extract --values`, including attribute projections. They return one `values` array per page. An empty array means the selector matched no values. Invalid selectors stop the command with code 2.
+Run `./spider batch css SELECTOR` or `./spider batch xpath PATH` to compile one selector before Spider reads the first line. These modes use the same selectors as `extract --values`, including attribute projections. They return one `values` array per page. An empty array means the selector matched no values. Invalid selectors stop the command with code 2.
 
 ```sh
-printf '%s\n' '"<h2>Lake</h2>"' '"<p>None</p>"' | spider batch css h2
+printf '%s\n' '"<h2>Lake</h2>"' '"<p>None</p>"' | ./spider batch css h2
 # {"ok":true,"values":["Lake"]}
 # {"ok":true,"values":[]}
 ```
 
-Use `spider batch xpath '//a/@href'` to read raw link attributes. To resolve relative paths and filter destinations, use `batch links`.
+Use `./spider batch xpath '//a/@href'` to read raw link attributes. To resolve relative paths and filter destinations, use `batch links`.
 
 ### Collect links from saved pages
 
-Use `spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream.
+Use `./spider batch links BASE_URL` to resolve links without visiting them. Supply one absolute HTTP or HTTPS page URL as the base for the whole stream.
 
 ```sh
-printf '%s\n' '"<a href=\"../report\">Read</a>"' | spider batch links https://example.org/news/index
+printf '%s\n' '"<a href=\"../report\">Read</a>"' | ./spider batch links https://example.org/news/index
 # {"ok":true,"links":["https://example.org/report"]}
 ```
 
 For pages with different base URLs, omit `BASE_URL`. Each line must then be an object with exactly two strings, `url` and `html`. Spider resolves links independently for each line. A missing, duplicate or unexpected field produces `expected_page`. An unusable URL produces `invalid_url`. Encoding and size checks still apply.
 
 ```sh
-printf '%s\n' '{"url":"https://example.org/docs/","html":"<a href=faq>FAQ</a>"}' | spider batch links
+printf '%s\n' '{"url":"https://example.org/docs/","html":"<a href=faq>FAQ</a>"}' | ./spider batch links
 # {"ok":true,"links":["https://example.org/docs/faq"]}
 ```
 
@@ -157,11 +157,34 @@ Read the exit status before consuming an export. An `inspect` run that finds a f
 
 `--format markdown` creates a table. The `markdown` command converts the document itself.
 
-Use `--articles` to return the main story from each page as JSON or JSONL. Pages without a body contribute no record. Otherwise, a crawl without a selector or schema returns `url`, `html`, `depth` and HTTP `status` for each page. For JSONL, add `--stream` to emit each page as the crawl proceeds. With `--format markdown` the crawler renders document content, skips blank documents, adds a source URL before each page and separates pages with a horizontal rule. A page with no matching row selector contributes no rows to a crawl. With a matching row, a missing required field fails the check.
+By default, `crawl` and `export` return `url`, `html`, `depth`, and HTTP `status` for each page. With `--format markdown` and no selectors or schema, a crawl skips blank documents, adds the source URL before each page, and separates pages with a horizontal rule. With a schema, pages without matching rows contribute no rows. A missing required field in a matching row fails the check.
 
 `test` and `diff` produce a JSON object with `ok` and `changes`. Changes identify a key, field, reason, and the before and after text. The reasons include `added`, `removed`, `schema`, `structure`, `presence`, `value` and the failed field's status. A schema change can produce a diff even if the values match.
 
 When a valid page no longer matches the row selector, `test --against` and the `spider_compare` MCP tool report every previous key as `removed`. A new recording still requires at least one matching row.
+
+### Read articles, collections, or discovery reports
+
+To use a reader with `crawl` or `export`, choose one option below and omit `--css`, `--xpath`, and `--schema`. Each record includes the page URL in `source`. A crawl returns a JSON array by default. Use `--format jsonl` for JSON Lines or `--stream` to receive lines as the crawl proceeds. Journal exports always write JSON Lines to stdout.
+
+| Option          | Record payload                                  | Page without a match                         |
+| --------------- | ----------------------------------------------- | -------------------------------------------- |
+| `--articles`    | `article` with body text and metadata           | Skip the page if `article.text` is empty.    |
+| `--collections` | `collection` with text, block count, and region | Skip the page if `collection.text` is empty. |
+| `--discover`    | `discovery` with items, pagination, and issues  | Emit a report with `items: []`.              |
+
+For articles and collections, the command exits with `1` if every page has empty text. Discovery exits with `1` if no page has items or any report lists an issue.
+
+When `article` or `collection` finds no text on a single page, it returns a JSON object with empty `text` and zero `blocks`. With `--text`, they write no bytes. Both forms exit with `1`. In a [batch](#process-saved-pages-in-a-batch), each empty result keeps its place and has `ok: false`.
+
+Add [`--filter-controls`](../collections.md#omit-menus-and-filters) to `collection`, `batch collection`, `crawl URL --collections`, or `export DIR --collections` to omit likely menus and filters. Compare the text before and after filtering on a sample page.
+
+```sh
+./spider collection examples/catalog-controls.html --text
+./spider collection examples/catalog-controls.html --text --filter-controls
+```
+
+The filtered output keeps the heading and both book titles and drops the "Sort by price" and "Next" links.
 
 ## Extraction contracts
 
@@ -239,12 +262,13 @@ The native HTTP client reuses connections during a crawl of a plain HTTP origin.
 | `--stats FILE`         | Off     | Save [request counts and errors](../journal.md#inspect-missing-pages) as JSON.                                                                                                                                                   |
 | `--state FILE`         | Off     | Crawl only. Save a checkpoint after each completed batch                                                                                                                                                                         |
 | `--paginate`           | Off     | Follow a single [next page](../discover.md#inspect-pagination-and-crawl-pages) per page. Omit `--follow` and keep this flag on resume.                                                                                           |
-| `--discover`           | Off     | Crawl only. Emit a discovery report for each page in JSON or JSONL. Omit selectors and `--articles`.                                                                                                                             |
+| `--discover`           | Off     | Emit a [discovery report](../discover.md) for each page during a crawl or journal export, even if the page has no items.                                                                                                         |
 | `--follow CSS`         | Links   | Select the elements that supply links. Use the same selector on resume                                                                                                                                                           |
 | `--auto-throttle`      | Off     | Adapt the delay to the last batch duration, subject to the configured and robots minimums                                                                                                                                        |
-| `--collections`        | Off     | Read short links and headings during a [crawl or journal export](../collections.md#crawl-and-replay-a-directory).                                                                                                                |
+| `--collections`        | Off     | Read short links and headings during a [crawl or journal export](../collections.md#crawl-and-replay-a-directory). Skip pages without collection text.                                                                            |
+| `--filter-controls`    | Off     | With `--collections`, [omit likely menus, sorting links, and filters](../collections.md#omit-menus-and-filters) from the text. The crawler still follows links in the original document.                                         |
 | `--detail CSS`         | Off     | [Follow a listing and its detail links](../detail.md). Use with `--paginate` and `--schema FILE`. Only detail pages emit rows.                                                                                                   |
-| `--articles`           | Off     | Crawl only. Select article text and metadata. Omit the schema and selectors.                                                                                                                                                     |
+| `--articles`           | Off     | Extract [article text and metadata](../articles.md) during a crawl or journal export. Skip pages without body text.                                                                                                              |
 | `--stream`             | Off     | Write JSONL to stdout during the crawl. Incompatible with other formats or `--output`                                                                                                                                            |
 | `--resume`             | Off     | Crawl only. Replay and continue the specified state file or journal                                                                                                                                                              |
 

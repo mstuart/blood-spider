@@ -1,5 +1,9 @@
 # Blood Spider 0.55.0
 
+## Try the CLI offline
+
+Native downloads include the [examples](https://github.com/mstuart/blood-spider/tree/v0.55.0/examples). After extracting the archive, run `./spider test examples/regression.json` to check the saved page. Follow the [quickstart](https://github.com/mstuart/blood-spider/blob/v0.55.0/docs/pages/start.md) to catch a price that moved.
+
 ## Keep a footer total out of the last price
 
 Use `--repair-html` with [saved CSS and XPath queries](https://github.com/mstuart/blood-spider/blob/v0.55.0/docs/query.md#keep-a-footer-total-out-of-the-last-price) when a table omits closing tags and puts its rows directly under `table`. In [26 checks](https://github.com/mstuart/blood-spider/tree/v0.55.0/benchmarks/optional_markup#separate-direct-rows-from-a-footer), repaired queries returned 26 exact answers, up from 10. Defaults stayed unchanged.

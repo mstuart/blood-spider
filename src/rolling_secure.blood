@@ -13,7 +13,7 @@ priv fn mark_rolling_visit(plan: WavePlan, i: u64, mut state: Checkpoint) -> u64
     slot
 }
 
-priv fn commit_stream_reply(plan: WavePlan, i: u64, move reply: Reply,
+priv fn commit_stream_reply(plan: WavePlan, i: u64, move reply: Result<Reply, CrawlError>,
     mut stream: CrawlStream, spec: Contract, selection: CliSelection,
     mut emitted: RollingOutput, mut pool: Option<std.sys.PipeChild>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
@@ -35,7 +35,7 @@ priv fn commit_stream_reply(plan: WavePlan, i: u64, move reply: Reply,
 // that case so no request can be sent into a partially read window.
 priv fn drain_secure(mut child: std.sys.PipeChild, plan: WavePlan,
     mut session: CrawlSession, spec: Contract, selection: CliSelection,
-    mut emitted: RollingOutput) -> Vec<Reply>
+    mut emitted: RollingOutput) -> Vec<Result<Reply, CrawlError>>
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, http.Client } fails { Problem } {
     let urls = plan.urls.view_of()
     let pending = Vec.with_capacity<u64>(urls.len())
@@ -47,22 +47,21 @@ priv fn drain_secure(mut child: std.sys.PipeChild, plan: WavePlan,
     let frames = PoolFrames { bytes: std.bytes.Bytes.with_capacity(16384), deadline }
     let empty: Option<std.os.Fd> = .None
     defer close_store(move empty)
-    let saved: Vec<Reply> = []
+    let saved: Vec<Result<Reply, CrawlError>> = []
     for i in 0..urls.len() {
         let result = try {
             read_pool_frame(mut child, mut frames, i, PAGE_BYTES, false, empty, true)?
         } catch { e => fail problem("crawl failed ($e)") }
-        let reply = match move result {
-            .Ok(value) => move value,
-            .Err(error) => fail problem("crawl failed ($error)"),
-        }
-        if retryable(reply.status) && !reply.retry_after.is_empty() {
+        // Only validated per-URL codes 1 and 2 reach this point as errors.
+        // Keep them in order even behind a redirect that needs this helper.
+        if result is .Err(error) && !session.stream.opts.keep_going { fail problem("crawl failed ($error)") }
+        if result is .Ok(reply) && retryable(reply.status) && !reply.retry_after.is_empty() {
             fail problem("crawl failed (server requested backoff)")
         }
         if i+1 == urls.len() && frames.at != frames.bytes.len() { fail problem("trailing HTTPS data") }
-        if redirect_status(reply.status) || !saved.is_empty() { saved.push(move reply) }
+        if !saved.is_empty() || (result is .Ok(value) && redirect_status(value.status)) { saved.push(move result) }
         else {
-            commit_stream_reply(plan, i, move reply, mut session.stream, spec,
+            commit_stream_reply(plan, i, move result, mut session.stream, spec,
                 selection, mut emitted, mut session.pool)?
         }
     }

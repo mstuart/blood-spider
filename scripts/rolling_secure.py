@@ -195,8 +195,8 @@ if __name__ == "__main__":
     check_combined_write()
     with origin(True) as site:
         trial(site, binary, pool, [0.002] * 69, window=64, jobs=4, gate=64, extra=("--rolling",))
-        for flags in (("--rolling", "--keep-going"), ("--rolling", "--state", "unused")):
-            trial(site, binary, pool, [0.002] * 17, window=64, jobs=4, extra=flags, invalid=True)
+        trial(site, binary, pool, [0.002] * 17, window=64, jobs=4, extra=("--rolling", "--keep-going"))
+        trial(site, binary, pool, [0.002] * 17, window=64, jobs=4, extra=("--rolling", "--state", "unused"), invalid=True)
     with tempfile.TemporaryDirectory() as tmp, tls_server(Pages) as site:
         bad_suffix(binary, Path(tmp))
         site.packed = gzip.compress(b"x" * PAGE, compresslevel=1)

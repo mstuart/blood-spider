@@ -180,20 +180,20 @@ priv fn collect_wave(urls: [str], start: u64, depth: u64, origin: str, policy: P
         if next >= state.cursor || state.queue[next].url != urls[i] { fail .State }
         let slot = next
         next += 1
-        let first = match move reply {
-            .Ok(value) => move value,
-            .Err(error) => {
-                slot_failure(error, mut state.queue[slot], opts)?
-                continue
-            },
-        }
-        commit_reply(urls, i, move first, depth, origin, policy, opts, slot, mut state, mut index, mut pool)?
+        commit_reply(urls, i, move reply, depth, origin, policy, opts, slot, mut state, mut index, mut pool)?
     }
 }
 
-priv fn commit_reply(urls: [str], i: u64, move first: Reply, depth: u64, origin: str, policy: Policy,
+priv fn commit_reply(urls: [str], i: u64, move reply: Result<Reply, CrawlError>, depth: u64, origin: str, policy: Policy,
     opts: CrawlOptions, slot: u64, mut state: Checkpoint, mut index: Index, mut pool: Option<std.sys.PipeChild>)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, http.Client } fails { CrawlError } {
+    let first = match move reply {
+        .Ok(value) => move value,
+        .Err(error) => {
+            slot_failure(error, mut state.queue[slot], opts)?
+            return
+        },
+    }
     let result = try { finish_request(urls, i, move first, depth, origin, policy, opts, index, mut state.queue[slot], mut pool)? }
         catch { e => {
             if depth > 0 && skippable(e) { return }

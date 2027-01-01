@@ -88,13 +88,26 @@ Spider aligns rows by key and checks each field independently. A direct match ag
 
 Spider checks [row headers](adaptive.md#detect-a-recycled-row-key) across the approved layouts. If a heading belonged to only one key, seeing it under another key blocks that row's non-key fields. Approving the same heading under several keys makes it ambiguous. For a single unkeyed row with recorded headings, any approved heading can match.
 
-For a [table column](adaptive.md#follow-a-table-column), Spider checks the heading saved with each selector that still matches. For example, suppose you approve a table with **Stock** in the second column, then a layout without headings. If the second column now says **Orders**, Spider withholds the stock value. A missing or ambiguous heading also triggers review, even with `--recover-at 75`. If no layout recorded a heading, the ordinary field checks apply.
+For a [table column](adaptive.md#follow-a-table-column), Spider checks the heading saved with each selector that still matches. For example, suppose you approve a table with **Stock** in the second column, then a layout without headings. If the second column now says **Orders**, Spider withholds the stock value by default. [Opt in to column recovery](#recover-a-moved-column) if the same headings changed order. A missing or ambiguous heading also triggers review, even with `--recover-at 75`. If no layout recorded a heading, the ordinary field checks apply.
 
 When a saved selector still matches a [cell in an ARIA grid](adaptive.md#detect-a-recycled-aria-grid-cell), Spider checks the heading recorded for that selector. If the heading changed or disappeared, Spider withholds the value even when every selector points to the same cell.
 
-For a replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, accessible references, [fieldset legends](adaptive.md#check-a-form-field-against-its-label), [ARIA groups](adaptive.md#check-a-named-aria-group) and [form and region names](adaptive.md#check-which-form-owns-a-control) must still agree where present. Spider derives missing evidence from the trusted HTML in an older memory file. It rejects a stored group name that contradicts that HTML. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
+For an identity-based replacement, Spider looks for a unique [saved identity](adaptive.md#how-spider-checks-identity) within the same row. Every surviving selector and identity must point to the same element. Saved labels, column headings, accessible references, [fieldset legends](adaptive.md#check-a-form-field-against-its-label), [ARIA groups](adaptive.md#check-a-named-aria-group) and [form and region names](adaptive.md#check-which-form-owns-a-control) must still agree where present. Spider derives missing evidence from the trusted HTML in an older memory file. It rejects a stored group name that contradicts that HTML. A configured witness must select the proposed node uniquely. An invalid value or a missing projected attribute cannot pass.
 
-Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. Memory requires a matching identity even at 75. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
+For identity matches, Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
+
+## Recover a moved column
+
+Suppose **Orders** and **Stock** switch places. With `--recover-at 75`, Spider can follow **Stock** to its new position in the same keyed row. The field has status `recovered` and confidence `75`. Check its value and the supporting snapshot in `checks` before relying on the result. The default and thresholds of 76 or higher leave the moved value as `null` with status `drift`.
+
+Spider allows this recovery only under these conditions.
+
+- Approve at least one layout with a single row of unique headings in `thead` and one with no header row. Either approval order works. Every headed layout must agree on the field's heading.
+- Keep all selected rows in one rectangular table. Use `td` cells in `tbody` with no spans or explicit `headers`. The current page must have the same width and the same set of unique headings as each headed layout.
+- Use the same positional selector in every recording, either CSS `td:nth-child(2)` or XPath `./td[2]` for the second column. Read cell text without a witness. The saved cells, the current positional hit and the replacement must have no other identifying evidence, including classes, identity markers or product identifiers.
+- The current row must contain exactly one eligible cell under the saved heading. Spider applies the [single-snapshot column checks](adaptive.md#follow-a-table-column), including visibility and field type.
+
+The [offline comparison](../benchmarks/memory_columns.md) checks both approval orders across every permutation of four numeric columns.
 
 ## Maintain a memory file
 

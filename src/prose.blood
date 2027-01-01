@@ -431,7 +431,8 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag))
             let entry = ProseFrame { node, nested, authored, start: scan.blocks.len(),
                 in_cell: frame.in_cell || tag == "td",
-                owner: !nested && (prose_owner(tag) || (authored && tag == "table")), anchor: frame.anchor || tag == "a" }
+                owner: !nested && (prose_owner(tag) || (tag == "table" && (authored || prose_data_table(page, node)))),
+                anchor: frame.anchor || tag == "a" }
             stack.push(std.mem.replace(mut frame, move entry))
             cursor = page.first_child(node)
             continue

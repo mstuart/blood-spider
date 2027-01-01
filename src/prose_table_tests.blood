@@ -1,0 +1,59 @@
+namespace spider
+
+test "prose keeps a substantial grid of short cells as one block without THEAD" {
+    let header = "<tr><th>港</th><th>East</th><th>West</th><th>Total</th></tr>"
+    let rows = "<tr><td>東京</td><td>10</td><td>12</td><td>22</td></tr>".repeat(8)
+    let table = "<table><tbody>$header$rows</tbody></table>"
+    let html = "<article><p>Counts.</p><div>$table</div><p>Done.</p></article>"
+    let text = " 東京 10 12 22".repeat(8)
+    let md = "| 東京 | 10 | 12 | 22 |\n".repeat(8)
+    assert prose_text(html)? == "Counts.\n港 East West Total$text\nDone."
+    assert prose_markdown(html)? == "Counts.\n\n| 港 | East | West | Total |\n| --- | --- | --- | --- |\n$md\nDone.\n"
+}
+
+test "prose includes linked row labels, sparse cells and formatting under a table head" {
+    let head = "<thead><tr><th>Site</th><th></th></tr></thead>"
+    let row = "<tr><th><a href='/bay'>Bay</a></th><td>Eight <b>boats</b> at dawn</td></tr>"
+    let last = "<tr><th><a href='/port'>Port</a></th><td></td></tr>"
+    let html = "<div><table>$head<tbody>${row.repeat(10)}$last</tbody></table></div>"
+    let text = " Bay Eight boats at dawn".repeat(10)
+    let md = "| [Bay](/bay) | Eight **boats** at dawn |\n".repeat(10)
+    assert prose_text(html)? == "Site$text Port"
+    assert prose_markdown(html)? == "| Site |  |\n| --- | --- |\n$md| [Port](/port) |  |\n"
+}
+
+test "prose leaves small, malformed, nested and interactive grids to normal cell selection" {
+    let head = "<tr><th>Site</th><th>Status</th></tr>"
+    let row = "<tr><td>River</td><td>Open every morning</td></tr>"
+    let rows = row.repeat(10)
+    let cells = "<td>River</td><td>Open every morning</td>"
+    for body in [rows, "$head${row.repeat(2)}", "<thead>$row</thead>$rows", "$head$rows<tr><td>Short</td></tr>",
+        "$head$rows<tr><td colspan='2'>Merged</td></tr>", "$head$rows<tr><td rowspan='2'>A</td><td>B</td></tr>",
+        "$head$rows<tr hidden>$cells</tr>", "$head$rows<tr class='related'>$cells</tr>",
+        "$head$rows<tr><td>Hidden</td><td aria-hidden='true'>Draft</td></tr>",
+        "$head$rows<tr><td>Extra</td><td><table>$row</table></td></tr>",
+        "$head$rows<tr><td>Entry</td><td><input></td></tr>",
+        "$head$rows<tr><td>Entry</td><td><button>Apply</button></td></tr>",
+        "$head$rows<tr><td>Extra</td><td><span class='ad'>Offer</span></td></tr>"] {
+        let html = "<p>Before.</p><table>$body</table>"
+        assert prose_text(html)? == "Before."
+        assert prose_markdown(html)? == "Before.\n"
+    }
+    let long = "Crews will inspect the old dock before the service begins."
+    let fallback = "<table>$head$rows<tr><td colspan='2'>$long</td></tr></table>"
+    assert prose_text(fallback)? == long
+    assert prose_markdown(fallback)? == "$long\n"
+}
+
+test "prose does not promote navigation, layout tables or grids inside secondary modules" {
+    let head = "<tr><th>Site</th><th>Status</th></tr>"
+    let rows = "<tr><th><a href='/bay'>Bay</a></th><td>Eight boats at dawn</td></tr>".repeat(10)
+    let grid = "<table>$head$rows</table>"
+    let links = grid.replace("Bay", "See the latest local news")
+    for html in [links, "<form>$grid</form>", "<div class='sidebar'>$grid</div>",
+        "<div role='navigation'>$grid</div>", grid.replace("<table>", "<table class='layout'>"),
+        grid.replace("<table>", "<table role='presentation'>"), grid.replace("<table>", "<table class='comments'>")] {
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

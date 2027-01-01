@@ -1,0 +1,64 @@
+namespace spider
+
+// Only consider a table under ordinary document wrappers. In particular,
+// a second grid in a layout cell must never become an independent owner.
+priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
+    let node = table
+    for _ in 0..32 {
+        if node == page.root() { return true }
+        let tag = page.name(node)
+        if node != table && tag != "html" && tag != "body" && !prose_container(tag) { return false }
+        if !prose_column_allowed(page, node) || prose_form_control(page, node) { return false }
+        node = page.parent(node) ?? return false
+    }
+    false
+}
+
+// The Markdown writer skips hidden rows, accepts headerless tables and
+// flattens block content. For prose, require a simple data grid before
+// replacing the usual independent cell candidates with a single block.
+priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
+    let grid = MdGrid {}
+    if !md_rows(page, table, 0, mut grid) || !grid.header || grid.width < 2 ||
+        grid.width > 16 || grid.rows.len() < 9 || grid.caption.is_some() { return false }
+    if !prose_table_context(page, table) { return false }
+    let mark = article_marker(page, table)
+    if mark.contains("layout") || md_story_module(mark) || md_offscreen(page, table) { return false }
+    for node in page.descendants(table) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag != "thead" && tag != "tbody" && tag != "tr" && tag != "th" && tag != "td" &&
+            tag != "a" && tag != "span" && tag != "b" && tag != "strong" && tag != "em" &&
+            tag != "i" && tag != "small" && tag != "sup" && tag != "sub" && tag != "br" { return false }
+        // The scan treats every anchor as linked, while the word counter
+        // treats named bookmarks as plain. Avoid conflicting decisions.
+        if tag == "a" && !page.has_attr(node, "href") { return false }
+        if prose_omit(page, node) || !prose_column_allowed(page, node) ||
+            prose_form_control(page, node) || md_offscreen(page, node) { return false }
+    }
+    let plain = 0u64
+    let linked = 0u64
+    let filled = 0u64
+    for i in 0..grid.rows.len() {
+        let row = grid.rows[i].node
+        if i > 0 && page.parent(row) is .Some(group) && page.name(group) == "thead" { return false }
+        let first = true
+        let data = false
+        for cell in page.children(row) {
+            if !(page.kind(cell) is .Tag) { continue }
+            // THEAD alone is not evidence. Require an all-TH first row
+            // and allow a single row label before the data in later rows.
+            let heading = page.name(cell) == "th"
+            if (i == 0 && !heading) || (i > 0 && !first && heading) { return false }
+            first = false
+            let before = plain
+            if !prose_postback_text(page, cell, 0, false, mut plain, mut linked) { return false }
+            if !heading && plain > before { data = true }
+        }
+        if i == 0 {
+            if plain == 0 || linked > 0 { return false }
+            plain = 0
+        } else if data { filled += 1 }
+    }
+    filled >= 8 && plain >= 32 && linked * 3 <= plain
+}

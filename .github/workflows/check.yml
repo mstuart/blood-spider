@@ -56,9 +56,11 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/prose.json" "$d/layouts40.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts40.json" "$d/layouts41.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts41.json" "$d/layouts42.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts42.json" "$d/layouts43.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -70,10 +72,17 @@ jobs:
           python3 -IBS "$r/compare.py" --verify "$r/results.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
           python3 -IBS benchmarks/frontier_https/run.py --verify benchmarks/frontier_https/results.json
+      - name: Verify SQLite writer and small HTTPS window measurements
+        run: |
+          python3 -IBS benchmarks/frontier_store/test.py
+          python3 -IBS benchmarks/frontier_store/run.py --verify benchmarks/frontier_store/results.json
+          python3 -IBS benchmarks/small_rolling/test.py
+          python3 -IBS benchmarks/small_rolling/run_small.py --verify benchmarks/small_rolling/results.json
       - name: Check mixed-page schedules and connection reuse
         run: |
           r=benchmarks/mixed_rolling
@@ -309,6 +318,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng
           "$py" scripts/documents.py ./spider --test-ocr
           "$py" -B scripts/document_chart_levels.py
+          "$py" -B scripts/document_equations.py
           "$py" scripts/ops.py ./spider
           python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider

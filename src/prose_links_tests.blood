@@ -1,0 +1,73 @@
+namespace spider
+
+priv const LINK_LEAD: str = "We measured each crossing in the morning before the first tour boat arrived."
+priv const LINK_TAIL: str = "At sunset we repeated the survey using the same equipment and the same crew."
+priv const LINK_STOPS: str = "<li><a href='/east'>East Pier</a></li><li><a href='/west'>West Pier</a></li><li><a href='/old'>Old Wharf</a></li>"
+
+priv fn prose_link_example() -> str {
+    let head = "<tr><th>Dock</th><th>Depth</th><th>Width</th></tr>"
+    let first = "<tr><th><a href='/east'>East Pier</a></th><td>5</td><td>12</td></tr>"
+    let next = "<tr><th><a href='/west'>West Pier</a></th><td>3</td><td>10</td></tr>"
+    let last = "<tr><th><a href='/old'>Old Wharf</a></th><td>4</td><td>11</td></tr>"
+    "<table><thead>$head</thead><tbody>$first$next$last</tbody></table>"
+}
+
+test "linked lists and labelled data rows survive in order only inside the story" {
+    let list = "<ul>$LINK_STOPS</ul>"
+    let grid = prose_link_example()
+    let text = "Dock Depth Width East Pier 5 12 West Pier 3 10 Old Wharf 4 11"
+    let rows = "| [East Pier](/east) | 5 | 12 |\n| [West Pier](/west) | 3 | 10 |\n| [Old Wharf](/old) | 4 | 11 |"
+    let md = "| Dock | Depth | Width |\n| --- | --- | --- |\n$rows"
+    let bullets = "- [East Pier](/east)\n- [West Pier](/west)\n- [Old Wharf](/old)"
+    for wrap in ["<article>BODY</article>", "<main>BODY</main>", "<section itemprop='articleBody'>BODY</section>",
+        "<article><div class='markdown-body'>BODY</div></article>"] {
+        let page = wrap.replace("BODY", "<p>$LINK_LEAD</p>\nBLOCK<!-- note --><p>$LINK_TAIL</p>")
+        assert prose_text(page.replace("BLOCK", list))? == "$LINK_LEAD\nEast Pier\nWest Pier\nOld Wharf\n$LINK_TAIL"
+        assert prose_markdown(page.replace("BLOCK", list))? == "$LINK_LEAD\n\n$bullets\n\n$LINK_TAIL\n"
+        assert prose_text(page.replace("BLOCK", grid))? == "$LINK_LEAD\n$text\n$LINK_TAIL"
+        assert prose_markdown(page.replace("BLOCK", grid))? == "$LINK_LEAD\n\n$md\n\n$LINK_TAIL\n"
+        for block in [list.clone(), grid.clone()] {
+            let panel = "<aside class='related-content'><h2>See also</h2>$block</aside>"
+            let html = page.replace("BLOCK", panel)
+            assert prose_text(html)? == "$LINK_LEAD\n$LINK_TAIL"
+            assert prose_markdown(html)? == "$LINK_LEAD\n\n$LINK_TAIL\n"
+        }
+    }
+}
+
+test "linked blocks require adjacent visible paragraphs and no secondary or interactive signals" {
+    let lead = "<p>$LINK_LEAD</p>"
+    let tail = "<p>$LINK_TAIL</p>"
+    for block in ["<ol>$LINK_STOPS</ol>", prose_link_example()] {
+        let body = "$lead$block$tail"
+        assert prose_markdown("<main>$body</main>")?.contains("[West Pier](/west)")
+        for html in ["<div>$body</div>", "<article>$block$tail</article>", "<article>$lead$block</article>",
+            "<article><p>Start.</p>$block$tail</article>", "<article>$lead$block<p hidden>$LINK_TAIL</p></article>",
+            "<article>$lead<h2>More</h2>$block$tail</article>", "<main>$lead<div>$block</div>$tail</main>",
+            "<main class='site-nav'>$body</main>", "<div role='navigation'><article>$body</article></div>",
+            "<form><article>$body</article></form>", "<main aria-label='Related stories'>$body</main>",
+            "<main>${body.replace("<a ", "<a role='button' ")}</main>",
+            "<main>${body.replace("<a ", "<a aria-controls='more' ")}</main>",
+            "<main>${body.replace("<a ", "<a class='relatedLinks' ")}</main>",
+            "<main>${body.replace("/east", "#east")}</main>", "<main>${body.replace("/east", "/west")}</main>"] {
+            assert !prose_text(html)?.contains("West Pier")
+            assert !prose_markdown(html)?.contains("/west")
+        }
+    }
+}
+
+test "short lists, menus and incomplete linked grids do not become article blocks" {
+    let list = "<ul>$LINK_STOPS</ul>"
+    let grid = prose_link_example()
+    for block in [list.replace("<ul>", "<ul class='menu'>"), list.replace("<ul>", "<ul class='toc'>"),
+        list.replace("East Pier", "Home"), list.replace("East Pier", "West Pier"),
+        list.replace("<ul>", "<ul aria-label='Breadcrumbs'>"), list.replace("<li>", "<li aria-current='page'>"),
+        list.replace("<li><a href='/old'>Old Wharf</a></li>", ""),
+        list.replace("</li>", "<input></li>"), grid.replace("<th>Dock</th>", "<th></th>"),
+        grid.replace("<td>5</td>", "<td></td>"), grid.replace("12</td>", "<a href='/map'>12</a></td>"),
+        grid.replace("<tr>", "<tr class='site-nav'>"), grid.replace("<th><a", "<td><a").replace("</a></th>", "</a></td>")] {
+        let html = "<article><p>$LINK_LEAD</p>$block<p>$LINK_TAIL</p></article>"
+        assert !prose_text(html)?.contains("West Pier")
+        assert !prose_markdown(html)?.contains("/west")
+    }
+}

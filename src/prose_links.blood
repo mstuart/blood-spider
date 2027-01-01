@@ -1,0 +1,100 @@
+namespace spider
+
+// Apply the same visibility, control and navigation vetoes as a source
+// listing. A menu can also be labelled without a class or role.
+priv fn prose_links_allowed(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let label = signal(page, node, "aria-label", "")
+    if !label.is_empty() {
+        let mark = std.text.ascii_lower_str(label)
+        if prose_module(label) || md_secondary(mark) || md_recommendation_marker(mark) { return false }
+    }
+    prose_code_allowed(page, node) && !md_collection_marker(page, node) &&
+        !md_recommendation_marker(article_marker(page, node)) &&
+        !page.has_attr(node, "aria-current") && !page.has_attr(node, "aria-haspopup") &&
+        !page.has_attr(node, "aria-controls") && !page.has_attr(node, "aria-expanded")
+}
+
+// A bare list of links or a small grid cannot identify an article.
+// Require an immediate story parent, paragraph siblings on both sides
+// and no intervening layout, form, or secondary landmark.
+priv fn prose_links_context(page: bsoup.Soup, block: bsoup.Node) -> bool {
+    let parent = page.parent(block) ?? return false
+    let tag = page.name(parent)
+    if tag != "article" && tag != "main" && !md_story_body(page, parent, tag, article_marker(page, parent)) {
+        return false
+    }
+    prose_table_neighbor(page, block, true, true) && prose_table_neighbor(page, block, false, true) &&
+        prose_table_context(page, block, true)
+}
+
+// Exactly one ordinary link per item or row label. Reject repeated
+// destinations, jump menus and labels that consist entirely of spacing.
+priv fn prose_link_label(page: bsoup.Soup, item: bsoup.Node, minimum: u64,
+    mut paths: Set<str>, mut labels: Set<str>) -> bool {
+    if !prose_cell_wrapper(page, item, "a") { return false }
+    for link in page.children(item) {
+        if !(page.kind(link) is .Tag) { continue }
+        let href = page.attr(link, "href") ?? return false
+        if href.len() > 8192 || href.trim().starts_with("#") { return false }
+        let path = md_link(href.to_owned())
+        if path.is_empty() || !paths.insert(move path) { return false }
+        let label = page.clean_text(link)
+        let words = prose_size(label)
+        return words >= minimum && words <= 12 && labels.insert(move label)
+    }
+    false
+}
+
+// Promote only the direct LI children via the existing authored-list
+// path. Keep normal ownership and rendering for mixed or nested lists.
+priv fn prose_link_list(page: bsoup.Soup, list: bsoup.Node) -> bool {
+    if !prose_links_context(page, list) { return false }
+    let paths = Set.new<str>()
+    let labels = Set.new<str>()
+    for item in page.children(list) {
+        if page.kind(item) is .Text | .CData && !page.data(item).trim().is_empty() { return false }
+        if !(page.kind(item) is .Tag) { continue }
+        if paths.len() >= 12 || page.name(item) != "li" || !prose_links_allowed(page, item) { return false }
+        for node in page.descendants(item) {
+            if !(page.kind(node) is .Tag) { continue }
+            let name = page.name(node)
+            if name != "a" && name != "span" && name != "em" && name != "strong" && name != "b" && name != "i" {
+                return false
+            }
+            if !prose_links_allowed(page, node) { return false }
+        }
+        if !prose_link_label(page, item, 2, mut paths, mut labels) { return false }
+    }
+    paths.len() >= 3
+}
+
+// A row label may be as long as its two data values combined. Relax
+// ordinary table density only for complete grids with a distinct linked
+// TH in every row and no links in headings or data cells.
+priv fn prose_link_grid(page: bsoup.Soup, table: bsoup.Node, grid: MdGrid) -> bool {
+    if grid.width < 3 || grid.rows.len() < 4 || grid.rows.len() > 17 || !prose_links_context(page, table) {
+        return false
+    }
+    let anchors = 0u64
+    for node in page.descendants(table) {
+        if !(page.kind(node) is .Tag) { continue }
+        if !prose_links_allowed(page, node) { return false }
+        if page.name(node) == "a" { anchors += 1 }
+    }
+    if anchors + 1 != grid.rows.len() { return false }
+    let paths = Set.new<str>()
+    let labels = Set.new<str>()
+    for i in 0..grid.rows.len() {
+        let first = true
+        for cell in page.children(grid.rows[i].node) {
+            if !(page.kind(cell) is .Tag) { continue }
+            if i > 0 && first {
+                if page.name(cell) != "th" || !prose_link_label(page, cell, 1, mut paths, mut labels) {
+                    return false
+                }
+            } else if prose_size(page.clean_text(cell)) == 0 { return false }
+            first = false
+        }
+    }
+    true
+}

@@ -181,7 +181,7 @@ priv fn run_cli(cfg: Options) -> u8
     if cfg.command == "prose" {
         let doc = reader_document(cfg)?
         let out = try {
-            render_prose(mut doc, cfg.prose_markdown)?
+            render_prose(mut doc, cfg.prose_markdown, cfg.include_title)?
         } catch { e => fail problem("cannot read prose ($e)") }
         if !cfg.prose_markdown && !out.is_empty() { out.push("\n") }
         return write_result(cfg.output, out, if out.is_empty() { 1 } else { 0 })?
@@ -308,7 +308,7 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
         return serve_batch(args[1], args[2], .None, BatchFlags { repair_html: true })
     }
     if args.len() == 3 && args[0] == "batch" {
-        if args[2] == "--repair-html" || args[2] == "--large-file" { return 2 }
+        if args[2] == "--repair-html" || args[2] == "--large-file" || args[2] == "--include-title" { return 2 }
         if args[2].is_empty() || (args[1] != "links" && args[1] != "css" && args[1] != "xpath") { return 2 }
         return serve_batch(args[1], args[2])
     }

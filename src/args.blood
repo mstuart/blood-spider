@@ -27,7 +27,7 @@ priv const HELP: str = r#"spider 0.54.0 — extract web data and detect selector
   spider batch article [--large-file]
   spider batch jsonld [--type NAME]
   spider batch markdown [--main] [--large-file]
-  spider batch prose [--markdown] [--large-file]
+  spider batch prose [--include-title] [--markdown] [--large-file]
   spider batch collection [--filter-controls] [--large-file]
   spider batch links [BASE_URL]
   spider batch css SELECTOR [--repair-html]
@@ -38,7 +38,7 @@ priv const HELP: str = r#"spider 0.54.0 — extract web data and detect selector
   spider collection INPUT [--text] [--filter-controls] [--large-file] [--output FILE]
   spider article INPUT [--text] [--large-file] [--output FILE]
   spider markdown INPUT [--main] [--large-file] [--output FILE]
-  spider prose INPUT [--markdown] [--large-file] [--output FILE]
+  spider prose INPUT [--include-title] [--markdown] [--large-file] [--output FILE]
   spider refresh URL --cache FILE [--output HTML] [--timeout-ms N] [--retries N] [--delay-ms N]
   spider fetch URL [network options]
   spider extract INPUT [--values] (--css CSS [--attr NAME] | --xpath PATH [--attr NAME]
@@ -60,6 +60,7 @@ priv const HELP: str = r#"spider 0.54.0 — extract web data and detect selector
 
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 With --collections, add --filter-controls to omit likely menus, sorting and filters.
+With prose, --include-title prepends a unique visible story heading when available.
 For article, collection, prose and markdown, --large-file accepts saved HTML up to 4 MiB without a renderer.
 In batch, the same flag allows HTML over 2 MiB within the 4 MiB JSON line limit, including quotes and escapes.
 Fetch prints raw HTML. Crawl without a selector returns pages as JSON, JSONL or Markdown.
@@ -92,6 +93,7 @@ priv struct Options {
     large_file: bool = false
     main_only: bool = false
     prose_markdown: bool = false
+    include_title: bool = false
     repair_html: bool = false
     values: bool = false
     articles: bool = false
@@ -193,6 +195,7 @@ priv fn read_args(args: [str]) -> Options fails { Usage } {
             continue
         }
         if cmd == "markdown" && key == "--main" { cfg.main_only = true; continue }
+        if cmd == "prose" && key == "--include-title" { cfg.include_title = true; continue }
         if cmd == "prose" && key == "--markdown" { cfg.prose_markdown = true; continue }
         if reader_mode(cmd) && key == "--large-file" {
             if cfg.input.contains("://") || cfg.input == "-" { fail .Value }

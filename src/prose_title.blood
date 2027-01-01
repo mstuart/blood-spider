@@ -1,0 +1,100 @@
+namespace spider
+
+priv fn prose_title_allowed(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if inactive_markup(page, node) || md_offscreen(page, node) || prose_form_control(page, node) { return false }
+    let (_, secondary) = prose_signals(page, node, page.name(node), false, true)
+    let mark = article_marker(page, node)
+    !secondary && !md_secondary(mark) && !md_story_module(mark)
+}
+
+// Select the story that owns the extracted blocks. A broader landmark
+// must never supply its own heading for an article nested inside it.
+priv fn prose_title_scope(page: bsoup.Soup, first: bsoup.Node) -> Option<bsoup.Node> {
+    let node = first
+    let scope: Option<bsoup.Node> = .None
+    let landmark = false
+    for _ in 0..32 {
+        node = page.parent(node) ?? return .None
+        if node == page.root() { return scope }
+        if !prose_title_allowed(page, node) { return .None }
+        if landmark { continue }
+        let tag = page.name(node)
+        let role = signal(page, node, "role", "").trim()
+        if tag == "article" || tag == "main" || role.eq_ignore_ascii_case("article") ||
+            role.eq_ignore_ascii_case("main") {
+            scope = .Some(node)
+            landmark = true
+        } else if scope.is_none() && md_story_body(page, node, tag, article_marker(page, node)) {
+            scope = .Some(node)
+        }
+    }
+    .None
+}
+
+// Only consider a sibling on the path to the first block, optionally
+// inside a header or heading group. Do not descend into adjacent stories.
+// A second eligible heading or a heading after the story is ambiguous.
+priv fn prose_title_siblings(page: bsoup.Soup, parent: bsoup.Node, branch: bsoup.Node,
+    mut title: str, depth: u64 = 0, past_body: bool = false) -> bool {
+    let after = past_body
+    for child in page.children(parent) {
+        if child == branch { after = true; continue }
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if depth < 2 && (tag == "header" || tag == "hgroup") {
+            if prose_title_allowed(page, child) &&
+                !prose_title_siblings(page, child, branch, mut title, depth+1, after) { return false }
+            continue
+        }
+        if tag != "h1" || !prose_title_allowed(page, child) { continue }
+        let skipped: Vec<bsoup.Node> = []
+        let .Ok(text) = try prose_visible(page, child, true, mut skipped) else { return false }
+        if text.is_empty() { continue }
+        if after || !title.is_empty() || text.len() > 512 || prose_size(text) == 0 { return false }
+        for part in page.descendants(child) {
+            if page.kind(part) is .Tag && (page.name(part) == "a" || md_block(page.name(part))) { return false }
+        }
+        title.push(text)
+    }
+    true
+}
+
+priv fn prose_title(page: bsoup.Soup, blocks: [bsoup.Node]) -> str {
+    if blocks.is_empty() || blocks.len() >= 20000 { return "" }
+    let scope = prose_title_scope(page, blocks[0]) ?? return ""
+    if !md_story_within(page, blocks[blocks.len()-1], scope) { return "" }
+    let title = ""
+    let branch = blocks[0]
+    while branch != scope {
+        let parent = page.parent(branch) ?? return ""
+        if !prose_title_siblings(page, parent, branch, mut title) { return "" }
+        branch = parent
+    }
+    if title.is_empty() { return "" }
+    // Compare normalized visible text before Markdown adds formatting.
+    let skipped: Vec<bsoup.Node> = []
+    for block in blocks {
+        let .Ok(line) = try prose_visible(page, block, true, mut skipped) else { return "" }
+        if title.eq_ignore_ascii_case(line) { return "" }
+    }
+    move title
+}
+
+priv fn prose_with_title(mut page: bsoup.Soup, as_markdown: bool) -> str fails { ExtractError } {
+    let blocks = prose_reader_nodes(mut page)?
+    let title = prose_title(page, blocks.view_of())
+    let body = if as_markdown { prose_markdown_blocks(mut page, blocks.view_of())? }
+        else { prose_plain_blocks(page, blocks.view_of())? }
+    if title.is_empty() || body.is_empty() { return move body }
+    let prefix = if as_markdown {
+        // A trailing run of hashes after a space can close an ATX heading.
+        let literal = md_literal(title)
+        if literal.ends_with("#") && literal.contains(" #") {
+            literal = "${literal[0..literal.len()-1]}\\#"
+        }
+        "# $literal\n\n"
+    } else { "$title\n" }
+    if prefix.len() + body.len() > 4194304 { fail .Limit }
+    prefix.push(body)
+    move prefix
+}

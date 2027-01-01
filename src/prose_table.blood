@@ -16,7 +16,7 @@ priv fn prose_table_role(tag: str, role: str) -> bool {
 
 // A short grid can be part of an article too. Require a paragraph
 // on each side so a freestanding menu or widget cannot qualify.
-priv fn prose_table_neighbor(page: bsoup.Soup, table: bsoup.Node, before: bool) -> bool {
+priv fn prose_table_neighbor(page: bsoup.Soup, table: bsoup.Node, before: bool, links: bool = false) -> bool {
     let node = table
     for _ in 0..16 {
         let adjacent = if before { page.previous_sibling(node) } else { page.next_sibling(node) }
@@ -25,6 +25,7 @@ priv fn prose_table_neighbor(page: bsoup.Soup, table: bsoup.Node, before: bool) 
         if !(page.kind(node) is .Tag) { continue }
         if page.name(node) != "p" || prose_omit(page, node) || !prose_column_allowed(page, node, false, true) ||
             prose_form_control(page, node) || md_story_module(article_marker(page, node)) { return false }
+        if links && !prose_links_allowed(page, node) { return false }
         let plain = 0u64
         let linked = 0u64
         return prose_postback_text(page, node, 0, false, mut plain, mut linked) &&
@@ -35,13 +36,15 @@ priv fn prose_table_neighbor(page: bsoup.Soup, table: bsoup.Node, before: bool) 
 
 // Only consider a table under ordinary document wrappers. In particular,
 // a second grid in a layout cell must never become an independent owner.
-priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
+priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node, links: bool = false) -> bool {
     let node = table
     for _ in 0..32 {
         if node == page.root() { return true }
         let tag = page.name(node)
         if node != table && tag != "html" && tag != "body" && !prose_container(tag) { return false }
-        if !prose_column_allowed(page, node, false, node == table) || prose_form_control(page, node) ||
+        if links {
+            if !prose_links_allowed(page, node) { return false }
+        } else if !prose_column_allowed(page, node, false, node == table) || prose_form_control(page, node) ||
             md_story_module(article_marker(page, node)) { return false }
         node = page.parent(node) ?? return false
     }
@@ -97,7 +100,7 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
     let article = page.name(parent) == "article"
     let labels = !grid.header && prose_table_labels(page, table, parent, grid.rows[0].node)
     if !grid.header && !labels { return false }
-    if !article && !labels && grid.rows.len() < 9 { return false }
+    if !article && !labels && grid.rows.len() < 9 && (grid.width < 3 || grid.rows.len() < 4) { return false }
     let mark = article_marker(page, table)
     if mark.contains("layout") || md_offscreen(page, table) { return false }
     for node in page.descendants(table) {
@@ -142,7 +145,10 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
             plain = 0
         } else if data { filled += 1 }
     }
-    if linked * 3 > plain { return false }
+    if linked * 3 > plain || (!article && !labels && grid.rows.len() < 9) {
+        return linked > 0 && linked <= plain && filled + 1 == grid.rows.len() &&
+            prose_link_grid(page, table, grid)
+    }
     if labels { return filled >= 2 && plain >= 6 }
     if filled >= 8 && plain >= 32 { return true }
     article && filled >= 2 && plain >= 6 &&

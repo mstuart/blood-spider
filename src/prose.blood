@@ -475,7 +475,8 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             }
             let body = !nested && (tag == "div" || tag == "section") &&
                 page.name(frame.node) == "article" && prose_authored_body(page, node)
-            let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag))
+            let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag)) ||
+                (!nested && !frame.authored && (tag == "ul" || tag == "ol") && prose_link_list(page, node))
             let entry = ProseFrame { node, nested, authored, start: scan.blocks.len(),
                 in_cell: frame.in_cell || tag == "td",
                 owner: !nested && (prose_owner(tag) || (tag == "table" && (authored || prose_data_table(page, node)))),

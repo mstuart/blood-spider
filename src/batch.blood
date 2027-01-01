@@ -3,6 +3,7 @@ namespace spider
 @derive(Copy)
 priv struct BatchFlags {
     filtered: bool = false
+    include_title: bool = false
     large_file: bool = false
     repair_html: bool = false
 }
@@ -11,6 +12,10 @@ priv fn batch_reader_flags(mode: str, args: [str]) -> Option<BatchFlags> {
     let flags = BatchFlags {}
     for arg in args {
         if arg == "--large-file" && !flags.large_file { flags.large_file = true; continue }
+        if mode == "prose" && arg == "--include-title" && !flags.include_title {
+            flags.include_title = true
+            continue
+        }
         if flags.filtered { return .None }
         if (mode == "markdown" && arg == "--main") || (mode == "prose" && arg == "--markdown") ||
             (mode == "collection" && arg == "--filter-controls") {
@@ -77,12 +82,13 @@ priv fn batch_record(mode: str, raw: [u8], reader_arg: str = "", field: Option<P
         let ok = ld_complete(report)
         return BatchReply { ok, line: "{\"ok\":$ok,\"jsonld\":${std.json.encode(report)}}\n" }
     }
-    try { read_inline_page(html, mode, flags.filtered, flags.large_file)? } catch { e => batch_failure(e) }
+    try { read_inline_page(html, mode, flags.filtered, flags.large_file, flags.include_title)? } catch { e => batch_failure(e) }
 }
 
 // The offline MCP tool and JSON lines protocol expose the same payload.
 // Only the caller decides how to report a failed conversion.
-priv fn read_inline_page(html: str, mode: str, filtered: bool, large_file: bool = false) -> BatchReply fails { ExtractError } {
+priv fn read_inline_page(html: str, mode: str, filtered: bool, large_file: bool = false,
+    include_title: bool = false) -> BatchReply fails { ExtractError } {
     let large = large_file && html.len() > PAGE_BYTES
     if mode == "collection" {
         let list = if large { render_collection(large_reader_document(html, mode)?, filtered)? }
@@ -96,10 +102,8 @@ priv fn read_inline_page(html: str, mode: str, filtered: bool, large_file: bool 
         return BatchReply { ok, line: "{\"ok\":$ok,\"article\":${std.json.encode(story)}}\n" }
     }
     if mode == "prose" {
-        let content = if large {
-            let doc = large_reader_document(html, mode)?
-            render_prose(mut doc, filtered)?
-        } else if filtered { prose_markdown(html)? } else { prose_text(html)? }
+        let doc = Document { page: parse_prose_html(html, large)? }
+        let content = render_prose(mut doc, filtered, include_title)?
         let ok = !content.is_empty()
         let key = if filtered { "markdown" } else { "text" }
         return BatchReply { ok, line: "{\"ok\":$ok,\"$key\":${std.json.encode(content)}}\n" }

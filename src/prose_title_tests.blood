@@ -1,0 +1,58 @@
+namespace spider
+
+priv fn titled_prose(html: str, markdown: bool = false) -> str fails { ExtractError } {
+    let doc = Document { page: parse_prose_html(html)? }
+    render_prose(mut doc, markdown, true)?
+}
+
+test "prose title follows the selected blocks in explicit story layouts" {
+    let article = "<h1>East pier</h1><p>The ferry now leaves from the end of the pier.</p>"
+    for html in ["<article>$article</article>", "<main>$article</main>",
+        "<div itemprop='articleBody'>$article</div>", "<div role='article'>$article</div>",
+        "<article><div class='markdown-body'>$article</div></article>"] {
+        let body = prose_text(html)?
+        let md = prose_markdown(html)?
+        assert body == "The ferry now leaves from the end of the pier."
+        assert titled_prose(html)? == "East pier\n$body"
+        assert titled_prose(html, true)? == "# East pier\n\n$md"
+    }
+}
+
+test "prose title normalizes visible text and escapes Markdown heading delimiters" {
+    let head = "<header><hgroup><h1>  [East] <b>*pier*</b><br>&amp; &lt;port&gt;<i hidden>secret</i> ###</h1></hgroup></header>"
+    let html = "<h1>Outside</h1><article>$head<div itemprop='articleBody'><p>See <em>map</em>.</p></div></article>"
+    assert titled_prose(html)? == "[East] *pier* & <port> ###\nSee map."
+    assert titled_prose(html, true)? == "# \\[East\\] \\*pier\\* &amp; &lt;port&gt; ##\\#\n\nSee *map*.\n"
+}
+
+test "prose title never invents a story or borrows unrelated or duplicate headings" {
+    let head = "<h1>East pier</h1>"
+    let body = "<p>We walked to the ferry terminal before the first crossing.</p>"
+    for html in ["<article>$head</article>", "<title>Metadata</title><article>$body</article>",
+        "$head$body", "<main>$head<article>$body</article></main>",
+        "<article>$head$head$body</article>", "<article>$body$head</article>",
+        "<article><h1 hidden>Hidden</h1>$body</article>", "<main><h1 class='related'>News</h1>$body</main>",
+        "<article><h1 role='button'>Open menu</h1>$body</article>",
+        "<article><header aria-hidden='true'>$head</header>$body</article>",
+        "<article><header class='site-header'>$head</header>$body</article>",
+        "<main><aside>$head</aside>$body</main>", "<article><h1><a href='/'>Home</a></h1>$body</article>",
+        "<article>$head<h2>East <em>PIER</em></h2>$body</article>",
+        "<article><h1>${"x".repeat(513)}</h1>$body</article>"] {
+        assert titled_prose(html)? == prose_text(html)?
+        assert titled_prose(html, true)? == prose_markdown(html)?
+    }
+    let active = "<article><h1 style='display:none'>Draft</h1>$head$body</article>"
+    assert titled_prose(active)? == "East pier\n${prose_text(active)?}"
+}
+
+test "prose title options stay local to prose commands" {
+    assert !read_args(["prose", "f"])?.include_title
+    let cfg = read_args(["prose", "f", "--markdown", "--include-title", "--large-file"])?
+    assert cfg.prose_markdown && cfg.include_title && cfg.large_file
+    assert (try read_args(["prose", "f", "--include-title", "--include-title"])) is .Err(Usage.Duplicate)
+    assert batch_reader_flags("prose", ["--include-title", "--include-title"]) is .None
+    for mode in ["article", "collection", "markdown"] {
+        assert (try read_args([mode.clone(), "f", "--include-title"])) is .Err(_)
+        assert batch_reader_flags(mode, ["--include-title"]) is .None
+    }
+}

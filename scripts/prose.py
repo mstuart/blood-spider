@@ -27,6 +27,36 @@ def call(*args, expected=0, data=None):
     return reply.stdout
 
 
+def check_titles():
+    title = "Crossing times"
+    bare = f"<article><h1>{title}</h1></article>"
+    duplicate = RAW.replace(f"<h1>{title}</h1>", f"<h1>{title}</h1><h1>Second</h1>")
+    frames = [RAW, bare, duplicate, False, RAW]
+    data = "".join(json.dumps(x) + "\n" for x in frames)
+    for flags, key, body, prefix in [
+        ([], "text", TEXT, title + "\n"),
+        (["--markdown"], "markdown", MARKDOWN, f"# {title}\n\n"),
+    ]:
+        expected = prefix + body
+        assert call("prose", PAGE, "--include-title", *flags) == expected.rstrip("\n") + "\n"
+        rows = call("batch", "prose", *flags, "--include-title", data=data, expected=1)
+        first, empty, ambiguous, bad, last = map(json.loads, rows.splitlines())
+        assert first == last == {"ok": True, key: expected}
+        assert empty == {"ok": False, key: ""}
+        assert ambiguous == {"ok": True, key: body}
+        assert bad == {"ok": False, "error": "expected_string"}
+    large = json.dumps(RAW + " " * (2 << 20)) + "\n"
+    row = call("batch", "prose", "--include-title", data=large, expected=1)
+    assert json.loads(row) == {"ok": False, "error": "limit"}
+    row = call("batch", "prose", "--include-title", "--large-file", "--markdown", data=large)
+    assert json.loads(row) == {"ok": True, "markdown": f"# {title}\n\n{MARKDOWN}"}
+    call("prose", PAGE, "--include-title", "--include-title", expected=2)
+    call("batch", "prose", "--include-title", "--include-title", data="", expected=2)
+    for mode in ("collection", "article", "markdown"):
+        call(mode, PAGE, "--include-title", expected=2)
+        call("batch", mode, "--include-title", data="", expected=2)
+
+
 def check_postback_limits():
     # The heading occupies a block too. BRs inside the first paragraph
     # become soft lines rather than separate Markdown blocks.
@@ -60,6 +90,7 @@ def check_article_table():
     assert json.loads(values) == ["41", "29"]
 
 
+check_titles()
 check_article_table()
 check_postback_limits()
 with tempfile.TemporaryDirectory() as root:
@@ -84,6 +115,8 @@ with tempfile.TemporaryDirectory() as root:
     page.write_text(RAW + " " * (2 << 20), encoding="utf-8")
     call("prose", page, expected=2)
     assert call("prose", page, "--large-file", "--markdown") == MARKDOWN
+    assert call("prose", page, "--large-file", "--include-title", "--output", output) == ""
+    assert output.read_text(encoding="utf-8") == f"Crossing times\n{TEXT}\n"
     page.write_text(" " * ((4 << 20) + 1), encoding="utf-8")
     call("prose", page, "--large-file", expected=2)
     for option in ("--main", "--text", "--filter-controls"):
@@ -91,4 +124,4 @@ with tempfile.TemporaryDirectory() as root:
         call("batch", "prose", option, expected=2, data="")
     call("markdown", PAGE, "--markdown", expected=2)
 
-print("Verified prose, inline Markdown, empty input, size limits, and batch framing")
+print("Verified prose, optional titles, inline Markdown, empty input, size limits, and batch framing")

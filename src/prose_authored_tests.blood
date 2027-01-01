@@ -1,0 +1,30 @@
+namespace spider
+
+test "prose preserves linked sections inside a rendered article" {
+    let intro = "<p>First read the guide to setting up a working directory for this project.</p>"
+    let tail = "<p>After the build completes you can open the project in your editor.</p>"
+    let links = "<h2><a href='/guide'>Release notes</a></h2><ul><li><a href='/tools'>Editor tools</a></li></ul>"
+    let body = "$intro$links$tail"
+    let html = "<article><div class='notes markdown'>$body</div></article>"
+    assert prose_text(html)?.contains("Release notes\nEditor tools")
+    let md = prose_markdown(html)?
+    assert md.contains("## [Release notes](/guide)")
+    assert md.contains("- [Editor tools](/tools)")
+    for other in ["<article><div>$body</div></article>", "<div class='markdown'>$body</div>",
+        "<article><div class='markdown-body'>$links$intro</div></article>",
+        "<article><div class='markdown'>$intro<nav>$links</nav>$tail</div></article>",
+        "<article><div class='markdown'>$intro<ul class='menu'><li><a href='/tools'>Editor tools</a></li></ul>$tail</div></article>"] {
+        assert !prose_text(other)?.contains("Editor tools")
+        assert !prose_markdown(other)?.contains("Editor tools")
+    }
+}
+
+test "prose retains short cells and headers from a Markdown table" {
+    let cells = "<thead><tr><th>Plan</th><th>Price</th></tr></thead><tbody><tr><td>Free</td><td>0</td></tr></tbody>"
+    let body = "<p>Compare these options before choosing a plan that fits the project.</p><table>$cells</table><p>Next steps.</p>"
+    let html = "<article><section class='markdown-body'>$body</section></article>"
+    assert prose_text(html)?.contains("Plan Price Free 0")
+    let md = prose_markdown(html)?
+    assert md.contains("| Plan | Price |")
+    assert md.contains("| Free | 0 |")
+}

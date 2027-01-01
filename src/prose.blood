@@ -20,6 +20,7 @@ priv struct ProseFrame {
     linked: u64 = 0
     anchor: bool = false
     spacers: u64 = 0
+    authored: bool = false
     owner: bool = false
     nested: bool = false
     children: bool = false
@@ -320,10 +321,12 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         // An editor may pad links with nonbreaking spaces. If every
         // unlinked word is spacing, this is still a link-only block.
         // Keep the original layout counts for mixed prose and tables.
-        if plain == 0 || frame.linked > plain || (frame.linked > 0 && frame.spacers == plain) { return }
+        let authored = frame.authored && frame.owner && frame.words >= frame.spacers + 2
+        if !authored && (plain == 0 || frame.linked > plain ||
+            (frame.linked > 0 && frame.spacers == plain)) { return }
         let heading = tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
         let mass = if plain >= 8 && !heading { plain } else { 0u64 }
-        if mass == 0 && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
+        if mass == 0 && !authored && !heading && tag != "p" && tag != "li" && tag != "blockquote" { return }
         // A spacer isn't a third paragraph in a two-paragraph brief.
         // Keep the existing block boundaries in unmarked layouts.
         if tag == "p" && mass == 0 && page.parent(frame.node) is .Some(parent) &&
@@ -423,9 +426,12 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             if tag == "noindex" && prose_news_tail(page, frame, node, scan) { continue }
             if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
-            let entry = ProseFrame { node, nested, start: scan.blocks.len(),
+            let body = !nested && (tag == "div" || tag == "section") &&
+                page.name(frame.node) == "article" && prose_authored_body(page, node)
+            let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag))
+            let entry = ProseFrame { node, nested, authored, start: scan.blocks.len(),
                 in_cell: frame.in_cell || tag == "td",
-                owner: !nested && prose_owner(tag), anchor: frame.anchor || tag == "a" }
+                owner: !nested && (prose_owner(tag) || (authored && tag == "table")), anchor: frame.anchor || tag == "a" }
             stack.push(std.mem.replace(mut frame, move entry))
             cursor = page.first_child(node)
             continue
@@ -597,14 +603,14 @@ priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
             }
             if stack.len() >= 1024 { fail .Limit }
             let tag = page.name(node)
-            if render && (tag == "br" || tag == "li" || tag == "td" || md_block(tag)) { out.push(" ") }
+            if render && (tag == "br" || tag == "li" || tag == "td" || tag == "th" || md_block(tag)) { out.push(" ") }
             stack.push(node)
             cursor = page.first_child(node)
             continue
         }
         let node = stack.pop() ?? break
         let tag = page.name(node)
-        if render && (tag == "li" || tag == "td" || md_block(tag)) { out.push(" ") }
+        if render && (tag == "li" || tag == "td" || tag == "th" || md_block(tag)) { out.push(" ") }
         cursor = page.next_sibling(node)
     }
     clean_spaces(out)

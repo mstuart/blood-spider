@@ -1,0 +1,38 @@
+namespace spider
+
+// A renderer can turn an author's list of resources into something
+// indistinguishable from a site menu. Require a marked body directly
+// inside an article and at least two nonempty paragraph elements.
+priv fn prose_authored_body(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let classes = signal(page, node, "class", "")
+    if !classes.split_whitespace().any({ word => word == "markdown" || word == "markdown-body" }) {
+        return false
+    }
+    let (_, secondary) = prose_signals(page, node, page.name(node), false)
+    if secondary { return false }
+    let paragraphs = 0u64
+    for child in page.children(node) {
+        if page.name(child) == "p" && !prose_omit(page, child) && page.first_child(child).is_some() {
+            paragraphs += 1
+            if paragraphs == 2 { return true }
+        }
+    }
+    false
+}
+
+// Do not pass authorship through arbitrary wrappers, nested menus
+// or layout tables. An ordinary Markdown table has a head and a body.
+priv fn prose_authored_child(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool {
+    if tag != "p" && tag != "ul" && tag != "ol" && tag != "li" && tag != "table" &&
+        tag != "h2" && tag != "h3" && tag != "h4" && tag != "h5" && tag != "h6" { return false }
+    let (_, secondary) = prose_signals(page, node, tag, true)
+    if secondary { return false }
+    if tag != "table" { return true }
+    let head = false
+    let body = false
+    for child in page.children(node) {
+        if page.name(child) == "thead" { head = true }
+        if page.name(child) == "tbody" { body = true }
+    }
+    head && body && prose_mixed_safe(page, node, .Some(node))
+}

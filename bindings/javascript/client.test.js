@@ -287,6 +287,17 @@ test("invalid arguments and process errors reject the promise", async () => {
   );
 });
 
+test("spawn failures reject batches, sessions and crawls without crashing Node", () => {
+  const script = fileURLToPath(new URL("./spawn-cases.js", import.meta.url));
+  // Limit descriptors only in the disposable child, before it starts Node.
+  if (process.platform === "win32") {
+    execFileSync(process.execPath, [script], { timeout: 10000 });
+  } else {
+    execFileSync("/bin/sh", ["-c", 'ulimit -n 64 && exec "$@"', "sh",
+      process.execPath, script, "--exhaust-fds"], { timeout: 10000 });
+  }
+});
+
 test("malformed child output is rejected", {
   skip: !process.env.SPIDER_BAD_BIN,
 }, async () => {

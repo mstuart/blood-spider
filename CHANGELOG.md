@@ -1,17 +1,11 @@
-# Blood Spider 0.67.0
+# Blood Spider 0.68.0
 
-## Keep a list with the text that explains it
+## Read pages with less repeated work
 
-`markdown --focus` now keeps short reference lists with repeated glossary entries. It can also recover unlinked lists after a description or between two paragraphs. [Run the glossary example](https://github.com/mstuart/blood-spider/blob/v0.67.0/examples/README.md#keep-links-with-their-definitions).
+`markdown --focus` now keeps track of headings, navigation, and content as it walks a page. The command and output format stay the same. On two runs of 253 mixed pages, median paired time fell by 20.6% and 12.1% compared with 0.67. Spider matched every output and status on those pages and on 5,593 more. Individual timings varied.
 
-## Separate a product description from the rest of the store
+[Read several pages with one worker](https://github.com/mstuart/blood-spider/blob/v0.68.0/examples/README.md#read-several-pages-with-one-worker) using Python 3.10 or later. The example keeps filenames with the Markdown and shows how to continue after an empty page.
 
-The focus reader drops some large navigation menus, groups of customer reviews, related offers, and carousels in the site footer. If you need the reviews, use a selector or read the whole page with `markdown`. [Check a product offer](https://github.com/mstuart/blood-spider/blob/v0.67.0/docs/agents.md#check-a-product-offer) before importing a price.
+## Compare readers on your workload
 
-## Read a newsletter with a styled headline
-
-The article reader can match a headline with a styled first letter to the page title. One more newsletter returned a body in the 775-article replay. Five articles still came back empty.
-
-[Compare accuracy, throughput, and memory with Trafilatura and Go Readability](https://github.com/mstuart/blood-spider/blob/v0.67.0/benchmarks/regions/READERS67.md). The results include page losses and separate the original mixed-site comparison from development work.
-
-On [92 other WCXB sites](https://github.com/mstuart/blood-spider/tree/v0.67.0/benchmarks/wcxb/transfer), Spider scored higher on average and Trafilatura won more pages. Both runs returned text on every page.
+[Compare accuracy, throughput, and memory](https://github.com/mstuart/blood-spider/blob/v0.68.0/benchmarks/regions/READERS68.md). The report now includes article four-token F1 with a zero for every empty reply. Spider led Trafilatura on 775 articles combined and on the mixed groups. Trafilatura led on the 150-article group, and Go Readability used less retained memory by default on 388 mixed pages. These are results on known pages.

@@ -8,7 +8,7 @@ Start in the Blood Spider checkout with VS Code 1.90 or newer, Python 3.10 or ne
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.67.0.vsix
+code --install-extension editors/vscode/blood-spider-0.68.0.vsix
 ```
 
 Alternatively, choose **Extensions → … → Install from VSIX**. Set **Blood Spider › Executable** in user settings to the absolute path of the built binary if `spider` is outside your PATH. The extension uses a machine setting and disables itself in untrusted and virtual workspaces. It operates on local files.

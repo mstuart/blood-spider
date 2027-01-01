@@ -24,10 +24,9 @@ priv fn focus_story_prose(page: bsoup.Soup, scan: FocusPage, keep: [bool]) -> bo
 priv fn focus_navigation(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<bool>) {
     let stop = 0u64
     let story = false
-    for i in 0..scan.spans.len() {
+    for i in scan.menus {
         let nav = scan.spans[i]
-        if nav.first < stop || nav.end-nav.first < 16 || (nav.flags & 2) == 0 ||
-            (nav.flags & (1024u64 | 2048)) != 0 || page.name(nav.node) != "nav" { continue }
+        if nav.first < stop || nav.end-nav.first < 16 || (nav.flags & (1024u64 | 2048)) != 0 { continue }
         stop = nav.end
         if scan.sums[stop].long != scan.sums[nav.first].long { continue }
         let links = 0u64
@@ -37,7 +36,8 @@ priv fn focus_navigation(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<bool>)
             let span = scan.spans[j]
             if span.first >= stop { break }
             if span.first < next || span.first == span.end { continue }
-            if page.has_attr(span.node,"href") && tag_name(page,span.node).contains("-") {
+            let tag = page.name(span.node)
+            if tag.len() <= 128 && tag.contains("-") && page.has_attr(span.node,"href") {
                 links += 1
                 next = span.end
             }

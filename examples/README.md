@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.67.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.68.0`.
 
 ## Catch a crossed-out price
 
@@ -101,6 +101,28 @@ The [harbor guide](harbor-guide.html) contains directions, a boarding table, and
 Before importing the results, check that the fish market still pairs with West Pier and the botanical garden with North Pier. If a table cell is required, select it directly from the HTML.
 
 Run the same comparison in [Python](../bindings/python/README.md#read-a-mixed-layout), [Node.js](../bindings/javascript/README.md#read-a-mixed-layout), or [Rust](../bindings/rust/README.md#read-a-mixed-layout). Each client reads the guide and an empty page in one session. Expect `Empty Markdown` for the second page. For an agent, [check the destination and pier together](../docs/agents.md#choose-what-to-send-to-the-model).
+
+## Read several pages with one worker
+
+Run the [Python example](focus_batch.py) with Python 3.10 or later. It uses only the standard library and the Spider executable. The command reads both pages in one process and prints one JSON object per file, in order.
+
+```sh
+python3 examples/focus_batch.py examples/harbor-guide.html examples/harbor-glossary.html
+```
+
+Look for `North Pier` in the first record and `[Tide tables](/tides)` in the second. Each has a `file` field, a `status` of `ok`, and a `markdown` field.
+
+To see how the worker handles a gap, create a page with no visible text. Use a POSIX shell from the same folder.
+
+```sh
+sample=$(mktemp -d)
+printf '%s\n' '<main hidden>Closed for repairs</main>' > "$sample/closed.html"
+python3 examples/focus_batch.py examples/harbor-guide.html "$sample/closed.html" examples/harbor-glossary.html
+```
+
+The middle record has `"status": "empty"` and no Markdown. The last record still contains the glossary. The example exits with `1` to flag the incomplete batch. It exits with `0` if all records have content and `2` if the batch cannot finish. Discard partial output after a fatal failure.
+
+The example accepts local UTF-8 files up to 2 MiB each. It sends one JSON string per line to `spider batch markdown --focus`, waits for the reply, then reads the next file. The Python client adds the filename. Set `SPIDER_BIN` if the executable is elsewhere.
 
 ## Keep links with their definitions
 

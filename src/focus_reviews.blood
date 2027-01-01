@@ -32,10 +32,13 @@ priv fn focus_product_reviews(page: bsoup.Soup, scan: FocusPage, selected: [u64]
         let before = scan.sums[span.first]
         let after = scan.sums[span.end]
         if after.bytes-before.bytes < 240 { continue }
+        let sibling = description == .Some(span.parent)
+        let prose = after.long-before.long >= 2 && selected[span.end]-selected[span.first] >= 2
+        if !sibling && !prose { continue }
         let tag = page.name(span.node)
         if tag != "article" && tag != "section" && tag != "div" { continue }
         let mark = article_marker(page,span.node)
-        if description == .Some(span.parent) &&
+        if sibling && mark.contains("reviews") &&
             mark.split_whitespace().any({ word => word == "product-reviews" || word == "tab-reviews" ||
                 word == "woocommerce-tabs-panel--reviews" }) {
             stop = span.end
@@ -44,7 +47,7 @@ priv fn focus_product_reviews(page: bsoup.Soup, scan: FocusPage, selected: [u64]
             }
             continue
         }
-        if after.long-before.long < 2 || selected[span.end]-selected[span.first] < 2 { continue }
+        if !prose { continue }
         if !md_product_detail(mark) {
             if tag != "article" || (span.flags & 2048) == 0 || mark.contains("review") { continue }
             let parent = article_marker(page,scan.spans[span.parent].node)

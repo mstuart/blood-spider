@@ -18,6 +18,16 @@ def group(ids):
 
 
 class Groups(unittest.TestCase):
+    def test_four_token_page_mean_counts_abstentions_and_repetitions(self):
+        self.assertEqual(c.four_per_page([row("one two three four"), row("")]), 0.5)
+        self.assertEqual(c.four_per_page([[10, 0, 0, 2, 1, 3], [10, 0, 0, 0, 0, 4]]), 0.25)
+        pages, readers = group([("a", "a.test"), ("b", "b.test")])
+        readers["spider"][1] = row("")
+        self.assertNotIn("mean_page_four_f1", c.compare(pages, readers))
+        report = c.compare(pages, readers, page_scores=True)
+        self.assertEqual(report["mean_page_four_f1"], dict(spider=0.5, previous=0, trafilatura=1))
+
+
     def test_pooled_scores_weight_each_article_and_keep_abstentions(self):
         first = group([("a", "x"), ("b", "x")])
         more = group([("c", "y")])

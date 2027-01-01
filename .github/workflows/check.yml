@@ -461,6 +461,33 @@ jobs:
               raise ValueError("Transfer rows changed between runs")
           PYTHON
           python3 -IBS "$sites/development.py" --verify "$sites/development.json"
+          a=benchmarks/reader_throughput
+          r=benchmarks/regions
+          c=benchmarks/wcxb/readers64
+          g=benchmarks/wcxb/guides65
+          python3 -IBS "$g/replay.py" --pair 67-68 --verify "$g/results68.json"
+          python3 -IBS "$g/peer.py" --pair 67-68 --reference "$g/results68.json" --verify "$g/peer68.json"
+          python3 -IBS "$c/compare.py" --verify "$c/results68.json"
+          python3 -IBS "$g/go_peer.py" --reference "$c/results68.json" --verify "$g/go68.json"
+          python3 -IBS "$a/mixed.py" --pair 67-68 --verify "$a/mixed68.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed68.json" --pair 67-68 --verify "$a/paired68.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus68.json"
+          python3 -IBS "$r/compare_development.py" "$r/focus67.json" "$r/focus68.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus68.json" --verify "$r/efficiency68.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all68.json"
+          python3 -IBS "$r/compare_readers.py" "$a/all68.json" "$r/focus68.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all68.json" --verify "$a/retained68.json"
+          python3 -IBS "$a/peer_go/compare.py" --reference "$a/all68.json" --verify "$a/peer_go/results68.json"
+          python3 -IBS "$g/cohorts.py" --pair 67-68 --verify "$g/cohorts68.json"
+          python3 -IBS "$g/repeat.py" --pair 67-68 --reference "$g/results68.json" --verify "$g/repeat68.json"
+          sites=benchmarks/wcxb/mixed_sites
+          python3 -IBS "$sites/test_unchanged.py"
+          sha=448497b6801985bac25e29ef24469d2dd14620103180ac38beb33d7c52e589fb
+          python3 -IBS "$sites/unchanged.py" --verify "$sites/unchanged.json" --after-sha256 "$sha"
+          python3 -IBS "$sites/unchanged.py" --verify "$sites/unchanged-repeat.json" --after-sha256 "$sha"
+          python3 -IBS "$sites/test_cost.py"
+          python3 -IBS "$sites/cost.py" --verify "$sites/cost.json" --after-sha256 "$sha"
+          python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all68.json" --verify "$a/peer_go/trim68.json"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

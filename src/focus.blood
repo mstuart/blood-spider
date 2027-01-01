@@ -32,6 +32,10 @@ priv struct FocusPage {
     spans: Vec<FocusSpan> = []
     runs: Vec<FocusRun> = []
     sums: Vec<FocusSum> = []
+    // Sparse preorder indexes. Each element goes in at most one.
+    headings: Vec<u64> = []
+    units: Vec<u64> = []
+    menus: Vec<u64> = []
     heading: Option<u64> = .None
     peak: u64 = 0
     longest: u64 = 0
@@ -43,24 +47,62 @@ priv fn focus_has(mark: str, words: [str]) -> bool {
     false
 }
 
-// Bit order matches GROUPS and MARKS in the offline trainer.
-priv fn focus_flags(tag: str, mark: str, parent: u64) -> u64 {
-    let flags = parent
-    if tag == "a" { flags = flags | 1 }
-    if tag == "nav" || tag == "footer" { flags = flags | 2 }
-    if tag == "header" { flags = flags | 4 }
-    if tag == "aside" { flags = flags | 8 }
-    if tag == "h1" { flags = flags | 16 }
-    if tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6" { flags = flags | 32 }
-    if tag == "li" || tag == "dt" || tag == "dd" { flags = flags | 64 }
-    if tag == "td" || tag == "th" { flags = flags | 128 }
-    if tag == "p" || tag == "pre" || tag == "blockquote" { flags = flags | 256 }
-    if tag == "form" || tag == "button" { flags = flags | 512 }
-    if tag == "article" { flags = flags | 1024 }
-    if tag == "main" { flags = flags | 2048 }
-    if tag == "code" { flags = flags | 4096 }
-    if tag == "figure" || tag == "figcaption" { flags = flags | 8192 }
-    if tag == "strong" || tag == "b" { flags = flags | 16384 }
+// Record direct tags for the completion passes before inheriting any
+// ancestor bits. Bit order matches GROUPS and MARKS in the offline trainer.
+priv fn focus_tag(mut scan: FocusPage, tag: str) -> u64 {
+    let i = scan.spans.len()
+    match tag {
+        "div" | "span" => 0u64,
+        "a" => 1u64,
+        "p" | "pre" => { scan.units.push(i); 256u64 },
+        "li" | "dt" | "dd" => 64u64,
+        "ul" | "ol" | "table" | "tr" => { scan.units.push(i); 0u64 },
+        "td" | "th" => 128u64,
+        "strong" | "b" => 16384u64,
+        "h1" => {
+            if scan.heading is .None { scan.heading = .Some(scan.runs.len()) }
+            scan.headings.push(i)
+            16u64
+        },
+        "h2" | "h3" => { scan.headings.push(i); 32u64 },
+        "h4" | "h5" | "h6" => 32u64,
+        "nav" => { scan.menus.push(i); 2u64 },
+        "footer" => 2u64,
+        "header" => 4u64,
+        "aside" => 8u64,
+        "blockquote" => 256u64,
+        "form" | "button" => 512u64,
+        "article" => 1024u64,
+        "main" => 2048u64,
+        "code" => 4096u64,
+        "figure" | "figcaption" => 8192u64,
+        _ => 0u64,
+    }
+}
+
+// Preserve signal's byte limit. The substring tests use no spaces, so
+// blank fields and padding around a single class or ID cannot match.
+priv fn focus_marker(page: bsoup.Soup, node: bsoup.Node) -> str {
+    let classes = page.attr(node,"class") ?? ""
+    let id = page.attr(node,"id") ?? ""
+    let role = page.attr(node,"role") ?? ""
+    let has_id = !id.is_empty() && id.len() <= 256
+    let has_role = !role.is_empty() && role.len() <= 256
+    let has_classes = !classes.is_empty() && classes.len() <= 256
+    if !has_id && !has_role {
+        if !has_classes { return "" }
+        return std.text.ascii_lower_str(classes.to_owned())
+    }
+    if !has_classes && !has_role { return std.text.ascii_lower_str(id.to_owned()) }
+    let raw = ""
+    if has_id { raw.push(id) }
+    if has_classes { raw.push(" "); raw.push(classes) }
+    if has_role { raw.push(" "); raw.push(role) }
+    std.text.ascii_lower_str(raw)
+}
+
+priv fn focus_flags(mark: str, inherited: u64) -> u64 {
+    let flags = inherited
     if mark.is_empty() { return flags }
     if (flags & 32768) == 0 && focus_has(mark, ["main","content","entry","article","story","post",
         "body","text","detail","topic","message","comment","answer","review","thread"]) {
@@ -93,6 +135,16 @@ priv fn focus_run(mut scan: FocusPage, node: bsoup.Node, span: u64, size: u64) {
     scan.sums.push(sum)
 }
 
+// inactive_markup already checks the hidden and inert attributes and
+// non-content tags. Keep visible struck text even when styled as inactive.
+priv fn focus_skip(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool {
+    match tag {
+        "head" | "svg" | "canvas" | "iframe" | "select" | "textarea" | "option" | "img" => true,
+        "s" | "del" | "strike" => page.has_attr(node,"hidden") || page.has_attr(node,"inert"),
+        _ => inactive_markup(page,node) || (tag == "div" && md_offscreen(page,node)),
+    }
+}
+
 // Keep the source intact until the model has accepted a nonempty selection.
 // Resource-heavy and very shallow documents use the existing main reader.
 priv fn focus_scan(page: bsoup.Soup, mut scan: FocusPage, mut skipped: Vec<bsoup.Node>) -> bool {
@@ -103,33 +155,31 @@ priv fn focus_scan(page: bsoup.Soup, mut scan: FocusPage, mut skipped: Vec<bsoup
     let cursor = page.first_child(root)
     loop {
         if cursor is .Some(node) {
-            cursor = page.next_sibling(node)
-            if page.kind(node) is .Text | .CData {
+            let kind = page.kind(node)
+            if kind is .Text | .CData {
+                cursor = page.next_sibling(node)
                 let size = page.data(node).trim().len()
                 if size == 0 { continue }
                 if scan.runs.len() >= 65536 { return false }
                 focus_run(mut scan, node, at, size)
                 continue
             }
-            if !(page.kind(node) is .Tag) { continue }
-            let tag = tag_name(page,node)
-            if md_skip(page,node) || page.has_attr(node,"inert") || tag == "svg" || tag == "canvas" ||
-                tag == "iframe" || tag == "select" || tag == "textarea" || tag == "option" || tag == "img" ||
-                (tag == "div" && md_offscreen(page,node)) ||
-                (tag != "s" && tag != "del" && tag != "strike" && inactive_markup(page,node)) {
+            if !(kind is .Tag) {
+                cursor = page.next_sibling(node)
+                continue
+            }
+            let tag = page.name(node)
+            if focus_skip(page,node,tag) {
+                cursor = page.next_sibling(node)
                 skipped.push(node)
                 continue
             }
             let parent = scan.spans[at]
             if parent.depth >= MD_MAX_DEPTH-1 || scan.spans.len() >= 131072 { return false }
-            if tag == "h1" && scan.heading is .None { scan.heading = .Some(scan.runs.len()) }
-            let classes = signal(page,node,"class","")
-            let id = signal(page,node,"id","")
-            let role = signal(page,node,"role","")
-            let mark = if classes.is_empty() && id.is_empty() && role.is_empty() { "" }
-                else { std.text.ascii_lower_str("$id $classes $role") }
+            let mark = focus_marker(page,node)
             if !scan.reviews && mark.contains("reviews") { scan.reviews = true }
-            let flags = focus_flags(tag,mark,parent.flags)
+            let tag_bits = focus_tag(mut scan,tag)
+            let flags = focus_flags(mark,parent.flags | tag_bits)
             let depth = if at == 0 { 0u64 } else { parent.depth+1 }
             let child = FocusSpan { node, parent: at, first: scan.runs.len(), depth, flags, header_cell: tag == "th" }
             at = scan.spans.len()
@@ -220,7 +270,8 @@ priv fn focus_features(scan: FocusPage, i: u64, mut x: Vec<u64>) {
 // Complete semantic units in a second pass. Test the original decisions so
 // overlapping ancestors cannot keep expanding a selection through the page.
 priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
-    for span in scan.spans {
+    for index in scan.units {
+        let span = scan.spans[index]
         let a = span.first
         let b = span.end
         if b <= a || b-a > 256 { continue }
@@ -245,12 +296,11 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         for i in a..b { keep[i] = true }
     }
     // A short section title introduces the next block within the same parent.
-    for span in scan.spans {
+    for index in scan.headings {
+        let span = scan.spans[index]
         let a = span.first
         let b = span.end
         if b <= a || b-a > 8 || b >= scan.spans[span.parent].end || !keep[b] { continue }
-        let tag = page.name(span.node)
-        if tag != "h1" && tag != "h2" && tag != "h3" { continue }
         if scan.sums[b].linked != scan.sums[a].linked { continue }
         for i in a..b { keep[i] = true }
     }
@@ -259,10 +309,14 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
 // Separators between unselected links can receive high scores even when
 // the labels themselves do not. Require content before mutating the DOM.
 priv fn focus_has_text(value: str) -> bool {
-    let clean = clean_spaces(value)
-    for i in 0..clean.len() {
-        let c = clean.byte(i)
+    // clean_spaces only turns NBSP into ASCII space and folds ASCII
+    // whitespace. Ignore the same bytes without building a second string.
+    let i = 0u64
+    while i < value.len() {
+        let c = value.byte(i)
+        if c == 194 && i+1 < value.len() && value.byte(i+1) == 160 { i += 2; continue }
         if c >= 128 || std.text.is_ascii_alnum(c) { return true }
+        i += 1
     }
     false
 }

@@ -4,6 +4,7 @@
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
@@ -44,6 +45,31 @@ class Offline(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.write("page.html", A + B)
         self.write("catalog.json", CATALOG)
+
+    def test_batch_example_preserves_each_file_after_an_empty_reply(self):
+        script = EXAMPLES / "focus_batch.py"
+        guide, glossary = EXAMPLES / "harbor-guide.html", EXAMPLES / "harbor-glossary.html"
+        empty, invalid = self.folder / "closed.html", self.folder / "invalid.html"
+        empty.write_text("<main hidden>Do not import</main>", encoding="utf-8")
+        invalid.write_bytes(b"\xff")
+        env = dict(os.environ, SPIDER_BIN=str(self.binary))
+
+        def read(paths, code):
+            result = subprocess.run([sys.executable, "-IBS", script, *paths], env=env, cwd=self.folder,
+                                    capture_output=True, check=False, timeout=20)
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertEqual(result.stderr, b"")
+            rows = [json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual([r["file"] for r in rows], list(map(str, paths)))
+            return rows
+
+        good = read([guide, glossary], 0)
+        self.assertIn("North Pier", good[0]["markdown"])
+        self.assertIn("[Tide tables](/tides)", good[1]["markdown"])
+        mixed = read([guide, empty, invalid, self.folder / "absent.html", glossary], 1)
+        self.assertEqual([mixed[0], mixed[-1]], good)
+        self.assertEqual(mixed[1], {"file": str(empty), "status": "empty"})
+        self.assertEqual([r["error"] for r in mixed[2:4]], ["invalid_utf8", "file_not_found"])
 
     def test_corrected_boarding_point(self):
         page = EXAMPLES / "connection-table.html"

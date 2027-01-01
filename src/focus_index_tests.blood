@@ -1,0 +1,81 @@
+namespace spider
+
+test "focus indexes direct tags in preorder while descendants inherit model bits" {
+    let menu = "<footer><nav><a><span>Map</span></a></nav></footer>"
+    let hidden = "<section hidden><nav>Skip</nav><h1>Skip</h1><p>Skip</p></section>"
+    let titles = "<h1><em>Guide</em></h1><h2>Tools</h2><h4>Parts</h4><h3><b>Sizes</b></h3>"
+    let lists = "<ul><li><p>Large</p><ol><li>Small</li></ol></li></ul>"
+    let table = "<table><tr><th>Width</th><td>Length</td></tr></table>"
+    let page = parse_page("$menu$hidden<main>$titles$lists<blockquote>Note</blockquote><pre>Code</pre>$table</main>")?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    assert focus_scan(page,mut scan,mut skipped)
+    assert scan.menus.len() == 1 && page.name(scan.spans[scan.menus[0]].node) == "nav"
+    assert scan.spans[scan.runs[0].span].flags == (1u64 | 2)
+    assert scan.heading == .Some(1u64)
+    assert scan.spans[scan.runs[1].span].flags == (2048u64 | 16)
+    assert scan.spans[scan.runs[3].span].flags == (2048u64 | 32)
+    let headings = ["h1","h2","h3"]
+    assert scan.headings.len() == headings.len()
+    for i in 0..headings.len() { assert page.name(scan.spans[scan.headings[i]].node) == headings[i] }
+    let units = ["ul","p","ol","pre","table","tr"]
+    assert scan.units.len() == units.len()
+    for i in 0..units.len() { assert page.name(scan.spans[scan.units[i]].node) == units[i] }
+}
+
+test "focus preserves struck runs but respects hidden and inert subtrees" {
+    for tag in ["s","del","strike"] {
+        let struck = "<$tag style='text-decoration:line-through'>Old</$tag><$tag aria-hidden='true'>Price</$tag>"
+        let omitted = "<$tag hidden>Hidden</$tag><$tag inert>Inert</$tag><span aria-hidden='true'>Icon</span>"
+        let offscreen = "<div style='position:fixed;left:-9999px;top:-9999px'>Ad</div>"
+        let page = parse_page("<p>Start</p>$struck$omitted<!-- gap -->$offscreen<p>New</p><p>End</p>")?
+        let scan = FocusPage {}
+        let skipped: Vec<bsoup.Node> = []
+        assert focus_scan(page,mut scan,mut skipped)
+        let expected = ["Start","Old","Price","New","End"]
+        assert scan.runs.len() == expected.len()
+        for i in 0..expected.len() { assert page.data(scan.runs[i].node) == expected[i] }
+    }
+}
+
+test "focus bounds marker attributes independently and separates partial words" {
+    let padding = "é".repeat(124)
+    let limit = "REVIEWS-$padding"
+    assert limit.len() == 256
+    let too_long = "x$limit"
+    let split = "<div id='REVI' class='EWS'>A</div><div class='PRO' role='MO'>B</div>"
+    let mixed = "<div id='$too_long' class='MENU' role='Related'>C</div>"
+    let extra = "<div class='$too_long' id='Story'>D</div><div role='$too_long'>E</div>"
+    let page = parse_page("$split$mixed$extra")?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    assert focus_scan(page,mut scan,mut skipped)
+    assert !scan.reviews
+    assert scan.spans[scan.runs[0].span].flags == 0 && scan.spans[scan.runs[1].span].flags == 0
+    assert scan.spans[scan.runs[2].span].flags == (65536u64 | 131072)
+    assert scan.spans[scan.runs[3].span].flags == 32768 && scan.spans[scan.runs[4].span].flags == 0
+    let exact = parse_page("<div id='$limit'>A</div><div class='$limit'>B</div><div role='$limit'>C</div><div>D</div><div>E</div>")?
+    let accepted = FocusPage {}
+    assert focus_scan(exact,mut accepted,mut skipped)
+    assert accepted.reviews
+    for i in 0..3 { assert accepted.spans[accepted.runs[i].span].flags == 32768 }
+}
+
+test "focus tests heading ID presence independently of marker length" {
+    let prose = "<p>Drivers use the lamp to check that the route to the next station is clear.</p>"
+    let links = "<ul><li><a href='/map'>Map</a></li></ul>"
+    let entry = "<h2>Signal</h2>$prose$links"
+    let terms = entry.repeat(3)
+    assert !document_expands("<main>$terms</main>",2)?
+    for id in ["", "   ", "x".repeat(257)] {
+        let marked = terms.replace("<h2>","<h2 id='$id'>")
+        assert document_expands("<main>$marked</main>",2)?
+    }
+}
+
+test "focus skips repeated nonbreaking spaces without dropping neighboring text" {
+    assert !focus_has_text("\u{a0}\u{a0} - \t|\n\u{a0}")
+    assert focus_has_text("\u{a0}\u{a0}7")
+    assert focus_has_text("\u{a0}©")
+    assert focus_has_text("\u{202f}")
+}

@@ -39,6 +39,42 @@ const percent = (fraction) => `${(100 * fraction).toFixed(1)}%`;
 const speedRow = (reader, speed, pss) =>
   `<tr><th scope="row">${reader}</th><td>${speed.toFixed(1)}</td><td>${(pss / 1024).toFixed(1)}</td></tr>`;
 
+async function focusCosts(repo, prior) {
+  const [initial, repeat, cost, articles] = await Promise.all([
+    read("wcxb/mixed_sites/unchanged"),
+    read("wcxb/mixed_sites/unchanged-repeat"),
+    read("wcxb/mixed_sites/cost"),
+    read("wcxb/guides65/cohorts68"),
+  ]);
+  const build = cost.identity.binary_sha256;
+  if (
+    cost.identity.spider !== "spider 0.68.0" ||
+    articles.binaries.candidate.sha256 !== build ||
+    cost.summary.pages !== 253 ||
+    [initial, repeat].some(
+      (run) =>
+        run.identity.binary_sha256[0] !== prior ||
+        run.identity.binary_sha256[1] !== build ||
+        run.summary.pages !== cost.summary.pages ||
+        run.summary.rounds !== 12
+    )
+  ) {
+    throw new Error("Mismatched reader builds or workloads in the 0.68 report");
+  }
+  const savings = (run) =>
+    percent(1 - run.summary.median_paired_068_ns_over_067_ns);
+  const { spider, trafilatura } = cost.summary.timing.readers;
+  const four = articles.pooled.mean_page_four_f1;
+  return `<h3>How much time did Spider 0.68 save?</h3>
+<p>On 253 mixed pages, Spider 0.68 returned the same Markdown and statuses as 0.67. Median paired time fell by ${savings(initial)} in the first 12 pairs and ${savings(repeat)} in the next 12. Individual runs varied. The table compares both readers on those pages in a separate run.</p>
+<table class="spider-runs" aria-label="Spider 0.68 and Trafilatura on 253 mixed pages">
+<thead><tr><th scope="col">Reader</th><th scope="col">Pages/s</th><th scope="col">Retained MiB</th></tr></thead>
+<tbody>${speedRow("Spider 0.68", spider.pages_s, spider.median_retained_pss_kib)}${speedRow("Trafilatura", trafilatura.pages_s, trafilatura.median_retained_pss_kib)}</tbody></table>
+<p>On 775 articles, averaging four-token F1 by page gives Spider ${four.spider.toFixed(4)} and Trafilatura ${four.trafilatura.toFixed(4)}. This counts all five of Spider’s empty answers as zero. Trafilatura leads on the 150-article group. <a href="${repo}/blob/v0.68.0/benchmarks/regions/READERS68.md">Check both scoring methods and every timing run</a>.</p>
+<h3>How did we choose the pages?</h3>
+<p>The comparisons below cover Spider 0.66 and 0.67. We report the first comparison on each sample separately from later work on the same pages.</p>`;
+}
+
 export async function readerResults(repo) {
   const [
     article,
@@ -193,9 +229,10 @@ export async function readerResults(repo) {
       )
     ),
   ];
-  return `<section id="readers" aria-label="Spider 0.67 readers">
+  return `<section id="readers" aria-label="Spider readers">
 <h2>Which reader fits your pages?</h2>
 <p>Use <code>article --text</code> for a single story, <code>prose --markdown</code> for a story with links, and the experimental <code>markdown --focus</code> reader for pages with tables or navigation. Word F1 penalizes missing and extra words. Four-token F1 also rewards keeping consecutive words together. Higher scores are better.</p>
+${await focusCosts(repo, identity.binary_sha256)}
 <h3>253 pages from 240 screened sites</h3>
 <p>We held these sites out for the first run with Spider 0.66. We chose the pages before running either reader. Other pages from the Web Content Extraction Benchmark (WCXB) had already informed development.</p>
 ${siteTable("First WCXB comparison by site, Spider 0.66", first.readers.spider, first.readers.trafilatura)}

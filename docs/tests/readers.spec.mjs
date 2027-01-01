@@ -50,7 +50,26 @@ for (const route of ["benchmarks", "report"]) {
       ]);
     const current = development.summary;
     const table = (name) => section.getByRole("table", { name });
-    await expect(section.getByRole("table")).toHaveCount(9);
+    await expect(section.getByRole("table")).toHaveCount(10);
+    const cost = await read("wcxb/mixed_sites/cost");
+    await expect(
+      table("Spider 0.68 and Trafilatura on 253 mixed pages").locator(
+        "tbody td"
+      )
+    ).toHaveText(
+      ["spider", "trafilatura"].flatMap((key) => {
+        const row = cost.summary.timing.readers[key];
+        return [
+          row.pages_s.toFixed(1),
+          (row.median_retained_pss_kib / 1024).toFixed(1),
+        ];
+      })
+    );
+    const newer = await read("wcxb/guides65/cohorts68");
+    const means = newer.pooled.mean_page_four_f1;
+    await expect(section).toContainText(
+      `Spider ${means.spider.toFixed(4)} and Trafilatura ${means.trafilatura.toFixed(4)}`
+    );
     await expect(section).toContainText("253 pages from 240 screened sites");
     await expect(section).toContainText(
       "Spider 0.67 development check on the same pages"

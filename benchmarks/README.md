@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.68, [check whether the faster focus reader changed any answers](regions/READERS68.md). Compare two sets of 12 paired runs, review the cases where Trafilatura and Go Readability lead, and verify both ways of scoring empty articles.
+
 For 0.67, [compare Spider with Trafilatura and Go Readability](regions/READERS67.md). Check the group scores, empty replies, page losses, throughput, and retained memory.
 
 [Verify two runs on 92 other WCXB sites](wcxb/transfer/). The score interval includes zero.

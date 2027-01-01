@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.67.0"
+VERSION = "0.68.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -92,7 +92,7 @@ def check_price(exe):
 def check_package(binary, windows):
     folder = Path.cwd()
     exe = folder / binary
-    for asset in ("examples/README.md", "examples/read-mixed.sh", "docs/public/cover.svg"):
+    for asset in ("examples/README.md", "examples/read-mixed.sh", "examples/focus_batch.py", "docs/public/cover.svg"):
         if not Path(asset).is_file():
             raise ValueError(f"Missing packaged documentation: {asset}")
     if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":

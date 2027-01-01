@@ -88,6 +88,18 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Keep a source for each batch result
+
+[Read several pages with one worker](../examples/README.md#read-several-pages-with-one-worker) to get one record per file. Check the exit code before importing any results. The Python example uses its own status fields.
+
+| Example status | Next step                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `ok`           | Keep the filename with the Markdown. Verify dates, prices, and destinations against the saved HTML. |
+| `empty`        | Keep the filename for review. An empty answer gives no evidence that an item disappeared.           |
+| `error`        | Record the diagnostic and retry the affected file after fixing the input.                           |
+
+An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
+
 ## Verify a glossary link
 
 Which link under `Gangway` gives the tide times? Find the [glossary entry](../examples/README.md#keep-links-with-their-definitions) with `--focus`, then check its labels and paths in the [original HTML](../examples/harbor-glossary.html).

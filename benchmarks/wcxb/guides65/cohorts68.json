@@ -1,0 +1,364 @@
+{
+  "wcxb": "c039d5ee9f5a3a984a0e167e63aacd04e76e78a9",
+  "binaries": {
+    "previous": {
+      "version": "spider 0.67.0",
+      "sha256": "1630050141f83a7692a98dd6d0dc2ff439eafc58089e4babc55d5777d8f691ca"
+    },
+    "candidate": {
+      "version": "spider 0.68.0",
+      "sha256": "448497b6801985bac25e29ef24469d2dd14620103180ac38beb33d7c52e589fb"
+    }
+  },
+  "groups": {
+    "development330": {
+      "pages": 330,
+      "domains": 320,
+      "scores": {
+        "trafilatura": {
+          "word": {
+            "precision": 0.9426731756373992,
+            "recall": 0.9598717770799875,
+            "f1": 0.9412649131342007
+          },
+          "four": {
+            "f1": 0.9378520146652317,
+            "precision": 0.9291388325185133,
+            "recall": 0.9467301629731851,
+            "accuracy": 0.15151515151515152,
+            "empty": 0
+          },
+          "with_rate": 0.8559595959595959,
+          "without_rate": 0.04073232323232323,
+          "exact": 50,
+          "empty": 0,
+          "abstentions": 0,
+          "errors": 0
+        },
+        "spider": {
+          "word": {
+            "precision": 0.9370502517117201,
+            "recall": 0.9665355197521578,
+            "f1": 0.9449163077270879
+          },
+          "four": {
+            "f1": 0.9470202810097906,
+            "precision": 0.9383724318482047,
+            "recall": 0.9558290064061545,
+            "accuracy": 0.20303030303030303,
+            "empty": 4
+          },
+          "with_rate": 0.8600505050505051,
+          "without_rate": 0.030025252525252524,
+          "exact": 67,
+          "empty": 4,
+          "abstentions": 4,
+          "errors": 0
+        },
+        "previous": {
+          "word": {
+            "precision": 0.9370502517117201,
+            "recall": 0.9665355197521578,
+            "f1": 0.9449163077270879
+          },
+          "four": {
+            "f1": 0.9470202810097906,
+            "precision": 0.9383724318482047,
+            "recall": 0.9558290064061545,
+            "accuracy": 0.20303030303030303,
+            "empty": 4
+          },
+          "with_rate": 0.8600505050505051,
+          "without_rate": 0.030025252525252524,
+          "exact": 67,
+          "empty": 4,
+          "abstentions": 4,
+          "errors": 0
+        }
+      },
+      "word_f1_by_page": {
+        "previous": {
+          "win": 0,
+          "tie": 330,
+          "loss": 0
+        },
+        "trafilatura": {
+          "win": 138,
+          "tie": 56,
+          "loss": 136
+        }
+      },
+      "mean_page_four_f1": {
+        "trafilatura": 0.9290633393609136,
+        "spider": 0.9349249974985379,
+        "previous": 0.9349249974985379
+      }
+    },
+    "comparison295": {
+      "pages": 295,
+      "domains": 291,
+      "scores": {
+        "trafilatura": {
+          "word": {
+            "precision": 0.9464116073722494,
+            "recall": 0.9589328943116173,
+            "f1": 0.9441931560557744
+          },
+          "four": {
+            "f1": 0.9350414786781337,
+            "precision": 0.9279729558599695,
+            "recall": 0.9422185122451622,
+            "accuracy": 0.13220338983050847,
+            "empty": 0
+          },
+          "with_rate": 0.8646892655367232,
+          "without_rate": 0.048418079096045195,
+          "exact": 39,
+          "empty": 0,
+          "abstentions": 0,
+          "errors": 0
+        },
+        "spider": {
+          "word": {
+            "precision": 0.9521385791552136,
+            "recall": 0.9799830043235563,
+            "f1": 0.9604906078823274
+          },
+          "four": {
+            "f1": 0.9498497396687079,
+            "precision": 0.9378917830461696,
+            "recall": 0.9621165579452994,
+            "accuracy": 0.19322033898305085,
+            "empty": 0
+          },
+          "with_rate": 0.8794915254237288,
+          "without_rate": 0.059887005649717516,
+          "exact": 57,
+          "empty": 0,
+          "abstentions": 0,
+          "errors": 0
+        },
+        "previous": {
+          "word": {
+            "precision": 0.9521385791552136,
+            "recall": 0.9799830043235563,
+            "f1": 0.9604906078823274
+          },
+          "four": {
+            "f1": 0.9498497396687079,
+            "precision": 0.9378917830461696,
+            "recall": 0.9621165579452994,
+            "accuracy": 0.19322033898305085,
+            "empty": 0
+          },
+          "with_rate": 0.8794915254237288,
+          "without_rate": 0.059887005649717516,
+          "exact": 57,
+          "empty": 0,
+          "abstentions": 0,
+          "errors": 0
+        }
+      },
+      "word_f1_by_page": {
+        "previous": {
+          "win": 0,
+          "tie": 295,
+          "loss": 0
+        },
+        "trafilatura": {
+          "win": 144,
+          "tie": 55,
+          "loss": 96
+        }
+      },
+      "mean_page_four_f1": {
+        "trafilatura": 0.9276615319409328,
+        "spider": 0.946031794848332,
+        "previous": 0.946031794848332
+      }
+    },
+    "replay150": {
+      "pages": 150,
+      "domains": 143,
+      "scores": {
+        "spider": {
+          "word": {
+            "precision": 0.9600199637170416,
+            "recall": 0.966680169942304,
+            "f1": 0.9552804295110751
+          },
+          "four": {
+            "f1": 0.9556756593678534,
+            "precision": 0.9542320953727851,
+            "recall": 0.9571235976326349,
+            "accuracy": 0.22666666666666666,
+            "empty": 1
+          },
+          "with_rate": 0.931111111111111,
+          "without_rate": 0.05333333333333334,
+          "exact": 34,
+          "empty": 1,
+          "abstentions": 1,
+          "errors": 0
+        },
+        "previous": {
+          "word": {
+            "precision": 0.9600199637170416,
+            "recall": 0.966680169942304,
+            "f1": 0.9552804295110751
+          },
+          "four": {
+            "f1": 0.9556756593678534,
+            "precision": 0.9542320953727851,
+            "recall": 0.9571235976326349,
+            "accuracy": 0.22666666666666666,
+            "empty": 1
+          },
+          "with_rate": 0.931111111111111,
+          "without_rate": 0.05333333333333334,
+          "exact": 34,
+          "empty": 1,
+          "abstentions": 1,
+          "errors": 0
+        },
+        "trafilatura": {
+          "word": {
+            "precision": 0.9678608940812542,
+            "recall": 0.9762399449524645,
+            "f1": 0.9680992061493057
+          },
+          "four": {
+            "f1": 0.9608978299630528,
+            "precision": 0.9569201314040022,
+            "recall": 0.9649087353251198,
+            "accuracy": 0.16666666666666666,
+            "empty": 0
+          },
+          "with_rate": 0.9466666666666667,
+          "without_rate": 0.057777777777777775,
+          "exact": 25,
+          "empty": 0,
+          "abstentions": 0,
+          "errors": 0
+        }
+      },
+      "word_f1_by_page": {
+        "previous": {
+          "win": 0,
+          "tie": 150,
+          "loss": 0
+        },
+        "trafilatura": {
+          "win": 66,
+          "tie": 29,
+          "loss": 55
+        }
+      },
+      "mean_page_four_f1": {
+        "spider": 0.9465702878783494,
+        "previous": 0.9465702878783494,
+        "trafilatura": 0.9575182043965846
+      }
+    }
+  },
+  "pooled": {
+    "pages": 775,
+    "domains": 754,
+    "scores": {
+      "spider": {
+        "word": {
+          "precision": 0.9472393012557573,
+          "recall": 0.971682236496783,
+          "f1": 0.9528505487766281
+        },
+        "four": {
+          "f1": 0.9497870612156841,
+          "precision": 0.9412572350541296,
+          "recall": 0.9584728985197284,
+          "accuracy": 0.20387096774193547,
+          "empty": 5
+        },
+        "with_rate": 0.8812043010752687,
+        "without_rate": 0.04590322580645162,
+        "exact": 158,
+        "empty": 5,
+        "abstentions": 5,
+        "errors": 0
+      },
+      "previous": {
+        "word": {
+          "precision": 0.9472393012557573,
+          "recall": 0.971682236496783,
+          "f1": 0.9528505487766281
+        },
+        "four": {
+          "f1": 0.9497870612156841,
+          "precision": 0.9412572350541296,
+          "recall": 0.9584728985197284,
+          "accuracy": 0.20387096774193547,
+          "empty": 5
+        },
+        "with_rate": 0.8812043010752687,
+        "without_rate": 0.04590322580645162,
+        "exact": 158,
+        "empty": 5,
+        "abstentions": 5,
+        "errors": 0
+      },
+      "trafilatura": {
+        "word": {
+          "precision": 0.9489712338675398,
+          "recall": 0.9626824283886357,
+          "f1": 0.9475732687653361
+        },
+        "four": {
+          "f1": 0.9412461392430032,
+          "precision": 0.9340720728005171,
+          "recall": 0.9485312583125702,
+          "accuracy": 0.14709677419354839,
+          "empty": 0
+        },
+        "with_rate": 0.8768387096774193,
+        "without_rate": 0.04695698924731183,
+        "exact": 114,
+        "empty": 0,
+        "abstentions": 0,
+        "errors": 0
+      }
+    },
+    "word_f1_by_page": {
+      "previous": {
+        "win": 0,
+        "tie": 775,
+        "loss": 0
+      },
+      "trafilatura": {
+        "win": 348,
+        "tie": 140,
+        "loss": 287
+      }
+    },
+    "mean_page_four_f1": {
+      "spider": 0.9414066733374553,
+      "previous": 0.9414066733374553,
+      "trafilatura": 0.9340371413821476
+    },
+    "intervals": {
+      "domains": 754,
+      "draws": 10000,
+      "seed": 2200,
+      "word_f1_differences": {
+        "previous": {
+          "delta": 0.0,
+          "low": 0.0,
+          "high": 0.0
+        },
+        "trafilatura": {
+          "delta": 0.00527728,
+          "low": -0.00236597,
+          "high": 0.01237175
+        }
+      }
+    }
+  }
+}

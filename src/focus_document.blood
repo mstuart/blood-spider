@@ -31,7 +31,8 @@ priv fn focus_document(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
     let owner = 0u64
     let count = 0u64
     let hits = 0u64
-    for i in 1..scan.spans.len() {
+    if scan.headings.len() < 3 { return }
+    for i in scan.headings {
         let head = scan.spans[i]
         if (head.flags & 32) == 0 || (head.flags & (1024 | 2048)) == 0 { continue }
         let tag = page.name(head.node)

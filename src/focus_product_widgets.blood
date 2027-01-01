@@ -3,6 +3,7 @@ namespace spider
 // Require both a product collection and an explicit recommendation marker.
 // The same card layout may be the primary content of a category page.
 priv fn focus_related_products(mark: str) -> bool {
+    if !mark.contains("products") { return false }
     let products = false
     let offers = false
     for word in mark.split_whitespace() {
@@ -72,9 +73,10 @@ priv fn focus_product_widgets(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<b
         }
         if (tag != "section" && tag != "div") || span.end-span.first < 3 { continue }
         let footer = span.first < footer_end
+        if footer && (span.flags & (1024 | 2048)) != 0 { continue }
         let mark = article_marker(page,span.node)
         if footer {
-            if (span.flags & (1024 | 2048)) != 0 { continue }
+            if !mark.contains("carousel") { continue }
             let carousel = false
             for token in mark.split_whitespace() {
                 for word in token.split("-") { if word == "carousel" { carousel = true } }

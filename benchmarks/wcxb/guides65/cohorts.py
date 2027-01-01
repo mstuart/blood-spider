@@ -19,7 +19,13 @@ def outcome(row):
     return Fraction(2 * hit, 2 * hit + extra + missed) if hit else Fraction()
 
 
-def compare(fixtures, readers):
+def four_per_page(rows):
+    """Score each page equally. Empty replies and errors contribute zero."""
+    require(bool(rows), "empty article set")
+    return float(sum(outcome(row[3:6]) for row in rows) / len(rows))
+
+
+def compare(fixtures, readers, *, page_scores=False):
     rows = readers["spider"]
     require(all(len(v) == len(fixtures) for v in readers.values()), "missing article")
     out = {}
@@ -30,11 +36,14 @@ def compare(fixtures, readers):
             delta = outcome(a) - outcome(b)
             counts["win" if delta > 0 else "loss" if delta < 0 else "tie"] += 1
         out[key] = {k: counts[k] for k in ("win", "tie", "loss")}
-    return dict(pages=len(rows), domains=len({row[0] for row in fixtures.values()}),
+    result = dict(pages=len(rows), domains=len({row[0] for row in fixtures.values()}),
                 scores={k: second.summary(v, fixtures) for k, v in readers.items()}, word_f1_by_page=out)
+    if page_scores:
+        result["mean_page_four_f1"] = {k: four_per_page(v) for k, v in readers.items()}
+    return result
 
 
-def combine(groups):
+def combine(groups, *, page_scores=False):
     fixtures = {}
     sites = set()
     readers = {k: [] for k in ("spider", "previous", "trafilatura")}
@@ -44,11 +53,11 @@ def combine(groups):
         domains = {row[0] for row in pages.values()}
         require(not (sites & domains), "shared domain across groups")
         sites.update(domains)
-        individual[group] = compare(pages, texts)
+        individual[group] = compare(pages, texts, page_scores=page_scores)
         fixtures.update(pages)
         for k in readers:
             readers[k].extend(texts[k])
-    pooled = compare(fixtures, readers)
+    pooled = compare(fixtures, readers, page_scores=page_scores)
     paired = {("candidate" if k == "spider" else k): dict(rows=v, scores=pooled["scores"][k]) for k, v in readers.items()}
     pooled["intervals"] = second.intervals(fixtures, paired)
     return dict(groups=individual, pooled=pooled)
@@ -80,7 +89,7 @@ def report(directory, reference, previous, pair="65-66"):
     sources["replay150"] = (pages, dict(spider=reference["rows"]["article"],
                                         previous=previous["rows"]["article"],
                                         trafilatura=reference["rows"]["trafilatura"]))
-    return dict(wcxb=score.REV, binaries=recorded["binaries"], **combine(sources))
+    return dict(wcxb=score.REV, binaries=recorded["binaries"], **combine(sources, page_scores=int(candidate) >= 68))
 
 
 def main():
@@ -89,7 +98,7 @@ def main():
     action.add_argument("--write", type=Path)
     action.add_argument("--verify", type=Path)
     cli.add_argument("--directory", type=Path, default=HERE)
-    cli.add_argument("--pair", choices=("65-66", "66-67"), default="65-66")
+    cli.add_argument("--pair", choices=tuple(k for k in replay.PAIRS if k != "64-65"), default="65-66")
     cli.add_argument("--reference", type=Path)
     cli.add_argument("--previous", type=Path)
     args = cli.parse_args()

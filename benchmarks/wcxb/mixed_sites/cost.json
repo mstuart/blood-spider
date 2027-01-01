@@ -1,0 +1,343 @@
+{
+  "identity": {
+    "spider": "spider 0.68.0",
+    "binary_sha256": "448497b6801985bac25e29ef24469d2dd14620103180ac38beb33d7c52e589fb",
+    "script_sha256": "1fa0b12bcab5f7bf89fe5a16e4054c8be3433d598b6c735740b7ac2e6e0c805d",
+    "development_sha256": "561d10617834e9e970bc1ce08707ccf74346cddefbcc78c1d2efc94d19c0e716",
+    "baseline_sha256": "e7900e42094cad5287d9ca1fb3e05afbecae7b7bef98d2d734c3c0fe3e37f70e",
+    "freeze_sha256": "2175285ab3f242b5bfa7754e5cf40511881fe28787fa32d93dda0aa3cb3e2718",
+    "python": "3.12.14",
+    "trafilatura": "2.4.0",
+    "flags": [
+      "batch",
+      "markdown",
+      "--focus",
+      "--large-file"
+    ],
+    "rounds": 4
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpus": [
+    2
+  ],
+  "passes": [
+    [
+      [
+        "spider",
+        null,
+        28459,
+        "048fa6ec56c0f1f3b9088da1c9e20778eae050ebd144eeb7d7058832db36b0b6"
+      ],
+      [
+        "trafilatura",
+        null,
+        67641,
+        "e4cbd4f811a3e000ddc339ad9b408f71477c2410cc01593d677e08dd514cc7e8"
+      ]
+    ],
+    [
+      [
+        "spider",
+        512780131,
+        29563,
+        "c0c93bbfa538f430646db07c42b964607f86b138547f8034f00dd0eac4a89131"
+      ],
+      [
+        "trafilatura",
+        13935165914,
+        71142,
+        "08c623c76088fc485d11a8e1bc37376b2a84bdf623e4c884388091128c960007"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        13374858093,
+        93890,
+        "7111cc869e59af107a992f9137bbb51d5d35d12dbb266ba50d3e55c02df90c24"
+      ],
+      [
+        "spider",
+        455254585,
+        32243,
+        "3047d0f6125475684cbfc79fa97ef88686d5a304f2e32af1f55ea153248de076"
+      ]
+    ],
+    [
+      [
+        "spider",
+        547835530,
+        32243,
+        "857894116f5a96d05942cbeae36c3571be346c09d7ac90dc2daf46f51a7d09ba"
+      ],
+      [
+        "trafilatura",
+        12703834521,
+        87098,
+        "0daeddad28b76c6b582e8ed882c5a21c7f2ca6ad898334ef6a0bb0cdc6f2e449"
+      ]
+    ],
+    [
+      [
+        "trafilatura",
+        12492713465,
+        71019,
+        "0edefac5893a66a65e5422f68d8fea1471e13aea3b323606c4ef17a4d7b17094"
+      ],
+      [
+        "spider",
+        594157102,
+        32235,
+        "138cacd183ca7f56ad4ddfa2088796198dc03582fad8b3ce8bb3e0246097f07f"
+      ]
+    ]
+  ],
+  "summary": {
+    "pages": 253,
+    "sites": 240,
+    "readers": {
+      "spider": {
+        "statuses": {
+          "ok": 252,
+          "empty": 1,
+          "error": 0
+        },
+        "zero_tokens": 1,
+        "word": {
+          "site_f1": 0.792390885474153,
+          "page_f1": 0.7928103957780143
+        },
+        "four": {
+          "site_f1": 0.7454945937800621,
+          "page_f1": 0.7462934055437015
+        }
+      },
+      "trafilatura": {
+        "statuses": {
+          "ok": 253,
+          "empty": 0,
+          "error": 0
+        },
+        "zero_tokens": 0,
+        "word": {
+          "site_f1": 0.7832767240435672,
+          "page_f1": 0.787707713719723
+        },
+        "four": {
+          "site_f1": 0.7279959014427257,
+          "page_f1": 0.7329639090671838
+        }
+      }
+    },
+    "word": {
+      "wins": 119,
+      "losses": 131,
+      "ties": 3,
+      "site_difference": 0.009114161430585854,
+      "page_difference": 0.005102682058291188,
+      "site_interval_95": [
+        -0.017124655797562435,
+        0.03527804393000111
+      ]
+    },
+    "by_page_type": {
+      "documentation": {
+        "pages": 35,
+        "sites": 30,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 34,
+              "empty": 1,
+              "error": 0
+            },
+            "zero_tokens": 1,
+            "word": {
+              "site_f1": 0.8818686782971844,
+              "page_f1": 0.8926937320468341
+            },
+            "four": {
+              "site_f1": 0.8524457532228709,
+              "page_f1": 0.864022366183857
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 35,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.9223668786449902,
+              "page_f1": 0.9260693530772013
+            },
+            "four": {
+              "site_f1": 0.8859925353459949,
+              "page_f1": 0.8905932887422109
+            }
+          }
+        },
+        "word": {
+          "wins": 15,
+          "losses": 18,
+          "ties": 2,
+          "site_difference": -0.040498200347805824,
+          "page_difference": -0.03337562103036709
+        }
+      },
+      "forum": {
+        "pages": 54,
+        "sites": 53,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 54,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7475763683676308,
+              "page_f1": 0.7487297574230506
+            },
+            "four": {
+              "site_f1": 0.6944875252471291,
+              "page_f1": 0.6960133927427459
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 54,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7196661864877186,
+              "page_f1": 0.7235898558669329
+            },
+            "four": {
+              "site_f1": 0.6496064388042796,
+              "page_f1": 0.654515538126382
+            }
+          }
+        },
+        "word": {
+          "wins": 23,
+          "losses": 31,
+          "ties": 0,
+          "site_difference": 0.027910181879912156,
+          "page_difference": 0.02513990155611771
+        }
+      },
+      "product": {
+        "pages": 24,
+        "sites": 23,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 24,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.6502399127486641,
+              "page_f1": 0.6565185533621566
+            },
+            "four": {
+              "site_f1": 0.5972932367713745,
+              "page_f1": 0.6056846381011868
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 24,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7184382920445311,
+              "page_f1": 0.7297828301605013
+            },
+            "four": {
+              "site_f1": 0.6574294156041123,
+              "page_f1": 0.6713141377300264
+            }
+          }
+        },
+        "word": {
+          "wins": 7,
+          "losses": 17,
+          "ties": 0,
+          "site_difference": -0.06819837929586696,
+          "page_difference": -0.07326427679834467
+        }
+      },
+      "service": {
+        "pages": 140,
+        "sites": 135,
+        "readers": {
+          "spider": {
+            "statuses": {
+              "ok": 140,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.8120038336872113,
+              "page_f1": 0.8082064094904422
+            },
+            "four": {
+              "site_f1": 0.7646818392099117,
+              "page_f1": 0.7603592447398909
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 140,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.788510356903797,
+              "page_f1": 0.7877784576622963
+            },
+            "four": {
+              "site_f1": 0.7355429406122755,
+              "page_f1": 0.7343837537405347
+            }
+          }
+        },
+        "word": {
+          "wins": 74,
+          "losses": 65,
+          "ties": 1,
+          "site_difference": 0.023493476783414267,
+          "page_difference": 0.02042795182814596
+        }
+      }
+    },
+    "timing": {
+      "readers": {
+        "spider": {
+          "median_wall_ns": 530307830.5,
+          "pages_s": 477.0813958403354,
+          "median_retained_pss_kib": 32239.0
+        },
+        "trafilatura": {
+          "median_wall_ns": 13039346307.0,
+          "pages_s": 19.402813150547303,
+          "median_retained_pss_kib": 79120.0
+        }
+      },
+      "median_paired_trafilatura_ns_over_spider_ns": 25.182426479218684,
+      "spider_faster_rounds": 4
+    },
+    "observations_sha256": "6f92c67280d64826dab399ed067eb351c36d4024886bc5b578d888f96541088d"
+  }
+}

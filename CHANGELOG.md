@@ -1,13 +1,15 @@
-# Blood Spider 0.48.0
+# Blood Spider 0.49.0
 
-## Keep the total out of the last price
+## Read the groups in a dropdown
 
-Use [`--repair-html` on saved HTML](https://github.com/mstuart/blood-spider/blob/v0.48.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a table starts a new body or footer without closing its previous section. Both CSS and XPath now return `20` for the last price in the example. The earlier result included `Total 30`. The default parser is unchanged.
+Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.49.0/docs/query.md#repair-common-html-omissions-in-saved-pages) to keep consecutive groups separate when a page omits closing tags. Select `select > optgroup::attr(label)` or `//select/optgroup/@label` to get the group labels. To include choices outside the groups, select `option`.
 
-With repair enabled, each selector language returned [96 exact results out of 96](https://github.com/mstuart/blood-spider/tree/v0.48.0/benchmarks/optional_markup), up from 67. Cheerio and lxml also passed all 96. The repaired query took longer on a 1,000-row table with omitted tags in both runs. It now returns all 1,000 values where the previous version returned none.
+Each selector language gained [13 exact results](https://github.com/mstuart/blood-spider/tree/v0.49.0/benchmarks/optional_markup) for 24 out of 24 with repair. Cheerio matched 24 and lxml matched 16 on these six generated dropdowns. Default parsing stayed the same.
 
-## Recover articles with deeply nested formatting
+## Retrieve a story from a page with controls
 
-`spider prose saved.html --markdown` can now read some articles that hit the Markdown depth limit because of repeated `span` and `font` wrappers. Links and code stay in place. Use plain text if a page still reaches the limit.
+When `spider prose page.html --markdown` finds no article on its first pass, it can now recognize more stories inside page-wide forms. A heading and substantial lines can identify a story even when they share one paragraph. Spider also recognizes a labelled blog post around embedded social posts. It leaves out reader replies.
 
-On [388 known development pages](https://github.com/mstuart/blood-spider/tree/v0.48.0/benchmarks/reader_throughput), Spider recovered three articles and returned five empty results. Word F1 rose from 0.8260 to 0.8335. Trafilatura returned text for every page and scored 0.8623. Including empty replies, Spider processed 414 attempts per second and Trafilatura processed 19 on one logical CPU. Check the result before relying on the faster reader for a new site.
+On [388 known development pages](https://github.com/mstuart/blood-spider/tree/v0.49.0/benchmarks/reader_throughput), Spider recovered four stories and returned one empty result. Word F1 rose from 0.8335 to 0.8417. Trafilatura returned text for all 388 and scored 0.8623. Warm Python workers processed 311 attempts per second for Spider and 20 for Trafilatura on one logical CPU.
+
+If the page has several forms, inspect it before retrying. For a product description, [select the relevant tab directly](https://github.com/mstuart/blood-spider/blob/v0.49.0/docs/query.md#read-the-body-of-a-story).

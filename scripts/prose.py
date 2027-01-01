@@ -27,6 +27,26 @@ def call(*args, expected=0, data=None):
     return reply.stdout
 
 
+def check_postback_limits():
+    # The heading occupies a block too. BRs inside the first paragraph
+    # become soft lines rather than separate Markdown blocks.
+    line = ("The bridge across the river opened for inspection after a month of repairs. " * 4).strip()
+    start = "<form method=post><input type=hidden name=__VIEWSTATE>"
+    long_story = "<div><h2>The bridge reopens today</h2><p>" + "<br><br>".join([line] * 3) + "</p>"
+    poll = "<div id=poll><input type=radio></div>"
+    column = poll + "<div class=main-content><h3>Bridge inspection</h3>" + f"<p>{line}</p>" * 5
+    for body, count in [(long_story, 19998), (column, 19994)]:
+        pages = [start + body + "<p>x</p>" * n + "</div></form>" for n in (count, count + 1)]
+        data = "".join(json.dumps(page) + "\n" for page in [*pages, RAW])
+        for flags, key, separator in [([], "text", "\n"), (["--markdown"], "markdown", "\n\n")]:
+            rows = call("batch", "prose", *flags, data=data, expected=1)
+            full, excess, after = map(json.loads, rows.splitlines())
+            assert full["ok"] and len(full[key].rstrip().split(separator)) == 20000
+            assert excess == {"ok": False, key: ""}
+            assert after == {"ok": True, key: MARKDOWN if flags else TEXT}
+
+
+check_postback_limits()
 with tempfile.TemporaryDirectory() as root:
     page = Path(root) / "sample.html"
     output = Path(root) / "out.md"

@@ -62,6 +62,7 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts45.json" "$d/layouts46.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts46.json" "$d/layouts47.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts47.json" "$d/layouts48.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts48.json" "$d/layouts49.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
@@ -71,6 +72,7 @@ jobs:
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts46.json" --against "$p/layouts45.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts47.json" --against "$p/layouts46.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts48.json" --against "$p/layouts47.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts49.json" --against "$p/layouts48.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -88,6 +90,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts46.json" --against "$r/layouts45.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts47.json" --against "$r/layouts46.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts48.json" --against "$r/layouts47.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts49.json" --against "$r/layouts48.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
@@ -127,6 +130,8 @@ jobs:
           python3 -IBS "$d/test_sections.py"
           python3 -IBS "$d/sections.py" --verify "$d/sections48.json"
           python3 -IBS "$d/sections.py" --verify "$d/repeat48.json"
+          python3 -IBS "$d/test_optgroups.py"
+          python3 -IBS "$d/optgroups.py" --verify "$d/optgroups49.json"
       - run: python3 -I -B scripts/batch_extract.py ./spider
       - run: python3 -I -B benchmarks/competition/run.py --verify
       - name: Check the current binary against five extraction tasks
@@ -230,6 +235,7 @@ jobs:
           python3 -IBS "$t/development.py" --verify "$t/layouts46.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts47.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts48.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts49.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -250,6 +256,11 @@ jobs:
           python3 -IBS "$w/mixed.py" --pair 47-48 --verify "$w/mixed48.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all48.json"
           python3 -IBS "$w/footprint.py" --report "$w/all48.json" --verify "$w/retained48.json"
+          python3 -IBS "$w/mixed.py" --pair 48-49 --verify "$w/mixed49.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all49.json"
+          python3 -IBS "$w/footprint.py" --report "$w/all49.json" --verify "$w/retained49.json"
+          python3 -IBS "$w/test_paired.py"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed49.json" --pair 48-49 --verify "$w/paired49.json"
           python3 -IBS "$w/check_sample.py"
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json

@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import events from "node:events";
 import { isIPv4 } from "node:net";
 
 export class SpiderError extends Error {
@@ -597,17 +598,21 @@ class CrawlStream {
   #busy = false;
   #closed = false;
   #failure;
+  #removeAbort;
 
   constructor(binary, timeout, url, options = {}, httpsPool, reader) {
     this.#reader = reader;
     this.#origin = crawlOrigin(url);
-    const keys = ["follow", "depth", "limit", "jobs", "delayMs", "retries", "window", "rolling", "rollingPerWorker"];
+    const keys = ["follow", "depth", "limit", "signal", "jobs", "delayMs", "retries", "window", "rolling", "rollingPerWorker"];
     if (reader === "collection") keys.push("filterControls");
     if (!object(options) || Object.keys(options).some(key => !keys.includes(key))) {
       throw new TypeError(`Expected crawl options from ${keys.join(", ")}`);
     }
     const settings = { __proto__: null, ...options };
-    const { depth = 2, limit = 50, follow } = settings;
+    const { depth = 2, limit = 50, follow, signal } = settings;
+    if (signal !== undefined && !(signal instanceof AbortSignal)) {
+      throw new TypeError("Expected an AbortSignal");
+    }
     if (!Number.isInteger(depth) || depth < 0 || depth > 32) {
       throw new RangeError("depth must be an integer from 0 to 32");
     }
@@ -630,6 +635,11 @@ class CrawlStream {
     this.#depth = depth;
     this.#limit = depth === 0 ? 1 : limit;
     this.#timeout = timeout;
+    if (signal?.aborted) {
+      this.#closed = true;
+      this.#done = Promise.resolve();
+      return;
+    }
     const child = this.#child = spawn(binary, args, {
       windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
     });
@@ -655,6 +665,19 @@ class CrawlStream {
         resolve({ code, signal, detail: stderr.toString().trim() });
       });
     });
+    if (signal) {
+      // End a pending next() like close(). Rejecting it as well would
+      // obscure pipeline's own cancellation error with an AggregateError.
+      const abort = () => this.#stop();
+      if (events.addAbortListener) {
+        const listener = events.addAbortListener(signal, abort);
+        this.#removeAbort = () => listener[Symbol.dispose]();
+      } else {
+        // Node 20 before 20.5.
+        signal.addEventListener("abort", abort, { once: true });
+        this.#removeAbort = () => signal.removeEventListener("abort", abort);
+      }
+    }
   }
 
   #remember(url) {
@@ -702,6 +725,8 @@ class CrawlStream {
   #stop(error) {
     if (this.#closed) return;
     this.#closed = true;
+    this.#removeAbort?.();
+    this.#removeAbort = undefined;
     this.#failure = error;
     this.#frames = undefined;
     this.#seen.clear();

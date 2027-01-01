@@ -11,7 +11,7 @@ export function checkError(error: unknown) {
 }
 
 export async function checkCrawl(spider: Spider, url: string) {
-  const options: CrawlOptions = { depth: 1, limit: 25, follow: "a.product" };
+  const options: CrawlOptions = { depth: 1, limit: 25, follow: "a.product", signal: new AbortController().signal };
   const pages: CrawlStream = spider.crawlPages(url, options);
   const first: IteratorResult<CrawlPage, void> = await pages.next();
   for await (const page of pages) {
@@ -42,6 +42,8 @@ export async function checkCrawl(spider: Spider, url: string) {
   spider.crawlPages(url, { follow: true });
   // @ts-expect-error Depth is numeric.
   spider.crawlPages(url, { depth: "1" });
+  // @ts-expect-error Pass the controller's signal, not the controller.
+  spider.crawlArticles(url, { signal: new AbortController() });
   // @ts-expect-error The live page stream does not accept custom renderers.
   spider.crawlPages(url, { renderer: "script.js" });
 }
@@ -57,7 +59,7 @@ export async function checkCrawlReaders(spider: Spider, url: string) {
     record.html;
   }
   await stories.close();
-  const listing: CrawlCollectionOptions = { ...options, filterControls: true };
+  const listing: CrawlCollectionOptions = { ...options, filterControls: true, signal: AbortSignal.timeout(30000) };
   const lists: CrawlStream<CrawlCollection> = spider.crawlCollections(url, listing);
   for await (const record of lists) {
     const source: string = record.source;

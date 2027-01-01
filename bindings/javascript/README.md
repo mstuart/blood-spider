@@ -79,10 +79,15 @@ You can combine these options with [request scheduling](#schedule-concurrent-req
 | `follow` | Links on `a` and `area` elements | Select links with a CSS selector of up to 512 UTF-8 bytes. |
 | `depth` | `2` | Set the maximum depth from 0 to 32. Use 0 for the seed alone. |
 | `limit` | `50` | Allow 1 to 1,000 page attempts, including the seed. |
+| `signal` | None | Pass an `AbortSignal` to stop the crawl, including a pending read. |
 
 Read to the end to check completion. A nonzero exit rejects with `SpiderError`, even after you receive valid pages. A malformed reply or timeout also stops the crawl with `SpiderError`. Each `next()` gets its own `timeoutMs` budget, including the final wait for process exit. Time spent processing a page doesn't count. Node reads one record at a time and limits HTML to 2 MiB per page and diagnostics to 1 MiB per crawl.
 
 Use one consumer per `CrawlStream` and await each `next()` before calling it again. A `break` or exception inside `for await` cancels the remaining crawl and waits for the CLI to stop. If you iterate manually, call `await pages.close()` to stop early. This also ends a pending read. Early cancellation skips the final status check. On Windows, a running HTTPS request can continue in curl until its own deadline.
+
+For all three crawl methods, aborting a signal acts like calling `close()`. Spider discards unread records and a pending or subsequent `next()` returns `done: true` after the worker stops. An already aborted signal starts no process. When consuming the iterator directly, call `signal.throwIfAborted()` after the loop to distinguish cancellation from successful completion.
+
+With `pipeline` from `node:stream/promises`, pass the pipeline's own signal to the crawl. For example, `await pipeline(({ signal }) => spider.crawlArticles(url, { signal }), sink, { signal: controller.signal })` stops the crawl if the controller aborts or the object-mode sink fails. This lets the pipeline report its original error without waiting for the next crawl timeout.
 
 ## Stream live articles and collections
 

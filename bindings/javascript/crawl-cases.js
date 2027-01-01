@@ -1,9 +1,11 @@
 import { strict as assert } from "node:assert";
-import { once } from "node:events";
+import { getEventListeners, once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { Spider } from "./index.js";
@@ -332,6 +334,33 @@ test("consumer exceptions and close during a pending read reap the worker", asyn
   await reaped();
 });
 
+test("crawl signals are checked before spawn and detached on completion or error", async t => {
+  const spider = new Spider({ binary: "/missing/spider" });
+  for (const signal of [null, true, { aborted: false }, new AbortController()]) {
+    assert.throws(() => spider.crawlPages(url, { signal }), TypeError);
+  }
+  const cancelled = spider.crawlPages(url, { signal: AbortSignal.abort() });
+  assert.deepEqual(await cancelled.next(), done);
+  await cancelled.close();
+
+  const { signal } = new AbortController();
+  await assert.rejects(spider.crawlPages(url, { signal }).next(), /ENOENT/);
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+  const open = await stub(t, "console.log(good); hang()", { crawl: { signal } });
+  assert.deepEqual((await open.pages.next()).value, seed);
+  await open.pages.close();
+  assert.equal(getEventListeners(signal, "abort").length, 0);
+  await open.reaped();
+  for (const code of [0, 2]) {
+    const { pages, reaped } = await stub(t, `console.log(good); process.exitCode = ${code}`, { crawl: { signal } });
+    assert.deepEqual((await pages.next()).value, seed);
+    if (code) await assert.rejects(pages.next(), /exited with 2/);
+    else assert.deepEqual(await pages.next(), done);
+    assert.equal(getEventListeners(signal, "abort").length, 0);
+    await reaped();
+  }
+});
+
 test("idle readers exert backpressure across more than 64 MiB of output", async t => {
   const { pages, reaped, binary } = await stub(t, `
     console.log(good);
@@ -362,6 +391,65 @@ const article = {
 const collection = { text: article.text, blocks: 2, region: "main" };
 const story = `<title>Route</title><link rel="canonical" href="${article.canonical}">
 <main><div class="filter-options">Sizes</div><article><p>${article.text.replace("\n\n", "</p><p>")}</p></article></main>`;
+
+test("aborting a pipeline interrupts a pending collection read and preserves the pipeline error", async t => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const record = { source: url, collection };
+  const line = JSON.stringify(record);
+  const { pages, reaped } = await stub(t, `console.log(${JSON.stringify(line)}); hang()`, {
+    method: "crawlCollections", flags: ["--collections"], crawl: { signal },
+  });
+  const seen = [];
+  const sink = new Writable({
+    objectMode: true,
+    write(value, encoding, callback) {
+      seen.push(value);
+      callback();
+      // Let pipeline pull the next record before we abort.
+      setImmediate(() => controller.abort());
+    },
+  });
+  await assert.rejects(pipeline(pages, sink, { signal }), { name: "AbortError", code: "ABORT_ERR" });
+  assert.deepEqual(seen, [record]);
+  await reaped();
+});
+
+test("an abort between article reads discards buffered records", async t => {
+  const controller = new AbortController();
+  const record = { source: url, article };
+  const lines = [record, { ...record, source: url + "child" }].map(item => JSON.stringify(item)).join("\n");
+  const { pages, reaped } = await stub(t, `console.log(${JSON.stringify(lines)}); hang()`, {
+    method: "crawlArticles", flags: ["--articles"], crawl: { signal: controller.signal },
+  });
+  assert.deepEqual((await pages.next()).value, record);
+  controller.abort();
+  assert.deepEqual(await pages.next(), done);
+  await reaped();
+});
+
+test("a failing pipeline sink cancels an in-flight article request", { timeout: 12000 }, async t => {
+  const { spider, url, pending } = await catalog(t, 200, story + index);
+  spider.timeoutMs = 30000; // A crawl timeout must not be what disconnects the request.
+  const failure = new Error("sink failed");
+  let disconnected;
+  const sink = new Writable({
+    objectMode: true,
+    write(value, encoding, callback) {
+      pending.then(response => {
+        disconnected = once(response, "close");
+        callback(failure);
+      });
+    },
+  });
+  await assert.rejects(pipeline(({ signal }) => {
+    const articles = spider.crawlArticles(url, { ...options, delayMs: 0, signal });
+    t.after(() => articles.close());
+    return articles;
+  }, sink), error => error === failure);
+  assert.ok(disconnected);
+  await disconnected;
+});
 
 for (const [method, reader, payload] of [
   ["crawlArticles", "article", article],

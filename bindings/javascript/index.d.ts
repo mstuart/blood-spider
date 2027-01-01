@@ -12,6 +12,8 @@ export interface CrawlOptions {
   follow?: string;
   depth?: number;
   limit?: number;
+  /** Cancel like close(), including pending reads. Call signal.throwIfAborted() to detect cancellation. */
+  signal?: AbortSignal;
   /** Maximum concurrent requests, from 1 to 16. Defaults to 2. */
   jobs?: number;
   /** Delay in milliseconds, from 0 to 60000. Defaults to 250. */

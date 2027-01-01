@@ -93,7 +93,7 @@ taskset -c 0 "$py" -IB "$d/timing.py" ./spider
 
 The [article scorer](../wcxb/run.py) compares lowercase words and case-sensitive sequences. It treats an article shorter than four words as one sequence. For mixed pages both readers produce Markdown. The [mixed scorer](../webmain/run.py) converts it to text, normalizes Unicode, folds case, and counts individual Han characters. Trafilatura excludes comments in both modes. Spider uses `article` and `markdown --focus`.
 
-Use the report for accuracy. By default Spider starts one process per page. Both modes give each Spider request 30 seconds. Trafilatura runs inside Python without a separate timeout. For matched worker speed and memory, [run the timed comparison](../reader_examples/GUIDES.md#what-did-extraction-cost).
+Use the report for accuracy. By default Spider starts one process per page. Both modes give each Spider request 30 seconds. Trafilatura runs inside Python without a separate timeout. For matched worker speed and memory, [run the timed comparison](../reader_examples/CARDS.md#what-did-extraction-cost).
 
 ## Check the scorer
 

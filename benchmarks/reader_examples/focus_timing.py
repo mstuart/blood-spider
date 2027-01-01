@@ -19,25 +19,32 @@ from webmain.run import digest, require
 
 PINS = {"baseline": mixed.BEFORE, "previous": paired.PIN,
         "guides": "74883b3cbb6ffc43cbd1b13925b26492ec1aa0935cbdd8911396cfb19e304edd"}
-NAMES = tuple(PINS)
-ORDERS = list(permutations(NAMES)) * 2
+CARDS = {"guides": PINS["guides"],
+         "grids": "2dd433ae5712a054fbe9f282421ee15b11e5b83d76ead9a0f3561aa1b2f77406",
+         "labels": "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"}
 
 
-def schedule(keys):
-    yield sorted(keys), NAMES
-    for i, order in enumerate(ORDERS):
+def schedule(keys, pins):
+    yield sorted(keys), tuple(pins)
+    for i, order in enumerate(list(permutations(pins)) * 2):
         yield sorted(keys, key=lambda k: digest(f"{i}/{k}")), order
 
 
-def expected(name, prior, latest):
-    rows = prior["spider"]
-    before = paired.prior("mixed")["groups"][name]["changes"]["after"]
-    observed = {"baseline": rows, "previous": rows | before, "guides": rows | latest}
-    return {k: paired.checksum({key: v[3:] for key, v in data.items()})
-            for k, data in observed.items()}
+def expected(name, prior, pins):
+    stamps = {}
+    for reader, pin in pins.items():
+        rows = prior["spider"]
+        if reader == "previous":
+            rows = rows | paired.prior("mixed")["groups"][name]["changes"]["after"]
+        elif reader != "baseline":
+            record = paired.load(HERE / f"{reader}.json")
+            require(record["spider"] == pin, "wrong reference build")
+            rows = rows | record["mixed"]["changes"][name]
+        stamps[reader] = paired.checksum({key: v[3:] for key, v in rows.items()})
+    return stamps
 
 
-def measure(repo, binaries, sources):
+def measure(repo, binaries, sources, pins):
     from wcxb.mixed_sites import screen
 
     affinity = os.sched_getaffinity(0)
@@ -55,7 +62,7 @@ def measure(repo, binaries, sources):
             stack.callback(signal.signal, signal.SIGALRM, old)
             workers = {key: stack.enter_context(c.eff.worker([binary, *c.FLAGS]))
                        for key, binary in binaries.items()}
-            for i, (order, readers) in enumerate(schedule(requests)):
+            for i, (order, readers) in enumerate(schedule(requests, pins)):
                 for key in readers:
                     proc = workers[key]
                     ns, kib, out = c.run_pass(proc, order, requests)
@@ -66,20 +73,21 @@ def measure(repo, binaries, sources):
         result[group] = passes
         print("Measured", group, file=sys.stderr, flush=True)
     require(os.sched_getaffinity(0) == affinity, "affinity changed")
-    return dict(pins=PINS, cpu=next(iter(affinity)), groups=result)
+    return dict(pins=pins, cpu=next(iter(affinity)), groups=result)
 
 
-def verify(report, sources, changes):
-    require(report["pins"] == PINS and type(report["cpu"]) is int and report["cpu"] >= 0, "wrong run")
-    require(set(report["groups"]) == set(changes) == set(sources), "missing sample")
+def verify(report, sources, pins):
+    require(report["pins"] == pins and type(report["cpu"]) is int and report["cpu"] >= 0, "wrong run")
+    require(set(report["groups"]) == set(sources), "missing sample")
+    latest = next(reversed(pins))
     for group, (data, prior) in sources.items():
-        stamps = expected(group, prior, changes[group])
+        stamps = expected(group, prior, pins)
         passes = report["groups"][group]
-        samples = {name: [] for name in NAMES}
-        memory = {name: [] for name in NAMES}
-        require(len(passes) == (1 + len(ORDERS)) * len(NAMES), "incomplete run")
+        samples = {name: [] for name in pins}
+        memory = {name: [] for name in pins}
+        require(len(passes) == sum(len(order) for _, order in schedule((), pins)), "incomplete run")
         rows = iter(passes)
-        for i, (_, order) in enumerate(schedule(data["retained"])):
+        for i, (_, order) in enumerate(schedule(data["retained"], pins)):
             for key in order:
                 who, elapsed, kib, stamp = next(rows)
                 require(key == who and stamp == stamps[key], "changed order, status or answer")
@@ -88,30 +96,32 @@ def verify(report, sources, changes):
                     samples[key].append(elapsed)
                     memory[key].append(kib)
         for key, times in samples.items():
-            ratios = [a / b for a, b in zip(samples["guides"], times, strict=True)]
+            ratios = [a / b for a, b in zip(samples[latest], times, strict=True)]
             print(group, key, "pages/s", round(1e9 * len(data["retained"]) / median(times), 1),
-                  "MiB", round(median(memory[key]) / 1024, 1), "guides/time", round(median(ratios), 4),
-                  "guides faster", sum(x < 1 for x in ratios))
+                  "MiB", round(median(memory[key]) / 1024, 1), f"{latest}/time", round(median(ratios), 4),
+                  f"{latest} faster", sum(x < 1 for x in ratios))
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--measure", type=Path, help="new output file")
     cli.add_argument("--wcxb", type=Path)
-    cli.add_argument("--readers", type=Path, nargs=3, metavar=("BASE", "PREVIOUS", "GUIDES"))
+    cli.add_argument("--readers", type=Path, nargs=3, metavar=("FIRST", "SECOND", "THIRD"))
+    cli.add_argument("--cards", action="store_true",
+                     help="compare guides, grids and labels instead of baseline, previous and guides")
     args = cli.parse_args()
     if any(bool(v) != bool(args.measure) for v in (args.wcxb, args.readers)):
         cli.error("--measure requires --wcxb and --readers")
+    pins = CARDS if args.cards else PINS
     sources = mixed.archive()
     if args.measure:
-        binaries = dict(zip(NAMES, [p.resolve(strict=True) for p in args.readers], strict=True))
-        require({k: digest(v.read_bytes()) for k, v in binaries.items()} == PINS, "wrong executables")
-        report = measure(args.wcxb, binaries, sources)
-        require({k: digest(v.read_bytes()) for k, v in binaries.items()} == PINS, "executables changed")
+        binaries = dict(zip(pins, [p.resolve(strict=True) for p in args.readers], strict=True))
+        require({k: digest(v.read_bytes()) for k, v in binaries.items()} == pins, "wrong executables")
+        report = measure(args.wcxb, binaries, sources, pins)
+        require({k: digest(v.read_bytes()) for k, v in binaries.items()} == pins, "executables changed")
     else:
-        report = paired.load(HERE / "focus_timing.json")
-    changes = paired.load(HERE / "guides.json")["mixed"]["changes"]
-    verify(report, sources, changes)
+        report = paired.load(HERE / ("card_timing.json" if args.cards else "focus_timing.json"))
+    verify(report, sources, pins)
     if args.measure:
         with args.measure.open("x", encoding="utf-8") as stream:
             print(json.dumps(report, separators=(",", ":")), file=stream)

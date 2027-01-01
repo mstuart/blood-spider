@@ -15,17 +15,22 @@ class FocusTiming(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.report = timing.paired.load(timing.HERE / "focus_timing.json")
-        cls.changes = timing.paired.load(timing.HERE / "guides.json")["mixed"]["changes"]
         cls.sources = timing.mixed.archive()
 
-    def check(self, data):
+    def check(self, data, pins=timing.PINS):
         with redirect_stdout(StringIO()):
-            timing.verify(data, self.sources, self.changes)
+            timing.verify(data, self.sources, pins)
 
     def test_record(self):
         self.check(self.report)
-        for column in zip(*timing.ORDERS):
-            self.assertEqual([column.count(n) for n in timing.NAMES], [4, 4, 4])
+        cards = timing.paired.load(timing.HERE / "card_timing.json")
+        self.check(cards, timing.CARDS)
+        with self.assertRaises(ValueError):
+            self.check(cards)
+        for pins in (timing.CARDS, timing.PINS):
+            orders = [order for _, order in timing.schedule((), pins)][1:]
+            for column in zip(*orders):
+                self.assertEqual([column.count(n) for n in pins], [4, 4, 4])
 
     def test_reject_changed_run(self):
         for field, value in enumerate(["previous", 0, True, "0" * 64]):

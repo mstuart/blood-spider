@@ -1,0 +1,78 @@
+"""Verify the saved CLI and comparison runs without launching a worker."""
+
+import json
+from pathlib import Path
+from statistics import median
+import sys
+import unittest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import changes
+from competition import run
+
+LABELS = "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"
+
+
+class Comparisons(unittest.TestCase):
+    def test_answer_changes(self):
+        directory = changes.run(HERE / "guides.json", HERE / "grids.json")
+        self.assertEqual([directory[key]["summary"]["changed"]
+                          for key in ("mixed_sites", "transfer", "webmainbench")], [3, 0, 1])
+        restored = directory["mixed_sites"]["summary"]
+        self.assertEqual((restored["matches"], restored["extras"]), (326, 72))
+        self.assertEqual(directory["webmainbench"]["summary"]["four"]["worse"], 1)
+        labels = changes.run(HERE / "grids.json", HERE / "labels.json")
+        for key, expected in (("mixed_sites", 3), ("transfer", 1), ("webmainbench", 3)):
+            totals = labels[key]["summary"]
+            self.assertEqual(totals["changed"], expected)
+            for metric in ("word", "four"):
+                self.assertEqual(totals[metric]["tied"], totals["pages"])
+
+    def test_missing_page(self):
+        with self.assertRaisesRegex(ValueError, "different pages"):
+            changes.compare({"x": []}, {}, {})
+
+    def test_five_tasks(self):
+        data = json.loads((HERE / "competition-labels.json").read_bytes())
+        self.assertEqual(data["drivers"], {
+            name + ".py": run.digest(run.HERE / (name + ".py"))
+            for name in (*run.TASKS, "batch")
+        })
+        row, = data["rounds"]
+        self.assertEqual(row["sha256"], LABELS)
+        run.check(row)
+        self.assertEqual(run.scores(row), [1000, 4, 16, 7, 12])
+        self.assertEqual(row["metadata"]["trafilatura"]["correct"], 14)
+        self.assertEqual(row["tables"]["markdownify"]["passed"], 8)
+
+    def test_link_lists(self):
+        data = json.loads((HERE / "links-labels.json").read_bytes())
+        self.assertEqual(data["binary"], LABELS)
+        self.assertEqual(data["driver"], run.digest(HERE.parent / "iterations/links.py"))
+        self.assertEqual(data["version"], "2.20.0")
+        self.assertEqual(data["total"], 100)
+        self.assertEqual(data["scores"], {"scrapy": 100, "spider": 100})
+        for key in ("scrapy", "spider"):
+            run.timing(dict(ns=data["samples_ns"][key], median_ms=data[key + "_ms"]), 7)
+
+    def test_local_workers(self):
+        path = HERE.parent / "local_pages/timing-labels.json"
+        data = json.loads(path.read_bytes())
+        self.assertEqual(data["binary"], LABELS)
+        for kind in ("article", "mixed"):
+            self.assertEqual(data["summary"][kind]["pages"], 32)
+            for reader in ("trafilatura", "spider"):
+                group = data["summary"][kind][reader]
+                self.assertEqual((group["errors"], group["empty"]), (0, 0))
+        for key in ("once", "persistent"):
+            run.timing(dict(ns=data["ns"][key], median_ms=data["median_ms"][key]), 8)
+            peaks = data["sampled_peak_pss_kib"][key]
+            self.assertEqual(len(peaks), 4)
+            self.assertTrue(all(type(p) is int and p > 0 for p in peaks))
+            self.assertEqual(data["median_sampled_peak_mib"][key], median(peaks) / 1024)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -332,6 +332,7 @@ Run \`./spider extract examples/changed.html --baseline examples/regression.json
 - [Install the CLI](${page("start")}#download-the-cli)
 - [Try the offline examples](${page("examples")})
 - [Choose a Markdown reader](${page("api")}#choose-a-markdown-reader)
+- [Check a price against the service it belongs to](${page("agents")}#keep-a-price-with-its-service)
 - [Rank saved files for review](${page("agents")}#prioritize-files-for-review)
 - [Score a saved page against expected text](${page("agents")}#score-a-saved-page-against-expected-text)
 - [Check a recovered article against the saved page](${page("agents")}#check-a-saved-article-before-answering)

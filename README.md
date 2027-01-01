@@ -70,7 +70,7 @@ For a folder of saved stories, [keep a Python reader open](docs/integrations.md#
 | Task | Where to start |
 | --- | --- |
 | Read a story or a timetable | [Article text](docs/articles.md) · [Links in a story](examples/README.md#check-a-list-against-the-story) · [Lists and directories](docs/collections.md) |
-| Collect products and prices | [Embedded JSON-LD](docs/jsonld.md) · [Discover records](docs/discover.md) · [Follow detail pages](docs/detail.md) |
+| Collect products and prices | [Match a price to a service](docs/agents.md#keep-a-price-with-its-service) · [Embedded JSON-LD](docs/jsonld.md) · [Discover records](docs/discover.md) · [Follow detail pages](docs/detail.md) |
 | Handle a redesign | [Inspect a conflict](docs/inspect.md) · [Review suggested selectors](docs/adaptive.md) |
 | Crawl a site you have permission to access | [Resume a crawl](docs/pages/guide.md#resume-after-interruption) · [Render JavaScript](docs/browser.md) · [Export saved pages](docs/offline.md) |
 | Use Spider in an application | [Blood](docs/pages/api.md#blood-library) · [Python, Node.js, and Rust](docs/integrations.md) |
@@ -84,15 +84,15 @@ On 775 saved articles, the experimental reader in this branch returned text on 7
 
 | WCXB sample | Spider word F1 | Trafilatura word F1 | Spider four-token F1 | Trafilatura four-token F1 |
 | --- | ---: | ---: | ---: | ---: |
-| 775 articles | 0.9559 | 0.9476 | 0.9446 | 0.9340 |
-| Same articles with retry | 0.9585 | 0.9476 | 0.9471 | 0.9340 |
+| 775 articles | 0.9561 | 0.9476 | 0.9447 | 0.9340 |
+| Same articles with retry | 0.9587 | 0.9476 | 0.9473 | 0.9340 |
 | 150 of those articles | 0.9553 | 0.9681 | 0.9466 | 0.9575 |
-| 253 mixed pages | 0.7965 | 0.7833 | 0.7496 | 0.7280 |
+| 253 mixed pages | 0.7984 | 0.7833 | 0.7517 | 0.7280 |
 | 102 mixed pages | 0.8460 | 0.8133 | 0.8026 | 0.7764 |
 
-Spider with retry processed **349 articles/s** and retained **14.9 MiB** per worker. Trafilatura processed **21 articles/s** and retained **48.2 MiB**. We timed warm workers on one Linux CPU. Memory is proportional set size after each pass. The measurements exclude downloads and browser rendering.
+Spider with retry processed **406 articles/s** and retained **15.0 MiB** per worker. Trafilatura processed **22 articles/s** and retained **52.8 MiB**. We timed warm workers on one Linux CPU. Memory is proportional set size after each pass. The measurements exclude downloads and browser rendering.
 
-These are previously studied pages. Each article and each mixed-page site gets one vote in its group. Spider had higher site averages. Trafilatura won more individual mixed pages on word F1. [Check both runs, empty pages and uncertainty](benchmarks/reader_examples/GUIDES.md) or [compare the 0.70 baseline](benchmarks/regions/READERS70.md).
+These are previously studied pages. Each article and each mixed-page site gets one vote in its group. Spider led on site averages. Trafilatura won more individual mixed pages on word F1. Both mixed groups have wide uncertainty intervals that include a tie. [Check empty pages, timing and uncertainty](benchmarks/reader_examples/CARDS.md) or [compare the 0.70 baseline](benchmarks/regions/READERS70.md).
 
 ## Build and run
 

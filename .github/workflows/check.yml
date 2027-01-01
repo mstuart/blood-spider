@@ -603,8 +603,12 @@ jobs:
           d=benchmarks/reader_examples
           python3 -IBS "$d/paired.py" --build c3de04a8425685e91878aac9237a6da8544e1e731e9b4b01d21e7c38237d9708 --file "$d/menus.json"
           python3 -IBS "$d/paired.py" --build 74883b3cbb6ffc43cbd1b13925b26492ec1aa0935cbdd8911396cfb19e304edd --file "$d/guides.json"
+          python3 -IBS "$d/paired.py" --build 2dd433ae5712a054fbe9f282421ee15b11e5b83d76ead9a0f3561aa1b2f77406 --file "$d/grids.json"
+          python3 -IBS "$d/paired.py" --build 1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a --file "$d/labels.json"
           python3 -IBS "$d/test_focus_timing.py"
           python3 -IBS "$d/focus_timing.py"
+          python3 -IBS "$d/focus_timing.py" --cards
+          python3 -IBS "$d/test_cards.py"
           python3 -IBS benchmarks/reader_examples/article_session.py --verify benchmarks/reader_examples/session.json
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider

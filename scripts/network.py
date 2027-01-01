@@ -16,6 +16,18 @@ import threading
 import time
 
 
+REDIRECTS = {
+    "/loop": (302, "/loop"),
+    "/cycle": (307, "/other-step"),
+    "/other-step": (303, "/cycle#top"),
+    "/tracked": (301, "/tracked?ref=card"),
+    "/loop-alias": (308, "/cycle"),
+    "/start-step": (302, "/step?n=0"),
+    **{f"/step?n={i}": (status, f"?n={i + 1}")
+       for i, status in enumerate((301, 302, 303, 307, 308))},
+}
+
+
 class Fixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -52,13 +64,20 @@ class Fixture(http.server.BaseHTTPRequestHandler):
             except threading.BrokenBarrierError:
                 pass
             body = '<a href="../leaf">leaf</a>'
-        elif path in ("/jump", "/escape", "/forbidden", "/loop"):
+        elif path in REDIRECTS:
+            status, headers["Location"] = REDIRECTS[path]
+        elif path == "/with-loop":
+            body = '<a href="/loop-alias">Loop</a><a href="/leaf">Leaf</a>'
+        elif path == "/cookie-step" and "step=done" not in self.headers.get("Cookie", ""):
+            status = 303
+            headers["Location"] = path
+            headers["Set-Cookie"] = "step=done; Path=/"
+        elif path in ("/jump", "/escape", "/forbidden"):
             status = 302
             headers["Location"] = {
                 "/jump": "/leaf",
                 "/escape": site.foreign + "/offsite",
                 "/forbidden": "/blocked",
-                "/loop": "/loop",
             }[path]
         elif path == "/store":
             body = '<a href="/book">Book</a>'
@@ -242,6 +261,22 @@ def main():
         call("fetch", "/blocked", error="Robots")
         call("fetch", "/escape", error="Redirect")
         call("fetch", "/loop", error="Redirect")
+        assert site.visits["/loop"] == 1
+        call("fetch", "/cycle", error="Redirect")
+        assert site.visits["/cycle"] == site.visits["/other-step"] == 1
+        lines = call("crawl", "/with-loop", "--rolling", "--stream", "--window", "2", "--retries", "0")
+        assert [json.loads(line)["url"] for line in lines.splitlines()] == [
+            site.url + "/with-loop", site.url + "/leaf"]
+        assert site.visits["/loop-alias"] == 1
+        assert site.visits["/cycle"] == site.visits["/other-step"] == 2
+        call("crawl", "/tracked", "--drop-query", "ref", error="Redirect")
+        assert site.visits["/tracked"] == 1 and not site.visits["/tracked?ref=card"]
+        assert call("fetch", "/step?n=0") == "<title>/step?n=5</title>"
+        assert all(site.visits[f"/step?n={i}"] == 1 for i in range(6))
+        call("fetch", "/start-step", error="Redirect")
+        assert site.visits["/step?n=4"] == 2 and site.visits["/step?n=5"] == 1
+        assert call("fetch", "/cookie-step", "--cookies", "step.jar") == "<title>/cookie-step</title>"
+        assert site.visits["/cookie-step"] == 2
         assert site.visits["/blocked"] == 0
         assert not other.visits, other.visits
 

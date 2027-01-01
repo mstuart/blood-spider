@@ -120,9 +120,19 @@ priv fn finish_request(urls: [str], at: u64, move first: Reply, depth: u64, orig
     let url = urls[at].clone()
     let response = move first
     let hops = 0u64
+    let trail: Vec<str> = []
     while redirect_status(response.status) {
         let target = redirect_to(url, response.location, origin, hops)?
-        url = filter_destination(target, origin, policy, opts.filters)?
+        let destination = filter_destination(target, origin, policy, opts.filters)?
+        // Stateless GETs repeat the same request at a previously visited
+        // destination. A cookie jar can change the next request to that URL.
+        if opts.cookies.is_empty() {
+            trail.push(url.clone())
+            for previous in trail {
+                if previous == destination { fail .Redirect }
+            }
+        }
+        url = move destination
         if index.finished.contains_str(url) { return .None }
         // A queued destination already has a role, even outside this wave.
         // A child redirect must not steal it when the worker count changes.

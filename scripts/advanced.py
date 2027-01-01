@@ -30,6 +30,18 @@ with tempfile.TemporaryDirectory() as temp:
     assert cli(*query, "//x", code=1) == []
     assert cli(*query, "//p[", code=2) is None
     assert cli(*query, "document('/etc/passwd')", code=2) is None
+    equipment = examples / "articles/library-equipment.html"
+    width = '//main/dl/dt[normalize-space(.)="Width"]/following-sibling::*[1][self::dd]'
+    answer = ["90 cm between the outside edges of the frame"]
+    assert cli("xpath", equipment, "--xpath", width) == answer
+    changed = folder / "dimensions.html"
+    original = equipment.read_text()
+    changed.write_text(original.replace(">Height<", ">Width when folded<"))
+    assert cli("xpath", changed, "--xpath", width) == answer
+    changed.write_text(original.replace("</dt><dd>90", "</dt><dt>Depth</dt><dd>90"))
+    assert cli("xpath", changed, "--xpath", width, code=1) == []
+    changed.write_text(original.replace(">Height<", ">Width<"))
+    assert len(cli("xpath", changed, "--xpath", width)) == 2
     (folder / "test.xml").write_text('<x xmlns="urn:a"><t>3</t><t>5</t></x>')
     xml = ("xpath", "test.xml", "--xml", "--xpath")
     assert cli(*xml, "sum(//default:t)") == 8

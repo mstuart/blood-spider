@@ -124,6 +124,8 @@ If extraction exits with `1`, hold the answer for review. Two paragraphs under o
 
 The [library stand](../examples/articles/library-equipment.html) has three dimensions in centimeters. To check whether it fits through a doorway, look up its width. Keep the unit and the measurement points in your answer.
 
+[Set up Python and lxml](xpath.md#read-values-from-html) before running the XPath query.
+
 ```sh
 page=examples/articles/library-equipment.html
 ./spider markdown "$page" --focus

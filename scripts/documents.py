@@ -610,6 +610,7 @@ def office(tmp):
     assert result["blocks"][0]["confidence"] > result["blocks"][2]["confidence"]
     empty_inline_strings(book, main, parts)
     merged_labels(book, main)
+    array_formulas(book, main)
     chart_sheets(book, main)
     sheet = parts["xl/sheet.xml"]
     parts["xl/sheet.xml"] = sheet.replace("<t>Pen</t>", '<t xml:space="preserve"> Pen </t>')
@@ -897,6 +898,42 @@ def merged_labels(book, main):
     ):
         read(bad, status=2)
     read([f"D{i}:E{i}" for i in range(1, 10002)], status=2)
+
+
+def array_formulas(book, main):
+    """Only the top-left cell has a formula. All stored results are caches."""
+    def read(rows, status=0):
+        archive(book, main, {
+            main: f'<workbook xmlns="{X}" xmlns:r="{REL}"><sheets><sheet name="Stock" r:id="r1"/>'
+                  '<sheet name="Other" r:id="r2"/></sheets></workbook>',
+            "xl/_rels/workbook.xml.rels": relations(("worksheet", "stock.xml"), ("worksheet", "other.xml")),
+            "xl/stock.xml": f'<worksheet xmlns="{X}"><sheetData>{rows}</sheetData></worksheet>',
+            "xl/other.xml": f'<worksheet xmlns="{X}"><sheetData><row><c r="B1"><v>0</v></c></row>'
+                            '</sheetData></worksheet>',
+        })
+        return run("read", book, status=status)
+
+    area = '<f t="array" ref="A1:B2">C6:D7*2</f>'
+    rows = (f'<row><c>{area}<v>12</v></c><c><v>0</v></c><c><v>0</v></c></row>'
+            '<row><c t="b"><v>1</v></c><c t="str"><v> east </v></c><c><f>4+3</f><v>7</v></c></row>'
+            '<row><c><v>10</v></c><c><f t="array" ref="B3">C6*2</f><v>12</v></c></row>')
+    report = read(rows)
+    cells = report["blocks"]
+    assert not report["issues"] and [b["text"] for b in cells] == [
+        "12", "0", "0", "true", " east ", "7", "10", "12", "0"
+    ]
+    assert [b["confidence"] for b in cells] == [55, 55, 85, 55, 55, 55, 85, 55, 85]
+    assert all(b["reason"] == cells[0 if b["confidence"] == 55 else 2]["reason"] for b in cells)
+    assert cells[-1]["sheet"] == "Other" and cells[-1]["cell"] == "B1"
+    sparse = read('<row><c><f t="array" ref="A1:XFD1048576">1</f></c></row>'
+                  '<row r="1048576"><c r="XFD1048576"><v>7</v></c></row>', status=1)
+    assert sparse["issues"] == ["xl/stock.xml#A1 missing formula cache"]
+    assert sparse["blocks"][0]["confidence"] == 55 and len(sparse["blocks"]) == 2
+    error = read(rows.replace('t="b"><v>1', 't="e"><v>#DIV/0!'), status=1)
+    assert error["issues"] == ["xl/stock.xml#A2 cell error"]
+    for bad in ("B1:C2", "A1:B3", "A1:", "", "A1:XFE1", "A1:A1048577"):
+        read(rows.replace("A1:B2", bad), status=2)
+    read(rows.replace('ref="B3"', 'ref="B3:A3"'), status=2)
 
 
 def charts(slides, main, base):

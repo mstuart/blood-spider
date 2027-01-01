@@ -390,6 +390,43 @@ def math_text(parent, removed, depth=0):
     return "".join(pieces)
 
 
+# Selected Adobe Symbol codes checked against Pandoc's DOCX reader. These
+# are font-specific slots, not Unicode values or a general private-use map.
+WORD_SYMBOLS = {
+    **dict(enumerate("∗+,−./0123456789:;<=>", 0x2A)),
+    **dict(enumerate("αβχδεφγηιϕκλμνοπθρστυϖωξψζ", 0x61)),
+    **dict(enumerate("′≤∕∞", 0xA2)),
+    **dict(enumerate("↔←↑→↓°±″≥×∝∂•÷≠≡≈…", 0xAB)),
+    **dict(enumerate("∏√⋅", 0xD5)),
+    0xE5: "∑",
+    0xF2: "∫",
+}
+WORD_SCRIPTS = {
+    "superscript": ("^", str.maketrans("0123456789+-−=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾")),
+    "subscript": ("_", str.maketrans("0123456789+-−=()", "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎")),
+}
+
+
+def word_symbol(node):
+    code = node.get(tag("w:char"), "")
+    if node.get(tag("w:font"), "").lower() == "symbol" and re.fullmatch("(?:[fF]0|00)[0-9a-fA-F]{2}", code):
+        return WORD_SYMBOLS.get(int(code, 16) & 0xFF)
+    return None
+
+
+def word_script(value, alignment):
+    if alignment is None or not value.strip():
+        return value
+    marker, mapping = WORD_SCRIPTS[alignment]
+    if all(ord(c) in mapping or c.isspace() for c in value):
+        return value.translate(mapping)
+    # Match the Office Math notation when Unicode lacks a script form.
+    # Keep surrounding whitespace outside the group and quote delimiters.
+    core = value.strip()
+    escaped = core.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")
+    return value.replace(core, marker + "{" + escaped + "}", 1)
+
+
 def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_parent=None, **extra):
     paragraph, text, run = (tag(prefix + ":" + key) for key in ("p", "t", "r"))
     controls = {tag(prefix + ":br"): "\n", tag(prefix + ":tab"): "\t"}
@@ -417,7 +454,8 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
                 continue
             context = notes[note]
         pieces = []
-        math = unsupported = False
+        math = unsupported = missing_symbol = False
+        scripts = {}
         walker = etree.iterwalk(p, events=("start",))
         for _, node in walker:
             # Word text boxes can nest a paragraph inside another paragraph.
@@ -436,8 +474,23 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
                     if previous is not None and previous.tag == node.tag:
                         pieces.append("\n" if node.getparent().tag == tag("m:oMathPara") else " ")
                     pieces.append(value)
+            elif prefix == "w" and node.tag == run:
+                # Read only direct properties once per run. Earlier properties
+                # under w:rPrChange and paragraph defaults do not apply here.
+                align = node.findall("w:rPr/w:vertAlign", NS)
+                if align:
+                    mode = align[0].get(tag("w:val"))
+                    require(len(align) == 1 and mode in (*WORD_SCRIPTS, "baseline"), "invalid Word alignment")
+                    if mode != "baseline":
+                        scripts[node] = mode
             elif node.tag == text:
-                pieces.append(node.text or "")
+                pieces.append(word_script(node.text or "", scripts.get(node.getparent())))
+            elif prefix == "w" and node.tag == tag("w:sym") and node.getparent().tag == run:
+                symbol = word_symbol(node)
+                if symbol is None:
+                    missing_symbol = True
+                    symbol = "[unsupported symbol]"
+                pieces.append(word_script(symbol, scripts.get(node.getparent())))
             elif references is not None and node.tag in NOTE_REFS and node.getparent().tag == run:
                 key = (NOTE_REFS[node.tag], note_id(node))
                 references.setdefault(key, location)
@@ -456,9 +509,12 @@ def paragraphs(doc, root, part, prefix, *, references=None, notes=None, only_par
         if unsupported:
             doc.result["issues"].append(f"{location} unsupported Office Math layout")
             reason = "Text runs with an omitted equation"
+        if missing_symbol:
+            doc.result["issues"].append(f"{location} unsupported Word symbol")
+            reason += ", including an unsupported symbol"
         doc.block(
             value,
-            evidence(location, "paragraph", 35 if unsupported else 85, reason),
+            evidence(location, "paragraph", 35 if unsupported or missing_symbol else 85, reason),
             **context,
             **extra,
             **position,
@@ -550,19 +606,18 @@ def worksheet_cells(root):
             yield cell, ref
 
 
-def merged_cells(root, blocks, issues):
+def range_cells(refs, blocks, kind):
     # Visit only range boundaries and stored values. A single merge can cover
     # the entire sheet, so never enumerate the rows or cells inside a range.
     end, start, cell = range(3)
     events = []
-    for i, node in enumerate(root.iterfind("x:mergeCells/x:mergeCell", NS)):
-        require(i < MAX_ITEMS, "too many merged ranges")
-        ref = node.get("ref", "")
+    for i, ref in enumerate(refs):
+        require(i < MAX_ITEMS, f"too many {kind} ranges")
         first, separator, last = ref.partition(":")
         top, left = cell_position(first)
         bottom, right = cell_position(last) if separator else (top, left)
-        require(top <= bottom and left <= right, "reversed merged range")
-        if top != bottom or left != right:
+        require(top <= bottom and left <= right, f"reversed {kind} range")
+        if kind != "merged" or top != bottom or left != right:
             events.append((top, start, left, right, ref))
             events.append((bottom + 1, end, left, right, ref))
     if not events:
@@ -584,18 +639,27 @@ def merged_cells(root, blocks, issues):
         previous = (starts & ((1 << right) - 1)).bit_length()
         overlaps = previous and active[previous][0] >= left
         if action == start:
-            require(not overlaps, "overlapping merged ranges")
+            require(not overlaps, f"overlapping {kind} ranges")
             active[left] = right, item
             starts |= 1 << (left - 1)
         elif overlaps:
-            block = blocks[item]
-            block["merged_range"] = ref = active[previous][1]
-            if block["cell"] != ref.partition(":")[0]:
-                issues.append(f"{block['location']} stored value outside the merged range's top-left cell")
+            yield blocks[item], active[previous][1]
+
+
+def merged_cells(root, blocks, issues):
+    refs = (node.get("ref", "") for node in root.iterfind("x:mergeCells/x:mergeCell", NS))
+    for block, ref in range_cells(refs, blocks, "merged"):
+        block["merged_range"] = ref
+        if block["cell"] != ref.partition(":")[0]:
+            issues.append(f"{block['location']} stored value outside the merged range's top-left cell")
+
+
+FORMULA_REASON = "Cached formula result may be stale"
 
 
 def worksheet(doc, root, part, strings, name):
     addresses = set()
+    arrays = []
     first_block = len(doc.result["blocks"])
     require(root.find("x:sheetData", NS) is not None, "missing worksheet data")
     for cell, ref in worksheet_cells(root):
@@ -603,7 +667,15 @@ def worksheet(doc, root, part, strings, name):
         require(ref not in addresses, "duplicate cell address")
         addresses.add(ref)
         value = cell.findtext("x:v", namespaces=NS)
-        cached = cell.find("x:f", NS) is not None
+        formula = cell.find("x:f", NS)
+        cached = formula is not None
+        if cached and formula.get("t") == "array":
+            # Only the top-left cell carries the formula. Other cells can
+            # contain placeholders even when they look like literal numbers.
+            area = formula.get("ref", "")
+            require(area.partition(":")[0] == ref, "invalid array formula anchor")
+            require(len(arrays) < MAX_ITEMS, "too many array formula ranges")
+            arrays.append(area)
         location = f"{part}#{ref}"
         if cached and not value:
             doc.result["issues"].append(f"{location} missing formula cache")
@@ -630,9 +702,7 @@ def worksheet(doc, root, part, strings, name):
             value = spreadsheet_text(value or "")
         else:
             require(kind in ("n", "d"), "unsupported cell type")
-        reason = (
-            "Cached formula result may be stale" if cached else "Stored cell value without display formatting"
-        )
+        reason = FORMULA_REASON if cached else "Stored cell value without display formatting"
         doc.block(
             value or "",
             evidence(location, "cell", 55 if cached else 85, reason),
@@ -640,6 +710,9 @@ def worksheet(doc, root, part, strings, name):
             cell=ref,
             strip=False,
         )
+    if arrays:
+        for block, _ in range_cells(arrays, doc.result["blocks"][first_block:], "array formula"):
+            block.update(confidence=55, reason=FORMULA_REASON)
     if root.find("x:mergeCells", NS) is not None:
         merged_cells(root, doc.result["blocks"][first_block:], doc.result["issues"])
 

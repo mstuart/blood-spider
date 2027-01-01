@@ -378,6 +378,9 @@ fn checked_records() -> Result<()> {
     let recovered = spider.extract(moved, Rule::Recover(&baseline, 75))?;
     let mut session = spider.extract_session(Rule::Recover(&baseline, 75))?;
     assert_eq!(session.extract(moved)?, recovered);
+    let lines = spider.extract_lines(&[moved], Rule::Recover(&baseline, 75))?;
+    assert!(lines[0].contains(r#""price":31.50"#));
+    assert_eq!(session.extract_lines(&[moved])?, lines);
     session.close()?;
     let Extraction::Ok(rows) = recovered else {
         panic!("{recovered:?}")
@@ -412,6 +415,10 @@ fn invalid_rules() {
     ] {
         assert!(
             matches!(spider.extract_session(rule), Err(e) if e.kind() == ErrorKind::InvalidInput)
+        );
+        assert_eq!(
+            spider.extract_lines(&[], rule).unwrap_err().kind(),
+            ErrorKind::InvalidInput
         );
         assert_eq!(
             spider.extract("", rule).unwrap_err().kind(),
@@ -471,6 +478,9 @@ fn approved_layouts() -> Result<()> {
     let pages = spider.extract_many(&["", &changed, &unknown], Rule::RecoverMemory(&memory, 88))?;
     let mut session = spider.extract_session(Rule::RecoverMemory(&memory, 88))?;
     assert_eq!(session.extract_many(&["", &changed, &unknown])?, pages);
+    let lines = spider.extract_lines(&[&changed], Rule::RecoverMemory(&memory, 88))?;
+    assert!(lines[0].contains(r#""price":"recovered""#));
+    assert_eq!(session.extract_lines(&[&changed])?, lines);
     session.close()?;
     assert_eq!(pages[0], Extraction::Error(ExtractError::NoRows));
     assert_eq!(pages[2], Extraction::Error(ExtractError::InvalidKey));

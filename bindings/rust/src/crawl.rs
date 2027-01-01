@@ -125,14 +125,32 @@ impl CrawlSchedule {
     }
 }
 
+/// A view of a plain or pooled client with a per-request crawl timeout.
+/// See [`Spider::with_request_timeout_ms`].
+#[derive(Debug, Clone, Copy)]
+pub struct CrawlClient<'a> {
+    spider: &'a Spider,
+    pool: Option<&'a Path>,
+    request_timeout_ms: Option<u32>,
+}
+
 // Keep the public methods identical for clients with and without an HTTPS helper.
 macro_rules! crawl_methods {
     () => {
+        /// Set the native `--timeout-ms` for each request in a crawl.
+        /// Values outside 1..=120_000 fail before the process starts.
+        /// [`Spider::timeout`] still limits each wait for the next stream result.
+        pub fn with_request_timeout_ms(&self, ms: u32) -> CrawlClient<'_> {
+            CrawlClient {
+                request_timeout_ms: Some(ms),
+                ..self.crawl_settings()
+            }
+        }
+
         /// Start a live crawl of a trusted HTTP(S) URL without credentials.
         /// The configured timeout applies to each call to `next()`, including final shutdown.
         pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, None, pool, false)
+            self.crawl_settings().start_crawl(url, options, None, false)
         }
 
         /// Start a [`Self::crawl_pages`] stream with explicit request scheduling.
@@ -143,8 +161,8 @@ macro_rules! crawl_methods {
             options: CrawlOptions<'_>,
             schedule: CrawlSchedule,
         ) -> io::Result<CrawlStream> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, Some(schedule), pool, false)
+            self.crawl_settings()
+                .start_crawl(url, options, Some(schedule), false)
         }
 
         /// Stream nonempty articles. The CLI can skip the seed or any linked page.
@@ -154,8 +172,7 @@ macro_rules! crawl_methods {
             url: &str,
             options: CrawlOptions<'_>,
         ) -> io::Result<CrawlStream<CrawlArticle>> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, None, pool, false)
+            self.crawl_settings().start_crawl(url, options, None, false)
         }
 
         /// Stream articles with the same request scheduling as [`Spider::crawl_pages_with_schedule`].
@@ -165,8 +182,8 @@ macro_rules! crawl_methods {
             options: CrawlOptions<'_>,
             schedule: CrawlSchedule,
         ) -> io::Result<CrawlStream<CrawlArticle>> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, Some(schedule), pool, false)
+            self.crawl_settings()
+                .start_crawl(url, options, Some(schedule), false)
         }
 
         /// Stream nonempty collections. Set `filter_controls` to omit likely menus and filters.
@@ -177,8 +194,8 @@ macro_rules! crawl_methods {
             options: CrawlOptions<'_>,
             filter_controls: bool,
         ) -> io::Result<CrawlStream<CrawlCollection>> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, None, pool, filter_controls)
+            self.crawl_settings()
+                .start_crawl(url, options, None, filter_controls)
         }
 
         /// Stream collections with the same request scheduling as [`Spider::crawl_pages_with_schedule`].
@@ -189,8 +206,8 @@ macro_rules! crawl_methods {
             schedule: CrawlSchedule,
             filter_controls: bool,
         ) -> io::Result<CrawlStream<CrawlCollection>> {
-            let (spider, pool) = self.crawl_settings();
-            spider.start_crawl(url, options, Some(schedule), pool, filter_controls)
+            self.crawl_settings()
+                .start_crawl(url, options, Some(schedule), filter_controls)
         }
     };
 }
@@ -203,8 +220,11 @@ pub struct PooledSpider {
 }
 
 impl PooledSpider {
-    fn crawl_settings(&self) -> (&Spider, Option<&Path>) {
-        (&self.spider, Some(&self.helper))
+    fn crawl_settings(&self) -> CrawlClient<'_> {
+        CrawlClient {
+            pool: Some(&self.helper),
+            ..self.spider.crawl_settings()
+        }
     }
 
     crawl_methods!();
@@ -389,8 +409,12 @@ fn origin(url: &str) -> Option<Origin> {
 }
 
 impl Spider {
-    fn crawl_settings(&self) -> (&Spider, Option<&Path>) {
-        (self, None)
+    fn crawl_settings(&self) -> CrawlClient<'_> {
+        CrawlClient {
+            spider: self,
+            pool: None,
+            request_timeout_ms: None,
+        }
     }
 
     crawl_methods!();
@@ -403,17 +427,24 @@ impl Spider {
             helper: path.into(),
         }
     }
+}
+
+impl CrawlClient<'_> {
+    fn crawl_settings(&self) -> Self {
+        *self
+    }
+
+    crawl_methods!();
 
     fn start_crawl<T: Record>(
-        &self,
+        self,
         url: &str,
         options: CrawlOptions<'_>,
         schedule: Option<CrawlSchedule>,
-        pool: Option<&Path>,
         filter_controls: bool,
     ) -> io::Result<CrawlStream<T>> {
         let origin = origin(url).ok_or_else(|| input("invalid HTTP(S) crawl URL"))?;
-        if self.timeout.is_zero() {
+        if self.spider.timeout.is_zero() {
             return Err(input("expected a positive timeout"));
         }
         if options.depth > 32 {
@@ -422,7 +453,7 @@ impl Spider {
         if !(1..=1000).contains(&options.limit) {
             return Err(input("expected limit from 1 to 1000"));
         }
-        let mut command = Command::new(&self.binary);
+        let mut command = Command::new(&self.spider.binary);
         command.args([
             "crawl",
             url,
@@ -442,7 +473,7 @@ impl Spider {
             }
             command.args(["--follow", follow]);
         }
-        let pool = pool.filter(|_| origin.https);
+        let pool = self.pool.filter(|_| origin.https);
         if let Some(path) = pool {
             let path = path
                 .to_str()
@@ -456,6 +487,12 @@ impl Spider {
             }
             command.args(["--https-pool", path]);
         }
+        if let Some(ms) = self.request_timeout_ms {
+            if !(1..=120_000).contains(&ms) {
+                return Err(input("expected request_timeout_ms from 1 to 120000"));
+            }
+            command.args(["--timeout-ms", &ms.to_string()]);
+        }
         if let Some(schedule) = schedule {
             schedule.append_args(&mut command, origin.https, pool.is_some())?;
         }
@@ -465,7 +502,7 @@ impl Spider {
         }
         Ok(CrawlStream {
             record: std::marker::PhantomData,
-            reader: Some(CrawlReader::start(command, self.timeout)?),
+            reader: Some(CrawlReader::start(command, self.spider.timeout)?),
             origin,
             max_depth: options.depth,
             // Reader frames lack depth, but depth zero permits only the seed.

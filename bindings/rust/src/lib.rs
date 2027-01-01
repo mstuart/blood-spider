@@ -1,7 +1,7 @@
 //! Read saved HTML offline or stream live results with [`Spider::crawl_pages`],
 //! [`Spider::crawl_articles`], or [`Spider::crawl_collections`].
 //!
-//! Use [`Spider::jsonld_lines`] for JSON-LD reports with their original numeric tokens.
+//! Use [`Spider::extract_lines`] or [`Spider::jsonld_lines`] to preserve numeric tokens.
 //!
 //! ```no_run
 //! use blood_spider::Spider;
@@ -26,8 +26,8 @@ mod jsonld;
 mod readers;
 mod session;
 pub use crawl::{
-    CrawlArticle, CrawlCollection, CrawlOptions, CrawlPage, CrawlSchedule, CrawlStream,
-    PooledSpider,
+    CrawlArticle, CrawlClient, CrawlCollection, CrawlOptions, CrawlPage, CrawlSchedule,
+    CrawlStream, PooledSpider,
 };
 pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
 pub use readers::LargeFile;
@@ -218,10 +218,13 @@ fn decode_extraction(line: &str, recovery: bool) -> Option<(Extraction, bool)> {
     #[serde(untagged, deny_unknown_fields)]
     enum Reply {
         Rows { ok: bool, rows: Vec<Row> },
-        Error { ok: bool, error: ExtractError },
+        Error { ok: bool, error: String },
     }
     let (ok, rows) = match serde_json::from_str(line).ok()? {
-        Reply::Error { ok: false, error } => return Some((Extraction::Error(error), false)),
+        Reply::Error { ok: false, error } => {
+            let reason = ExtractError::deserialize(Value::String(error)).ok()?;
+            return Some((Extraction::Error(reason), false));
+        }
         Reply::Error { ok: true, .. } => return None,
         Reply::Rows { ok, rows } => (ok, rows),
     };
@@ -268,6 +271,38 @@ fn decode_extraction(line: &str, recovery: bool) -> Option<(Extraction, bool)> {
         },
         ok,
     ))
+}
+
+// Validate each numeric token with Serde's syntax-only reader. Use a small
+// number in the validation copy so the typed row checks never need to round
+// or reject an out-of-range exponent. Keep strings (including escapes) intact.
+fn decode_extraction_line(line: &str, recovery: bool) -> Option<(String, bool)> {
+    let mut check = String::with_capacity(line.len());
+    let mut rest = line;
+    let mut seen_array = false;
+    while let Some(i) = rest.find(|ch| matches!(ch, '"' | '-' | '0'..='9' | '[')) {
+        check.push_str(&rest[..i]);
+        rest = &rest[i..];
+        // Only rows may be an array. Serde also accepts positional structs.
+        if rest.starts_with('[') {
+            if seen_array || check.trim().is_empty() {
+                return None;
+            }
+            seen_array = true;
+            check.push('[');
+            rest = &rest[1..];
+            continue;
+        }
+        let mut token =
+            serde_json::Deserializer::from_str(rest).into_iter::<serde::de::IgnoredAny>();
+        token.next()?.ok()?;
+        let (raw, tail) = rest.split_at(token.byte_offset());
+        check.push_str(if raw.starts_with('"') { raw } else { "0" });
+        rest = tail;
+    }
+    check.push_str(rest);
+    let (_, ok) = decode_extraction(&check, recovery)?;
+    Some((line.to_owned(), ok))
 }
 
 fn invalid(message: impl Into<String>) -> Error {
@@ -547,6 +582,19 @@ impl Spider {
         })
     }
 
+    /// Return one validated native reply per page without the line ending.
+    /// Preserve the original numeric tokens, including decimal scale and large integers.
+    pub fn extract_lines<P: AsRef<Path>>(
+        &self,
+        pages: &[&str],
+        rule: Rule<P>,
+    ) -> io::Result<Vec<String>> {
+        let (command, recovery) = self.extract_command(rule)?;
+        self.run(pages, "extract", command, |line| {
+            decode_extraction_line(line, recovery)
+        })
+    }
+
     /// Extract a single page, retaining the same review and error outcomes as a batch.
     pub fn extract<P: AsRef<Path>>(&self, html: &str, rule: Rule<P>) -> io::Result<Extraction> {
         Ok(self.extract_many(&[html], rule)?.remove(0))
@@ -644,6 +692,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn extraction_lines_validate_without_converting_numbers() {
+        let line = r#" {"ok":true, "rows":[{"key":"\u0041","ok":true,"data":{"x":42},"status":{"x":"ok"}}]} "#;
+        for number in [
+            "-0",
+            "29.00",
+            "1e+999999999999999999",
+            "-1E-400",
+            &"7".repeat(4301),
+        ] {
+            let exact = line.replace("42", number);
+            assert_eq!(decode_extraction_line(&exact, false), Some((exact, true)));
+        }
+        for bad in [
+            "NaN",
+            "Infinity",
+            "1e",
+            "-01",
+            "1.",
+            "[]",
+            "{}",
+            r#"0,"\u0078":1"#,
+        ] {
+            assert!(
+                decode_extraction_line(&line.replace("42", bad), false).is_none(),
+                "{bad}"
+            );
+        }
+        for malformed in [
+            r#"[false,"no_rows"]"#,
+            r#"{"ok":false,"error":{"no_rows":null}}"#,
+            r#"{"ok":true,"rows":[["A",true,{"x":1},{"x":"ok"}]]}"#,
+        ] {
+            assert!(decode_extraction_line(malformed, true).is_none());
+        }
+    }
+
+    #[test]
     fn check_extraction_protocol() {
         let review = r#"{"ok":false,"rows":[{"key":"A","ok":false,"data":{"x":null},"status":{"x":"drift"}}]}"#;
         let confirmed = review
@@ -677,6 +762,10 @@ mod tests {
             r#"{"ok":false,"error":"no_rows","rows":[]}"#.into(),
         ] {
             assert!(decode_extraction(&malformed, true).is_none(), "{malformed}");
+            assert!(
+                decode_extraction_line(&malformed, true).is_none(),
+                "{malformed}"
+            );
         }
     }
 }

@@ -269,6 +269,7 @@ jobs:
           python3 -I -B benchmarks/regions/test_compare_development.py
           python3 -IBS benchmarks/regions/test_compare_readers.py
           python3 -IBS benchmarks/regions/test_efficiency.py
+          python3 -IBS benchmarks/regions/test_replay_peer.py
           python3 -IBS benchmarks/reader_throughput/test_go_comparison.py
           python3 -I -B benchmarks/reader_throughput/test.py
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/results.json

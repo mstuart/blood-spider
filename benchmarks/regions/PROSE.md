@@ -13,7 +13,7 @@ The article row gives every page one vote. The mixed row gives every site one vo
 
 **Articles.** Spider beat Trafilatura 2.4.0 on 138 pages by word F1, lost on 196 and tied on 54. Larger gains on fewer pages gave Spider the higher mean. These pages come from 305 sites. The mean difference was +0.0100. The approximate 95% interval from −0.0087 to +0.0287 includes zero.
 
-**Mixed pages.** On 4,611 sites, Spider's advantage averaged 0.0285 in word F1. The approximate 95% interval was +0.0223 to +0.0347. The reader won on 2,855 pages, lost on 2,516 and tied on 222. All 5,593 outputs matched [0.62](focus62.json) byte for byte. The archived Trafilatura scores use the same scrubbed inputs.
+**Mixed pages.** On 4,611 sites, Spider's advantage averaged 0.0285 in word F1. The approximate 95% interval was +0.0223 to +0.0347. The reader won on 2,855 pages, lost on 2,516 and tied on 222. All 5,593 outputs matched [0.62](focus62.json) byte for byte. We reran Trafilatura 2.4.0 on the same scrubbed inputs. All 5,593 statuses, counts and output hashes matched the [original report](results.json), including one empty answer.
 
 Both sets informed development. The [model training split](FOCUS.md) excludes their sites. The intervals describe variation across sites and cannot correct for development choices. Neither result establishes a ranking on unseen sites.
 
@@ -28,7 +28,7 @@ Spider finished first in all six article rounds and all four mixed rounds. Each 
 
 The [article memory comparison](../reader_throughput/retained63.json) measures the Python client and native Spider worker together against the Trafilatura Python process. We sampled retained proportional set size (PSS) after a second pass in four fresh pairs. PSS divides shared memory among the processes using it.
 
-The mixed run used the same hash-selected sample of 128 pages from 128 sites for both workers. It timed one JSON line per request and reply, then sampled worker PSS after each pass. All timed results matched the archived output hashes. The full-set accuracy comparison reuses the saved Trafilatura counts. The speed runs execute both readers again.
+The mixed run used the same hash-selected sample of 128 pages from 128 sites for both workers. It timed one JSON line per request and reply, then sampled worker PSS after each pass. All timed results matched the archived output hashes. We measured speed separately from the full accuracy replay.
 
 Spider's retained PSS was higher than in the [0.62 runs](READERS.md#how-fast-were-the-readers), which recorded 50.0 MiB for articles and 7.8 MiB for mixed pages. These were separate runs on a shared Linux host. The measurements do not isolate the cause of the change. They exclude browser rendering and network time and do not measure peak memory.
 
@@ -60,4 +60,14 @@ python3 -IBS "$r/compare_readers.py" "$a/all63.json" "$r/focus63.json"
 python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus63.json" --verify "$r/efficiency63.json"
 ```
 
-To rerun the measurements, follow the [local benchmark instructions](READERS.md#run-the-comparison-again) with the 0.63 executable. Keep the reference pages and reader output outside the repository.
+### Check every mixed page against both readers
+
+Follow the [local setup instructions](READERS.md#run-the-comparison-again) on Linux x86-64. Set `py` to the pinned Python interpreter and `full` to the local WebMainBench archive. Build Spider 0.63 in the repository root. Keep the reference pages and reader output outside the repository.
+
+```sh
+r=benchmarks/regions
+"$py" -B "$r/development.py" --focus --spider ./spider --full "$full" --replay "$r/focus63.json"
+"$py" -B "$r/replay_peer.py" --full "$full"
+```
+
+The first command checks Spider. The second runs only Trafilatura, so you can verify its scores without installing older Spider releases. Both commands check each page's status, token counts and output hash. They stop on a mismatch. Use the [paired timing commands](READERS.md#run-the-comparison-again) to measure speed separately.

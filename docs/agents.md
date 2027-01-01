@@ -71,14 +71,20 @@ Only the first run prints a product. The other two exit with `1` and write to st
 
 ## Choose what to send to the model
 
-Use the smallest output that answers the question. On the [saved ferry guide](../examples/harbor-guide.html), try these commands in order.
+Where do you board the ferry to the botanical garden? Start with the [harbor guide](../examples/harbor-guide.html). Read the page once to find the table, then ask Spider for the destination and its boarding point together.
 
 ```sh
 ./spider markdown examples/harbor-guide.html --focus
-./spider extract examples/harbor-guide.html --css 'tr:last-child td:last-child' --values
+./spider extract examples/harbor-guide.html --css "tr:has(> td:first-child:contains('Botanical garden')) > td" --values
 ```
 
-The first command should keep both boarding points and omit the trip suggestions. The second prints `["North Pier"]`. Check the destination as well as the pier before using that value. If an important row is missing, inspect the original HTML. A successful exit alone cannot tell you whether every detail survived.
+The first command keeps the directions and both boarding points. The second finds the row by destination, so it still works when the ferry operator reorders the table.
+
+```json
+["Botanical garden", "North Pier"]
+```
+
+Answer **North Pier** only if the array contains exactly two values and the first is `Botanical garden`. Spider's `:contains()` matches part of a string, so it can also find `Botanical garden annex`. If the name differs or several rows match, inspect the original table before answering.
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 

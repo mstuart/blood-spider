@@ -54,6 +54,25 @@ class Offline(unittest.TestCase):
             raw = self.cli("extract", page, "--css", "tbody tr:first-child " + selector, "--values")
             self.assertEqual(json.loads(raw), [expected])
 
+    def test_agent_checks_the_destination_with_its_pier(self):
+        guide = (EXAMPLES.parent / "docs/agents.md").read_text(encoding="utf-8")
+        selector = "tr:has(> td:first-child:contains('Botanical garden')) > td"
+        self.assertIn(f'./spider extract examples/harbor-guide.html --css "{selector}" --values', guide)
+        pair = ["Botanical garden", "North Pier"]
+        self.assertIn(json.dumps(pair), guide)
+        page = EXAMPLES / "harbor-guide.html"
+        def cells(path):
+            return self.result("extract", path, "--css", selector, "--values")
+
+        self.assertEqual(cells(page), pair)
+        garden = "<tr><td>Botanical garden</td><td>North Pier</td></tr>"
+        other = "<tr><td>Fish market</td><td>West Pier</td></tr>"
+        self.write("reordered.html", f"<table>{garden}{other}</table>")
+        self.assertEqual(cells("reordered.html"), pair)
+        annex = "<tr><td>Botanical garden annex</td><td>East Pier</td></tr>"
+        self.write("ambiguous.html", f"<table>{annex}{garden}</table>")
+        self.assertEqual(cells("ambiguous.html"), ["Botanical garden annex", "East Pier", *pair])
+
     def test_harbor_readers(self):
         page = EXAMPLES / "harbor-guide.html"
         broad = self.cli("markdown", page, "--main")

@@ -5,6 +5,7 @@ import csv
 import io
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,40 @@ class Offline(unittest.TestCase):
 
     def result(self, *args, **kwargs):
         return json.loads(self.cli(*args, **kwargs))
+
+    def test_examples_readme(self):
+        # Reproduce the examples ZIP layout without relying on other project files.
+        folder = shutil.copytree(EXAMPLES, self.folder / "examples")
+        guide = (folder / "README.md").read_text(encoding="utf-8")
+
+        def example(command, code=0):
+            self.assertIn("./spider " + command, guide)
+            return self.cli(*command.split(), code=code)
+
+        self.assertIn(example("--version").strip(), guide)
+        for page, price in (("original", "29.00"), ("changed", "49.00")):
+            raw = example(f"extract examples/{page}.html --css .price --values")
+            self.assertEqual(json.loads(raw), [price])
+        self.assertEqual(json.loads(example("test examples/regression.json")), UNCHANGED)
+        for page, status in (("changed", "conflict"), ("moved", "candidate")):
+            raw = example(f"extract examples/{page}.html --baseline examples/regression.json", code=1)
+            row, = json.loads(raw)
+            self.assertIsNone(row["data"]["price"])
+            self.assertEqual(row["checks"][-1]["status"], status)
+
+        products = json.loads(example("discover examples/discover.html"))["items"]
+        self.assertEqual([(p["name"], p["currency"]) for p in products],
+                         [("Field Notes", "USD"), ("Pocket Map", "")])
+        offer, = json.loads(example("jsonld examples/jsonld.html --type Offer"))["items"]
+        self.assertEqual((offer["pointer"], offer["value"]["price"], offer["value"]["priceCurrency"]),
+                         ("/@graph/1/offers", "29.00", "USD"))
+        story = example("article examples/article.html --text")
+        self.assertEqual(len(story.strip().split("\n\n")), 2)
+        self.assertNotIn("Subscribe", story)
+        schedule = example("collection examples/collection.html --text")
+        self.assertEqual(schedule.strip(), "Ferries\n\nWest Pier 08:30\n\nNorth Pier 09:15")
+        urls = json.loads(example("seeds examples/import/pages.csv --from csv"))
+        self.assertEqual(urls, ["https://example.org/catalog/a", "https://example.org/catalog/b"])
 
     def test_direct_selectors(self):
         self.write("links.html", '<a>plain</a><a href="/a">A &amp; B</a><a href="/b">二</a>')

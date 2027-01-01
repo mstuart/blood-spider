@@ -333,6 +333,7 @@ Run \`./spider extract examples/changed.html --baseline examples/regression.json
 - [Try the offline examples](${page("examples")})
 - [Choose a Markdown reader](${page("api")}#choose-a-markdown-reader)
 - [Check a recovered article against the saved page](${page("agents")}#check-a-saved-article-before-answering)
+- [Separate an announcement from a suggestion](${page("agents")}#distinguish-an-announcement-from-a-suggestion)
 - [Check which items a finding covers](${page("agents")}#check-which-items-a-finding-covers)
 - [Handle exit codes in Python](${page("agents")}#handle-the-exit-code)
 - [Configure offline MCP tools](${page("guide")}#connect-an-mcp-client)

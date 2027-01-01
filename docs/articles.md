@@ -34,6 +34,19 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
+## Keep the byline separate from the biography
+
+The [Friday ferry notice](../examples/friday-ferry.html) includes a biography below the story. Compare the two outputs.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider extract examples/friday-ferry.html --css '[itemprop=description]' --values
+```
+
+The article names Mina Vale in `author`. Its two paragraphs describe a sailing from South Pier. The second command returns a biography about her reporting at East Pier.
+
+Spider can omit a secondary Schema.org `Person` panel marked as the author when the story has a heading and two substantial paragraphs elsewhere. It looks for a description and an image or profile link in the author’s own scope. A profile that contains another story or a heading can stay in the text. Inspect the source when attribution matters.
+
 ## Check a list of links
 
 When a paragraph introduces a list and the story continues below it, `article` can keep the link labels as separate blocks. It can also skip an embedded signup form when its controls and surrounding paragraphs identify it as an interruption. Both checks apply automatically in Spider 0.70.

@@ -1,0 +1,75 @@
+namespace spider
+
+priv struct AuthorProfile {
+    nodes: u64 = 0
+    description: bool = false
+    identity: bool = false
+    bio: u64 = 0
+    other: u64 = 0
+}
+
+// A property on a child item belongs to the parent, but the fields inside
+// that item do not. Still inspect nested scopes for embedded story content.
+priv fn profile_fields(page: bsoup.Soup, root: bsoup.Node, depth: u64, direct: bool,
+    description: bool, mut profile: AuthorProfile) -> bool {
+    if depth > 12 { return false }
+    let cursor = page.first_child(root)
+    while cursor is .Some(node) {
+        cursor = page.next_sibling(node)
+        profile.nodes += 1
+        if profile.nodes > 64 { return false }
+        if page.kind(node) is .Text | .CData {
+            let text = page.data(node)
+            if text.len() > 2048 { return false }
+            if description {
+                profile.bio += text.trim().len()
+                if profile.bio > 1200 { return false }
+            } else {
+                profile.other += text.trim().len()
+                if profile.other > 128 { return false }
+            }
+            continue
+        }
+        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "article" || tag == "main" || tag == "h1" || tag == "h2" || tag == "h3" ||
+            tag == "h4" || tag == "h5" || tag == "h6" || tag == "blockquote" || tag == "pre" ||
+            tag == "form" || tag == "table" || grid_role(page, node) == "heading" ||
+            signup_story(page, node) { return false }
+        let prop = signal(page, node, "itemprop", "").trim()
+        if prop == "articleBody" || prop == "text" || prop == "headline" { return false }
+        let nested = page.has_attr(node, "itemscope")
+        let bio = direct && prop == "description"
+        if bio {
+            if nested || profile.description { return false }
+            profile.description = true
+        }
+        if direct && (prop == "image" || prop == "sameAs") { profile.identity = true }
+        // A description can span several paragraphs. Never absorb a
+        // paragraph that sits outside the description, even a short one.
+        if tag == "p" && !bio && !description { return false }
+        if !profile_fields(page, node, depth + 1, direct && !nested, description || bio, mut profile) {
+            return false
+        }
+    }
+    true
+}
+
+// Mark the panel only after the ordinary walk has collected metadata.
+// The final preview check requires two independent story paragraphs in
+// the selected region, so the biography cannot justify its own removal.
+priv fn note_author_profile(page: bsoup.Soup, node: bsoup.Node, start: u64, mut state: Reading) {
+    let end = state.lines.len()
+    if end - start > 12 || signal(page, node, "itemprop", "").trim() != "author" ||
+        page.has_attr(node, "itemref") || signup_story(page, node) { return }
+    let kind = signal(page, node, "itemtype", "").trim()
+    if kind != "https://schema.org/Person" && kind != "http://schema.org/Person" { return }
+    let profile = AuthorProfile {}
+    if !profile_fields(page, node, 0, true, false, mut profile) ||
+        !profile.identity || profile.bio < 40 { return }
+    for i in start..end {
+        state.lines[i].listed = true
+        state.lines[i].preview = true
+    }
+    state.previews.found = true
+}

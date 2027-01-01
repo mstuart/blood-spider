@@ -46,6 +46,10 @@ If you need a time or price from a guide, verify the table row and read the surr
 
 For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
 
+## Check who made a statement
+
+Use the notice or article body for an announced decision. Inspect comments separately for proposals and author profiles for background. With `examples/friday-ferry.html`, `spider article` reports a departure at 20:15. The first comment asks for 21:00. Use plain `markdown` or a selector to recover replies omitted by `--focus`. Keep the sources separate when answering.
+
 ## Check what a list establishes
 
 Keep the sentence introducing a list and the paragraph that follows it. A list of locations can describe where a survey took place. A finding can apply to only some locations. Quote the passage that connects the finding to those locations, or leave the answer unknown. Use `spider extract page.html --css 'article li a' --attr href --values` to check the saved destinations without following them.

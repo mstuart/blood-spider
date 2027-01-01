@@ -5,6 +5,7 @@ Choose a task and run it on the saved HTML. The commands work offline.
 - [Catch a crossed-out price](#catch-a-crossed-out-price) when a selector still matches.
 - [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
 - [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
+- [Separate an announcement from replies](#separate-an-announcement-from-replies) before quoting a time.
 - [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
 
 ## Set up the CLI
@@ -57,6 +58,25 @@ In [moved.html](moved.html), only the witness still matches. This command also e
 ```
 
 The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Separate an announcement from replies
+
+When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Use the CLI built from the same checkout as this example.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider markdown examples/friday-ferry.html --focus
+```
+
+Both results include **20:15 at South Pier**. The article JSON names Mina Vale and keeps two paragraphs. Focused Markdown also includes her biography. East Pier appears in that biography because she covered a trial there last summer.
+
+Read the comments separately.
+
+```sh
+./spider extract examples/friday-ferry.html --css '.comments li' --values
+```
+
+Expect three replies. A passenger asks for a **21:00** sailing in the first reply. The operator hasn't announced that time. To read the whole exchange in context, run `./spider markdown examples/friday-ferry.html` without flags.
 
 ## Check a list against the story
 

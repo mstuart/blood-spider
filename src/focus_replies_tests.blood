@@ -1,0 +1,54 @@
+namespace spider
+
+priv fn reply_keep_count(html: str, include_body: bool) -> u64 fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    assert focus_scan(page,mut scan,mut skipped)
+    let keep: Vec<bool> = []
+    for i in 0..scan.runs.len() { keep.push(include_body || i >= 3) }
+    focus_replies(page,scan,mut keep)
+    let count = 0u64
+    for take in keep { if take { count += 1 } }
+    count
+}
+
+priv fn reply_lead() -> str {
+    "<p>The ferry operator moved the last sailing to the south pier. Engineers will be replacing the west landing lights this weekend while the tide is low and conditions are calm.</p>".repeat(2)
+}
+
+test "focus omits a marked reply list and keeps the note, later story and source" {
+    let body = "<div id='article-body'>${reply_lead()}</div>"
+    let items = "<li class='comment'>Try a later ferry.</li>".repeat(3)
+    let nested = "<ol class='children'><li id='comment-12'>A different route.</li></ol>"
+    let list = "<ol>$items$nested</ol>"
+    let thread = "<div class='comments'><div>$list</div><p>Editor's note.</p></div>"
+    let html = "<main><h1>Ferry</h1>$body<div>Close</div>$thread<p>Further update.</p></main>"
+    assert reply_keep_count(html,true)? == 6
+    assert reply_keep_count(html,false)? == 7
+    let output = focus_markdown(html)?
+    assert output.contains("south pier") && !output.contains("later ferry")
+    assert markdown(html)?.contains("later ferry")
+}
+
+test "focus preserves discussion pages and mixed lists" {
+    let lead = reply_lead()
+    let body = "<section itemprop='articleBody'>$lead</section>"
+    let items = "<li class='reply'>Another route.</li>".repeat(3)
+    let thread = "<div id='comments'><ul>$items</ul></div>"
+    let title = "<h1>Crossing</h1>"
+    assert reply_keep_count("<main>$title$body$thread</main>",true)? == 3
+    for html in ["<main>$title$thread$body</main>",
+        "<main>$title$body</main><main>$thread</main>",
+        "<main>$title<div>$lead</div>$thread</main>",
+        "<main>$title$body<ul>$items</ul></main>"] {
+        assert reply_keep_count(html,true)? == 6
+    }
+    for extra in ["<li>Editorial note</li>", "Unwrapped note", "<li itemscope class='reply'>Answer</li>"] {
+        let mixed = thread.replace("</ul>", "$extra</ul>")
+        assert reply_keep_count("<main>$title$body$mixed</main>",true)? == 7
+    }
+    let few = "<div class='comments'><ol><li class='reply'>West</li><li class='reply'>East</li><li hidden class='reply'>Secret</li></ol></div>"
+    assert reply_keep_count("<main>$title$body$few<p>Closing note.</p></main>",true)? == 6
+    assert reply_keep_count("<main>$title$body<h2>New question</h2>$thread</main>",true)? == 7
+}

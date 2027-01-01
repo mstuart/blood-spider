@@ -108,6 +108,19 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
 
+## Distinguish an announcement from a suggestion
+
+A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider extract examples/friday-ferry.html --css '.comments li' --values
+```
+
+Report **20:15 at South Pier**, citing the opening sentence of the notice. A passenger proposes 21:00 in the first comment. East Pier appears in a biography about a past trial. Neither changes the announced departure.
+
+If the question is about passenger feedback, use the replies. If the sources disagree about the schedule and you can't identify the operator's statement, quote each source and leave the departure unconfirmed.
+
 ## Check which items a finding covers
 
 In the [shorebird survey](../examples/README.md#check-a-list-against-the-story), the link labels name the three places volunteers visited. Read the next paragraph to answer where they found nesting pairs.

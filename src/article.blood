@@ -414,6 +414,11 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
             page.has_attr(child, "data-component")) {
         note_signup_panel(page, child, start, mut state)
     }
+    if (tag == "section" || tag == "div") && prose > 0 && !frame.gallery && !frame.linked &&
+        articles == state.article_count && headlines == state.headlines && start < state.lines.len() &&
+        !state.heading.is_empty() && page.has_attr(child, "itemscope") {
+        note_author_profile(page, child, start, mut state)
+    }
     if state.previews.parent is .Some(list) {
         if child == list { state.previews.parent = .None }
         else if (tag == "div" || tag == "li") && page.parent(child) == .Some(list) &&

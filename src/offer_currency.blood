@@ -1,7 +1,24 @@
 namespace spider
 
-// Index each typed Offer once. Only pair direct children, but count
-// competing properties inside wrappers too. Nested items own their subtree.
+priv struct OfferCurrency {
+    owner: bsoup.Node
+    code: str
+}
+
+// The Offer itself is checked once below. Keep the enclosing page's
+// visibility in the field context, as for existing direct-child records.
+priv fn active_offer_property(page: bsoup.Soup, offer: bsoup.Node, node: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..64 {
+        if inactive_markup(page,cursor) { return false }
+        cursor = page.parent(cursor) ?? return false
+        if cursor == offer { return true }
+    }
+    false
+}
+
+// Walk each Offer once, through ordinary wrappers. Nested items own
+// their subtrees. Hidden or duplicate properties invalidate the pair.
 priv fn index_offer_currency(page: bsoup.Soup, offer: bsoup.Node, mut labels: Labels) {
     let kind = signal(page,offer,"itemtype","").trim()
     if kind != "https://schema.org/Offer" && kind != "http://schema.org/Offer" { return }
@@ -16,7 +33,7 @@ priv fn index_offer_currency(page: bsoup.Soup, offer: bsoup.Node, mut labels: La
                 if raw.len() > 256 { return }
                 for token in raw.to_owned().split_whitespace() {
                     if token != "price" && token != "priceCurrency" { continue }
-                    if nested || page.parent(cursor) != .Some(offer) || inactive_markup(page,cursor) { return }
+                    if nested || !active_offer_property(page,offer,cursor) { return }
                     if token == "price" {
                         if price.is_some() { return }
                         price = .Some(cursor)
@@ -44,5 +61,19 @@ priv fn index_offer_currency(page: bsoup.Soup, offer: bsoup.Node, mut labels: La
     let source = currency ?? return
     if amount == source || page.name(source) != "meta" { return }
     let code = signal(page,source,"content","").trim()
-    if discovery_valid("currency",code) { labels.offer_currencies.insert(amount,move code) }
+    if discovery_valid("currency",code) {
+        labels.offer_currencies.insert(amount,OfferCurrency { owner: offer, code: move code })
+    }
+}
+
+// The selected node belongs to the row. If we reach the row before
+// the owner, the Offer lies outside it, even if both properties fit.
+priv fn row_offer_currency(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node) -> Option<str> {
+    let pair = labels.offer_currencies.get_cloned(node) ?? return .None
+    let cursor = node
+    while cursor != pair.owner {
+        if cursor == scope { return .None }
+        cursor = page.parent(cursor) ?? return .None
+    }
+    .Some(pair.code.clone())
 }

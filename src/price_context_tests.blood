@@ -111,6 +111,58 @@ test "a saved Offer currency constrains the same price and witness after a class
     }
 }
 
+test "wrapping either Offer property preserves the currency across layouts" {
+    let c = parse_contract(QUOTE_SCHEMA)?
+    let direct = extract(OFFER_HTML,c,[])?
+    let amount = OFFER_HTML.replace("<b ","<div><b ").replace("</b>","</b></div>")
+    let metadata = OFFER_HTML.replace("<meta","<div><meta").replace("<span","</div><span")
+    let both = amount.replace("<meta","<div><meta").replace("<span","</div><span")
+    for html in [amount.clone(),metadata,both.clone()] {
+        let wrapped = extract(html,c,direct.view_of())?
+        assert wrapped[0].fields[1].value == "29.00"
+        assert wrapped[0].fields[1].fingerprint.price_currency == .Some("USD")
+        assert extract(OFFER_HTML,c,wrapped.view_of())?[0].fields[1].status == "ok"
+        let changed = extract(html.replace("USD","JPY"),c,wrapped.view_of())?
+        let price = changed[0].fields[1]
+        assert price.status == "drift" && price.detail.contains("price currency")
+        assert price.value.is_empty() && price.witness_value.is_empty()
+    }
+    for html in [amount.replace("<div>","<div hidden>"),amount.replace("<div>","<div itemscope>"),
+        both.replace("<div><meta","<div aria-hidden=true><meta"),
+        both.replace("<div><meta","<div itemscope><meta"),
+        both.replace("<meta","<meta itemprop=priceCurrency content=USD><meta"),
+        both.replace("<meta","<meta itemprop='cost price' content=12><meta")] {
+        assert extract(html,c,[])?[0].fields[1].fingerprint.price_currency is .None
+        assert extract(html,c,direct.view_of())?[0].fields[1].status == "drift"
+    }
+}
+
+test "wrapped prices only inherit from an Offer within the selected row" {
+    let c = Contract { rows: ".row", fields: [
+        Field { name: "amount", css: "data", attr: "value" },
+        Field { name: "separate", css: "data", attr: "data-price" },
+    ] }
+    let html = r#"<article itemscope itemtype="https://schema.org/Offer">
+        <section><div><data itemprop="cost price" value="29" data-price="19"></data></div>
+        <meta itemprop="priceCurrency" content="USD"></section></article>"#
+    for row in ["section","div"] {
+        let outside = html.replace("<$row>","<$row class=row>")
+        assert extract(outside,c,[])?[0].fields[0].fingerprint.price_currency is .None
+    }
+    let inside = html.replace("<article ","<article class=row ")
+    let saved = extract(inside,c,[])?
+    assert saved[0].fields[0].fingerprint.price_currency == .Some("USD")
+    assert saved[0].fields[1].fingerprint.price_currency is .None
+    let explicit = inside.replace("<div>","<div data-currency=CAD>")
+    let prior = extract(explicit,c,[])?
+    assert prior[0].fields[0].fingerprint.price_currency == .Some("CAD")
+    assert verified(extract(explicit.replace("USD","JPY"),c,prior.view_of())?.view_of())
+    for code in ["","US","x".repeat(257)] {
+        let blocked = explicit.replace("CAD","'$code'")
+        assert extract(blocked,c,[])?[0].fields[0].fingerprint.price_currency is .None
+    }
+}
+
 test "duplicate or unusable Offer metadata cannot confirm a saved currency" {
     let c = parse_contract(QUOTE_SCHEMA)?
     let saved = extract(OFFER_HTML,c,[])?
@@ -137,9 +189,9 @@ test "nested and neighboring Offers keep their own currencies" {
         Field { name: "wholesale", css: "#wholesale", attr: "content" },
     ] }
     let html = r#"<article><div itemscope itemtype="https://schema.org/Offer">
-        <meta id="retail" itemprop="price" content="30">
+        <div><meta id="retail" itemprop="price" content="30"></div>
         <div itemscope itemprop="addOn" itemtype="https://schema.org/Offer">
-            <meta id="addon" itemprop="price" content="5"><meta itemprop="priceCurrency" content="CAD">
+            <div><meta id="addon" itemprop="price" content="5"><meta itemprop="priceCurrency" content="CAD"></div>
         </div><meta itemprop="priceCurrency" content="USD"></div>
         <div itemscope itemtype="http://schema.org/Offer">
             <meta itemprop="priceCurrency" content="EUR"><meta id="wholesale" itemprop="price" content="19">

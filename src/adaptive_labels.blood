@@ -14,7 +14,7 @@ priv struct Labels {
     compact: bool = false
     has_skus: bool = false
     has_product_ids: bool = false
-    offer_currencies: Map<bsoup.Node, str> = Map.new()
+    offer_currencies: Map<bsoup.Node, OfferCurrency> = Map.new()
     columns: Map<bsoup.Node, str> = Map.new()
     aria_columns: Map<bsoup.Node, str> = Map.new()
     grouped_columns: Map<bsoup.Node, str> = Map.new()

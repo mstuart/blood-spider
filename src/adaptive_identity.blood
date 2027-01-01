@@ -107,9 +107,8 @@ priv fn price_context(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node:
         if !attr.is_empty() && attr != "content" && attr != "value" { return }
         if fp.itemprop.is_empty() || !fp.itemprop.split_whitespace().any({ token => token == "price" }) { return }
     }
-    // A sibling lies outside the row if the price itself is the row.
-    let offer: Option<str> = if node != scope && attr != "data-price" {
-        labels.offer_currencies.get_cloned(node)
+    let offer: Option<str> = if attr != "data-price" {
+        row_offer_currency(page,labels,scope,node)
     } else { .None }
     if product_identifier(page,scope,node,"data-currency",attr,offer) is .Some(raw) {
         let code = raw.trim()

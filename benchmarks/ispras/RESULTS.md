@@ -69,6 +69,21 @@ Against 0.42, both modes improved on **23 pages from six sites** for both metric
 
 Against Trafilatura, Spider text won on 57 sites, lost on 29 and tied on 19. Markdown won on 56, lost on 32 and tied on 17. Both paired 95% intervals for the site difference include zero (−0.0063 to +0.0392 for text and −0.0088 to +0.0366 for Markdown). Use the original comparison above for performance on unfamiliar pages.
 
+### What changed in 0.44?
+
+[Spider 0.44](layouts44.json) ignores empty spacer paragraphs when it checks for a pair of paragraphs in a marked news body. It can recover a short news story beside a much longer index and keep text on both sides of a quotation in a story with line breaks.
+
+| Reader | Site word F1 | Site four-word F1 | Page word F1 | Page four-word F1 | With text |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Spider 0.44 prose | 0.8929 | 0.8235 | 0.8946 | 0.8230 | 625 |
+| Trafilatura 2.4.0 text | 0.8652 | 0.7972 | 0.8667 | 0.7965 | 625 |
+| Spider 0.44 prose Markdown | 0.8902 | 0.8209 | 0.8919 | 0.8202 | 625 |
+| Trafilatura 2.4.0 Markdown | 0.8650 | 0.7968 | 0.8664 | 0.7959 | 625 |
+
+Against 0.43, both modes improved on two pages from two sites. The remaining 623 tied on both metrics. On a short news item Spider removed 520 extra words, reducing the result from 587 words to 67 while keeping all 52 matches. On the page with a quotation it gained 121 matches and 28 extra words.
+
+Against Trafilatura, Spider text won on 309 pages, lost on 126 and tied on 190. By site, it won on 58, lost on 28 and tied on 19. Markdown won on 57 sites, lost on 31 and tied on 17. The paired 95% intervals for the site difference were +0.0111 to +0.0468 for text and +0.0082 to +0.0443 for Markdown. These intervals describe variation across these sites. They cannot account for tuning the reader on the same examples. Use the first measurement above to assess performance before we reviewed these examples.
+
 ### Verify later builds
 
 From the repository root, verify the saved counts without a browser, third-party packages or the original pages.
@@ -78,13 +93,14 @@ r=benchmarks/ispras
 python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
 python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
+python3 -IBS "$r/development.py" --verify "$r/layouts44.json" --against "$r/layouts43.json"
 ```
 
 To check a new reader, use the [offline Python environment and data](EXPERIMENT.md#replay-the-readers-offline). Set `work` to a directory outside the checkout with `russian.json`. Choose a new report path.
 
 ```sh
 "$py" -IB "$r/development.py" --measure "$work/build.json" \
-  --spider ./spider --source "$work/russian.json" --against "$r/layouts43.json"
+  --spider ./spider --source "$work/russian.json" --against "$r/layouts44.json"
 "$py" -IB "$r/development.py" --replay "$work/build.json" \
   --spider ./spider --source "$work/russian.json"
 ```

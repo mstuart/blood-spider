@@ -1,5 +1,16 @@
 # Prose extraction on older news layouts
 
+## Check for regressions in 0.44
+
+[Spider 0.44](layouts44.json) matched [0.43](layouts43.json) on all 1,171 pages in both modes, including eight empty results. Mean word F1 across sites remained 0.82245 for text and 0.81756 for Markdown. For this archive, try the [article reader](RESULTS.md) first.
+
+An earlier experiment ignored Unicode spacing across the whole document. It improved word F1 for 67 plain text results but reduced it for eight. Ten pages lost a total of 365 matching words. The released rule handles spacer paragraphs only in marked news bodies. It keeps both [Russian news improvements](../ispras/RESULTS.md#what-changed-in-044) without changing the older articles.
+
+```sh
+d=benchmarks/daniel
+python3 -IBS "$d/compare_prose.py" "$d/layouts43.json" "$d/layouts44.json"
+```
+
 ## Which pages changed in 0.43?
 
 Five Chinese pages from one site scored higher on word F1 in [0.43](layouts43.json) than [0.42](layouts42.json). The other 1,166 tied, including eight empty results. Both prose modes dropped 87 extra tokens. Three pages also lost one matching token each. Site mean word F1 changed from 0.82242 to 0.82245 for text and from 0.81753 to 0.81756 for Markdown. These pages are development data.

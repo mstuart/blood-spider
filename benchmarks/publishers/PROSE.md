@@ -83,3 +83,12 @@ python3 -IBS "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.
 p=benchmarks/publishers
 python3 -IBS "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.json"
 ```
+
+## Check for regressions in 0.44
+
+[Spider 0.44](layouts44.json) matched the [0.43 output](layouts43.json) on all 191 pages in both prose modes. The mean word F1 across sites stayed at 0.94470 for text and 0.94460 for Markdown.
+
+```sh
+p=benchmarks/publishers
+python3 -IBS "$p/prose.py" --verify "$p/layouts44.json" --against "$p/layouts43.json"
+```

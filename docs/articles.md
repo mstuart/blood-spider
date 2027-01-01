@@ -34,6 +34,14 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
+## Check a list of links
+
+When a paragraph introduces a list and the story continues below it, `article` can keep the link labels as separate blocks. It can also skip an embedded signup form when its controls and surrounding paragraphs identify it as an interruption. Both checks apply automatically in Spider 0.70.
+
+Try the [shorebird survey](../examples/README.md#check-a-list-against-the-story). The linked places tell you where people looked. The next paragraph tells you where they found nesting pairs.
+
+Use `extract` with `--attr href` when you need the destinations. A standalone directory or menu can disappear from the article body. An absent link in the body tells you nothing about the original page.
+
 ## Recover a story split across saved HTML
 
 Run `./spider --version` and check for Spider 0.69 or later.

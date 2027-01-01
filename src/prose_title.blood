@@ -81,9 +81,10 @@ priv fn prose_title(page: bsoup.Soup, blocks: [bsoup.Node]) -> str {
 }
 
 priv fn prose_with_title(mut page: bsoup.Soup, as_markdown: bool) -> str fails { ExtractError } {
-    let blocks = prose_reader_nodes(mut page)?
+    let prune = ProsePrune { record: as_markdown }
+    let blocks = prose_reader_select(mut page, mut prune)?
     let title = prose_title(page, blocks.view_of())
-    let body = if as_markdown { prose_markdown_blocks(mut page, blocks.view_of())? }
+    let body = if as_markdown { prose_markdown_blocks(mut page, blocks.view_of(), mut prune)? }
         else { prose_plain_blocks(page, blocks.view_of())? }
     if title.is_empty() || body.is_empty() { return move body }
     let prefix = if as_markdown {

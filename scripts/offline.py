@@ -39,6 +39,21 @@ B = """<article id="B"><a href="/b">Pen</a><b>3.15</b><i>0</i><em>false</em><sma
 
 
 class Offline(unittest.TestCase):
+    def test_survey_distinguishes_the_list_from_the_finding(self):
+        page = EXAMPLES / "shore-survey.html"
+        story = self.result("article", page)
+        self.assertEqual(story["blocks"], 5)
+        intro, *sites, finding = story["text"].split("\n\n")
+        self.assertTrue(intro.endswith("a map for each site:"))
+        self.assertEqual(sites, ["Reed Bank", "Gull Spit", "Low Marsh"])
+        self.assertEqual(finding, "The team recorded nesting pairs only at Reed Bank and Low Marsh. "
+                                  "At Gull Spit the observers saw a single adult.")
+        guide = (EXAMPLES / "README.md").read_text(encoding="utf-8")
+        args = next(shlex.split(line) for line in guide.splitlines()
+                    if line.startswith("./spider extract examples/shore-survey.html "))
+        paths = self.result("extract", page, *args[3:])
+        self.assertEqual(paths, ["/maps/reed-bank", "/maps/gull-spit", "/maps/low-marsh"])
+
     def test_verify_story_keeps_both_attempts(self):
         def verify(name, code, status):
             proc = subprocess.run([sys.executable, "-IBS", EXAMPLES / "verify_story.py", name],

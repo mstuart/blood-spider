@@ -66,9 +66,25 @@ assert run("markdown", split, 1) == [
     {"ok": True, "markdown": "a\n"},
     {"ok": True, "markdown": "b\n"},
 ]
+# Pad the JSON, keeping the rendered result small on both sides of 512 KiB.
+cutoff = 512 * 1024
+rows = [frame(value).rjust(size + 1, b' ') for value, size in
+        (("a", cutoff - 1), ("β", cutoff), ("c", cutoff + 1))]
+assert run("markdown", b"".join(rows) + frame("d")) == [
+    {"ok": True, "markdown": value + "\n"} for value in ("a", "β", "c", "d")]
+bad_utf8 = b'"\xff"\n'.rjust(cutoff + 1, b' ')
+bad_json = b'"\\uD800"\n'.rjust(cutoff + 1, b' ')
+assert run("markdown", bad_utf8 + rows[1] + bad_json + frame("d"), 1) == [
+    {"ok": False, "error": "invalid_utf8"},
+    {"ok": True, "markdown": "β\n"},
+    {"ok": False, "error": "invalid_json"},
+    {"ok": True, "markdown": "d\n"},
+]
 wire = b' ' * (4194304 - 3) + b'"x"'
-assert run("markdown", wire + b"\r\n") == [{"ok": True, "markdown": "x\n"}]
-assert run("markdown", wire + b" \n", 2) == []
+for ending in (b"\n", b"\r\n"):
+    assert run("markdown", wire[1:] + ending + wire + ending) == [
+        {"ok": True, "markdown": "x\n"}] * 2
+    assert run("markdown", wire + b" " + ending + frame("d"), 2) == []
 assert run("unknown", b"", 2) == []
 
 def links(base, data, status=0):

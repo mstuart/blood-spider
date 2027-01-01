@@ -1,0 +1,52 @@
+namespace spider
+
+priv const ARTICLE_LIST_LEAD: str = "The survey covered the following sites along the northern coastline:"
+priv const ARTICLE_LIST_TAIL: str = "We repeated the measurements in August to check for changes in the shoreline."
+priv const ARTICLE_LIST_ITEMS: str = "<li><a href='/east'>East Point</a></li><li><a href='/bay'>Mill Bay</a></li><li><a href='/west'>West Pier</a></li>"
+
+test "article keeps linked items in order between the introducing and following paragraphs" {
+    let intro = "<p>$ARTICLE_LIST_LEAD</p>"
+    let tail = "<p>$ARTICLE_LIST_TAIL</p>"
+    let items = ARTICLE_LIST_ITEMS.replace("East Point", "<em>East Point</em>").replace("Mill Bay</a>", "Mill Bay</a>.")
+    let wrapped = items.replace("<li>", "<li><p>").replace("</li>", "</p></li>")
+    for body in ["$intro<ul>$items</ul>$tail",
+        "<div>$intro</div>\n<div><ol>$wrapped</ol></div><!-- note --><div>$tail</div>"] {
+        let story = article("<article>$body</article>")?
+        assert story.blocks == 5
+        assert story.text == "$ARTICLE_LIST_LEAD\n\nEast Point\n\nMill Bay.\n\nWest Pier\n\n$ARTICLE_LIST_TAIL"
+    }
+}
+
+test "article link exceptions require complete ordinary lists without controls or navigation" {
+    let list = "<ul>$ARTICLE_LIST_ITEMS</ul>"
+    for group in [list.replace("/west", "#west"), list.replace("/west", "/east"),
+        list.replace("/west", "javascript:void(0)"), list.replace("West Pier", "Read more"),
+        list.replace("<li><a href='/west'>West Pier</a></li>", ""),
+        list.replace("West Pier</a>", "West Pier</a><a href='/extra'>Extra</a>"),
+        list.replace("West Pier", "West Pier<button>Map</button>"),
+        list.replace("West Pier", "West Pier<span hidden>Map</span>"),
+        list.replace("West Pier", "West Pier<ul><li>Map</li></ul>"),
+        list.replace("href='/west'", "role='button' href='/west'"),
+        list.replace("<ul>", "<ul role='listbox'>"), list.replace("<ul>", "<ul class='news-list'>"),
+        "<div aria-label='Related stories'>$list</div>", "<div class='site-nav'>$list</div>",
+        "<div>$list<hr></div>", "<nav>$list</nav>"] {
+        let story = article("<article><p>$ARTICLE_LIST_LEAD</p>$group<p>$ARTICLE_LIST_TAIL</p></article>")?
+        assert !story.text.contains("East Point")
+    }
+    assert article("<main><h1>Site map</h1>$list</main>")?.blocks == 0
+}
+
+test "article linked items require both adjacent paragraphs to survive selection" {
+    let intro = "<p>$ARTICLE_LIST_LEAD</p>"
+    let tail = "<p>$ARTICLE_LIST_TAIL</p>"
+    let list = "<ul>$ARTICLE_LIST_ITEMS</ul>"
+    for body in ["$intro$list", "$list$tail", "<p>Sites:</p>$list$tail", "$intro$list<p>Next.</p>",
+        "<p>$ARTICLE_LIST_TAIL</p>$list$tail", "$intro<hr>$list$tail",
+        "$intro$list<p hidden>$ARTICLE_LIST_TAIL</p>$tail", "$intro$list<p> </p>$tail",
+        "$intro$list<p>Copyright 2026, all rights reserved by the survey team.</p>",
+        "<p><a href='/all'>The following sites along the northern coastline</a> were surveyed:</p>$list$tail",
+        "$intro$list<p>Measurements at <a href='/all'>all sites along the northern coastline</a>.</p>",
+        "<h1>$ARTICLE_LIST_LEAD</h1>$intro$list$tail"] {
+        assert !article("<article>$body</article>")?.text.contains("East Point")
+    }
+}

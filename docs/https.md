@@ -106,3 +106,16 @@ Closing the session releases the helper even if the loop exits early. The origin
 Without `--state`, a streaming crawl releases each completed batch of pages before it schedules the next. The queue and visited URLs last until the crawl ends. With `--state`, Spider keeps up to 32 MiB of HTML so it can replay earlier pages. The same budget applies to a buffered crawl.
 
 Spider accepts gzip and both zlib-wrapped and raw deflate. For a deflate response with a valid zlib header, Spider verifies the checksum. Raw deflate has no checksum. The 512 KiB robots limit and 2 MiB page limit apply separately to the encoded body and the decoded bytes. An unsupported encoding, damaged stream or failed checksum stops the transfer.
+
+## Check request ordering locally
+
+From a source checkout with the Linux helper built, run the loopback checks. They need Python 3.12, OpenSSL and Node.js. The second check needs a libcurl build with HTTP/2 support.
+
+```sh
+python3 -IBS pool/wide.py ./spider-pool
+python3 -IBS pool/http2.py ./spider-pool
+```
+
+The first check reads `robots.txt` over HTTP/1.1. The server then waits for all 16 page requests, sends the replies in reverse order and checks that the helper returns them in input order. This measures a warmed connection. On a fresh origin, libcurl can wait for the first response while it determines whether it can share the connection. Avoid assuming that the first 16 requests will arrive together.
+
+The second check requires concurrent HTTP/2 streams on a single connection. Both checks use a temporary local server and certificate.

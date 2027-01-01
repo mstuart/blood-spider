@@ -232,6 +232,8 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/run.py --verify --split holdout
       - run: python3 -I -B benchmarks/unseen/layouts.py
       - run: python3 -I -B benchmarks/unseen/body.py --verify
+      - run: python3 -IBS benchmarks/reader70.py dragnet
+      - run: python3 -IBS benchmarks/reader70.py wcxb
       - run: python3 -I -B benchmarks/webmain/test.py
       - run: python3 -I -B benchmarks/webmain/run.py --verify benchmarks/webmain/results.json
       - run: python3 -I -B benchmarks/webmain/development.py --verify
@@ -561,6 +563,28 @@ jobs:
               repeated = [changes.get(k, row) for k, row in zip(prior["ids"], prior["rows"][source], strict=True)]
               assert repeated == stories["rows"][source]
           PY
+          a=benchmarks/reader_throughput
+          r=benchmarks/regions
+          c=benchmarks/wcxb/readers64
+          g=benchmarks/wcxb/guides65
+          sites=benchmarks/wcxb/mixed_sites
+          sha=7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9
+          python3 -IBS "$g/test_article_next.py"
+          python3 -IBS "$g/article_next.py" --verify "$g/article70.json" --sha256 "$sha"
+          python3 -IBS "$sites/focus70.py" --verify "$sites/focus70.json" --after-sha256 "$sha"
+          python3 -IBS "$sites/focus70.py" --verify "$sites/focus70-repeat.json" --after-sha256 "$sha"
+          python3 -IBS "$c/compare.py" --verify "$c/results70.json"
+          python3 -IBS "$g/go_peer.py" --reference "$c/results70.json" --verify "$g/go70.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all70.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all70.json" --verify "$a/retained70.json"
+          python3 -IBS "$a/peer_go/compare.py" --reference "$a/all70.json" --verify "$a/peer_go/results70.json"
+          python3 -IBS "$a/peer_go/compare.py" --trim --reference "$a/all70.json" --verify "$a/peer_go/trim70.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus69.json" --verify "$r/efficiency70.json"
+          python3 -IBS "$a/test_frames.py"
+          for name in transfer markers prune combined; do
+            python3 -IBS "$a/frames.py" --reference "$a/all69.json" --verify "$a/frame-$name.json"
+          done
+          python3 -IBS benchmarks/reader_throughput/check70.py "$sha"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py
@@ -726,6 +750,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
           cc -std=c11 -O2 -Wall -Wextra -Werror pool/main.c -lcurl -o spider-pool
           python3 pool/test.py ./spider-pool
+          python3 -IBS pool/wide.py ./spider-pool
           python3 -I -B pool/incremental.py ./spider-pool
           python3 -I -B pool/reuse.py ./spider-pool
           python3 -I -B pool/store.py ./spider-pool

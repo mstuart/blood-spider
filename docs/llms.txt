@@ -12,6 +12,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 - [Try the offline examples](../examples/README.md)
 - [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
 - [Check a recovered article against the saved page](agents.md#check-a-saved-article-before-answering)
+- [Check which items a finding covers](agents.md#check-which-items-a-finding-covers)
 - [Handle exit codes in Python](agents.md#handle-the-exit-code)
 - [Configure offline MCP tools](pages/guide.md#connect-an-mcp-client)
 - [Record a baseline](pages/start.md#record-a-baseline)

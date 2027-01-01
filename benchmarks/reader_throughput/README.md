@@ -1,5 +1,7 @@
 # Compare resident Python Markdown readers
 
+For 0.70, [compare four paired trials](FRAMES70.md) on 388 pages. Check how much CPU and memory each change saved or cost.
+
 For 0.64, [compare labeled articles and mixed layouts](../regions/READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
 
 For 0.63, [check the prose and focus replays](../regions/PROSE.md).

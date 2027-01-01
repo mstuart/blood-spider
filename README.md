@@ -69,7 +69,7 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 | Task | Where to start |
 | --- | --- |
-| Read a story or a timetable | [Article text](docs/articles.md) · [Lists and directories](docs/collections.md) |
+| Read a story or a timetable | [Article text](docs/articles.md) · [Links in a story](examples/README.md#check-a-list-against-the-story) · [Lists and directories](docs/collections.md) |
 | Collect products and prices | [Embedded JSON-LD](docs/jsonld.md) · [Discover records](docs/discover.md) · [Follow detail pages](docs/detail.md) |
 | Handle a redesign | [Inspect a conflict](docs/inspect.md) · [Review suggested selectors](docs/adaptive.md) |
 | Crawl a site you have permission to access | [Resume a crawl](docs/pages/guide.md#resume-after-interruption) · [Render JavaScript](docs/browser.md) · [Export saved pages](docs/offline.md) |
@@ -78,9 +78,9 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 ## Compare readers
 
-On **775 previously studied articles**, Spider 0.69 averaged 0.9549 word F1 by default and 0.9562 with the retry enabled. Trafilatura averaged 0.9476 and led on the 150-article group. It returned text on all four pages Spider still missed.
+On **775 previously studied articles**, Spider 0.70 averaged 0.9553 word F1 by default and 0.9566 with the retry enabled. Trafilatura averaged 0.9476 and returned text for all four articles the retry missed. It led on the 150-article group, where two Spider answers lost ground.
 
-On **253 mixed pages**, `markdown --focus` scored higher on average by site. Trafilatura won more individual pages. [Compare accuracy, speed, and memory](benchmarks/regions/READERS69.md) before choosing a reader.
+On **253 mixed pages**, `markdown --focus` scored higher on average by site. Trafilatura won more individual pages. [Compare accuracy, speed, and memory](benchmarks/regions/READERS70.md) before choosing a reader.
 
 [Read several saved pages with one worker](examples/README.md#read-several-pages-with-one-worker) or [check a product offer](docs/agents.md#check-a-product-offer).
 

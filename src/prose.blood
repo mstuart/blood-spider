@@ -130,14 +130,20 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
     let weight = 0u64
     if tag == "main" || role == "main" { weight = 1 }
     if tag == "article" || role == "article" { weight = 3 }
+    // Owners take weight only from their tag and role. Containers can
+    // still gain body weight after a secondary marker.
+    if owner && secondary { return (weight, true) }
     if prose_container(tag) || tag == "ul" || tag == "ol" || tag == "span" || owner || check_inline {
         let mark = ""
         for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
             let raw = signal(page, node, key, "")
             if raw.is_empty() { continue }
-            if prose_module(raw) && !(tag == "section" && key == "id" &&
-                raw.eq_ignore_ascii_case("discussion") && prose_cited_section(page, node)) { secondary = true }
-            if key != "itemtype" {
+            if !secondary && prose_module(raw) && !(tag == "section" && key == "id" &&
+                raw.eq_ignore_ascii_case("discussion") && prose_cited_section(page, node)) {
+                if owner { return (weight, true) }
+                secondary = true
+            }
+            if !owner && key != "itemtype" {
                 mark.push(" ")
                 mark.push(raw)
             }
@@ -145,7 +151,7 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
         if !owner && !mark.is_empty() {
             let name = std.text.ascii_lower_str(mark).replace("_", "-")
             let compact = name.replace("-", "")
-            if article_bonus(tag, name, "") >= 65 ||
+            if article_body_hint(compact) ||
                 compact.contains("newsbody") || compact.contains("newscontent") {
                 weight = 5
             }
@@ -454,7 +460,17 @@ priv fn prose_layout(page: bsoup.Soup, frame: ProseFrame) -> Option<ProseColumn>
     .Some(column)
 }
 
-priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fails { ExtractError } {
+// Markdown can reuse this walk only if it visited the same branches as
+// prose_walk_visible and selection left the tree intact. Plain text and
+// retries leave recording off so they never buffer omitted nodes.
+priv struct ProsePrune {
+    record: bool = false
+    deep: bool = false
+    skipped: Vec<bsoup.Node> = []
+}
+
+priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool,
+    mut prune: ProsePrune) fails { ExtractError } {
     let stack: Vec<ProseFrame> = []
     let frame = ProseFrame { node: page.root() }
     let cursor = page.first_child(frame.node)
@@ -478,15 +494,24 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fai
                 }
                 continue
             }
-            if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+            if !(page.kind(node) is .Tag) { continue }
+            if prose_omit(page, node) {
+                if prune.record { prune.skipped.push(node) }
+                continue
+            }
             if stack.len() >= 1024 { fail .Limit }
+            if stack.len() >= MD_MAX_DEPTH { prune.deep = true }
             let tag = page.name(node)
-            if tag == "noindex" && prose_news_tail(page, frame, node, scan) { continue }
+            if tag == "noindex" && prose_news_tail(page, frame, node, scan) {
+                prune.record = false
+                continue
+            }
             if tag == "br" { frame.breaks += 1 }
             let nested = frame.nested || frame.owner
             if !nested && tag == "table" {
                 let words = 0u64
                 if prose_code_table(page, node, mut words) is .Some(lines) {
+                    prune.record = false
                     let listing = ProseFrame { node: lines, words, owner: true, start: scan.blocks.len() }
                     prose_close(page, listing, mut scan)?
                     frame.words += words
@@ -652,8 +677,13 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
 }
 
 priv fn prose_nodes(page: bsoup.Soup, allow_links: bool = true) -> Vec<bsoup.Node> fails { ExtractError } {
+    let prune = ProsePrune {}
+    prose_select(page, allow_links, mut prune)?
+}
+
+priv fn prose_select(page: bsoup.Soup, allow_links: bool, mut prune: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
     let scan = ProseScan {}
-    prose_scan(page, mut scan, allow_links)?
+    prose_scan(page, mut scan, allow_links, mut prune)?
     let nodes = prose_choose(mut scan)
     let window = prose_ld_window(page, nodes.view_of())?
     if !window.is_empty() { return move window }
@@ -662,8 +692,10 @@ priv fn prose_nodes(page: bsoup.Soup, allow_links: bool = true) -> Vec<bsoup.Nod
     move restored
 }
 
-priv fn prose_page_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
-    let nodes = prose_nodes(page)?
+priv fn prose_page_nodes(mut page: bsoup.Soup, mut prune: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
+    let nodes = prose_select(page, true, mut prune)?
+    // A single post, a blog or a form can promote previously hidden content.
+    if nodes.len() <= 1 { prune.record = false }
     if nodes.len() == 1 && prose_single_post(mut page, nodes[0]) is .Some(content) { return [content] }
     move nodes
 }
@@ -678,8 +710,7 @@ priv fn prose_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
     prose_walk_visible(page, base, render, mut skipped, mut deep)?
 }
 
-// Markdown already visits every visible branch when it prunes the
-// document. On shallow pages no selected block can need compaction.
+// On shallow pages no selected block can need compaction.
 priv fn prose_walk_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
     mut skipped: Vec<bsoup.Node>, mut deep: bool) -> str fails { ExtractError } {
     let stack: Vec<bsoup.Node> = []
@@ -714,11 +745,19 @@ priv fn prose_walk_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
 }
 
 priv fn prose_prune(mut page: bsoup.Soup) -> bool fails { ExtractError } {
-    let skipped: Vec<bsoup.Node> = []
-    let deep = false
-    let _ = prose_walk_visible(page, page.root(), false, mut skipped, mut deep)?
-    for node in skipped { page.decompose(node) }
-    deep
+    let prune = ProsePrune {}
+    prose_apply_prune(mut page, mut prune)?
+}
+
+priv fn prose_apply_prune(mut page: bsoup.Soup, mut prune: ProsePrune) -> bool fails { ExtractError } {
+    if !prune.record {
+        prune.skipped.clear()
+        prune.deep = false
+        let _ = prose_walk_visible(page, page.root(), false, mut prune.skipped, mut prune.deep)?
+    }
+    for node in prune.skipped { page.decompose(node) }
+    prune.skipped = []
+    prune.deep
 }
 
 priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {

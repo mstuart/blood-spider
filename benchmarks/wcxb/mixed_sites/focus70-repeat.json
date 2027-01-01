@@ -1,0 +1,600 @@
+{
+  "identity": {
+    "versions": {
+      "before": "spider 0.69.0",
+      "after": "spider 0.70.0"
+    },
+    "binary_sha256": {
+      "before": "ba304765401698fce3ccaa1a2cb57c57a5bf8b7ca6b61f0dc1fa5742cd6bc35e",
+      "after": "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9"
+    },
+    "flags": [
+      "batch",
+      "markdown",
+      "--focus",
+      "--large-file"
+    ],
+    "python": "3.12.14",
+    "packages": {
+      "certifi": "2026.11.20",
+      "charset-normalizer": "3.5.3",
+      "courlan": "1.5.0",
+      "dateparser": "1.5.1",
+      "htmldate": "1.11.0",
+      "lxml": "6.2.1",
+      "python-dateutil": "4.0.0",
+      "pytz": "2026.6",
+      "regex": "2026.12.32",
+      "trafilatura": "2.4.0",
+      "tzdata": "2026.6",
+      "tzlocal": "5.4.5",
+      "urllib3": "2.8.1",
+      "markdown-it-py": "4.0.0",
+      "mdurl": "0.1.2"
+    },
+    "rounds": 6,
+    "wcxb": "c039d5ee9f5a3a984a0e167e63aacd04e76e78a9",
+    "archives": {
+      "mixed_sites": "561d10617834e9e970bc1ce08707ccf74346cddefbcc78c1d2efc94d19c0e716",
+      "transfer": "4d9897c850ed765ef0d247e59d294fdc7d08ef826fc5e225aab42f9a73d1bf2a",
+      "prior": "3573456c0107f0e02f8c2a1d168bc05deb2d75b06335962bed3ab9ed646b38ac"
+    },
+    "sources": {
+      "focus69.py": "ce9fbbf7f4c1a6d2e016f46d179867f419d9f14521a93fcfa266444f24d5ac67",
+      "development.py": "1bbfc3db9ba8644fc70750e255b4ded995e68331033eee73685da2f0f52693f1",
+      "unchanged.py": "d1f42f5004db7d67024f529da951d2fb423c71269a7d1f6e2f20366d981942dd",
+      "focus70.py": "3b3fff7eab6a3742fc2a6b4e91751a0b30a55d9b286cf2f625218b30304937fe"
+    }
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cpu": 0,
+  "groups": {
+    "mixed_sites": {
+      "changes": {
+        "before": {},
+        "after": {},
+        "trafilatura": {}
+      },
+      "passes": [
+        [
+          [
+            "before",
+            null,
+            31241,
+            "47b1c88a54cbe343b22a20f70705194be7622d84994d2aabed7c89a7e097654d"
+          ],
+          [
+            "after",
+            null,
+            29069,
+            "47b1c88a54cbe343b22a20f70705194be7622d84994d2aabed7c89a7e097654d"
+          ],
+          [
+            "trafilatura",
+            null,
+            92671,
+            "e4cbd4f811a3e000ddc339ad9b408f71477c2410cc01593d677e08dd514cc7e8"
+          ]
+        ],
+        [
+          [
+            "before",
+            474934984,
+            31241,
+            "81088b065bded6b85f77a95c96dc1ef712ff4ae1580c6c9b545d3bdd69ced463"
+          ],
+          [
+            "after",
+            507111296,
+            32057,
+            "81088b065bded6b85f77a95c96dc1ef712ff4ae1580c6c9b545d3bdd69ced463"
+          ],
+          [
+            "trafilatura",
+            11760706044,
+            79927,
+            "08c623c76088fc485d11a8e1bc37376b2a84bdf623e4c884388091128c960007"
+          ]
+        ],
+        [
+          [
+            "after",
+            610306353,
+            32057,
+            "82fc47a00f3bceb201a45a352a3c9248de3e0dc523b5ca9b3cc742c3dadfebde"
+          ],
+          [
+            "trafilatura",
+            11816264696,
+            95587,
+            "7111cc869e59af107a992f9137bbb51d5d35d12dbb266ba50d3e55c02df90c24"
+          ],
+          [
+            "before",
+            537728973,
+            31241,
+            "82fc47a00f3bceb201a45a352a3c9248de3e0dc523b5ca9b3cc742c3dadfebde"
+          ]
+        ],
+        [
+          [
+            "trafilatura",
+            12101253003,
+            110091,
+            "0daeddad28b76c6b582e8ed882c5a21c7f2ca6ad898334ef6a0bb0cdc6f2e449"
+          ],
+          [
+            "before",
+            512595437,
+            31241,
+            "7c82bfb147734b974d3987fa7c8a952c4749a8f5d4f6305c5ca3c24904503396"
+          ],
+          [
+            "after",
+            548116747,
+            32057,
+            "7c82bfb147734b974d3987fa7c8a952c4749a8f5d4f6305c5ca3c24904503396"
+          ]
+        ],
+        [
+          [
+            "trafilatura",
+            11963052011,
+            87907,
+            "0edefac5893a66a65e5422f68d8fea1471e13aea3b323606c4ef17a4d7b17094"
+          ],
+          [
+            "after",
+            541529943,
+            32057,
+            "1b25a1595ec2a68e05801cae36ead627f3a9dc71650becc598ec8c425ebc0989"
+          ],
+          [
+            "before",
+            583223260,
+            31241,
+            "1b25a1595ec2a68e05801cae36ead627f3a9dc71650becc598ec8c425ebc0989"
+          ]
+        ],
+        [
+          [
+            "after",
+            493051476,
+            32057,
+            "5e275b44dcc569db71f04ce1dbdb3f0035e852ae117c85019ea78313fffad266"
+          ],
+          [
+            "before",
+            489244002,
+            31241,
+            "5e275b44dcc569db71f04ce1dbdb3f0035e852ae117c85019ea78313fffad266"
+          ],
+          [
+            "trafilatura",
+            12293449208,
+            87387,
+            "97ce3a172eb3e2456b848f94c1675c38ba742e60e72fb257ae8187bdf5a5b664"
+          ]
+        ],
+        [
+          [
+            "before",
+            557398057,
+            31241,
+            "7851dccd53492b92b43b3075bbca6dd64a66427623138cd2b1e206698e6a42a0"
+          ],
+          [
+            "trafilatura",
+            12772228400,
+            88215,
+            "48cc3218c9a4a24acaef216b99664ff3b6b3a8d5b9fefcb3b271a5a8af04a0f9"
+          ],
+          [
+            "after",
+            483089539,
+            32057,
+            "7851dccd53492b92b43b3075bbca6dd64a66427623138cd2b1e206698e6a42a0"
+          ]
+        ]
+      ]
+    },
+    "transfer": {
+      "changes": {
+        "before": {},
+        "after": {},
+        "trafilatura": {}
+      },
+      "passes": [
+        [
+          [
+            "before",
+            null,
+            9585,
+            "46250bca3f59e626db12ca042cb8b6fd170a4a5eeece1045a2efbcfae0606e49"
+          ],
+          [
+            "after",
+            null,
+            9981,
+            "46250bca3f59e626db12ca042cb8b6fd170a4a5eeece1045a2efbcfae0606e49"
+          ],
+          [
+            "trafilatura",
+            null,
+            38093,
+            "18d83c6be45a6b33c6058a735c6e8eaa636b0cbf93a33b89313cd3ff0ce22a6e"
+          ]
+        ],
+        [
+          [
+            "before",
+            163366654,
+            9705,
+            "0ef3915a8a604eeae750d0d03900e3422addd312774e0d3064ddecae7e5d441b"
+          ],
+          [
+            "after",
+            158438916,
+            10105,
+            "0ef3915a8a604eeae750d0d03900e3422addd312774e0d3064ddecae7e5d441b"
+          ],
+          [
+            "trafilatura",
+            3387279205,
+            40027,
+            "a64acaa8cb81ab1b52dc7f168f0965bd9539c49422d692e7694b8ee353aeda2e"
+          ]
+        ],
+        [
+          [
+            "after",
+            122056136,
+            10109,
+            "8025f22533a450334d2b6b90392e47643b7b221506f8a0726b030b0fb8b21ecf"
+          ],
+          [
+            "trafilatura",
+            2823921425,
+            37815,
+            "c07a7038b091a1709004fc637e1a14f4f382e601c7b2233d26e8d29ca6e8a35b"
+          ],
+          [
+            "before",
+            124953053,
+            9705,
+            "8025f22533a450334d2b6b90392e47643b7b221506f8a0726b030b0fb8b21ecf"
+          ]
+        ],
+        [
+          [
+            "trafilatura",
+            2873680706,
+            38243,
+            "7547938a361ae7dcd6ce62a029f74693e18066717384835c2a370f2d23d4f796"
+          ],
+          [
+            "before",
+            120426533,
+            9885,
+            "c8f707ce3616d5d5f7ff525bae03c4cf5faf3daff1cd773402381dfc8688fc7e"
+          ],
+          [
+            "after",
+            122330979,
+            10109,
+            "c8f707ce3616d5d5f7ff525bae03c4cf5faf3daff1cd773402381dfc8688fc7e"
+          ]
+        ],
+        [
+          [
+            "trafilatura",
+            2944647769,
+            38443,
+            "6a12874323783967cd44f0f871181e6dc5493477d7e125a153100c3d58934865"
+          ],
+          [
+            "after",
+            130746729,
+            10109,
+            "c14db81650c9aa3b485dcb76afd37c1c79fb0f25c6bcfd5ccd049e3e7aceb84c"
+          ],
+          [
+            "before",
+            131007732,
+            9949,
+            "c14db81650c9aa3b485dcb76afd37c1c79fb0f25c6bcfd5ccd049e3e7aceb84c"
+          ]
+        ],
+        [
+          [
+            "after",
+            125356938,
+            10109,
+            "444429473208e055cfbfc69f3301e120603c76b92a986d569305c67983a8a743"
+          ],
+          [
+            "before",
+            139345570,
+            9949,
+            "444429473208e055cfbfc69f3301e120603c76b92a986d569305c67983a8a743"
+          ],
+          [
+            "trafilatura",
+            2850365741,
+            39295,
+            "1578af091474aae34b6262b68ad1e1f6c5f13abb7d73ed8dfa134bf142f45505"
+          ]
+        ],
+        [
+          [
+            "before",
+            104833966,
+            9949,
+            "4385fae0a3d9399106b2f9457e44133ab067a8d36d2eadc6c2454fbb9c2ff388"
+          ],
+          [
+            "trafilatura",
+            2707033507,
+            39219,
+            "dab7a048cda1ced5d3e7e45e5a087c31ab5ab6b0f170335c698ade67a6f4169c"
+          ],
+          [
+            "after",
+            113784623,
+            10361,
+            "4385fae0a3d9399106b2f9457e44133ab067a8d36d2eadc6c2454fbb9c2ff388"
+          ]
+        ]
+      ]
+    }
+  },
+  "summary": {
+    "groups": {
+      "mixed_sites": {
+        "pages": 253,
+        "sites": 240,
+        "readers": {
+          "before": {
+            "statuses": {
+              "ok": 252,
+              "empty": 1,
+              "error": 0
+            },
+            "zero_tokens": 1,
+            "word": {
+              "site_f1": 0.7934746492404563,
+              "page_f1": 0.7938384720780648
+            },
+            "four": {
+              "site_f1": 0.7465833711016941,
+              "page_f1": 0.747326237785566
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 253,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.7832767240435672,
+              "page_f1": 0.787707713719723
+            },
+            "four": {
+              "site_f1": 0.7279959014427257,
+              "page_f1": 0.7329639090671838
+            }
+          },
+          "after": {
+            "statuses": {
+              "ok": 252,
+              "empty": 1,
+              "error": 0
+            },
+            "zero_tokens": 1,
+            "word": {
+              "site_f1": 0.7934746492404563,
+              "page_f1": 0.7938384720780648
+            },
+            "four": {
+              "site_f1": 0.7465833711016941,
+              "page_f1": 0.747326237785566
+            }
+          }
+        },
+        "word": {
+          "before_minus_trafilatura": {
+            "wins": 119,
+            "losses": 131,
+            "ties": 3,
+            "site_difference": 0.010197925196889132,
+            "page_difference": 0.006130758358341727
+          },
+          "after_minus_trafilatura": {
+            "wins": 119,
+            "losses": 131,
+            "ties": 3,
+            "site_difference": 0.010197925196889132,
+            "page_difference": 0.006130758358341727,
+            "site_interval_95": [
+              -0.015914511718728815,
+              0.03634077748732135
+            ]
+          }
+        },
+        "after_minus_before": {
+          "word": {
+            "baseline_site_f1": 0.7934746492404563,
+            "baseline_page_f1": 0.7938384720780648,
+            "site_difference": 0.0,
+            "page_difference": 0.0,
+            "wins": 0,
+            "losses": 0,
+            "ties": 253
+          },
+          "four": {
+            "baseline_site_f1": 0.7465833711016941,
+            "baseline_page_f1": 0.747326237785566,
+            "site_difference": 0.0,
+            "page_difference": 0.0,
+            "wins": 0,
+            "losses": 0,
+            "ties": 253
+          }
+        },
+        "changed": {
+          "before": 0,
+          "after": 0,
+          "trafilatura": 0
+        },
+        "timing": {
+          "before": {
+            "pages_s": 481.75591767880553,
+            "median_wall_ns": 525162205.0,
+            "retained_pss_kib": 31241.0,
+            "median_paired_ns_over_after": 0.9644137687958001,
+            "after_faster_rounds": 2
+          },
+          "after": {
+            "pages_s": 482.52918269982325,
+            "median_wall_ns": 524320619.5,
+            "retained_pss_kib": 32057.0,
+            "median_paired_ns_over_after": 1.0,
+            "after_faster_rounds": 0
+          },
+          "trafilatura": {
+            "pages_s": 21.02699411870079,
+            "median_wall_ns": 12032152507.0,
+            "retained_pss_kib": 88061.0,
+            "median_paired_ns_over_after": 22.64138923454241,
+            "after_faster_rounds": 6
+          }
+        }
+      },
+      "transfer": {
+        "pages": 102,
+        "sites": 92,
+        "readers": {
+          "before": {
+            "statuses": {
+              "ok": 102,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.8459832234653409,
+              "page_f1": 0.848075851280681
+            },
+            "four": {
+              "site_f1": 0.8026169706954107,
+              "page_f1": 0.8061351584505042
+            }
+          },
+          "trafilatura": {
+            "statuses": {
+              "ok": 102,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.813316333325819,
+              "page_f1": 0.8180634874414544
+            },
+            "four": {
+              "site_f1": 0.7763666982318936,
+              "page_f1": 0.7811499659250684
+            }
+          },
+          "after": {
+            "statuses": {
+              "ok": 102,
+              "empty": 0,
+              "error": 0
+            },
+            "zero_tokens": 0,
+            "word": {
+              "site_f1": 0.8459832234653409,
+              "page_f1": 0.848075851280681
+            },
+            "four": {
+              "site_f1": 0.8026169706954107,
+              "page_f1": 0.8061351584505042
+            }
+          }
+        },
+        "word": {
+          "before_minus_trafilatura": {
+            "wins": 46,
+            "losses": 56,
+            "ties": 0,
+            "site_difference": 0.032666890139522044,
+            "page_difference": 0.03001236383922657
+          },
+          "after_minus_trafilatura": {
+            "wins": 46,
+            "losses": 56,
+            "ties": 0,
+            "site_difference": 0.032666890139522044,
+            "page_difference": 0.03001236383922657,
+            "site_interval_95": [
+              -0.003245307929513389,
+              0.07351340811644633
+            ]
+          }
+        },
+        "after_minus_before": {
+          "word": {
+            "baseline_site_f1": 0.8459832234653409,
+            "baseline_page_f1": 0.848075851280681,
+            "site_difference": 0.0,
+            "page_difference": 0.0,
+            "wins": 0,
+            "losses": 0,
+            "ties": 102
+          },
+          "four": {
+            "baseline_site_f1": 0.8026169706954107,
+            "baseline_page_f1": 0.8061351584505042,
+            "site_difference": 0.0,
+            "page_difference": 0.0,
+            "wins": 0,
+            "losses": 0,
+            "ties": 102
+          }
+        },
+        "changed": {
+          "before": 0,
+          "after": 0,
+          "trafilatura": 0
+        },
+        "timing": {
+          "before": {
+            "pages_s": 796.9970868779762,
+            "median_wall_ns": 127980392.5,
+            "retained_pss_kib": 9917.0,
+            "median_paired_ns_over_after": 1.0128652746069657,
+            "after_faster_rounds": 4
+          },
+          "after": {
+            "pages_s": 823.6170842358854,
+            "median_wall_ns": 123843958.5,
+            "retained_pss_kib": 10109.0,
+            "median_paired_ns_over_after": 1.0,
+            "after_faster_rounds": 0
+          },
+          "trafilatura": {
+            "pages_s": 35.63912380671149,
+            "median_wall_ns": 2862023223.5,
+            "retained_pss_kib": 38831.0,
+            "median_paired_ns_over_after": 22.937124350818223,
+            "after_faster_rounds": 6
+          }
+        }
+      }
+    },
+    "observations_sha256": "7d228ffbc192e0d23cc6ec8f413b2a2204bdf5801ed8700f50f2038550ccaa07"
+  }
+}

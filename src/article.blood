@@ -15,6 +15,7 @@ pub struct Article {
 priv struct Passage {
     card: bool = false
     listed: bool = false
+    linked_item: bool = false
     destination: bool = false
     preview: bool = false
     text: str
@@ -343,14 +344,19 @@ priv fn reading_layout(tag: str, mark: str, role: str, gallery: bool) -> bool {
     relaxed && !reading_skip(tag, stripped, role, gallery)
 }
 
-priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
-    if prop == "articleBody" { return 88 }
-    let s = mark.replace("-", "")
+priv fn article_body_hint(compact: str) -> bool {
     for hint in ["articlebody", "detailbody", "storybody", "postbody", "entrycontent", "storycontent",
         "articlecontent", "articledetail", "postcontent", "bodycopy", "articletext",
         "fulltext", "storytext", "fieldnamebody", "articlecopy", "richtext"] {
-        if s.contains(hint) { return 65 }
+        if compact.contains(hint) { return true }
     }
+    false
+}
+
+priv fn article_bonus(tag: str, mark: str, prop: str) -> u64 {
+    if prop == "articleBody" { return 88 }
+    let s = mark.replace("-", "")
+    if article_body_hint(s) { return 65 }
     if s.contains("detailcontent") || s.contains("descriptiontext") || s.contains("bodycontent") { return 45 }
     if tag == "article" || prop == "text" || mark.trim() == "article" { return 35 }
     if tag == "main" || s.contains("article") || s.contains("content") || s.contains("entry") ||
@@ -395,9 +401,18 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let before = frame.before
     let cost = frame.cost
     finish_passage(mut state, tag)?
+    if (tag == "ul" || tag == "ol") && !frame.gallery && !frame.linked && state.previews.parent is .None {
+        note_article_list(page, child, start, mut state.lines)
+    }
     if tag == "article" { state.story_depth -= 1 }
     if tag == "div" && !frame.gallery && !frame.linked && mark.contains("post-list") {
         note_post_list(page, child, start, mut state)
+    }
+    if (tag == "section" || tag == "div") && !frame.gallery && !frame.linked &&
+        articles == state.article_count && headlines == state.headlines && start < state.lines.len() &&
+        (page.has_attr(child, "x-data") || page.has_attr(child, "data-ga-module") ||
+            page.has_attr(child, "data-component")) {
+        note_signup_panel(page, child, start, mut state)
     }
     if state.previews.parent is .Some(list) {
         if child == list { state.previews.parent = .None }
@@ -746,11 +761,11 @@ priv fn exclude_cards(mut lines: Vec<Passage>, span: Region) {
     }
 }
 
-priv fn useful_passage(line: Passage) -> bool {
+priv fn useful_passage(line: Passage, allow_links: bool = false) -> bool {
     if line.card { return false }
     let n = line.text.len()
     if n < 2 { return false }
-    if line.links * 4 > n * 3 { return false }
+    if !allow_links && line.links * 4 > n * 3 { return false }
     if line.tag == "header" || line.tag == "address" || line.text == "Advert" { return false }
     if n < 220 {
         let lower = std.text.ascii_lower_str(line.text)
@@ -1000,9 +1015,10 @@ priv fn article_passages(mut state: Reading, span: Region, lead_title: str) {
             last.tag != "h2" && last.tag != "h3" { break }
         end -= 1
     }
+    let list_end = span.start
     for i in span.start..end {
         let line = state.lines[i]
-        if !useful_passage(line) { continue }
+        if !useful_passage(line, i < list_end) { continue }
         if (state.story.blocks == 0 || end - i <= 3) && reading_notice(line) { continue }
         if state.story.blocks == 0 && (line.text.len() < 15 || line.text == lead_title ||
             line.text == state.heading || (line.tag != "p" && line.text.len() < 45)) { continue }
@@ -1010,5 +1026,8 @@ priv fn article_passages(mut state: Reading, span: Region, lead_title: str) {
         if !state.story.text.is_empty() { state.story.text.push("\n\n") }
         state.story.text.push(line.text)
         state.story.blocks += 1
+        if !line.linked_item && i + 1 < end && state.lines[i+1].linked_item {
+            list_end = article_list_end(state.lines.view_of(), i, end)
+        }
     }
 }

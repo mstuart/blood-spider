@@ -13,7 +13,8 @@ PIN = "c580dadafd4f877d11e6141935cde1cbf210ee501f371f0dbafbdd1338e11370"
 PIN65 = "7e8417c95f0c4407b44bfe192bfdb09a78cec1ab12fe2e2aaeb0ed8ff804e045"
 PIN66 = "a70e851867c9843417999ec759299497e2fa0df531684165b36ec7157eae78e4"
 PIN67 = "784a0f07111e1dfc01b45d1610af651632b14d40fc208b93b65a8c00622870a3"
-CURRENT_PIN = "b926bee89ac11f7d8d412861ac5875a8ffd53302793a146ef2feedfcf7616aab"
+PIN69 = "b926bee89ac11f7d8d412861ac5875a8ffd53302793a146ef2feedfcf7616aab"
+CURRENT_PIN = "ea99f8bbe283ce110d5b8aa0dd890ebf4025561649a13cb05058b91727cd476a"
 
 
 def baseline():
@@ -81,7 +82,7 @@ if __name__ == "__main__":
     mode.add_argument("--verify", action="store_true")
     archive = parser.add_mutually_exclusive_group()
     archive.add_argument("--historical", action="store_true", help="replay the original figure baseline through 0.64")
-    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69"), help="replay an approved baseline (default 0.69)")
+    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69", "0.70"), help="replay an approved baseline (default 0.70)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wcxb", type=Path)
     parser.add_argument("--benchmarks", type=Path, default=HERE.parent)
@@ -111,7 +112,7 @@ if __name__ == "__main__":
         wcxb.require(wcxb.digest(raw) == PIN, "archived results changed")
         report = json.loads(raw)
         if not args.historical:
-            for number, pin in (("65", PIN65), ("66", PIN66), ("67", PIN67), ("69", CURRENT_PIN)):
+            for number, pin in (("65", PIN65), ("66", PIN66), ("67", PIN67), ("69", PIN69), ("70", CURRENT_PIN)):
                 verify(report, prior)
                 current = (HERE / f"results{number}.json").read_bytes()
                 wcxb.require(wcxb.digest(current) == pin, f"0.{number} results changed")

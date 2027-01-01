@@ -1,5 +1,7 @@
 # Screen WebMainBench HTML regions
 
+For 0.70, [compare article and mixed-page readers](READERS70.md). The full region replay checks all 5,593 saved answers. The speed test uses 128 pages.
+
 For 0.64, [compare labeled articles and mixed layouts](READERS64.md). See the paired results for Spider, Trafilatura, and Go Readability.
 
 For 0.63, [check the two WebMainBench samples](PROSE.md).

@@ -1,0 +1,46 @@
+namespace spider
+
+test "article omits inline signup panels with their own contact and submit controls" {
+    let lead = corridor_text()
+    let end = "The second phase. $lead"
+    let email = "<form><div><input type='EMAIL'></div><input type='hidden'><button>Join</button></form>"
+    let phone = "<form><label>Mobile number<input type='tel'></label><input type='submit'></form>"
+    let copy = "<div>Choose a delivery option for the next bulletin.</div>"
+    let both = "<section x-data='window.readerSignUp({ daily: true })'>$copy$email$phone</section>"
+    let mobile = "<div data-ga-module='sms-sign-up'>$copy$phone</div>"
+    let mail = "<section x-data='newsletter()'>$copy$email</section>"
+    let story = article("<article><h1>Station</h1><p>$lead</p>$both$mobile$mail<p>$end</p></article>")?
+    assert story.title == "Station" && story.blocks == 2 && story.text == "$lead\n\n$end"
+    let body = "<div itemprop='articleBody'><p>$lead</p>$mobile<p>$end</p></div>"
+    assert article("<main><h1>Station</h1>$body</main>")?.text == "$lead\n\n$end"
+}
+
+test "article keeps editorial newsletter sections and requires active controls in the same form" {
+    let lead = corridor_text()
+    let intro = "<article><h1>Reader surveys</h1><p>$lead</p>"
+    let end = "<p>$lead</p></article>"
+    let discussion = "The survey tracked how many readers chose email alerts after the change."
+    let field = "<input type='email'>"
+    let button = "<button type='submit'>Send</button>"
+    let form = "<form>$field$button</form>"
+    let panel = "<section data-component='newsletter'><div>$discussion</div>$form</section>"
+    assert article("$intro$panel$end")?.text == "$lead\n\n$lead"
+    for other in [panel.replace(form, ""), panel.replace(field, ""), panel.replace(button, ""),
+        panel.replace(field, "<input type='hidden' name='email'>"),
+        panel.replace(field, "<div hidden>$field</div>"), panel.replace(field, "<input type='tel' disabled>"),
+        panel.replace(button, "<button type='button'>See example</button>"),
+        panel.replace(form, "<form>$field</form><form>$button</form>"),
+        panel.replace(field, "$field<input type='password'>"),
+        panel.replace("newsletter", "newsletterEdition"), panel.replace("newsletter", "newsletters"),
+        panel.replace("data-component='newsletter'", "x-data='survey(newsletter)'"),
+        panel.replace("data-component='newsletter'", "x-data='{ newsletter: true }'"),
+        panel.replace("data-component='newsletter'", "aria-label='Newsletter signup'"),
+        panel.replace("<section", "<section itemprop='articleBody'"),
+        panel.replace("<div>", "<div class='story-body'>"), panel.replace("<div>", "<h2>Results</h2><div>"),
+        panel.replace(form, "<p>$lead</p>$form")] {
+        assert article("$intro$other$end")?.text.contains(discussion)
+    }
+    // A standalone form or a short article can be the subject itself.
+    assert article("$intro$panel</article>")?.text.contains(discussion)
+    assert article("<main><h1>Delivery</h1>$panel</main>")?.text.contains(discussion)
+}

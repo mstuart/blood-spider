@@ -38,12 +38,14 @@ priv fn prose_compact_inline(mut page: bsoup.Soup, block: bsoup.Node) fails { Ex
 // Work on the disposable reader document. The caller can still use any
 // URL or formatting policy supported by the normal Markdown writer.
 priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
-    let blocks = prose_reader_nodes(mut page)?
-    prose_markdown_blocks(mut page, blocks.view_of())?
+    let prune = ProsePrune { record: true }
+    let blocks = prose_reader_select(mut page, mut prune)?
+    prose_markdown_blocks(mut page, blocks.view_of(), mut prune)?
 }
 
-priv fn prose_markdown_blocks(mut page: bsoup.Soup, blocks: [bsoup.Node]) -> str fails { ExtractError } {
-    let deep = prose_prune(mut page)?
+priv fn prose_markdown_blocks(mut page: bsoup.Soup, blocks: [bsoup.Node],
+    mut prune: ProsePrune) -> str fails { ExtractError } {
+    let deep = prose_apply_prune(mut page, mut prune)?
     let out = ""
     let work = 0u64
     let list = false

@@ -19,15 +19,15 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [0.69 snapshot](results69.json) includes [three improved article bodies](../regions/READERS69.md). The other 477 outputs match 0.68.
+Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [0.70 snapshot](results70.json) includes [four gains and two losses](../regions/READERS70.md#when-did-the-story-change). The other 474 outputs match 0.69. To check the [0.69 snapshot](results69.json), add `--snapshot 0.69`.
 
-For Spider 0.67 or 0.68, add `--snapshot 0.67`. Both versions use [the same answers](results67.json). Use `--snapshot 0.66` or `--snapshot 0.65` with the matching executable to verify the [0.66](results66.json) or [0.65](results65.json) results. Use `--historical` for the original figure snapshot through 0.64. The offline verifier checks all five snapshots.
+For Spider 0.67 or 0.68, add `--snapshot 0.67`. Both versions use [the same answers](results67.json). Use `--snapshot 0.66` or `--snapshot 0.65` with the matching executable to verify the [0.66](results66.json) or [0.65](results65.json) results. Use `--historical` for the original figure snapshot through 0.64. The offline verifier checks all six snapshots.
 
 ## Check a Linux release before publishing
 
-The [distribution workflow](../../.github/workflows/release.yml) runs the extracted Linux x86-64 CLI on 2,305 saved pages. The attached `reader.json` covers [the first 1,333](../replay_reader.py). The job log includes independent checks against the [492 Dragnet pages](../unseen/) and the 480 WCXB pages above.
+The [distribution workflow](../../.github/workflows/release.yml) checks the extracted Linux x86-64 CLI on 2,600 saved page inputs. The attached `reader.json` covers [1,333 inputs](../replay_reader.py). The job log covers [492 Dragnet pages](../unseen/), the 480 WCXB pages above and [295 more WCXB articles](../prospective/DEVELOPMENT.md). Spider also checks collections and controls separately.
 
-To repeat just these last two checks, use Bash, curl, Git, and Python 3.12 on Linux. Run the following command from the repository root with the CLI at `./spider`. It downloads the pinned datasets to a temporary directory, verifies their contents, and removes the directory when it finishes.
+To repeat the Dragnet and WCXB checks, use Bash, curl, Git, and Python 3.12 on Linux. Run the following command from the repository root with the CLI at `./spider`. It downloads the pinned datasets to a temporary directory, verifies their contents, and removes the directory when it finishes.
 
 ```sh
 bash scripts/check_layouts.sh ./spider
@@ -35,7 +35,7 @@ bash scripts/check_layouts.sh ./spider
 
 ## Interpret the comparison
 
-The two sets use the [same word and four-token metrics](../wcxb/PROTOCOL.md). The `dev` rows start from the [330-page layout results](../slots/). The `test` rows start from the [150-page preview card results](../cards/). We diagnosed misses on these pages before development, so these are regression checks. We left all 295 reserved articles unscored.
+The two sets use the [same word and four-token metrics](../wcxb/PROTOCOL.md). The `dev` rows start from the [330-page layout results](../slots/). The `test` rows start from the [150-page preview card results](../cards/). We diagnosed misses on these pages before development, so these are regression checks. We left all 295 reserved articles unscored during the original figure study. The [0.70 comparison](../regions/READERS70.md) includes their later results.
 
 The archive records an early build of the 0.17.1 changes that still reported `spider 0.17.0`. Its SHA-256 identifies the binary. Replays check the output of each page independently of the version string.
 

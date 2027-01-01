@@ -46,6 +46,10 @@ If you need a time or price from a guide, verify the table row and read the surr
 
 For the main story, run `spider article page.html` and inspect the body before importing it. Use `spider jsonld page.html --type Offer` for embedded prices. Review the `issues` array and keep each script number and JSON pointer for traceability. Treat publisher metadata and URLs as unverified. For a field that must stay tied to a specific row, use a schema and an approved snapshot.
 
+## Check what a list establishes
+
+Keep the sentence introducing a list and the paragraph that follows it. A list of locations can describe where a survey took place. A finding can apply to only some locations. Quote the passage that connects the finding to those locations, or leave the answer unknown. Use `spider extract page.html --css 'article li a' --attr href --values` to check the saved destinations without following them.
+
 ## Check an empty article
 
 For a local file with a title and no body, keep the original result. With Spider 0.69 or later, run `spider article page.html --resolve-streams` once if the saved file contains the missing paragraphs in separate fragments. The reader checks placement instructions without running JavaScript. It cannot fetch missing content.

@@ -11,6 +11,7 @@ test "prose restores alternating formatted passages without adopting the surroun
     let next = "<span>$LEGACY_INK <a href='/print'>Print</a></span>"
     let tail = "<div class='overlay'><a href='/close'>Close</a></div><br><font>$LEGACY_INK</font>"
     let html = "<div><br>$first<blockquote>$LEGACY_QUOTE</blockquote><br>$next<br><p>$LEGACY_END</p>$tail</div>"
+    assert prose_prune_matches(html, true)?
     let text = "$LEGACY_OPEN $LEGACY_TYPE\n$LEGACY_QUOTE\n$LEGACY_INK Print\n$LEGACY_END"
     let md = "*$LEGACY_OPEN*  \n$LEGACY_TYPE\n\n> $LEGACY_QUOTE\n\n$LEGACY_INK [Print](/print)\n\n$LEGACY_END\n"
     assert prose_text(html)? == text

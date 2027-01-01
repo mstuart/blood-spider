@@ -100,6 +100,16 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
 
+## Check which items a finding covers
+
+In the [shorebird survey](../examples/README.md#check-a-list-against-the-story), the link labels name the three places volunteers visited. Read the next paragraph to answer where they found nesting pairs.
+
+```sh
+./spider article examples/shore-survey.html --text
+```
+
+A supported answer is “Volunteers found nesting pairs at Reed Bank and Low Marsh.” The source mentions a single adult at Gull Spit. Keep that distinction when you turn a list into records. A missing count for a location should stay unknown unless the text supplies it.
+
 ## Check a saved article before answering
 
 How many wading birds did the volunteers count? The [marsh update](../examples/marsh-update.html) has a title and author, but its paragraphs arrive in separate HTML fragments. From the repository root, run [the Python example](../examples/verify_story.py) with Python 3.10+ and Spider 0.69 or later.

@@ -40,22 +40,21 @@ const speedRow = (reader, speed, pss) =>
   `<tr><th scope="row">${reader}</th><td>${speed.toFixed(1)}</td><td>${(pss / 1024).toFixed(1)}</td></tr>`;
 
 async function currentReaders(repo) {
-  const [stories, sites, intervals] = await Promise.all([
-    read("wcxb/guides65/article69"),
-    read("wcxb/mixed_sites/focus69"),
-    read("wcxb/guides65/article69-intervals"),
+  const [stories, sites] = await Promise.all([
+    read("wcxb/guides65/article70"),
+    read("wcxb/mixed_sites/focus70"),
   ]);
   const { pooled, timing } = stories.summary;
   const { mixed_sites: mixed, transfer } = sites.summary.groups;
   if (
-    stories.identity.spider.version !== "spider 0.69.0" ||
+    stories.identity.spider.version !== "spider 0.70.0" ||
     stories.identity.spider.sha256 !== sites.identity.binary_sha256.after ||
-    intervals.observations_sha256 !== stories.summary.observations_sha256 ||
+    stories.identity.previous.sha256 !== sites.identity.binary_sha256.before ||
     pooled.pages !== 775 ||
     mixed.pages !== 253 ||
     transfer.pages !== 102
   ) {
-    throw new Error("Check the 0.69 reader builds and page groups");
+    throw new Error("Check the 0.70 reader builds and page groups");
   }
   const article = (name, row) => scoreRow(name, row.word_f1, row.four_f1);
   const {
@@ -66,24 +65,25 @@ async function currentReaders(repo) {
   const speed = (name, row) =>
     speedRow(name, row.pages_s, row.retained_pss_kib);
   const { workers } = timing;
+  const change = pooled.paired.default_minus_previous_default.word;
   return `<h3>Should I retry an empty article?</h3>
-<p>Try <a href="articles.html#recover-a-story-split-across-saved-html"><code>--resolve-streams</code></a> if the saved file contains the missing paragraphs in separate fragments. On 775 known WCXB articles, Spider 0.69 left ${ordinary.empty} bodies empty by default and ${retry.empty} with the retry enabled. Trafilatura left ${trafilatura.empty} empty. Each page counts once. Empty answers and errors score zero.</p>
-${scoreTable("Spider 0.69 on 775 articles", [
+<p>Try <a href="articles.html#recover-a-story-split-across-saved-html"><code>--resolve-streams</code></a> if the saved file contains the missing paragraphs in separate fragments. On 775 known WCXB articles, Spider 0.70 left ${ordinary.empty} bodies empty by default and ${retry.empty} with the retry enabled. Trafilatura left ${trafilatura.empty} empty. Each page counts once. Empty answers and errors score zero.</p>
+${scoreTable("Spider 0.70 on 775 articles", [
   article("Spider", ordinary),
   article("Spider with retry", retry),
   article("Trafilatura", trafilatura),
 ])}
-<p>Trafilatura led on the 150-article group. We used 330 of the 775 articles to develop the reader. None of these groups is a new independent test.</p>
+<p>Compared with 0.69, word F1 rose on ${change.wins} articles, fell on ${change.losses} and stayed the same on ${change.ties}. Trafilatura led on the 150-article group. We used 330 of the 775 articles to develop the reader. None of these groups is a new independent test.</p>
 <h3>How does focused Markdown compare?</h3>
 <p>These results weight each site equally. We used 253 mixed pages to improve the reader. We checked 102 previously measured pages from 92 other sites separately.</p>
 <p><strong>253 development pages</strong> · ${mixed.sites} sites</p>
-${siteTable("Spider 0.69 on 253 mixed pages", mixed.readers.after, mixed.readers.trafilatura)}
+${siteTable("Spider 0.70 on 253 mixed pages", mixed.readers.after, mixed.readers.trafilatura)}
 <p><strong>102 other pages</strong> · ${transfer.sites} sites</p>
-${siteTable("Spider 0.69 on 102 other mixed pages", transfer.readers.after, transfer.readers.trafilatura)}
+${siteTable("Spider 0.70 on 102 other mixed pages", transfer.readers.after, transfer.readers.trafilatura)}
 <p>Trafilatura won more individual pages in both groups. Both 95% intervals for the word F1 difference by site include zero.</p>
 <h3>How fast are the readers?</h3>
 <p>We timed six rounds after a warmup. Compare readers on the same row group. The memory column shows median proportional set size after a pass. Peak memory can be higher.</p>
-<table class="spider-runs" aria-label="Spider 0.69 speed and memory">
+<table class="spider-runs" aria-label="Spider 0.70 speed and memory">
 <thead><tr><th scope="col">Reader · pages</th><th scope="col">Pages/s</th><th scope="col">Retained MiB</th></tr></thead>
 <tbody>${[
     speed("Spider · 775", workers.default),
@@ -92,7 +92,7 @@ ${siteTable("Spider 0.69 on 102 other mixed pages", transfer.readers.after, tran
     speed("Spider focus · 253", mixed.timing.after),
     speed("Trafilatura · 253", mixed.timing.trafilatura),
   ].join("")}</tbody></table>
-<p><a href="${repo}/blob/v0.69.0/benchmarks/regions/READERS69.md">Check individual groups, errors, empty replies and results against Go Readability</a>.</p>`;
+<p><a href="${repo}/blob/v0.70.0/benchmarks/regions/READERS70.md">Check individual groups, errors, empty replies and results against Go Readability</a>.</p>`;
 }
 
 async function focusCosts(repo, prior) {

@@ -260,11 +260,20 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
 // Promote just the story on the disposable reader tree. Keep the form
 // itself excluded in both the ordinary block scan and Markdown pruning.
 priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
-    let nodes = prose_page_nodes(mut page)?
+    let prune = ProsePrune {}
+    prose_reader_select(mut page, mut prune)?
+}
+
+priv fn prose_reader_select(mut page: bsoup.Soup, mut plan: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
+    let nodes = prose_page_nodes(mut page, mut plan)?
     let breadcrumb = !nodes.is_empty()
     if breadcrumb {
         let restored = prose_quote_lines(mut page, nodes.view_of())
-        if !restored.is_empty() { return move restored }
+        if !restored.is_empty() {
+            // Restoration can trim a timestamp and sharing links.
+            plan.record = false
+            return move restored
+        }
         if nodes.len() != 1 { return move nodes }
         if prose_link_trail(page, nodes[0]) {
             let steps = prose_form_steps(mut page)?

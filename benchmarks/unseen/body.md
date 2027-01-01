@@ -1,5 +1,7 @@
 # Recover missing articles in two layouts
 
+One development page changed in 0.70. All 292 previously held-out articles matched. From the repository root, run `python3 -IBS benchmarks/reader70.py dragnet` to check the [0.70 results](../regions/READERS70.md#what-changed-on-earlier-tests). The study below records the earlier changes.
+
 Spider 0.22 returned text for all 23 pages that the previous reader left empty. Each recovery came from one of two domains that we examined during development. This is a regression check on known pages. The [original comparison](README.md) records the first run on these sites.
 
 ## Scores on the same 292 pages
@@ -21,11 +23,17 @@ The 0.21 reader matched the [0.14 layout archive](layouts.json) on all 492 pages
 
 ## Reproduce the comparison
 
-[Prepare the two pinned Dragnet archives](README.md) in one directory and set `DRAGNET` to its path. The first command checks the published counts, scores, output hashes and changed indices offline. The second checks a built executable against the source pages.
+[Prepare the two pinned Dragnet archives](README.md) in one directory and set `DRAGNET` to its path. The first command checks the published counts, scores, output hashes and changed indices offline. The second checks Spider 0.70 against the source pages.
 
 ```sh
 python3 -I -B benchmarks/unseen/body.py --verify
-python3 -I -B benchmarks/unseen/body.py --spider ./spider --dragnet "$DRAGNET"
+python3 -IBS benchmarks/reader70.py dragnet --spider ./spider --data "$DRAGNET"
+```
+
+For the original 0.22 comparison, use the earlier executable.
+
+```sh
+python3 -I -B benchmarks/unseen/body.py --spider ./spider-0.22 --dragnet "$DRAGNET"
 ```
 
 The [new archive](body.json) contains counts and digests for changed outputs. It does not redistribute article text. Earlier measurements remain in [the initial report](holdout.json) and [the first layout replay](layouts.json).

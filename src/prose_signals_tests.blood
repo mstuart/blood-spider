@@ -1,0 +1,38 @@
+namespace spider
+
+priv fn prose_test_signals(tag: str, attrs: str, weight: u64, secondary: bool) -> bool fails { ExtractError } {
+    let page = parse_page("<$tag $attrs>Text</$tag>")?
+    for node in page.descendants(page.root()) {
+        if page.name(node) != tag { continue }
+        let (score, marked) = prose_signals(page, node, tag, prose_owner(tag))
+        return score == weight && marked == secondary
+    }
+    false
+}
+
+test "prose owners keep role weight and detect secondary attributes through itemtype" {
+    assert prose_test_signals("p", "role='BaNNeR' class='article-body'", 0, true)?
+    assert prose_test_signals("li", "role='MAIN' class='relatedLinks' id='postBody'", 1, true)?
+    assert prose_test_signals("blockquote", "role='Article' itemprop='articleBody' itemtype='Comment'", 3, true)?
+    assert prose_test_signals("h2", "class='unrelated' itemprop='articleBody'", 0, false)?
+}
+
+test "prose body hints preserve boundaries, size limits and secondary markers" {
+    assert prose_test_signals("div", "class='sidebar' data-type='FiELD_name-Body'", 5, true)?
+    assert prose_test_signals("section", "role='menu' id='NEWS_content'", 5, true)?
+    assert prose_test_signals("main", "class='article-' id='body' itemtype='post-body'", 1, false)?
+    assert prose_test_signals("article", "class='detail-content'", 3, false)?
+    let prefix = "x".repeat(243)
+    let name = "$prefix-article-body"
+    assert prose_test_signals("div", "class='$name'", 5, false)?
+    assert prose_test_signals("div", "class='x$name'", 0, false)?
+}
+
+test "article scoring keeps explicit and partial hints distinct" {
+    assert article_bonus("div", "story-body", "articleBody") == 88
+    assert article_bonus("article", "detail-content rich-text", "") == 65
+    assert article_bonus("article", "detail-content", "") == 45
+    assert article_bonus("div", " article ", "") == 35
+    assert article_bonus("div", "news-content", "") == 18
+    assert article_bonus("div", "news-body", "") == 0
+}

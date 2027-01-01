@@ -1,0 +1,143 @@
+{
+  "reference_sha256": "61621fad81ebec8e050664be15a554a0e35241315df7c1fb5a341a18db3e50ad",
+  "mode": "--focus",
+  "first_sha256": "f6f3c2389fca96e998ff8e475c516d5a116f60a022e869c1c2f6cfe96af3a351",
+  "version": "spider 0.70.0",
+  "binary_sha256": "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9",
+  "rows_sha256": "c9618af4a74c7b487684647c69bfac3ec3227c106ab595087e1dfaa379271994",
+  "summary": {
+    "pages": 5593,
+    "sites": 4611,
+    "readers": {
+      "candidate": {
+        "statuses": {
+          "ok": 5593,
+          "empty": 0,
+          "error": 0,
+          "timeout": 0
+        },
+        "zero_tokens": 0,
+        "word": {
+          "site_f1": 0.8466329936454781,
+          "page_f1": 0.8482008859583824
+        },
+        "four": {
+          "site_f1": 0.8236304203514451,
+          "page_f1": 0.8253452368388331
+        }
+      },
+      "spider_0.33.0": {
+        "statuses": {
+          "ok": 5587,
+          "empty": 3,
+          "error": 3,
+          "timeout": 0
+        },
+        "zero_tokens": 6,
+        "word": {
+          "site_f1": 0.7946628441731926,
+          "page_f1": 0.796586733826378
+        },
+        "four": {
+          "site_f1": 0.7713073615445621,
+          "page_f1": 0.7734454220053617
+        }
+      },
+      "trafilatura_2.4.0": {
+        "statuses": {
+          "ok": 5592,
+          "empty": 1,
+          "error": 0,
+          "timeout": 0
+        },
+        "zero_tokens": 1,
+        "word": {
+          "site_f1": 0.8180336184707889,
+          "page_f1": 0.8198888763886942
+        },
+        "four": {
+          "site_f1": 0.7907261994087506,
+          "page_f1": 0.7929983921662512
+        }
+      }
+    },
+    "candidate_minus": {
+      "spider_0.33.0": {
+        "changed_outputs": 5402,
+        "length": {
+          "increased_pages": 909,
+          "decreased_pages": 4460,
+          "unchanged_pages": 224,
+          "gained": 711150,
+          "lost": 1157008
+        },
+        "word_hits": {
+          "increased_pages": 597,
+          "decreased_pages": 2136,
+          "unchanged_pages": 2860,
+          "gained": 109034,
+          "lost": 258145
+        },
+        "four_hits": {
+          "increased_pages": 1548,
+          "decreased_pages": 1999,
+          "unchanged_pages": 2046,
+          "gained": 126692,
+          "lost": 260526
+        },
+        "word": {
+          "site_difference": 0.051970149472285516,
+          "page_difference": 0.05161415213200432,
+          "better": 3962,
+          "worse": 1410,
+          "tied": 221
+        },
+        "four": {
+          "site_difference": 0.052323058806882976,
+          "page_difference": 0.051899814833471294,
+          "better": 3915,
+          "worse": 1450,
+          "tied": 228
+        }
+      },
+      "trafilatura_2.4.0": {
+        "changed_outputs": 5593,
+        "length": {
+          "increased_pages": 3954,
+          "decreased_pages": 1395,
+          "unchanged_pages": 244,
+          "gained": 1437014,
+          "lost": 475767
+        },
+        "word_hits": {
+          "increased_pages": 3375,
+          "decreased_pages": 947,
+          "unchanged_pages": 1271,
+          "gained": 635096,
+          "lost": 128306
+        },
+        "four_hits": {
+          "increased_pages": 3363,
+          "decreased_pages": 1143,
+          "unchanged_pages": 1087,
+          "gained": 655164,
+          "lost": 133940
+        },
+        "word": {
+          "site_difference": 0.028599375174689166,
+          "page_difference": 0.02831200956968808,
+          "better": 2858,
+          "worse": 2511,
+          "tied": 224
+        },
+        "four": {
+          "site_difference": 0.0329042209426945,
+          "page_difference": 0.032346844672581816,
+          "better": 2808,
+          "worse": 2551,
+          "tied": 234
+        }
+      }
+    }
+  }
+}

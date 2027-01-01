@@ -1,0 +1,100 @@
+namespace spider
+
+// Match the same visible blocks the reader visits. An empty or skipped
+// paragraph must not let a more distant line stand in for a neighbor.
+priv fn article_list_visible(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    prose_links_allowed(page, node) &&
+        !reading_skip(page.name(node), article_marker(page, node), signal(page, node, "role", ""), false)
+}
+
+priv fn article_list_inline(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    match page.name(node) {
+        "a" | "span" | "em" | "strong" | "b" | "i" | "u" | "code" | "small" | "sup" | "sub" =>
+            article_list_visible(page, node),
+        _ => false,
+    }
+}
+
+// Allow one editor wrapper around each block, but no intervening layout.
+priv fn article_list_neighbor(page: bsoup.Soup, block: bsoup.Node, before: bool) -> bool {
+    let node = block
+    for _ in 0..16 {
+        let adjacent = if before { page.previous_sibling(node) } else { page.next_sibling(node) }
+        node = adjacent ?? return false
+        if page.kind(node) is .Text | .CData && !page.data(node).trim().is_empty() { return false }
+        if !(page.kind(node) is .Tag) { continue }
+        if page.name(node) == "div" {
+            if !article_list_visible(page, node) || !prose_cell_wrapper(page, node, "p") { return false }
+            for child in page.children(node) {
+                if page.kind(child) is .Tag { node = child; break }
+            }
+        }
+        if page.name(node) != "p" || !article_list_visible(page, node) { return false }
+        for part in page.descendants(node) {
+            if page.kind(part) is .Tag && !article_list_inline(page, part) { return false }
+        }
+        return !clean_spaces(page.text(node)).is_empty()
+    }
+    false
+}
+
+priv fn article_list_prose(line: Passage, minimum: u64) -> bool {
+    line.tag == "p" && !line.listed && !line.preview && !line.linked_item &&
+        line.text.len() >= minimum && line.links * 2 <= line.text.len() &&
+        useful_passage(line) && !reading_notice(line)
+}
+
+// Verify a one-to-one mapping from direct items to passages before
+// marking any line. Keep all scores and link counts as originally read.
+priv fn note_article_list(page: bsoup.Soup, list: bsoup.Node, start: u64, mut lines: Vec<Passage>) {
+    let end = lines.len()
+    if start == 0 || end - start < 3 || end - start > 32 ||
+        !lines[start-1].text.ends_with(":") || !article_list_prose(lines[start-1], 30) { return }
+    let block = list
+    if page.parent(list) is .Some(parent) && page.name(parent) == "div" &&
+        prose_cell_wrapper(page, parent, page.name(list)) { block = parent }
+    if !article_list_neighbor(page, block, true) || !article_list_neighbor(page, block, false) ||
+        !prose_table_context(page, list, true) { return }
+
+    let paths = Set.new<str>()
+    let i = start
+    for item in page.children(list) {
+        if page.kind(item) is .Text | .CData && !page.data(item).trim().is_empty() { return }
+        if !(page.kind(item) is .Tag) { continue }
+        if i == end || page.name(item) != "li" || !article_list_visible(page, item) { return }
+        let line = lines[i]
+        if line.links == 0 || line.listed || line.preview || !useful_passage(line, true) || reading_notice(line) { return }
+        let tag = "li"
+        let found = false
+        for part in page.descendants(item) {
+            if !(page.kind(part) is .Tag) { continue }
+            if page.name(part) == "p" {
+                if tag == "p" || page.parent(part) != .Some(item) || !prose_cell_wrapper(page, item, "p") ||
+                    !article_list_visible(page, part) { return }
+                tag = "p"
+                continue
+            }
+            if !article_list_inline(page, part) { return }
+            if page.name(part) != "a" { continue }
+            let href = reading_attr(page, part, "href")
+            if found || href.contains("#") || !discovery_url(href) || !paths.insert(move href) { return }
+            found = true
+        }
+        if !found || line.tag != tag { return }
+        i += 1
+    }
+    if i != end { return }
+    for j in start..end { lines[j].linked_item = true }
+}
+
+// Called only after emitting the introduction. A span boundary, trailing
+// notice or late card exclusion on either side leaves link filtering intact.
+priv fn article_list_end(lines: [Passage], intro: u64, end: u64) -> u64 {
+    let i = intro + 1
+    while i < end && lines[i].linked_item {
+        if lines[i].card || lines[i].preview || lines[i].listed { return 0 }
+        i += 1
+    }
+    if i >= end || !article_list_prose(lines[i], 35) { return 0 }
+    i
+}

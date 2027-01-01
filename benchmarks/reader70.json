@@ -1,0 +1,79 @@
+{
+  "reader": {
+    "version": "spider 0.70.0",
+    "sha256": "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9"
+  },
+  "wcxb": {
+    "previous": "5c8f4c3b6c3a1bc8089b1952ae5a836eba15d4dfee51f645bb435a8e5eb5be18",
+    "patch": {
+      "0027": [
+        1513,
+        52,
+        14,
+        1502,
+        60,
+        22,
+        0,
+        4,
+        0,
+        "ok",
+        "d1ae32e173dec806ba8454b74e4c90307f43e38bc525450a395be7ecbd1ba2f6"
+      ]
+    },
+    "scores": {
+      "word": {
+        "precision": 0.9521366961974143,
+        "recall": 0.9799896641084453,
+        "f1": 0.9604928970954983
+      },
+      "four": {
+        "f1": 0.9498608462733263,
+        "precision": 0.9378986446226535,
+        "recall": 0.9621321280329367,
+        "accuracy": 0.19322033898305085,
+        "empty": 0
+      },
+      "with_rate": 0.8794915254237288,
+      "without_rate": 0.059887005649717516,
+      "exact": 57,
+      "empty": 0,
+      "abstentions": 0,
+      "errors": 0
+    }
+  },
+  "dragnet": {
+    "previous": "0306713e74e9e31ca3ec49164e507bdcdafadbb698982ff1acc97a256ddf8ca3",
+    "patch": {
+      "150": [
+        1176,
+        85,
+        74,
+        0,
+        "ok",
+        "69429ced51384ad8e0d1e0e888a0aeadd8a6e467d2b9553397f00909ba8f95e4"
+      ]
+    },
+    "scores": {
+      "dev": {
+        "f1": 0.952002027112855,
+        "precision": 0.9540332818396507,
+        "recall": 0.9499794035936969,
+        "accuracy": 0.14,
+        "empty": 0,
+        "exact": 28,
+        "abstentions": 0,
+        "errors": 0
+      },
+      "holdout": {
+        "f1": 0.9356466895574095,
+        "precision": 0.9256108805921937,
+        "recall": 0.9459025077052853,
+        "accuracy": 0.1780821917808219,
+        "empty": 0,
+        "exact": 52,
+        "abstentions": 0,
+        "errors": 0
+      }
+    }
+  }
+}

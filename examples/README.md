@@ -10,7 +10,31 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.69.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.70.0`.
+
+## Check a list against the story
+
+Which sites had nesting pairs? The [shorebird survey](shore-survey.html) links to three maps. Only two sites had pairs.
+
+```sh
+./spider article examples/shore-survey.html --text
+```
+
+Spider 0.70 keeps the three place names between the opening paragraph and the finding. It skips the email signup. Read the paragraph after the list before you count.
+
+> The team recorded nesting pairs only at Reed Bank and Low Marsh. At Gull Spit the observers saw a single adult.
+
+To get the map paths, read the links directly from the saved page.
+
+```sh
+./spider extract examples/shore-survey.html --css 'article li a' --attr href --values
+```
+
+```json
+["/maps/reed-bank","/maps/gull-spit","/maps/low-marsh"]
+```
+
+These paths are relative. The command reads the attributes without opening any maps.
 
 ## Recover a story from saved fragments
 
@@ -20,7 +44,7 @@ Use Spider 0.69 or later. The [marsh update](marsh-update.html) stores the story
 ./spider article examples/marsh-update.html --resolve-streams
 ```
 
-Expect four blocks and the author `Rowan Reed`. Without the flag the same file returns a title and no body. [See when a retry can help](https://github.com/mstuart/blood-spider/blob/v0.69.0/docs/articles.md#recover-a-story-split-across-saved-html).
+Expect four blocks and the author `Rowan Reed`. Without the flag the same file returns a title and no body. [See when a retry can help](https://github.com/mstuart/blood-spider/blob/v0.70.0/docs/articles.md#recover-a-story-split-across-saved-html).
 
 To check what changed, run [verify_story.py](verify_story.py) with Python 3.10 or later from the same folder.
 

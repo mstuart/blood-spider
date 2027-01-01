@@ -1,0 +1,105 @@
+namespace spider
+
+// Only the component name is evidence. A story component can mention
+// newsletters in its options or arguments.
+priv fn signup_component(raw: str) -> bool {
+    let name = if (try std.text.split_once(raw, "(")) is .Ok(pair) { pair.before.trim() } else { raw.trim() }
+    if name.is_empty() || name.len() > 128 { return false }
+    let start = 0u64
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b == '.' { start = i + 1; continue }
+        if !std.text.is_ascii_alnum(b) && b != '_' && b != '-' && b != ' ' { return false }
+    }
+    let found = false
+    let previous = ""
+    let i = start
+    while i < name.len() {
+        let word = prose_marker_word(name, mut i)
+        if word == "article" || word == "issue" || word == "edition" || word == "archive" ||
+            word == "story" || word == "body" || word == "content" { return false }
+        if word == "signup" || word == "newsletter" || word == "subscribe" ||
+            (previous == "sign" && word == "up") || (previous == "news" && word == "letter") { found = true }
+        previous = move word
+    }
+    found
+}
+
+priv struct SignupPanel {
+    nodes: u64 = 0
+    forms: u64 = 0
+    contact: bool = false
+    submit: bool = false
+}
+
+priv fn signup_story(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let tag = page.name(node)
+    let role = grid_role(page, node)
+    if role == "article" || role == "main" { return true }
+    if tag != "div" && tag != "section" { return false }
+    let mark = article_marker(page, node)
+    md_story_body(page, node, tag, mark) || article_bonus(tag, mark, "") >= 65
+}
+
+// Check each visible form independently. Never pair a contact field
+// with a submit button from a different form or from a hidden template.
+priv fn signup_controls(page: bsoup.Soup, root: bsoup.Node, depth: u64, inside: bool,
+    mut panel: SignupPanel) -> bool {
+    if depth > 16 { return false }
+    let cursor = page.first_child(root)
+    while cursor is .Some(node) {
+        cursor = page.next_sibling(node)
+        panel.nodes += 1
+        if panel.nodes > 192 { return false }
+        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "article" || tag == "main" || tag == "h1" || tag == "h2" || tag == "h3" ||
+            tag == "blockquote" || tag == "pre" || tag == "textarea" || tag == "select" ||
+            signup_story(page, node) { return false }
+        if tag == "form" {
+            if inside { return false }
+            panel.contact = false
+            panel.submit = false
+            if !signup_controls(page, node, depth + 1, true, mut panel) ||
+                !panel.contact || !panel.submit { return false }
+            panel.forms += 1
+            continue
+        }
+        if tag == "fieldset" && page.has_attr(node, "disabled") { continue }
+        if tag == "input" || tag == "button" {
+            let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+            if kind == "password" || kind == "file" { return false }
+            if !inside || page.has_attr(node, "disabled") || page.has_attr(node, "form") { continue }
+            if tag == "input" && (kind == "email" || kind == "tel") &&
+                !page.has_attr(node, "readonly") { panel.contact = true }
+            if kind == "submit" || (tag == "button" && !page.has_attr(node, "type")) { panel.submit = true }
+            continue
+        }
+        if !signup_controls(page, node, depth + 1, inside, mut panel) { return false }
+    }
+    true
+}
+
+priv fn note_signup_panel(page: bsoup.Soup, node: bsoup.Node, start: u64, mut state: Reading) {
+    let end = state.lines.len()
+    if end - start > 16 { return }
+    if !signup_component(reading_attr(page, node, "x-data")) &&
+        !signup_component(signal(page, node, "data-ga-module", "")) &&
+        !signup_component(signal(page, node, "data-component", "")) { return }
+    if signup_story(page, node) { return }
+    let size = 0u64
+    for i in start..end {
+        let line = state.lines[i]
+        size += line.text.len()
+        if size > 2048 || (line.tag == "p" && line.text.len() >= 100) { return }
+    }
+    let panel = SignupPanel {}
+    if !signup_controls(page, node, 0, false, mut panel) || panel.forms == 0 { return }
+    // As with preview lists, omit the panel only when the selected story
+    // has a heading and two substantial paragraphs outside these spans.
+    for i in start..end {
+        state.lines[i].listed = true
+        state.lines[i].preview = true
+    }
+    state.previews.found = true
+}

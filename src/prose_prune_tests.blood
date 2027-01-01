@@ -1,0 +1,74 @@
+namespace spider
+
+// Compare the actual scan with an independent walk of the selected tree,
+// then render with recording disabled to check byte-for-byte parity.
+priv fn prose_prune_matches(html: str, reuse: bool, deep: bool = false) -> bool fails { ExtractError } {
+    let page = parse_prose_html(html)?
+    let prune = ProsePrune { record: true }
+    let blocks = prose_reader_select(mut page, mut prune)?
+    if prune.record != reuse { return false }
+    if reuse {
+        let skipped: Vec<bsoup.Node> = []
+        let measured = false
+        let _ = prose_walk_visible(page, page.root(), false, mut skipped, mut measured)?
+        if deep != measured || prune.deep != measured || prune.skipped.len() != skipped.len() { return false }
+        for i in 0..skipped.len() {
+            if prune.skipped[i] != skipped[i] { return false }
+        }
+    }
+    let actual = prose_markdown_blocks(mut page, blocks.view_of(), mut prune)?
+    let other = parse_prose_html(html)?
+    let full = ProsePrune {}
+    let selected = prose_reader_select(mut other, mut full)?
+    if !full.skipped.is_empty() { return false }
+    actual == prose_markdown_blocks(mut other, selected.view_of(), mut full)?
+}
+
+test "prose reuses only outermost exclusions and captures the headline before pruning" {
+    let hidden = "<span hidden><em inert>secret</em></span><b aria-hidden='true'>draft</b>"
+    let title = "<header><h1>Ferry$hidden</h1></header>"
+    let story = "<p>Take the <a href='/east'>boat$hidden</a>.</p><p>Return <em>soon$hidden</em>.</p>"
+    let html = "<article>$title$story</article><footer>$hidden</footer>"
+    assert prose_prune_matches(html, true)?
+    assert titled_prose(html, true)? == "# Ferry\n\nTake the [boat](/east).\n\nReturn *soon*.\n"
+    assert prose_prune_matches("<p>One</p>", false)?
+    assert prose_prune_matches("<nav><p>None</p></nav>", false)?
+}
+
+test "prose scan and pruning agree at both depth boundaries" {
+    for depth in [95u64,96u64,97u64,1023u64] {
+        let open = "<span>".repeat(depth)
+        let close = "</span>".repeat(depth)
+        let html = "<p>${open}East<i hidden>private</i>$close</p><p>West</p>"
+        assert prose_prune_matches(html, true, depth >= MD_MAX_DEPTH)?
+        assert prose_markdown(html)? == "East\n\nWest\n"
+    }
+    let open = "<span>".repeat(1024)
+    let close = "</span>".repeat(1024)
+    assert (try prose_markdown("<p>${open}East$close</p><p>West</p>")) is .Err(ExtractError.Limit)
+}
+
+test "prose discards exclusions after trimming quotations and promoting a form story" {
+    let stamp = "<span>July 9, 2026 13:00</span>"
+    let share = "Share <a href='/a'>A</a> <a href='/b'>B</a><i hidden>draft</i>"
+    let body = "$stamp<br>$QUOTE_LEAD<br><blockquote>Here.</blockquote>$QUOTE_WALK<br>$QUOTE_END<br>$share"
+    let quote = "<article><p>Before.</p><div>$body</div><p>After.</p></article>"
+    assert prose_prune_matches(quote, false)?
+    assert prose_markdown(quote)? == "Before.\n\n$QUOTE_LEAD\n\n> Here.\n\n$QUOTE_WALK  \n$QUOTE_END\n\nAfter.\n"
+    let form = "<form><article><p>$FORM_LEAD<i hidden>draft</i></p><p>$FORM_TAIL</p></article></form>"
+    assert prose_prune_matches(form, false)?
+    assert prose_markdown(form)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
+}
+
+test "prose checks skipped news tails and verified code tables during pruning" {
+    let text = "<p>$QUOTE_LEAD</p><p>Done.</p>"
+    let extra = "<hr><h2>Another route</h2><p>Preview.</p>"
+    let head = "<div itemprop='articleBody'>$text<noindex>$extra$extra"
+    assert prose_prune_matches("$head</noindex></div>", false)?
+    let deep = "<span>".repeat(1023)
+    let html = "$head${deep}tail</noindex></div>"
+    assert prose_text(html)? == "$QUOTE_LEAD\nDone."
+    assert (try prose_markdown(html)) is .Err(ExtractError.Limit)
+    let table = prose_code_example()
+    assert prose_prune_matches("<article>$text$table</article>", false)?
+}

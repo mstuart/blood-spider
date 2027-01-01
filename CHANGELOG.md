@@ -1,13 +1,11 @@
-# Blood Spider 0.69.0
+# Blood Spider 0.70.0
 
-## Recover an article from saved fragments
+## Keep a list in its story
 
-If `article` finds a title and no body, try `--resolve-streams`. Spider can join fragments already in the file without running JavaScript. It leaves successful first reads alone. [Check the evidence with Python](https://github.com/mstuart/blood-spider/blob/v0.69.0/docs/agents.md#check-a-saved-article-before-answering) or call `spider.stream_article(html)?` in Blood.
+Run `spider article` on a story that introduces a list of links and continues below it. The reader can keep the link labels and skip an embedded signup form. [Try the survey example](https://github.com/mstuart/blood-spider/blob/v0.70.0/examples/README.md#check-a-list-against-the-story) to see why a list of three places supports a finding about only two.
 
-The retry recovered one of five missing bodies on 775 known articles. It took 3.9% longer than the default reader in the median paired comparison. Trafilatura still led on the 150-article group.
+On 775 known articles, five answers improved on word and four-token F1, two got worse and 768 matched 0.69. Both losses came from the 150-article group, where Trafilatura still led. [Check the scores and empty replies](https://github.com/mstuart/blood-spider/blob/v0.70.0/benchmarks/regions/READERS70.md).
 
-## Get less repeated text
+## Read large batches
 
-The article reader can keep one copy of matching screen layouts and skip lists of related posts when separate prose survives. The experimental `markdown --focus` reader can retain closing paragraphs and omit long lists of form choices.
-
-[Compare accuracy, speed, and retained memory](https://github.com/mstuart/blood-spider/blob/v0.69.0/benchmarks/regions/READERS69.md) on the same saved pages. The report includes page losses, errors, and empty responses.
+The batch reader can transfer a large input buffer directly into a validated string. The prose reader can reuse visibility checks when it renders Markdown. No flag changes are required. [Compare the cost of each change](https://github.com/mstuart/blood-spider/blob/v0.70.0/benchmarks/reader_throughput/FRAMES70.md).

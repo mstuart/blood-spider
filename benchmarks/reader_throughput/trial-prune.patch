@@ -1,0 +1,249 @@
+--- a/src/prose.blood
++++ b/src/prose.blood
+@@ -454,7 +454,17 @@
+     .Some(column)
+ }
+
+-priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fails { ExtractError } {
++// Markdown can reuse this walk only if it visited the same branches as
++// prose_walk_visible and selection left the tree intact. Plain text and
++// retries leave recording off so they never buffer omitted nodes.
++priv struct ProsePrune {
++    record: bool = false
++    deep: bool = false
++    skipped: Vec<bsoup.Node> = []
++}
++
++priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool,
++    mut prune: ProsePrune) fails { ExtractError } {
+     let stack: Vec<ProseFrame> = []
+     let frame = ProseFrame { node: page.root() }
+     let cursor = page.first_child(frame.node)
+@@ -478,15 +488,24 @@
+                 }
+                 continue
+             }
+-            if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
++            if !(page.kind(node) is .Tag) { continue }
++            if prose_omit(page, node) {
++                if prune.record { prune.skipped.push(node) }
++                continue
++            }
+             if stack.len() >= 1024 { fail .Limit }
++            if stack.len() >= MD_MAX_DEPTH { prune.deep = true }
+             let tag = page.name(node)
+-            if tag == "noindex" && prose_news_tail(page, frame, node, scan) { continue }
++            if tag == "noindex" && prose_news_tail(page, frame, node, scan) {
++                prune.record = false
++                continue
++            }
+             if tag == "br" { frame.breaks += 1 }
+             let nested = frame.nested || frame.owner
+             if !nested && tag == "table" {
+                 let words = 0u64
+                 if prose_code_table(page, node, mut words) is .Some(lines) {
++                    prune.record = false
+                     let listing = ProseFrame { node: lines, words, owner: true, start: scan.blocks.len() }
+                     prose_close(page, listing, mut scan)?
+                     frame.words += words
+@@ -652,8 +671,13 @@
+ }
+
+ priv fn prose_nodes(page: bsoup.Soup, allow_links: bool = true) -> Vec<bsoup.Node> fails { ExtractError } {
++    let prune = ProsePrune {}
++    prose_select(page, allow_links, mut prune)?
++}
++
++priv fn prose_select(page: bsoup.Soup, allow_links: bool, mut prune: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
+     let scan = ProseScan {}
+-    prose_scan(page, mut scan, allow_links)?
++    prose_scan(page, mut scan, allow_links, mut prune)?
+     let nodes = prose_choose(mut scan)
+     let window = prose_ld_window(page, nodes.view_of())?
+     if !window.is_empty() { return move window }
+@@ -662,8 +686,10 @@
+     move restored
+ }
+
+-priv fn prose_page_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+-    let nodes = prose_nodes(page)?
++priv fn prose_page_nodes(mut page: bsoup.Soup, mut prune: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
++    let nodes = prose_select(page, true, mut prune)?
++    // A single post, a blog or a form can promote previously hidden content.
++    if nodes.len() <= 1 { prune.record = false }
+     if nodes.len() == 1 && prose_single_post(mut page, nodes[0]) is .Some(content) { return [content] }
+     move nodes
+ }
+@@ -678,8 +704,7 @@
+     prose_walk_visible(page, base, render, mut skipped, mut deep)?
+ }
+
+-// Markdown already visits every visible branch when it prunes the
+-// document. On shallow pages no selected block can need compaction.
++// On shallow pages no selected block can need compaction.
+ priv fn prose_walk_visible(page: bsoup.Soup, base: bsoup.Node, render: bool,
+     mut skipped: Vec<bsoup.Node>, mut deep: bool) -> str fails { ExtractError } {
+     let stack: Vec<bsoup.Node> = []
+@@ -714,11 +739,19 @@
+ }
+
+ priv fn prose_prune(mut page: bsoup.Soup) -> bool fails { ExtractError } {
+-    let skipped: Vec<bsoup.Node> = []
+-    let deep = false
+-    let _ = prose_walk_visible(page, page.root(), false, mut skipped, mut deep)?
+-    for node in skipped { page.decompose(node) }
+-    deep
++    let prune = ProsePrune {}
++    prose_apply_prune(mut page, mut prune)?
++}
++
++priv fn prose_apply_prune(mut page: bsoup.Soup, mut prune: ProsePrune) -> bool fails { ExtractError } {
++    if !prune.record {
++        prune.skipped.clear()
++        prune.deep = false
++        let _ = prose_walk_visible(page, page.root(), false, mut prune.skipped, mut prune.deep)?
++    }
++    for node in prune.skipped { page.decompose(node) }
++    prune.skipped = []
++    prune.deep
+ }
+
+ priv fn prose_plain(mut page: bsoup.Soup) -> str fails { ExtractError } {
+--- a/src/prose_form.blood
++++ b/src/prose_form.blood
+@@ -260,11 +260,20 @@
+ // Promote just the story on the disposable reader tree. Keep the form
+ // itself excluded in both the ordinary block scan and Markdown pruning.
+ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+-    let nodes = prose_page_nodes(mut page)?
++    let prune = ProsePrune {}
++    prose_reader_select(mut page, mut prune)?
++}
++
++priv fn prose_reader_select(mut page: bsoup.Soup, mut prune: ProsePrune) -> Vec<bsoup.Node> fails { ExtractError } {
++    let nodes = prose_page_nodes(mut page, mut prune)?
+     let breadcrumb = !nodes.is_empty()
+     if breadcrumb {
+         let restored = prose_quote_lines(mut page, nodes.view_of())
+-        if !restored.is_empty() { return move restored }
++        if !restored.is_empty() {
++            // Restoration can trim a timestamp and sharing links.
++            prune.record = false
++            return move restored
++        }
+         if nodes.len() != 1 { return move nodes }
+         if prose_link_trail(page, nodes[0]) {
+             let steps = prose_form_steps(mut page)?
+--- a/src/prose_markdown.blood
++++ b/src/prose_markdown.blood
+@@ -38,12 +38,14 @@
+ // Work on the disposable reader document. The caller can still use any
+ // URL or formatting policy supported by the normal Markdown writer.
+ priv fn write_prose_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } {
+-    let blocks = prose_reader_nodes(mut page)?
+-    prose_markdown_blocks(mut page, blocks.view_of())?
++    let prune = ProsePrune { record: true }
++    let blocks = prose_reader_select(mut page, mut prune)?
++    prose_markdown_blocks(mut page, blocks.view_of(), mut prune)?
+ }
+
+-priv fn prose_markdown_blocks(mut page: bsoup.Soup, blocks: [bsoup.Node]) -> str fails { ExtractError } {
+-    let deep = prose_prune(mut page)?
++priv fn prose_markdown_blocks(mut page: bsoup.Soup, blocks: [bsoup.Node],
++    mut prune: ProsePrune) -> str fails { ExtractError } {
++    let deep = prose_apply_prune(mut page, mut prune)?
+     let out = ""
+     let work = 0u64
+     let list = false
+--- /dev/null
++++ b/src/prose_prune_tests.blood
+@@ -0,0 +1,74 @@
++namespace spider
++
++// Compare the actual scan with an independent walk of the selected tree,
++// then render with recording disabled to check byte-for-byte parity.
++priv fn prose_prune_matches(html: str, reuse: bool, deep: bool = false) -> bool fails { ExtractError } {
++    let page = parse_prose_html(html)?
++    let prune = ProsePrune { record: true }
++    let blocks = prose_reader_select(mut page, mut prune)?
++    if prune.record != reuse { return false }
++    if reuse {
++        let skipped: Vec<bsoup.Node> = []
++        let measured = false
++        let _ = prose_walk_visible(page, page.root(), false, mut skipped, mut measured)?
++        if deep != measured || prune.deep != measured || prune.skipped.len() != skipped.len() { return false }
++        for i in 0..skipped.len() {
++            if prune.skipped[i] != skipped[i] { return false }
++        }
++    }
++    let actual = prose_markdown_blocks(mut page, blocks.view_of(), mut prune)?
++    let other = parse_prose_html(html)?
++    let full = ProsePrune {}
++    let selected = prose_reader_select(mut other, mut full)?
++    if !full.skipped.is_empty() { return false }
++    actual == prose_markdown_blocks(mut other, selected.view_of(), mut full)?
++}
++
++test "prose reuses only outermost exclusions and captures the headline before pruning" {
++    let hidden = "<span hidden><em inert>secret</em></span><b aria-hidden='true'>draft</b>"
++    let title = "<header><h1>Ferry$hidden</h1></header>"
++    let story = "<p>Take the <a href='/east'>boat$hidden</a>.</p><p>Return <em>soon$hidden</em>.</p>"
++    let html = "<article>$title$story</article><footer>$hidden</footer>"
++    assert prose_prune_matches(html, true)?
++    assert titled_prose(html, true)? == "# Ferry\n\nTake the [boat](/east).\n\nReturn *soon*.\n"
++    assert prose_prune_matches("<p>One</p>", false)?
++    assert prose_prune_matches("<nav><p>None</p></nav>", false)?
++}
++
++test "prose scan and pruning agree at both depth boundaries" {
++    for depth in [95u64,96u64,97u64,1023u64] {
++        let open = "<span>".repeat(depth)
++        let close = "</span>".repeat(depth)
++        let html = "<p>${open}East<i hidden>private</i>$close</p><p>West</p>"
++        assert prose_prune_matches(html, true, depth >= MD_MAX_DEPTH)?
++        assert prose_markdown(html)? == "East\n\nWest\n"
++    }
++    let open = "<span>".repeat(1024)
++    let close = "</span>".repeat(1024)
++    assert (try prose_markdown("<p>${open}East$close</p><p>West</p>")) is .Err(ExtractError.Limit)
++}
++
++test "prose discards exclusions after trimming quotations and promoting a form story" {
++    let stamp = "<span>July 9, 2026 13:00</span>"
++    let share = "Share <a href='/a'>A</a> <a href='/b'>B</a><i hidden>draft</i>"
++    let body = "$stamp<br>$QUOTE_LEAD<br><blockquote>Here.</blockquote>$QUOTE_WALK<br>$QUOTE_END<br>$share"
++    let quote = "<article><p>Before.</p><div>$body</div><p>After.</p></article>"
++    assert prose_prune_matches(quote, false)?
++    assert prose_markdown(quote)? == "Before.\n\n$QUOTE_LEAD\n\n> Here.\n\n$QUOTE_WALK  \n$QUOTE_END\n\nAfter.\n"
++    let form = "<form><article><p>$FORM_LEAD<i hidden>draft</i></p><p>$FORM_TAIL</p></article></form>"
++    assert prose_prune_matches(form, false)?
++    assert prose_markdown(form)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
++}
++
++test "prose checks skipped news tails and verified code tables during pruning" {
++    let text = "<p>$QUOTE_LEAD</p><p>Done.</p>"
++    let extra = "<hr><h2>Another route</h2><p>Preview.</p>"
++    let head = "<div itemprop='articleBody'>$text<noindex>$extra$extra"
++    assert prose_prune_matches("$head</noindex></div>", false)?
++    let deep = "<span>".repeat(1023)
++    let html = "$head${deep}tail</noindex></div>"
++    assert prose_text(html)? == "$QUOTE_LEAD\nDone."
++    assert (try prose_markdown(html)) is .Err(ExtractError.Limit)
++    let table = prose_code_example()
++    assert prose_prune_matches("<article>$text$table</article>", false)?
++}
+--- a/src/prose_title.blood
++++ b/src/prose_title.blood
+@@ -81,9 +81,10 @@
+ }
+
+ priv fn prose_with_title(mut page: bsoup.Soup, as_markdown: bool) -> str fails { ExtractError } {
+-    let blocks = prose_reader_nodes(mut page)?
++    let prune = ProsePrune { record: as_markdown }
++    let blocks = prose_reader_select(mut page, mut prune)?
+     let title = prose_title(page, blocks.view_of())
+-    let body = if as_markdown { prose_markdown_blocks(mut page, blocks.view_of())? }
++    let body = if as_markdown { prose_markdown_blocks(mut page, blocks.view_of(), mut prune)? }
+         else { prose_plain_blocks(page, blocks.view_of())? }
+     if title.is_empty() || body.is_empty() { return move body }
+     let prefix = if as_markdown {

@@ -6,7 +6,7 @@ Choose the job count, delay, retry limit and window from [Python, Node.js or Rus
 
 The [rolling CLI](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/rolling.md#options-and-failures) also streams article, collection and discovery results. Check the exit code after the last row. A late request can still fail.
 
-For a [persistent queue](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/frontier.md#control-the-workload), a local worker can keep its HTTPS connections across consecutive batches on one origin. It closes the helper on a failed visit, an origin change or exit.
+For a [persistent queue](https://github.com/mstuart/blood-spider/blob/v0.41.0/docs/frontier.md#control-the-workload), a local worker can keep its HTTPS connections across consecutive batches on one origin. It closes the helper on a failed visit, an origin change or exit. On [1,024 local HTTPS pages](https://github.com/mstuart/blood-spider/blob/v0.41.0/benchmarks/frontier_https/), the worker finished 2.85× faster with four jobs and 3.41× faster with sixteen jobs in the median pair.
 
 ## Select a parent and check an offer
 

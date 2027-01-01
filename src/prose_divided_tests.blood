@@ -1,0 +1,34 @@
+namespace spider
+
+test "prose recovers a headed story divided into long lines in an otherwise empty postback" {
+    let heading = "<h2>The bridge reopens today</h2>"
+    let line = "$POSTBACK_LEAD $POSTBACK_BODY $POSTBACK_END"
+    let text = "<p>$line<br><br><em>$line</em><br><br>$line</p>"
+    let body = "<div>$heading<p></p>$text<p>More tomorrow.</p></div>"
+    let picker = "<div style='display:none'><select>\n</select></div>"
+    let html = "$POSTBACK_START$picker$body</form>"
+    let md = prose_markdown(html)?
+    assert md.starts_with("## The bridge reopens today")
+    assert md.contains("*$line*")
+    assert md.contains("More tomorrow.")
+    assert prose_text(html)?.contains(POSTBACK_END)
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, true)? == md
+}
+
+test "prose counts meaningful lines and rejects prompts or competing postback columns" {
+    let heading = "<h2>The bridge reopens today</h2>"
+    let line = "$POSTBACK_LEAD $POSTBACK_BODY $POSTBACK_END"
+    let text = "<p>$line<br><br>$line<br><br>$line</p>"
+    let body = "<div>$heading$text</div>"
+    let padded = "<p>$line $line $line<br><br><br><br></p>"
+    for inside in ["<div>$text</div>", "<div>$heading$padded</div>", "$body$body", "<select></select>$body",
+        "<div hidden><select><option>A</option></select></div>$body", "<div>$heading$text<input></div>",
+        "<div>$heading$text<select hidden></select></div>", "<div>$heading$text<button>Vote</button></div>",
+        "<div class='survey'>$heading$text</div>", "<div>$heading<a href='/a'>$text</a></div>",
+        "$body<div><input type='password'></div>", "$body<textarea></textarea>", "$body<input type='radio'>"] {
+        let html = "$POSTBACK_START$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}

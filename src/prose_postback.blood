@@ -2,20 +2,20 @@ namespace spider
 
 // A single page-wide POST with a direct Web Forms state field. Never
 // inspect field values or infer a postback from a form name or URL.
-priv fn prose_postback_state(page: bsoup.Soup, form: bsoup.Node) -> bool {
+priv fn prose_postback_marker(page: bsoup.Soup, form: bsoup.Node) -> bool {
     if !signal(page, form, "method", "").trim().eq_ignore_ascii_case("post") { return false }
     let state = false
     for node in page.descendants(form) {
         if !(page.kind(node) is .Tag) { continue }
         let tag = page.name(node)
-        if tag == "textarea" || tag == "fieldset" || tag == "select" { return false }
+        if tag == "textarea" || page.has_attr(node, "contenteditable") { return false }
         if tag != "input" { continue }
         let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
         if kind == "hidden" {
             if page.parent(node) == .Some(form) && signal(page, node, "name", "") == "__VIEWSTATE" {
                 state = true
             }
-        } else if kind != "" && kind != "text" && kind != "submit" && kind != "image" {
+        } else if kind != "" && kind != "text" && kind != "submit" && kind != "image" && kind != "radio" {
             // The marked-story walk can skip an entire widget. A password
             // or questionnaire there still vetoes this weaker inference.
             return false
@@ -24,7 +24,56 @@ priv fn prose_postback_state(page: bsoup.Soup, form: bsoup.Node) -> bool {
     state
 }
 
+priv fn prose_hidden_select(page: bsoup.Soup, node: bsoup.Node, form: bsoup.Node) -> bool {
+    // Empty pickers can be placeholders inside an inactive header.
+    // Never make an exception for a picker with choices or visible text.
+    for child in page.children(node) {
+        if page.kind(child) is .Tag { return false }
+        if page.kind(child) is .Text | .CData && !page.data(child).trim().is_empty() { return false }
+    }
+    let cursor = node
+    for _ in 0..8 {
+        if cursor == form { return false }
+        if inactive_markup(page, cursor) { return true }
+        cursor = page.parent(cursor) ?? return false
+    }
+    false
+}
+
+priv fn prose_postback_state(page: bsoup.Soup, form: bsoup.Node) -> bool {
+    if !prose_postback_marker(page, form) { return false }
+    for node in page.descendants(form) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "fieldset" || (tag == "select" && !prose_hidden_select(page, node, form)) { return false }
+        if tag == "input" && signal(page, node, "type", "").trim().eq_ignore_ascii_case("radio") { return false }
+    }
+    true
+}
+
+// Some older stories use blank lines instead of paragraph end tags.
+// Count substantial unlinked lines, so trailing spacing cannot qualify.
+priv fn prose_divided_paragraph(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let lines = 0u64
+    let words = 0u64
+    for part in page.children(node) {
+        if page.kind(part) is .Text | .CData { words += prose_size(page.data(part)); continue }
+        if !(page.kind(part) is .Tag) || prose_omit(page, part) { continue }
+        if page.name(part) == "br" {
+            if words >= 10 { lines += 1 }
+            words = 0
+        } else {
+            let links = 0u64
+            if !prose_postback_text(page, part, 0, false, mut words, mut links) || links > 0 { return false }
+        }
+    }
+    if words >= 10 { lines += 1 }
+    lines >= 3
+}
+
 priv struct PostbackRun {
+    heading: Option<bsoup.Node> = .None
+    divided: bool = false
     blocks: Vec<bsoup.Node> = []
     passages: u64 = 0
     words: u64 = 0
@@ -72,6 +121,11 @@ priv fn prose_postback_scan(page: bsoup.Soup, root: bsoup.Node, depth: u64,
             if !prose_column_allowed(page, node) || md_story_module(article_marker(page, node)) { continue }
             let child = PostbackRun {}
             if !prose_postback_scan(page, node, depth+1, mut child, mut scan) { return false }
+        } else if (tag == "h2" || tag == "h3") && run.blocks.is_empty() && page.name(root) == "div" {
+            let plain = 0u64
+            let links = 0u64
+            if prose_postback_text(page, node, 0, false, mut plain, mut links) &&
+                plain >= 3 && plain <= 40 && links == 0 { run.heading = .Some(node) }
         } else if tag == "p" || tag == "blockquote" {
             let plain = 0u64
             let links = 0u64
@@ -82,11 +136,13 @@ priv fn prose_postback_scan(page: bsoup.Soup, root: bsoup.Node, depth: u64,
                 run.words += plain
                 scan.total += plain
             }
+            if tag == "p" && run.blocks.is_empty() && run.heading.is_some() && plain >= 120 &&
+                links == 0 && prose_divided_paragraph(page, node) { run.divided = true }
             if run.blocks.len() >= 20000 { return false }
             run.blocks.push(node)
         }
     }
-    if page.name(root) != "a" && run.passages >= 3 && run.words >= 60 {
+    if page.name(root) != "a" && (run.divided || (run.passages >= 3 && run.words >= 60)) {
         if scan.root.is_some() { return false }
         scan.root = .Some(root)
         scan.story = std.mem.replace(mut run, PostbackRun {})
@@ -107,7 +163,14 @@ priv fn prose_postback(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node
     for node in page.descendants(story) {
         if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
         let tag = page.name(node)
-        if tag == "button" || prose_form_control(page, node) { return [] }
+        if tag == "button" || tag == "select" || prose_form_control(page, node) { return [] }
+    }
+    if scan.story.divided && scan.story.passages < 3 {
+        let heading = scan.story.heading ?? return []
+        let blocks: Vec<bsoup.Node> = [heading]
+        for block in scan.story.blocks { blocks.push(block) }
+        try { page.insert_after(form, blocks)? } catch { _ => fail ExtractError.Html }
+        return move blocks
     }
     try { page.insert_after(form, scan.story.blocks)? } catch { _ => fail ExtractError.Html }
     move scan.story.blocks

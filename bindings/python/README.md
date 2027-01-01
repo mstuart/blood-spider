@@ -171,7 +171,7 @@ with Spider().markdown_session(main=True) as session:
 
 Omit `main=True` to include the menu. Close the worker to check its final status.
 
-### Read a mixed layout
+## Read a mixed layout
 
 Try `focus=True` when a page mixes instructions, tables, and recommendations. The experimental reader uses a layout model built into Spider. For a saved page, it runs offline without extra dependencies.
 

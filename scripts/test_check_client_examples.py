@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_client_examples import blocks, check_crawl, check_prose, client_example
+from check_client_examples import blocks, check_crawl, check_focus, check_prose, client_example
 
 
 # Simulate a client so the checker can be tested without building any packages.
@@ -120,6 +120,20 @@ class ClientExamplesTest(unittest.TestCase):
                 run = Mock(side_effect=[PROSE_OUTPUT] * index + [PROSE_OUTPUT.replace(before, after)])
                 with self.assertRaisesRegex(ValueError, filename):
                     check_prose(work, "", run)
+
+    def test_check_main_and_focus_separately(self):
+        example = client_example("python", "python", "Read a mixed layout")
+        self.assertIn("markdown_session(focus=True)", example)
+        main = client_example("python", "python", "Reuse a Markdown worker")
+        self.assertNotIn("focus=True", main)
+        with tempfile.TemporaryDirectory() as temp:
+            work = Path(temp)
+            correct = "main\n\nfocus\n\nEmpty Markdown\n"
+            check_focus(work, "", Mock(side_effect=[correct, "main\n", "focus\n"]), "spider")
+            self.assertEqual((work / "focus.py").read_text(encoding="utf8"), example)
+            for wrong in (correct.replace("focus", "main"), correct.removesuffix("Empty Markdown\n")):
+                with self.assertRaisesRegex(ValueError, "mixed-page"):
+                    check_focus(work, "", Mock(side_effect=[wrong, "main\n", "focus\n"]), "spider")
 
     def test_offline_examples_still_extract(self):
         python, node, rust = blocks()

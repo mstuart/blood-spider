@@ -226,6 +226,19 @@ def check_crawl(work, env, source, filename, command, *, gate_timeout=10):
         raise ValueError(f"{filename} unexpected crawl requests {requests!r} or pages {lines!r}")
 
 
+def check_focus(work, load_wheel, run, binary):
+    """Run the Python mixed-page example independently of the main reader example."""
+    snippet = client_example("python", "python", "Read a mixed layout")
+    (work / "focus.py").write_text(load_wheel + snippet, encoding="utf8")
+    output = run(sys.executable, "-I", "-S", "-B", "focus.py")
+    expected = []
+    for mode in ("--main", "--focus"):
+        text = run(binary, "markdown", "examples/harbor-guide.html", mode)
+        expected.append(text)
+    if output != "".join(text + "\n" for text in expected) + "Empty Markdown\n":
+        raise ValueError("Python mixed-page example differs from the main or focus reader")
+
+
 def exercise(directory, binary, work, pool=None):
     base = f"blood-spider-{VERSION}"
     env = {**os.environ, "SPIDER_BIN": str(binary)}
@@ -237,7 +250,7 @@ def exercise(directory, binary, work, pool=None):
 
     examples = work / "examples"
     examples.mkdir()
-    for name in ("original.html", "moved.html", "changed.html", "product.json"):
+    for name in ("original.html", "moved.html", "changed.html", "product.json", "harbor-guide.html"):
         shutil.copyfile(ROOT / "examples" / name, examples / name)
     run(binary, "record", "examples/original.html", "--schema", "examples/product.json",
         "--output", "product-snapshot.json")
@@ -249,6 +262,7 @@ def exercise(directory, binary, work, pool=None):
     with ZipFile(wheel) as archive:
         archive.getinfo("blood_spider/py.typed")
     load_wheel = f"import sys\nsys.path.insert(0, {str(wheel)!r})\n"
+    check_focus(work, load_wheel, run, binary)
     (work / "example.py").write_text(load_wheel + py, encoding="utf8")
     python_out = run(sys.executable, "-I", "-S", "-B", "example.py")
     guide = (ROOT / "docs/integrations.md").read_text(encoding="utf8")

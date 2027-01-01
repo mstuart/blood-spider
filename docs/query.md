@@ -304,6 +304,12 @@ Plain `prose` puts those cells on one line. For a calculation, select the column
 
 Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A short table needs at least two data rows and enough text in the paragraphs immediately before and after it, all directly inside an `article`. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
 
+### Read a numbered source listing
+
+Some file viewers put each line in a separate table row with a link to the line number. For plain source, use `./spider prose file.html`. Use `./spider prose file.html --markdown` to keep the listing inside a fenced code block.
+
+Spider looks for a `table.code` with a `th.lineno` column, a blank second heading and consecutive linked labels starting at `L1`. It omits the line links and keeps empty rows. Each source cell must contain plain text. Highlighted code with nested markup, a partial file starting at a later line or a short fragment can fall back to ordinary text selection. When exact whitespace matters, compare with the original file.
+
 ### Process multiple stories
 
 Pass one JSON string per line and end the final line with a newline.
@@ -405,6 +411,16 @@ printf '%s\n' '<ul><li id="oak" id="old">Oak<li id="pine">Pine</ul>' > trees.htm
 ```
 
 The first command that reads the file returns `["Oak","Pine"]`. The second returns `["oak","pine"]`. Without the flag, Spider keeps its usual parsing rules and returns `["Oak Pine","Pine"]` and `["old","pine"]`.
+
+An HTML paragraph can end without a closing `</p>`. If a price includes the next block, check the paragraph and its following sibling together.
+
+```sh
+printf '%s\n' '<!doctype html><article><p id="price">29<div id="was">49</div><p>Shipping</article>' > offer.html
+./spider extract offer.html --css '#price' --values --repair-html
+./spider extract offer.html --xpath '//article/div/@id' --values --repair-html
+```
+
+Expect `["29"]` and `["was"]`. Spider closes a paragraph before a direct child such as `div`, `section` or `table` that can [end the paragraph in HTML](https://html.spec.whatwg.org/multipage/syntax.html#optional-tags). Inline text such as `<strong>29</strong>` stays in the paragraph.
 
 The same flag works on query plans and batches of JSON strings. In a query plan, repair runs before `remove` and before any selection. In batch mode, put the flag after the selector.
 

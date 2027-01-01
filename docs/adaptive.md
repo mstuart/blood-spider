@@ -57,6 +57,23 @@ The first extraction reports `drift`, exports `null` and exits with code `1`. Th
 
 Check the saved field's `fingerprint.column` before relying on this behavior. For positional matching, Spider reads short, unique headers from a single first row of `th` cells. The data rows must have the same number of cells, with no spans. For a grouped table, use explicit header references. Spider also checks elements up to seven levels inside a cell. When locating a moved column by its heading, Spider skips text that includes a nested table or inactive markup. If the baseline lacks a usable header, ordinary matching still applies. If a saved header disappears or becomes ambiguous, Spider withholds the field.
 
+### Check a sortable table
+
+A heading can put its name inside a link or sort button, as in `<th><button>Stock</button></th>`. Spider can use that visible text to check a column. It can also use a linked row heading such as `<th scope="row"><a href="/branches/east">East</a></th>` to flag a different branch under the same saved row key.
+
+To try the column change above on a sortable table, run these commands in the same shell.
+
+```sh
+sed 's|<th>Stock</th>|<th><button>Stock</button></th>|' "$dir/before.html" > "$dir/sort-before.html"
+sed 's|<th>Stock</th>|<th><button>Stock</button></th>|' "$dir/after.html" > "$dir/sort-after.html"
+./spider record "$dir/sort-before.html" --schema "$dir/schema.json" --output "$dir/sort.json"
+./spider extract "$dir/sort-after.html" --baseline "$dir/sort.json"
+```
+
+Check for `drift` and a null stock value. Accepting the second cell would give you the order count, `4`. If you know each column name is unique, repeat the last command with `--recover-at 75` to look for the stock count under its saved name.
+
+Spider needs a single direct link or button with short visible text. Multiple controls, text beside a control, hidden text or an overriding accessible name can leave a heading unusable. Check the recorded fingerprint before relying on it. Keep a stable row key even if the table has row headings.
+
 ### Check a table with grouped headers
 
 When a table repeats a label such as **Fare** for different groups, use `headers` on every data cell in a row. Spider combines the referenced labels in the order listed on the cell.

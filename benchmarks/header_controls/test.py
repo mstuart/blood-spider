@@ -7,6 +7,9 @@ import xml.etree.ElementTree as ET
 if __package__:
     from . import run
 else:
+    from pathlib import Path
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import run
 
 

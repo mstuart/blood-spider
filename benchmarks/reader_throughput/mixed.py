@@ -28,6 +28,7 @@ PAIRS = {
     "47-48": NEXT,
     "48-49": {"baseline": "spider 0.48.0", "spider": "spider 0.49.0"},
     "49-50": {"baseline": "spider 0.49.0", "spider": "spider 0.50.0"},
+    "50-52": {"baseline": "spider 0.50.0", "spider": "spider 0.52.0"},
 }
 ARCHIVE = "trafilatura_md"
 

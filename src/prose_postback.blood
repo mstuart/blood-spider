@@ -4,12 +4,24 @@ namespace spider
 // inspect field values or infer a postback from a form name or URL.
 priv fn prose_postback_state(page: bsoup.Soup, form: bsoup.Node) -> bool {
     if !signal(page, form, "method", "").trim().eq_ignore_ascii_case("post") { return false }
-    for node in page.children(form) {
-        if page.kind(node) is .Tag && page.name(node) == "input" &&
-            signal(page, node, "type", "").eq_ignore_ascii_case("hidden") &&
-            signal(page, node, "name", "") == "__VIEWSTATE" { return true }
+    let state = false
+    for node in page.descendants(form) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "textarea" || tag == "fieldset" || tag == "select" { return false }
+        if tag != "input" { continue }
+        let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+        if kind == "hidden" {
+            if page.parent(node) == .Some(form) && signal(page, node, "name", "") == "__VIEWSTATE" {
+                state = true
+            }
+        } else if kind != "" && kind != "text" && kind != "submit" && kind != "image" {
+            // The marked-story walk can skip an entire widget. A password
+            // or questionnaire there still vetoes this weaker inference.
+            return false
+        }
     }
-    false
+    state
 }
 
 priv struct PostbackRun {
@@ -95,7 +107,7 @@ priv fn prose_postback(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node
     for node in page.descendants(story) {
         if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
         let tag = page.name(node)
-        if tag == "button" || tag == "textarea" || tag == "select" || prose_form_control(page, node) { return [] }
+        if tag == "button" || prose_form_control(page, node) { return [] }
     }
     try { page.insert_after(form, scan.story.blocks)? } catch { _ => fail ExtractError.Html }
     move scan.story.blocks

@@ -53,6 +53,7 @@ test "prose declines ambiguous and interactive postback content" {
         "<div class='related'>$body</div>", "<fieldset>$body</fieldset>", "<a href='/next'>$body</a>",
         "$parts<input>", "$parts<button>Vote</button>", "$parts<div><textarea>Draft</textarea></div>",
         "<div>$parts<span role='textbox'>Draft</span></div>", "$parts<p><em><label>Vote</label></em></p>",
+        "$body<div class='login'><input type='password'></div>", "$body<div><input type='radio'></div>",
         "<input type='password'>$body", "<input type='email'>$body", "<input type='search'>$body"] {
         let html = "$POSTBACK_START$inside</form>"
         assert prose_text(html)?.is_empty()

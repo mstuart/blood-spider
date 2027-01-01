@@ -40,10 +40,11 @@ class Page:
     markers: set
     heads: list
     links: set
+    body: list
 
     def expected(self):
         return dict(html_sha256=digest(self.html), words=len(self.words), cells=len(self.markers),
-                    links=len(self.links), columns=len(self.heads))
+                    links=len(self.links), columns=len(self.heads), data_rows=len(self.body))
 
 
 def page(height, linked=False, wrapper=None):
@@ -52,6 +53,7 @@ def page(height, linked=False, wrapper=None):
     heads = ["Station", "Reading"] if linked else ["North", "South", "East", "West"]
     header = "<tr>" + "".join(f"<th>{h}</th>" for h in heads) + "</tr>"
     rows, cells, markers, links = [], heads.copy(), heads.copy(), set()
+    expected = []
     for i in range(1, height):
         if linked:
             label, value = f"Site{i:03}", str(1000 + i)
@@ -61,22 +63,27 @@ def page(height, linked=False, wrapper=None):
             cells.extend([label, text])
             markers.extend([label, value])
             links.add((label, url))
+            expected.append([(label, ((label, url),)), (text, ())])
         else:
             values = [str(10000 + 4 * i + j) for j in range(4)]
             rows.append("<tr>" + "".join(f"<td>{v}</td>" for v in values) + "</tr>")
             cells.extend(values)
             markers.extend(values)
+            expected.append([(value, ()) for value in values])
     body = "".join(rows)
     grid = f"<thead>{header}</thead><tbody>{body}</tbody>" if linked else header + body
     table = f"<table>{grid}</table>"
-    if wrapper == "nav":
-        table = f"<nav>{table}</nav>"
-        cells, markers, heads, links = [], [], [], set()
+    if wrapper == "roles":
+        table = (table.replace("<table>", '<table role="table">').replace("<tr>", '<tr role="row">')
+                 .replace("<td>", '<td role="cell">').replace("<th>", '<th role="columnheader">'))
+    if wrapper in ("nav", "preview"):
+        table = f"<nav>{table}</nav>" if wrapper == "nav" else f'<div class="preview">{table}</div>'
+        cells, markers, heads, links, expected = [], [], [], set(), []
     article = f"<p>{LEAD}</p>{table}<p>{TAIL}</p>"
     if wrapper == "authored":
         article = f'<div class="markdown-body">{article}</div>'
     return Page(f"<article>{article}</article>", tokens(" ".join([LEAD, *cells, TAIL])),
-                set(tokens(" ".join(markers))), heads, links)
+                set(tokens(" ".join(markers))), heads, links, expected)
 
 
 def fixtures():
@@ -86,7 +93,28 @@ def fixtures():
         "small_3x4": page(3),
         "authored_3x2": page(3, linked=True, wrapper="authored"),
         "navigation": page(3, linked=True, wrapper="nav"),
+        "roles_12x4": page(12, wrapper="roles"),
+        "preview_12x4": page(12, wrapper="preview"),
     }
+
+
+def rendered_grid(tree):
+    # Only credit rows in a single rectangular Markdown table. Preserve link
+    # labels and destinations in their cells, including duplicates.
+    tables = tree.findall(".//table")
+    if len(tables) != 1 or [part.tag for part in tables[0]] != ["thead", "tbody"]:
+        return [], []
+    header, body = tables[0]
+    if len(header) != 1:
+        return [], []
+
+    def cells(row, tag):
+        if row.tag != "tr" or any(c.tag != tag or "rowspan" in c.attrib or "colspan" in c.attrib for c in row):
+            return []
+        return [(" ".join(c.text_content().split()),
+                 tuple((a.text_content(), a.get("href")) for a in c.iter("a"))) for c in row]
+
+    return cells(header[0], "th"), [cells(row, "td") for row in body]
 
 
 def score(case, md, status, parser):
@@ -98,12 +126,18 @@ def score(case, md, status, parser):
     links = {(a.text_content(), a.get("href")) for a in tree.iter("a")}
     # A pipe-delimited line without a valid separator remains a paragraph.
     heads = [h.text_content() for h in tree.findall(".//table/thead/tr/th")]
-    return counts(case, md, status, words, links, heads)
+    return counts(case, md, status, words, links, heads, *rendered_grid(tree))
 
 
-def counts(case, md, status, words, links, heads):
+def counts(case, md, status, words, links, heads, header=(), body=()):
+    # A four-gram cannot connect a station to its value across three fixed
+    # words. Compare both the full token stream and the actual cell boundaries.
+    exact_rows = sum(want == got for want, got in zip(case.body, body))
+    exact_table = (bool(case.heads) and heads == case.heads and header == [(h, ()) for h in case.heads]
+                   and exact_rows == len(case.body) == len(body))
     row = dict(status=status, markdown_sha256=digest(md), cells=len(case.markers.intersection(words)),
-               links=len(case.links & links), table_header=bool(heads) and heads == case.heads)
+               links=len(case.links & links), table_header=bool(heads) and heads == case.heads,
+               ordered_words=words == case.words, exact_rows=exact_rows, exact_table=exact_table)
     for n, key in [(1, "words"), (4, "four")]:
         want, got = ngrams(case.words, n), ngrams(words, n)
         row["missing_" + key] = sum((want - got).values())
@@ -151,10 +185,11 @@ def measure(pages, binaries):
 
 
 def validate(case, row, native):
-    keys = {"cells", "links", "missing_words", "extra_words", "missing_four", "extra_four"}
-    require(row.keys() == keys | {"status", "markdown_sha256", "table_header"}, "wrong fields")
+    keys = {"cells", "links", "missing_words", "extra_words", "missing_four", "extra_four", "exact_rows"}
+    flags = {"table_header", "ordered_words", "exact_table"}
+    require(row.keys() == keys | flags | {"status", "markdown_sha256"}, "wrong fields")
     require(all(type(row[k]) is int and row[k] >= 0 for k in keys), "invalid count")
-    require(type(row["table_header"]) is bool, "invalid table header flag")
+    require(all(type(row[k]) is bool for k in flags), "invalid flag")
     require(re.fullmatch("[0-9a-f]{64}", row["markdown_sha256"]), "invalid output hash")
     n = len(case.words)
     hit = n - row["missing_words"]
@@ -165,6 +200,13 @@ def validate(case, row, native):
     require(len(case.markers) - row["missing_words"] <= row["cells"] <= min(hit, len(case.markers)),
             "impossible cell count")
     require(not row["table_header"] or 0 < len(case.heads) <= row["cells"], "impossible header")
+    exact = row["exact_rows"]
+    require(exact <= len(case.body) and (exact + int(row["table_header"])) * len(case.heads) <= row["cells"],
+            "impossible row count")
+    require(not case.links or exact <= row["links"], "missing row links")
+    require(not row["exact_table"] or (row["table_header"] and exact == len(case.body)), "impossible table")
+    require(not row["ordered_words"] or (hit == n and four == n - 3 and row["extra_words"] == 0),
+            "impossible ordered match")
     status = row["status"]
     require(status in ("ok", "empty") or (native and status == "error"), "invalid status")
     require((status == "ok") == (row["markdown_sha256"] != digest("")), "wrong status")

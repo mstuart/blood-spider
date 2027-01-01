@@ -46,6 +46,21 @@ def check_postback_limits():
             assert after == {"ok": True, key: MARKDOWN if flags else TEXT}
 
 
+def check_article_table():
+    page = PAGE.with_name("prose-table.html")
+    first = "The harbour office counted vehicles on both ferries during the morning rush."
+    last = "Crews will repeat the count next month when the summer timetable starts."
+    table = "| Route | Cars | Buses |\n| --- | --- | --- |\n| North | 41 | 3 |\n| South | 29 | 5 |"
+    md = f"{first}\n\n{table}\n\n{last}\n"
+    assert call("prose", page, "--markdown") == md
+    assert call("prose", page) == f"{first}\nRoute Cars Buses North 41 3 South 29 5\n{last}\n"
+    data = json.dumps(page.read_text(encoding="utf-8")) + "\n"
+    assert json.loads(call("batch", "prose", "--markdown", data=data)) == {"ok": True, "markdown": md}
+    values = call("extract", page, "--css", "tbody > tr > td:nth-child(2)", "--values")
+    assert json.loads(values) == ["41", "29"]
+
+
+check_article_table()
 check_postback_limits()
 with tempfile.TemporaryDirectory() as root:
     page = Path(root) / "sample.html"

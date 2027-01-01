@@ -1,5 +1,38 @@
 namespace spider
 
+// Accept redundant HTML roles on the element they describe. Keep
+// interactive grids, presentation tables and conflicting roles out.
+priv fn prose_table_role(tag: str, role: str) -> bool {
+    match tag {
+        "table" => role == "table",
+        "thead" | "tbody" => role == "rowgroup",
+        "tr" => role == "row",
+        "th" => role == "columnheader" || role == "rowheader",
+        "td" => role == "cell",
+        "a" => role == "link",
+        _ => false,
+    }
+}
+
+// A short grid can be part of an article too. Require a paragraph
+// on each side so a freestanding menu or widget cannot qualify.
+priv fn prose_table_neighbor(page: bsoup.Soup, table: bsoup.Node, before: bool) -> bool {
+    let node = table
+    for _ in 0..16 {
+        let adjacent = if before { page.previous_sibling(node) } else { page.next_sibling(node) }
+        node = adjacent ?? return false
+        if page.kind(node) is .Text | .CData && !page.data(node).trim().is_empty() { return false }
+        if !(page.kind(node) is .Tag) { continue }
+        if page.name(node) != "p" || prose_omit(page, node) || !prose_column_allowed(page, node, false, true) ||
+            prose_form_control(page, node) || md_story_module(article_marker(page, node)) { return false }
+        let plain = 0u64
+        let linked = 0u64
+        return prose_postback_text(page, node, 0, false, mut plain, mut linked) &&
+            plain >= 10 && linked * 4 <= plain
+    }
+    false
+}
+
 // Only consider a table under ordinary document wrappers. In particular,
 // a second grid in a layout cell must never become an independent owner.
 priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
@@ -8,7 +41,8 @@ priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
         if node == page.root() { return true }
         let tag = page.name(node)
         if node != table && tag != "html" && tag != "body" && !prose_container(tag) { return false }
-        if !prose_column_allowed(page, node) || prose_form_control(page, node) { return false }
+        if !prose_column_allowed(page, node, false, node == table) || prose_form_control(page, node) ||
+            md_story_module(article_marker(page, node)) { return false }
         node = page.parent(node) ?? return false
     }
     false
@@ -20,10 +54,13 @@ priv fn prose_table_context(page: bsoup.Soup, table: bsoup.Node) -> bool {
 priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
     let grid = MdGrid {}
     if !md_rows(page, table, 0, mut grid) || !grid.header || grid.width < 2 ||
-        grid.width > 16 || grid.rows.len() < 9 || grid.caption.is_some() { return false }
+        grid.width > 16 || grid.rows.len() < 3 || grid.caption.is_some() { return false }
     if !prose_table_context(page, table) { return false }
+    let parent = page.parent(table) ?? return false
+    let article = page.name(parent) == "article"
+    if !article && grid.rows.len() < 9 { return false }
     let mark = article_marker(page, table)
-    if mark.contains("layout") || md_story_module(mark) || md_offscreen(page, table) { return false }
+    if mark.contains("layout") || md_offscreen(page, table) { return false }
     for node in page.descendants(table) {
         if !(page.kind(node) is .Tag) { continue }
         let tag = page.name(node)
@@ -33,7 +70,7 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
         // The scan treats every anchor as linked, while the word counter
         // treats named bookmarks as plain. Avoid conflicting decisions.
         if tag == "a" && !page.has_attr(node, "href") { return false }
-        if prose_omit(page, node) || !prose_column_allowed(page, node) ||
+        if prose_omit(page, node) || !prose_column_allowed(page, node, false, true) ||
             prose_form_control(page, node) || md_offscreen(page, node) { return false }
     }
     let plain = 0u64
@@ -60,5 +97,8 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
             plain = 0
         } else if data { filled += 1 }
     }
-    filled >= 8 && plain >= 32 && linked * 3 <= plain
+    if linked * 3 > plain { return false }
+    if filled >= 8 && plain >= 32 { return true }
+    article && filled >= 2 && plain >= 6 &&
+        prose_table_neighbor(page, table, true) && prose_table_neighbor(page, table, false)
 }

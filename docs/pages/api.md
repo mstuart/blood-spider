@@ -54,6 +54,8 @@ Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of st
 
 A direct selector returns one row per match by default. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
+For articles with data tables, [use `prose --markdown` to keep row labels with their values](../query.md#keep-a-table-in-a-story). Use a CSS selector if you need a particular column as data.
+
 ### Process saved pages in a batch
 
 Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`.

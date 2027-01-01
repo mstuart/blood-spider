@@ -1,17 +1,13 @@
-# Blood Spider 0.52.0
+# Blood Spider 0.53.0
 
-## Detect swapped table values
+## Copy highlighted code
 
-When a site changes column order, a price can still look like a valid number. [Check the row and column labels](https://github.com/mstuart/blood-spider/blob/v0.52.0/docs/adaptive.md#check-a-sortable-table) before approving the value. Spider now recognizes labels inside sort buttons and links. You can keep your existing 0.51 approvals.
+Run `spider prose file.html --markdown` to keep indentation in a [numbered listing](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/query.md#read-a-numbered-source-listing). Spider now keeps tabs, blank lines and spaces between supported syntax spans. It still skips line-number links. The reader copied [four of four listings](https://github.com/mstuart/blood-spider/tree/v0.53.0/benchmarks/numbered_code#what-changes-with-highlighting) exactly, up from three. All four use the same table structure.
 
-On [120 decisions across ten test pages](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/header_controls), wrong approvals fell from 36 to zero. Spider withheld 54 results, up from 22. If rows move, use the branch name as the key. With that key and baseline recovery at 75, Spider matched the label-based lxml rule on all 20 fields.
+## Recover long articles
 
-## Keep the old price out of the current price
+The reader recognizes more stories inside forms with hidden inputs, text separated by line breaks and tables with formatted labels. On [388 known pages](https://github.com/mstuart/blood-spider/tree/v0.53.0/benchmarks/reader_throughput#which-pages-improved-in-053), three scores improved and 385 stayed the same. Word F1 rose from 0.8445 to 0.8493. Trafilatura scored 0.8623 and returned text on one more page.
 
-Use `--repair-html` when a missing `</p>` joins a price to the next section. The [paragraph comparison](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/optional_markup#separate-prices-after-an-omitted-paragraph-end) matched all 156 expected arrays with repair. Version 0.51 matched 63 with repair. The default parser matched 60 in both versions.
+## Limit each request in a crawl
 
-## Copy code without the line numbers
-
-Run `spider prose file.html --markdown` on a [numbered file preview](https://github.com/mstuart/blood-spider/blob/v0.52.0/docs/query.md#read-a-numbered-source-listing). Spider reproduced three of four listings exactly. Syntax highlighting inside a cell can still prevent extraction.
-
-The [388-page comparison](https://github.com/mstuart/blood-spider/tree/v0.52.0/benchmarks/reader_throughput#did-the-listing-reader-change-ordinary-pages) found no change in output. Trafilatura still scored higher on word F1.
+Set [the request deadline](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/integrations.md#set-a-request-deadline) in Python, Node.js or Rust when a single slow page can block your stream. Allow more time for the next result if a crawl has retries or delays. [Read the stream to completion](https://github.com/mstuart/blood-spider/blob/v0.53.0/docs/integrations.md#finish-or-cancel-a-crawl) before treating the exported rows as a complete catalog.

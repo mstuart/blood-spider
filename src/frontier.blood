@@ -157,12 +157,16 @@ priv fn frontier_init(path: str) needs { std.sys.Fs, std.sys.Clock } fails { bsq
     let db = bsqlite.Database.open_rw(path)?
     defer bsqlite.Database.close(move db)
     db.set_busy_timeout(std.time.millis(5000))
-    let _ = db.exec(r#"PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;
+    let _ = db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; BEGIN IMMEDIATE")?
+    let existing = db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='queue'")?
+    let _ = db.exec(r#"
         CREATE TABLE IF NOT EXISTS origins(origin TEXT PRIMARY KEY, ready INTEGER DEFAULT 1, due INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, active INTEGER DEFAULT 0, width INTEGER DEFAULT 1);
         CREATE INDEX IF NOT EXISTS schedule ON origins(ready,due,origin);
         CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, origin TEXT NOT NULL, remaining INTEGER NOT NULL, hops INTEGER DEFAULT 0, state INTEGER DEFAULT 0, ticket INTEGER DEFAULT 0, result TEXT);
         CREATE INDEX IF NOT EXISTS pending ON queue(origin,state,id);
         "#)?
+    // Leave the one-time index scan of older queues to requeue.
+    if existing.rows.is_empty() { ensure_failure_index(mut db)? }
     ensure_counts(mut db)?
     let _ = db.exec("COMMIT")?
 }

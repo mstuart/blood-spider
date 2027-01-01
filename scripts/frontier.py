@@ -1111,6 +1111,50 @@ def retry_leases(folder):
     assert checked_status(folder)["leased"] == 8
 
 
+def retry_sparse(folder):
+    # Model a queue with current counters but no retry index. Include successes
+    # before, between and after the two eligible failures and a permanent one.
+    origin = "https://sparse.invalid"
+    urls = [f"{origin}/{i}" for i in range(1, 2049)]
+    invoke("enqueue", folder=folder, data="\n".join(urls))
+    failures = {513: "CrawlError.Timeout", 1025: "CrawlError.Robots", 1537: "CrawlError.Transport"}
+    rows = []
+    for i, url in enumerate(urls, 1):
+        error = failures.get(i, "")
+        result = dict(id=i, url=url, status=0 if error else 200, error=error)
+        rows.append((2 if error else 1, json.dumps(result), i))
+    path = folder / "frontier.db"
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("DROP INDEX queue_failed")
+        db.executemany("UPDATE queue SET state=?,result=? WHERE id=?", rows)
+        db.execute("UPDATE origins SET ready=0")
+        db.execute("UPDATE frontier_counts SET pending=0,succeeded=2045,failed=3")
+    invoke("enqueue", folder=folder, data=urls[0] + "\n")
+    assert checked_status(folder) == dict(pending=0, leased=0, succeeded=2045, failed=3)
+    with closing(sqlite3.connect(path)) as db:
+        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='queue_failed'").fetchone()
+
+    first = call("requeue", "--limit", "1", folder=folder)
+    assert first == dict(requeued=1, skipped_active=0, next_after_id=513)
+    with closing(sqlite3.connect(path)) as db:
+        version = db.execute("PRAGMA schema_version").fetchone()
+        assert any(name == "queue_failed" and partial
+                   for _, name, _, _, partial in db.execute("PRAGMA index_list(queue)"))
+        for columns, tail in (("id,url,origin,result", "ORDER BY id LIMIT 16"), ("id", "LIMIT 1")):
+            sql = f"SELECT {columns} FROM queue INDEXED BY queue_failed WHERE state=2 AND id>? {tail}"
+            plan = db.execute("EXPLAIN QUERY PLAN " + sql, (first["next_after_id"],)).fetchall()
+            assert any("SEARCH" in row[3] and "queue_failed" in row[3] for row in plan), plan
+
+    last = call("requeue", "--limit", "1", "--after-id", str(first["next_after_id"]), folder=folder)
+    assert last == dict(requeued=1, skipped_active=0, next_after_id=0)
+    assert checked_status(folder) == dict(pending=2, leased=0, succeeded=2045, failed=1)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("PRAGMA schema_version").fetchone() == version
+        assert db.execute("SELECT state,result,id FROM queue ORDER BY id").fetchall() == [
+            (0 if i in (513, 1537) else state, result, i) for state, result, i in rows
+        ]
+
+
 def retry_pages(folder):
     # Seed old-style failed rows without making a thousand HTTP requests.
     origin = "https://pages.invalid"
@@ -1121,16 +1165,18 @@ def retry_pages(folder):
         error = "CrawlError.Timeout" if i > 1000 else "CrawlError.Robots"
         rows.append((json.dumps(dict(id=i, url=url, status=0, error=error)), i))
     with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        db.execute("DROP INDEX queue_failed")
         db.execute("DROP TABLE frontier_counts")
         db.execute("UPDATE origins SET ready=0")
         db.executemany("UPDATE queue SET state=2,result=? WHERE id=?", rows)
         db.execute("UPDATE queue SET result='broken' WHERE id=1002")
-    # An invalid tail rolls back the first retry, the counts migration and its retraction.
+    # An invalid tail rolls back the first retry, both migrations and its retraction.
     assert len(invoke("changes", folder=folder).splitlines()) == 100
     invoke("requeue", "--after-id", "1000", folder=folder, code=2)
     assert not invoke("changes", "--after", "1002", folder=folder)
     assert checked_status(folder, legacy=True)["failed"] == 1002
     with closing(sqlite3.connect(folder / "frontier.db")) as db, db:
+        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name='queue_failed'").fetchone()
         assert db.execute("SELECT ready FROM origins").fetchone() == (0,)
         db.execute("UPDATE queue SET result=? WHERE id=?", rows[-1])
     page = call("requeue", folder=folder)
@@ -1231,6 +1277,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     retry_hints(Path(tmp))
     retry_http(Path(tmp) / "retry-http")
     retry_leases(Path(tmp) / "retry-leases")
+    retry_sparse(Path(tmp) / "retry-sparse")
     retry_pages(Path(tmp) / "retry-pages")
     http.shutdown()
 print("Frontier passed canonicalization, deduplication, concurrent leases, recovery, limits and robots")

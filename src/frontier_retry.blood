@@ -23,8 +23,14 @@ priv fn requeue_failure(mut db: bsqlite.Database, id: i64, origin: str, now: i64
     true
 }
 
-// Page through failures in task order, bounding both live decoded results and
-// the work in a single write transaction. The cursor advances over skipped rows.
+// New queues start with this index. Older queues build it once in the first
+// successful requeue transaction, even if they already have counters.
+priv fn ensure_failure_index(mut db: bsqlite.Database) needs { std.sys.Fs } fails { bsqlite.Error } {
+    let _ = db.exec("CREATE INDEX IF NOT EXISTS queue_failed ON queue(id) WHERE state=2")?
+}
+
+// Both the batch and the lookahead seek past the cursor in failure order.
+// The cursor advances over skipped rows as well as requeued ones.
 priv fn requeue_failures(path: str, cfg: FrontierConfig)
     -> str needs { std.sys.Fs, std.sys.Clock } fails { bsqlite.Error } {
     let guard = frontier_guard(path)?
@@ -34,6 +40,7 @@ priv fn requeue_failures(path: str, cfg: FrontierConfig)
     db.set_busy_timeout(std.time.millis(5000))
     let _ = db.exec("BEGIN IMMEDIATE")?
     ensure_counts(mut db)?
+    ensure_failure_index(mut db)?
     let now = frontier_now().to_i64()
     let due = now+cfg.retry_delay_ms.to_i64()
     let cursor = cfg.after_id.to_i64()
@@ -42,7 +49,7 @@ priv fn requeue_failures(path: str, cfg: FrontierConfig)
     let busy = 0u64
     let next = 0i64
     while scanned < 1000 && queued < cfg.limit {
-        let rows = db.query_params("SELECT id,url,origin,result FROM queue WHERE state=2 AND id>? ORDER BY id LIMIT 16", [.Int(cursor)])?
+        let rows = db.query_params("SELECT id,url,origin,result FROM queue INDEXED BY queue_failed WHERE state=2 AND id>? ORDER BY id LIMIT 16", [.Int(cursor)])?
         if rows.rows.is_empty() { break }
         for row in rows.rows {
             let id = row.vals[0].as_i64() ?? fail bsqlite.Error.Corrupt
@@ -61,7 +68,7 @@ priv fn requeue_failures(path: str, cfg: FrontierConfig)
         }
     }
     if scanned == 1000 || queued == cfg.limit {
-        let more = db.query_params("SELECT id FROM queue WHERE state=2 AND id>? LIMIT 1", [.Int(cursor)])?
+        let more = db.query_params("SELECT id FROM queue INDEXED BY queue_failed WHERE state=2 AND id>? LIMIT 1", [.Int(cursor)])?
         if !more.rows.is_empty() { next = cursor }
     }
     if queued > 0 {

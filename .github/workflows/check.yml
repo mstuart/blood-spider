@@ -348,6 +348,7 @@ jobs:
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
+          python3 -IBS scripts/rolling_budget.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool
           python3 -B scripts/frontier_https.py ./spider ./spider-pool
           python3 -I -B scripts/journal_window.py ./spider ./spider-pool

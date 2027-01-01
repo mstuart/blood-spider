@@ -15,6 +15,12 @@ test "prose isolates a single two paragraph report with a long citation before a
     let html = "$story<div class='news-list'>$index</div>"
     assert prose_text(html)? == "$first\nAccording to $source, $end"
     assert prose_markdown(html)? == "$first\n\nAccording to [$source](/local), $end\n"
+    // Spacers inserted by an editor never qualify as another paragraph.
+    for gap in ["&nbsp;", " &#160; \t", "\u{202f}", "\u{2007}", "<span>&nbsp;</span>"] {
+        let padded = html.replace("<p></p>", "<p>$gap</p>")
+        assert prose_text(padded)? == prose_text(html)?
+        assert prose_markdown(padded)? == prose_markdown(html)?
+    }
     assert prose_text(story)?.contains("City service")
     assert prose_text("$story$html")?.contains("Other routes")
     assert prose_text("$story<article>$index</article>")?.starts_with("Other routes")

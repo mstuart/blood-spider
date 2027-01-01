@@ -1,0 +1,68 @@
+# Blood Spider examples
+
+See how a store redesign can give your scraper the wrong price even when the CSS selector still matches. The commands on this page read local files and work offline.
+
+## Set up the CLI
+
+Run the commands from the directory that contains `examples/`.
+
+- If you downloaded the native CLI archive, it already contains the sample files. Extract it and open the folder that contains the executable.
+- If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
+- If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
+
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.58.0`.
+
+## Catch a crossed-out price
+
+### 1. Try the same selector on two pages
+
+```sh
+./spider extract examples/original.html --css .price --values
+./spider extract examples/changed.html --css .price --values
+```
+
+Both commands exit with code `0`. The first prints `["29.00"]` and the second prints `["49.00"]`. In [changed.html](changed.html), the store now uses `.price` for the old price.
+
+```html
+<s class="price">49.00</s><strong itemprop="price">29.00</strong>
+```
+
+### 2. Check the price with a second selector
+
+The [product schema](product.json) uses `[itemprop=price]` as a *witness*, a second selector that should find the same price. The [saved baseline](regression.json) includes that schema, the original HTML, and the expected values. Replay it to verify the original page.
+
+```sh
+./spider test examples/regression.json
+```
+
+Expect `{"ok":true,"changes":[]}`. Now check the redesigned page against the same baseline. This command intentionally exits with code `1`.
+
+```sh
+./spider extract examples/changed.html --baseline examples/regression.json
+```
+
+Find the entry named `price` in the row's `checks` array. Its status is `conflict`. The selector found `"49.00"` in `value`, and the witness found `"29.00"` in `witness_value`. Spider sets `ok` to `false` and `data.price` to `null`. Skip this row when importing prices.
+
+### 3. Check what happens when the class disappears
+
+In [moved.html](moved.html), only the witness still matches. This command also exits with code `1`.
+
+```sh
+./spider extract examples/moved.html --baseline examples/regression.json
+```
+
+The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Try another saved page
+
+| Task | Command | What to look for |
+| --- | --- | --- |
+| Find products without a schema | `./spider discover examples/discover.html` | Field Notes and Pocket Map. Only Field Notes has a currency code. |
+| Read an embedded offer | `./spider jsonld examples/jsonld.html --type Offer` | An offer for `29.00` USD at `/@graph/1/offers`. |
+| Read a news story | `./spider article examples/article.html --text` | Two paragraphs about a ferry crossing, without the subscription prompt. |
+| Keep short links in a schedule | `./spider collection examples/collection.html --text` | West Pier at 08:30 and North Pier at 09:15. |
+| [Import URLs](import/README.md) without crawling them | `./spider seeds examples/import/pages.csv --from csv` | Two URLs ending in `/catalog/a` and `/catalog/b`. |
+
+## Examples that need the source tree
+
+Use the full [source checkout](https://github.com/mstuart/blood-spider) to [capture a JavaScript page](https://github.com/mstuart/blood-spider/blob/main/docs/browser.md#try-it-locally), [run the Python document readers](https://github.com/mstuart/blood-spider/blob/main/docs/documents.md), or [write a crawler in Blood](hooks/README.md). The examples ZIP omits the renderer, Python packages, and project lockfile those guides use.

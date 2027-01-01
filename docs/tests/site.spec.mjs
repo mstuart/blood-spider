@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
+const flatFile = /^[a-z0-9.-]+$/u;
 const topics = [
   "inspect",
   "refresh",
@@ -39,6 +41,7 @@ const routes = [
   "/index.html",
   "/start.html",
   "/guide.html",
+  "/examples.html",
   "/api.html",
   "/benchmarks.html",
   ...topics,
@@ -277,6 +280,77 @@ test("keyboard search opens a reference section and an example", async ({
   await expect(page.locator("#example h2")).toHaveText("Check the price");
 });
 
+test("examples open from the phone menu with local guides, files, and downloads", async ({
+  page,
+}) => {
+  await page.setViewportSize(mobile);
+  await page.goto("/");
+  const archive = await page
+    .getByRole("link", { name: "Download examples", exact: true })
+    .getAttribute("href");
+  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  await page
+    .getByRole("navigation")
+    .getByRole("link", { name: "Examples" })
+    .click();
+  await expect(page).toHaveURL("/examples.html");
+  const article = page.getByRole("article");
+  await expect(
+    article.getByRole("link", { name: "Download examples" })
+  ).toHaveAttribute("href", archive);
+  await expect(
+    article.getByRole("link", { name: "Try the offline inspector" })
+  ).toHaveAttribute("href", "inspect-demo.html");
+  await expect(article.locator('a[href="start.html"]')).toBeVisible();
+  await expect(
+    article.locator('a[href="browser.html#try-it-locally"]')
+  ).toBeVisible();
+  await expect(
+    article.locator(
+      'a[href="https://github.com/mstuart/blood-spider/blob/main/examples/product.json"]'
+    )
+  ).toBeVisible();
+});
+
+test("keyboard search opens an example step under a nested site path", async ({
+  baseURL,
+  page,
+}) => {
+  const root = new URL("/preview/", baseURL);
+  await page.route("**/preview/*", async (route) => {
+    const url = new URL(route.request().url());
+    const file = url.pathname.slice(root.pathname.length);
+    if (!flatFile.test(file) || file.startsWith(".")) {
+      await route.abort();
+      return;
+    }
+    const path = fileURLToPath(new URL(`../dist/${file}`, import.meta.url));
+    await route.fulfill({ path });
+  });
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto(new URL("index.html", root).href);
+  await page.keyboard.press("/");
+  const input = page.getByRole("searchbox");
+  await input.fill("examples");
+  await expect(page.locator("#results a").first()).toHaveAttribute(
+    "href",
+    "examples.html"
+  );
+  await input.fill("second selector");
+  const result = page.locator('#results a[href^="examples.html#"]').first();
+  await input.press("ArrowDown");
+  await expect(result).toBeFocused();
+  const target = new URL(await result.getAttribute("href"), root);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(target.href);
+  await expect(
+    page.getByRole("heading", { level: 3, name: "second selector" })
+  ).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320
+  );
+});
+
 test("mobile menu expands, collapses and links to the guide", async ({
   page,
 }) => {
@@ -347,6 +421,7 @@ test("downloadable examples and source contain the documented files", async ({
       expect(entries).toEqual(
         expect.arrayContaining([
           "LICENSE",
+          "examples/README.md",
           "examples/changed.html",
           "examples/product.json",
         ])
@@ -367,17 +442,33 @@ test("downloadable examples and source contain the documented files", async ({
   );
 });
 
-test("topic pages link from the overview and guide", async ({ page }) => {
+test("the overview and guide group every topic once and link back by task", async ({
+  page,
+}) => {
+  const groups = page.locator(".guide-groups section");
+  const readGroups = () =>
+    groups.evaluateAll((sections) =>
+      sections.map((section) => ({
+        title: section.querySelector("h3").textContent,
+        links: [...section.querySelectorAll(".index-link")].map(
+          (link) => new URL(link.href).pathname
+        ),
+      }))
+    );
   await page.goto("/");
-  const docs = await page
-    .locator(".index-link")
-    .evaluateAll((items) => items.map((link) => new URL(link.href).pathname));
-  expect(docs).toEqual(expect.arrayContaining(topics));
+  const directory = await readGroups();
+  expect(directory.length).toBeGreaterThan(1);
+  expect(directory.flatMap(({ links }) => links).sort()).toEqual(
+    topics.toSorted()
+  );
   await page.goto("/guide.html");
-  const links = await page
-    .locator("article a")
-    .evaluateAll((nodes) => nodes.map((node) => new URL(node.href).pathname));
-  expect(links).toEqual(expect.arrayContaining(topics));
+  await page.getByRole("link", { name: "Browse guides by task" }).click();
+  await expect(page.locator("#more-guides")).toBeInViewport();
+  expect(await readGroups()).toEqual(directory);
+  await groups.locator('a[href="query.html"]').click();
+  await page.locator("article .eyebrow a").click();
+  await expect(page).toHaveURL("/guide.html#guides-fields");
+  await expect(page.locator("#guides-fields")).toBeInViewport();
 });
 
 test("benchmark controls reproduce all published measurements", async ({

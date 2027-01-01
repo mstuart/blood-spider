@@ -59,12 +59,14 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts42.json" "$d/layouts43.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts43.json" "$d/layouts44.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts44.json" "$d/layouts45.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts45.json" "$d/layouts46.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts43.json" --against "$p/layouts42.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts44.json" --against "$p/layouts43.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts45.json" --against "$p/layouts44.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts46.json" --against "$p/layouts45.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -79,6 +81,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts43.json" --against "$r/layouts42.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts44.json" --against "$r/layouts43.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts45.json" --against "$r/layouts44.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts46.json" --against "$r/layouts45.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
@@ -212,6 +215,7 @@ jobs:
           python3 -IBS "$t/compare.py" --select
           python3 -IBS "$t/compare.py" --verify "$t/results.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts45.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts46.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -220,6 +224,11 @@ jobs:
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/results.json
           python3 -I -B benchmarks/reader_throughput/protocol.py --verify benchmarks/reader_throughput/large.json
           python3 -IBS benchmarks/reader_throughput/protocol.py --prose --verify benchmarks/reader_throughput/prose.json
+          w=benchmarks/reader_throughput
+          python3 -IBS "$w/protocol.py" --prose --verify "$w/prose46.json"
+          python3 -IBS "$w/test_footprint.py"
+          python3 -IBS "$w/footprint.py" --report "$w/prose.json" --verify "$w/retained45.json"
+          python3 -IBS "$w/footprint.py" --report "$w/prose46.json" --verify "$w/retained46.json"
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/prototype.json
           python3 -I -B benchmarks/regions/development.py --verify benchmarks/regions/layouts.json
           python3 -I -B benchmarks/regions/compare_development.py benchmarks/regions/layouts.json benchmarks/regions/dialogs.json

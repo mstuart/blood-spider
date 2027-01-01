@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.45](CHANGELOG.md) | [Stop helpers on a batch timeout](docs/integrations.md) and [skip links padded with nonbreaking spaces](benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045). |
+| [0.46](CHANGELOG.md) | [Keep linked lists in rendered articles](benchmarks/technical/), [read deeply styled paragraphs](docs/query.md#read-the-body-of-a-story) and [stop repeated redirects](docs/pages/api.md#network-and-crawl-options). |
+| [0.45](https://github.com/mstuart/blood-spider/releases/tag/v0.45.0) | [Stop helpers on a batch timeout](docs/integrations.md) and [skip links padded with nonbreaking spaces](benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045). |
 | [0.44](https://github.com/mstuart/blood-spider/releases/tag/v0.44.0) | [Stop a pending Node.js crawl](docs/integrations.md#finish-or-cancel-a-crawl), [wait through iframe reloads](docs/browser.md#authorize-assets-and-frames) and [diagnose large HTTPS windows](docs/rolling.md#read-https-pages-as-they-arrive). |
 | [0.43](https://github.com/mstuart/blood-spider/releases/tag/v0.43.0) | [Stream articles from Python, Node.js or Rust](docs/integrations.md#stream-articles-and-collections), [follow a moved column](docs/memory.md#recover-a-moved-column) and [wait on the active iframe](docs/browser.md#authorize-assets-and-frames). |
 | [0.42](https://github.com/mstuart/blood-spider/releases/tag/v0.42.0) | [Resume a crawl with a request window](docs/journal-window.md), [find an enclosing element](docs/query.md#find-the-nearest-enclosing-element) and [wait for several API responses](docs/browser.md#wait-for-several-responses-from-one-interaction). |
@@ -486,6 +487,8 @@ In a separate [pilot on technical writing](benchmarks/technical/), all three rea
 
 ### After reviewing the articles
 
+After we reviewed the [13 technical articles](benchmarks/technical/), Spider 0.46 recovered 483 missing words on ten pages from one publisher. Site-average word F1 rose to 0.9975. Trafilatura still recovered the AgStack guide more precisely. These pages are now part of the development set.
+
 We used these pages to improve Spider. Check a fresh sample from your own sites before choosing a reader. The table gives each site equal weight.
 
 | Sample | Reader and metric | Spider | Trafilatura 2.4 |
@@ -498,7 +501,7 @@ Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafil
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 
-For mixed layouts, [compare warm Python workers](benchmarks/reader_throughput/#should-i-use-the-article-reader-for-mixed-pages). Spider 0.45 processed 266 article attempts per second versus 28 for Trafilatura on this host. It returned Markdown on 92 of 97 pages and recovered less reference text. All five misses count toward the rate and the scores.
+For mixed layouts, [compare warm Python workers](benchmarks/reader_throughput/#should-i-use-the-article-reader-for-mixed-pages). On one logical CPU, Spider 0.46 processed 434 article attempts per second versus 26 for Trafilatura. Median retained memory after two passes was 41.3 MiB versus 60.8 MiB using proportional set size. Spider returned Markdown on 93 of 97 pages and recovered less reference text. All four empty replies count toward the rate and scores.
 
 ### Article text
 

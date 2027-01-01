@@ -1,5 +1,16 @@
 # Prose extraction on older news layouts
 
+## What changed in 0.46?
+
+The [0.46 reader](layouts46.json) separates adjacent table headings. On one English article and one Russian article, the plain-text scores fell because splitting the text into more words added no reference matches. Replaying the two pages against [0.45](layouts45.json) showed that only spaces changed. The new boundaries added two tokens on one page and 25 on the other. The number of matching words and four-word sequences stayed the same. Site-average word F1 dropped from 0.822605 to 0.822588.
+
+All 1,171 Markdown outputs and the other 1,169 plain-text outputs matched 0.45. If you consume the plain text, check for tables in the middle of a story.
+
+```sh
+d=benchmarks/daniel
+python3 -IBS "$d/compare_prose.py" "$d/layouts45.json" "$d/layouts46.json"
+```
+
 ## Which pages changed in 0.45?
 
 The [0.45 prose reader](layouts45.json) skips a block of links when the only text outside the links is spacing. Nonbreaking spaces and ordinary spaces now give the same result in the [navigation tests](../../src/prose_padding_tests.blood).

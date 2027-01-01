@@ -28,7 +28,8 @@ priv fn parse_page(html: str) -> bsoup.Soup fails { ExtractError } {
 // Keep the absolute byte ceiling and tree checks here.
 priv const READER_FILE_BYTES: u64 = 4194304
 
-priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Soup fails { ExtractError } {
+priv fn parse_reader_html(html: str, first_attribute: bool = false, blank_leaves: bool = false)
+    -> bsoup.Soup fails { ExtractError } {
     if html.len() > READER_FILE_BYTES { fail .Limit }
     let options = bsoup.ParseOptions {}
     if first_attribute { options.duplicate_attr = .Ignore }
@@ -41,7 +42,7 @@ priv fn parse_reader_html(html: str, first_attribute: bool = false) -> bsoup.Sou
         if nodes > 100000 { fail .Limit }
         cursor = next
     }
-    repair_attributes(mut page, html, first_attribute)?
+    repair_attributes(mut page, html, first_attribute, blank_leaves)?
     move page
 }
 

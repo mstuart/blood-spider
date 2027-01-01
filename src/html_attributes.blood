@@ -160,10 +160,79 @@ priv struct AttributeRepair {
     amp: u64
 }
 
+// Text nodes have no source position in bsoup. Only accept a start tag
+// with ordinary names and unambiguous attributes. In particular, a quoted
+// '>' may be followed by what looks like the entire body and closing tag.
+priv fn blank_leaf_start(source: str, tag: str) -> Option<u64> {
+    let bytes: [u8] = source
+    let i = name_end(source, 1)
+    if i == 1 || !source[1..i].eq_ignore_ascii_case(tag) { return .None }
+    while i < source.len() {
+        if source.byte(i) == '>' { return .Some(i+1) }
+        if !link_space(source.byte(i)) { return .None }
+        while i < source.len() && link_space(source.byte(i)) { i += 1 }
+        if i == source.len() { return .None }
+        if source.byte(i) == '>' { return .Some(i+1) }
+        let end = name_end(source, i)
+        if end == i { return .None }
+        i = end
+        let equals = i
+        while equals < source.len() && link_space(source.byte(equals)) { equals += 1 }
+        if equals == source.len() || source.byte(equals) != '=' { continue }
+        i = equals+1
+        while i < source.len() && link_space(source.byte(i)) { i += 1 }
+        if i == source.len() { return .None }
+        let quote = source.byte(i)
+        if quote == 34 || quote == 39 {
+            i = std.bytes.find_byte(bytes, i+1, source.len(), quote)
+            if i == source.len() { return .None }
+            i += 1
+        } else {
+            let start = i
+            while i < source.len() {
+                let c = source.byte(i)
+                if !std.text.is_ascii_alnum(c) && c != '-' && c != '_' { break }
+                i += 1
+            }
+            if i == start { return .None }
+        }
+    }
+    .None
+}
+
+// Full repair only. The supplied span ends before the next parsed start
+// tag. Check the sole text child, explicit closing tag and bsoup's exact
+// blank folding rule before replacing a single node with a single node.
+priv fn repair_blank_leaf(mut page: bsoup.Soup, node: bsoup.Node, html: str, from: u64, to: u64)
+    fails { ExtractError } {
+    let child = page.first_child(node) ?? return
+    if !(page.kind(child) is .Text) || page.next_sibling(child) is .Some(_) { return }
+    if page.data(child) != " " && page.data(child) != "\n" { return }
+    let source = html[from..to]
+    let start = blank_leaf_start(source, page.name(node)) ?? return
+    let bytes: [u8] = source
+    let lt = std.bytes.find_byte(bytes, start, source.len(), '<')
+    if lt == start || lt == source.len() || !source.matches_at(lt, "</") { return }
+    let end = std.bytes.find_byte(bytes, lt+2, source.len(), '>')
+    if end == source.len() || !source[lt+2..end].eq_ignore_ascii_case(page.name(node)) { return }
+    let raw = source[start..lt]
+    if raw == page.data(child) { return }
+    let value = bsoup.unescape(raw)
+    if value.is_empty() || value == page.data(child) { return }
+    let folded = " "
+    for i in 0..value.len() {
+        if !link_space(value.byte(i)) { return }
+        if value.byte(i) == '\n' { folded = "\n" }
+    }
+    if folded != page.data(child) { return }
+    try { page.set_string(node, value)? } catch { _ => fail ExtractError.Html }
+}
+
 // Inspect only a parsed start tag. Quoted values may contain both angle
 // brackets. Never scan for markup in comments, content, or raw scripts.
 priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64, stop: u64,
-    first_attribute: bool) fails { ExtractError } {
+    first_attribute: bool, blank_leaves: bool) fails { ExtractError } {
+    if blank_leaves { repair_blank_leaf(mut page, node, html, start, stop)? }
     let bytes: [u8] = html
     if !first_attribute && std.bytes.find_byte(bytes, start, stop, '&') == stop { return }
     let i = start+1
@@ -218,7 +287,8 @@ priv fn repair_tag(mut page: bsoup.Soup, node: bsoup.Node, html: str, start: u64
 
 // Source positions count Unicode scalars. Follow them in document order,
 // without a line table or another parse of the input.
-priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool) fails { ExtractError } {
+priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool, blank_leaves: bool)
+    fails { ExtractError } {
     if !first_attribute && ambiguous_reference(html, 0) == html.len() { return }
     let bytes: [u8] = html
     let ascii = std.text.char_count(html) == html.len()
@@ -249,10 +319,10 @@ priv fn repair_attributes(mut page: bsoup.Soup, html: str, first_attribute: bool
             }
         }
         if i < html.len() && html.byte(i) == '<' && line == pos.line && column == pos.column {
-            if previous != page.root() { repair_tag(mut page, previous, html, start, i, first_attribute)? }
+            if previous != page.root() { repair_tag(mut page, previous, html, start, i, first_attribute, blank_leaves)? }
             previous = node
             start = i
         }
     }
-    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len(), first_attribute)? }
+    if previous != page.root() { repair_tag(mut page, previous, html, start, html.len(), first_attribute, blank_leaves)? }
 }

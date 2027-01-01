@@ -298,7 +298,7 @@ priv fn parse_xpath(s: str, projections: bool = false) -> PathQuery fails { Extr
                 let deep = i >= 2 && part.byte(i-2) == '/'
                 let end = if deep { i-2 } else { i-1 }
                 mode = if deep { "text" } else { "direct" }
-                part = if end == 0 { "." } else { part[0..end].trim() }
+                part = if end == 0 { "." } else { part[0..end].clone() }
             }
         }
         let branch = parse_branch(part)?

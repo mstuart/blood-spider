@@ -50,7 +50,25 @@ def frame(page):
     return json.dumps(page).encode() + b"\n"
 
 
+def check_attribute_and_blank_repairs():
+    # First occurrence wins even if a later duplicate introduces a reference.
+    # Exercise quoted '>', bare attributes and whitespace next to the tag.
+    samples = (
+        ("id=a data-sku=x title='>' class='x   y' class=next", " \t "),
+        ("id=a data-sku=x title='>' class='x   y' class='&amp;'", " &#9; "),
+        ("id=a data-sku=x title='>' class='x   y' disabled", " \t "),
+        ("data-sku=x id=a title='>' class='x   y' ", " &#9; "),
+    )
+    data = b"".join(frame(f"<p {attrs}>{text}</p>") for attrs, text in samples)
+    for condition in ("@class='x   y'", "@title='>'", "text()=' \t '", "@data-sku='x'"):
+        rows = run("batch", "xpath", f"//p[{condition}]/@id", REPAIR, data=data)
+        assert [json.loads(row) for row in rows.splitlines()] == [
+            {"ok": True, "values": ["a"]} for _ in samples
+        ], (condition, rows)
+
+
 def check(work):
+    check_attribute_and_blank_repairs()
     page, plan = work / "input.html", work / "plan.json"
     output = work / "rows.json"
     for source, css, xpath, old, new in CASES:

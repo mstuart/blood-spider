@@ -224,6 +224,14 @@ priv fn prose_postback_layout(page: bsoup.Soup, form: bsoup.Node, mut scan: Post
         let mark = article_marker(page, block)
         if page.parent(block) != .Some(story) || md_secondary(mark) || md_story_module(mark) ||
             md_offscreen(page, block) { return false }
+        // A visible paragraph can get its entire word count from a
+        // nested widget. Check its inline content before detaching it.
+        for child in page.descendants(block) {
+            if !(page.kind(child) is .Tag) || prose_omit(page, child) { continue }
+            let inline_mark = article_marker(page, child)
+            if md_secondary(inline_mark) || md_story_module(inline_mark) ||
+                md_offscreen(page, child) || !prose_column_allowed(page, child) { return false }
+        }
     }
     true
 }

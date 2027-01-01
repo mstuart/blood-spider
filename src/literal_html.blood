@@ -119,7 +119,7 @@ priv fn may_have_literal_body(html: str) -> bool {
 }
 
 priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
-    if !may_have_literal_body(html) { return parse_reader_html(html, true)? }
+    if !may_have_literal_body(html) { return parse_reader_html(html, true, true)? }
     let bytes: [u8] = html
     let markup = ""
     let bodies: Vec<LiteralBody> = []
@@ -193,9 +193,9 @@ priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
         // resume after consuming an actual tag, so scans never overlap.
         if !may_have_literal_body(html[copied..html.len()]) { break }
     }
-    if copied == 0 { return parse_reader_html(html, true)? }
+    if copied == 0 { return parse_reader_html(html, true, true)? }
     markup.push(html[copied..html.len()])
-    let page = parse_reader_html(markup, true)?
+    let page = parse_reader_html(markup, true, true)?
     let cursor = page.root()
     for body in bodies {
         loop {

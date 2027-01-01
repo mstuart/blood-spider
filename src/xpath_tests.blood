@@ -397,7 +397,7 @@ test "XPath function tokens allow XML spaces without changing literal content" {
     assert direct.len() == 1 && direct[0] == "A"
     assert deep.len() == 1 && deep[0] == "A B"
     assert (try parse_xpath("//p/ text ( )")) is .Err(ExtractError.XPath)
-    for path in ["//p/te xt()", "//p/text (.)", "//p/ /text()", "//p[last (1)]", "//p[text (.)]", "//p[not ( )]", "//p[te xt ()]",
+    for path in ["//p\u{c}/text()", "//p\u{c}// text ()", "//p/te xt()", "//p/text (.)", "//p/ /text()", "//p[last (1)]", "//p[text (.)]", "//p[not ( )]", "//p[te xt ()]",
         "//p[contains (. 'B')]", "//p[last\u{a0}()]", "//p[last ( ]"] {
         assert (try doc.xpath(path)) is .Err(ExtractError.XPath)
     }

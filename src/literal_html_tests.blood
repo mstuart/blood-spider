@@ -94,3 +94,31 @@ test "resume after a title through ordinary markup and misleading literal prefix
     assert with_field.xpath("//p")?[1] == "End"
     assert with_field.css("textarea")?[0] == "<a href='/sample'>Demo</a>"
 }
+
+test "Full repair recovers sole blank children before XPath literal comparisons" {
+    let raw = "🎫<p id = a>   </p><P id='b'>\t</P><p id=c>&#9;</p><p id=d>&#13;</p><p id=e>\r\n  </p>"
+    let doc = Document.parse_compatible(raw)?
+    assert doc.xpath("//p[text()='   ']/@id")?[0] == "a"
+    let tabs = doc.xpath("//p[.='\t']/@id")?
+    assert tabs.len() == 2 && tabs[0] == "b" && tabs[1] == "c"
+    assert doc.xpath("//p[.='\r']/@id")?[0] == "d"
+    assert doc.xpath("//p[text()='\n  ']/@id")?[0] == "e"
+    assert doc.xpath("//p[normalize-space(.)='']")?.len() == 5
+    assert Document.parse(raw)?.xpath("//p[.='   ']")?.is_empty()
+    for mode in [HtmlRepair.Attributes, HtmlRepair.EndTags] {
+        assert Document.parse_compatible(raw, mode)?.xpath("//p[.='   ']")?.is_empty()
+    }
+}
+
+test "Blank leaf repair checks quoted boundaries and skips mixed content" {
+    let raw = "<title>T</title>\n<p title='>   </p>'>\t</p><i>  <!--x--> </i><em>  <b>X</b></em>"
+    let doc = Document.parse_compatible("$raw<p>&amp;#9;</p><p>&nbsp;</p><p></p><p>ok  now</p>")?
+    assert doc.xpath("//p[.='\t']")?.len() == 1
+    assert doc.xpath("//p[.='   ']")?.is_empty()
+    assert doc.xpath("//p[.='&#9;']")?.len() == 1
+    assert doc.xpath("//p[.='\u{a0}']")?.len() == 1
+    assert doc.xpath("//p[not(text())]")?.len() == 1
+    assert doc.xpath("//p[.='ok  now']")?.len() == 1
+    assert doc.xpath("//em/b")?[0] == "X"
+    assert doc.xpath("//i[text()='  ']")?.is_empty()
+}

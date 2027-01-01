@@ -65,3 +65,16 @@ test "prose excludes interactive forms and data grids from the postback layout r
         assert prose_markdown(html)?.is_empty()
     }
 }
+
+test "prose refuses to promote a postback column using text inside a widget" {
+    for marker in ["style='position:fixed;left:-9999px;top:-9999px'", "class='nav'",
+        "role='switch'", "role='slider'"] {
+        let lead = "<p><strong><span $marker>$POSTBACK_LEAD</span></strong></p>"
+        let body = "$lead<p>$POSTBACK_BODY</p><p>$POSTBACK_END</p>"
+        let html = "$POSTBACK_START<table><tr><td>$body</td></tr></table></form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+        let doc = large_reader_document(html, "prose")?
+        assert render_prose(mut doc, true)?.is_empty()
+    }
+}

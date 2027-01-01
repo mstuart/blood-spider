@@ -214,6 +214,43 @@ In a [separate comparison with Trafilatura](all56.json) on one logical CPU, Spid
 | Spider 0.56 | 311.36 | 0.8563 | 0.8354 |
 | Trafilatura 2.4.0 | 16.98 | 0.8623 | 0.8426 |
 
+## How does 0.61 compare with Trafilatura?
+
+Both readers returned Markdown on all 388 known pages from 305 sites. The [six paired rounds](all61.json) used warm Python readers on the same logical CPU. Spider used `prose --markdown --large-file` without a title. Each reader produced the same output on each page as in the [0.56 comparison](all56.json). None of the new layout rules changed this sample.
+
+| Reader | Median pages/s | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: |
+| Spider 0.61 | 277.93 | 0.8563 | 0.8354 |
+| Trafilatura 2.4.0 | 13.43 | 0.8623 | 0.8426 |
+
+Spider finished first in all six pairs. The median ratio of Trafilatura time to Spider time was 21.47. Trafilatura matched more reference text on average.
+
+The [earlier 0.61 build](before61.json) reached 413.86 pages/s against 23.50 for Trafilatura, with a paired ratio of 17.43. Both readers slowed down on the final run. Other work, including release checks, ran concurrently on this shared host. Compare the two readers within each run. These numbers can't establish a speedup from upgrading Spider. The [three-build test](../xpath_spacing/README.md#what-did-the-optimization-change) measures the parser change directly.
+
+Across four fresh pairs, Spider retained 51.7 MiB after its second pass, including the Python client and worker. Trafilatura retained 130.5 MiB. These medians use proportional set size (PSS), which divides shared memory among the processes using it. They exclude the controller and miss temporary peaks. In the earlier run, Spider retained 54.6 MiB and Trafilatura retained 134.7 MiB. [Compare the snapshots](#how-much-memory-stayed-resident) before budgeting memory for a worker.
+
+For the larger set of 5,593 mixed pages, [compare the article reader with main Markdown](../prose_regions/README.md#retry-empty-results-in-061). The two studies use different pages and aggregation rules.
+
+Follow the [environment setup](#repeat-or-check-a-run) and set `CPU` to an available logical CPU on Linux. The memory check must use the same executable and Python client as the throughput run.
+
+```sh
+r=benchmarks/reader_throughput
+taskset -c "$CPU" "$py" -B "$r/measure.py" --spider ./spider --corpus "$work/webmain.jsonl" \
+  --large-file --prose --all-known --measure "$work/all61-local.json"
+taskset -c "$CPU" "$py" -B "$r/footprint.py" --report "$work/all61-local.json" \
+  --spider ./spider --corpus "$work/webmain.jsonl" --measure "$work/retained61-local.json"
+```
+
+To check the [recorded memory samples](retained61.json) and paired comparison with the standard library, run these commands.
+
+```sh
+r=benchmarks/reader_throughput
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/before61.json"
+python3 -IBS "$r/footprint.py" --report "$r/before61.json" --verify "$r/before-retained61.json"
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all61.json"
+python3 -IBS "$r/footprint.py" --report "$r/all61.json" --verify "$r/retained61.json"
+```
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -229,7 +266,7 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json), [0.53](retained53.json), [0.54](retained54.json) and [0.56](retained56.json) runs used all 388 pages. Compare them separately from the smaller samples.
+The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json), [0.53](retained53.json), [0.54](retained54.json), [0.56](retained56.json) and [0.61](retained61.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -247,6 +284,10 @@ The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [
 | Trafilatura 2.4.0 with 0.54 | 32.6 | 130.3 | 126.6 | 131.3 |
 | Spider 0.56 | 18.0 | 49.2 | 53.4 | 57.4 |
 | Trafilatura 2.4.0 with 0.56 | 31.7 | 129.6 | 129.5 | 135.1 |
+| [First 0.61 build](before-retained61.json) | 18.9 | 50.3 | 54.6 | 58.5 |
+| Trafilatura 2.4.0 with the first 0.61 build | 32.1 | 131.7 | 134.7 | 138.8 |
+| Spider 0.61 | 17.5 | 49.1 | 51.7 | 56.0 |
+| Trafilatura 2.4.0 with 0.61 | 32.4 | 129.0 | 130.5 | 135.2 |
 
 Spider retained less memory in these runs. Earlier versions returned fewer articles on the 388-page input. Both readers returned all 388 in the 0.56 comparison. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 

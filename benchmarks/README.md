@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.61, [compare speed, memory, and accuracy with Trafilatura](reader_throughput/#how-does-061-compare-with-trafilatura), [compare XPath spacing and batch costs with lxml](xpath_spacing/), [check article extraction inside forms](postback_layouts/) and [measure a second read on empty results](prose_regions/#retry-empty-results-in-061).
+
 For 0.60, [compare shared and pipe transfers](rolling_store/), [check labels after the last selector disappears](memory_labels/), [query column groups](optional_markup/#separate-column-groups) and [replay prose extraction](prose_regions/#what-changed-in-060).
 
 For 0.59, [check earlier labels against a changed layout](memory_labels/) and [measure the cost of a title before a table](optional_markup/#how-does-a-title-affect-a-repaired-query). In a separate [historical news study](legacy_news/), Spider 0.58 returned no prose for 54 of 276 articles. Trafilatura returned no prose for one.

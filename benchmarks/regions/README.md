@@ -6,6 +6,8 @@ The [first comparison](RESULTS.md) covers 5,593 pages on 4,611 sites. Use the [s
 
 The [source card](https://huggingface.co/datasets/opendatalab/WebMainBench/blob/5da0972e9b58d0c7891ae75053ced97c268f52e3/README.md) describes the region labels and lists Apache 2.0. Third-party pages may carry their own rights. Keep HTML, reference text and reader outputs outside Git. The manifest contains digests, counts, category labels and exclusion reasons.
 
+The [0.61 main reader](main61.json) returned text on all 5,593 pages. Compare it with [prose and an optional second pass](../prose_regions/README.md#retry-empty-results-in-061) to decide which output to keep.
+
 ## Compare two saved development reports
 
 Run from the repository root with Python 3.12. This check needs only the standard library and files in Git.

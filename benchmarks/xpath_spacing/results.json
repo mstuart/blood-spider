@@ -1,0 +1,3774 @@
+{
+  "versions": {
+    "lxml": "6.1.1",
+    "before": "spider 0.60.0",
+    "current": "spider 0.61.0"
+  },
+  "rows": [
+    {
+      "group": "predicate",
+      "xpath": "//p[last()]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not(@hidden)]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text()='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space()='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains(., '  ')]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with(., 'A  ')]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not(@hidden)][text()='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not(@hidden)])[last()]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains(normalize-space(text()), 'A B')][starts-with(., 'A  ')]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space(text())='A B'][last()]/@id | //p[text()='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[last (  )]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not ( @hidden )]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text (  )='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space (  )='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains ( ., '  ' )]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with ( ., 'A  ' )]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not ( @hidden )][text (  )='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not ( @hidden )])[last (  )]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains ( normalize-space ( text (  ) ), 'A B' )][starts-with ( ., 'A  ' )]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space ( text (  ) )='A B'][last (  )]/@id | //p[text (  )='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[last\t(\t\t)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\t(\t@hidden\t)]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text\t(\t\t)='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\t(\t\t)='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\t(\t., '  '\t)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with\t(\t., 'A  '\t)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\t(\t@hidden\t)][text\t(\t\t)='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not\t(\t@hidden\t)])[last\t(\t\t)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\t(\tnormalize-space\t(\ttext\t(\t\t)\t), 'A B'\t)][starts-with\t(\t., 'A  '\t)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\t(\ttext\t(\t\t)\t)='A B'][last\t(\t\t)]/@id | //p[text\t(\t\t)='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[last\n(\n\n)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\n(\n@hidden\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text\n(\n\n)='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\n(\n\n)='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\n(\n., '  '\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with\n(\n., 'A  '\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\n(\n@hidden\n)][text\n(\n\n)='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not\n(\n@hidden\n)])[last\n(\n\n)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\n(\nnormalize-space\n(\ntext\n(\n\n)\n), 'A B'\n)][starts-with\n(\n., 'A  '\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\n(\ntext\n(\n\n)\n)='A B'][last\n(\n\n)]/@id | //p[text\n(\n\n)='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[last\r(\r\r)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\r(\r@hidden\r)]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text\r(\r\r)='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\r(\r\r)='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\r(\r., '  '\r)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with\r(\r., 'A  '\r)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not\r(\r@hidden\r)][text\r(\r\r)='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not\r(\r@hidden\r)])[last\r(\r\r)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains\r(\rnormalize-space\r(\rtext\r(\r\r)\r), 'A B'\r)][starts-with\r(\r., 'A  '\r)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space\r(\rtext\r(\r\r)\r)='A B'][last\r(\r\r)]/@id | //p[text\r(\r\r)='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[last \t\r\n( \t\r\n \t\r\n)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not \t\r\n( \t\r\n@hidden \t\r\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "d"
+        ],
+        [
+          "d",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[text \t\r\n( \t\r\n \t\r\n)='A  B']/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space \t\r\n( \t\r\n \t\r\n)='A B']/@id",
+      "lxml": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "b",
+          "c"
+        ],
+        [
+          "c",
+          "b",
+          "a"
+        ],
+        [
+          "a",
+          "b",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains \t\r\n( \t\r\n., '  ' \t\r\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[starts-with \t\r\n( \t\r\n., 'A  ' \t\r\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[not \t\r\n( \t\r\n@hidden \t\r\n)][text \t\r\n( \t\r\n \t\r\n)='A  B']/@id",
+      "lxml": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a"
+        ],
+        [
+          "a"
+        ],
+        [
+          "a"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "(//p[not \t\r\n( \t\r\n@hidden \t\r\n)])[last \t\r\n( \t\r\n \t\r\n)]/@id",
+      "lxml": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "d"
+        ],
+        [
+          "a"
+        ],
+        [
+          "b"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[contains \t\r\n( \t\r\nnormalize-space \t\r\n( \t\r\ntext \t\r\n( \t\r\n \t\r\n) \t\r\n), 'A B' \t\r\n)][starts-with \t\r\n( \t\r\n., 'A  ' \t\r\n)]/@id",
+      "lxml": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "a",
+          "c"
+        ],
+        [
+          "c",
+          "a"
+        ],
+        [
+          "a",
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "predicate",
+      "xpath": "//p[normalize-space \t\r\n( \t\r\ntext \t\r\n( \t\r\n \t\r\n) \t\r\n)='A B'][last \t\r\n( \t\r\n \t\r\n)]/@id | //p[text \t\r\n( \t\r\n \t\r\n)='text ( ) | last ( )']/@id",
+      "lxml": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ],
+      "before": [
+        null,
+        null,
+        null
+      ],
+      "current": [
+        [
+          "c",
+          "d"
+        ],
+        [
+          "d",
+          "a"
+        ],
+        [
+          "c"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[.='x\ry']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p3"
+        ],
+        [
+          "p3",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[.='x\r\ny']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [
+          "p1",
+          "p4"
+        ],
+        [
+          "p4",
+          "p1"
+        ]
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[.='x\ny']/@id",
+      "lxml": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ],
+      "current": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[text()='x\ry']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p3"
+        ],
+        [
+          "p3",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[text()='x\r\ny']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [
+          "p1",
+          "p4"
+        ],
+        [
+          "p4",
+          "p1"
+        ]
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[text()='x\ny']/@id",
+      "lxml": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ],
+      "current": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@title='x\ry']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p3"
+        ],
+        [
+          "p3",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@title='x\r\ny']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [
+          "p1",
+          "p4"
+        ],
+        [
+          "p4",
+          "p1"
+        ]
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@title='x\ny']/@id",
+      "lxml": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ],
+      "current": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@class='x\ry']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@class='x\r\ny']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "repair",
+      "xpath": "//p[@class='x\ny']/@id",
+      "lxml": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()=' ']/@id",
+      "lxml": [
+        [
+          "p0"
+        ],
+        [
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5",
+          "p6",
+          "p7"
+        ],
+        [
+          "p7",
+          "p6",
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p0"
+        ],
+        [
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='   ']/@id",
+      "lxml": [
+        [
+          "p1"
+        ],
+        [
+          "p1"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p1"
+        ],
+        [
+          "p1"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\t']/@id",
+      "lxml": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\n']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p3",
+          "p4",
+          "p8",
+          "p9",
+          "p10"
+        ],
+        [
+          "p10",
+          "p9",
+          "p8",
+          "p4",
+          "p3"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()=' \n ']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='  ']/@id",
+      "lxml": [
+        [
+          "p6"
+        ],
+        [
+          "p6"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p6"
+        ],
+        [
+          "p6"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\r']/@id",
+      "lxml": [
+        [
+          "p7"
+        ],
+        [
+          "p7"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p7"
+        ],
+        [
+          "p7"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\n  ']/@id",
+      "lxml": [
+        [
+          "p8"
+        ],
+        [
+          "p8"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p8"
+        ],
+        [
+          "p8"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\n\t']/@id",
+      "lxml": [
+        [
+          "p9"
+        ],
+        [
+          "p9"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p9"
+        ],
+        [
+          "p9"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\t\n  ']/@id",
+      "lxml": [
+        [
+          "p10"
+        ],
+        [
+          "p10"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p10"
+        ],
+        [
+          "p10"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='\u00a0']/@id",
+      "lxml": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ],
+      "before": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ],
+      "current": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='x  y']/@id",
+      "lxml": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ],
+      "before": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ],
+      "current": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[text()='&#9;']/@id",
+      "lxml": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ],
+      "before": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ],
+      "current": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.=' ']/@id",
+      "lxml": [
+        [
+          "p0"
+        ],
+        [
+          "p0"
+        ]
+      ],
+      "before": [
+        [
+          "p0",
+          "p1",
+          "p2",
+          "p5",
+          "p6",
+          "p7"
+        ],
+        [
+          "p7",
+          "p6",
+          "p5",
+          "p2",
+          "p1",
+          "p0"
+        ]
+      ],
+      "current": [
+        [
+          "p0"
+        ],
+        [
+          "p0"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='   ']/@id",
+      "lxml": [
+        [
+          "p1"
+        ],
+        [
+          "p1"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p1"
+        ],
+        [
+          "p1"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\t']/@id",
+      "lxml": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p2",
+          "p5"
+        ],
+        [
+          "p5",
+          "p2"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\n']/@id",
+      "lxml": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ],
+      "before": [
+        [
+          "p3",
+          "p4",
+          "p8",
+          "p9",
+          "p10"
+        ],
+        [
+          "p10",
+          "p9",
+          "p8",
+          "p4",
+          "p3"
+        ]
+      ],
+      "current": [
+        [
+          "p3"
+        ],
+        [
+          "p3"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.=' \n ']/@id",
+      "lxml": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p4"
+        ],
+        [
+          "p4"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='  ']/@id",
+      "lxml": [
+        [
+          "p6"
+        ],
+        [
+          "p6"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p6"
+        ],
+        [
+          "p6"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\r']/@id",
+      "lxml": [
+        [
+          "p7"
+        ],
+        [
+          "p7"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p7"
+        ],
+        [
+          "p7"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\n  ']/@id",
+      "lxml": [
+        [
+          "p8"
+        ],
+        [
+          "p8"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p8"
+        ],
+        [
+          "p8"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\n\t']/@id",
+      "lxml": [
+        [
+          "p9"
+        ],
+        [
+          "p9"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p9"
+        ],
+        [
+          "p9"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\t\n  ']/@id",
+      "lxml": [
+        [
+          "p10"
+        ],
+        [
+          "p10"
+        ]
+      ],
+      "before": [
+        [],
+        []
+      ],
+      "current": [
+        [
+          "p10"
+        ],
+        [
+          "p10"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='\u00a0']/@id",
+      "lxml": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ],
+      "before": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ],
+      "current": [
+        [
+          "p11"
+        ],
+        [
+          "p11"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='x  y']/@id",
+      "lxml": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ],
+      "before": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ],
+      "current": [
+        [
+          "p12"
+        ],
+        [
+          "p12"
+        ]
+      ]
+    },
+    {
+      "group": "blank",
+      "xpath": "//p[.='&#9;']/@id",
+      "lxml": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ],
+      "before": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ],
+      "current": [
+        [
+          "p13"
+        ],
+        [
+          "p13"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p/text()",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section//text()",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p / text ( )",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section // text ( )",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p\t/\ttext\t(\t)",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section\t//\ttext\t(\t)",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p\n/\ntext\n(\n)",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section\n//\ntext\n(\n)",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p\r/\rtext\r(\r)",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section\r//\rtext\r(\r)",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//p \t\r\n/ \t\r\ntext \t\r\n( \t\r\n)",
+      "lxml": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "Oak",
+          "Pine"
+        ],
+        [
+          "Pine",
+          "Oak"
+        ]
+      ]
+    },
+    {
+      "group": "projection",
+      "xpath": "//section \t\r\n// \t\r\ntext \t\r\n( \t\r\n)",
+      "lxml": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ],
+      "before": [
+        null,
+        null
+      ],
+      "current": [
+        [
+          "North",
+          "South"
+        ],
+        [
+          "South",
+          "North"
+        ]
+      ]
+    }
+  ],
+  "totals": {
+    "before": {
+      "predicate": {
+        "agree": 30,
+        "mismatch": 0,
+        "rejected": 150
+      },
+      "repair": {
+        "agree": 6,
+        "mismatch": 18,
+        "rejected": 0
+      },
+      "blank": {
+        "agree": 12,
+        "mismatch": 40,
+        "rejected": 0
+      },
+      "projection": {
+        "agree": 4,
+        "mismatch": 0,
+        "rejected": 20
+      },
+      "all": {
+        "agree": 52,
+        "mismatch": 58,
+        "rejected": 170
+      }
+    },
+    "current": {
+      "predicate": {
+        "agree": 180,
+        "mismatch": 0,
+        "rejected": 0
+      },
+      "repair": {
+        "agree": 24,
+        "mismatch": 0,
+        "rejected": 0
+      },
+      "blank": {
+        "agree": 52,
+        "mismatch": 0,
+        "rejected": 0
+      },
+      "projection": {
+        "agree": 24,
+        "mismatch": 0,
+        "rejected": 0
+      },
+      "all": {
+        "agree": 280,
+        "mismatch": 0,
+        "rejected": 0
+      }
+    }
+  }
+}

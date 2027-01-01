@@ -1,0 +1,401 @@
+{
+  "evidence": {
+    "button": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "07f70ae031f4e06b7ac28efaf1e6da86819f121c5dce8e8c62db7377c1dbc665",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "cell": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "c879f26bb09eec465aa3d51cb1f0af784dd58f469be89b36aaf6ef87d48a8917",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "competing-text": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "c56e427845e1f256f20e22b39db0250fd5957e2308ddcc4b45665039c32835eb",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "The library will host a book sale next week to help pay for a new reading room on the ground floor.\n| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "grid": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "2df0966b2eb9624fe05e69bb93e912fe3cb4b9a6472a4f790276db543318688e",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "header": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "ef926b440363b4634b876cdd28ab64e492b8ec7abe2c61696f94645ed9e6e572",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| Report | For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. | \n|---|---|"
+    },
+    "hidden-row": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "e34375570a421b118ba636c5517571078cc4cd6b931fe1d62f23056337399c42",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "inline": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "310384bbb3dcc172ed5edf3dbaa77814f258bb2f4013d16ee43dfe679618f702",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grainDraft to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "missing-state": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "34a92349da196c0d690e9b3fa660b7f4c1579701831d40a8d68788062ce15438",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "navigation-inline": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "4cde241bdbe77552ba56991c225f24a26bf02df89226bff2feda3c7870153dda",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. |"
+    },
+    "navigation-paragraph": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "342a3bfce72ec2ed4d48ce49fa06a1d7092e564864a1e1a06ad569f2465197c1",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. |"
+    },
+    "nested": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "23638d69188718b1fad8928ddfa926e71dfb5929dd0219f6f9539eb571088213",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "| Town index | For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "offscreen": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "a58a13c468c83d273deae6768bd9fc1cf23025ff3ccc148d15ef77c4a9a2b542",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "offscreen-inline": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "5d299cf050571ca7fbbd3fb42b1f1015eecbad3fc418500acd8e758bb18b6bf1",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "ordinary": {
+      "before": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "html_sha256": "7d6db912f461c5edd70ae42dc93440d61e15ef4f455095cb7a6c1a4e5fc4cb55",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families."
+    },
+    "outer-navigation": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "5dca13cb09d7db515e8e53a6906878724a375c339702aae39853a8f1c11c87b2",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "preview-form": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "74639562a6994382e0fd03612b5e9becb9d0c3ad9dc98580309c0e2e46b579da",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "quote": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "3cb559776540242f7e389e2ce22cc885f222b7cfba8652f54a1bac9435275469",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "| Town index | For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "sidebar": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "141e6e50b7f83eec1e1ae1a9b289a0dec3f9aade4b908b07cf00eba872703e60",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "slider-quote": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "82ddd524d370811498fd7924468f7a360de524f4659a4f60a8e803c295ea5ef9",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "split-story": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "09861c2688f7829e885bbec7d19912240310a964b112e5bed0fb53757e5cf1c2",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. | Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "switch-inline": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "1b10eae9a4c71a69198ae6ceaa5c5cc168ad8ffc6338a5ade5f5845d9fcb54e9",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "text-input": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "d9a12cf91655b0bf1e3d6a0aff9c2dea9fd62803185f56911578751ac01d2967",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "textbox": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "0ebb85babafeb8e46bcd005bb3c63456baa5d0acf1004efa4293b8eff0cbab13",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "two-columns": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "ddb1e76720a017639f6ca99f0f4c46e6c5acf5f1ba9e764762eb61a379693968",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. | For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    },
+    "wrapper": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "1ab3fff3e69fb58768b7f694dfd21b495412d47164db8a185d18b22b3c9c43cf",
+      "spider": {
+        "exit": 0,
+        "stderr": "",
+        "stdout": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families.\n"
+      },
+      "trafilatura": "For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river.\nThe team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low.\nLocal farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families."
+    },
+    "wrong-method": {
+      "before": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "html_sha256": "417a28ad6f7e273db686864cf71c9c122c8eafb2cbf32fd30212ab7e729e18a4",
+      "spider": {
+        "exit": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      "trafilatura": "| For the first time in many years the town will open the old mill to visitors on Sunday morning. Guides will meet each group at the gate by the river. The team spent the winter fixing the wooden wheel and clearing mud from the narrow stream. Water can now reach the mill even when the river runs low. Local farmers will bring bags of grain to show how the mill works. Children can take a small sack of fresh flour home to bake bread with their families. |"
+    }
+  },
+  "sha256": "5825c3c389a64a0e39f80a960608f9f3f6dcc72d052af8d57757166fe601d062",
+  "summary": {
+    "negative": 20,
+    "readable": 6,
+    "readers": {
+      "before": {
+        "empty": 20,
+        "exact": 1,
+        "no_result": 0
+      },
+      "spider": {
+        "empty": 20,
+        "exact": 6,
+        "no_result": 0
+      },
+      "trafilatura": {
+        "empty": 0,
+        "exact": 3,
+        "no_result": 0
+      }
+    }
+  },
+  "tools": {
+    "before": {
+      "sha256": "9d983ddbad77d83ea6f8a1f757a1aa4a8603874b5e30d61e57d07989a01fe742",
+      "version": "spider 0.60.0"
+    },
+    "spider": {
+      "sha256": "04a93595b50c20a271d7c2a601053204478db310181a61ea0be01e04f2990174",
+      "version": "spider 0.61.0"
+    },
+    "trafilatura": "2.4.0"
+  }
+}

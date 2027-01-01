@@ -107,6 +107,8 @@ A final CSS step can use `a::attr(href)` or `h1::text` in place of a separate pr
 
 XPath supports element steps, `*`, existence checks, `=`, `!=`, `contains`, and `starts-with` on attributes, `text()` or `.`, and one positive position or `last()` per step. Predicates run from left to right. An attribute endpoint such as `//a/@href` works in both queries and extraction. Query plans additionally recognize terminal `/text()` and `//text()` as the direct and joined projections. Each produces one string per matched element.
 
+Spaces, tabs, and line breaks can separate a function name from its parentheses. For example, `//li[last ( )]/@id` selects the same IDs as `//li[last()]/@id`. Keep the two slashes in `//` together. Quoted strings keep their spaces, so `[text()='A  B']` and `[text()='A B']` test different labels. Use `[normalize-space(.)='A B']` to accept both.
+
 For example, `//li[1][not(@hidden)]` first finds the first item under each parent and then drops it if it has `hidden`. To find the first item without that attribute, use `//li[not(@hidden)][1]`. If the first item is hidden and the second is visible, only the second expression returns a value. [Compare both forms with lxml](../benchmarks/positions/README.md).
 
 Use `|` to combine selectors that end in the same projection. The native engine returns each matched element once in document order. Different elements with the same text still produce separate values. The 32-step limit applies to the entire union.
@@ -273,9 +275,11 @@ Deeply nested copies of bold or italic formatting can push a short page past the
 
 Some sites wrap a complete story in a form. If the first pass finds no prose, Spider looks for a single clearly marked story. On a page with one Web Forms postback, it can also use a dominant group of paragraphs and quotations. It checks for a direct hidden `__VIEWSTATE` field without reading its value. It never submits the form.
 
+A layout table can put a story in a single cell next to a menu. If Spider finds no ordinary paragraph group, it looks inside the cells of a POST form. It needs at least three substantial passages with 60 words in total. They must account for at least three quarters of the qualifying text. Competing groups, visible form controls, and data-table headings rule out this step. Spider keeps each cell separate. It also checks inside paragraphs and quotations for navigation, widgets, and offscreen text before keeping them. [Check the layouts and exclusions](../benchmarks/postback_layouts/README.md).
+
 For long stories in older Web Forms pages, Spider can recognize a heading followed by a paragraph with several substantial lines. It also checks for a titled main column beside separate search and poll controls. It keeps the article text and leaves those controls behind.
 
-This fallback skips competing stories and groups with controls. A page with a questionnaire or multiple forms may still return no text. If the result is empty, compare `./spider markdown page.html --main` against the original before using it. Main Markdown can include more of the surrounding page.
+A questionnaire or a page with several forms may still return no text. For a broader result, try `./spider markdown page.html --main` and compare it with the original. The [mixed-page example](../examples/README.md#read-a-mix-of-stories-and-tables) retries only an empty result. On [5,593 development pages](../benchmarks/prose_regions/README.md#retry-empty-results-in-061), the second read returned text on all 293 empty pages. On 57 of those pages the word F1 score stayed below 0.5. Review the extra text before you import it.
 
 For a product description inside a Web Forms page, Spider can recognize a separate search form beside the product form. The first link in `ul.tabs` must point to the first panel in the adjacent `div.tab-content`. Spider looks for a description with at least 180 words that accounts for at least three quarters of the text it counted. It skips the other panels. Check the result before using this fallback across a catalog.
 
@@ -469,6 +473,18 @@ printf '%s\n' '<ul><li id="oak" id="old">Oak<li id="pine">Pine</ul>' > trees.htm
 ```
 
 The first command that reads the file returns `["Oak","Pine"]`. The second returns `["oak","pine"]`. Without the flag, Spider keeps its usual parsing rules and returns `["Oak Pine","Pine"]` and `["old","pine"]`.
+
+### Match spaces and line breaks
+
+With full repair, Spider converts literal CRLF and CR line endings to LF before decoding HTML character references. A written `&#13;` still produces a carriage return. Spider can also recover the spaces in an explicitly closed element whose only child is blank text.
+
+```sh
+printf '%s\n' '"<p id=a>   </p><p id=b> </p>"' | ./spider batch xpath "//p[text()='   ']/@id" --repair-html
+```
+
+Expect `{"ok":true,"values":["a"]}`. Use `normalize-space(.)=''` to match both paragraphs. Blank text mixed with tags or comments, an omitted closing tag, or an opening tag Spider can't verify can still lose spacing. Exact XPath tests use the parsed text. The text Spider displays for an element can still have its whitespace trimmed. [Compare the selectors with lxml](../benchmarks/xpath_spacing/README.md).
+
+### Separate a paragraph from the next block
 
 An HTML paragraph can end without a closing `</p>`. If a price includes the next block, check the paragraph and its following sibling together.
 

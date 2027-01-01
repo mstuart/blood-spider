@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.60.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
+Blood Spider 0.61.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -211,6 +211,8 @@ Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither perm
 
 Use `|` in native [queries](../query.md) to combine element selectors or selectors ending in the same attribute. For unions with different projections, arbitrary axes, scalar functions and XML, use the separate [XPath 1.0 command](../xpath.md).
 
+You can put spaces, tabs, or line breaks between a supported function name and its parentheses. Spider preserves whitespace inside XPath string literals. See [line endings and blank HTML text](../query.md#match-spaces-and-line-breaks) for the effect of `--repair-html` on the input.
+
 XPath fields support element names, `*`, child and descendant steps, attributes, text predicates, `contains`, `starts-with`, one sibling position or `last()` per step in predicate order, and terminal attributes. Use [a grouped position](../query.md#select-one-match-across-several-parents) such as `(.//a/@href)[1]` to get the first matching attribute across the current row. After matching an element, use `/..` to select its parent. Paths can return the current row but cannot go above it. Terminal `/text()` and `//text()` projections work in query plans and the shell. See the [selector guide](../query.md) for exact semantics and CSS projections.
 
 ```sh
@@ -238,7 +240,7 @@ A fetch or crawl without a cookie jar stops with `CrawlError.Redirect` before se
 
 Cookie jars can change the next request to a URL, so those crawls keep the five-hop limit without the early stop. Explicit request plans and [frontier tasks](../frontier.md) have their own redirect handling.
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.60.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.61.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                   | Default | Behavior                                                                                                                                                                                                                         |
 | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

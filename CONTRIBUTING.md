@@ -56,6 +56,8 @@ python3 -I benchmarks/readability/run.py --verify
 python3 benchmarks/articles/throughput.py --current --verify
 python3 benchmarks/columns.py ./spider --check
 python3 benchmarks/check_extraction.py ./spider
+python3 -IBS scripts/read_mixed.py ./spider
+python3 -IBS benchmarks/test_reader_evidence.py
 python3 scripts/interactive.py ./spider
 python3 scripts/network.py ./spider
 python3 scripts/query.py ./spider

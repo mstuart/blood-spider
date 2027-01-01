@@ -1,0 +1,276 @@
+{
+  "pages": 8192,
+  "selector": "//article/p[contains(normalize-space(.), 'ferry departure')]/@id",
+  "versions": {
+    "previous": "spider 0.60.0",
+    "current": "spider 0.61.0",
+    "lxml": "6.1.1"
+  },
+  "arch": "x86_64",
+  "kernel": "6.18.64",
+  "python": "3.12.14",
+  "cpu": 2,
+  "script": "c131eb63eb16decc3e9e968daf0423e1ff9db50d3561159584f1cf014535f431",
+  "binaries": {
+    "previous": "9d983ddbad77d83ea6f8a1f757a1aa4a8603874b5e30d61e57d07989a01fe742",
+    "current": "04a93595b50c20a271d7c2a601053204478db310181a61ea0be01e04f2990174"
+  },
+  "cases": {
+    "lf": {
+      "input": "2eb96951ec0f120ccfec15342573fc755e08ba89527d6273bbb4d8816416907e",
+      "runs": [
+        {
+          "engine": "previous",
+          "elapsed_ns": 235533889,
+          "sampled_hwm_kib": 5416,
+          "samples": 77
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 160359008,
+          "sampled_hwm_kib": 5020,
+          "samples": 67
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 452315816,
+          "sampled_hwm_kib": 13608,
+          "samples": 198
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 208726371,
+          "sampled_hwm_kib": 5524,
+          "samples": 74
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 488590443,
+          "sampled_hwm_kib": 13592,
+          "samples": 195
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 142967412,
+          "sampled_hwm_kib": 5020,
+          "samples": 65
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 168635742,
+          "sampled_hwm_kib": 5224,
+          "samples": 68
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 316433797,
+          "sampled_hwm_kib": 5592,
+          "samples": 74
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 593509952,
+          "sampled_hwm_kib": 13624,
+          "samples": 236
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 234397410,
+          "sampled_hwm_kib": 5548,
+          "samples": 86
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 547598507,
+          "sampled_hwm_kib": 13624,
+          "samples": 226
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 219651245,
+          "sampled_hwm_kib": 5416,
+          "samples": 92
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 553140854,
+          "sampled_hwm_kib": 13652,
+          "samples": 213
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 148520110,
+          "sampled_hwm_kib": 5656,
+          "samples": 65
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 138895901,
+          "sampled_hwm_kib": 5472,
+          "samples": 62
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 391279156,
+          "sampled_hwm_kib": 13608,
+          "samples": 178
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 142735908,
+          "sampled_hwm_kib": 5360,
+          "samples": 62
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 164251555,
+          "sampled_hwm_kib": 5480,
+          "samples": 71
+        }
+      ]
+    },
+    "crlf": {
+      "input": "5c862db8d9667b00bd66a3281c8f8972a0beea6361d362731c41a0deb65215e2",
+      "runs": [
+        {
+          "engine": "previous",
+          "elapsed_ns": 152067328,
+          "sampled_hwm_kib": 5588,
+          "samples": 68
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 133937259,
+          "sampled_hwm_kib": 5560,
+          "samples": 59
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 385675773,
+          "sampled_hwm_kib": 13668,
+          "samples": 177
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 160260043,
+          "sampled_hwm_kib": 5416,
+          "samples": 69
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 559236385,
+          "sampled_hwm_kib": 13672,
+          "samples": 204
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 238753496,
+          "sampled_hwm_kib": 5616,
+          "samples": 74
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 167221822,
+          "sampled_hwm_kib": 5560,
+          "samples": 64
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 177849128,
+          "sampled_hwm_kib": 5720,
+          "samples": 74
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 474846075,
+          "sampled_hwm_kib": 13616,
+          "samples": 208
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 170350568,
+          "sampled_hwm_kib": 5560,
+          "samples": 74
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 534566257,
+          "sampled_hwm_kib": 13656,
+          "samples": 225
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 143337624,
+          "sampled_hwm_kib": 5584,
+          "samples": 66
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 632100354,
+          "sampled_hwm_kib": 13644,
+          "samples": 235
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 194462948,
+          "sampled_hwm_kib": 5532,
+          "samples": 78
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 192052209,
+          "sampled_hwm_kib": 5260,
+          "samples": 82
+        },
+        {
+          "engine": "lxml",
+          "elapsed_ns": 534953794,
+          "sampled_hwm_kib": 13636,
+          "samples": 225
+        },
+        {
+          "engine": "current",
+          "elapsed_ns": 220968866,
+          "sampled_hwm_kib": 5176,
+          "samples": 88
+        },
+        {
+          "engine": "previous",
+          "elapsed_ns": 206052878,
+          "sampled_hwm_kib": 5596,
+          "samples": 86
+        }
+      ]
+    }
+  },
+  "summary": {
+    "lf": {
+      "previous": {
+        "pages_per_second": 38246.6,
+        "hwm_mib": 5.37
+      },
+      "current": {
+        "pages_per_second": 54014.4,
+        "hwm_mib": 5.17
+      },
+      "lxml": {
+        "pages_per_second": 15811.8,
+        "hwm_mib": 13.3
+      }
+    },
+    "crlf": {
+      "previous": {
+        "pages_per_second": 48457.7,
+        "hwm_mib": 5.46
+      },
+      "current": {
+        "pages_per_second": 45209.4,
+        "hwm_mib": 5.43
+      },
+      "lxml": {
+        "pages_per_second": 15319.0,
+        "hwm_mib": 13.33
+      }
+    }
+  }
+}

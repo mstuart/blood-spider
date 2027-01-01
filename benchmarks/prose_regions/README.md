@@ -28,6 +28,24 @@ In the [0.60 replay](region60.json), one page changed in each mode. Deeply neste
 
 Across the same sites, prose reached 0.7098 word F1 and prose with a title reached 0.7109. Both still returned no text on 294 pages and both trailed the earlier main-text and Trafilatura runs. These are development results on previously inspected pages.
 
+## Retry empty results in 0.61
+
+The [0.61 comparison](region61.json) found one previously empty article inside a layout table. Both prose modes kept 6,044 words and 6,041 four-word sequences. All matched the reference. The other 5,592 outputs and statuses stayed the same.
+
+The [mixed-page example](../../examples/README.md#read-a-mix-of-stories-and-tables) tries a second reader only if the first reader returns no prose. The [second pass](fallback61.json) ran `markdown --main --large-file` on all 293 empty results. It never retries a processing error or timeout. All other pages keep their original prose output.
+
+| Reader | Word F1 by site | Four-token F1 by site | No tokens |
+| --- | ---: | ---: | ---: |
+| Spider 0.61 prose | 0.7101 | 0.6814 | 293 |
+| Spider 0.61 prose with a title | 0.7111 | 0.6822 | 293 |
+| Spider 0.61 prose, then main on empty | 0.7490 | 0.7190 | 0 |
+| [Spider 0.61 main](../regions/main61.json) | 0.7992 | 0.7758 | 0 |
+| Trafilatura 2.4.0, archived | 0.8180 | 0.7907 | 1 |
+
+Using `markdown --main` on every page still scored higher than retrying empty results. The new run matched the [0.38 report](../regions/references.json) on all 5,593 output hashes, statuses, and counts. The archived Trafilatura run led by 0.0188 word F1.
+
+Each retry improved word F1 from zero. Four retries found no additional matching four-word sequences. On 57 pages, word F1 stayed below 0.5. **Review the broader result** before importing it. The score rewards matching more of each annotated region, which can include menus or replies beyond the article. This experiment on known pages cannot tell you whether the fallback is safe for a new site.
+
 ## Check the results
 
 The [protocol](PROTOCOL.md) fixes both modes, the input order and the [two earlier comparisons](../regions/). From the repository root, use the Python standard library to verify every recorded score.
@@ -43,5 +61,17 @@ For a new run, follow the [region study setup](../regions/README.md) for the com
 
 ```sh
 python3 -B "$d/run.py" --full "$FULL" --spider ./spider --measure local-readers.json
-python3 -B "$d/run.py" --full "$FULL" --spider ./spider --replay "$d/region60.json"
+python3 -B "$d/run.py" --full "$FULL" --spider ./spider --replay "$d/region61.json"
+python3 -B "$d/fallback.py" --full "$FULL" --spider ./spider --prose local-readers.json --measure local-retries.json
+python3 -B benchmarks/regions/development.py --full "$FULL" --spider ./spider --run local-main.json
+```
+
+To check the saved counts and the retry set without the dataset, run these commands from the repository root. A fresh measurement requires the same executable for both passes.
+
+```sh
+d=benchmarks/prose_regions
+python3 -IBS "$d/run.py" --verify "$d/region61.json"
+python3 -IBS "$d/fallback.py" --verify "$d/fallback61.json" --prose "$d/region61.json"
+r=benchmarks/regions
+python3 -IBS "$r/compare_development.py" "$r/references.json" "$r/main61.json"
 ```

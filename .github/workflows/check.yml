@@ -300,10 +300,14 @@ jobs:
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all53.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all54.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all56.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/before61.json"
+          python3 -IBS "$w/footprint.py" --report "$w/before61.json" --verify "$w/before-retained61.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all61.json"
           python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
           python3 -IBS "$w/footprint.py" --report "$w/all53.json" --verify "$w/retained53.json"
           python3 -IBS "$w/footprint.py" --report "$w/all54.json" --verify "$w/retained54.json"
           python3 -IBS "$w/footprint.py" --report "$w/all56.json" --verify "$w/retained56.json"
+          python3 -IBS "$w/footprint.py" --report "$w/all61.json" --verify "$w/retained61.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/cpu52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed53.json" --pair 52-53 --verify "$w/paired53.json"
@@ -326,6 +330,18 @@ jobs:
           python3 -IBS benchmarks/prose_regions/test_run.py
           python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region56.json
           python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region60.json
+          python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region61.json
+          python3 -IBS benchmarks/prose_regions/fallback.py --verify benchmarks/prose_regions/fallback61.json --prose benchmarks/prose_regions/region61.json
+          python3 -IBS benchmarks/test_reader_evidence.py
+          python3 -IBS benchmarks/xpath_spacing/compare.py --verify benchmarks/xpath_spacing/results.json
+          python3 -IBS benchmarks/xpath_spacing/timing.py --verify benchmarks/xpath_spacing/timing.json
+          python3 -IBS benchmarks/xpath_spacing/timing.py --verify benchmarks/xpath_spacing/long.json
+          python3 -IBS benchmarks/xpath_spacing/timing.py --verify benchmarks/xpath_spacing/repeat-1024.json
+          python3 -IBS benchmarks/xpath_spacing/timing.py --verify benchmarks/xpath_spacing/repeat-8192.json
+          python3 -IBS benchmarks/xpath_spacing/tune.py --verify benchmarks/xpath_spacing/tune.json
+          python3 -IBS benchmarks/regions/development.py --verify benchmarks/regions/main61.json
+          python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
+          python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py
           python3 -IBS benchmarks/optional_markup/colgroups.py --verify benchmarks/optional_markup/colgroups60.json
           python3 -IBS benchmarks/rolling_store/test.py
@@ -453,6 +469,7 @@ jobs:
           "$py" -I -B scripts/xpath_positions.py ./spider
           "$py" -I -B scripts/xpath_removed.py ./spider
           "$py" -I -B scripts/xpath_last.py ./spider
+          "$py" -I -B benchmarks/xpath_spacing/compare.py ./spider
           "$py" -I -B scripts/xpath_parent.py ./spider
           "$py" -I -B scripts/xpath_groups.py ./spider
           "$py" -I -B scripts/xpath_ancestors.py ./spider

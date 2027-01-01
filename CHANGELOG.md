@@ -1,17 +1,17 @@
-# Blood Spider 0.60.0
+# Blood Spider 0.61.0
 
-## Keep a changed label out of a recovered price
+## Use spaces in XPath function calls
 
-When all saved selectors disappear, an earlier label can now block a conflicting match based on an identity marker. With `--recover-at 75`, Spider kept 18 of 20 valid fields and accepted none of nine wrong fields in [29 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/memory_labels). It previously accepted three wrong fields. The two product name changes still need review.
+You can now write `//p[last ( )]/@id` and `//p / text ( )`. Spaces in quoted values still matter. With `--repair-html`, Spider normalizes literal line endings and preserves a blank text node in a simple element with an explicit closing tag. See [which spaces Spider keeps](https://github.com/mstuart/blood-spider/blob/v0.61.0/docs/query.md#match-spaces-and-line-breaks).
 
-## Choose a transfer mode for large responses
+Spider matched lxml on all [280 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/xpath_spacing), up from 52. A separate three-build test on 8,192 pages favored 0.61 over 0.60 in eight of 12 pairs for each line ending. Results varied across runs. The first short batch with LF lost 12% throughput.
 
-On trusted Linux hosts, `SPIDER_POOL_MEMFD=2` lets rolling HTTPS crawls use a shared file for groups of 2 through 16 pages. The default remains the pipe. Review the [privacy implications](https://github.com/mstuart/blood-spider/blob/v0.60.0/docs/https.md#transfer-large-responses-on-linux) first.
+## Read stories inside layout tables
 
-With a window of four, paired throughput improved by 1.81× on 1.8 MiB pages in [local HTTPS tests](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/rolling_store). With a window of 16 the shared file used more memory, and 8 KiB pages lost throughput.
+If a Web Forms page has no ordinary story, `prose` now checks for a dominant group of paragraphs or quotations in one cell. It recovered all six [sample stories](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/postback_layouts), up from one. It left all 20 ambiguous or interactive examples empty. On 5,593 development pages, one result changed. Spider recovered 6,044 of the 6,070 reference words on that page.
 
-## Read column groups and deeply nested prose
+## Decide when to try a second reader
 
-Use `--repair-html` for tables with missing column group end tags. CSS and XPath each matched [25 expected answers](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/optional_markup#separate-column-groups), up from nine. Default results stayed the same.
+The [mixed-page example](https://github.com/mstuart/blood-spider/blob/v0.61.0/examples/README.md#read-a-mix-of-stories-and-tables) runs `markdown --main` only when `prose` returns no text. It warns you before printing the broader result. Processing errors stop the script.
 
-The prose reader now handles a deep chain of unrecognized inline elements. One page changed on [5,593 development pages](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/prose_regions). It recovered all 4,195 reference words. Another 294 pages still returned no prose.
+Across [4,611 sites](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/prose_regions#retry-empty-results-in-061), the second read improved word F1 from 0.7101 to 0.7490. Using `markdown --main` on every page reached 0.7992. Trafilatura 2.4.0 reached 0.8180. These scores measure coverage of annotated regions, which can extend beyond an article.

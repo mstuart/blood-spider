@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.60.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.61.0`.
 
 ## Catch a crossed-out price
 
@@ -62,6 +62,17 @@ The price check now reports `candidate`. Review the proposed value of `"29.00"` 
 | Read a news story | `./spider article examples/article.html --text` | Two paragraphs about a ferry crossing, without the subscription prompt. |
 | Keep short links in a schedule | `./spider collection examples/collection.html --text` | West Pier at 08:30 and North Pier at 09:15. |
 | [Import URLs](import/README.md) without crawling them | `./spider seeds examples/import/pages.csv --from csv` | Two URLs ending in `/catalog/a` and `/catalog/b`. |
+
+## Read a mix of stories and tables
+
+If you have a POSIX shell, run [read-mixed.sh](read-mixed.sh) on two saved pages. The script uses `./spider`. Set `SPIDER_BIN` to the path of your executable if you installed it elsewhere.
+
+```sh
+sh examples/read-mixed.sh examples/prose.html
+sh examples/read-mixed.sh examples/discover-table.html
+```
+
+The first command prints the ferry story. The second finds no prose, prints a warning to standard error, and reads the book table with `markdown --main`. Review that broader output for menus, unrelated links, or missing rows before importing it. Check that the table starts with `# Books at the fair` and includes both `WB-02` and `SV-04`. The script only retries exit code `1`. It stops on a missing file or a processing error.
 
 ## Examples that need the source tree
 

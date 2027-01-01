@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.60.0"
+VERSION = "0.61.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -92,7 +92,7 @@ def check_price(exe):
 def check_package(binary, windows):
     folder = Path.cwd()
     exe = folder / binary
-    for asset in ("examples/README.md", "docs/public/cover.svg"):
+    for asset in ("examples/README.md", "examples/read-mixed.sh", "docs/public/cover.svg"):
         if not Path(asset).is_file():
             raise ValueError(f"Missing packaged documentation: {asset}")
     if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
@@ -116,6 +116,16 @@ def check_package(binary, windows):
     if "Field Notes" not in report.read_text(encoding="utf-8"):
         raise RuntimeError("packaged inspector did not include the fixture")
     if not windows:
+        # Run in the unpacked directory so a missing example cannot pass via the checkout.
+        for name, fragments, warning in (
+            ("prose.html", (b"**east pier**", b"[timetable](/timetable)"), False),
+            ("discover-table.html", (b"# Books at the fair", b"| WB-02 |", b"| SV-04 |"), True),
+        ):
+            mixed = subprocess.run(["sh", "examples/read-mixed.sh", f"examples/{name}"],
+                                   env={**os.environ, "SPIDER_BIN": str(exe)},
+                                   check=True, capture_output=True, timeout=10)
+            if any(mixed.stdout.count(part) != 1 for part in fragments) or bool(mixed.stderr) != warning:
+                raise ValueError(f"Unexpected packaged reader output for {name}")
         probe = subprocess.run([folder / "spider-pool"], check=True, timeout=5,
                                input=b"BSP1 1 1000 524288\nhttp://example.invalid/\n",
                                capture_output=True)

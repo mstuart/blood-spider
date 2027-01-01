@@ -31,6 +31,32 @@ test "prose recognizes explicit form story bodies and discards embedded widgets"
     }
 }
 
+test "prose keeps the outer form story when a section name modifies the body marker" {
+    let controls = "<label>Vote</label><input type='radio'>"
+    for attr in ["class='wide article_local_body'", "id='Article-Feature-Body'"] {
+        let nested = "<div $attr><p>$FORM_TAIL</p></div>"
+        let body = "<section $attr><p>$FORM_LEAD</p>$controls$nested</section>"
+        let html = "<form><p>Account settings</p>$body</form>"
+        assert prose_text(html)? == "$FORM_LEAD\n$FORM_TAIL"
+        assert prose_markdown(html)? == "$FORM_LEAD\n\n$FORM_TAIL\n"
+    }
+}
+
+test "prose rejects ambiguous or incidental compound form markers" {
+    let parts = "<p>$FORM_LEAD</p><p>$FORM_TAIL</p>"
+    let story = "<div class='article-feature-body'>$parts</div>"
+    for name in ["article--body", "article-local-news-body", "article-preview-body",
+        "article_search_body", "article-feature-body card", "other-article-feature-body"] {
+        assert prose_text("<form><div class='$name'>$parts</div></form>")?.is_empty()
+    }
+    for content in ["$story$story", "<div class='cards'>$story</div>",
+        "<main class='article-local-body'>$parts</main>", "<div class='article-local-body'><p>$FORM_LEAD</p></div>"] {
+        let html = "<form>$content</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+}
+
 test "prose excludes ordinary forms and ambiguous or unsubstantiated article markup" {
     let parts = "<p>$FORM_LEAD</p><p>$FORM_TAIL</p>"
     let story = "<article>$parts</article>"

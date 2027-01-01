@@ -98,6 +98,23 @@ priv fn prose_form_lines(page: bsoup.Soup, story: bsoup.Node) -> bool {
     lines >= 2
 }
 
+// A form may label the story article-<section>-body. Accept just one
+// alphabetic modifier and reject modules on the body or its ancestors.
+priv fn prose_form_body(page: bsoup.Soup, node: bsoup.Node, tag: str) -> bool {
+    let mark = article_marker(page, node)
+    if md_story_body(page, node, tag, mark) { return true }
+    if tag != "div" && tag != "section" { return false }
+    for token in mark.split_whitespace() {
+        if !token.starts_with("article-") || !token.ends_with("-body") { continue }
+        let i = "article-".len()
+        let end = token.len() - "-body".len()
+        if i >= end { continue }
+        while i < end && std.text.is_ascii_alpha(token.byte(i)) { i += 1 }
+        if i == end { return md_story_context(page, node) }
+    }
+    false
+}
+
 // Find a single explicit story. Ignore controls even when they occur
 // inside inline formatting. Neither links nor hidden text supply evidence.
 priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsoup.Node>) -> Option<bsoup.Node> {
@@ -144,7 +161,7 @@ priv fn prose_form_story(page: bsoup.Soup, form: bsoup.Node, mut prune: Vec<bsou
             if link is .None { link = .Some(node) }
         }
         let article = tag == "article" || signal(page, node, "role", "").eq_ignore_ascii_case("article")
-        if article || (!inside && md_story_body(page, node, tag, article_marker(page, node))) {
+        if article || (!inside && prose_form_body(page, node, tag)) {
             if !article && prose_form_links(page, node) { continue }
             if story is .Some(_) { return .None }
             story = .Some(node)

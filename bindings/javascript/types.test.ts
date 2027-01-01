@@ -1,5 +1,5 @@
 // Type-check the public declarations. Invalid calls must stay ill-typed.
-import type { ReaderOptions, Article, ProseOptions, ProseSession, CrawlPage, CrawlOptions, CrawlStream } from "./index.js";
+import type { ReaderOptions, Article, ProseOptions, ProseSession, CrawlPage, CrawlOptions, CrawlStream, CrawlArticle, CrawlCollection, CrawlCollectionOptions } from "./index.js";
 import { Spider, SpiderError, type ArchivePage, type ArchiveSession, type JsonLdReport, type JsonLdSession, type Collection, type CollectionOptions, type MarkdownOptions, type MarkdownSession, type SelectorOptions, type ExtractSession, type Page, type Row } from "./index.js";
 
 export function checkError(error: unknown) {
@@ -44,6 +44,36 @@ export async function checkCrawl(spider: Spider, url: string) {
   spider.crawlPages(url, { depth: "1" });
   // @ts-expect-error The live page stream does not accept custom renderers.
   spider.crawlPages(url, { renderer: "script.js" });
+}
+
+export async function checkCrawlReaders(spider: Spider, url: string) {
+  const options: CrawlOptions = { follow: "a.story", jobs: 2, delayMs: 0, retries: 0, window: 16, rolling: true };
+  const stories: CrawlStream<CrawlArticle> = spider.crawlArticles(url, options);
+  const first: IteratorResult<CrawlArticle, void> = await stories.next();
+  for await (const record of stories) {
+    const source: string = record.source;
+    const story: Article = record.article;
+    // @ts-expect-error A reader result has no HTML field.
+    record.html;
+  }
+  await stories.close();
+  const listing: CrawlCollectionOptions = { ...options, filterControls: true };
+  const lists: CrawlStream<CrawlCollection> = spider.crawlCollections(url, listing);
+  for await (const record of lists) {
+    const source: string = record.source;
+    const collection: Collection = record.collection;
+    // @ts-expect-error A collection crawl emits only collections.
+    record.article;
+  }
+  await lists.return();
+  // @ts-expect-error Only the collection crawl accepts filterControls.
+  spider.crawlArticles(url, { filterControls: false });
+  // @ts-expect-error The filter is a boolean option.
+  spider.crawlCollections(url, { filterControls: "yes" });
+  // @ts-expect-error Saved file options cannot change network limits.
+  spider.crawlCollections(url, { largeFile: true });
+  // @ts-expect-error Reader results cannot be consumed as full pages.
+  const pages: CrawlStream = spider.crawlArticles(url);
 }
 
 export function checkReaders(spider: Spider, html: string) {

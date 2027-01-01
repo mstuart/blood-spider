@@ -84,6 +84,37 @@ Read to the end to check completion. A nonzero exit rejects with `SpiderError`, 
 
 Use one consumer per `CrawlStream` and await each `next()` before calling it again. A `break` or exception inside `for await` cancels the remaining crawl and waits for the CLI to stop. If you iterate manually, call `await pages.close()` to stop early. This also ends a pending read. Early cancellation skips the final status check. On Windows, a running HTTPS request can continue in curl until its own deadline.
 
+## Stream live articles and collections
+
+Use `crawlArticles` for story text and publisher metadata or `crawlCollections` for listings and short links. Each call starts one live crawl and runs the reader inside Spider. Both accept the [page crawl options](#stream-live-pages) and [request scheduling options](#schedule-concurrent-requests).
+
+Replace the example URLs with sites you have permission to crawl. The first loop follows links with the `story` class. The second reads only the catalog page.
+
+```js
+import { Spider } from "blood-spider";
+
+const spider = new Spider({ timeoutMs: 30000 });
+const articles = spider.crawlArticles("https://example.org/news/", {
+  follow: "a.story", depth: 1, limit: 25,
+});
+for await (const { source, article } of articles) {
+  console.log(source, article.title, article.text);
+}
+
+const collections = spider.crawlCollections("https://example.org/catalog/", {
+  depth: 0, filterControls: true,
+});
+for await (const { source, collection } of collections) {
+  console.log(source, collection.region, collection.text);
+}
+```
+
+Each result contains the final same-origin `source` URL and either an `article` or a `collection`. The publisher's `article.canonical` can point elsewhere. Only `crawlCollections` accepts `filterControls`. It defaults to `false`. Enabling it can remove useful links alongside menus and sorting controls.
+
+Spider omits pages without reader text from the stream. These pages still count toward `limit` and can lead to other pages. For example, if the news index contains only navigation, the first result can be a linked story. If the crawl finishes without producing text, Spider exits with code 1 and the iterator throws `SpiderError`.
+
+Each `next()` timeout covers the wait for the next result, which can span several pages. Read to the end to check for late failures. Use `break` or `await articles.close()` to cancel early.
+
 ## Schedule concurrent requests
 
 Use a window on a site that permits concurrent requests without a delay. This example uses a local HTTP server with links to several pages. Change the port to match your server.

@@ -79,6 +79,39 @@ Exhaust the `CrawlStream` and check each result with `?` to catch a nonzero exit
 
 Breaking out of the loop above drops the stream, cancels the remaining crawl, and waits for the CLI to stop. If you iterate by mutable reference, call `pages.close()` or drop the stream to cancel. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
+### Stream articles and collections
+
+Use `crawl_articles` for stories or `crawl_collections` for directories and schedules. Each call starts a separate crawl. Spider follows links on pages it skips, so the first result can come from a linked page. Each `CrawlArticle` or `CrawlCollection` includes the final URL in `source`. The publisher's `article.canonical` can differ from that URL.
+
+From the repository root, serve the sample pages with `python3 -m http.server 8765 --bind 127.0.0.1 --directory examples`. In another terminal, run this example with the Rust client.
+
+```rust
+use blood_spider::{CrawlOptions, Spider};
+
+fn main() -> std::io::Result<()> {
+    let spider = Spider::default();
+    let options = CrawlOptions { depth: 0, ..Default::default() };
+    let story = "http://127.0.0.1:8765/article.html";
+    for item in spider.crawl_articles(story, options)? {
+        let item = item?;
+        println!("{} {}", item.source, item.article.title);
+    }
+
+    let catalog = "http://127.0.0.1:8765/catalog-controls.html";
+    for item in spider.crawl_collections(catalog, options, true)? {
+        let item = item?;
+        println!("{}\n{}", item.source, item.collection.text);
+    }
+    Ok(())
+}
+```
+
+The first loop prints the ferry announcement's URL and title. The second prints the catalog URL, heading, and two book titles. Pass `false` to keep controls such as "Sort by price". Filtering affects the extracted text only.
+
+Both streams omit empty results. If no page yields text, the CLI exits with code 1 and the iterator returns an I/O error. Keep checking each result through the end, even after receiving valid records.
+
+To [schedule requests](#schedule-live-requests), use `crawl_articles_with_schedule(url, options, schedule)` or `crawl_collections_with_schedule(url, options, schedule, filter_controls)`. Both readers also work with `with_https_pool`.
+
 ## Schedule live requests
 
 Use `crawl_pages_with_schedule` when a slow page keeps other requests waiting. Check that `spider --help` lists `--rolling`. Run this example against a local HTTP site that permits concurrent requests without a delay. Replace the URL with your server's address.

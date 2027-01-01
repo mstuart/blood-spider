@@ -62,6 +62,29 @@ Exhaust the iterator to check completion. A nonzero exit raises `SpiderError` ev
 
 Use one consumer per `CrawlStream`. If you break out of the loop or raise an exception, leaving `with` cancels the remaining crawl and waits for the CLI to stop. You can also call `pages.close()`. Early cancellation skips the final status check. On Windows, an HTTPS request already running in curl can continue until its own deadline.
 
+## Stream articles and collections
+
+Use `crawl_articles` for stories and `crawl_collections` for directories, schedules, or lists. Each call starts one live crawl. Spider extracts text before sending results to Python. Both methods accept the same `follow`, `depth`, `limit`, and [scheduling options](#schedule-concurrent-requests) as `crawl_pages`.
+
+Replace the URLs and selectors with ones for sites you have permission to crawl.
+
+```python
+from blood_spider import Spider
+
+spider = Spider(timeout=30)
+with spider.crawl_articles("https://example.org/news/", follow="a.story", depth=1) as stories:
+    for story in stories:
+        print(story.source, story.article.title, story.article.text)
+
+with spider.crawl_collections("https://example.org/routes/", depth=0, filter_controls=True) as lists:
+    for listing in lists:
+        print(listing.source, listing.collection.region, listing.collection.text)
+```
+
+An `ArticleStream` yields `CrawlArticle` records with an `Article` in `article`. A `CollectionStream` yields `CrawlCollection` records with a `Collection` in `collection`. The `source` is the final same-origin URL after redirects. A publisher's `article.canonical` can point elsewhere. Only collections accept `filter_controls=True`, which removes likely controls from the text. Use `follow` to choose which links to visit.
+
+Pages with no matching text still count toward the attempt limit and can lead to other pages. The first result can come from a child even when the seed has no text. Each `next()` timeout includes the wait across skipped pages. Exhaust the iterator to check the exit status. If no page yields text, the CLI exits with code 1 and Python raises `SpiderError`. Leaving the context early cancels the crawl.
+
 ## Schedule concurrent requests
 
 Use a window when you have permission to send concurrent requests without a delay. Run this example against a local HTTP site that links to several pages. Replace the port if needed.

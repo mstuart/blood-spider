@@ -220,6 +220,27 @@ function checkMembers(raw, row, checkNumbers, integersOnly = false) {
   if (members !== 0) throw new Error("Duplicate JSON member");
 }
 
+// Batch envelopes and live crawls carry the same reader payloads. Live
+// crawls omit empty documents, so every emitted record must have text.
+function checkReader(mode, value, ok) {
+  const strings = mode === "article"
+    ? ["title", "author", "published", "canonical", "text"]
+    : ["region", "text"];
+  if (!object(value) || Object.keys(value).length !== strings.length + 1 ||
+      !strings.every(k => Object.hasOwn(value, k) && typeof value[k] === "string" && value[k].isWellFormed()) ||
+      !Object.hasOwn(value, "blocks") || !Number.isSafeInteger(value.blocks) ||
+      value.blocks < 0 || value.blocks > 20_000 || ok !== Boolean(value.text)) {
+    throw new Error(`Invalid ${mode}`);
+  }
+  if (mode === "collection" && value.region !== "document" && (!ok || value.region !== "main")) {
+    throw new Error("Invalid collection region");
+  }
+  const parts = value.text ? value.text.split("\n\n", value.blocks + 1) : [];
+  if (parts.length !== value.blocks || parts.some(part => !/[^ \t]/.test(part) || /[\r\n]/.test(part))) {
+    throw new Error(`Invalid ${mode} blocks`);
+  }
+}
+
 function decode(mode, key, raw, recovery, preserveLine) {
   const row = JSON.parse(raw);
   if (typeof row?.ok !== "boolean") throw new Error("Invalid status");
@@ -239,32 +260,8 @@ function decode(mode, key, raw, recovery, preserveLine) {
     checkRows(value, row.ok, recovery);
   } else if (mode === "jsonld") {
     checkJsonLd(value, row.ok);
-  } else if (mode === "article") {
-    if (
-      !Number.isSafeInteger(value?.blocks) ||
-      value.blocks < 0 ||
-      !["title", "author", "published", "canonical", "text"].every(
-        (k) => typeof value[k] === "string",
-      ) ||
-      row.ok !== Boolean(value.text)
-    )
-      throw new Error("Invalid article");
-  } else if (mode === "collection") {
-    if (
-      !Number.isSafeInteger(value?.blocks) ||
-      value.blocks < 0 || value.blocks > 20_000 ||
-      !["main", "document"].includes(value.region) ||
-      typeof value.text !== "string" ||
-      row.ok !== Boolean(value.text) ||
-      (!row.ok && value.region !== "document")
-    )
-      throw new Error("Invalid collection");
-    const parts = value.text ? value.text.split("\n\n", value.blocks + 1) : [];
-    if (
-      parts.length !== value.blocks ||
-      parts.some((part) => !/[^ \t]/.test(part) || /[\r\n]/.test(part))
-    )
-      throw new Error("Invalid collection blocks");
+  } else if (mode === "article" || mode === "collection") {
+    checkReader(mode, value, row.ok);
   } else if (mode === "markdown" || mode === "prose") {
     if (typeof value !== "string" || !value.isWellFormed() || row.ok !== Boolean(value))
       throw new Error(`Invalid ${key}`);
@@ -418,6 +415,14 @@ export class Spider {
 
   crawlPages(url, options) {
     return new CrawlStream(this.binary, this.timeoutMs, url, options, this.#httpsPool);
+  }
+
+  crawlArticles(url, options) {
+    return new CrawlStream(this.binary, this.timeoutMs, url, options, this.#httpsPool, "article");
+  }
+
+  crawlCollections(url, options) {
+    return new CrawlStream(this.binary, this.timeoutMs, url, options, this.#httpsPool, "collection");
   }
 
   extractSession(options) {
@@ -579,6 +584,7 @@ async function* crawlFrames(stdout) {
 }
 
 class CrawlStream {
+  #reader;
   #origin;
   #depth;
   #limit;
@@ -593,9 +599,11 @@ class CrawlStream {
   #closed = false;
   #failure;
 
-  constructor(binary, timeout, url, options = {}, httpsPool) {
+  constructor(binary, timeout, url, options = {}, httpsPool, reader) {
+    this.#reader = reader;
     this.#origin = crawlOrigin(url);
     const keys = ["follow", "depth", "limit", "jobs", "delayMs", "retries", "window", "rolling", "rollingPerWorker"];
+    if (reader === "collection") keys.push("filterControls");
     if (!object(options) || Object.keys(options).some(key => !keys.includes(key))) {
       throw new TypeError(`Expected crawl options from ${keys.join(", ")}`);
     }
@@ -616,8 +624,12 @@ class CrawlStream {
       args.push("--follow", follow);
     }
     args.push(...scheduleArgs(settings, this.#origin.startsWith("https://"), httpsPool));
+    if (reader) args.push(`--${reader}s`);
+    if (reader === "collection") {
+      args.push(...booleanArgs({ filterControls: settings.filterControls }, { filterControls: "--filter-controls" }));
+    }
     this.#depth = depth;
-    this.#limit = limit;
+    this.#limit = depth === 0 ? 1 : limit;
     this.#timeout = timeout;
     const child = this.#child = spawn(binary, args, {
       windowsHide: true, detached: process.platform !== "win32", stdio: ["ignore", "pipe", "pipe"],
@@ -646,16 +658,36 @@ class CrawlStream {
     });
   }
 
+  #remember(url) {
+    if (crawlOrigin(url) !== this.#origin || url.includes("#") ||
+        this.#seen.has(url) || this.#seen.size >= this.#limit) {
+      throw new Error("Invalid crawl source");
+    }
+    // Avoid retaining the full frame through a sliced URL string.
+    this.#seen.add(Buffer.from(url).toString());
+  }
+
   #page(frame) {
     const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(frame);
     const page = JSON.parse(raw);
+    if (this.#reader) {
+      // The seed and whole levels can be absent. Only the final source
+      // URL identifies a document. Publisher metadata can refer elsewhere.
+      if (!object(page) || Object.keys(page).length !== 2 ||
+          !Object.hasOwn(page, "source") || !Object.hasOwn(page, this.#reader)) {
+        throw new Error("Unexpected crawl fields");
+      }
+      checkReader(this.#reader, page[this.#reader], true);
+      checkMembers(raw, page, false, true);
+      this.#remember(page.source);
+      return page;
+    }
     if (!object(page) || Object.keys(page).length !== 4 ||
         !["url", "html", "depth", "status"].every(key => Object.hasOwn(page, key))) {
       throw new Error("Unexpected crawl fields");
     }
     const { url, html, status, depth } = page;
-    if (crawlOrigin(url) !== this.#origin || url.includes("#") || this.#seen.has(url) ||
-        this.#seen.size >= this.#limit || typeof html !== "string" || !html.isWellFormed() ||
+    if (typeof html !== "string" || !html.isWellFormed() ||
         Buffer.byteLength(html) > maxHtml || !Number.isInteger(status) ||
         status < 200 || status >= 300 || status === 206 ||
         !Number.isInteger(depth) || depth < 0 || depth > this.#depth ||
@@ -663,8 +695,7 @@ class CrawlStream {
       throw new Error("Invalid crawl page");
     }
     checkMembers(raw, page, false, true);
-    // Avoid retaining the original HTML through a sliced URL string.
-    this.#seen.add(Buffer.from(url).toString());
+    this.#remember(url);
     this.#lastDepth = depth;
     return page;
   }
@@ -712,7 +743,9 @@ class CrawlStream {
         if (!this.#closed && code !== 0) {
           throw new SpiderError(`Spider crawl exited with ${code ?? signal} ${detail}`.trim());
         }
-        if (!this.#closed && !this.#seen.size) throw new SpiderError("Spider crawl returned no seed page");
+        if (!this.#closed && !this.#seen.size) {
+          throw new SpiderError(`Spider crawl returned no ${this.#reader ?? "seed page"}`);
+        }
         this.#stop();
       }
     } catch (cause) {

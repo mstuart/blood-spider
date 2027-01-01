@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 import weakref
+from abc import abstractmethod
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,7 +23,8 @@ from typing import Generic, Literal, TypedDict, TypeVar
 from urllib.parse import unquote, urlsplit
 
 __all__ = [
-    "ArchivePage", "ArchiveSession", "Article", "Collection", "CrawlPage", "CrawlStream",
+    "ArchivePage", "ArchiveSession", "Article", "ArticleStream", "Collection", "CollectionStream",
+    "CrawlArticle", "CrawlCollection", "CrawlPage", "CrawlStream",
     "ExtractionSession", "JsonLdIssue", "JsonLdItem", "JsonLdReport", "JsonLdSession",
     "MarkdownSession", "Page", "ProseSession", "Row", "Spider", "SpiderError",
 ]
@@ -119,6 +121,22 @@ class Collection:
 
 
 @dataclass(frozen=True)
+class CrawlArticle:
+    """A nonempty story and the final URL of the page that supplied it."""
+
+    source: str
+    article: Article
+
+
+@dataclass(frozen=True)
+class CrawlCollection:
+    """A nonempty collection and the final URL of the page that supplied it."""
+
+    source: str
+    collection: Collection
+
+
+@dataclass(frozen=True)
 class Page(Generic[T]):
     """An empty article, collection, prose or Markdown body has ok=False and retains its value."""
 
@@ -163,6 +181,14 @@ def _article(value: object) -> Article:
     )
 
 
+def _reader_blocks(text: str, count: int) -> bool:
+    # Bound the split even if a malformed reply contains millions of separators.
+    parts = text.split("\n\n", count) if text else []
+    return len(parts) == count and all(
+        part.strip(" \t") and "\n" not in part and "\r" not in part for part in parts
+    )
+
+
 def _collection(value: object) -> Collection:
     if (
         not isinstance(value, dict)
@@ -173,13 +199,7 @@ def _collection(value: object) -> Collection:
         raise TypeError("invalid collection")
     text = _string(value.get("text"))
     count = value["blocks"]
-    # Bound the split even if a malformed reply contains millions of separators.
-    parts = text.split("\n\n", count) if text else []
-    if (
-        len(parts) != count
-        or (not text and value["region"] != "document")
-        or any(not part.strip(" \t") or "\n" in part or "\r" in part for part in parts)
-    ):
+    if (not text and value["region"] != "document") or not _reader_blocks(text, count):
         raise TypeError("invalid collection blocks")
     return Collection(text=text, blocks=count, region=value["region"])
 
@@ -469,6 +489,30 @@ class Spider:
         return CrawlStream(
             self, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
             retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+        )
+
+    def crawl_articles(
+        self, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
+        jobs: int | None = None, delay_ms: int | None = None, retries: int | None = None,
+        window: int | None = None, rolling: bool = False, rolling_per_worker: bool = False,
+    ) -> ArticleStream:
+        """Stream nonempty articles. Exhaust the iterator to detect an empty or failed crawl."""
+        return ArticleStream(
+            self, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
+            retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+        )
+
+    def crawl_collections(
+        self, url: str, *, filter_controls: bool = False, follow: str | None = None,
+        depth: int = 2, limit: int = 50, jobs: int | None = None, delay_ms: int | None = None,
+        retries: int | None = None, window: int | None = None, rolling: bool = False,
+        rolling_per_worker: bool = False,
+    ) -> CollectionStream:
+        """Stream nonempty collections, optionally filtering likely menus and controls."""
+        return CollectionStream(
+            self, url, filter_controls=filter_controls, follow=follow, depth=depth, limit=limit,
+            jobs=jobs, delay_ms=delay_ms, retries=retries, window=window, rolling=rolling,
+            rolling_per_worker=rolling_per_worker,
         )
 
     def extract_session(
@@ -1069,8 +1113,11 @@ def _crawl_origin(url: str) -> tuple[str, str, int]:
     return parts.scheme, host, parts.port or (443 if parts.scheme == "https" else 80)
 
 
-class CrawlStream(_Worker, Iterator[CrawlPage]):
-    """A single live CLI crawl. Iterating to EOF checks its final exit status."""
+class _CrawlIterator(_Worker, Iterator[T]):
+    """Shared scheduling, bounded JSONL transport and process lifetime."""
+
+    _flags: tuple[str, ...] = ()
+    _kind = "page"
 
     def __init__(
         self, client: Spider, url: str, *, follow: str | None = None, depth: int = 2, limit: int = 50,
@@ -1125,10 +1172,47 @@ class CrawlStream(_Worker, Iterator[CrawlPage]):
         self._depth = depth
         self._last_depth = -1
         self._seen: set[str] = set()
-        super().__init__(client, args)
+        super().__init__(client, [*args, *self._flags])
 
-    def _page(self, raw: bytes) -> CrawlPage:
+    @abstractmethod
+    def _page(self, row: object) -> T:
+        ...
+
+    def _read(self, raw: bytes) -> T:
         row = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_invalid_number)
+        return self._page(row)
+
+    def __next__(self) -> T:
+        with self._operation(allow_closed=True):
+            if not self._abort.alive:
+                raise StopIteration
+            try:
+                deadline = time.monotonic() + self._pipes.timeout
+                raw = self._pipes.read_page(deadline)
+                if raw:
+                    try:
+                        return self._read(raw)
+                    except (TypeError, ValueError, RecursionError) as exc:
+                        raise SpiderError(f"invalid crawl {self._kind} {len(self._seen) + 1}") from exc
+                code = self._pipes.finish(deadline)
+                if code:
+                    detail = self._pipes.stderr[:512].decode("utf-8", "replace").strip()
+                    raise SpiderError(f"Spider crawl exited with {code} {detail}".rstrip())
+                if not self._seen:
+                    if self._kind == "page":
+                        raise SpiderError("Spider crawl returned no seed page")
+                    raise SpiderError(f"Spider crawl returned no {self._kind} records")
+                self._abort.detach()
+            except BaseException:
+                self._abort()
+                raise
+            raise StopIteration
+
+
+class CrawlStream(_CrawlIterator[CrawlPage]):
+    """A single live CLI crawl. Iterating to EOF checks its final exit status."""
+
+    def _page(self, row: object) -> CrawlPage:
         if not isinstance(row, dict) or row.keys() != {"url", "html", "status", "depth"}:
             raise ValueError("unexpected crawl fields")
         url, html = _string(row["url"]), _string(row["html"])
@@ -1146,26 +1230,64 @@ class CrawlStream(_Worker, Iterator[CrawlPage]):
         self._last_depth = depth
         return CrawlPage(url, html, status, depth)
 
-    def __next__(self) -> CrawlPage:
-        with self._operation(allow_closed=True):
-            if not self._abort.alive:
-                raise StopIteration
-            try:
-                deadline = time.monotonic() + self._pipes.timeout
-                raw = self._pipes.read_page(deadline)
-                if raw:
-                    try:
-                        return self._page(raw)
-                    except (TypeError, ValueError, RecursionError) as exc:
-                        raise SpiderError(f"invalid crawl page {len(self._seen) + 1}") from exc
-                code = self._pipes.finish(deadline)
-                if code:
-                    detail = self._pipes.stderr[:512].decode("utf-8", "replace").strip()
-                    raise SpiderError(f"Spider crawl exited with {code} {detail}".rstrip())
-                if not self._seen:
-                    raise SpiderError("Spider crawl returned no seed page")
-                self._abort.detach()
-            except BaseException:
-                self._abort()
-                raise
-            raise StopIteration
+
+class _ReaderStream(_CrawlIterator[T]):
+    def _payload(self, row: object, fields: set[str]) -> tuple[str, dict[str, object]]:
+        # Readers can skip the seed and intermediate pages. Their JSONL has
+        # no depth or status, so only check the emitted sources and budget.
+        if not isinstance(row, dict) or row.keys() != {"source", self._kind}:
+            raise ValueError("unexpected crawl reader fields")
+        source = _string(row["source"])
+        if (
+            _crawl_origin(source) != self._origin or "#" in source or source in self._seen
+            or len(self._seen) >= self._limit or (self._depth == 0 and self._seen)
+        ):
+            raise ValueError("invalid crawl source")
+        payload = row[self._kind]
+        if not isinstance(payload, dict) or payload.keys() != fields:
+            raise ValueError("unexpected reader fields")
+        for value in payload.values():
+            if isinstance(value, str):
+                value.encode("utf-8")  # Reject unpaired surrogates in JSON escapes.
+        return source, payload
+
+
+class ArticleStream(_ReaderStream[CrawlArticle]):
+    """A live story stream opened by Spider.crawl_articles()."""
+
+    _kind = "article"
+    _flags = ("--articles",)
+
+    def _page(self, row: object) -> CrawlArticle:
+        source, payload = self._payload(row, {"title", "author", "published", "canonical", "text", "blocks"})
+        article = _article(payload)
+        if not 1 <= article.blocks <= 20_000 or not _reader_blocks(article.text, article.blocks):
+            raise ValueError("invalid article blocks")
+        self._seen.add(source)
+        return CrawlArticle(source, article)
+
+
+class CollectionStream(_ReaderStream[CrawlCollection]):
+    """A live collection stream opened by Spider.crawl_collections()."""
+
+    _kind = "collection"
+
+    def __init__(
+        self, client: Spider, url: str, *, filter_controls: bool = False, follow: str | None = None,
+        depth: int = 2, limit: int = 50, jobs: int | None = None, delay_ms: int | None = None,
+        retries: int | None = None, window: int | None = None, rolling: bool = False,
+        rolling_per_worker: bool = False,
+    ):
+        self._flags = ("--collections", *_flag("filter_controls", filter_controls))
+        super().__init__(
+            client, url, follow=follow, depth=depth, limit=limit, jobs=jobs, delay_ms=delay_ms,
+            retries=retries, window=window, rolling=rolling, rolling_per_worker=rolling_per_worker,
+        )
+
+    def _page(self, row: object) -> CrawlCollection:
+        source, payload = self._payload(row, {"text", "blocks", "region"})
+        collection = _collection(payload)
+        if not collection.text:
+            raise ValueError("empty collection")
+        self._seen.add(source)
+        return CrawlCollection(source, collection)

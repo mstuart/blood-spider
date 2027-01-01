@@ -1,4 +1,6 @@
-use blood_spider::{CrawlOptions, CrawlPage, CrawlSchedule, Spider};
+use blood_spider::{
+    CollectionRegion, CrawlArticle, CrawlCollection, CrawlOptions, CrawlPage, CrawlSchedule, Spider,
+};
 use std::{
     io::{BufRead, BufReader, ErrorKind, Read, Result, Write},
     net::{TcpListener, TcpStream},
@@ -143,6 +145,99 @@ fn seed_arrives_before_the_product_and_late_failures_are_reported() -> Result<()
         server.join().unwrap()?;
     }
     Ok(())
+}
+
+// Navigation-only pages have links but neither reader should emit a body.
+fn reader_site(item: Option<&'static str>) -> Result<(String, thread::JoinHandle<Result<()>>)> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://{}/", listener.local_addr()?);
+    let server = thread::spawn(move || {
+        reply(
+            request(&listener, "/robots.txt")?,
+            200,
+            "User-agent: *\nAllow: /\n",
+        )?;
+        reply(
+            request(&listener, "/")?,
+            200,
+            "<nav><a class='entry' href='/item'>Item</a></nav>",
+        )?;
+        if let Some(html) = item {
+            reply(request(&listener, "/item")?, 200, html)?;
+        }
+        Ok(())
+    });
+    Ok((url, server))
+}
+
+#[test]
+fn readers_follow_links_on_a_skipped_seed() -> Result<()> {
+    let spider = Spider::default();
+    let options = CrawlOptions {
+        follow: Some("a.entry"),
+        depth: 1,
+        limit: 2,
+    };
+    let schedule = CrawlSchedule {
+        delay_ms: 0,
+        retries: 0,
+        ..Default::default()
+    };
+    let (url, server) = reader_site(Some(
+        r#"<head><meta name="author" content="Ada Lane">
+        <link rel="canonical" href="https://example.org/harbor/ferry"></head>
+        <article><h1>Evening crossing</h1>
+        <p>The ferry will leave West Pier at 21:30 on Fridays from July.</p>
+        <p>Tickets for the new crossing go on sale on Monday.</p></article>"#,
+    ))?;
+    let articles = spider
+        .crawl_articles_with_schedule(&url, options, schedule)?
+        .collect::<Result<Vec<CrawlArticle>>>()?;
+    server.join().unwrap()?;
+    assert_eq!(articles.len(), 1);
+    assert_eq!(articles[0].source, format!("{url}item"));
+    assert_eq!(articles[0].article.author, "Ada Lane");
+    assert_eq!(
+        articles[0].article.canonical,
+        "https://example.org/harbor/ferry"
+    );
+    assert_eq!(articles[0].article.blocks, 2);
+
+    let (url, server) = reader_site(Some(
+        "<main><div class='filter-options'>Sizes</div><ul><li>North</li><li>South</li></ul></main>",
+    ))?;
+    let collections = spider
+        .crawl_collections_with_schedule(&url, options, schedule, true)?
+        .collect::<Result<Vec<CrawlCollection>>>()?;
+    server.join().unwrap()?;
+    assert_eq!(collections.len(), 1);
+    assert_eq!(collections[0].source, format!("{url}item"));
+    assert_eq!(collections[0].collection.region, CollectionRegion::Main);
+    assert_eq!(collections[0].collection.blocks, 2);
+    assert_eq!(collections[0].collection.text, "North\n\nSouth");
+    Ok(())
+}
+
+#[test]
+fn a_crawl_without_reader_text_reports_exit_one() -> Result<()> {
+    let spider = Spider::default();
+    let options = CrawlOptions {
+        depth: 0,
+        ..Default::default()
+    };
+    let (url, server) = reader_site(None)?;
+    let mut articles = spider.crawl_articles(&url, options)?;
+    let error = articles.next().unwrap().unwrap_err();
+    assert!(error.to_string().contains("exited with 1"), "{error}");
+    assert!(articles.next().is_none());
+    server.join().unwrap()?;
+
+    let (url, server) = reader_site(None)?;
+    let mut collections = spider.crawl_collections(&url, options, false)?;
+    let error = collections.next().unwrap().unwrap_err();
+    assert!(error.to_string().contains("exited with 1"), "{error}");
+    assert!(collections.next().is_none());
+    server.join().unwrap()
 }
 
 #[test]
@@ -403,6 +498,144 @@ mod stubs {
                 flags(pooled.crawl_pages_with_schedule(url, options, schedule)?)?,
                 expected
             );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn pooled_readers_forward_the_helper_schedule_and_filter() -> Result<()> {
+        let pooled = stub().with_https_pool("./pool");
+        let url = "https://example.test/docs-args";
+        let options = CrawlOptions::default();
+        let schedule = CrawlSchedule::default();
+        let helper = "--https-pool|./pool";
+        let scheduled = format!("{helper}|--jobs|2|--delay-ms|250|--retries|2");
+        for (stream, expected) in [
+            (pooled.crawl_articles(url, options)?, helper),
+            (
+                pooled.crawl_articles_with_schedule(url, options, schedule)?,
+                scheduled.as_str(),
+            ),
+        ] {
+            let records = stream.collect::<Result<Vec<_>>>()?;
+            assert_eq!(records[0].article.text, format!("{expected}|--articles"));
+        }
+        for (stream, expected) in [
+            (
+                pooled.crawl_collections(url, options, false)?,
+                format!("{helper}|--collections"),
+            ),
+            (
+                pooled.crawl_collections_with_schedule(url, options, schedule, true)?,
+                format!("{scheduled}|--collections|--filter-controls"),
+            ),
+        ] {
+            let records = stream.collect::<Result<Vec<_>>>()?;
+            assert_eq!(records[0].collection.text, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reject_invalid_reader_frames() -> Result<()> {
+        let options = CrawlOptions::default();
+        for mode in [
+            "docs-other",
+            "docs-fragment",
+            "docs-duplicate-field",
+            "docs-extra",
+            "docs-missing",
+            "docs-empty",
+            "docs-count",
+            "docs-bad-type",
+            "depth",
+            "empty",
+        ] {
+            let url = format!("https://example.test/{mode}");
+            let mut articles = stub().crawl_articles(&url, options)?;
+            let mut collections = stub().crawl_collections(&url, options, false)?;
+            for error in [
+                articles.next().unwrap().unwrap_err(),
+                collections.next().unwrap().unwrap_err(),
+            ] {
+                assert_eq!(error.kind(), ErrorKind::InvalidData, "{mode}: {error}");
+            }
+            assert!(articles.next().is_none());
+            assert!(collections.next().is_none());
+        }
+        for mode in ["array", "region"] {
+            let url = format!("https://example.test/docs-{mode}");
+            let mut records = stub().crawl_collections(&url, options, false)?;
+            assert_eq!(
+                records.next().unwrap().unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn reader_errors_follow_the_valid_prefix() -> Result<()> {
+        let options = CrawlOptions::default();
+        for (mode, options, detail) in [
+            ("duplicate", options, "invalid crawl article 2"),
+            (
+                "pair",
+                CrawlOptions {
+                    limit: 1,
+                    ..options
+                },
+                "invalid crawl article 2",
+            ),
+            (
+                "pair",
+                CrawlOptions {
+                    depth: 0,
+                    ..options
+                },
+                "invalid crawl article 2",
+            ),
+            ("failed", options, "exited with 2 failed fetch"),
+        ] {
+            let url = format!("https://example.test/docs-{mode}");
+            let mut records = stub().crawl_articles(&url, options)?;
+            assert_eq!(records.next().unwrap()?.article.text, "hello");
+            let error = records.next().unwrap().unwrap_err();
+            assert!(error.to_string().contains(detail), "{error}");
+            assert!(records.next().is_none());
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reader_cancellation_and_errors_reap_the_worker() -> Result<()> {
+        let mut spider = stub();
+        spider.timeout = Duration::from_millis(500);
+        let options = CrawlOptions::default();
+        for action in ["drop", "close", "timeout", "malformed"] {
+            let mode = if action == "malformed" {
+                "bad-pid"
+            } else {
+                "pid"
+            };
+            let url = format!("https://example.test/docs-{mode}");
+            let mut records = spider.crawl_collections(&url, options, false)?;
+            let path = Path::new("/proc").join(records.next().unwrap()?.collection.text);
+            assert!(path.exists());
+            match action {
+                "drop" => drop(records),
+                "close" => records.close(),
+                "timeout" => assert_eq!(
+                    records.next().unwrap().unwrap_err().kind(),
+                    ErrorKind::TimedOut
+                ),
+                _ => assert_eq!(
+                    records.next().unwrap().unwrap_err().kind(),
+                    ErrorKind::InvalidData
+                ),
+            }
+            assert!(!path.exists(), "{action}");
         }
         Ok(())
     }

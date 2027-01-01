@@ -26,8 +26,22 @@ export interface CrawlOptions {
   rollingPerWorker?: boolean;
 }
 
-export interface CrawlStream extends AsyncIterator<CrawlPage, void> {
-  [Symbol.asyncIterator](): CrawlStream;
+export interface CrawlArticle {
+  source: string;
+  article: Article;
+}
+
+export interface CrawlCollection {
+  source: string;
+  collection: Collection;
+}
+
+export interface CrawlCollectionOptions extends CrawlOptions {
+  filterControls?: boolean;
+}
+
+export interface CrawlStream<T = CrawlPage> extends AsyncIterator<T, void> {
+  [Symbol.asyncIterator](): CrawlStream<T>;
   return(): Promise<IteratorReturnResult<void>>;
   close(): Promise<void>;
 }
@@ -154,6 +168,10 @@ export class Spider {
   timeoutMs: number;
   /** Start one network crawl. Exhaust the iterator to check the final exit status. */
   crawlPages(url: string, options?: CrawlOptions): CrawlStream;
+  /** Stream articles from one crawl. Pages without article text are skipped. */
+  crawlArticles(url: string, options?: CrawlOptions): CrawlStream<CrawlArticle>;
+  /** Stream collections from one crawl. Pages without collection text are skipped. */
+  crawlCollections(url: string, options?: CrawlCollectionOptions): CrawlStream<CrawlCollection>;
   archiveSession(): ArchiveSession;
   jsonldSession(options?: JsonLdOptions): JsonLdSession;
   proseSession(options?: ProseOptions): ProseSession;

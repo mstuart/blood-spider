@@ -10,6 +10,49 @@ case "${2#"$url"}" in
         shift 7
         IFS='|'
         printf '{"url":"%s","html":"%s","status":200,"depth":0}\n' "$target" "$*" ;;
+    docs-*)
+        mode=${2##*/docs-}
+        shift 7
+        IFS='|'
+        source=${url}story
+        case "$mode" in
+            other) source=https://other.test/story ;;
+            fragment) source=${source}#top ;;
+        esac
+        case "$*" in
+            *--articles)
+                key=article
+                fields='"title":"News","author":"","published":"","canonical":""' ;;
+            *--collections|*--collections\|--filter-controls)
+                key=collection
+                fields='"region":"main"' ;;
+            *) exit 2 ;;
+        esac
+        text=hello
+        case "$mode" in
+            args) text=$* ;;
+            pid|bad-pid) text=$$ ;;
+        esac
+        payload="{$fields,\"text\":\"$text\",\"blocks\":1}"
+        case "$mode" in
+            duplicate-field) payload="{\"blocks\":1,${payload#?}" ;;
+            extra) payload="{\"extra\":1,${payload#?}" ;;
+            missing) payload='{"text":"hello","blocks":1}' ;;
+            array) payload='["hello",1,"main"]' ;;
+            region) payload='{"region":{"main":null},"text":"hello","blocks":1}' ;;
+            empty) payload="{$fields,\"text\":\"\",\"blocks\":0}" ;;
+            count) payload="{$fields,\"text\":\"hello\",\"blocks\":2}" ;;
+            bad-type) payload="{$fields,\"text\":\"hello\",\"blocks\":true}" ;;
+        esac
+        emit() { printf '{"source":"%s","%s":%s}\n' "$1" "$key" "$payload"; }
+        emit "$source"
+        case "$mode" in
+            duplicate) emit "$source" ;;
+            pair) emit "${source}2" ;;
+            failed) echo 'failed fetch' >&2; exit 2 ;;
+            bad-pid) echo broken; exec sleep 10 ;;
+            pid) exec sleep 10 ;;
+        esac ;;
     defaults) [ "$#" = 7 ] && [ "$5" = 2 ] && [ "$7" = 50 ] || exit 2; echo "$seed" ;;
     empty) exit 0 ;;
     malformed) echo broken ;;

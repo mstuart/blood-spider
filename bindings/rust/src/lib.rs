@@ -1,4 +1,5 @@
-//! Read saved HTML offline or stream live pages with [`Spider::crawl_pages`].
+//! Read saved HTML offline or stream live results with [`Spider::crawl_pages`],
+//! [`Spider::crawl_articles`], or [`Spider::crawl_collections`].
 //!
 //! Use [`Spider::jsonld_lines`] for JSON-LD reports with their original numeric tokens.
 //!
@@ -24,7 +25,10 @@ mod crawl;
 mod jsonld;
 mod readers;
 mod session;
-pub use crawl::{CrawlOptions, CrawlPage, CrawlSchedule, CrawlStream, PooledSpider};
+pub use crawl::{
+    CrawlArticle, CrawlCollection, CrawlOptions, CrawlPage, CrawlSchedule, CrawlStream,
+    PooledSpider,
+};
 pub use jsonld::{JsonLdIssue, JsonLdItem, JsonLdPage, JsonLdReport};
 pub use readers::LargeFile;
 pub use session::{ArchiveSession, ExtractSession, JsonLdSession, MarkdownSession, ProseSession};
@@ -270,6 +274,25 @@ fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidData, message.into())
 }
 
+fn valid_blocks(text: &str, blocks: u64) -> bool {
+    if blocks > 20_000 {
+        return false;
+    }
+    let mut count = 0;
+    if !text.is_empty() {
+        for part in text.split("\n\n") {
+            count += 1;
+            if count > blocks
+                || part.trim_matches([' ', '\t']).is_empty()
+                || part.contains(['\r', '\n'])
+            {
+                return false;
+            }
+        }
+    }
+    count == blocks
+}
+
 fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
     let mut parser = serde_json::Deserializer::from_str(line);
     let mut row = unique_fields::<_, Value>(&mut parser).ok()?;
@@ -288,22 +311,9 @@ fn decode<T: DeserializeOwned>(line: &str, key: &str) -> Option<Page<T>> {
         "collection" => {
             let text = payload.get("text")?.as_str()?;
             let blocks = payload.get("blocks")?.as_u64()?;
-            if blocks > 20_000 || (text.is_empty() && payload.get("region")? != "document") {
-                return None;
-            }
-            let mut count = 0;
-            if !text.is_empty() {
-                for part in text.split("\n\n") {
-                    count += 1;
-                    if count > blocks
-                        || part.trim_matches([' ', '\t']).is_empty()
-                        || part.contains(['\r', '\n'])
-                    {
-                        return None;
-                    }
-                }
-            }
-            if count != blocks {
+            if !valid_blocks(text, blocks)
+                || (text.is_empty() && payload.get("region")? != "document")
+            {
                 return None;
             }
             !text.is_empty()

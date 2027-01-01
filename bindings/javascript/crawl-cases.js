@@ -118,7 +118,7 @@ const follow = 'a[data-name="a b"]';
 const done = { done: true, value: undefined };
 
 async function stub(t, body, {
-  timeoutMs = 4000, crawl = { depth: 1, follow }, seedUrl = url, httpsPool, flags = [],
+  timeoutMs = 4000, crawl = { depth: 1, follow }, seedUrl = url, httpsPool, flags = [], method = "crawlPages",
 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "crawl stub "));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -134,7 +134,7 @@ const seed = ${JSON.stringify({ ...seed, url: seedUrl })};
 const good = JSON.stringify(seed);
 const hang = () => setInterval(() => {}, 30000);
 ${body}\n`, { mode: 0o700 });
-  const pages = new Spider({ binary, timeoutMs, httpsPool }).crawlPages(seedUrl, crawl);
+  const pages = new Spider({ binary, timeoutMs, httpsPool })[method](seedUrl, crawl);
   t.after(() => pages.close());
   return {
     pages, binary,
@@ -351,4 +351,139 @@ test("idle readers exert backpressure across more than 64 MiB of output", async 
   assert.equal(bytes, 65 * 1024 ** 2);
   assert.equal(await readFile(binary + ".drained", "utf8"), "yes");
   await reaped();
+});
+
+const article = {
+  title: "Route", author: "", published: "", canonical: "https://publisher.example/story",
+  text: "The ferry will leave West Pier at 21:30 on Fridays from July.\n\nBoats sail daily from March to November.",
+  blocks: 2,
+};
+const collection = { text: article.text, blocks: 2, region: "main" };
+const story = `<title>Route</title><link rel="canonical" href="${article.canonical}">
+<main><div class="filter-options">Sizes</div><article><p>${article.text.replace("\n\n", "</p><p>")}</p></article></main>`;
+
+for (const [method, reader, payload] of [
+  ["crawlArticles", "article", article],
+  ["crawlCollections", "collection", collection],
+]) {
+  const flag = `--${reader}s`;
+  const record = { source: url + "child", [reader]: payload };
+  const line = JSON.stringify(record);
+  const config = { method, flags: [flag] };
+
+  test(`${method} skips a navigation seed and reads a child in a rolling crawl`, { timeout: 12000 }, async t => {
+    const { url, spider, requests, pending } = await catalog(t, 200, `<nav>${index}</nav>`);
+    const stream = spider[method](url, {
+      ...options, ...fast, rolling: true, ...(reader === "collection" && { filterControls: true }),
+    });
+    t.after(() => stream.close());
+    const response = await pending;
+    response.writeHead(200, { "Content-Type": "text/html", "Content-Length": Buffer.byteLength(story) });
+    response.end(story);
+    assert.deepEqual(await stream.next(), { done: false, value: { source: url + "item", [reader]: payload } });
+    assert.deepEqual(await stream.next(), done);
+    assert.deepEqual(requests, ["/robots.txt", "/", "/item"]);
+  });
+
+  test(`${method} rejects a real crawl with no content`, async t => {
+    const { url, spider } = await catalog(t, 200, "<nav>Home</nav>");
+    const stream = spider[method](url, { depth: 0 });
+    await assert.rejects(stream.next(), { name: "SpiderError", message: /exited with 1/ });
+    assert.deepEqual(await stream.next(), done);
+  });
+
+  test(`${method} cancels a pending network request on break`, { timeout: 12000 }, async t => {
+    const { url, spider, pending } = await catalog(t, 200, story + index);
+    const stream = spider[method](url, { ...options, delayMs: 0 });
+    t.after(() => stream.close());
+    let disconnected;
+    for await (const result of stream) {
+      assert.equal(result.source, url);
+      assert.ok(result[reader].text);
+      if (reader === "collection") assert.ok(result.collection.text.startsWith("Sizes\n\n"));
+      disconnected = once(await pending, "close");
+      break;
+    }
+    assert.ok(disconnected);
+    await disconnected;
+    assert.deepEqual(await stream.next(), done);
+  });
+
+  test(`${method} forwards the HTTPS schedule and checks terminal status after a record`, async t => {
+    const httpsPool = "/trusted helper/spider-pool";
+    const crawl = { ...fast, window: 64, rolling: true, ...(reader === "collection" && { filterControls: true }) };
+    const flags = ["--https-pool", httpsPool, "--jobs", "2", "--delay-ms", "0", "--retries", "0",
+      "--window", "64", "--rolling", flag];
+    if (reader === "collection") flags.push("--filter-controls");
+    const { pages, reaped } = await stub(t, `console.log(${JSON.stringify(line)}); process.exitCode = 1`,
+      { method, crawl, flags, httpsPool });
+    assert.deepEqual((await pages.next()).value, record);
+    await assert.rejects(pages.next(), /exited with 1/);
+    await reaped();
+  });
+
+  test(`${method} closes an outstanding read after multiple results`, async t => {
+    const second = { ...record, source: url + "another" };
+    const { pages, reaped } = await stub(t, `
+      console.log(${JSON.stringify(line)});
+      console.log(JSON.stringify(${JSON.stringify(second)}));
+      hang();
+    `, config);
+    assert.deepEqual((await pages.next()).value, record);
+    assert.deepEqual((await pages.next()).value, second);
+    const pending = pages.next();
+    await pages.close();
+    assert.deepEqual(await pending, done);
+    await reaped();
+  });
+
+  test(`${method} rejects malformed records and invalid sources even without a seed`, async t => {
+    const badValues = [
+      null, { ...payload, blocks: 1 }, { ...payload, blocks: 0, text: "" },
+      { ...payload, extra: true }, { ...payload, text: "A\n\n\ud800" },
+      reader === "article" ? { ...payload, author: null } : { ...payload, region: "sidebar" },
+    ];
+    const invalid = [
+      good, line.replace("{", '{"s\\u006furce":"https://wrong.test/",'),
+      line.replace('"blocks":2', '"blocks":2.0'), line.replace('"blocks":2', '"blocks":0,"blocks":2'),
+      JSON.stringify({ ...record, status: 200 }),
+      ...[null, "https://other.test/", "http://example.test/", "https://example.test:8080/",
+        url + "#hash", "https://user@example.test/"]
+        .map(source => JSON.stringify({ ...record, source })),
+      ...badValues.map(value => JSON.stringify({ ...record, [reader]: value })),
+    ];
+    for (const frame of invalid) {
+      const { pages, reaped } = await stub(t, `console.log(${JSON.stringify(frame)}); hang()`, config);
+      await assert.rejects(pages.next(), { name: "SpiderError", message: /Invalid crawl page 1/ });
+      await reaped();
+    }
+  });
+
+  test(`${method} stops on duplicate sources, limits or a missing result`, async t => {
+    for (const [crawl, second] of [
+      [{}, record], [{ limit: 1 }, { ...record, source: url }], [{ depth: 0 }, { ...record, source: url }],
+    ]) {
+      const body = `console.log(${JSON.stringify(line)}); console.log(JSON.stringify(${JSON.stringify(second)}));`;
+      const { pages, reaped } = await stub(t, body, { ...config, crawl });
+      assert.deepEqual((await pages.next()).value, record);
+      await assert.rejects(pages.next(), /Invalid crawl page 2/);
+      await reaped();
+    }
+    const { pages, reaped } = await stub(t, "", config);
+    await assert.rejects(pages.next(), /returned no/);
+    await reaped();
+  });
+}
+
+test("reader options are validated before spawning the CLI", () => {
+  const spider = new Spider({ binary: "/missing/spider" });
+  assert.throws(() => spider.crawlPages(url, { filterControls: true }), TypeError);
+  assert.throws(() => spider.crawlArticles(url, { filterControls: false }), TypeError);
+  assert.throws(() => spider.crawlCollections(url, { filterControls: "false" }), TypeError);
+  for (const method of ["crawlArticles", "crawlCollections"]) {
+    assert.throws(() => spider[method](url, { largeFile: true }), TypeError);
+    assert.throws(() => spider[method](url, { depth: -1 }), RangeError);
+    assert.throws(() => spider[method](url, { rolling: true }), TypeError);
+    assert.throws(() => spider[method]("https://user@example.test/"), TypeError);
+  }
 });

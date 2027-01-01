@@ -1,6 +1,8 @@
 //! Live, same-origin crawling with a single streaming CLI process.
-use super::{invalid, session::CrawlReader, Spider};
-use serde::Deserialize;
+use super::{
+    invalid, session::CrawlReader, unique_fields, valid_blocks, Article, Collection, Spider,
+};
+use serde::{de::DeserializeOwned, Deserialize, Deserializer};
 use std::{
     collections::HashSet,
     io::{self, Error, ErrorKind},
@@ -14,7 +16,7 @@ const URL_LIMIT: usize = 8192;
 // A JSON escape can take six bytes for a single input byte.
 const FRAME_LIMIT: usize = 6 * (PAGE_LIMIT + URL_LIMIT) + 1024;
 
-/// Link selection and bounds for [`Spider::crawl_pages`] and [`Spider::crawl_pages_with_schedule`].
+/// Link selection and bounds for page, article, and collection crawls.
 #[derive(Debug, Clone, Copy)]
 pub struct CrawlOptions<'a> {
     /// Follow links matching this CSS selector, or all a and area links by default.
@@ -35,7 +37,7 @@ impl Default for CrawlOptions<'_> {
     }
 }
 
-/// Request scheduling for [`Spider::crawl_pages_with_schedule`].
+/// Request scheduling for the `*_with_schedule` crawl methods.
 /// Set both `delay_ms` and `retries` to zero to use a window.
 #[derive(Debug, Clone, Copy)]
 pub struct CrawlSchedule {
@@ -125,6 +127,76 @@ impl CrawlSchedule {
     }
 }
 
+// Keep the public methods identical for clients with and without an HTTPS helper.
+macro_rules! crawl_methods {
+    () => {
+        /// Start a live crawl of a trusted HTTP(S) URL without credentials.
+        /// The configured timeout applies to each call to `next()`, including final shutdown.
+        pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, None, pool, false)
+        }
+
+        /// Start a [`Self::crawl_pages`] stream with explicit request scheduling.
+        /// Invalid schedules return [`ErrorKind::InvalidInput`] before Spider starts.
+        pub fn crawl_pages_with_schedule(
+            &self,
+            url: &str,
+            options: CrawlOptions<'_>,
+            schedule: CrawlSchedule,
+        ) -> io::Result<CrawlStream> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, Some(schedule), pool, false)
+        }
+
+        /// Stream nonempty articles. The CLI can skip the seed or any linked page.
+        /// Read through the final result to detect a partial or empty crawl.
+        pub fn crawl_articles(
+            &self,
+            url: &str,
+            options: CrawlOptions<'_>,
+        ) -> io::Result<CrawlStream<CrawlArticle>> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, None, pool, false)
+        }
+
+        /// Stream articles with the same request scheduling as [`Spider::crawl_pages_with_schedule`].
+        pub fn crawl_articles_with_schedule(
+            &self,
+            url: &str,
+            options: CrawlOptions<'_>,
+            schedule: CrawlSchedule,
+        ) -> io::Result<CrawlStream<CrawlArticle>> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, Some(schedule), pool, false)
+        }
+
+        /// Stream nonempty collections. Set `filter_controls` to omit likely menus and filters.
+        /// Read through the final result to detect a partial or empty crawl.
+        pub fn crawl_collections(
+            &self,
+            url: &str,
+            options: CrawlOptions<'_>,
+            filter_controls: bool,
+        ) -> io::Result<CrawlStream<CrawlCollection>> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, None, pool, filter_controls)
+        }
+
+        /// Stream collections with the same request scheduling as [`Spider::crawl_pages_with_schedule`].
+        pub fn crawl_collections_with_schedule(
+            &self,
+            url: &str,
+            options: CrawlOptions<'_>,
+            schedule: CrawlSchedule,
+            filter_controls: bool,
+        ) -> io::Result<CrawlStream<CrawlCollection>> {
+            let (spider, pool) = self.crawl_settings();
+            spider.start_crawl(url, options, Some(schedule), pool, filter_controls)
+        }
+    };
+}
+
 /// A crawl client configured with [`Spider::with_https_pool`].
 #[derive(Debug, Clone)]
 pub struct PooledSpider {
@@ -133,22 +205,11 @@ pub struct PooledSpider {
 }
 
 impl PooledSpider {
-    /// Like [`Spider::crawl_pages`], using the helper for HTTPS.
-    pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
-        self.spider
-            .start_crawl(url, options, None, Some(&self.helper))
+    fn crawl_settings(&self) -> (&Spider, Option<&Path>) {
+        (&self.spider, Some(&self.helper))
     }
 
-    /// Like [`Spider::crawl_pages_with_schedule`], using the helper for HTTPS.
-    pub fn crawl_pages_with_schedule(
-        &self,
-        url: &str,
-        options: CrawlOptions<'_>,
-        schedule: CrawlSchedule,
-    ) -> io::Result<CrawlStream> {
-        self.spider
-            .start_crawl(url, options, Some(schedule), Some(&self.helper))
-    }
+    crawl_methods!();
 }
 
 /// One accepted page, with its final URL and depth from the seed.
@@ -161,10 +222,97 @@ pub struct CrawlPage {
     pub depth: u8,
 }
 
-/// Exhaust the iterator to verify completion, including errors after the last page.
+/// An article and the final URL of the page that supplied it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrawlArticle {
+    pub source: String,
+    #[serde(deserialize_with = "article_body")]
+    pub article: Article,
+}
+
+/// A collection and the final URL of the page that supplied it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrawlCollection {
+    pub source: String,
+    #[serde(deserialize_with = "collection_body")]
+    pub collection: Collection,
+}
+
+// Decode the inner object with the existing reader types. Their fields are
+// all required, so checking the count also rules out unknown fields.
+fn body<'de, D: Deserializer<'de>, T: DeserializeOwned>(
+    d: D,
+    fields: usize,
+) -> Result<T, D::Error> {
+    let values = unique_fields::<_, serde_json::Value>(d)?;
+    // Serde can also read unit enum variants from objects such as {"main": null}.
+    // The CLI sends only strings and an integer block count.
+    if values.len() != fields || values.iter().any(|(k, v)| k != "blocks" && !v.is_string()) {
+        return Err(serde::de::Error::custom("wrong crawl document fields"));
+    }
+    serde_json::from_value(serde_json::Value::Object(values.into_iter().collect()))
+        .map_err(serde::de::Error::custom)
+}
+
+fn article_body<'de, D: Deserializer<'de>>(d: D) -> Result<Article, D::Error> {
+    body(d, 6)
+}
+
+fn collection_body<'de, D: Deserializer<'de>>(d: D) -> Result<Collection, D::Error> {
+    body(d, 3)
+}
+
+trait Record: DeserializeOwned {
+    const NAME: &'static str;
+    const FLAG: Option<&'static str>;
+    fn source(&self) -> Option<&str>;
+    // Reader frames omit empty pages and carry no depth or status.
+    fn depth(&self) -> Option<u8> {
+        None
+    }
+}
+
+impl Record for CrawlPage {
+    const NAME: &'static str = "page";
+    const FLAG: Option<&'static str> = None;
+
+    fn source(&self) -> Option<&str> {
+        (self.html.len() <= PAGE_LIMIT && (200..300).contains(&self.status) && self.status != 206)
+            .then_some(&self.url)
+    }
+
+    fn depth(&self) -> Option<u8> {
+        Some(self.depth)
+    }
+}
+
+impl Record for CrawlArticle {
+    const NAME: &'static str = "article";
+    const FLAG: Option<&'static str> = Some("--articles");
+
+    fn source(&self) -> Option<&str> {
+        let story = &self.article;
+        (!story.text.is_empty() && valid_blocks(&story.text, story.blocks)).then_some(&self.source)
+    }
+}
+
+impl Record for CrawlCollection {
+    const NAME: &'static str = "collection";
+    const FLAG: Option<&'static str> = Some("--collections");
+
+    fn source(&self) -> Option<&str> {
+        let list = &self.collection;
+        (!list.text.is_empty() && valid_blocks(&list.text, list.blocks)).then_some(&self.source)
+    }
+}
+
+/// Exhaust the iterator to verify completion, including errors after the last record.
 /// Dropping an open stream cancels its crawl.
 #[must_use = "iterate to the end to verify Spider's exit status"]
-pub struct CrawlStream {
+pub struct CrawlStream<T = CrawlPage> {
+    record: std::marker::PhantomData<T>,
     reader: Option<CrawlReader>,
     origin: Origin,
     max_depth: u8,
@@ -173,7 +321,7 @@ pub struct CrawlStream {
     seen: HashSet<String>,
 }
 
-impl std::fmt::Debug for CrawlStream {
+impl<T> std::fmt::Debug for CrawlStream<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CrawlStream")
             .field("open", &self.reader.is_some())
@@ -243,6 +391,12 @@ fn origin(url: &str) -> Option<Origin> {
 }
 
 impl Spider {
+    fn crawl_settings(&self) -> (&Spider, Option<&Path>) {
+        (self, None)
+    }
+
+    crawl_methods!();
+
     /// Configure a trusted local `spider-pool` executable for HTTPS crawls only.
     /// It runs with your permissions. Never take its path from a request or page.
     pub fn with_https_pool(self, path: impl Into<PathBuf>) -> PooledSpider {
@@ -252,30 +406,14 @@ impl Spider {
         }
     }
 
-    /// Start a live crawl of a trusted HTTP(S) URL without credentials.
-    /// The configured timeout applies to each call to `next()`, including final shutdown.
-    pub fn crawl_pages(&self, url: &str, options: CrawlOptions<'_>) -> io::Result<CrawlStream> {
-        self.start_crawl(url, options, None, None)
-    }
-
-    /// Start a [`Self::crawl_pages`] stream with explicit request scheduling.
-    /// Invalid schedules return [`ErrorKind::InvalidInput`] before Spider starts.
-    pub fn crawl_pages_with_schedule(
-        &self,
-        url: &str,
-        options: CrawlOptions<'_>,
-        schedule: CrawlSchedule,
-    ) -> io::Result<CrawlStream> {
-        self.start_crawl(url, options, Some(schedule), None)
-    }
-
-    fn start_crawl(
+    fn start_crawl<T: Record>(
         &self,
         url: &str,
         options: CrawlOptions<'_>,
         schedule: Option<CrawlSchedule>,
         pool: Option<&Path>,
-    ) -> io::Result<CrawlStream> {
+        filter_controls: bool,
+    ) -> io::Result<CrawlStream<T>> {
         let origin = origin(url).ok_or_else(|| input("invalid HTTP(S) crawl URL"))?;
         if self.timeout.is_zero() {
             return Err(input("expected a positive timeout"));
@@ -323,65 +461,76 @@ impl Spider {
         if let Some(schedule) = schedule {
             schedule.append_args(&mut command, origin.https, pool.is_some())?;
         }
+        command.args(T::FLAG);
+        if filter_controls {
+            command.arg("--filter-controls");
+        }
         Ok(CrawlStream {
+            record: std::marker::PhantomData,
             reader: Some(CrawlReader::start(command, self.timeout)?),
             origin,
             max_depth: options.depth,
-            limit: options.limit,
+            // Reader frames lack depth, but depth zero permits only the seed.
+            limit: if options.depth == 0 { 1 } else { options.limit },
             last_depth: 0,
             seen: HashSet::new(),
         })
     }
 }
 
-impl CrawlStream {
+impl<T> CrawlStream<T> {
     /// Cancel an unfinished crawl and reap its process without checking the exit status.
     pub fn close(&mut self) {
         self.reader = None;
     }
 
-    fn page(&mut self, raw: &[u8]) -> Option<CrawlPage> {
+    fn parse(&mut self, raw: &[u8]) -> Option<T>
+    where
+        T: Record,
+    {
         // Serde also accepts structs encoded as arrays. Require an object.
         if raw.iter().find(|b| !b.is_ascii_whitespace()) != Some(&b'{') {
             return None;
         }
-        let page: CrawlPage = serde_json::from_slice(raw).ok()?;
-        if origin(&page.url)? != self.origin
-            || page.url.contains('#')
-            || page.html.len() > PAGE_LIMIT
-            || !(200..300).contains(&page.status)
-            || page.status == 206
-            || page.depth > self.max_depth
-            || (page.depth == 0) != self.seen.is_empty()
-            || !(self.last_depth..=self.last_depth + 1).contains(&page.depth)
-            || self.seen.len() >= self.limit
-            || !self.seen.insert(page.url.clone())
-        {
+        let item: T = serde_json::from_slice(raw).ok()?;
+        let url = item.source()?;
+        if origin(url)? != self.origin || url.contains('#') || self.seen.len() >= self.limit {
             return None;
         }
-        self.last_depth = page.depth;
-        Some(page)
+        if let Some(depth) = item.depth() {
+            if depth > self.max_depth
+                || (depth == 0) != self.seen.is_empty()
+                || !(self.last_depth..=self.last_depth + 1).contains(&depth)
+            {
+                return None;
+            }
+            self.last_depth = depth;
+        }
+        self.seen.insert(url.to_owned()).then_some(item)
     }
 }
 
-impl Iterator for CrawlStream {
-    type Item = io::Result<CrawlPage>;
+impl<T: Record> Iterator for CrawlStream<T> {
+    type Item = io::Result<T>;
 
     fn next(&mut self) -> Option<Self::Item> {
         let mut reader = self.reader.take()?;
         match reader.read_frame(FRAME_LIMIT) {
             Err(error) => Some(Err(error)),
-            Ok(None) if self.seen.is_empty() => {
-                Some(Err(invalid("Spider crawl returned no seed page")))
-            }
+            Ok(None) if self.seen.is_empty() => Some(Err(invalid(if T::FLAG.is_none() {
+                "Spider crawl returned no seed page"
+            } else {
+                "Spider crawl returned no documents"
+            }))),
             Ok(None) => None,
-            Ok(Some(raw)) => match self.page(&raw) {
-                Some(page) => {
+            Ok(Some(raw)) => match self.parse(&raw) {
+                Some(record) => {
                     self.reader = Some(reader);
-                    Some(Ok(page))
+                    Some(Ok(record))
                 }
                 None => Some(Err(invalid(format!(
-                    "invalid crawl page {}",
+                    "invalid crawl {} {}",
+                    T::NAME,
                     self.seen.len() + 1
                 )))),
             },
@@ -389,7 +538,7 @@ impl Iterator for CrawlStream {
     }
 }
 
-impl std::iter::FusedIterator for CrawlStream {}
+impl<T: Record> std::iter::FusedIterator for CrawlStream<T> {}
 
 #[cfg(test)]
 #[test]

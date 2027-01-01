@@ -48,6 +48,22 @@ In the [0.46 repeat](prose46.json), Spider removed repeated emphasis in a deeply
 
 We pinned both readers to one logical CPU on the same shared host for this repeat. Spider finished first in six pairs. The median of the paired elapsed-time ratios was 17.46. The earlier run used the default CPU affinity, and both runs experienced CPU throttling. The difference in rates between runs cannot establish a speedup between releases.
 
+## How often did the form fallback help?
+
+[Spider 0.47](prose47.json) recovered three of the four empty articles in the 97-page sample. The three added 10,733 reference matches and 88 extra words. The fourth page had two forms. All other results matched 0.46, including whitespace.
+
+We checked for changes beyond the pages that motivated the fix. The [388-page comparison](mixed47.json) includes the same 97 inputs plus all 291 other pages in the known development groups. It uses both Spider builds and the archived Trafilatura Markdown results. Each cell shows the number of nonempty outputs followed by mean word F1. Each page has equal weight, including misses.
+
+| Development pages | Spider 0.46 | Spider 0.47 | Trafilatura 2.4.0 |
+| --- | ---: | ---: | ---: |
+| Timed sample, 97 | 93 / 0.7716 | 96 / 0.8006 | 97 / 0.8275 |
+| Remaining 291 | 284 / 0.8345 | 284 / 0.8345 | 291 / 0.8739 |
+| All 388 on 305 sites | 377 / 0.8188 | 380 / 0.8260 | 388 / 0.8623 |
+
+All three gains came from the sample we inspected. No other page changed. Mean four-word F1 across all 388 rose from 0.7975 to 0.8047. Trafilatura scored 0.8426. On word F1, Spider won 125 times, lost 212 times and tied 51 times against Trafilatura. Five pages still returned no story. Three hit the Markdown depth limit. All 1,987 [news](../daniel/LAYOUTS.md) and 13 [technical](../technical/) development pages matched the previous results.
+
+For the timed sample, median throughput was 461.07 attempts/s for Spider and 24.23 for Trafilatura. Spider finished first in all six pairs, with a median paired elapsed-time ratio of 19.66. We pinned both readers to logical CPU 2. CPU quota counters recorded no throttling during this repeat. The [sample check](check_sample.py) matches every timed output to the larger comparison. Scores on the 97-page sample do not predict performance or accuracy elsewhere.
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -60,6 +76,8 @@ Each value below is the median across four fresh processes or process groups, in
 | 0.45 | Trafilatura | 32.0 | 58.3 | 57.8 | 63.3 |
 | [0.46](retained46.json) | Spider | 18.25 | 40.5 | 41.3 | 45.2 |
 | 0.46 | Trafilatura | 32.3 | 60.8 | 60.8 | 65.5 |
+| [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
+| 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
@@ -105,6 +123,16 @@ python3 -IBS "$r/footprint.py" --report "$r/prose.json" --verify "$r/retained45.
 python3 -IBS "$r/footprint.py" --report "$r/prose46.json" --verify "$r/retained46.json"
 "$py" -IB "$r/footprint.py" --report "$r/prose46.json" --spider ./spider \
   --corpus "$work/webmain.jsonl" --measure "$work/memory.json"
+```
+
+Use `prose47.json` and `retained47.json` for the 0.47 checks. To rerun the larger development comparison, keep both executables available. Replay needs the exact builds recorded in the report. To compare your own builds, pass `--measure` and a fresh output path in place of `--replay` and its file.
+
+```sh
+python3 -IBS "$r/test_mixed.py"
+python3 -IBS "$r/mixed.py" --verify "$r/mixed47.json"
+python3 -IBS "$r/check_sample.py"
+"$py" -IB "$r/mixed.py" --replay "$r/mixed47.json" \
+  --baseline ./spider-0.46 --spider ./spider-0.47 --corpus "$work/webmain.jsonl"
 ```
 
 ## Sample by input size

@@ -14,10 +14,11 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from compact_frames import FRAME, LARGE, ORIGIN, ROBOTS, frame, request
 from window import origin, trial
 
+from interrupted import InterruptedReply, check_interrupted
 from pool.test import PAGE, Fixture, environment, tls_server
 
 
-class Pages(Fixture):
+class Pages(InterruptedReply, Fixture):
     def respond(self, site, path):
         headers = {}
         status = 200
@@ -230,6 +231,7 @@ if __name__ == "__main__":
         sys.exit(0)
     binary, pool = [Path(arg).resolve(strict=True) for arg in sys.argv[1:]]
     check_combined_write()
+    check_interrupted(pool)
     with origin(True) as site:
         trial(site, binary, pool, [0.002] * 69, window=64, jobs=4, gate=64, extra=("--rolling",))
         trial(site, binary, pool, [0.002] * 17, window=64, jobs=4, extra=("--rolling", "--keep-going"))

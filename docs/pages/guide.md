@@ -1,6 +1,6 @@
 # Build a repeatable scraper
 
-Start with a saved page. Once you trust the fields, use the same contract on a live URL or a crawl. Save a baseline whenever you want to test a future page against a reviewed example.
+Start with the [offline examples](../../examples/README.md) or a saved page of your own. Once you trust the fields, use the same contract on a live URL or a crawl. Save a baseline whenever you want to test a future page against a reviewed example.
 
 For a directory or schedule, [keep short links and headings](../collections.md). If the layout varies across sites, try [reading the main story](../articles.md) first. For product data, check for [embedded JSON-LD](../jsonld.md) before you write a selector. Use a contract when you need to validate a specific field as the page changes.
 
@@ -167,6 +167,8 @@ For a JSON API, use a [request plan](../request.md) to set the method, headers a
 For a page that loads scripts or data after navigation, use a [live browser plan](../browser.md) to wait for a selector, interact with controls and capture the rendered HTML. External requests must share the original origin. Use a separate plan for each site.
 
 ## Render inline JavaScript
+
+Run this example from the matching source checkout with `./spider` in its root. The native CLI archive includes the HTML examples. You need the source tree for `renderer/`.
 
 The optional adapter runs the captured HTML in a fresh, sandboxed Chromium process. Install Node.js 22 or later and a Chromium build with a working sandbox. Run as a non-root user.
 

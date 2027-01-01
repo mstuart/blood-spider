@@ -67,6 +67,7 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts50.json" "$d/layouts52.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts52.json" "$d/layouts53.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts53.json" "$d/layouts54.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts54.json" "$d/layouts56.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
@@ -81,6 +82,7 @@ jobs:
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts52.json" --against "$p/layouts50.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts53.json" --against "$p/layouts52.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts54.json" --against "$p/layouts53.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts56.json" --against "$p/layouts54.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -103,6 +105,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts52.json" --against "$r/layouts50.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts53.json" --against "$r/layouts52.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts54.json" --against "$r/layouts53.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts56.json" --against "$r/layouts54.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
@@ -257,6 +260,7 @@ jobs:
           python3 -IBS "$t/development.py" --verify "$t/layouts52.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts53.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts54.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts56.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -289,16 +293,20 @@ jobs:
           python3 -IBS "$w/mixed.py" --pair 50-52 --verify "$w/mixed52.json"
           python3 -IBS "$w/mixed.py" --pair 52-53 --verify "$w/mixed53.json"
           python3 -IBS "$w/mixed.py" --pair 53-54 --verify "$w/mixed54.json"
+          python3 -IBS "$w/mixed.py" --pair 54-56 --verify "$w/mixed56.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all52.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all53.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all54.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all56.json"
           python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
           python3 -IBS "$w/footprint.py" --report "$w/all53.json" --verify "$w/retained53.json"
           python3 -IBS "$w/footprint.py" --report "$w/all54.json" --verify "$w/retained54.json"
+          python3 -IBS "$w/footprint.py" --report "$w/all56.json" --verify "$w/retained56.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/cpu52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed53.json" --pair 52-53 --verify "$w/paired53.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed54.json" --pair 53-54 --verify "$w/paired54.json"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed56.json" --pair 54-56 --verify "$w/paired56.json"
           python3 -IBS "$w/check_sample.py"
           python3 -IBS benchmarks/optional_markup/test_direct_rows.py
           python3 -IBS benchmarks/optional_markup/direct_rows.py --verify benchmarks/optional_markup/direct_rows55.json

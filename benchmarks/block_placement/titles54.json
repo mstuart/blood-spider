@@ -1,0 +1,1711 @@
+{
+  "protocol": 1,
+  "runner_sha256": "367744b2307075c40663345bb99ba07b4840c6cb562fa7f1365af50b6528bdd4",
+  "commands": {
+    "default": [
+      "batch",
+      "prose",
+      "--markdown",
+      "--large-file"
+    ],
+    "include_title": [
+      "batch",
+      "prose",
+      "--markdown",
+      "--large-file",
+      "--include-title"
+    ]
+  },
+  "parser": {
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  },
+  "binary": {
+    "version": "spider 0.54.0",
+    "sha256": "be9a2b5c3ae4ede55a5d9de7993a1f7d7967fa3a899462a47319ee1493d4286c",
+    "exits": {
+      "default": 0,
+      "include_title": 0
+    }
+  },
+  "summary": {
+    "default": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9749354789188683,
+        "covered": 48,
+        "ordered_article": 0,
+        "retained": 24,
+        "exact_block": 24,
+        "links": 72,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 0.9747961192350956,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 40,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 0.9750310816411107,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 0.9749792358803986,
+        "covered": 16,
+        "ordered_article": 0,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 32,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 0
+      }
+    },
+    "include_title": {
+      "all": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 1.0,
+        "covered": 48,
+        "ordered_article": 48,
+        "retained": 24,
+        "exact_block": 24,
+        "links": 72,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 24
+      },
+      "list": {
+        "pages": 16,
+        "body_links": 40,
+        "mean_word_f1": 1.0,
+        "covered": 16,
+        "ordered_article": 16,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 40,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "code": {
+        "pages": 16,
+        "body_links": 0,
+        "mean_word_f1": 1.0,
+        "covered": 16,
+        "ordered_article": 16,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      },
+      "table": {
+        "pages": 16,
+        "body_links": 32,
+        "mean_word_f1": 1.0,
+        "covered": 16,
+        "ordered_article": 16,
+        "retained": 8,
+        "exact_block": 8,
+        "links": 32,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 8
+      }
+    }
+  },
+  "exact_title_additions": [
+    "article_list_body_light",
+    "article_list_body_dense",
+    "article_list_related_light",
+    "article_list_related_dense",
+    "article_code_body_light",
+    "article_code_body_dense",
+    "article_code_related_light",
+    "article_code_related_dense",
+    "article_table_body_light",
+    "article_table_body_dense",
+    "article_table_related_light",
+    "article_table_related_dense",
+    "main_list_body_light",
+    "main_list_body_dense",
+    "main_list_related_light",
+    "main_list_related_dense",
+    "main_code_body_light",
+    "main_code_body_dense",
+    "main_code_related_light",
+    "main_code_related_dense",
+    "main_table_body_light",
+    "main_table_body_dense",
+    "main_table_related_light",
+    "main_table_related_dense",
+    "schema_list_body_light",
+    "schema_list_body_dense",
+    "schema_list_related_light",
+    "schema_list_related_dense",
+    "schema_code_body_light",
+    "schema_code_body_dense",
+    "schema_code_related_light",
+    "schema_code_related_dense",
+    "schema_table_body_light",
+    "schema_table_body_dense",
+    "schema_table_related_light",
+    "schema_table_related_dense",
+    "authored_list_body_light",
+    "authored_list_body_dense",
+    "authored_list_related_light",
+    "authored_list_related_dense",
+    "authored_code_body_light",
+    "authored_code_body_dense",
+    "authored_code_related_light",
+    "authored_code_related_dense",
+    "authored_table_body_light",
+    "authored_table_body_dense",
+    "authored_table_related_light",
+    "authored_table_related_dense"
+  ],
+  "archived_peers": {
+    "path": "placement52.json",
+    "report_sha256": "3960887e0249f18044b001c3e0650f6c4da656e04203dd641aae0f500ac5493a",
+    "summary": {
+      "trafilatura": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9860365198711063,
+        "covered": 48,
+        "ordered_article": 32,
+        "retained": 16,
+        "exact_block": 8,
+        "links": 0,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 24
+      },
+      "trafilatura_links": {
+        "pages": 48,
+        "body_links": 72,
+        "mean_word_f1": 0.9860365198711063,
+        "covered": 48,
+        "ordered_article": 32,
+        "retained": 16,
+        "exact_block": 8,
+        "links": 32,
+        "false_inclusion": 0,
+        "false_links": 0,
+        "clean": 24
+      }
+    }
+  },
+  "scores": {
+    "article_list_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "article_list_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "article_list_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_list_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_code_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "article_code_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "article_code_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_code_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_table_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "article_table_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "article_table_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "article_table_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_list_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "main_list_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "main_list_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_list_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_code_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "main_code_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "main_code_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_code_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_table_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "main_table_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "main_table_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "main_table_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_list_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "schema_list_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "schema_list_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_list_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_code_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "schema_code_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "schema_code_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_code_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_table_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "schema_table_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "schema_table_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "schema_table_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_list_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "authored_list_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 5
+      }
+    },
+    "authored_list_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_list_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_code_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "authored_code_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9763779527559056,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 0
+      }
+    },
+    "authored_code_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_code_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9736842105263158,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_table_body_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "authored_table_body_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9767441860465116,
+        "ordered_article": false,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "retained": true,
+        "exact_block": true,
+        "links": 4
+      }
+    },
+    "authored_table_related_light": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    },
+    "authored_table_related_dense": {
+      "default": {
+        "covered": true,
+        "word_f1": 0.9732142857142857,
+        "ordered_article": false,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": false
+      },
+      "include_title": {
+        "covered": true,
+        "word_f1": 1.0,
+        "ordered_article": true,
+        "false_inclusion": false,
+        "false_links": 0,
+        "clean": true
+      }
+    }
+  },
+  "replies": {
+    "article_list_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "article_list_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "article_list_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "article_list_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "article_code_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "article_code_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "article_code_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "article_code_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "article_table_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "article_table_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "article_table_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "article_table_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "main_list_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "main_list_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "main_list_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "main_list_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "main_code_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "main_code_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "main_code_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "main_code_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "main_table_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "main_table_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "main_table_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "main_table_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "schema_list_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "schema_list_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "schema_list_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "schema_list_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "schema_code_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "schema_code_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "schema_code_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "schema_code_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "schema_table_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "schema_table_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "schema_table_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "schema_table_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "authored_list_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "authored_list_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d"
+      }
+    },
+    "authored_list_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "authored_list_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51"
+      }
+    },
+    "authored_code_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "authored_code_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48"
+      }
+    },
+    "authored_code_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "authored_code_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4"
+      }
+    },
+    "authored_table_body_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "authored_table_body_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137"
+      }
+    },
+    "authored_table_related_light": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    },
+    "authored_table_related_dense": {
+      "default": {
+        "status": "ok",
+        "markdown_sha256": "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83"
+      },
+      "include_title": {
+        "status": "ok",
+        "markdown_sha256": "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57"
+      }
+    }
+  },
+  "outputs": {
+    "85705635c1b63988dc9d445da3b79222cf0a3ab642ee36c706bedcdb348f3ddf": {
+      "markdown": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\n- [Willow Bend Footbridge](https://trails.example.invalid/map/1)\n- [Juniper Meadow Stile](https://trails.example.invalid/map/2)\n- [Osprey Marsh Hide](https://trails.example.invalid/map/3)\n- [Cedar Ridge Cairn](https://trails.example.invalid/map/4)\n- [Slate Quarry Overlook](https://trails.example.invalid/map/5)\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n \n Willow Bend Footbridge \n Juniper Meadow Stile \n Osprey Marsh Hide \n Cedar Ridge Cairn \n Slate Quarry Overlook \n \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": [
+        [
+          "Willow Bend Footbridge",
+          "https://trails.example.invalid/map/1"
+        ],
+        [
+          "Juniper Meadow Stile",
+          "https://trails.example.invalid/map/2"
+        ],
+        [
+          "Osprey Marsh Hide",
+          "https://trails.example.invalid/map/3"
+        ],
+        [
+          "Cedar Ridge Cairn",
+          "https://trails.example.invalid/map/4"
+        ],
+        [
+          "Slate Quarry Overlook",
+          "https://trails.example.invalid/map/5"
+        ]
+      ]
+    },
+    "ad940288573f2abec9a5ad9aa0b1d2b981c14ad884d051c0a409f3f1f89d70c0": {
+      "markdown": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": []
+    },
+    "675ced361dbf67c8c3c72ce0f0372d8adb86f8032295ee72b8caa5aa9a9c6080": {
+      "markdown": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n```\ndef overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n```\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n def overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "b454b9a21ca7489039ca4c5931c112cbf22e4bfdad82adab185726dafd790625": {
+      "markdown": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "2e4ed4d84cbd424d0e9068bc4cdbcad9d5f4dcf7d3b9d6092c08adadad0f2a62": {
+      "markdown": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\n| Orchard | Variety | Baskets |\n| --- | --- | --- |\n| [Birch Hollow](https://growers.example.invalid/profile/1) | Cortland | 17 |\n| [Hilltop](https://growers.example.invalid/profile/2) | Gala | 26 |\n| [Fox Glen](https://growers.example.invalid/profile/3) | Russet | 14 |\n| [Brookfield](https://growers.example.invalid/profile/4) | Bramley | 32 |\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n \n \n \n Orchard \n Variety \n Baskets \n \n \n \n \n Birch Hollow \n Cortland \n 17 \n \n \n Hilltop \n Gala \n 26 \n \n \n Fox Glen \n Russet \n 14 \n \n \n Brookfield \n Bramley \n 32 \n \n \n \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": [
+        [
+          "Birch Hollow",
+          "https://growers.example.invalid/profile/1"
+        ],
+        [
+          "Hilltop",
+          "https://growers.example.invalid/profile/2"
+        ],
+        [
+          "Fox Glen",
+          "https://growers.example.invalid/profile/3"
+        ],
+        [
+          "Brookfield",
+          "https://growers.example.invalid/profile/4"
+        ]
+      ]
+    },
+    "10084c28911aa197de3613e498bb5f81ac61d2835dc94283254c5978313a3c83": {
+      "markdown": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": []
+    },
+    "b3eb3909d9bdc2d1a6d774f4051a86e2fc628d472af37c0e79dd4935b3444c4d": {
+      "markdown": "# A new walk around the reservoir\n\nAfter two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\n- [Willow Bend Footbridge](https://trails.example.invalid/map/1)\n- [Juniper Meadow Stile](https://trails.example.invalid/map/2)\n- [Osprey Marsh Hide](https://trails.example.invalid/map/3)\n- [Cedar Ridge Cairn](https://trails.example.invalid/map/4)\n- [Slate Quarry Overlook](https://trails.example.invalid/map/5)\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "A new walk around the reservoir \n After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n \n Willow Bend Footbridge \n Juniper Meadow Stile \n Osprey Marsh Hide \n Cedar Ridge Cairn \n Slate Quarry Overlook \n \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": [
+        [
+          "Willow Bend Footbridge",
+          "https://trails.example.invalid/map/1"
+        ],
+        [
+          "Juniper Meadow Stile",
+          "https://trails.example.invalid/map/2"
+        ],
+        [
+          "Osprey Marsh Hide",
+          "https://trails.example.invalid/map/3"
+        ],
+        [
+          "Cedar Ridge Cairn",
+          "https://trails.example.invalid/map/4"
+        ],
+        [
+          "Slate Quarry Overlook",
+          "https://trails.example.invalid/map/5"
+        ]
+      ]
+    },
+    "0d22a5a41f758af7a08d2615f911a4c805a1163a9eff058eeb0601932810bf51": {
+      "markdown": "# A new walk around the reservoir\n\nAfter two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch.\n\nWe started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it.\n\nAllow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry.\n\nThe afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip.\n",
+      "text": "A new walk around the reservoir \n After two winters of repairs the circular path is open again. Our walking group tried the route on Saturday and reached the last gate just before lunch. \n We started at the visitor centre and kept the water on our left. The council publishes a separate map for each landmark in the order walkers reach it. \n Allow an extra half hour after rain. The western stretch crosses a patch of clay that sticks to boots even when the rest of the path looks dry. \n The afternoon bus now stops outside the centre. Riders with muddy gear can borrow a bag from the driver and return it on their next trip. \n",
+      "links": []
+    },
+    "2416d9cbddf35c711cf0e94ec46f62ee3a0f3996b740881461b01d42ca3e8b48": {
+      "markdown": "# An overnight alarm for the greenhouse\n\nEach evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\n```\ndef overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n```\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "An overnight alarm for the greenhouse \n Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n def overnight_risk(samples):\n    coldest = min(samples)\n    if coldest < 0:\n        return \"freeze\"\n    return \"clear\"\n \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "9f37314417040abed1fa0b361c471b0ca4004997982e5aeeab76bd857ff8e6a4": {
+      "markdown": "# An overnight alarm for the greenhouse\n\nEach evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out.\n\nThe first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius.\n\nThe controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer.\n\nDuring the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed.\n",
+      "text": "An overnight alarm for the greenhouse \n Each evening our controller downloads the hourly temperature forecast for the nursery. The staff wanted one message before closing time so they could cover the seedlings on their way out. \n The first version looked only at midnight. We now check the lowest reading across the entire night and send a warning whenever it falls below zero degrees Celsius. \n The controller checks that the download contains every hour before calling the function. A missing forecast sends the gardener a separate request to check the thermometer. \n During the trial we compared each alert with a paper log kept beside the door. The early morning readings explained both warnings that the old system missed. \n",
+      "links": []
+    },
+    "dd71799bfd252fe6f8d3bbb49f2913404a43699ee9531d82ccd836e60a81d137": {
+      "markdown": "# How many apples reached the kitchen\n\nThe school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\n| Orchard | Variety | Baskets |\n| --- | --- | --- |\n| [Birch Hollow](https://growers.example.invalid/profile/1) | Cortland | 17 |\n| [Hilltop](https://growers.example.invalid/profile/2) | Gala | 26 |\n| [Fox Glen](https://growers.example.invalid/profile/3) | Russet | 14 |\n| [Brookfield](https://growers.example.invalid/profile/4) | Bramley | 32 |\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "How many apples reached the kitchen \n The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n \n \n \n Orchard \n Variety \n Baskets \n \n \n \n \n Birch Hollow \n Cortland \n 17 \n \n \n Hilltop \n Gala \n 26 \n \n \n Fox Glen \n Russet \n 14 \n \n \n Brookfield \n Bramley \n 32 \n \n \n \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": [
+        [
+          "Birch Hollow",
+          "https://growers.example.invalid/profile/1"
+        ],
+        [
+          "Hilltop",
+          "https://growers.example.invalid/profile/2"
+        ],
+        [
+          "Fox Glen",
+          "https://growers.example.invalid/profile/3"
+        ],
+        [
+          "Brookfield",
+          "https://growers.example.invalid/profile/4"
+        ]
+      ]
+    },
+    "c45ff90df9f0c980651e88938f2900e2805f222469dc89e92e4a6b25d2070e57": {
+      "markdown": "# How many apples reached the kitchen\n\nThe school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size.\n\nTo compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received.\n\nThe cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread.\n\nTeachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room.\n",
+      "text": "How many apples reached the kitchen \n The school cooperative asked local growers to donate fruit for a week of baking lessons. Volunteers weighed the first delivery and found that the wooden crates differed widely in size. \n To compare the gifts fairly, the pupils repacked the apples into identical containers. They recorded each grower alongside the cultivar and the number of full containers received. \n The cooks set aside the smaller fruit for sauce and kept the rest for pies. Bruised apples went straight into the press before the damage spread. \n Teachers will repeat the exercise in October. The next class plans to compare juice yields from the same growers using the scales in the science room. \n",
+      "links": []
+    }
+  },
+  "report_sha256": "82be3cc2afa78896d64698bb00e3ea6783b4b87905ff879123b7a183ef817ffa"
+}

@@ -21,6 +21,23 @@ Render all Markdown with markdown-it-py in CommonMark mode with tables enabled. 
 
 Report the overall and per-story counts, keeping false inclusions separate from retention. Word order does not establish working code, indentation, table geometry or list formatting. These repeated layouts diagnose specific behaviors. They cannot estimate performance on independent sites.
 
+## Which reader kept the block in the right place?
+
+The [original run](placement52.json) and the [0.54 supplement](titles54.json) use the same 48 pages. Every reader returned words on every page. None included a related panel or its links. The complete article measure includes the headline, which Spider omits by default.
+
+| Reader | Complete article in order / 48 | Exact body block / 24 | Correct links / 72 | Word F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.50 | 0 | 4 | 18 | 0.9500 |
+| Spider 0.52 | 0 | 12 | 18 | 0.9579 |
+| Spider 0.54 | 0 | 24 | 72 | 0.9749 |
+| Spider 0.54 with `--include-title` | 48 | 24 | 72 | 1.0000 |
+| Trafilatura 2.4.0 | 32 | 8 | 0 | 0.9860 |
+| Trafilatura 2.4.0 with links | 32 | 8 | 32 | 0.9860 |
+
+Use `spider prose story.html --markdown --include-title` when your reference includes a headline. The flag added just the expected title to the 0.54 result on all 48 pages. Both Spider settings kept the same links and block order. Trafilatura scored higher on word overlap than Spider's default, even though the default preserved more exact blocks.
+
+These are variations on three authored stories. We used their structure to develop the reader. The results test placement under controlled changes and give no estimate of accuracy on a new site. See the [mixed pages](../reader_throughput/) for a broader comparison.
+
 ## Run and check
 
 Use Python 3.12 from the repository root. The synthetic tests and verification run offline with the standard library.

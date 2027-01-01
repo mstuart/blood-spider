@@ -433,7 +433,7 @@ priv fn prose_layout(page: bsoup.Soup, frame: ProseFrame) -> Option<ProseColumn>
     .Some(column)
 }
 
-priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError } {
+priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fails { ExtractError } {
     let stack: Vec<ProseFrame> = []
     let frame = ProseFrame { node: page.root() }
     let cursor = page.first_child(frame.node)
@@ -476,10 +476,10 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan) fails { ExtractError }
             let body = !nested && (tag == "div" || tag == "section") &&
                 page.name(frame.node) == "article" && prose_authored_body(page, node)
             let authored = body || (!nested && frame.authored && prose_authored_child(page, node, tag)) ||
-                (!nested && !frame.authored && (tag == "ul" || tag == "ol") && prose_link_list(page, node))
+                (allow_links && !nested && !frame.authored && (tag == "ul" || tag == "ol") && prose_link_list(page, node))
             let entry = ProseFrame { node, nested, authored, start: scan.blocks.len(),
                 in_cell: frame.in_cell || tag == "td",
-                owner: !nested && (prose_owner(tag) || (tag == "table" && (authored || prose_data_table(page, node)))),
+                owner: !nested && (prose_owner(tag) || (tag == "table" && (authored || prose_data_table(page, node, allow_links)))),
                 anchor: frame.anchor || tag == "a" }
             stack.push(std.mem.replace(mut frame, move entry))
             cursor = page.first_child(node)
@@ -621,9 +621,9 @@ priv fn prose_choose(mut scan: ProseScan) -> Vec<bsoup.Node> {
     move nodes
 }
 
-priv fn prose_nodes(page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+priv fn prose_nodes(page: bsoup.Soup, allow_links: bool = true) -> Vec<bsoup.Node> fails { ExtractError } {
     let scan = ProseScan {}
-    prose_scan(page, mut scan)?
+    prose_scan(page, mut scan, allow_links)?
     let nodes = prose_choose(mut scan)
     let window = prose_ld_window(page, nodes.view_of())?
     if !window.is_empty() { return move window }

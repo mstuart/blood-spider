@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+[Check the preliminary results for author profiles and reader replies](wcxb/boundaries/). See which articles improved, what the reader missed and how much memory each worker retained.
+
 [Compare Spider 0.70 with Trafilatura and Go Readability](regions/READERS70.md) on known articles and mixed pages. [Check three changes to batch processing](reader_throughput/FRAMES70.md) separately and together.
 
 [Compare the 0.69 readers](regions/READERS69.md) on 775 articles and four mixed-page groups. Check which articles changed, where Trafilatura leads, and what the retry costs.

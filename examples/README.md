@@ -5,6 +5,7 @@ Choose a task and run it on the saved HTML. The commands work offline.
 - [Catch a crossed-out price](#catch-a-crossed-out-price) when a selector still matches.
 - [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
 - [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
+- [Separate an announcement from replies](#separate-an-announcement-from-replies) before quoting a time.
 - [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
 
 ## Set up the CLI
@@ -57,6 +58,27 @@ In [moved.html](moved.html), only the witness still matches. This command also e
 ```
 
 The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Separate an announcement from replies
+
+When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Extract the operator’s announcement first.
+
+```sh
+./spider extract examples/friday-ferry.html --css '#article-body p' --values
+```
+
+Expect two paragraphs. The first confirms **20:15 at South Pier**. The second explains what to do with an existing ticket.
+
+Check the two other sources before quoting a departure time.
+
+```sh
+./spider extract examples/friday-ferry.html --css '.comments li' --values
+./spider extract examples/friday-ferry.html --css '[itemprop=description]' --values
+```
+
+The first of three comments asks for **21:00**. The operator hasn’t announced that time. East Pier appears in the author’s biography because she covered a trial there last summer.
+
+For an agent, keep each piece of text with its source selector. Only the announcement supports a claim about the schedule. [Compare the experimental readers](../benchmarks/wcxb/boundaries/) to see how automatically selecting the story affects accuracy.
 
 ## Check a list against the story
 

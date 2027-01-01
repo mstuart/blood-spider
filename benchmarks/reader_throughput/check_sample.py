@@ -31,5 +31,31 @@ def crosscheck():
         print(f"Verified both Markdown readers on all {len(sample)} pages for Spider 0.{version}")
 
 
+def check_all():
+    import json
+    pair = json.loads((HERE / "mixed48.json").read_bytes(), object_pairs_hook=p.unique)
+    mixed.verify(pair, mixed.NEXT)
+    old = json.loads((HERE / "mixed47.json").read_bytes(), object_pairs_hook=p.unique)
+    mixed.verify(old)
+    run = p.read(HERE / "all48.json", False)
+    p.check_reader(run, True, True)
+    env = run["environment"]
+    linked = pair["environment"]
+    p.require(env["large_file"] is True and env["spider"] == linked["versions"]["spider"],
+              "wrong full reader mode")
+    p.require(env["binary_sha256"] == linked["binary_sha256"]["spider"] and
+              env["client_sha256"] == linked["client_sha256"] and
+              linked["binary_sha256"]["baseline"] == old["environment"]["binary_sha256"]["spider"],
+              "full reader mismatch")
+    _, previous, _, _ = p.inputs()
+    p.require(run["rows"].keys() == pair["rows"].keys(), "incomplete comparison")
+    for key, row in run["rows"].items():
+        p.require(pair["rows"][key]["baseline"] == old["rows"][key]["spider"], "baseline drift")
+        p.require(row["spider"] == pair["rows"][key]["spider"], "current output drift")
+        p.require(row["trafilatura"] == previous[key]["trafilatura_md"], "archived peer drift")
+    print("Verified both readers on all 388 pages and matched the previous Spider baseline")
+
+
 if __name__ == "__main__":
     crosscheck()
+    check_all()

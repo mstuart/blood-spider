@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.47](CHANGELOG.md) | [Read a story inside a page-wide form](docs/query.md#read-the-body-of-a-story) and [compare both readers on 388 mixed pages](benchmarks/reader_throughput/#how-often-did-the-form-fallback-help). |
+| [0.48](CHANGELOG.md) | [Keep footer totals out of prices](docs/query.md#repair-common-html-omissions-in-saved-pages) and [recover deeply styled articles](benchmarks/reader_throughput/#did-deeper-pages-need-a-different-fix). |
+| [0.47](https://github.com/mstuart/blood-spider/releases/tag/v0.47.0) | [Read a story inside a page-wide form](docs/query.md#read-the-body-of-a-story) and [compare both readers on 388 mixed pages](benchmarks/reader_throughput/#how-often-did-the-form-fallback-help). |
 | [0.46](https://github.com/mstuart/blood-spider/releases/tag/v0.46.0) | [Keep linked lists in rendered articles](benchmarks/technical/), [read deeply styled paragraphs](docs/query.md#read-the-body-of-a-story) and [stop repeated redirects](docs/pages/api.md#network-and-crawl-options). |
 | [0.45](https://github.com/mstuart/blood-spider/releases/tag/v0.45.0) | [Stop helpers on a batch timeout](docs/integrations.md) and [skip links padded with nonbreaking spaces](benchmarks/daniel/LAYOUTS.md#which-pages-changed-in-045). |
 | [0.44](https://github.com/mstuart/blood-spider/releases/tag/v0.44.0) | [Stop a pending Node.js crawl](docs/integrations.md#finish-or-cancel-a-crawl), [wait through iframe reloads](docs/browser.md#authorize-assets-and-frames) and [diagnose large HTTPS windows](docs/rolling.md#read-https-pages-as-they-arrive). |
@@ -502,7 +503,7 @@ Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafil
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 
-For mixed layouts, [compare warm Python workers](benchmarks/reader_throughput/#should-i-use-the-article-reader-for-mixed-pages). On one logical CPU, Spider 0.47 processed 461 article attempts per second versus 24 for Trafilatura. Median retained memory after two passes was 42.0 MiB versus 63.6 MiB using proportional set size. Spider returned Markdown on 96 of 97 pages and recovered less reference text. The empty reply counts toward the rate and scores.
+For mixed layouts, [compare warm Python workers on 388 pages](benchmarks/reader_throughput/#how-quickly-did-both-readers-process-all-388-pages). On one logical CPU, Spider 0.48 processed 414 article attempts per second and Trafilatura processed 19. Median retained memory after two passes was 48.3 MiB and 100.5 MiB respectively, using proportional set size. Spider returned Markdown for 383 pages and Trafilatura for all 388. Word F1 averaged 0.8335 and 0.8623. All five empty replies count toward both the rate and the score.
 
 ### Article text
 

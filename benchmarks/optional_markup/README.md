@@ -29,6 +29,35 @@ The two references disagree on `<dl><dt>A<dt>B<dt>C</dl>` and the equivalent seq
 
 These fixtures helped develop the option. They cover directly nested list items, definition terms and descriptions, paragraphs, options, rows and cells in their expected containers. The reader does not implement general browser error recovery, add implied table sections or repair arbitrary missing wrappers. It retains the 2 MiB input and 100,000 descendant limits. Reparenting stops with a limit error above a million estimated ancestor visits.
 
+## Keep footer totals out of prices
+
+For saved HTML with opening `thead`, `tbody` and `tfoot` tags, use [`--repair-html`](../../docs/query.md#repair-common-html-omissions-in-saved-pages) to keep each section separate. Missing closing tags can otherwise make a field like `20` read as `20 Total 30`. Spider still needs the opening tags to select sections by name.
+
+[The section check](sections.py) generates 24 tables. It varies the closing tags for cells, rows and sections independently on plain tables, tables with two bodies and tables inside cells. Four queries per table check the values and their order. Each query has a CSS and an XPath version. We set the expected values before running the parsers.
+
+| Parser | Exact CSS results out of 96 | Exact XPath results out of 96 |
+| --- | ---: | ---: |
+| Spider 0.47 and 0.48, default | 30 | 30 |
+| Spider 0.47 with repair | 67 | 67 |
+| Spider 0.48 with repair | 96 | 96 |
+| Cheerio 1.2.0 with parse5 7.3.0 | 96 | — |
+| lxml 6.2.1 with libxml2 2.14.6 | — | 96 |
+
+In each selector language, 20 empty replies and nine incorrect replies became exact with repair. No previously correct reply changed. Both versions returned the same default results. These cases cover specific omissions in saved HTML. They do not test general browser compatibility.
+
+### What did the repair cost?
+
+We ran a separate 1,000-row table with ten bodies on CPU 2. Each median includes five fresh `spider batch` processes, one page per process, after a consistency check. We rotated the order and measured wall time including startup. The two runs shared a machine with other jobs. The host recorded five and four additional CPU throttling events during the respective suites.
+
+| Table with repair | Selector | [First run](sections48.json), 0.47 → 0.48 in ms | [Repeat](repeat48.json), 0.47 → 0.48 in ms |
+| --- | --- | ---: | ---: |
+| Missing closing tags | CSS | 5.54 → 8.22 | 3.49 → 3.59 |
+| Missing closing tags | XPath | 4.61 → 5.56 | 3.70 → 3.86 |
+| Explicit closing tags | CSS | 5.38 → 7.55 | 3.66 → 3.21 |
+| Explicit closing tags | XPath | 5.21 → 7.57 | 3.62 → 3.66 |
+
+With missing tags, 0.48 took longer in both runs and returned all 1,000 values. The 0.47 query returned none. Both versions returned all values with explicit closing tags. The variation between runs makes these short measurements unsuitable for predicting throughput.
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.
@@ -37,6 +66,12 @@ From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pin
 npm ci --prefix benchmarks
 python3 -I -B benchmarks/optional_markup/cli.py /path/to/previous/spider ./spider
 python3 -I -B scripts/repair_html.py ./spider
+d=benchmarks/optional_markup
+python3 -IBS "$d/test_sections.py"
+python3 -IBS "$d/sections.py" --verify "$d/sections48.json"
+python3 -IBS "$d/sections.py" --verify "$d/repeat48.json"
+python3 -IB "$d/sections.py" /path/to/spider-0.47 ./spider > sections.json
+python3 -IBS "$d/sections.py" --verify sections.json
 ```
 
 [The batch comparison](cli.py) checks every default result against the previous binary, requires all repaired values to match Cheerio and verifies the exact lxml disagreements. [The CLI test](../../scripts/repair_html.py) checks direct extraction, plans with subtree removal, both batch selectors, mixed valid and invalid frames, input limits and rejected flag combinations. It also tests duplicate attributes whose raw values can decode to identical text.

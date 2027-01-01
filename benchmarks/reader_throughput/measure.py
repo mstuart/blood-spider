@@ -86,14 +86,14 @@ def timed(name, reader, order, pages, expected):
     return [name, elapsed, p.fingerprint(stamps)]
 
 
-def measure(binary, corpus, smoke, replay=None, large_file=False, prose=False):
+def measure(binary, corpus, smoke, replay=None, large_file=False, prose=False, all_known=False):
     require(sys.version_info[:2] == (3, 12), "use Python 3.12")
     for package, pin in p.prospective.protocol()["packages"].items():
         require(version(package) == pin, f"expected {package}=={pin}")
     cohort, previous, ids, pin = p.inputs()
     pages = p.prospective.load_pages(corpus.read_bytes(), cohort, ids, pin)
     sizes = [len(json.dumps(pages[k][0], ensure_ascii=False).encode()) for k in sorted(cohort)]
-    keys = p.sample(cohort, sizes, smoke)
+    keys = p.sample(cohort, sizes, smoke, all_known)
     pages = {key: pages[key] for key in keys}
 
     def hashes():
@@ -106,7 +106,9 @@ def measure(binary, corpus, smoke, replay=None, large_file=False, prose=False):
     if replay:
         require(large_file == replay["environment"].get("large_file", False),
                 "use the recorded --large-file setting")
-        p.check_reader(replay, prose)
+        p.check_reader(replay, prose, all_known)
+    if all_known:
+        env["all_known"] = True
     if prose:
         env["prose"] = True
     if large_file:
@@ -146,6 +148,8 @@ if __name__ == "__main__":
                      help="opt into 4 MiB decoded HTML with Spider 0.39 or later")
     cli.add_argument("--prose", action="store_true",
                      help="read article bodies with prose --markdown")
+    cli.add_argument("--all-known", action="store_true",
+                     help="run all 388 known development pages instead of the 97-page size sample")
     action = cli.add_mutually_exclusive_group(required=True)
     action.add_argument("--measure", type=Path)
     action.add_argument("--replay", type=Path)
@@ -153,7 +157,7 @@ if __name__ == "__main__":
     if args.measure and args.measure.exists():
         cli.error("use a new report path")
     saved = p.read(args.replay, args.smoke) if args.replay else None
-    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved, args.large_file, args.prose)
+    result = measure(args.spider.resolve(strict=True), args.corpus, args.smoke, saved, args.large_file, args.prose, args.all_known)
     if args.measure:
         p.prospective.save(args.measure, result)
         print(json.dumps(result["summary"], indent=2))

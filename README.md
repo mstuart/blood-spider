@@ -27,6 +27,7 @@ Run these examples from a source checkout after [building the CLI](#build-and-ru
 ```sh
 ./spider discover examples/discover.html
 ./spider article examples/article.html --text
+./spider prose examples/prose.html --markdown --include-title
 ./spider collection examples/collection.html --text
 ./spider jsonld examples/jsonld.html --type Offer
 ```
@@ -34,6 +35,8 @@ Run these examples from a source checkout after [building the CLI](#build-and-ru
 [Discovery](docs/discover.md) finds Field Notes at 29.00 USD and Pocket Map at $12.50. The second item has no currency code. Inspect the price evidence to see which element supplied each value. To collect one report per page on a site you can crawl, run `spider crawl URL --discover --paginate --stream`.
 
 The [article reader](docs/articles.md) returns two paragraphs about a ferry crossing. Omit `--text` for the title, author, date and canonical URL. Use `crawl URL --articles --stream` for one JSON record per story.
+
+Use [`prose --include-title`](docs/query.md#include-the-story-heading) to keep the story heading. In the example, the first line is `# Crossing times`. Omit the flag for just the body.
 
 For documentation, code and tables, try `./spider markdown examples/article.html --main`. The [first comparisons](#first-comparisons-on-unfamiliar-sites) show why it helps to test each reader on pages like yours.
 
@@ -274,7 +277,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.53](CHANGELOG.md) | [Copy highlighted source](benchmarks/numbered_code/#what-changes-with-highlighting), [recover long articles](benchmarks/reader_throughput/#which-pages-improved-in-053) and [set a request deadline in each client](docs/integrations.md#set-a-request-deadline). |
+| [0.54](CHANGELOG.md) | [Keep the story heading and links](benchmarks/block_placement/#what-changes-with-the-headline-included), [read formatted measurements](benchmarks/office_values/#word-table-values) and [check Excel formula results](docs/documents.md#check-cached-formula-results-in-excel) |
+| [0.53](https://github.com/mstuart/blood-spider/releases/tag/v0.53.0) | [Copy highlighted source](benchmarks/numbered_code/#what-changes-with-highlighting), [recover long articles](benchmarks/reader_throughput/#which-pages-improved-in-053) and [set a request deadline in each client](docs/integrations.md#set-a-request-deadline). |
 | [0.52](https://github.com/mstuart/blood-spider/releases/tag/v0.52.0) | [Detect swapped table values](benchmarks/header_controls/), [keep old prices out of new prices](benchmarks/optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [copy a numbered listing](benchmarks/numbered_code/). |
 | [0.51](https://github.com/mstuart/blood-spider/releases/tag/v0.51.0) | [Keep successful rows when a child request fails](docs/rolling.md#continue-after-a-child-request-fails) and [plan for the first retry on an older queue](docs/frontier.md#plan-for-the-first-retry-on-an-older-queue). |
 | [0.50](https://github.com/mstuart/blood-spider/releases/tag/v0.50.0) | [Keep row labels and values together in an article](docs/query.md#keep-a-table-in-a-story) and [check table accuracy against Trafilatura](benchmarks/prose_tables/). |
@@ -508,7 +512,7 @@ Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafil
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 
-For mixed layouts, [compare both Markdown readers on 388 known pages](benchmarks/reader_throughput/#which-pages-improved-in-053). On one logical CPU, Spider 0.53 processed 304.5 attempts per second and Trafilatura processed 15.9. After two passes, median retained memory was 52.1 MiB and 128.9 MiB respectively, using proportional set size. Spider returned Markdown on 387 pages and Trafilatura on all 388. Mean word F1 was 0.8493 and 0.8623. The empty reply counts toward both the rate and the score.
+For mixed layouts, [compare both Markdown readers on 388 known pages](benchmarks/reader_throughput/#how-much-did-table-wrappers-affect-the-score). On one logical CPU, Spider 0.54 processed 285.9 attempts per second and Trafilatura processed 16.2. After two passes, median retained memory was 53.6 MiB and 126.6 MiB respectively, using proportional set size. Spider returned Markdown on 387 pages and Trafilatura on all 388. Mean word F1 was 0.8504 and 0.8623. The empty reply counts toward both the rate and the score.
 
 ### Article text
 

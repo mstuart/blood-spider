@@ -178,6 +178,17 @@ Interpret the second gain cautiously. A custom element in the annotated dataset 
 
 Check [linked lists, source code and tables](../block_placement/) separately to see which links survive, where the reader puts them and how including the headline affects the score.
 
+On the [191 publisher pages](../publishers/layouts54.json), [1,171 older news articles](../daniel/layouts54.json) and [625 Russian articles](../ispras/layouts54.json), every saved row matched 0.53.
+
+In [ten alternating pairs](paired54.json), Spider 0.54 finished first six times and lost four. Median wall rates were 306.08 attempts/s for 0.53 and 326.18 for 0.54. The median paired time ratio was 1.042. The worker alone used 560 and 545 ms of CPU time per batch, respectively. Neither measure establishes a consistent speedup.
+
+For [six timed pairs with Trafilatura](all54.json), both readers used one logical CPU. Spider finished first in all six. The median ratio of Trafilatura time to Spider time was 18.87. The timing includes the one empty Spider result. [Four separate pairs](retained54.json) measured retained memory after the same input.
+
+| Reader | Median attempts/s | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: |
+| Spider 0.54 | 285.94 | 0.8504 | 0.8294 |
+| Trafilatura 2.4.0 | 16.15 | 0.8623 | 0.8426 |
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -193,7 +204,7 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json) and [0.53](retained53.json) runs used all 388 pages. Compare them separately from the smaller samples.
+The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [0.52](retained52.json), [0.53](retained53.json) and [0.54](retained54.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -207,6 +218,8 @@ The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json), [
 | Trafilatura 2.4.0 with 0.52 | 33.2 | 129.7 | 133.5 | 138.8 |
 | Spider 0.53 | 17.5 | 46.3 | 52.1 | 56.2 |
 | Trafilatura 2.4.0 with 0.53 | 32.1 | 129.2 | 128.9 | 135.6 |
+| Spider 0.54 | 18.1 | 49.2 | 53.6 | 57.6 |
+| Trafilatura 2.4.0 with 0.54 | 32.6 | 130.3 | 126.6 | 131.3 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 

@@ -2,6 +2,34 @@
 
 Compare Spider's fixed and rolling `--stream --keep-going` schedules with an [aiohttp and lxml client](client.py) on the same IPv4 loopback origin. The run measures **successful headings per second** and **peak sampled memory** separately. It tests crawls where some children return HTTP 404 or 503. Timeouts, disconnects, redirects and retry policies are outside this workload.
 
+## Measured results for 0.55
+
+On the [0.55 rerun](results55.json), all three clients delivered the same 906 headings and reported the same 94 failures on each 1,000-page crawl. The rolling schedule finished ahead of the aiohttp and lxml client in all six HTTP rounds and five of six HTTPS rounds. The active rate excludes startup. It favored rolling in five rounds on each transport.
+
+| Transport | Client | Successes/s | Active successes/s | CPU ms | Peak tree PSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: |
+| HTTP | fixed | 1,142 | 1,149 | 117.0 | 10.61 |
+| HTTP | rolling | 2,322 | 2,340 | 197.4 | 15.06 |
+| HTTP | peer | 1,051 | 1,405 | 706.8 | 31.75 |
+| HTTPS | fixed | 1,385 | 1,453 | 299.4 | 20.78 |
+| HTTPS | rolling | 1,829 | 1,912 | 206.3 | 19.76 |
+| HTTPS | peer | 1,047 | 1,289 | 713.4 | 36.21 |
+
+| Rolling vs. | Successes/s | Active successes/s | Peak tree PSS |
+| --- | ---: | ---: | ---: |
+| HTTP fixed | 2.046 (6/6) | 2.050 (6/6) | 1.423 (0/6) |
+| HTTP peer | 2.188 (6/6) | 1.652 (5/6) | 0.476 (6/6) |
+| HTTPS fixed | 1.523 (5/6) | 1.503 (5/6) | 0.946 (6/6) |
+| HTTPS peer | 1.719 (5/6) | 1.444 (5/6) | 0.546 (6/6) |
+
+For HTTP, rolling used more CPU time and peak memory than fixed scheduling, even though it finished sooner. Over HTTPS, fixed scheduling won one round. The peer writes compact JSONL while Spider includes field checks. Compare [the output checks](#workload-and-checks) before interpreting the rates.
+
+This shared Linux worker was also building another executable and replaying saved pages. The clients took turns on the same four logical CPUs with eight request slots. Compare clients within this run. The lower median HTTP rate than in 0.51 cannot establish a regression across hosts or runs. These responses have complete bodies and retries disabled. The separate [HTTPS tests](../../scripts/rolling_secure.py) check what happens after an incomplete 429 or 503 response.
+
+```sh
+python3 -IBS benchmarks/rolling_failures/run_failures.py --verify benchmarks/rolling_failures/results55.json
+```
+
 ## Measured results for 0.51
 
 [The saved results](results.json) include each round on the same loopback workload with eight jobs. Each schedule returned the same 906 successful headings in order and recorded 94 failed visits. The Spider commands exited with status `1`. Separate journal tests resumed without sending requests for committed failures.

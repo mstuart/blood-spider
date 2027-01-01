@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.55, [check direct table rows with CSS and XPath](optional_markup/#separate-direct-rows-from-a-footer) and [compare ordered HTTP and HTTPS crawls with 94 failures](rolling_failures/#measured-results-for-055).
+
 For 0.54, [compare headlines, article links and related panels](block_placement/#what-changes-with-the-headline-included), [see how table wrappers change two scores](reader_throughput/#how-much-did-table-wrappers-affect-the-score) or [check units in Word and cached results in Excel](office_values/).
 
 For 0.53, [check the three improved articles and the remaining gaps](reader_throughput/#which-pages-improved-in-053) or [compare whitespace in highlighted files](numbered_code/#what-changes-with-highlighting).

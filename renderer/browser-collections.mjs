@@ -11,12 +11,12 @@ async function sample(locator, { attr, keyAttr, fields, pageMarker, pageAttr, ro
   const columns = fields && Object.values(fields);
   const { values, truncated, marker, rowsReady } = await locator.evaluateAll((nodes, options) => {
     const { attr, keyAttr, columns, maxMatches, maxBytes, take } = options;
-    // Read the application's page ID and the rows in the same DOM task.
     // A history update preserves the document handle. A reload invalidates it.
+    if ((options.pageMarker || options.initialDocument !== undefined) && options.initialDocument !== document) throw new Error();
+    // Read the application's page ID and the rows in the same DOM task.
     let marker;
     let rowsReady = !options.rowPageAttr || nodes.length > 0;
     if (options.pageMarker) {
-      if (options.initialDocument !== document) throw new Error();
       const matches = document.querySelectorAll(options.pageMarker);
       if (matches.length === 1) {
         // A correct page ID on every visible row cannot detect rows that
@@ -161,7 +161,32 @@ async function settle(page, locator, options, accept, checkOwner) {
 
 export async function waitForList(page, locator, options, checkOwner) {
   const min = options.minCount ?? 1;
-  await settle(page, locator, options, (values) => values.length >= min ? true : undefined, checkOwner);
+  const enough = values => values.length >= min ? true : undefined;
+  // Frame waits already track their document through the owner. A count
+  // alone needs only one sample, so it cannot inherit a stability window.
+  if (checkOwner || !options.stableMs) {
+    await settle(page, locator, options, enough, checkOwner);
+    return;
+  }
+  const deadline = performance.now() + options.timeoutMs;
+  while (performance.now() < deadline) {
+    const initialDocument = await page.evaluateHandle(() => document);
+    try {
+      const timeoutMs = deadline - performance.now();
+      if (timeoutMs <= 0) break;
+      await settle(page, locator, { ...options, initialDocument, timeoutMs }, enough);
+      if (performance.now() > deadline) break;
+      return;
+    } catch (error) {
+      // A reload can interrupt evaluateAll itself. Retry only if the
+      // document was replaced, starting a fresh stability window.
+      if (error?.name === "TimeoutError" || page.isClosed()) throw error;
+      if (await initialDocument.evaluate(doc => doc === document).catch(() => false)) throw error;
+    } finally {
+      await initialDocument.dispose();
+    }
+  }
+  throw new DOMException("", "TimeoutError");
 }
 
 async function controlState(button, deadline) {

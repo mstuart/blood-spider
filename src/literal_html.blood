@@ -135,12 +135,15 @@ priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
             if !closed { let _ = literal_close(html, name, true, mut i) }
             continue
         }
-        if svg > 0 || name.len() > 8 { continue }
-        let tag = std.text.ascii_lower_str(name.clone())
-        match tag {
-            "title" | "textarea" | "iframe" | "xmp" | "noembed" | "noframes" => (),
-            _ => continue,
-        }
+        if svg > 0 { continue }
+        // Avoid allocating a lowercase string for every ordinary tag.
+        let tag = if name.eq_ignore_ascii_case("title") { "title" }
+            else if name.eq_ignore_ascii_case("textarea") { "textarea" }
+            else if name.eq_ignore_ascii_case("iframe") { "iframe" }
+            else if name.eq_ignore_ascii_case("xmp") { "xmp" }
+            else if name.eq_ignore_ascii_case("noembed") { "noembed" }
+            else if name.eq_ignore_ascii_case("noframes") { "noframes" }
+            else { continue }
         let from = i
         let stop = literal_close(html, tag, false, mut i)
         let text = literal_text(tag, html[from..stop].clone())

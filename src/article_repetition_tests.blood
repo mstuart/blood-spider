@@ -1,0 +1,46 @@
+namespace spider
+
+priv fn pasted_menu() -> str {
+    let copy = corridor_text()
+    let labels = "Events<br>Weather<br>Sports<br>Markets<br>Home<br>Culture<br>Food<br>Careers<br>Politics<br>Schools<br>Health<br>Local"
+    "Publisher directory<br>$copy<br><a href='/edition'>Browse</a><br>$copy<br>$labels<br>$labels<br>Close"
+}
+
+test "article omits repeated pasted menus only within an independent story" {
+    let lead = corridor_text()
+    let end = "Next week. $lead"
+    let copy = pasted_menu()
+    let three = "$copy<br>$copy<br>$copy"
+    let heading = "<article><h1>Station access</h1>"
+    let before = "$heading<p>$lead</p>"
+    let after = "<p>$end</p></article>"
+    let story = article("$before<p>$three</p>$after")?
+    assert story.blocks == 2 && story.text == "$lead\n\n$end"
+    let paste = "Home | News | $three<br>$copy"
+    assert article("$before<p>$paste</p>$after")?.text == story.text
+    assert article("$heading<p>$three</p></article>")?.text.contains("Publisher directory")
+    assert article("$before<p>$three</p></article>")?.text.contains("Publisher directory")
+}
+
+test "article keeps variations, structured copies and repeated verse" {
+    let lead = corridor_text()
+    let before = "<article><h1>Public readings</h1><p>$lead</p>"
+    let after = "<p>Later. $lead</p></article>"
+    let copy = pasted_menu()
+    let two = "$copy<br>$copy"
+    let three = "$two<br>$copy"
+    for altered in [copy.replace("/edition", "/archive"), copy.replace("Browse", "Index"),
+        copy.replace("Close", "The closing lines changed."), copy.replace("Food", "Meals")] {
+        assert article("$before<p>$two<br>$altered</p>$after")?.text.contains("Publisher directory")
+    }
+    for block in ["<p>$copy</p>", "<p>Our first reading. $three</p>", "<pre>$three</pre>",
+        "<blockquote><p>$three</p></blockquote>", "<ol><li><p>$three</p></li></ol>",
+        "<p itemprop='articleBody'>$three</p>", "<p>$three<br>Editorial note</p>"] {
+        assert article("$before$block$after")?.text.contains("Publisher directory")
+    }
+    let verse = copy.replace(lead, "The long blue road leads home")
+    assert article("$before<p>$verse<br>$verse<br>$verse<br>$verse<br>$verse<br>$verse<br>$verse<br>$verse</p>$after")?.text.contains("blue road")
+    let rows = copy.replace("Events<br>Weather<br>Sports<br>Markets<br>Home<br>Culture",
+        "$lead<br>$lead<br>$lead<br>$lead<br>$lead<br>$lead")
+    assert article("$before<p>$rows<br>$rows<br>$rows</p>$after")?.text.contains("Publisher directory")
+}

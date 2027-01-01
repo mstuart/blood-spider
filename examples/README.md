@@ -160,6 +160,16 @@ python3 examples/verify_story.py examples/marsh-update.html
 
 Expect `status` to be `recovered`. Compare the original empty article with the third paragraph in `retry.excerpt`. For an ordinary story, try `examples/article.html`. Its report has `status` set to `ordinary` and `retry` set to `null`.
 
+### Check a saved page with no scripts
+
+The [shoreline guide](articles/saved-guide.html) has a loading screen and a saved story. Try the experimental reader from this branch.
+
+```sh
+python3 examples/verify_story.py examples/articles/saved-guide.html
+```
+
+Expect `original.exit` to be `1` and `retry.blocks` to be `4`. Check that the excerpt starts with “Choose a spot” and leaves out the editor’s reminder. Compare the headline in the page metadata with the `h1` in the saved story before you quote it.
+
 ## Handle an empty result
 
 Try the same product baseline on a ferry schedule.

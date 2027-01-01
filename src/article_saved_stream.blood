@@ -1,0 +1,149 @@
+namespace spider
+
+// Some offline copies omit every script and boundary comment. Only use
+// a single article declaration from the original head as corroboration.
+priv fn saved_stream_title(page: bsoup.Soup, meta: bsoup.Node) -> str {
+    let head = page.parent(meta) ?? return ""
+    if page.name(head) != "head" || inactive_markup(page, head) || inactive_markup(page, meta) ||
+        page.attrs(meta).len() != 2 { return "" }
+    let parent = page.parent(head) ?? return ""
+    if parent != page.root() && (page.name(parent) != "html" ||
+        page.parent(parent) != .Some(page.root()) || inactive_markup(page, parent)) { return "" }
+    let raw = page.attr(meta, "content") ?? return ""
+    if raw.len() > 8192 { return "" }
+    let node = json_input(raw) ?? return ""
+    let context = article_ld_field(node, "@context")
+    if (context != "https://schema.org" && context != "http://schema.org") ||
+        article_kind(article_ld_field(node, "@type")).is_empty() { return "" }
+    article_ld_field(node, "headline")
+}
+
+priv fn saved_only_child(page: bsoup.Soup, root: bsoup.Node) -> Option<bsoup.Node> {
+    let found: Option<bsoup.Node> = .None
+    for child in page.children(root) {
+        if page.kind(child) is .Text && page.data(child).trim().is_empty() { continue }
+        if found is .Some(_) || !(page.kind(child) is .Tag) { return .None }
+        found = .Some(child)
+    }
+    found
+}
+
+// Require a visible loading landmark, with nothing in it except empty
+// layout boxes. A real button, link or status message disqualifies it.
+priv fn saved_loading_main(page: bsoup.Soup, slot: bsoup.Node) -> Option<bsoup.Node> {
+    let cursor = page.next_sibling(slot)
+    while cursor is .Some(blank) {
+        if !(page.kind(blank) is .Text) || !page.data(blank).trim().is_empty() { break }
+        cursor = page.next_sibling(blank)
+    }
+    let main = cursor ?? return .None
+    if page.name(main) != "main" || page.attrs(main).len() != 1 || !stream_visible(page, main) { return .None }
+    let count = 0u64
+    let pulsing = 0u64
+    for node in page.descendants(main) {
+        if page.kind(node) is .Text && page.data(node).trim().is_empty() { continue }
+        count += 1
+        if count > 64 || !stream_skeleton(page, node) { return .None }
+        for token in signal(page, node, "class", "").split_whitespace() {
+            if token == "animate-pulse" { pulsing += 1; break }
+        }
+    }
+    if pulsing < 2 { return .None }
+    .Some(main)
+}
+
+priv struct SavedStory {
+    main: bsoup.Node
+    heading: bsoup.Node
+    content: bsoup.Node
+    title: str
+}
+
+priv fn saved_story(page: bsoup.Soup) -> Option<SavedStory> {
+    let body: Option<bsoup.Node> = .None
+    let loading: Option<bsoup.Node> = .None
+    let main: Option<bsoup.Node> = .None
+    let heading: Option<bsoup.Node> = .None
+    let target = ""
+    let title = ""
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if page.kind(node) is .Comment { return .None }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "script" || tag == "article" { return .None }
+        if tag == "body" {
+            if body is .Some(_) || !stream_body(page, node) { return .None }
+            body = .Some(node)
+        }
+        if tag == "meta" && signal(page, node, "name", "").eq_ignore_ascii_case("script:ld+json") {
+            if !title.is_empty() || body is .Some(_) { return .None }
+            title = saved_stream_title(page, node)
+            if title.len() < 15 { return .None }
+        }
+        if tag == "main" && loading != .Some(node) && main != .Some(node) { return .None }
+        if tag == "h1" {
+            if heading is .Some(_) || main is .None { return .None }
+            heading = .Some(node)
+        }
+        let id = page.attr(node, "id") ?? continue
+        if id.starts_with("P:") { return .None }
+        if id.starts_with("B:") {
+            if tag != "template" || body is .None || page.parent(node) != body ||
+                page.attrs(node).len() != 1 || !target.is_empty() { return .None }
+            target = stream_target(page, node)
+            if target.is_empty() { return .None }
+            loading = saved_loading_main(page, node)
+            if loading is .None { return .None }
+        } else if id.starts_with("S:") {
+            if main is .Some(_) || id != target || page.parent(node) != body ||
+                page.attrs(node).len() != 2 || !stream_segment(page, node) ||
+                page.attr(node, "hidden") != .Some("") { return .None }
+            let content = saved_only_child(page, node) ?? return .None
+            let skeleton = loading ?? return .None
+            let classes = page.attr(skeleton, "class") ?? return .None
+            if classes.trim().is_empty() || classes.len() > 512 || page.name(content) != "main" ||
+                page.attr(content, "class") != .Some(classes) || page.attrs(content).len() != 1 ||
+                !stream_visible(page, content) { return .None }
+            main = .Some(content)
+        }
+    }
+    let owner = main ?? return .None
+    let h1 = heading ?? return .None
+    let parent = page.parent(h1) ?? return .None
+    if parent != owner && (page.name(parent) != "header" || page.parent(parent) != main ||
+        inactive_markup(page, parent) || md_offscreen(page, parent) || page.has_attr(parent, "role") ||
+        page.has_attr(parent, "popover")) { return .None }
+    if title.is_empty() || !stream_visible(page, h1) || clean_spaces(page.text(h1)) != title { return .None }
+    let content: Option<bsoup.Node> = .None
+    let found = false
+    for child in page.children(owner) {
+        if child == h1 || child == parent { found = true; continue }
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag != "div" && tag != "section" { continue }
+        if article_bonus(tag, article_marker(page, child), signal(page, child, "itemprop", "")) < 65 { continue }
+        if !found || content is .Some(_) || !stream_visible(page, child) { return .None }
+        content = .Some(child)
+    }
+    let selected = content ?? return .None
+    .Some(SavedStory { main: owner, heading: h1, content: selected, title: move title })
+}
+
+priv fn recover_saved_story(page: bsoup.Soup, mut story: Article) fails { ArticleLimit } {
+    let .Some(source) = saved_story(page) else { return }
+    let retry = Reading { stream: StreamEvidence { enabled: true } }
+    stream_heading(page, source.heading, mut retry)
+    read_blocks(page, mut retry, .Some(source.content))?
+    finish_passage(mut retry, "body")?
+    if retry.page_headings != 1 || retry.prose_blocks < 4 { return }
+    let span = Region { end: retry.lines.len() }
+    article_passages(mut retry, span, source.title)
+    let roots = Map.new<bsoup.Node, u64>()
+    roots.insert(source.main, 1)
+    if !stream_story(page, retry, roots) { return }
+    story.title = source.title.clone()
+    story.text = move retry.story.text
+    story.blocks = retry.story.blocks
+}

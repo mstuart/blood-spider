@@ -90,3 +90,50 @@ priv fn focus_product_widgets(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<b
         }
     }
 }
+
+// Some templates store variant images as plain text in a concealed
+// definition list. Never treat a linked image or a caption as a raw field.
+priv fn focus_image_pair(page: bsoup.Soup, scan: FocusPage, owner: u64, i: u64) -> bool {
+    let term = scan.spans[scan.runs[i].span]
+    let value = scan.spans[scan.runs[i+1].span]
+    if term.parent != owner || value.parent != owner || term.end-term.first != 1 ||
+        value.end-value.first != 1 || page.name(term.node) != "dt" || page.name(value.node) != "dd" {
+        return false
+    }
+    let url = page.data(scan.runs[i+1].node).trim()
+    if url.len() > 2048 || (!url.starts_with("https://") && !url.starts_with("http://")) ||
+        !(url.ends_with(".jpg") || url.ends_with(".jpeg") || url.ends_with(".png") || url.ends_with(".webp")) {
+        return false
+    }
+    for j in 0..url.len() {
+        if std.text.is_ascii_space(url.byte(j)) { return false }
+    }
+    true
+}
+
+// Require retained prose before the list and three consecutive fields.
+// Keep other specifications in the same list, even between image groups.
+priv fn focus_image_fields(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<bool>) {
+    let prose = false
+    let at = 0u64
+    for index in scan.hidden_lists {
+        let list = scan.spans[index]
+        if list.end-list.first < 6 || (list.flags & (1 | 2 | 4 | 8 | 512 | 4096)) != 0 { continue }
+        while !prose && at < list.first {
+            let flags = scan.spans[scan.runs[at].span].flags
+            if keep[at] && (flags & 256) != 0 && scan.sums[at+1].long > scan.sums[at].long &&
+                focus_has_text(page.data(scan.runs[at].node)) { prose = true }
+            at += 1
+        }
+        if !prose { continue }
+        let i = list.first
+        while i+1 < list.end {
+            let first = i
+            while i+1 < list.end && focus_image_pair(page,scan,index,i) { i += 2 }
+            if i-first >= 6 {
+                for j in first..i { keep[j] = false }
+            }
+            if i == first { i = focus_list_peer(scan,index,i).end }
+        }
+    }
+}

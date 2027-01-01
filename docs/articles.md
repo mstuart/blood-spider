@@ -77,11 +77,29 @@ The first command reports `"blocks":0` and exits with code `1`. Retry the same f
 
 Look for the volunteers’ bird count in the third paragraph. A separate hidden note stays out of the result. Omit `--text` to check the author and block count.
 
-The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. For an empty result, Spider can recognize a limited set of React placement instructions in saved HTML. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
+The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. When the body is empty, check what the saved file contains.
+
+**The file still has placement instructions.** Spider recognizes a limited set of React instructions. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
 
 If the saved page contains loading boxes, look between the template and its closing marker. In this checkout, the retry accepts up to 16 empty `div` elements in that space, including nested boxes and siblings. The boxes can have a class. Text, a button or an ID in any box stops the retry. For example, a headline placeholder followed by an empty body placeholder can resolve, but a visible **Retry** button means the page needs review.
 
-A retry needs one substantial headline that agrees with the page title, at least four substantial paragraphs, and a common source for the selected text. A missing instruction, ambiguous heading, or unsupported script can leave the body empty. Keep the original file for review. Use a browser to save the rendered page if the body arrives in a later request.
+The headline must agree with the page title. An ambiguous heading, a missing instruction or an unsupported script can leave the body empty.
+
+**The archive removed scripts and comments.** In this checkout, the retry can also read a saved guide if the file has all of these clues.
+
+- A template points to a single saved fragment. The next `main` contains only empty loading boxes, including at least two marked `animate-pulse`.
+- The fragment has a matching `main` with the same classes. It contains a single headline followed by a marked article body.
+- A `meta` element named `script:ld+json` in the original head declares a Schema.org article. Its headline matches the saved headline exactly. Spider uses that headline for the recovered title.
+
+Try the [shoreline guide](../examples/articles/saved-guide.html) with the experimental build.
+
+```sh
+./spider article examples/articles/saved-guide.html --resolve-streams
+```
+
+Expect the title “How to photograph a changing shoreline” and four blocks. The editor’s note stays hidden. Without the flag, the title is “Field notes from the harbor” and the body is empty.
+
+Both paths require at least four substantial paragraphs and a common source for the selected text. Keep the original file for review. A recovered fragment can differ from the page a visitor would see. If the story arrives in a later request, save the rendered page in a browser.
 
 | Input                            | How to opt in                            |
 | -------------------------------- | ---------------------------------------- |

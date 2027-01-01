@@ -400,7 +400,16 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let headlines = frame.headlines
     let before = frame.before
     let cost = frame.cost
+    let menu = tag == "p" && state.breaks >= 64 && state.breaks <= 512 && state.linked > 0 &&
+        state.story_depth == 1 && !frame.gallery && !frame.linked && state.previews.parent is .None &&
+        start == state.lines.len() && repeated_menu(page, child, state.buffer, state.breaks)
     finish_passage(mut state, tag)?
+    if menu && state.lines.len() == start + 1 {
+        // Defer exclusion until the selected region has independent prose.
+        state.lines[start].listed = true
+        state.lines[start].preview = true
+        state.previews.found = true
+    }
     if (tag == "ul" || tag == "ol") && !frame.gallery && !frame.linked && state.previews.parent is .None {
         note_article_list(page, child, start, mut state.lines)
     }

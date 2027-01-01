@@ -594,6 +594,7 @@ jobs:
           python3 -IBS benchmarks/reader_throughput/check70.py "$sha"
           sh benchmarks/wcxb/boundaries/verify.sh
           python3 -IBS benchmarks/reader_examples/review.py
+          python3 -IBS benchmarks/reader_examples/test_paired.py
           python3 -IBS benchmarks/reader_examples/paired.py
           python3 -IBS benchmarks/reader_examples/article_session.py --verify benchmarks/reader_examples/session.json
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json

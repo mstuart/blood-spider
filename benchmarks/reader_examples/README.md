@@ -115,6 +115,7 @@ Run these commands from the repository root with Python 3.12. The saved checks r
 d=benchmarks/reader_examples
 python3 -IBS "$d/check.py"
 python3 -IBS "$d/test_check.py"
+python3 -IBS "$d/test_paired.py"
 python3 -IBS "$d/paired.py"
 python3 -IBS "$d/article_session.py" --verify "$d/session.json"
 ```

@@ -9,6 +9,7 @@ import threading
 
 BINARY = Path(sys.argv[1]).resolve()
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/article.html"
+GUIDE = EXAMPLE.parent / "articles/saved-guide.html"
 TEXT = ("The ferry will leave West Pier at 21:30 on Fridays from July.\n\n"
         "Tickets for the new crossing go on sale on Monday.")
 PAGES = {
@@ -44,7 +45,22 @@ story = json.loads(run("article", EXAMPLE))
 assert story == dict(title="Harbor ferry adds an evening crossing", author="Ada Lane",
                      published="2026-06-18T09:00:00Z", canonical="https://example.org/harbor/ferry",
                      text=TEXT, blocks=2)
+assert run("article", GUIDE, "--text", status=1) == ""
+guide = json.loads(run("article", GUIDE, "--resolve-streams"))
+assert guide["title"] == "How to photograph a changing shoreline"
+assert guide["blocks"] == 4 and "Editor reminder" not in guide["text"]
+assert guide["text"].startswith("Choose a spot") and guide["text"].endswith("the sand has shifted.")
 with tempfile.TemporaryDirectory() as tmp:
+    saved = GUIDE.read_text()
+    variant = Path(tmp) / "guide.html"
+    for changed in (
+        saved.replace("<h1>How to photograph", "<h1>How to sketch"),
+        saved.replace('<main class="reader">', '<main class="reader"><button>Open</button>', 1),
+    ):
+        assert changed != saved
+        variant.write_text(changed)
+        assert run("article", variant, "--resolve-streams", "--text", status=1) == ""
+
     file = Path(tmp) / "out.txt"
     assert run("article", EXAMPLE, "--text", "--output", file) == ""
     assert file.read_text() == TEXT + "\n"

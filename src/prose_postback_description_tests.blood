@@ -48,6 +48,8 @@ test "prose rejects ambiguous, hidden and interactive postback descriptions" {
         tabs.replace(parts, "$parts<p><button>Go</button></p>"), tabs.replace(parts, "$parts<p hidden>Draft</p>"),
         "$tabs<input type='text'>", "$tabs<input type='password'>", "$tabs<textarea>Draft</textarea>",
         "$tabs<select><option>A</option></select>", "$tabs<fieldset></fieldset>", "$tabs<input type='radio'>",
+        "$tabs<div class='login' role='dialog'><input type='email'></div>",
+        "$tabs<div id='signIn'><div role='dialog'><input type='email'></div></div>",
         "$tabs<div contenteditable>Draft</div>", "$tabs<div class='login'><input type='email'></div>"] {
         let html = "$start$inside</form>"
         assert prose_text(html)?.is_empty()

@@ -36,11 +36,17 @@ priv fn prose_description_widget(page: bsoup.Soup, node: bsoup.Node, form: bsoup
     if kind != "button" && kind != "text" && kind != "radio" && kind != "email" { return false }
     if kind == "text" && prose_postback_widget(page, node, form, "quantity") { return true }
     if (kind == "button" || kind == "email") && prose_postback_widget(page, node, form, "subscribe") { return true }
+    // A dialog can itself be a login prompt or sit inside an account
+    // widget. Keep checking its ancestors before accepting the control.
     let cursor = node
+    let dialog = false
     for _ in 0..16 {
         cursor = page.parent(cursor) ?? return false
-        if cursor == form { return false }
-        if signal(page, cursor, "role", "") == "dialog" { return true }
+        if cursor == form { return dialog }
+        for key in ["id", "class"] {
+            if prose_form_widget(signal(page, cursor, key, ""), true) { return false }
+        }
+        if signal(page, cursor, "role", "") == "dialog" { dialog = true }
     }
     false
 }

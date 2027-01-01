@@ -294,12 +294,15 @@ jobs:
           python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
           python3 -IBS "$w/footprint.py" --report "$w/all53.json" --verify "$w/retained53.json"
           python3 -IBS "$w/footprint.py" --report "$w/all54.json" --verify "$w/retained54.json"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/cpu52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed53.json" --pair 52-53 --verify "$w/paired53.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed54.json" --pair 53-54 --verify "$w/paired54.json"
           python3 -IBS "$w/check_sample.py"
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
           python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
+          python3 -IBS benchmarks/header_controls/test_named.py
+          python3 -IBS benchmarks/header_controls/named.py --verify
           python3 -IBS benchmarks/header_controls/test.py
           python3 -IBS benchmarks/header_controls/run.py --verify benchmarks/header_controls/results.json
           python3 -IBS benchmarks/numbered_code/run.py --verify benchmarks/numbered_code/numbered53.json

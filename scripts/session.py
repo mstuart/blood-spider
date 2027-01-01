@@ -9,7 +9,9 @@ import tempfile
 import threading
 from http.server import ThreadingHTTPServer
 
-from browser import ROOT, RULES, Site
+from browser import RULES, Site
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():

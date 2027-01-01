@@ -66,6 +66,7 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts49.json" "$d/layouts50.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts50.json" "$d/layouts52.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts52.json" "$d/layouts53.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts53.json" "$d/layouts54.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
@@ -79,6 +80,7 @@ jobs:
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts50.json" --against "$p/layouts49.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts52.json" --against "$p/layouts50.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts53.json" --against "$p/layouts52.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts54.json" --against "$p/layouts53.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -100,6 +102,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts50.json" --against "$r/layouts49.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts52.json" --against "$r/layouts50.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts53.json" --against "$r/layouts52.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts54.json" --against "$r/layouts53.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
@@ -252,6 +255,7 @@ jobs:
           python3 -IBS "$t/development.py" --verify "$t/layouts50.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts52.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts53.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts54.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -283,12 +287,16 @@ jobs:
           python3 -IBS "$w/paired.py" --mixed "$w/mixed50.json" --pair 49-50 --verify "$w/paired50.json"
           python3 -IBS "$w/mixed.py" --pair 50-52 --verify "$w/mixed52.json"
           python3 -IBS "$w/mixed.py" --pair 52-53 --verify "$w/mixed53.json"
+          python3 -IBS "$w/mixed.py" --pair 53-54 --verify "$w/mixed54.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all52.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all53.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all54.json"
           python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
           python3 -IBS "$w/footprint.py" --report "$w/all53.json" --verify "$w/retained53.json"
+          python3 -IBS "$w/footprint.py" --report "$w/all54.json" --verify "$w/retained54.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed53.json" --pair 52-53 --verify "$w/paired53.json"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed54.json" --pair 53-54 --verify "$w/paired54.json"
           python3 -IBS "$w/check_sample.py"
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
           python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
@@ -419,6 +427,12 @@ jobs:
           "$py" scripts/documents.py ./spider --test-ocr
           "$py" -B scripts/document_chart_levels.py
           "$py" -B scripts/document_equations.py
+          python3 -IBS benchmarks/office_values/test.py
+          python3 -IBS benchmarks/office_values/run.py --verify benchmarks/office_values/results.json
+          python3 -IBS benchmarks/block_placement/test.py
+          python3 -IBS benchmarks/block_placement/run.py --verify benchmarks/block_placement/placement52.json
+          python3 -IBS benchmarks/block_placement/test_titles.py
+          python3 -IBS benchmarks/block_placement/titles.py --verify benchmarks/block_placement/titles54.json
           "$py" scripts/ops.py ./spider
           python3 scripts/bindings.py ./spider
       - run: python3 scripts/pipeline.py ./spider

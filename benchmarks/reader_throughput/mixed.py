@@ -30,6 +30,7 @@ PAIRS = {
     "49-50": {"baseline": "spider 0.49.0", "spider": "spider 0.50.0"},
     "50-52": {"baseline": "spider 0.50.0", "spider": "spider 0.52.0"},
     "52-53": {"baseline": "spider 0.52.0", "spider": "spider 0.53.0"},
+    "53-54": {"baseline": "spider 0.53.0", "spider": "spider 0.54.0"},
 }
 ARCHIVE = "trafilatura_md"
 

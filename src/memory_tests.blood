@@ -144,7 +144,7 @@ test "memory validates the count before replaying any oversized history" {
     assert (try read_memory(r#"{"version":1,"approved":[]}"#)) is .Err(MemoryError.Count)
 }
 
-priv const CELL_SCHEMA: str = r#"{"rows":"tbody tr","key":"id","fields":[
+priv const CELL_SCHEMA: str = r#"{"rows":"tbody tr[data-key]","key":"id","fields":[
     {"name":"id","css":":scope","attr":"data-key"},
     {"name":"cost","css":"td:nth-child(1)","type":"integer"},
     {"name":"tax","xpath":"./td[2]","type":"integer"}]}"#

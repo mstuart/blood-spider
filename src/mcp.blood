@@ -61,7 +61,7 @@ pub fn serve_mcp() -> u8 needs { std.sys.Stdio } {
             mcp.Tool.new("spider_read", READ_DESCRIPTION.clone(), mcp.Schema.parse(READ_INPUT)?),
             mcp.Tool.new("spider_compare", "Compare two HTML documents by row key, showing changes and uncertain matches.", mcp.Schema.parse(COMPARE_INPUT)?),
         ])?
-        let session = mcp.Session.new(mcp.Session.Config.new("blood-spider", "0.59.0"), move catalog)?
+        let session = mcp.Session.new(mcp.Session.Config.new("blood-spider", "0.60.0"), move catalog)?
         let runner = mcp.stdio.Runner.new()
         while runner.next(mut session)? is .Some(event) {
             match move event {

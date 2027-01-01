@@ -220,6 +220,18 @@ python3 -IBS "$d/steady.py" --verify "$d/repeat59.json"
 python3 -IBS "$d/steady.py" --through 0.59 /path/to/spider-0.57 /path/to/spider-0.58 /path/to/spider-0.59 > batch59.json
 ```
 
+## Separate column groups
+
+If the source omits `</colgroup>`, the second column group can appear inside the first. Use `--repair-html` before selecting direct children such as `table > colgroup::attr(id)`. Spider also closes `head` when an explicit `body` starts directly inside it at the document level.
+
+Across [25 synthetic queries](colgroups60.json), CSS and XPath each returned 25 exact results after repair, up from nine in 0.59. The default returned six in both versions. lxml matched all 25 expectations and Cheerio matched 24. On `direct-direct` the expected path follows the source’s direct rows. Cheerio inserted a body section instead.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IBS "$d/test_colgroups.py"
+python3 -IBS "$d/colgroups.py" --verify "$d/colgroups60.json"
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

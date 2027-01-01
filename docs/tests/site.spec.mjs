@@ -269,8 +269,13 @@ test("keyboard search opens a reference section and an example", async ({
   await expect(target).toBeInViewport();
   await page.keyboard.press("Control+k");
   await input.fill("missing-qxz");
-  await expect(dialog).toContainText("No results");
+  const status = dialog.getByRole("status");
+  await expect(status).toContainText("No results");
+  await expect(dialog.getByRole("link")).toHaveCount(0);
   await input.fill("Check the price");
+  await expect(status).toContainText("Showing 10 of");
+  await expect(dialog.getByRole("link")).toHaveCount(10);
+  await expect(input).toBeFocused();
   await input.press("ArrowDown");
   const result = dialog.locator('a[href="index.html#example"]');
   await expect(result).toBeFocused();
@@ -351,6 +356,47 @@ test("keyboard search opens an example step under a nested site path", async ({
   );
 });
 
+test("focus leaves the phone menu on Tab and returns after search", async ({
+  page,
+}) => {
+  await page.setViewportSize(mobile);
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "Toggle navigation" });
+  const links = page.getByRole("navigation").getByRole("link");
+  await menu.press("Enter");
+  await expect(links.first()).toBeFocused();
+  await links.last().press("Tab");
+  await expect(page.getByRole("button", { name: "Search docs" })).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.press("Space");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
+test("the table of contents marks the section reached by keyboard", async ({
+  page,
+}) => {
+  await page.goto("/guide.html");
+  const toc = page.getByRole("complementary", { name: "On this page" });
+  const current = toc.locator('[aria-current="location"]');
+  const links = toc.getByRole("link");
+  await links.first().press("Enter");
+  await expect(current).toHaveAttribute(
+    "href",
+    await links.first().getAttribute("href")
+  );
+  await links.nth(1).press("Enter");
+  const heading = page.locator("article h2").nth(1);
+  await expect(heading).toBeFocused();
+  await expect(current).toHaveAttribute(
+    "href",
+    `#${await heading.getAttribute("id")}`
+  );
+});
+
 test("mobile menu expands, collapses and links to the guide", async ({
   page,
 }) => {
@@ -379,6 +425,10 @@ test("mobile menu expands, collapses and links to the guide", async ({
   await page.locator(".jump a").first().click();
   await expect(page).toHaveURL(`/guide.html#${anchor}`);
   await expect(firstHeading).toBeInViewport();
+  await expect(page.locator('.jump [aria-current="location"]')).toHaveAttribute(
+    "href",
+    `#${anchor}`
+  );
 });
 
 for (const width of [320, 390, 860, 1280]) {

@@ -76,9 +76,9 @@ The worker starts `/a` and `/b` together. Whichever finishes first frees a slot 
 
 For [larger windows](../docs/https.md#refill-a-larger-https-window), Spider sends BSR1 with the same four fields as BSW1. BSR1 accepts 17 through 64 page URLs and 1 through 16 active requests. It always uses the pipe. The helper flushes completed responses in input order as soon as all preceding responses are available. It stops admitting queued requests on the same backoff signals. Discard the entire window if any frame is missing or invalid. A helper that predates BSR1 exits on this header. No earlier protocol requires an upgrade.
 
-For [rolling output](../docs/rolling.md#read-https-pages-as-they-arrive), groups of 2 through 16 pages use BSI1 with the same four fields and ordered pipe replies as BSR1. The job count cannot exceed the group size. This includes the last group of a larger window. A single page can still use BSP1. Update the helper with the CLI. An older helper rejects BSI1 before issuing any requests for that group.
+For [rolling output](../docs/rolling.md#read-https-pages-as-they-arrive), groups of 2 through 16 pages use BSI1 by default with the same four fields and ordered pipe replies as BSR1. The job count cannot exceed the group size. This includes the last group of a larger window. A single page can still use BSP1. Update the helper with the CLI. An older helper rejects BSI1 before issuing any requests for that group.
 
-Both BSR1 and BSI1 limit the sum of transferred body bytes to 32 MiB across the window, including bodies already sent to the parent. Spider independently checks that limit and caps the total after decompression at 32 MiB. The usual per-page and header limits still apply. Allow additional memory for headers, connection state and buffers in both processes.
+BSR1, BSI1 and BSM2 limit the sum of transferred body bytes to 32 MiB across the window, including bodies already sent to the parent. Spider independently checks that limit and caps the total after decompression at 32 MiB. The usual per-page and header limits still apply. Allow additional memory for headers, connection state and buffers in both processes.
 
 The protocols use the same response format. Read one binary frame per URL in input order. Each frame starts with seven little-endian unsigned 32-bit integers. The first two are the result code and HTTP status. The remaining five give the byte lengths of `Content-Type`, `Location`, `Retry-After`, `Content-Encoding`, and the body. The corresponding bytes follow in that order without separators. The worker trims header whitespace and removes chunk framing. It leaves content encodings intact. Spider enforces the body limit again after decompression.
 
@@ -99,7 +99,7 @@ If the BSR1 wire limit stops a refill while URLs are still queued, the worker se
 
 ## Opt in to memory-backed window transfers on Linux
 
-For large responses on a trusted Linux host, try the optional worker setting below. Leave it unset for the regular pipe transport. Only the exact value `1` enables it.
+For large responses on a trusted Linux host, try the optional worker setting below. Leave it unset for the regular pipe transport. Set `SPIDER_POOL_MEMFD=1` for fixed windows only. Use `2` for both fixed and rolling windows with a matching worker. All other values leave the feature off.
 
 ```sh
 SPIDER_POOL_MEMFD=1 ./spider crawl https://example.com/ --https-pool ./spider-pool \
@@ -110,6 +110,10 @@ Use this setting only when every process that can inspect your worker's file des
 
 The worker offers this protocol only after receiving the first ordinary request. Descriptor 3 must be free. The kernel must support `memfd_create` and seals against growth, shrinkage and future writes. With older peers, an unavailable descriptor, a file size limit below 32 MiB, missing kernel support or inaccessible `/proc`, the client keeps all bodies on the pipe. The worker always checks TLS and enforces the existing per-response size limits.
 
-When `--window` is set and Spider verifies the store, it sends BSM1 for each page batch of up to 16 URLs, even when the remaining request count fits within `--jobs`. The worker gets at most one active slot per requested URL. Robots requests, including redirected policy checks, and crawls without `--window` still use BSP1.
+For fixed windows, when Spider verifies the store, it sends BSM1 for each page batch of up to 16 URLs, even when the remaining request count fits within `--jobs`. The worker gets at most one active slot per requested URL. Robots requests, including redirected policy checks, and crawls without `--window` still use BSP1.
+
+With `SPIDER_POOL_MEMFD=2` the worker advertises the file as `spider-bsm2`. Spider can then send BSM2 for rolling groups of 2 through 16 URLs. BSM2 takes the four BSI1 fields and uses the same body slots and length cutoff as BSM1. The worker sends frames in input order as each prefix becomes available. A larger group still uses BSR1. A final smaller group may use BSM2.
+
+The client checks the offered file before sending a request. A 0.59 helper ignores the new setting, and a 0.59 CLI ignores the new filename. Either pairing falls back to the pipe. Use `python3 -IB scripts/rolling_store.py ./spider ./spider-pool` from the repository root to test the handoff and fallback.
 
 The optional BSM1 request uses the BSW1 fields. The frame header still gives the full wire body length. Bodies shorter than 65,536 bytes follow their metadata as usual. Larger bodies, including exactly 65,536 bytes, are omitted from the pipe and read from the worker's descriptor 3 at the zero-based frame index times 2,097,152. Only a client that opened and verified the 32 MiB store before the window may send BSM1. Consume all bodies before sending another request, which can reuse their slots. Invalid metadata, failed body reads and timeouts follow the existing error paths. A failed handoff never automatically reissues a window through another protocol. On a Linux host that supports this mode, run `python3 -I -B pool/store.py ./spider-pool` to exercise the opt-in, fallback, limits and slot reuse.

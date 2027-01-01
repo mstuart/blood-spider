@@ -98,6 +98,12 @@ For an identity-based replacement, Spider looks for a unique [saved identity](ad
 
 For identity matches, Spider uses the strongest matching structural score, capped at 95. Earlier field values and the number of supporting snapshots do not raise the score. Any threshold from 75 through 100 is valid. A threshold above 95 keeps all proposed replacements under review. For single-snapshot checks that allow additional label-based recovery, see [review a moved field](adaptive.md).
 
+### When every selector has disappeared
+
+If only a saved identity marker still matches, Spider checks earlier labels against the proposed field before it can recover a value. For example, a saved **Total** label can block a proposal for **Tax** even if a later layout had no label. The earlier field must have the same element type, parent type and context as the candidate.
+
+At `--recover-at 75`, [29 targeted checks](../benchmarks/memory_labels/README.md) returned 18 of 20 valid fields and none of nine wrong fields. Spider 0.59 let through three wrong fields at the same threshold. The two valid fields left for review both changed product names. Test your own examples before enabling automatic recovery.
+
 ### A label disappears and comes back
 
 Suppose a price first appears beside **Total** and you approve a layout with no label. If the same selector now points to **Tax**, Spider withholds the value. A missing label in the newer layout gives no evidence that **Tax** means the same thing as **Total**.

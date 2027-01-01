@@ -52,6 +52,8 @@ The helper sends responses in discovery order. Spider can extract a heading and 
 
 If Spider reports `CrawlError.Limit` on a large HTTPS window, try `--window 16`. At 1.8 MiB per page, only 17 pages fit in a window. A smaller window still requires each page to fit within 2 MiB. Older helpers can report a wire limit as `CrawlError.Transport`. A disconnected helper can also cause that error.
 
+On a trusted Linux host, try [memory-backed transfers](https.md#try-rolling-transfers) for groups of 2 to 16 pages. The default pipe avoids keeping a copy of the response in a shared file. [Compare the time and memory costs](../benchmarks/rolling_store/README.md) before choosing.
+
 Leave off `--rolling` to wait for a complete window before emitting results. A failed exchange then discards that window. A positive robots delay forces serial operation in either mode.
 
 ## Continue after a child request fails

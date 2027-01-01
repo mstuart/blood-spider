@@ -6,6 +6,7 @@ Find [release notes and downloads](https://github.com/mstuart/blood-spider/relea
 
 | Version | What you can do |
 | --- | --- |
+| [0.60](https://github.com/mstuart/blood-spider/releases/tag/v0.60.0) | [Transfer large HTTPS pages](docs/https.md#try-rolling-transfers), [check earlier labels](docs/memory.md#when-every-selector-has-disappeared) and [repair column groups](benchmarks/optional_markup/#separate-column-groups). |
 | [0.59](https://github.com/mstuart/blood-spider/releases/tag/v0.59.0) | [Check a label after it disappears](docs/memory.md#a-label-disappears-and-comes-back), [measure repeated queries](benchmarks/optional_markup/#how-does-a-title-affect-a-repaired-query) and [compare older news stories](benchmarks/legacy_news/). |
 | [0.58](https://github.com/mstuart/blood-spider/releases/tag/v0.58.0) | [Detect a currency switch inside a wrapper](benchmarks/offer_wrappers/), [recover a dropped lease renewal](docs/pipeline.md#connect-another-host) and [compare article and main text readers](benchmarks/prose_regions/) |
 | [0.57](https://github.com/mstuart/blood-spider/releases/tag/v0.57.0) | [Ignore sample links and separate nested prices](benchmarks/optional_markup/#ignore-sample-links-and-separate-nested-prices), [check crossed-out amounts](docs/memory.md) and [handle middleware failures](docs/pipeline.md) |

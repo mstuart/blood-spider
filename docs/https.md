@@ -17,6 +17,10 @@ Here the window holds up to four pages. Spider can use the file even when all fo
 
 Read the [requirements and fallback behavior](../pool/README.md#opt-in-to-memory-backed-window-transfers-on-linux) and [compare HTTPS measurements](../benchmarks/poolstore/README.md). Small responses still use the pipe.
 
+### Try rolling transfers
+
+For [rolling HTTPS](rolling.md#read-https-pages-as-they-arrive), use `SPIDER_POOL_MEMFD=2` with the matching CLI and worker on Linux. Groups of 2 to 16 pages can use the file as soon as each response is ready in order. Larger groups still use the pipe. Setting `1` enables the file for fixed windows only. The same privacy and memory limits apply to both settings.
+
 ## Choose a transport
 
 | Workload                                              | How to run it                                                                                      |

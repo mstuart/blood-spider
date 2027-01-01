@@ -325,6 +325,11 @@ jobs:
           python3 -IBS benchmarks/offer_wrappers/run.py --verify
           python3 -IBS benchmarks/prose_regions/test_run.py
           python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region56.json
+          python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region60.json
+          python3 -IBS benchmarks/optional_markup/test_colgroups.py
+          python3 -IBS benchmarks/optional_markup/colgroups.py --verify benchmarks/optional_markup/colgroups60.json
+          python3 -IBS benchmarks/rolling_store/test.py
+          python3 -IBS benchmarks/rolling_store/run.py --verify benchmarks/rolling_store/results.json
           python3 -IBS benchmarks/optional_markup/test_direct_rows.py
           python3 -IBS benchmarks/optional_markup/direct_rows.py --verify benchmarks/optional_markup/direct_rows55.json
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
@@ -494,6 +499,7 @@ jobs:
           python3 scripts/https.py ./spider ./spider-pool
           python3 -B scripts/window.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_secure.py ./spider ./spider-pool
+          python3 -I -B scripts/rolling_store.py ./spider ./spider-pool
           python3 -IB scripts/rolling_failures.py ./spider ./spider-pool
           python3 -IBS scripts/rolling_budget.py ./spider ./spider-pool
           python3 -I -B scripts/rolling_readers.py ./spider ./spider-pool

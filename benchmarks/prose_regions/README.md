@@ -22,6 +22,12 @@ Trafilatura matched more of the reference on 3,301 pages than plain prose. Spide
 
 The second table gives equal weight to each site within the layout. Main text led on conversational pages. Trafilatura led on the larger normal group. A single reader choice can lose text even when the overall average improves.
 
+## What changed in 0.60?
+
+In the [0.60 replay](region60.json), one page changed in each mode. Deeply nested inline elements previously exceeded the reader's depth limit. Both modes now returned the 4,195 reference words on that page, including all 4,192 four-word sequences. The other 5,592 outputs and statuses stayed the same.
+
+Across the same sites, prose reached 0.7098 word F1 and prose with a title reached 0.7109. Both still returned no text on 294 pages and both trailed the earlier main-text and Trafilatura runs. These are development results on previously inspected pages.
+
 ## Check the results
 
 The [protocol](PROTOCOL.md) fixes both modes, the input order and the [two earlier comparisons](../regions/). From the repository root, use the Python standard library to verify every recorded score.
@@ -30,11 +36,12 @@ The [protocol](PROTOCOL.md) fixes both modes, the input order and the [two earli
 d=benchmarks/prose_regions
 python3 -IBS "$d/test_run.py"
 python3 -IBS "$d/run.py" --verify "$d/region56.json"
+python3 -IBS "$d/run.py" --verify "$d/region60.json"
 ```
 
 For a new run, follow the [region study setup](../regions/README.md) for the complete licensed file and pinned Python packages. Set `FULL` to the path of `webmainbench.jsonl.gz`. Use `--measure` with a new path to compare another build. Use `--replay` to require that every output hash, status and count stays the same.
 
 ```sh
 python3 -B "$d/run.py" --full "$FULL" --spider ./spider --measure local-readers.json
-python3 -B "$d/run.py" --full "$FULL" --spider ./spider --replay "$d/region56.json"
+python3 -B "$d/run.py" --full "$FULL" --spider ./spider --replay "$d/region60.json"
 ```

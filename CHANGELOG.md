@@ -1,15 +1,17 @@
-# Blood Spider 0.59.0
+# Blood Spider 0.60.0
 
-## Review a field when a different label appears
+## Keep a changed label out of a recovered price
 
-Suppose you approve two layouts, one with **Total** and one without a label. If the selector later matches **Tax**, [layout memory](https://github.com/mstuart/blood-spider/blob/v0.59.0/docs/memory.md#a-label-disappears-and-comes-back) can now flag the change even when the newest snapshot has no label.
+When all saved selectors disappear, an earlier label can now block a conflicting match based on an identity marker. With `--recover-at 75`, Spider kept 18 of 20 valid fields and accepted none of nine wrong fields in [29 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/memory_labels). It previously accepted three wrong fields. The two product name changes still need review.
 
-In [29 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/memory_labels), the default policy let through none of nine wrong fields, down from three. It also withheld 11 of 20 valid fields, one more than before. Setting `--recover-at 75` accepted 18 valid fields and three wrong ones. Review suggestions before enabling automatic recovery.
+## Choose a transfer mode for large responses
 
-## Run repeated queries on repaired tables
+On trusted Linux hosts, `SPIDER_POOL_MEMFD=2` lets rolling HTTPS crawls use a shared file for groups of 2 through 16 pages. The default remains the pipe. Review the [privacy implications](https://github.com/mstuart/blood-spider/blob/v0.60.0/docs/https.md#transfer-large-responses-on-linux) first.
 
-With a `title` before the table, CSS and XPath queries used less CPU in [both measurements](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/optional_markup#how-does-a-title-affect-a-repaired-query). Results varied on other layouts. XPath took longer by wall time on a table with omitted closing tags.
+With a window of four, paired throughput improved by 1.81× on 1.8 MiB pages in [local HTTPS tests](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/rolling_store). With a window of 16 the shared file used more memory, and 8 KiB pages lost throughput.
 
-## Choose a reader for older news
+## Read column groups and deeply nested prose
 
-In a separate [study of 276 articles](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/legacy_news), Spider 0.58 averaged 0.6495 word F1 across sites and Trafilatura averaged 0.8956. Check sample output on your own pages before committing to a reader.
+Use `--repair-html` for tables with missing column group end tags. CSS and XPath each matched [25 expected answers](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/optional_markup#separate-column-groups), up from nine. Default results stayed the same.
+
+The prose reader now handles a deep chain of unrecognized inline elements. One page changed on [5,593 development pages](https://github.com/mstuart/blood-spider/tree/v0.60.0/benchmarks/prose_regions). It recovered all 4,195 reference words. Another 294 pages still returned no prose.

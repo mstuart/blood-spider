@@ -1,4 +1,4 @@
-"""Replay the same 0.58 memories in both CLIs. Only published data counts as accepted."""
+"""Replay the same 0.58 memories in two or three CLIs. Only published data counts as accepted."""
 import argparse
 import hashlib
 import json
@@ -7,9 +7,23 @@ import re
 import subprocess
 import tempfile
 
-ARCHIVE = Path(__file__).with_name("results.json")
-VERSIONS = ("0.58.0", "0.59.0")
-COLUMNS = ["lxml"] + [f"{v}/{m}" for v in VERSIONS for m in ("default", "75")]
+LXML = "6.1.1"
+LEGACY = ("0.58.0", "0.59.0")
+CURRENT = LEGACY + ("0.60.0",)
+ARCHIVES = {
+    LEGACY: Path(__file__).with_name("results.json"),
+    CURRENT: Path(__file__).with_name("results-0.60.json"),
+}
+# Check the recorded builds even when the executables are unavailable.
+RECORDED = {
+    "0.58.0": "97f0d5c223c2268a2c99ab74aaa4bb7bc9603086984cf7645ba478bf5b4067e3",
+    "0.59.0": "92e49715f98c8d7a1edb1d5bd0e778f72b068b4bb50d1a727fbc5122871952e6",
+    "0.60.0": "9d983ddbad77d83ea6f8a1f757a1aa4a8603874b5e30d61e57d07989a01fe742",
+}
+
+
+def columns(versions):
+    return ["lxml"] + [f"{v}/{m}" for v in versions for m in ("default", "75")]
 
 
 def page(kind, label, css, marker, value):
@@ -73,8 +87,19 @@ def extract(binary, html, memory, flags):
     return status
 
 
+def check_binaries(binaries):
+    versions = {len(v): v for v in ARCHIVES}.get(len(binaries))
+    if not versions or any(invoke(b, "--version").stdout.strip() != "spider " + v
+                           for b, v in zip(binaries, versions)):
+        raise ValueError("supply 0.58.0, 0.59.0 and optionally 0.60.0 in order")
+    return versions
+
+
 def measure(root, binaries):
+    versions = check_binaries(binaries)
     from lxml import html, __version__
+    if __version__ != LXML:
+        raise ValueError(f"expected lxml {LXML}, found {__version__}")
     source, schema, memory = [root / name for name in ("page.html", "schema.json", "memory.json")]
     previous = binaries[0]
     results = {}
@@ -101,18 +126,19 @@ def measure(root, binaries):
         results[name] = ["ok" if matches else "missing"] + [
             extract(binary, source, memory, flags) for binary in binaries
             for flags in ([], ["--recover-at", "75"])]
-    hashes = {v: hashlib.sha256(b.read_bytes()).hexdigest() for v, b in zip(VERSIONS, binaries)}
-    return dict(lxml=__version__, sha256=hashes, fixtures=fixture_digest(), columns=COLUMNS,
-                counts=summarize(results), results=results)
+    hashes = {v: hashlib.sha256(b.read_bytes()).hexdigest() for v, b in zip(versions, binaries, strict=True)}
+    return dict(lxml=__version__, sha256=hashes, fixtures=fixture_digest(), columns=columns(versions),
+                counts=summarize(results, versions), results=results)
 
 
-def summarize(results):
+def summarize(results, versions):
+    size = len(columns(versions))
     truth = {name: valid for name, valid, _, _ in cases()}
     if results.keys() != truth.keys():
         raise ValueError("case coverage")
-    totals = {key: [0] * len(COLUMNS) for key in ("correct", "wrong", "valid_review", "unsafe_withheld")}
+    totals = {key: [0] * size for key in ("correct", "wrong", "valid_review", "unsafe_withheld")}
     for name, row in results.items():
-        if not isinstance(row, list) or len(row) != len(COLUMNS):
+        if not isinstance(row, list) or len(row) != size:
             raise ValueError(name)
         for i, status in enumerate(row):
             allowed = ("ok", "missing") if i == 0 else ("ok", "candidate", "drift", "recovered")
@@ -126,33 +152,66 @@ def summarize(results):
     return totals
 
 
-def verify(report):
-    if (report["columns"] != COLUMNS or report["fixtures"] != fixture_digest()
-            or report["sha256"].keys() != set(VERSIONS)
-            or not all(re.fullmatch("[0-9a-f]{64}", h) for h in report["sha256"].values())
-            or not re.fullmatch(r"\d+\.\d+\.\d+", report["lxml"])
-            or report["counts"] != summarize(report["results"])):
+def expected_row(name):
+    # Fixed regression expectations, independent of the measured totals.
+    direct = "/direct/" in name
+    old = ["ok", "ok"] if direct else ["candidate", "recovered"]
+    drift = ["drift", "drift"]
+    middle = drift if name.endswith(("/wrong", "/new-product")) else old
+    latest = drift if name.endswith("/retired-wrong") else middle
+    return ["ok" if direct else "missing"] + old + middle + latest
+
+
+def verify(report, versions=None, *, recorded=False):
+    if versions is None:
+        versions = next((v for v in ARCHIVES if report["columns"] == columns(v)), None)
+    if versions not in ARCHIVES or report["columns"] != columns(versions):
+        raise ValueError("unexpected reader versions or order")
+    hashes = report["sha256"]
+    if (report["fixtures"] != fixture_digest() or report["lxml"] != LXML
+            or hashes.keys() != set(versions) or len(set(hashes.values())) != len(versions)
+            or not all(re.fullmatch("[0-9a-f]{64}", h) for h in hashes.values())
+            or report["counts"] != summarize(report["results"], versions)):
         raise ValueError("archive metadata or counts")
+    for version, digest in hashes.items():
+        if (recorded or digest in RECORDED.values()) and digest != RECORDED[version]:
+            raise ValueError(f"incorrect build for {version}")
+    for name, row in report["results"].items():
+        if row != expected_row(name)[:len(report["columns"])]:
+            raise ValueError(f"unexpected result for {name}: {row}")
+
+
+def archive_versions(path):
+    return next((v for v, p in ARCHIVES.items() if p.resolve() == path.resolve()), None)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binaries", type=Path, nargs="*", help="0.58.0 then 0.59.0")
-    parser.add_argument("--verify", action="store_true", help="check archived results offline")
-    parser.add_argument("--output", type=Path, default=ARCHIVE)
+    parser.add_argument("binaries", type=Path, nargs="*", help="0.58.0, 0.59.0 and optionally 0.60.0")
+    parser.add_argument("--verify", action="store_true", help="check both archives or --output offline")
+    parser.add_argument("--output", type=Path, help="save a fresh run or verify one report")
     args = parser.parse_args()
     if args.verify:
-        report = json.loads(args.output.read_text())
+        if args.binaries:
+            parser.error("--verify reads saved reports only")
+        for path in [args.output] if args.output else ARCHIVES.values():
+            report = json.loads(path.read_text())
+            stored = archive_versions(path)
+            verify(report, stored, recorded=bool(stored))
+            print(report["columns"], report["counts"])
     else:
+        if args.output and archive_versions(args.output):
+            parser.error("choose a separate output file to preserve the recorded runs")
         binaries = [path.resolve() for path in args.binaries]
-        if [invoke(b, "--version").stdout.strip() for b in binaries] != ["spider " + v for v in VERSIONS]:
-            parser.error("supply the 0.58.0 and 0.59.0 binaries in that order")
-        with tempfile.TemporaryDirectory() as tmp:
-            report = measure(Path(tmp), binaries)
-    verify(report)
-    if not args.verify:
-        # Keep each probe on one line for review.
-        rows = ",\n    ".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in report["results"].items())
-        header = json.dumps({k: v for k, v in report.items() if k != "results"})
-        args.output.write_text(header[:-1] + ',\n  "results": {\n    ' + rows + '\n  }\n}\n')
-    print(report["columns"], report["counts"])
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                report = measure(Path(tmp), binaries)
+            verify(report)
+        except ValueError as error:
+            parser.error(str(error))
+        if args.output:
+            # Keep each probe on one line for review.
+            rows = ",\n    ".join(f"{json.dumps(k)}: {json.dumps(v)}" for k, v in report["results"].items())
+            header = json.dumps({k: v for k, v in report.items() if k != "results"})
+            args.output.write_text(header[:-1] + ',\n  "results": {\n    ' + rows + '\n  }\n}\n')
+        print(report["columns"], report["counts"])

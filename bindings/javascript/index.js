@@ -316,11 +316,24 @@ function unwrap([page]) {
 const maxBuffer = 64 * 1024 ** 2;
 const detached = process.platform !== "win32";
 
-function spawnSpider(binary, args, stdio = "pipe") {
-  return spawn(binary, args, { windowsHide: true, detached, stdio });
+function spawnSpider(binary, args, onError, stdin = "pipe") {
+  let child;
+  try {
+    child = spawn(binary, args, { windowsHide: true, detached, stdio: [stdin, "pipe", "pipe"] });
+  } catch (cause) {
+    return { failed: Promise.resolve(cause).then(onError) };
+  }
+  child.on("error", onError);
+  // EMFILE and ENFILE can leave all pipes unset. Wait for Node's error
+  // before reporting the failure, even if the first request starts now.
+  if (!child.stdout || !child.stderr || (stdin === "pipe" && !child.stdin)) {
+    return { failed: events.once(child, "error") };
+  }
+  return { child };
 }
 
 function stopSpider(child) {
+  if (!child) return;
   // A wrapper can exit long before its inherited pipes close. Once Node
   // has reaped it, the PID is no longer ours to use as a process group ID.
   if (child.pid > 1 && child.exitCode === null && child.signalCode === null) {
@@ -336,7 +349,6 @@ function stopSpider(child) {
 // writing the request, and keep the deadline active until both reach EOF.
 function runBatch(binary, args, frames, timeout) {
   return new Promise((resolve, reject) => {
-    const child = spawnSpider(binary, args);
     const prefix = `Spider batch ${args[1]}`;
     const chunks = [];
     let bytes = 0;
@@ -360,9 +372,8 @@ function runBatch(binary, args, frames, timeout) {
       cause.code = "ERR_CHILD_PROCESS_STDIO_MAXBUFFER";
       fail(cause);
     }
-    child.on("error", fail);
-    // A failed spawn (e.g. EMFILE) can emit an error without creating pipes.
-    if (!child.stdio) return;
+    const { child } = spawnSpider(binary, args, fail);
+    if (!child) return;
     child.stdout.on("data", chunk => {
       bytes += chunk.length;
       if (bytes > maxBuffer) return overflow("stdout");
@@ -677,28 +688,6 @@ class CrawlStream {
       this.#done = Promise.resolve();
       return;
     }
-    const child = this.#child = spawnSpider(binary, args, ["ignore", "pipe", "pipe"]);
-    // Prevent Node from draining unread output if the CLI exits before the first next().
-    child.stdout.on("readable", () => {});
-    this.#frames = crawlFrames(child.stdout);
-    let stderr = Buffer.alloc(0);
-    let bytes = 0;
-    child.stderr.on("data", chunk => {
-      bytes += chunk.length;
-      if (bytes > 1024 ** 2) this.#stop(new SpiderError("Spider crawl stderr exceeded 1 MiB"));
-      if (stderr.length < 512) {
-        stderr = Buffer.concat([stderr, chunk.subarray(0, 512 - stderr.length)]);
-      }
-    });
-    child.on("error", cause => this.#stop(new SpiderError(`Spider crawl failed (${cause.code})`, { cause })));
-    for (const stream of [child.stdout, child.stderr]) {
-      stream.on("error", cause => this.#stop(new SpiderError("Failed to read from Spider", { cause })));
-    }
-    this.#done = new Promise(resolve => {
-      child.once("close", (code, signal) => {
-        resolve({ code, signal, detail: stderr.toString().trim() });
-      });
-    });
     if (signal) {
       // End a pending next() like close(). Rejecting it as well would
       // obscure pipeline's own cancellation error with an AggregateError.
@@ -712,6 +701,33 @@ class CrawlStream {
         this.#removeAbort = () => signal.removeEventListener("abort", abort);
       }
     }
+    const { child, failed } = spawnSpider(binary, args, cause =>
+      this.#stop(new SpiderError(`Spider crawl failed (${cause.code})`, { cause })), "ignore");
+    if (!child) {
+      this.#done = failed;
+      return;
+    }
+    this.#child = child;
+    // Prevent Node from draining unread output if the CLI exits before the first next().
+    child.stdout.on("readable", () => {});
+    this.#frames = crawlFrames(child.stdout);
+    let stderr = Buffer.alloc(0);
+    let bytes = 0;
+    child.stderr.on("data", chunk => {
+      bytes += chunk.length;
+      if (bytes > 1024 ** 2) this.#stop(new SpiderError("Spider crawl stderr exceeded 1 MiB"));
+      if (stderr.length < 512) {
+        stderr = Buffer.concat([stderr, chunk.subarray(0, 512 - stderr.length)]);
+      }
+    });
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on("error", cause => this.#stop(new SpiderError("Failed to read from Spider", { cause })));
+    }
+    this.#done = new Promise(resolve => {
+      child.once("close", (code, signal) => {
+        resolve({ code, signal, detail: stderr.toString().trim() });
+      });
+    });
   }
 
   #remember(url) {
@@ -784,6 +800,7 @@ class CrawlStream {
     this.#busy = true;
     const timer = setTimeout(() => this.#stop(new SpiderError("Spider crawl timed out")), this.#timeout);
     try {
+      if (!this.#child) await this.#done;
       if (!this.#closed) {
         const frame = await this.#frames.next();
         if (!this.#closed && !frame.done) return { done: false, value: this.#page(frame.value) };
@@ -834,7 +851,13 @@ class BatchSession {
     this.#key = replyKey(mode, args);
     this.#timeout = timeout;
     this.#recovery = recovery;
-    const child = this.#child = spawnSpider(binary, ["batch", mode, ...args]);
+    const { child, failed } = spawnSpider(binary, ["batch", mode, ...args], cause =>
+      this.#fail(`Spider batch ${mode} failed (${cause.code})`, cause));
+    if (!child) {
+      this.#done = failed;
+      return;
+    }
+    this.#child = child;
     let stderr = Buffer.alloc(0);
     let bytes = 0;
     child.stderr.on("data", (chunk) => {
@@ -845,7 +868,6 @@ class BatchSession {
       }
     });
     child.stdout.on("data", (chunk) => this.#receive(chunk));
-    child.on("error", (cause) => this.#fail(`Spider batch ${mode} failed (${cause.code})`, cause));
     child.stdin.on("error", (cause) => this.#fail("Failed to send pages to Spider", cause));
     for (const stream of [child.stdout, child.stderr]) {
       stream.on("error", (cause) => this.#fail("Failed to read from Spider", cause));
@@ -892,13 +914,14 @@ class BatchSession {
   async exchange(pages, preserveLines = false) {
     if (this.#busy) throw new SpiderError("Spider session is busy");
     if (this.#closing || this.#reported) throw new SpiderError("Spider session is closed");
-    if (this.#failure) {
-      this.#reported = true;
-      throw this.#failure;
-    }
     this.#busy = true;
     let timer;
     try {
+      if (!this.#child) await this.#done;
+      if (this.#failure) {
+        this.#reported = true;
+        throw this.#failure;
+      }
       const frames = encode(pages, this.#mode === "links");
       if (!frames.length) return [];
       timer = this.#deadline();
@@ -939,7 +962,7 @@ class BatchSession {
   async #finish() {
     const timer = this.#deadline();
     try {
-      if (!this.#failure) this.#child.stdin.end();
+      if (!this.#failure) this.#child?.stdin.end();
       await this.#done;
       if (this.#failure && !this.#reported) throw this.#failure;
     } finally {

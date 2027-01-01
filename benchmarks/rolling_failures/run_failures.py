@@ -251,7 +251,9 @@ def verify(data):
 
 
 def live(paths, smoke):
-    count = SMALL if smoke else PAGES
+    # Give the Linux monitor time to discover the HTTPS helper even if
+    # /proc lists thousands of tasks and task/<tid>/children is absent.
+    count = 512 if smoke else PAGES
     data = dict(config=config(), binaries=s.hashes(paths), python=platform.python_version(),
                 aiohttp=version("aiohttp"), lxml=version("lxml"), linux=platform.release(),
                 machine=platform.machine(), groups={})

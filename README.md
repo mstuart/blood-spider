@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.50](CHANGELOG.md) | [Keep row labels and values together in an article](docs/query.md#keep-a-table-in-a-story) and [check table accuracy against Trafilatura](benchmarks/prose_tables/). |
+| [0.51](CHANGELOG.md) | [Keep successful rows when a child request fails](docs/rolling.md#continue-after-a-child-request-fails) and [plan for the first retry on an older queue](docs/frontier.md#plan-for-the-first-retry-on-an-older-queue). |
+| [0.50](https://github.com/mstuart/blood-spider/releases/tag/v0.50.0) | [Keep row labels and values together in an article](docs/query.md#keep-a-table-in-a-story) and [check table accuracy against Trafilatura](benchmarks/prose_tables/). |
 | [0.49](https://github.com/mstuart/blood-spider/releases/tag/v0.49.0) | [Separate dropdown groups](benchmarks/optional_markup/#read-a-dropdown-with-several-groups) and [recover articles beside form controls and embedded posts](benchmarks/reader_throughput/#which-forms-and-blog-posts-did-the-reader-recover). |
 | [0.48](https://github.com/mstuart/blood-spider/releases/tag/v0.48.0) | [Keep footer totals out of prices](docs/query.md#repair-common-html-omissions-in-saved-pages) and [recover deeply styled articles](benchmarks/reader_throughput/#did-deeper-pages-need-a-different-fix). |
 | [0.47](https://github.com/mstuart/blood-spider/releases/tag/v0.47.0) | [Read a story inside a page-wide form](docs/query.md#read-the-body-of-a-story) and [compare both readers on 388 mixed pages](benchmarks/reader_throughput/#how-often-did-the-form-fallback-help). |

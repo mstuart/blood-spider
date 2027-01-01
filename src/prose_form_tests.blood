@@ -99,6 +99,51 @@ test "prose form markers distinguish research and commentary from controls" {
 priv const FORM_LINE: str = "Every morning the volunteers will meet at the bridge to check both gates before the first departure."
 priv const FORM_END: str = "After the last crossing they will inspect the railings and replace any missing signs before they leave."
 
+priv const FORM_TRAIL: str = "<li><a href='/'>Home</a></li><li>/</li><li><a href='/town'>Town</a></li><li>/</li>"
+
+test "prose replaces a lone breadcrumb title with the substantial article in a hidden-only post" {
+    let search = "<header><nav><form><input type='search'></form></nav></header>"
+    let trail = "<ol class='wide breadcrumbs'>$FORM_TRAIL<li>$FORM_LEAD</li></ol>"
+    let fields = "<input type='hidden'><div><input type='HIDDEN'></div>"
+    let body = "<p>$FORM_LINE $FORM_LEAD</p><p><strong>$FORM_END</strong> $FORM_TAIL $FORM_TAIL</p>"
+    let post = "<form method='POST'>$fields<main><article>$body</article></main></form>"
+    let plain = "$FORM_LINE $FORM_LEAD\n$FORM_END $FORM_TAIL $FORM_TAIL"
+    let markdown = "$FORM_LINE $FORM_LEAD\n\n**$FORM_END** $FORM_TAIL $FORM_TAIL\n"
+    for html in ["$search$trail$post", "$post$trail$search"] {
+        assert prose_text(html)? == plain
+        assert prose_markdown(html)? == markdown
+    }
+}
+
+test "prose preserves a breadcrumb for interactive, weak or ambiguous form stories" {
+    let trail = "<ol class='breadcrumbs'>$FORM_TRAIL<li>$FORM_LEAD</li></ol>"
+    let story = "<article><p>$FORM_LINE $FORM_END</p><p>$FORM_END $FORM_LINE</p></article>"
+    let field = "<input type='hidden'>"
+    let form = "<form method='post'>$field"
+    let short = "<article><p>$FORM_LEAD</p><p>$FORM_TAIL</p></article>"
+    for inside in ["$story$story", "$short", "<div class='article-body'><p>$FORM_LINE</p><p>$FORM_END</p></div>",
+        story.replace("<article>", "<article data-component='widget'>"),
+        "$story<input>", "$story<div hidden><input type='password'></div>", "$story<button>Go</button>",
+        "$story<textarea></textarea>", "$story<select></select>", "$story<fieldset></fieldset>",
+        "$story<div contenteditable></div>", "$story</form><form>"] {
+        let html = "$trail$form$inside</form>"
+        assert prose_text(html)? == FORM_LEAD
+        assert prose_markdown(html)? == "- $FORM_LEAD\n"
+    }
+    for start in ["<form>$field", "<form method='post'>", "<form method='post' class='login'>$field"] {
+        assert prose_text("$trail$start$story</form>")? == FORM_LEAD
+    }
+    let post = "$form$story</form>"
+    for list in [trail.replace("breadcrumbs", "old-breadcrumbs"), trail.replace(FORM_TRAIL, ""),
+        trail.replace(FORM_TRAIL, "<li><a href='/'>Home</a></li>")] {
+        assert prose_text("$list$post")? == FORM_LEAD
+    }
+    assert prose_text("$trail<p>Details.</p>$post")? == "$FORM_LEAD\nDetails."
+    let title = "$FORM_LINE $FORM_END"
+    let long = trail.replace(FORM_LEAD, title)
+    assert prose_text("$long$post")? == title
+}
+
 test "prose reads sibling text blocks in a postback story beside a list of headlines" {
     let first = "<div>$FORM_LINE<br><br></div>"
     let last = "<div>$FORM_END</div>"

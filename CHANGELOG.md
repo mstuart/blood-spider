@@ -1,13 +1,15 @@
-# Blood Spider 0.57.0
+# Blood Spider 0.59.0
 
-## Keep examples out of extracted links
+## Review a field when a different label appears
 
-Use [`--repair-html` on a saved page](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/query.md#repair-common-html-omissions-in-saved-pages) when a text field contains sample markup. The repaired reader keeps that markup as text. It also separates prices when a table omits the ends of both a paragraph and its cell. Both CSS and XPath returned [39 of 39 expected answers](https://github.com/mstuart/blood-spider/tree/v0.57.0/benchmarks/optional_markup#ignore-sample-links-and-separate-nested-prices), up from 12. Leave the option off to keep the previous results.
+Suppose you approve two layouts, one with **Total** and one without a label. If the selector later matches **Tax**, [layout memory](https://github.com/mstuart/blood-spider/blob/v0.59.0/docs/memory.md#a-label-disappears-and-comes-back) can now flag the change even when the newest snapshot has no label.
 
-## Review a price that became inactive
+In [29 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/memory_labels), the default policy let through none of nine wrong fields, down from three. It also withheld 11 of 20 valid fields, one more than before. Setting `--recover-at 75` accepted 18 valid fields and three wrong ones. Review suggestions before enabling automatic recovery.
 
-Spider checks inline styles for hidden or crossed-out amounts even when a color precedes `line-through`. The [33 examples](https://github.com/mstuart/blood-spider/blob/v0.57.0/scripts/inline_style.py) include reordered declarations, escaped names and comments. All 132 field checks matched the expected outcome, up from 44. For classes and external stylesheets, inspect the rendered page.
+## Run repeated queries on repaired tables
 
-## Avoid repeating a failed middleware call
+With a `title` before the table, CSS and XPath queries used less CPU in [both measurements](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/optional_markup#how-does-a-title-affect-a-repaired-query). Results varied on other layouts. XPath took longer by wall time on a table with omitted closing tags.
 
-If a queue middleware hook raises `TimeoutError`, `ConnectionResetError` or `BrokenPipeError`, the worker records a middleware failure and ends that seed. Check whether the hook already wrote any data before submitting it again. [Worker deadlines](https://github.com/mstuart/blood-spider/blob/v0.57.0/docs/pipeline.md) still follow the retry policy.
+## Choose a reader for older news
+
+In a separate [study of 276 articles](https://github.com/mstuart/blood-spider/tree/v0.59.0/benchmarks/legacy_news), Spider 0.58 averaged 0.6495 word F1 across sites and Trafilatura averaged 0.8956. Check sample output on your own pages before committing to a reader.

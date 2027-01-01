@@ -1,8 +1,11 @@
 """Build and smoke-test a native Spider package on its target host."""
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import posixpath
+import re
 import shutil
 import struct
 import subprocess
@@ -70,6 +73,116 @@ def check_batch(exe, folder):
             raise ValueError("Changed batch projection")
 
 
+def check_price(exe):
+    args = [exe, "extract", "examples/changed.html"]
+    direct = subprocess.check_output([*args, "--css", ".price", "--values"], timeout=30)
+    if json.loads(direct) != ["49.00"]:
+        raise ValueError("Expected the selector to match the crossed-out price")
+    result = subprocess.run([*args, "--baseline", "examples/regression.json"],
+                            capture_output=True, timeout=30)
+    if result.returncode != 1:
+        raise ValueError(f"Expected a price conflict, got exit {result.returncode}: {result.stderr!r}")
+    row, = json.loads(result.stdout)
+    price, = [check for check in row["checks"] if check["name"] == "price"]
+    if (row["ok"] is not False or row["data"]["price"] is not None or price["status"] != "conflict"
+            or price["value"] != "49.00" or price["witness_value"] != "29.00"):
+        raise ValueError("Expected a withheld price and both conflicting observations")
+
+
+def check_package(binary, windows):
+    folder = Path.cwd()
+    exe = folder / binary
+    for asset in ("examples/README.md", "docs/public/cover.svg"):
+        if not Path(asset).is_file():
+            raise ValueError(f"Missing packaged documentation: {asset}")
+    if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
+        raise ValueError("Version mismatch")
+    run(exe, "test", "examples/regression.json")
+    check_price(exe)
+    check_batch(exe, folder)
+    run(exe, "discover", "examples/discover.html")
+    run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
+    run(exe, "article", "examples/article.html", "--text")
+    run(exe, "jsonld", "examples/jsonld.html", "--type", "Offer")
+    queue = folder / "work"
+    subprocess.run([exe, "frontier", "enqueue", queue],
+                   input=b"https://example.invalid/\nhttps://example.invalid/#top\n",
+                   check=True, timeout=30)
+    snapshot = subprocess.check_output([exe, "frontier", "status", queue], timeout=30)
+    if b'"pending":1,' not in snapshot:
+        raise ValueError("packaged frontier did not collapse duplicate seeds")
+    report = folder / "inspection.html"
+    run(exe, "inspect", "examples/original.html", "--schema", "examples/product.json", "--output", report)
+    if "Field Notes" not in report.read_text(encoding="utf-8"):
+        raise RuntimeError("packaged inspector did not include the fixture")
+    if not windows:
+        probe = subprocess.run([folder / "spider-pool"], check=True, timeout=5,
+                               input=b"BSP1 1 1000 524288\nhttp://example.invalid/\n",
+                               capture_output=True)
+        if probe.stdout != struct.pack("<7I", 4, 0, 0, 0, 0, 0, 0) or probe.stderr:
+            raise ValueError("HTTPS worker failed its offline protocol check")
+
+
+def packaged_readme(name, files):
+    """Keep bundled links local and point source-only files at the release tag."""
+    base = f"https://github.com/mstuart/blood-spider/blob/v{VERSION}/"
+
+    def resolve(match):
+        path = match.group("path")
+        if not path:  # Inline code.
+            return match[0]
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path))
+        if target in files or any(entry.startswith(target + "/") for entry in files):
+            return path
+        return base + target
+
+    # Match only relative file paths in inline links, leaving fragments and
+    # query strings in place. Read bytes to preserve the checkout's line endings.
+    link = re.compile(r"`[^`]*`|(?<=\]\()(?P<path>[\w.-][\w./-]*)(?=[?#)])")
+    lines = Path(name).read_bytes().decode("utf-8").splitlines(keepends=True)
+    fence = None
+    for index, line in enumerate(lines):
+        if fence:
+            if line.strip() == fence:
+                fence = None
+        elif opening := re.match(r"^ {0,3}(`{3,}|~{3,})", line):
+            fence = opening[1]
+        elif not line.startswith(("    ", "\t")):
+            lines[index] = link.sub(resolve, line)
+    return "".join(lines).encode("utf-8")
+
+
+def package(target, binary, suffix):
+    windows = target == "windows-x86_64"
+    files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md", "docs/public/cover.svg"]
+    if not windows:
+        files.extend(["spider-pool", "pool/README.md"])
+    files.extend(file.as_posix() for file in Path("notices").rglob("*") if file.is_file())
+    # Match the documentation site's examples ZIP without shipping local captures.
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "examples/"])
+    files.extend(name.decode("utf-8") for name in tracked.split(b"\0") if name)
+    readmes = {name: packaged_readme(name, files) for name in ("README.md", "pool/README.md") if name in files}
+    Path("dist").mkdir(exist_ok=True)
+    out = Path("dist") / f"blood-spider-{VERSION}-{target}{suffix}"
+    if windows:
+        with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for file in files:
+                if file in readmes:
+                    archive.writestr(file, readmes[file])
+                else:
+                    archive.write(file)
+    else:
+        with tarfile.open(out, "w:gz") as archive:
+            for file in files:
+                if file in readmes:
+                    info = archive.gettarinfo(file)
+                    info.size = len(readmes[file])
+                    archive.addfile(info, io.BytesIO(readmes[file]))
+                else:
+                    archive.add(file, recursive=False)
+    return out
+
+
 def main(target):
     windows = target == "windows-x86_64"
     suffix = ".zip" if windows else ".tar.gz"
@@ -81,51 +194,19 @@ def main(target):
         run("blood", "pkg", "fetch")
         run("blood", "build", "--release", "--frozen", "-o", binary)
         run("git", "diff", "--exit-code", "--", "package.lock")
-        exe = Path(binary).resolve()
-        if subprocess.check_output([exe, "--version"], text=True).strip() != f"spider {VERSION}":
-            raise ValueError("Version mismatch")
-        run(exe, "test", "examples/regression.json")
-        check_batch(exe, Path(tmp))
-        run(exe, "discover", "examples/discover.html")
-        run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")
-        files = [binary, "LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]
         if not windows:
             run("cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "pool/main.c",
                 "-lcurl", "-o", "spider-pool")
-            files.extend(["spider-pool", "pool/README.md"])
-        files.extend(str(file) for file in Path("notices").rglob("*") if file.is_file())
-        Path("dist").mkdir(exist_ok=True)
-        out = Path("dist") / f"blood-spider-{VERSION}-{target}{suffix}"
-        if windows:
-            with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-                for file in files:
-                    archive.write(file)
-        else:
-            with tarfile.open(out, "w:gz") as archive:
-                for file in files:
-                    archive.add(file)
-        shutil.unpack_archive(out, tmp)
-        run(Path(tmp) / binary, "article", "examples/article.html", "--text")
-        run(Path(tmp) / binary, "jsonld", "examples/jsonld.html", "--type", "Offer")
-        run(Path(tmp) / binary, "test", "examples/regression.json")
-        queue = Path(tmp) / "work"
-        subprocess.run([Path(tmp) / binary, "frontier", "enqueue", queue],
-                       input=b"https://example.invalid/\nhttps://example.invalid/#top\n",
-                       check=True, timeout=30)
-        snapshot = subprocess.check_output([Path(tmp) / binary, "frontier", "status", queue], timeout=30)
-        if b'"pending":1,' not in snapshot:
-            raise ValueError("packaged frontier did not collapse duplicate seeds")
-        report = Path(tmp) / "inspection.html"
-        run(Path(tmp) / binary, "inspect", "examples/original.html", "--schema",
-            "examples/product.json", "--output", report)
-        if "Field Notes" not in report.read_text(encoding="utf-8"):
-            raise RuntimeError("packaged inspector did not include the fixture")
-        if not windows:
-            probe = subprocess.run([Path(tmp) / "spider-pool"], check=True, timeout=5,
-                                   input=b"BSP1 1 1000 524288\nhttp://example.invalid/\n",
-                                   capture_output=True)
-            if probe.stdout != struct.pack("<7I", 4, 0, 0, 0, 0, 0, 0) or probe.stderr:
-                raise ValueError("HTTPS worker failed its offline protocol check")
+        out = package(target, binary, suffix)
+        # Use a clean directory so the checkout cannot hide missing fixtures.
+        unpacked = Path(tmp) / "native package"
+        shutil.unpack_archive(out, unpacked)
+        previous = Path.cwd()
+        try:
+            os.chdir(unpacked)
+            check_package(binary, windows)
+        finally:
+            os.chdir(previous)
 
 
 if __name__ == "__main__":

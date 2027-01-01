@@ -135,7 +135,8 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
         for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
             let raw = signal(page, node, key, "")
             if raw.is_empty() { continue }
-            if prose_module(raw) { secondary = true }
+            if prose_module(raw) && !(tag == "section" && key == "id" &&
+                raw.eq_ignore_ascii_case("discussion") && prose_cited_section(page, node)) { secondary = true }
             if key != "itemtype" {
                 mark.push(" ")
                 mark.push(raw)
@@ -518,6 +519,14 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fai
                 let owned = ProseFrame { node: column.node, words: column.words, linked: column.linked,
                     owner: true, start: scan.blocks.len() }
                 prose_close(page, owned, mut scan)?
+            } else if allow_links && frame.owner && frame.in_cell && frame.linked * 2 > frame.words {
+                let entries = prose_linked_entries(page, frame)
+                if entries.is_empty() { prose_close(page, frame, mut scan)? }
+                for part in entries {
+                    let words = prose_size(page.clean_text(part))
+                    let item = ProseFrame { node: part, words, owner: true, authored: true, start: scan.blocks.len() }
+                    prose_close(page, item, mut scan)?
+                }
             } else { prose_close(page, frame, mut scan)? }
         }
         let block = frame.owner || frame.children || prose_container(page.name(frame.node))

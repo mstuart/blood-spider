@@ -4,9 +4,11 @@ A store redesign leaves the `.price` class on a crossed-out price. Your selector
 
 ## Download the CLI
 
-[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.62.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+If you're reading a branch ahead of the latest release, choose **Code → Download ZIP** on that branch. Extract the archive and [build the CLI](#build-the-cli) from step 2. This keeps the CLI and examples at the same revision.
 
-Open a terminal in that folder. Run `./spider --version` and expect `spider 0.62.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
+[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.63.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+
+Open a terminal in that folder. Run `./spider --version` and expect `spider 0.63.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
 
 If you already have the CLI on your `PATH`, use `spider` in place of `./spider` from the directory containing `examples/`.
 
@@ -17,7 +19,7 @@ To build from source on Linux x86-64, install [Blood 0.0.27](https://github.com/
 1. Clone the repository. If you downloaded the source ZIP, open the extracted directory containing `package.blood` and skip to step 2.
 
 ```sh
-git clone --branch v0.62.0 --depth 1 https://github.com/mstuart/blood-spider.git
+git clone --branch v0.63.0 --depth 1 https://github.com/mstuart/blood-spider.git
 cd blood-spider
 ```
 
@@ -29,7 +31,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.62.0`. Run the remaining commands from this directory.
+Expect `spider 0.63.0`. Run the remaining commands from this directory.
 
 ## Try one selector
 

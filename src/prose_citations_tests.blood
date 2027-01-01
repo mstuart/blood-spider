@@ -1,0 +1,37 @@
+namespace spider
+
+test "prose retains a linked discussion in a paper with a bibliography" {
+    let sentence = "The measured changes closely follow the predicted values across three independent trials and two additional replications of the original study."
+    let note = "<p>$sentence <a href='/study'>Earlier analysis</a></p>"
+    let section = "<section id='discussion'><h2>Implications</h2>${note.repeat(4)}</section>"
+    let article = "<main><div>${note.repeat(5)}$section</div></main>"
+    let references = "<footer><section role='doc-bibliography'><p>Source notes.</p></section></footer>"
+    let html = "<article>$article$references</article>"
+    assert prose_text(html)?.contains("Implications")
+    assert prose_markdown(html)?.contains("## Implications")
+    assert !prose_text(html)?.contains("Source notes.")
+    for other in [article, "<article>$article</article>", html.replace("discussion", "comments"),
+        html.replace("id='discussion'", "id='discussion' class='related'"),
+        html.replace("doc-bibliography", "navigation"), html.replace("href", "name"),
+        html.replace("Implications</h2>", "Implications</h2><div>Reply</div>")] {
+        assert !prose_text(other)?.contains("Implications")
+    }
+}
+
+test "wide headed grids retain short cells and linked row labels" {
+    let header = "<tr><th>Station</th><th>Line</th><th>Hours</th><th>Notes</th></tr>"
+    let station = "<td><a href='/pier'>West pier train station</a></td>"
+    let times = "<td>Weekdays until noon</td><td><s>Closed</s><station-state>Open every morning</station-state></td>"
+    let row = "<tr>$station<td>Red line</td>$times</tr>"
+    let caption = "<caption>Connections to the <a href='/map'>harbor</a></caption>"
+    let grid = "<table>$caption<tbody>$header${row.repeat(12)}</tbody></table>"
+    assert prose_text(grid)?.starts_with("Connections to the harbor Station")
+    assert prose_markdown(grid)?.contains("| [West pier train station](/pier) | Red line | Weekdays until noon | Open every morning |")
+    assert !prose_text(grid)?.contains("Closed")
+    for other in [grid.replace("Red line", "<input>"), grid.replace("<td>", "<td hidden>"),
+        grid.replace(times, "<td></td><td></td>"), grid.replace("<th>", "<td>"),
+        grid.replace("station-state", "button"), "<aside>$grid</aside>"] {
+        assert !prose_text(other)?.contains("Connections")
+        assert !prose_markdown(other)?.contains("Connections")
+    }
+}

@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.62.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.63.0`.
 
 ## Catch a crossed-out price
 
@@ -88,6 +88,35 @@ The [harbor guide](harbor-guide.html) contains directions, a boarding table, and
 - `prose --markdown` keeps the directions but skips the table on this page.
 
 Before importing the results, check that the fish market still pairs with West Pier and the botanical garden with North Pier. If a table cell is required, select it directly from the HTML.
+
+## Read a timetable with a correction
+
+In the [connection table](connection-table.html), West Pier moved its boarding point from the south entrance to the north entrance. The published cell still contains both names.
+
+```html
+<td><s>South entrance</s><span class="current">North entrance</span></td>
+```
+
+Read the timetable as Markdown.
+
+```sh
+./spider prose examples/connection-table.html --markdown
+```
+
+Find the first route. Its line, hours and current entrance stay in one row.
+
+```text
+| [West Pier](/west) | Red line | Weekdays until noon | North entrance |
+```
+
+For an import, compare the entire cell with the element that marks the current entrance.
+
+```sh
+./spider extract examples/connection-table.html --css 'tbody tr:first-child td:last-child' --values
+./spider extract examples/connection-table.html --css 'tbody tr:first-child .current' --values
+```
+
+The first query returns `["South entrance North entrance"]`. The second returns `["North entrance"]`. Use the second selector for this layout. If you want to detect a future change to the markup, [record a baseline](#catch-a-crossed-out-price).
 
 ## Read a mix of stories and tables
 

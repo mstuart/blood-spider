@@ -44,6 +44,16 @@ class Offline(unittest.TestCase):
         self.write("page.html", A + B)
         self.write("catalog.json", CATALOG)
 
+    def test_corrected_boarding_point(self):
+        page = EXAMPLES / "connection-table.html"
+        md = self.cli("prose", page, "--markdown")
+        self.assertIn("Connections to the [harbor](/map)", md)
+        self.assertIn("| [West Pier](/west) | Red line | Weekdays until noon | North entrance |", md)
+        self.assertNotIn("South entrance", md)
+        for selector, expected in [("td:last-child", "South entrance North entrance"), (".current", "North entrance")]:
+            raw = self.cli("extract", page, "--css", "tbody tr:first-child " + selector, "--values")
+            self.assertEqual(json.loads(raw), [expected])
+
     def test_harbor_readers(self):
         page = EXAMPLES / "harbor-guide.html"
         broad = self.cli("markdown", page, "--main")

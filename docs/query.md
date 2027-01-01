@@ -306,6 +306,10 @@ When a page contains one unambiguous JSON-LD story, Spider can use its `articleB
 
 ### Keep a table in a story
 
+For a timetable with a caption and linked stops, [read the connection table](../examples/README.md#read-a-timetable-with-a-correction). In that example, `prose --markdown` keeps the caption, route links and the active boarding point in each row. A selector for the whole cell also includes crossed-out text. Query the current value directly before importing it.
+
+Spider checks wide tables for column headers and populated cells before accepting a caption and linked row labels. A layout table, a form control in a cell or a mostly empty grid can still prevent selection. Try `markdown --main` to inspect the broader page.
+
 Use `prose --markdown` when the reader needs to see which value belongs to each row. Try the [ferry counts](../examples/prose-table.html) from the repository root.
 
 ```sh

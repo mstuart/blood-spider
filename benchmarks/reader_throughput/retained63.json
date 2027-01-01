@@ -1,0 +1,291 @@
+{
+  "python": "3.12.14",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "pairs": [
+    [
+      {
+        "reader": "spider",
+        "first_reply": {
+          "outputs_sha256": "9cce8fc5314813d51ab50968a511c34ba98cc53e7d8f4ddeeab3fdefb99c2b27",
+          "python": {
+            "rss_kib": 15456,
+            "pss_kib": 12101
+          },
+          "worker": {
+            "rss_kib": 8248,
+            "pss_kib": 7556
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "8318d073d3115ef1c22c611bede918d968099efdbf3493146c474a65836d2170",
+          "python": {
+            "rss_kib": 25400,
+            "pss_kib": 22034
+          },
+          "worker": {
+            "rss_kib": 29260,
+            "pss_kib": 28568
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92259884aaf5ea402369de6fa8daf4dcde3a7125aef587dd1631e56d8f5f1507",
+          "python": {
+            "rss_kib": 29456,
+            "pss_kib": 26090
+          },
+          "worker": {
+            "rss_kib": 29260,
+            "pss_kib": 28568
+          }
+        }
+      },
+      {
+        "reader": "trafilatura",
+        "first_reply": {
+          "outputs_sha256": "0ca10a076526d9949f0200e10ed341fb60c60b74b22b4334fedaa4c7d010f282",
+          "python": {
+            "rss_kib": 38356,
+            "pss_kib": 32846
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "ce04dfe67d1269da9dad8e008f96b916dc3bd4eeac939b37915f9ace09a1a8f8",
+          "python": {
+            "rss_kib": 123788,
+            "pss_kib": 118191
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92178b1368a9182a84e017cb83cbf384da813c25d320612e46872afb3eb7215d",
+          "python": {
+            "rss_kib": 114300,
+            "pss_kib": 108703
+          }
+        }
+      }
+    ],
+    [
+      {
+        "reader": "trafilatura",
+        "first_reply": {
+          "outputs_sha256": "0ca10a076526d9949f0200e10ed341fb60c60b74b22b4334fedaa4c7d010f282",
+          "python": {
+            "rss_kib": 38364,
+            "pss_kib": 32849
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "ce04dfe67d1269da9dad8e008f96b916dc3bd4eeac939b37915f9ace09a1a8f8",
+          "python": {
+            "rss_kib": 65100,
+            "pss_kib": 59720
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92178b1368a9182a84e017cb83cbf384da813c25d320612e46872afb3eb7215d",
+          "python": {
+            "rss_kib": 66812,
+            "pss_kib": 61363
+          }
+        }
+      },
+      {
+        "reader": "spider",
+        "first_reply": {
+          "outputs_sha256": "9cce8fc5314813d51ab50968a511c34ba98cc53e7d8f4ddeeab3fdefb99c2b27",
+          "python": {
+            "rss_kib": 15456,
+            "pss_kib": 12107
+          },
+          "worker": {
+            "rss_kib": 8020,
+            "pss_kib": 7331
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "8318d073d3115ef1c22c611bede918d968099efdbf3493146c474a65836d2170",
+          "python": {
+            "rss_kib": 25396,
+            "pss_kib": 21714
+          },
+          "worker": {
+            "rss_kib": 29148,
+            "pss_kib": 28454
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92259884aaf5ea402369de6fa8daf4dcde3a7125aef587dd1631e56d8f5f1507",
+          "python": {
+            "rss_kib": 29452,
+            "pss_kib": 25766
+          },
+          "worker": {
+            "rss_kib": 29148,
+            "pss_kib": 28454
+          }
+        }
+      }
+    ],
+    [
+      {
+        "reader": "spider",
+        "first_reply": {
+          "outputs_sha256": "9cce8fc5314813d51ab50968a511c34ba98cc53e7d8f4ddeeab3fdefb99c2b27",
+          "python": {
+            "rss_kib": 15452,
+            "pss_kib": 11782
+          },
+          "worker": {
+            "rss_kib": 8376,
+            "pss_kib": 7682
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "8318d073d3115ef1c22c611bede918d968099efdbf3493146c474a65836d2170",
+          "python": {
+            "rss_kib": 25392,
+            "pss_kib": 21706
+          },
+          "worker": {
+            "rss_kib": 29408,
+            "pss_kib": 28714
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92259884aaf5ea402369de6fa8daf4dcde3a7125aef587dd1631e56d8f5f1507",
+          "python": {
+            "rss_kib": 29448,
+            "pss_kib": 25479
+          },
+          "worker": {
+            "rss_kib": 29408,
+            "pss_kib": 28710
+          }
+        }
+      },
+      {
+        "reader": "trafilatura",
+        "first_reply": {
+          "outputs_sha256": "0ca10a076526d9949f0200e10ed341fb60c60b74b22b4334fedaa4c7d010f282",
+          "python": {
+            "rss_kib": 38300,
+            "pss_kib": 31299
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "ce04dfe67d1269da9dad8e008f96b916dc3bd4eeac939b37915f9ace09a1a8f8",
+          "python": {
+            "rss_kib": 126964,
+            "pss_kib": 124110
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92178b1368a9182a84e017cb83cbf384da813c25d320612e46872afb3eb7215d",
+          "python": {
+            "rss_kib": 135348,
+            "pss_kib": 132474
+          }
+        }
+      }
+    ],
+    [
+      {
+        "reader": "trafilatura",
+        "first_reply": {
+          "outputs_sha256": "0ca10a076526d9949f0200e10ed341fb60c60b74b22b4334fedaa4c7d010f282",
+          "python": {
+            "rss_kib": 38364,
+            "pss_kib": 35507
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "ce04dfe67d1269da9dad8e008f96b916dc3bd4eeac939b37915f9ace09a1a8f8",
+          "python": {
+            "rss_kib": 138548,
+            "pss_kib": 135188
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92178b1368a9182a84e017cb83cbf384da813c25d320612e46872afb3eb7215d",
+          "python": {
+            "rss_kib": 142788,
+            "pss_kib": 139932
+          }
+        }
+      },
+      {
+        "reader": "spider",
+        "first_reply": {
+          "outputs_sha256": "9cce8fc5314813d51ab50968a511c34ba98cc53e7d8f4ddeeab3fdefb99c2b27",
+          "python": {
+            "rss_kib": 15456,
+            "pss_kib": 12733
+          },
+          "worker": {
+            "rss_kib": 8304,
+            "pss_kib": 7620
+          }
+        },
+        "after_warmup": {
+          "outputs_sha256": "8318d073d3115ef1c22c611bede918d968099efdbf3493146c474a65836d2170",
+          "python": {
+            "rss_kib": 25396,
+            "pss_kib": 22663
+          },
+          "worker": {
+            "rss_kib": 29524,
+            "pss_kib": 28840
+          }
+        },
+        "after_second_pass": {
+          "outputs_sha256": "92259884aaf5ea402369de6fa8daf4dcde3a7125aef587dd1631e56d8f5f1507",
+          "python": {
+            "rss_kib": 29452,
+            "pss_kib": 26718
+          },
+          "worker": {
+            "rss_kib": 29524,
+            "pss_kib": 28840
+          }
+        }
+      }
+    ]
+  ],
+  "summary": {
+    "smoke": false,
+    "pages": 388,
+    "fresh_pairs": 4,
+    "report_sha256": "cdc06f0130b43a5657ff4c78219621b055a2792a7067227440104ce46d7251cd",
+    "observations_sha256": "bb0a48f041efca33372edeed04aa45f082afa41b963ba4ef980a23f67a63b993",
+    "median_retained": {
+      "spider": {
+        "first_reply": {
+          "rss_kib": 23732.0,
+          "pss_kib": 19560.5
+        },
+        "after_warmup": {
+          "rss_kib": 54730.0,
+          "pss_kib": 50511.0
+        },
+        "after_second_pass": {
+          "rss_kib": 58786.0,
+          "pss_kib": 54439.0
+        }
+      },
+      "trafilatura": {
+        "first_reply": {
+          "rss_kib": 38360.0,
+          "pss_kib": 32847.5
+        },
+        "after_warmup": {
+          "rss_kib": 125376.0,
+          "pss_kib": 121150.5
+        },
+        "after_second_pass": {
+          "rss_kib": 124824.0,
+          "pss_kib": 120588.5
+        }
+      }
+    }
+  }
+}

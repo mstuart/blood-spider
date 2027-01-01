@@ -10,6 +10,8 @@
 
 [Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.
 
+Check `./spider --version` before using examples from a branch. For an exact match, use the examples inside your release archive. To try unreleased changes, choose **Code → Download ZIP** on the branch you're reading and [build the CLI](#build-and-run) in that folder.
+
 ### Read a page
 
 The [harbor guide](examples/harbor-guide.html) mixes ferry directions, a boarding table, and links to other trips. Run this command to keep the directions and both boarding points.
@@ -26,6 +28,8 @@ The output includes this table.
 | Botanical garden | North Pier |
 
 Choose [`prose` for a story or `markdown --main` for a broader page](docs/pages/api.md#choose-a-markdown-reader). The experimental `--focus` reader uses a layout model built into the CLI. [Compare all three outputs](examples/README.md#compare-readers-on-the-same-page) before choosing a reader for your pages.
+
+For a table with a correction, [compare the whole cell with its current value](examples/README.md#read-a-timetable-with-a-correction). You can keep the row in Markdown and select its active value for an import.
 
 ### Catch a stale price
 
@@ -64,15 +68,13 @@ Try `original.html` in the second command to see a passing result. [Record your 
 
 ## Compare readers
 
-See [accuracy, speed, memory and missed matches](benchmarks/regions/READERS.md) on saved articles and mixed pages. The results include the CLI commands, scoring method and raw counts. Use your own pages to decide which details you need to preserve.
+Compare [accuracy, speed, memory and missed matches](benchmarks/regions/PROSE.md) on saved articles and mixed pages. The results include the CLI commands, scoring method and raw counts. Use your own pages to decide which details you need to preserve.
 
 ## Build and run
 
-With [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or later, and Git installed, run these commands on Linux x86-64.
+Open the checkout containing `package.blood`. With [Blood 0.0.27](https://github.com/anomalyco/blood/releases/tag/v0.0.27), Clang 16 or later, and Git installed, run these commands on Linux x86-64.
 
 ```sh
-git clone https://github.com/mstuart/blood-spider.git
-cd blood-spider
 blood pkg fetch
 blood build --release --frozen -o spider
 ./spider test examples/regression.json

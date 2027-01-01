@@ -1,0 +1,70 @@
+namespace spider
+
+// Some older layouts wrap an entire entry in a link, then link its
+// title to the same destination again. Keep only the actual paragraphs
+// so that Markdown never nests the two links or renders a layout grid.
+priv fn prose_entry_paragraphs(page: bsoup.Soup, link: bsoup.Node, href: str,
+    mut blocks: Vec<bsoup.Node>, mut words: u64) -> bool {
+    let title = false
+    let description = false
+    for node in page.descendants(link) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if !prose_code_allowed(page, node) { return false }
+        if tag == "a" {
+            if title || signal(page, node, "href", "") != href { return false }
+            let parent = page.parent(node) ?? return false
+            if page.name(parent) != "p" || page.clean_text(node).is_empty() { return false }
+            title = true
+        } else if tag == "p" {
+            let plain = 0u64
+            let linked = 0u64
+            if blocks.len() >= 1024 || !prose_postback_text(page, node, 0, false, mut plain, mut linked) { return false }
+            if plain + linked == 0 { continue }
+            if title && plain >= 8 && linked == 0 { description = true }
+            words += plain + linked
+            blocks.push(node)
+        } else if tag != "div" && tag != "font" && tag != "table" && tag != "tbody" &&
+            tag != "tr" && tag != "td" && tag != "img" && tag != "span" &&
+            tag != "strong" && tag != "b" && tag != "i" && tag != "em" && tag != "br" { return false }
+    }
+    title && description
+}
+
+priv fn prose_entry_group(page: bsoup.Soup, group: bsoup.Node, total: u64) -> Vec<bsoup.Node> {
+    let blocks: Vec<bsoup.Node> = []
+    let paths = Set.new<str>()
+    let words = 0u64
+    for link in page.children(group) {
+        if page.kind(link) is .Text | .CData && !page.data(link).trim().is_empty() { return [] }
+        if !(page.kind(link) is .Tag) { continue }
+        if paths.len() >= 128 || page.name(link) != "a" || !prose_code_allowed(page, link) { return [] }
+        let href = signal(page, link, "href", "")
+        let path = md_link(href)
+        if path.is_empty() || path.starts_with("#") || !paths.insert(move path) ||
+            !prose_entry_paragraphs(page, link, href, mut blocks, mut words) { return [] }
+    }
+    if paths.len() < 8 || words * 4 < total * 3 { return [] }
+    move blocks
+}
+
+// Only search a rejected link-heavy cell with no independent prose.
+// Inspect the first plausible group once, never the full subtree for
+// each nested wrapper. A menu beside a real story cannot qualify.
+priv fn prose_linked_entries(page: bsoup.Soup, frame: ProseFrame) -> Vec<bsoup.Node> {
+    if frame.words < 180 || frame.linked * 4 < frame.words * 3 || frame.paragraphs > 0 || frame.anchor { return [] }
+    for node in page.descendants(frame.node) {
+        if !(page.kind(node) is .Tag) || page.name(node) != "a" ||
+            !prose_cell_wrapper(page, node, "div") { continue }
+        let group = page.parent(node) ?? return []
+        if page.name(group) != "div" { return [] }
+        let cursor = group
+        for _ in 0..32 {
+            if !prose_code_allowed(page, cursor) { return [] }
+            if cursor == frame.node { return prose_entry_group(page, group, frame.words) }
+            cursor = page.parent(cursor) ?? return []
+        }
+        return []
+    }
+    []
+}

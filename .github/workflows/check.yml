@@ -355,6 +355,13 @@ jobs:
           python3 -IBS "$r/compare_readers.py" "$a/all62.json" "$r/focus62.json"
           python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus62.json" --verify "$r/efficiency62.json"
           python3 -IBS "$r/efficiency.py" --reference "$r/main62.json" --verify "$r/main-efficiency62.json"
+          python3 -IBS "$a/protocol.py" --all-known --prose --verify "$a/all63.json"
+          python3 -IBS "$a/footprint.py" --report "$a/all63.json" --verify "$a/retained63.json"
+          python3 -IBS "$a/mixed.py" --pair 62-63 --verify "$a/mixed63.json"
+          python3 -IBS "$a/paired.py" --mixed "$a/mixed63.json" --pair 62-63 --verify "$a/paired63.json"
+          python3 -IBS "$r/development.py" --focus --verify "$r/focus63.json"
+          python3 -IBS "$r/compare_readers.py" "$a/all63.json" "$r/focus63.json"
+          python3 -IBS "$r/efficiency.py" --focus --reference "$r/focus63.json" --verify "$r/efficiency63.json"
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider
           python3 -IBS benchmarks/optional_markup/test_colgroups.py

@@ -8,6 +8,12 @@ If the normal pass finds no story or heading, Spider can check for a single arti
 
 The reader can keep the opening post of a discussion and join a story split across several article elements. It can also omit short pages or include teasers. Compare [measurements on fresh fixtures](../benchmarks/readability/README.md) with [the pages used during development](../benchmarks/quality/README.md) before choosing it for your sources.
 
+## Read a research paper
+
+When you need the discussion section, first run `./spider prose paper.html --markdown`. Check that the heading and the last paragraph survived. A section named `discussion` can contain either the author's analysis or reader comments. Spider looks for repeated paragraphs with citations inside an article with a bibliography. It still filters ordinary comment panels.
+
+Use `./spider markdown paper.html` to inspect the whole page if you need the reference list. Compare any citation links with the original HTML.
+
 ## Read a saved page
 
 From the repository root, run these commands against the [sample ferry announcement](../examples/article.html).

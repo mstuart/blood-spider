@@ -1,0 +1,44 @@
+namespace spider
+
+// "Discussion" can name a section of a paper. Only discount the ID
+// inside an article with a bibliography and repeated, linked
+// paragraphs under one heading. Other secondary signals still apply.
+priv fn prose_cited_section(page: bsoup.Soup, section: bsoup.Node) -> bool {
+    let parent = page.parent(section) ?? return false
+    if page.name(parent) == "div" { parent = page.parent(parent) ?? return false }
+    if page.name(parent) == "main" { parent = page.parent(parent) ?? return false }
+    if page.name(parent) != "article" { return false }
+    let heading = false
+    let cited = 0u64
+    let index = 0u64
+    for node in page.children(section) {
+        if page.kind(node) is .Text | .CData && !page.data(node).trim().is_empty() { return false }
+        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { continue }
+        if !prose_column_allowed(page, node) || prose_form_control(page, node) { return false }
+        let tag = page.name(node)
+        if !heading {
+            if tag != "h2" && tag != "h3" { return false }
+            heading = true
+            continue
+        }
+        index += 1
+        if tag != "p" || index > 64 { return false }
+        let plain = 0u64
+        let links = 0u64
+        if !prose_postback_text(page, node, 0, false, mut plain, mut links) { return false }
+        if links > 0 && plain >= 20 && links * 2 <= plain { cited += 1 }
+    }
+    if cited < 3 { return false }
+    let budget = 32u64
+    for child in page.children(parent) {
+        if budget == 0 { return false }
+        budget -= 1
+        if !(page.kind(child) is .Tag) || page.name(child) != "footer" || inactive_markup(page, child) { continue }
+        for _ in page.children(child) {
+            if budget == 0 { return false }
+            budget -= 1
+        }
+        return md_bibliography(page, child)
+    }
+    false
+}

@@ -1,0 +1,21 @@
+namespace spider
+
+test "prose can recover a single static answer when only a linked trail survived" {
+    let item = "<a href='/north'>North</a>&nbsp;&nbsp;&gt;&gt;&nbsp;&nbsp;"
+    let trail = "<div>${item.repeat(5)}</div>"
+    let line = "The old stone marker stands on the ridge just north of the fork where the forest path reaches the river."
+    let steps = "<div>$line</div>".repeat(4)
+    let body = "<div class='entry-content'><div>$steps<div>Finished.</div></div></div>"
+    let control = "<input type='submit' value='Vote'>"
+    let form = "<form method='post'><div>$body</div>$control</form>"
+    let html = "$trail$form"
+    assert prose_text(html)? == "$line\n$line\n$line\n$line\nFinished."
+    assert prose_markdown(html)? == "$line\n\n$line\n\n$line\n\n$line\n\nFinished.\n"
+    for other in ["$html$form", "$html<p>Report.</p>", html.replace("submit", "password"),
+        html.replace("entry-content", "entry-content comments"), html.replace("entry-content", "generic"),
+        html.replace("Finished.", "<input>"), html.replace("post", "get"), html.replace("&gt;&gt;", "Route"),
+        html.replace("Finished.", "<a href='/other'>More</a>"), html.replace(control, "")] {
+        assert !prose_text(other)?.contains("stone marker")
+        assert !prose_markdown(other)?.contains("stone marker")
+    }
+}

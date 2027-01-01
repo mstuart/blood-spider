@@ -1,19 +1,18 @@
-# Blood Spider 0.62.0
+# Blood Spider 0.63.0
 
-## Read a page with more than one useful section
+## Keep a corrected timetable in Markdown
 
-A ferry guide can mix directions, a boarding table and unrelated trip suggestions. Try the new experimental reader on the [saved guide](https://github.com/mstuart/blood-spider/blob/v0.62.0/examples/README.md#compare-readers-on-the-same-page).
+The [sample timetable](https://github.com/mstuart/blood-spider/blob/v0.63.0/examples/README.md#read-a-timetable-with-a-correction) includes a caption, linked station names and a corrected boarding point. Run these commands from the folder containing the CLI and examples.
 
 ```sh
-./spider markdown examples/harbor-guide.html --focus
+./spider prose examples/connection-table.html --markdown
+./spider extract examples/connection-table.html --css 'tbody tr:first-child .current' --values
 ```
 
-Look for `Botanical garden` and `North Pier` in the same row. The reader uses a small layout model built into Spider. You can also pass `--focus` to `batch markdown` or `focus=True` to the Python Markdown client. Choose `--main` or `--focus` for a request. Combining them is an error.
+The first route keeps its link, hours and active entrance together. The second command prints `["North entrance"]`. A query for the entire cell would also include the old entrance.
 
-## Keep article text and check what changed
+## Keep the author's discussion
 
-The prose reader now distinguishes story text from serialized data, filter controls and some recommendation panels. The main Markdown reader can trim repeated gallery descriptions and keep a linked card's URL out of the visible text. [Compare quality, speed, memory and losses](https://github.com/mstuart/blood-spider/blob/v0.62.0/benchmarks/regions/READERS.md) before changing an import.
+The prose reader checks for a bibliography and citations before dropping an article section named `discussion`. It can also recover linked summaries in older table layouts and recognize published steps beside voting controls.
 
-## Give an agent a checked example
-
-The [agent guide](https://github.com/mstuart/blood-spider/blob/v0.62.0/docs/agents.md) walks through a price conflict. It shows how to withhold a disputed value, inspect the exit code and check a table cell. The [agent index](https://github.com/mstuart/blood-spider/blob/v0.62.0/docs/llms.txt) links to Markdown versions of the guides.
+[Compare article accuracy, speed and retained memory](https://github.com/mstuart/blood-spider/blob/v0.63.0/benchmarks/regions/PROSE.md). These results cover known development pages. Check a saved page from your site before changing a production import.

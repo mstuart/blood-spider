@@ -6,6 +6,7 @@ Find [release notes and downloads](https://github.com/mstuart/blood-spider/relea
 
 | Version | What you can do |
 | --- | --- |
+| [0.63](https://github.com/mstuart/blood-spider/releases/tag/v0.63.0) | [Extract a corrected timetable](examples/README.md#read-a-timetable-with-a-correction), [keep a cited discussion](docs/articles.md#read-a-research-paper) and [check measured gains and losses](benchmarks/regions/PROSE.md). |
 | [0.62](https://github.com/mstuart/blood-spider/releases/tag/v0.62.0) | [Choose a reader for mixed pages](examples/README.md#compare-readers-on-the-same-page), [compare accuracy and performance](benchmarks/regions/READERS.md) and [check values before an agent imports them](docs/agents.md). |
 | [0.61](https://github.com/mstuart/blood-spider/releases/tag/v0.61.0) | [Match XPath whitespace](benchmarks/xpath_spacing/), [read a story inside a layout table](benchmarks/postback_layouts/) and [retry an empty result](examples/README.md#read-a-mix-of-stories-and-tables). |
 | [0.60](https://github.com/mstuart/blood-spider/releases/tag/v0.60.0) | [Transfer large HTTPS pages](docs/https.md#try-rolling-transfers), [check earlier labels](docs/memory.md#when-every-selector-has-disappeared) and [repair column groups](benchmarks/optional_markup/#separate-column-groups). |

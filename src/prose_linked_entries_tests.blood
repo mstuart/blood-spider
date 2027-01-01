@@ -1,0 +1,21 @@
+namespace spider
+
+test "linked entries keep their title and substantial description without nested links" {
+    let line = "The crew describes a week of field visits to inspect the erosion along the northern side of the river before the ferry landing opens."
+    let items = ""
+    for i in 0..8 {
+        let title = "<p><a href='/trip-$i'>Field notes $i</a></p>"
+        let row = "<table><tr><td>$title<p>$line</p></td></tr></table>"
+        items.push("<a href='/trip-$i'><div>$row</div></a>")
+    }
+    let group = "<table><tr><td><div>$items</div></td></tr></table>"
+    assert prose_text(group)?.starts_with("Field notes 0\n$line\nField notes 1")
+    assert prose_markdown(group)?.starts_with("[Field notes 0](/trip-0)\n\n$line\n\n[Field notes 1](/trip-1)")
+    for other in [group.replace("/trip-1", "/trip-0"), group.replace(line, "Short."),
+        group.replace("'><div>", "'><div class='related'>"), group.replace("'><div>", "'><div hidden>"),
+        group.replace("'><div>", "'><div><input>"),
+        group.replace("href='/trip-0'><div>", "href='/other'><div>")] {
+        assert !prose_text(other)?.contains("Field notes")
+        assert !prose_markdown(other)?.contains("Field notes")
+    }
+}

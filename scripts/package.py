@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.62.0"
+VERSION = "0.63.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -104,6 +104,10 @@ def check_package(binary, windows):
     if ("| Fish market | West Pier |" not in focus or "| Botanical garden | North Pier |" not in focus
             or "More trips" in focus):
         raise ValueError("The harbor guide lost a boarding point or kept the trip links")
+    table = subprocess.check_output([exe, "prose", "examples/connection-table.html", "--markdown"],
+                                    timeout=30).decode()
+    if "| [West Pier](/west) | Red line | Weekdays until noon | North entrance |" not in table or "South entrance" in table:
+        raise ValueError("Check the corrected boarding point in the packaged timetable")
     check_batch(exe, folder)
     run(exe, "discover", "examples/discover.html")
     run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")

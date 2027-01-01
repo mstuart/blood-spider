@@ -265,7 +265,12 @@ priv fn prose_reader_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { Extr
     if breadcrumb {
         let restored = prose_quote_lines(mut page, nodes.view_of())
         if !restored.is_empty() { return move restored }
-        if nodes.len() != 1 || !prose_breadcrumb(page, nodes[0]) { return move nodes }
+        if nodes.len() != 1 { return move nodes }
+        if prose_link_trail(page, nodes[0]) {
+            let steps = prose_form_steps(mut page)?
+            if !steps.is_empty() { return move steps }
+        }
+        if !prose_breadcrumb(page, nodes[0]) { return move nodes }
     } else if prose_blog_lines(mut page) is .Some(body) { return [body] }
     let found: Option<bsoup.Node> = .None
     let other: Option<bsoup.Node> = .None

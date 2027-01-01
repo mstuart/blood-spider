@@ -4,6 +4,8 @@
 
 If you process an archive with many publishers, look at the site averages. They give each of the 105 sites the same weight. The page averages give more influence to a site with ten pages than one with a single page. On this collection the gap in word F1 shrinks to 0.0095 when every page has the same weight.
 
+[See the 0.42 follow-up](#compare-later-builds) for the effect of reading stories that surround empty placeholders.
+
 ## Compare the first results
 
 The [selection](README.md) contains 625 article pages from the Russian [ISPRAS news dataset](https://github.com/ispras/news-page-dataset/tree/fc8a98ffe2454bfcb8c58e44cfce69f4132cd39c). The target is the annotated body. A headline, byline or related link can lower precision. Missing text lowers recall. Four-word F1 gives credit for matching short sequences.
@@ -41,11 +43,23 @@ The screen checked the sites against 14,308 earlier records. It cannot rule out 
 
 Treat all later results on these pages as development measurements. The [0.41 build](layouts41.json) reproduced all 1,250 Spider 0.39 prose observations, including the empty results. Improvements on [older table layouts](../daniel/LAYOUTS.md) did not carry over to this sample.
 
+In [0.42](layouts42.json), both prose modes recovered ten stories from one site. The articles used line breaks around empty elements inside the story body. In both modes all ten improved on word and four-word F1. The other 615 tied, including two empty results. No reader timed out or failed.
+
+| Reader | Site word F1 | Site four-word F1 | Page word F1 | Page four-word F1 | With text | Empty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Spider 0.42 prose | 0.8420 | 0.7758 | 0.8727 | 0.8020 | 623 | 2 |
+| Trafilatura 2.4.0 text | 0.8652 | 0.7972 | 0.8667 | 0.7965 | 625 | 0 |
+| Spider 0.42 prose Markdown | 0.8395 | 0.7733 | 0.8701 | 0.7994 | 623 | 2 |
+| Trafilatura 2.4.0 Markdown | 0.8650 | 0.7968 | 0.8664 | 0.7959 | 625 | 0 |
+
+The page average now favors Spider. The site average still favors Trafilatura. Spider text scored higher on 54 sites and lower on 33, with 18 ties. Its losses outweighed its wins. The paired 95% interval for the site difference spans −0.0627 to +0.0112 for text and −0.0650 to +0.0088 for Markdown. Both include a tie. Use the original comparison above to judge performance before we examined the pages.
+
 From the repository root, verify the saved counts without a browser, third-party packages or the original pages.
 
 ```sh
 r=benchmarks/ispras
 python3 -IBS "$r/development.py" --verify "$r/layouts41.json"
+python3 -IBS "$r/development.py" --verify "$r/layouts42.json" --against "$r/layouts41.json"
 ```
 
 To check a new reader, use the [offline Python environment and data](EXPERIMENT.md#replay-the-readers-offline). Set `work` to a directory outside the checkout with `russian.json`. Choose a new report path.

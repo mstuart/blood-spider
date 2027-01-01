@@ -1,5 +1,23 @@
 # Prose extraction on older news layouts
 
+## Which pages changed in 0.42?
+
+Spider can now keep an opening paragraph in its own table row and separate a marked story from a menu in the same cell. Compare the [0.42 report](layouts42.json) with [0.41](layouts41.json). Both plain text and Markdown improved word and four-token F1 on **16 pages from three sites**. The other 1,155 tied, including eight empty results. Fourteen improvements were in Chinese, one in English and one in Russian.
+
+| Prose mode | Word F1 by site, 0.41 → 0.42 | Paired 95% interval for the change | Reference tokens gained / lost | Extra tokens added / removed |
+| --- | ---: | ---: | ---: | ---: |
+| Text | 0.8219 → 0.8224 | 0.0000 to +0.0016 | 13 / 5 | 1 / 286 |
+| Markdown | 0.8169 → 0.8175 | 0.0000 to +0.0018 | 13 / 6 | 1 / 309 |
+
+The gain comes mostly from dropping unrelated text. On one page, that also dropped words from the reference. Check the opening paragraph before you apply the reader to an archive. Both intervals include a tie. The [191 newer pages](../publishers/PROSE.md#check-for-regressions-in-042) showed no change.
+
+```sh
+d=benchmarks/daniel
+python3 -IBS "$d/compare_prose.py" "$d/layouts41.json" "$d/layouts42.json"
+```
+
+## Which pages changed in 0.41?
+
 Compared with [0.40.0](layouts40.json), Spider 0.41.0 improved word F1 and four-token F1 on **39 of 1,171 DAnIEL pages** across 22 sites. Plain text and Markdown improved on the same pages. On the other 1,132 pages, all statuses, counts, and output digests stayed the same. The [original Spider article reader and Trafilatura](RESULTS.md) still had higher average scores on this 2011–2012 sample.
 
 Older news sites sometimes nest a table with the story inside a larger cell with navigation links. [`prose`](../../docs/query.md#read-the-body-of-a-story) can narrow the selection to one inner cell if it contains substantial text and no other paragraphs compete with it. This can leave out the headline along with the navigation. If you need the title, try [`article`](../../docs/articles.md) and check the opening paragraphs against the original page.

@@ -252,7 +252,7 @@ Spider scores sections by how many words appear outside links. It favors a subst
 
 Older stories sometimes put the whole article in one `<div>` with line breaks and a short paragraph, such as a dateline. Spider keeps the surrounding text when it finds one clear block with substantial unlinked text and no competing article marker. On pages without landmarks, it can also trim short, link-heavy text outside a group of paragraphs.
 
-Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages. On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/ispras/RESULTS.md), `prose` returned text on 613 pages. Check for partial stories even when the reader succeeds.
+Check the first and last paragraphs against the page before processing an archive. On [1,171 older articles](https://github.com/mstuart/blood-spider/blob/main/benchmarks/daniel/LAYOUTS.md), `article --text` scored higher overall than `prose`. The latter returned no body on eight pages. On [625 Russian news pages](https://github.com/mstuart/blood-spider/blob/main/benchmarks/ispras/RESULTS.md), `prose` returned text on 623 pages with Spider 0.42. Ten articles recovered since 0.41 came from one site. Check for partial stories even when the reader succeeds.
 
 The plain reader writes one line per selected block. A quotation or a list item can include several paragraphs. The Markdown reader keeps inline markup and uses bullets for list items. An empty result exits with code `1`. Add `--output FILE` to save a result. Use `--large-file` for a regular saved file of up to 4 MiB. Network input retains the 2 MiB HTML limit.
 
@@ -374,6 +374,12 @@ This mode keeps the first occurrence of a repeated attribute. It separates direc
 Use the flag with saved-file `query`, direct CSS or native XPath `extract`, and `batch css` or `batch xpath`. URLs, renderers, schemas and saved baselines cannot be combined with this flag. Existing recordings retain the parsing rules used by `record` and `replay`. The 2 MiB HTML and 100,000 descendant limits still apply.
 
 In Blood, `spider.Document.parse_compatible(html)?` enables both changes. Use `parse_compatible(html, .Attributes)` for the first attribute only or `parse_compatible(html, .EndTags)` for omitted closing tags only.
+
+## Keep working alternatives in a selector
+
+Use `article:is(.post, .story)` to select either kind of article. If one alternative uses a pseudo-class the native reader rejects, `:is()` and `:where()` can still match the others. For example, `article:where(.post, :unknown)` matches the same articles as `article.post`. If every alternative is invalid, the list matches nothing. Check the number of results when a missing match could go unnoticed.
+
+An invalid selector in a top-level list, `:not()` or `:has()` can still fail the query. Close brackets, quotes and parentheses before you rely on this behavior. See the [Chromium comparison](https://github.com/mstuart/blood-spider/blob/main/benchmarks/css_selectors/#alternatives-in-is-and-where).
 
 ## Select a parent with a specific child path
 

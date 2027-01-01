@@ -4,10 +4,10 @@ Use `crawl --stream --journal DIR --window N` to keep a recoverable copy of each
 
 ## Choose when to save progress
 
-| Schedule | When Spider updates the manifest | What a restart can fetch again |
-| --- | --- | --- |
-| Fixed window | After the whole window succeeds, before writing any of its rows | The entire unfinished window |
-| `--rolling` or `--rolling-per-worker` | After each visit in order, before writing its rows | Any request beyond the last committed visit, including a response waiting for an earlier page |
+| Schedule                              | When Spider updates the manifest                                | What a restart can fetch again                                                                |
+| ------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Fixed window                          | After the whole window succeeds, before writing any of its rows | The entire unfinished window                                                                  |
+| `--rolling` or `--rolling-per-worker` | After each visit in order, before writing its rows              | Any request beyond the last committed visit, including a response waiting for an earlier page |
 
 A fixed window writes the manifest less often. Use [rolling requests](rolling.md) to save and emit early results while later requests are still running. A slow first response can hold up the rest. To record child request failures with `--keep-going`, use a fixed window.
 

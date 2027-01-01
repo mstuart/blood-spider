@@ -19,7 +19,7 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [0.70 snapshot](results70.json) includes [four gains and two losses](../regions/READERS70.md#when-did-the-story-change). The other 474 outputs match 0.69. To check the [0.69 snapshot](results69.json), add `--snapshot 0.69`.
+Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [current snapshot](results-boundaries.json) records five changes on 330 development pages and one on the other 150 since 0.70. All six improved on both page-level measures. One lost two matched words. [See the comparison](../wcxb/boundaries/#what-changed-since-070). To check the [0.70 snapshot](results70.json), add `--snapshot 0.70`. That snapshot includes [four gains and two losses](../regions/READERS70.md#when-did-the-story-change). The other 474 outputs match 0.69. To check the [0.69 snapshot](results69.json), add `--snapshot 0.69`.
 
 For Spider 0.67 or 0.68, add `--snapshot 0.67`. Both versions use [the same answers](results67.json). Use `--snapshot 0.66` or `--snapshot 0.65` with the matching executable to verify the [0.66](results66.json) or [0.65](results65.json) results. Use `--historical` for the original figure snapshot through 0.64. The offline verifier checks all six snapshots.
 

@@ -11,8 +11,7 @@ sys.path.insert(0, str(ROOT))
 from articles import run as articles
 from quality import run as paired
 from readability import run as fresh
-
-REVIEW = ROOT / "reader-0.15.0.json"
+from reader_snapshots import CURRENT, SNAPSHOTS, snapshot
 
 
 def replay(binary, work, name, pages, reference):
@@ -89,7 +88,7 @@ def measure(args):
         raise ValueError("Executable changed during replay")
     if args.candidate:
         return report
-    if report != json.loads(REVIEW.read_bytes()):
+    if report != snapshot(args.snapshot):
         raise ValueError("Reader changed. Score and review a candidate before updating the reference.")
     return {"executable": info, **report}
 
@@ -98,5 +97,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for flag in ["spider", "articles", "snippets", "readability"]:
         parser.add_argument("--" + flag, type=Path, required=True)
-    parser.add_argument("--candidate", action="store_true", help="Print a proposed scorecard for manual review")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--snapshot", choices=SNAPSHOTS, default=CURRENT,
+                      help="reviewed reference to check (default: %(default)s)")
+    mode.add_argument("--candidate", action="store_true", help="Print a proposed scorecard for manual review")
     print(json.dumps(measure(parser.parse_args()), indent=2))

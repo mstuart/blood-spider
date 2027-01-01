@@ -2,6 +2,8 @@
 
 [Decide when to retry an empty article](reader_examples/). Check the new loading layout, the combined reader’s scores on known pages and [the cost of opening a Python worker](reader_examples/#when-should-i-keep-a-python-worker-open).
 
+[Compare 1,018 multilingual pages](reader_examples/RELEASE.md) by language. Review the two changed pages and check the cost of starting one CLI process per file.
+
 [Choose which saved articles to review](reader_examples/REVIEW.md). Compare two ways to spend a 15-page review budget on 150 known articles.
 
 [Check whether author profiles and reader replies belong in a story](wcxb/boundaries/). Compare the experimental reader with 0.70, Trafilatura and Go Readability.

@@ -6,6 +6,8 @@ The [marsh update](../../examples/marsh-update.html) has an empty loading box fo
 
 On the [larger comparison](#did-the-new-layout-change-results-on-larger-samples), the new layout changed no answers. The retry still recovered one of five empty articles. [Compare Python call costs](#when-should-i-keep-a-python-worker-open) or [verify the results](#check-the-measurements-offline).
 
+For the release checks, [compare 1,018 multilingual pages by language](RELEASE.md) and check which two outputs changed.
+
 ## What changed on the examples?
 
 We [recorded the example design](https://github.com/mstuart/blood-spider/commit/d65d391695987d586076b3e7f5b2e5fdae861fad) before changing the loading boxes. We compared three builds using the [same six article layouts and six mixed pages](run.py). The six layouts cover five stories. All examples come from this MIT-licensed project. We designed them to exercise specific behavior, so **use them as regression tests**. They give no estimate of accuracy on new sites.

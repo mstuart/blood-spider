@@ -128,7 +128,7 @@ Check the [recorded replay](replay-0.9.0.json), build identities and all output 
 python3 -I -B benchmarks/time_reader.py --verify
 ```
 
-To time a new local build, follow the input instructions above and the [Readability guide](../readability/). Use the same interpreter for both commands. The first command checks every output and status. The timer checks the executable hash, then requires the scored text and failures on every pass.
+To time a new local build, follow the input instructions above and the [Readability guide](../readability/). Use the same interpreter for both commands. The first command checks every output and status against the [current snapshot](../reader_examples/release.json). To check the earlier reader, append `--snapshot 0.70` to the replay command before the redirect. The timer checks the executable hash, then requires the scored text and failures on every pass.
 
 ```sh
 python -I -B benchmarks/replay_reader.py --spider ./spider \

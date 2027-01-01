@@ -63,6 +63,8 @@ The first command prints a ferry announcement. The second keeps the boarding tab
 
 On Spider 0.69 or later, [retry a story split across saved fragments](examples/README.md#recover-a-story-from-saved-fragments). The retry runs only when the first pass returns an empty body. [Check the source before answering](docs/agents.md#check-a-saved-article-before-answering).
 
+For a folder of saved stories, [keep a Python reader open](docs/integrations.md#reuse-an-article-worker-in-python) across batches. [Choose which articles to review](examples/README.md#choose-articles-to-review) when the readers disagree.
+
 ## What do you want to scrape?
 
 | Task | Where to start |
@@ -76,9 +78,17 @@ On Spider 0.69 or later, [retry a story split across saved fragments](examples/R
 
 ## Compare readers
 
-On 775 previously studied articles, the Spider 0.70 candidate averaged **0.9553 word F1** and processed **574.5 pages/s**. Trafilatura 2.4 averaged **0.9476** and processed **33.8 pages/s**. We timed warmed workers processing the same saved pages on one Linux CPU. The timing excludes fetching and browser rendering.
+On 775 known articles, the experimental reader in this checkout processed **531 pages/s** and retained **15.0 MiB** of memory per worker. Trafilatura 2.4 processed **34 pages/s** and retained **53.5 MiB**. We timed warm workers on the same saved pages using one Linux CPU. Memory is proportional set size after each pass. The measurements exclude downloads and browser rendering.
 
-Trafilatura returned text for all five articles Spider missed and led on the 150-article group. On 253 mixed pages, Spider led on average by site and Trafilatura won more individual pages. [See both F1 scores, memory, errors and timing methods](benchmarks/regions/READERS70.md).
+| WCXB sample | Spider word F1 | Trafilatura word F1 | Spider four-token F1 | Trafilatura four-token F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 775 articles | 0.9556 | 0.9476 | 0.9443 | 0.9340 |
+| 150 of those articles | 0.9553 | 0.9681 | 0.9466 | 0.9575 |
+| 253 mixed pages | 0.7961 | 0.7833 | 0.7492 | 0.7280 |
+
+Trafilatura returned text for all five articles Spider missed and led on the 150-article group. Spider had the higher site average on mixed pages. Trafilatura won more individual pages. These samples include development data.
+
+[Check the measurements and uncertainty](benchmarks/reader_examples/README.md#did-the-new-layout-change-results-on-larger-samples) · [Compare the 0.70 baseline](benchmarks/regions/READERS70.md)
 
 ## Build and run
 

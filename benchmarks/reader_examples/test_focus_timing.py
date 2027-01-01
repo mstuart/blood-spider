@@ -1,0 +1,48 @@
+"""Check timing records without reading a page or launching a worker."""
+
+from contextlib import redirect_stdout
+from copy import deepcopy
+from io import StringIO
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import focus_timing as timing
+
+
+class FocusTiming(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.report = timing.paired.load(timing.HERE / "focus_timing.json")
+        cls.changes = timing.paired.load(timing.HERE / "guides.json")["mixed"]["changes"]
+        cls.sources = timing.mixed.archive()
+
+    def check(self, data):
+        with redirect_stdout(StringIO()):
+            timing.verify(data, self.sources, self.changes)
+
+    def test_record(self):
+        self.check(self.report)
+        for column in zip(*timing.ORDERS):
+            self.assertEqual([column.count(n) for n in timing.NAMES], [4, 4, 4])
+
+    def test_reject_changed_run(self):
+        for field, value in enumerate(["previous", 0, True, "0" * 64]):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                data = deepcopy(self.report)
+                data["groups"]["mixed_sites"][0][field] = value
+                self.check(data)
+        for change in ("drop", "double"):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                data = deepcopy(self.report)
+                rows = data["groups"]["transfer"]
+                if change == "drop":
+                    rows.pop()
+                else:
+                    rows.append(rows[-1])
+                self.check(data)
+
+
+if __name__ == "__main__":
+    unittest.main()

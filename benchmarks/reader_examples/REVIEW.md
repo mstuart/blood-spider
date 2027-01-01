@@ -16,15 +16,15 @@ If the budget leaves out errors or empty results, stderr reports how many. Incre
 
 ## How much time does worker reuse save?
 
-On the 24 HTML examples in this checkout, the median time to choose eight files fell from **229 ms to 117 ms** with `--persistent`. Both commands printed the same eight records, warned about three more incomplete files and exited with code `1`. The persistent command keeps two workers alive during the run. We didn’t measure the change in memory for this command.
+On the 24 HTML examples in this checkout, the median time to choose eight files fell from **229 ms to 117 ms** with `--persistent`. Both commands printed the same eight records, warned about three more incomplete files and exited with code `1`. In a [second run](queue-guides.json) on the [guide reader](GUIDES.md), the same commands took **188 ms and 114 ms**. The 24 input hashes, output hash, warning and exit status matched the first run. The persistent command keeps two workers alive during the run. We didn’t measure the change in memory for this command.
 
-[Reproduce the comparison](queue.py) from the repository root with Python 3.10 or later.
+[Reproduce the comparison](review_timing.py) from the repository root with Python 3.10 or later.
 
 ```sh
-python3 -IBS benchmarks/reader_examples/queue.py ./spider
+python3 -IBS benchmarks/reader_examples/review_timing.py ./spider
 ```
 
-The [recorded run](queue.json) used Python 3.12.14 and one Linux x86-64 CPU with the [experimental reader](https://github.com/mstuart/blood-spider/commit/787b9e3ae37e333a69527fafdce22411045e5268). The script alternates the order of the two commands for eight timed pairs after one warmup pair. Timing includes Python startup, local file reads, ranking and worker shutdown. Larger HTML files may spend a smaller share of the time starting workers.
+The [first run](queue.json) used Python 3.12.14 and one Linux x86-64 CPU with the [experimental reader](https://github.com/mstuart/blood-spider/commit/787b9e3ae37e333a69527fafdce22411045e5268). The script alternates the order of the two commands for eight timed pairs after one warmup pair. Timing includes Python startup, local file reads, ranking and worker shutdown. Larger HTML files may spend a smaller share of the time starting workers.
 
 ## What did the first 15 pages contain?
 

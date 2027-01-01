@@ -1,0 +1,55 @@
+namespace spider
+
+// Some older pages alternate ordinary blocks with entire passages in
+// FONT or SPAN. Keep the selected blocks as anchors. Never render the
+// enclosing DIV, which can also hold an overlay or navigation at the end.
+priv fn prose_legacy_runs(page: bsoup.Soup, nodes: [bsoup.Node]) -> Vec<bsoup.Node> {
+    if nodes.len() < 2 || nodes.len() > 128 { return [] }
+    let body = page.parent(nodes[0]) ?? return []
+    if page.name(body) != "div" || page.parent(nodes[nodes.len()-1]) != .Some(body) { return [] }
+    let kept: Vec<bsoup.Node> = []
+    let cursor = page.first_child(body)
+    let index = 0u64
+    let boundary = false
+    let pending = false
+    for _ in 0..512 {
+        let node = cursor ?? return []
+        cursor = page.next_sibling(node)
+        if node == nodes[index] {
+            let tag = page.name(node)
+            if !prose_owner(tag) || tag == "li" || tag == "td" { return [] }
+            kept.push(node)
+            index += 1
+            if index == nodes.len() { break }
+            boundary = false
+            pending = false
+            continue
+        }
+        if page.kind(node) is .Text | .CData {
+            if !page.data(node).trim().is_empty() { return [] }
+            continue
+        }
+        if !(page.kind(node) is .Tag) || prose_omit(page, node) { continue }
+        let tag = page.name(node)
+        if tag == "br" { boundary = true; continue }
+        // Require a visible line break and just one independent passage
+        // per gap. Never split adjacent pieces of a formatted sentence.
+        if !boundary || pending || (tag != "font" && tag != "span") { return [] }
+        let words = 0u64
+        let links = 0u64
+        if !prose_blog_inline(page, node, 0, false, mut words, mut links) ||
+            words < 30 || links * 8 > words || prose_size(page.clean_text(node)) < 30 { return [] }
+        kept.push(node)
+        pending = true
+    }
+    if index != nodes.len() || kept.len() < nodes.len() + 2 ||
+        !prose_mixed_context(page, body, .None, false) || !prose_column_allowed(page, body) ||
+        !md_story_context(page, body) { return [] }
+    let substantial = 0u64
+    for node in nodes {
+        if !prose_column_allowed(page, node) { return [] }
+        if prose_size(page.clean_text(node)) >= 16 { substantial += 1 }
+    }
+    if substantial < 2 { return [] }
+    move kept
+}

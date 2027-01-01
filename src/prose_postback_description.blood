@@ -1,0 +1,122 @@
+namespace spider
+
+// A separate site search can precede a page-wide product postback.
+// Require a sibling GET form with one query field and no other inputs.
+priv fn prose_description_search(page: bsoup.Soup, search: bsoup.Node, form: bsoup.Node) -> bool {
+    if page.parent(search) != page.parent(form) || inactive_markup(page, search) ||
+        (page.has_attr(search, "method") && !signal(page, search, "method", "").trim().eq_ignore_ascii_case("get")) { return false }
+    let marked = signal(page, search, "role", "") == "search"
+    for key in ["id", "class"] {
+        let raw = signal(page, search, key, "")
+        if prose_form_widget(raw, true) { return false }
+        let i = 0u64
+        while i < raw.len() {
+            if prose_marker_word(raw, mut i) == "search" { marked = true }
+        }
+    }
+    if !marked { return false }
+    let query = false
+    for node in page.descendants(search) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "select" || tag == "textarea" || tag == "fieldset" || tag == "form" ||
+            tag == "article" || tag == "p" || page.has_attr(node, "contenteditable") { return false }
+        if tag != "input" { continue }
+        let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+        if query || (kind != "text" && kind != "search") { return false }
+        query = true
+    }
+    query
+}
+
+// Only allow controls in separate product widgets, subscriptions and
+// dialogs. The whole tab group is checked independently for controls.
+priv fn prose_description_widget(page: bsoup.Soup, node: bsoup.Node, form: bsoup.Node, kind: str) -> bool {
+    if kind == "select" { return prose_postback_widget(page, node, form, "option") }
+    if kind != "button" && kind != "text" && kind != "radio" && kind != "email" { return false }
+    if kind == "text" && prose_postback_widget(page, node, form, "quantity") { return true }
+    if (kind == "button" || kind == "email") && prose_postback_widget(page, node, form, "subscribe") { return true }
+    let cursor = node
+    for _ in 0..16 {
+        cursor = page.parent(cursor) ?? return false
+        if cursor == form { return false }
+        if signal(page, cursor, "role", "") == "dialog" { return true }
+    }
+    false
+}
+
+// Match the first panel to the first link in the adjacent tabs list.
+// A description-like ID alone is not evidence of a reading region.
+priv fn prose_description_tab(page: bsoup.Soup, story: bsoup.Node, panels: bsoup.Node) -> bool {
+    if page.name(story) != "div" || page.name(panels) != "div" ||
+        !signal(page, panels, "class", "").split_whitespace().any({ word => word == "tab-content" }) { return false }
+    let id = signal(page, story, "id", "")
+    let i = 0u64
+    let last = ""
+    while i < id.len() { last = prose_marker_word(id, mut i) }
+    if last != "description" { return false }
+    for node in page.children(panels) {
+        if node == story { break }
+        if page.kind(node) is .Tag { return false }
+    }
+    let tabs = panels
+    loop {
+        tabs = page.previous_sibling(tabs) ?? return false
+        if page.kind(tabs) is .Tag { break }
+    }
+    if page.name(tabs) != "ul" || prose_omit(page, tabs) || prose_form_control(page, tabs) ||
+        !signal(page, tabs, "class", "").split_whitespace().any({ word => word == "tabs" }) { return false }
+    for item in page.children(tabs) {
+        if !(page.kind(item) is .Tag) { continue }
+        if page.name(item) != "li" || prose_omit(page, item) || prose_form_control(page, item) { return false }
+        for link in page.children(item) {
+            if !(page.kind(link) is .Tag) { continue }
+            return page.name(link) == "a" && !prose_omit(page, link) && !prose_form_control(page, link) &&
+                signal(page, link, "href", "") == "#$id"
+        }
+        return false
+    }
+    false
+}
+
+priv fn prose_postback_description(mut page: bsoup.Soup, form: bsoup.Node) -> Vec<bsoup.Node> fails { ExtractError } {
+    if !prose_postback_marker(page, form, true) { return [] }
+    let scan = PostbackScan {}
+    let run = PostbackRun {}
+    if !prose_postback_scan(page, form, 0, mut run, mut scan) { return [] }
+    let story = scan.root ?? return []
+    let panels = page.parent(story) ?? return []
+    if scan.story.passages < 3 || scan.story.passages != scan.story.blocks.len() ||
+        scan.story.words < 180 || scan.story.words * 4 < scan.total * 3 ||
+        !prose_description_tab(page, story, panels) || !md_story_context(page, story) { return [] }
+    let cursor = story
+    while cursor != page.root() {
+        if !prose_column_allowed(page, cursor) || page.has_attr(cursor, "onclick") ||
+            page.has_attr(cursor, "tabindex") { return [] }
+        cursor = page.parent(cursor) ?? return []
+    }
+    let group = page.parent(panels) ?? return []
+    if group == form { return [] }
+    for node in page.descendants(group) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "button" || tag == "input" || tag == "select" || tag == "label" ||
+            (page.has_attr(node, "role") && prose_form_control(page, node)) { return [] }
+    }
+    for node in page.descendants(story) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag == "a" || tag == "details" || tag == "summary" || tag == "object" || tag == "embed" ||
+            tag == "img" || tag == "area" || prose_form_control(page, node) || prose_omit(page, node) ||
+            !prose_column_allowed(page, node) || md_story_module(article_marker(page, node)) ||
+            page.has_attr(node, "tabindex") || (md_block(tag) && tag != "p") { return [] }
+        for attr in page.attrs(node) {
+            if attr.name.starts_with("on") { return [] }
+        }
+    }
+    for node in scan.story.blocks {
+        if page.parent(node) != .Some(story) || page.name(node) != "p" { return [] }
+    }
+    try { page.insert_after(form, scan.story.blocks)? } catch { _ => fail ExtractError.Html }
+    move scan.story.blocks
+}

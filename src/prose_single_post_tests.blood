@@ -1,0 +1,55 @@
+namespace spider
+
+priv const SOLO_AUTHOR: str = "Written by Sam on Tuesday morning before the workshop"
+priv const SOLO_FIRST: str = "Last month I found a small wooden cabinet in the corner of our community workshop. Several drawers were stuck shut because the rails had swollen during the wet winter."
+priv const SOLO_LAST: str = "I let the wood dry slowly and rubbed a little wax along each rail. Yesterday the last drawer finally opened and I found the original brass handles wrapped in a scrap of cloth at the back."
+priv const SOLO_FILE: str = "<div class='inline-attachment'><dl><dt><img alt='Cabinet'></dt><dd>Photo taken yesterday</dd></dl></div>"
+
+priv fn solo_post_html(content: str) -> str {
+    let author = "<p class='author'><i aria-hidden='true'></i>$SOLO_AUTHOR</p>"
+    let entry = "<div>$author\n<div class='content'>$content</div></div>"
+    "<div class='post'><div><div class='postbody'>$entry</div></div></div>"
+}
+
+test "prose recovers just the narrative after a single post attachment" {
+    let label = "<div class='post'><div class='postbody heading-title'>Topic</div><div class='heading-author'>Writer</div></div>"
+    let search = "<div role='search'><form><input type='search'></form></div>"
+    let post = solo_post_html("$SOLO_FILE<em>$SOLO_FIRST</em><br>$SOLO_LAST <a href='/plan'>Plan</a>")
+    let html = "$search<div role='main'>$label$post</div>"
+    let plain = "$SOLO_FIRST $SOLO_LAST Plan"
+    let md = "*$SOLO_FIRST*  \n$SOLO_LAST [Plan](/plan)\n"
+    assert prose_text(html)? == plain
+    assert prose_markdown(html)? == md
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, true)? == md
+    let simple = solo_post_html("$SOLO_FILE$SOLO_FIRST $SOLO_LAST")
+    assert prose_text("<main>$simple</main>")? == "$SOLO_FIRST $SOLO_LAST"
+}
+
+test "prose never turns a thread or another story into a standalone post" {
+    let post = solo_post_html("$SOLO_FILE$SOLO_FIRST $SOLO_LAST")
+    for html in [post, "<main>$post$post</main>", "<main><div class='post'></div>$post</main>",
+        "<main>$post<div hidden class='postbody'></div></main>", "<main>$post<div class='content'></div></main>",
+        "<main>$post</main><div role='main'></div>", "<main>$post</main><article hidden></article>",
+        "<main>$post<div class='reply-item'></div></main>", "<main>$post<div itemtype='https://schema.org/Article'></div></main>",
+        "<main>$post</main><div class='story-body'></div>", "<main>$post</main><form><input type='password'></form>",
+        "<main>${post.replace("class='post'", "class='post reply'")}</main>",
+        "<main>${post.replace("class='postbody'", "class='postbody sidebar'")}</main>"] {
+        assert !prose_text(html)?.contains(SOLO_FIRST)
+        assert !prose_markdown(html)?.contains(SOLO_FIRST)
+    }
+}
+
+test "prose leaves unsafe or ambiguous post attachments untouched" {
+    let story = "$SOLO_FIRST $SOLO_LAST"
+    for content in ["$SOLO_FILE$SOLO_FIRST", "$SOLO_FILE<a href='/all'>$story</a>",
+        "$SOLO_FILE$SOLO_FILE$story", "$story$SOLO_FILE", "$SOLO_FILE$story<input>",
+        "$SOLO_FILE$story<span hidden>Private</span>", "$SOLO_FILE$story<span class='widget'>Vote</span>",
+        "$SOLO_FILE$story<nav>Next</nav>", "$SOLO_FILE$story<form><input type='search'></form>",
+        "${SOLO_FILE.replace("inline-attachment", "description")}$story",
+        "${SOLO_FILE.replace("<img", "<input")} $story"] {
+        let html = "<main>${solo_post_html(content)}</main>"
+        assert prose_text(html)? == SOLO_AUTHOR
+        assert prose_markdown(html)? == "$SOLO_AUTHOR\n"
+    }
+}

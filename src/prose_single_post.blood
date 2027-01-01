@@ -1,0 +1,157 @@
+namespace spider
+
+priv fn prose_post_class(page: bsoup.Soup, node: bsoup.Node, name: str) -> bool {
+    signal(page, node, "class", "").split_whitespace().any({ word => word == name })
+}
+
+// Some layouts reuse the post columns for a title/author label row.
+// Allow that row before the post only if both cells are short plain text.
+priv fn prose_post_labels(page: bsoup.Soup, row: bsoup.Node) -> Option<bsoup.Node> {
+    if page.has_attr(row, "id") || page.name(row) != "div" || prose_omit(page, row) { return .None }
+    let label: Option<bsoup.Node> = .None
+    let author = false
+    for node in page.children(row) {
+        if page.kind(node) is .Text | .CData && !page.data(node).trim().is_empty() { return .None }
+        if !(page.kind(node) is .Tag) { continue }
+        if page.name(node) != "div" || prose_omit(page, node) || page.has_attr(node, "id") { return .None }
+        for child in page.children(node) {
+            if page.kind(child) is .Tag { return .None }
+        }
+        let words = prose_size(page.clean_text(node))
+        if words == 0 || words > 3 { return .None }
+        let mark = article_marker(page, node)
+        if label.is_none() && prose_post_class(page, node, "postbody") &&
+            mark.split_whitespace().any({ word => word == "title" || word.ends_with("-title") }) {
+            label = .Some(node)
+        } else if label.is_some() && !author &&
+            mark.split_whitespace().any({ word => word == "author" || word.ends_with("-author") }) {
+            author = true
+        } else { return .None }
+    }
+    if !author { return .None }
+    label
+}
+
+// A second post may have been masked entirely by the ordinary selector.
+// Check the original document, including hidden and empty alternatives.
+priv fn prose_post_alone(page: bsoup.Soup, main: bsoup.Node, post: bsoup.Node,
+    body: bsoup.Node, entry: bsoup.Node, content: bsoup.Node) -> bool {
+    let label: Option<bsoup.Node> = .None
+    let seen = false
+    let cursor = page.root()
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        let role = grid_role(page, node)
+        if tag == "article" || role == "article" || role == "comment" ||
+            (node != main && (tag == "main" || role == "main")) { return false }
+        // A reply icon is not a second message. Check block markers and
+        // semantic types independently of the post layout.
+        if md_block(tag) || tag == "li" || page.has_attr(node, "itemtype") {
+            for raw in [article_marker(page, node), signal(page, node, "itemtype", "")] {
+                let i = 0u64
+                while i < raw.len() {
+                    let word = prose_marker_word(raw, mut i)
+                    if word == "reply" || word == "replies" || word == "comment" || word == "comments" ||
+                        word == "discussion" || word == "article" || word == "posting" { return false }
+                }
+            }
+        }
+        if tag == "form" {
+            let parent = page.parent(node) ?? return false
+            if grid_role(page, parent) != "search" { return false }
+        }
+        if tag == "input" {
+            let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
+            if kind != "hidden" && kind != "search" && kind != "submit" { return false }
+        }
+        if tag == "textarea" || page.has_attr(node, "contenteditable") { return false }
+        if node == post { seen = true }
+        if node != post && prose_post_class(page, node, "post") {
+            if seen || label.is_some() { return false }
+            label = prose_post_labels(page, node)
+            if label.is_none() { return false }
+        }
+        if node == body || node == entry || label == .Some(node) { continue }
+        if (node != content && prose_post_class(page, node, "content")) ||
+            prose_post_class(page, node, "postbody") ||
+            article_bonus(tag, article_marker(page, node), signal(page, node, "itemprop", "")) >= 65 { return false }
+    }
+    true
+}
+
+// Accept only one leading attachment containing a short image description.
+// Leave the disposable tree untouched until the entire recovery checks out.
+priv fn prose_post_attachment(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if page.name(node) != "div" || !prose_post_class(page, node, "inline-attachment") { return false }
+    let expected = ["dl", "dt", "img", "dd"]
+    let index = 0u64
+    let parent = node
+    for child in page.descendants(node) {
+        if page.kind(child) is .Text | .CData && index != 4 && !page.data(child).trim().is_empty() { return false }
+        if !(page.kind(child) is .Tag) { continue }
+        if index >= expected.len() || page.name(child) != expected[index] || page.parent(child) != .Some(parent) {
+            return false
+        }
+        if index == 2 { parent = page.parent(parent) ?? return false } else { parent = child }
+        index += 1
+    }
+    index == expected.len() && prose_size(page.clean_text(node)) <= 12
+}
+
+priv fn prose_single_post(mut page: bsoup.Soup, author: bsoup.Node) -> Option<bsoup.Node> {
+    if page.name(author) != "p" || !prose_post_class(page, author, "author") ||
+        prose_size(page.clean_text(author)) > 24 { return .None }
+    let entry = page.parent(author) ?? return .None
+    let body = entry
+    if !prose_post_class(page, body, "postbody") { body = page.parent(entry) ?? return .None }
+    if !prose_post_class(page, body, "postbody") { return .None }
+    let post = page.parent(body) ?? return .None
+    if !prose_post_class(page, post, "post") { post = page.parent(post) ?? return .None }
+    if !prose_post_class(page, post, "post") { return .None }
+    let main = page.parent(post) ?? return .None
+    if page.name(main) != "main" && grid_role(page, main) != "main" { return .None }
+    let parent = entry
+    for _ in 0..32 {
+        if parent == page.root() { break }
+        let tag = page.name(parent)
+        if (tag != "div" && tag != "body" && tag != "html" && tag != "main") ||
+            prose_omit(page, parent) || prose_form_control(page, parent) ||
+            !prose_column_allowed(page, parent) || md_story_module(article_marker(page, parent)) { return .None }
+        parent = page.parent(parent) ?? return .None
+    }
+    if parent != page.root() { return .None }
+    let next = page.next_sibling(author)
+    while next is .Some(node) {
+        if page.kind(node) is .Tag { break }
+        if page.kind(node) is .Text | .CData && !page.data(node).trim().is_empty() { return .None }
+        next = page.next_sibling(node)
+    }
+    let content = next ?? return .None
+    if page.name(content) != "div" || !prose_post_class(page, content, "content") { return .None }
+    for node in page.descendants(post) {
+        if !(page.kind(node) is .Tag) { continue }
+        // A hidden empty icon can decorate the byline or tool links.
+        if page.name(node) == "i" && page.first_child(node).is_none() && inactive_markup(page, node) { continue }
+        if prose_omit(page, node) || prose_form_control(page, node) || !prose_column_allowed(page, node) ||
+            md_story_module(article_marker(page, node)) { return .None }
+    }
+    let attachment: Option<bsoup.Node> = .None
+    let words = 0u64
+    let links = 0u64
+    for node in page.children(content) {
+        if attachment.is_none() {
+            if page.kind(node) is .Text | .CData && page.data(node).trim().is_empty() { continue }
+            if !(page.kind(node) is .Tag) || !prose_post_attachment(page, node) { return .None }
+            attachment = .Some(node)
+            continue
+        }
+        if !prose_blog_inline(page, node, 0, false, mut words, mut links) { return .None }
+    }
+    let file = attachment ?? return .None
+    if words < 60 || links * 8 > words || prose_size(page.clean_text(content)) < 60 + links ||
+        !prose_post_alone(page, main, post, body, entry, content) { return .None }
+    page.decompose(file)
+    .Some(content)
+}

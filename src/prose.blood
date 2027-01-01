@@ -626,8 +626,16 @@ priv fn prose_nodes(page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } 
     prose_scan(page, mut scan)?
     let nodes = prose_choose(mut scan)
     let window = prose_ld_window(page, nodes.view_of())?
-    if window.is_empty() { return move nodes }
-    move window
+    if !window.is_empty() { return move window }
+    let restored = prose_legacy_runs(page, nodes.view_of())
+    if restored.is_empty() { return move nodes }
+    move restored
+}
+
+priv fn prose_page_nodes(mut page: bsoup.Soup) -> Vec<bsoup.Node> fails { ExtractError } {
+    let nodes = prose_nodes(page)?
+    if nodes.len() == 1 && prose_single_post(mut page, nodes[0]) is .Some(content) { return [content] }
+    move nodes
 }
 
 // Traverse the disjoint blocks again to render text. Keep adjacent inline

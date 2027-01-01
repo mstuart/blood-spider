@@ -2,19 +2,23 @@ namespace spider
 
 // A single page-wide POST with a direct Web Forms state field. Never
 // inspect field values or infer a postback from a form name or URL.
-priv fn prose_postback_marker(page: bsoup.Soup, form: bsoup.Node) -> bool {
+priv fn prose_postback_marker(page: bsoup.Soup, form: bsoup.Node, description: bool = false) -> bool {
     if !signal(page, form, "method", "").trim().eq_ignore_ascii_case("post") { return false }
     let state = false
     for node in page.descendants(form) {
         if !(page.kind(node) is .Tag) { continue }
         let tag = page.name(node)
         if tag == "textarea" || page.has_attr(node, "contenteditable") { return false }
+        if description && (tag == "fieldset" || tag == "form" || ((tag == "select" || tag == "button") &&
+            !prose_description_widget(page, node, form, tag))) { return false }
         if tag != "input" { continue }
         let kind = std.text.ascii_lower_str(signal(page, node, "type", "").trim())
         if kind == "hidden" {
             if page.parent(node) == .Some(form) && signal(page, node, "name", "") == "__VIEWSTATE" {
                 state = true
             }
+        } else if description {
+            if !prose_description_widget(page, node, form, kind) { return false }
         } else if kind != "" && kind != "text" && kind != "submit" && kind != "image" && kind != "radio" {
             // The marked-story walk can skip an entire widget. A password
             // or questionnaire there still vetoes this weaker inference.

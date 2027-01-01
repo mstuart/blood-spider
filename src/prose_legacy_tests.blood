@@ -1,0 +1,42 @@
+namespace spider
+
+priv const LEGACY_OPEN: str = "When the doors opened on Saturday the first visitors headed straight for the old printing press."
+priv const LEGACY_TYPE: str = "A printer showed them how to choose each letter and slide it carefully into the frame."
+priv const LEGACY_QUOTE: str = "It took a full morning to arrange the first page and another hour to correct the spelling."
+priv const LEGACY_INK: str = "After lunch the children rolled fresh ink across the letters and pressed a sheet of paper against the type. Each visitor took a copy of the newly printed page home."
+priv const LEGACY_END: str = "The museum will offer the same workshop every weekend until the exhibition closes at the end of August."
+
+test "prose restores alternating formatted passages without adopting the surrounding layout" {
+    let first = "<font><em>$LEGACY_OPEN</em><br>$LEGACY_TYPE<span hidden>Draft</span></font>"
+    let next = "<span>$LEGACY_INK <a href='/print'>Print</a></span>"
+    let tail = "<div class='overlay'><a href='/close'>Close</a></div><br><font>$LEGACY_INK</font>"
+    let html = "<div><br>$first<blockquote>$LEGACY_QUOTE</blockquote><br>$next<br><p>$LEGACY_END</p>$tail</div>"
+    let text = "$LEGACY_OPEN $LEGACY_TYPE\n$LEGACY_QUOTE\n$LEGACY_INK Print\n$LEGACY_END"
+    let md = "*$LEGACY_OPEN*  \n$LEGACY_TYPE\n\n> $LEGACY_QUOTE\n\n$LEGACY_INK [Print](/print)\n\n$LEGACY_END\n"
+    assert prose_text(html)? == text
+    assert prose_markdown(html)? == md
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, false)? == text
+}
+
+test "prose requires distinct safe gaps and substantial siblings for legacy formatting" {
+    let first = "<br><font>$LEGACY_OPEN $LEGACY_TYPE</font>"
+    let next = "<br><font>$LEGACY_INK</font>"
+    let body = "$first<blockquote>$LEGACY_QUOTE</blockquote>$next<p>$LEGACY_END</p>"
+    let plain = "$LEGACY_QUOTE\n$LEGACY_END"
+    let md = "> $LEGACY_QUOTE\n\n$LEGACY_END\n"
+    for html in ["<div class='comments'>$body</div>", "<article><div>$body</div></article>",
+        "<div>$body</div><div>$body</div>", "<div>${body.replace(next, "")}</div>",
+        "<div>${body.replace(next, "<br hidden><font>$LEGACY_INK</font>")}</div>",
+        "<div>${body.replace(next, "<br><font class='promo'>$LEGACY_INK</font>")}</div>",
+        "<div>${body.replace(next, "<br><font><span data-component='widget'>$LEGACY_INK</span></font>")}</div>",
+        "<div>${body.replace(next, "<br><font><a href='/'>$LEGACY_INK</a></font>")}</div>",
+        "<div>${body.replace(next, "<br><font>$LEGACY_INK</font><span>continued</span>")}</div>"] {
+        assert !prose_text(html)?.contains(LEGACY_OPEN)
+        assert !prose_markdown(html)?.contains(LEGACY_OPEN)
+    }
+    assert prose_text("<div>$first$next<blockquote>$LEGACY_QUOTE</blockquote><p>$LEGACY_END</p></div>")? == plain
+    assert prose_markdown("<div>$first$next<blockquote>$LEGACY_QUOTE</blockquote><p>$LEGACY_END</p></div>")? == md
+    let short = "<div class='content'>$first<h2>At the museum</h2>$next<h3>Printing</h3><div class='overlay'></div></div>"
+    assert prose_text(short)? == "At the museum\nPrinting"
+}

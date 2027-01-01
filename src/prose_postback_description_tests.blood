@@ -1,0 +1,62 @@
+namespace spider
+
+priv const DESCRIPTION_SEARCH: str = "<form id='siteSearch'><input type='text'><button>Find</button></form>"
+priv const DESCRIPTION_TABS: str = "<ul class='tabs'><li><a href='#kitDescription'>Details</a></li><li><a href='#parts'>Parts</a></li></ul>"
+
+test "prose isolates the first description tab on a postback product page" {
+    let line = "$POSTBACK_LEAD $POSTBACK_BODY $POSTBACK_END"
+    let parts = "<p>$line</p>".repeat(3)
+    let story = "<div id='kitDescription'><p><em>$POSTBACK_LEAD</em></p>$parts</div>"
+    let tabs = "<div>$DESCRIPTION_TABS<div class='tab-content'>$story<div id='parts'><p>Spare bolts.</p></div></div></div>"
+    let options = "<div class='kitOption'><select><option>Steel</option></select></div>"
+    let quantity = "<div class='quantity'><input type='text' value='private'></div>"
+    let signup = "<div class='subscribe'><input type='email'><button>Join</button></div>"
+    let modal = "<div role='dialog'><input type='radio'><label>Choose</label><input type='email'></div>"
+    let post = "$POSTBACK_START$options$quantity$tabs$signup$modal</form>"
+    let plain = "$POSTBACK_LEAD\n$line\n$line\n$line"
+    let markdown = "*$POSTBACK_LEAD*\n\n$line\n\n$line\n\n$line\n"
+    for html in [post, "$DESCRIPTION_SEARCH$post", "$post$DESCRIPTION_SEARCH"] {
+        assert prose_text(html)? == plain
+        assert prose_markdown(html)? == markdown
+    }
+    let html = "$DESCRIPTION_SEARCH$post"
+    let doc = large_reader_document(html, "prose")?
+    assert render_prose(mut doc, false)? == plain
+    let other = large_reader_document(html, "prose")?
+    assert render_prose(mut other, true)? == markdown
+    assert prose_text("$html<p>Existing story.</p>")? == "Existing story."
+}
+
+test "prose rejects ambiguous, hidden and interactive postback descriptions" {
+    let line = "$POSTBACK_LEAD $POSTBACK_BODY $POSTBACK_END"
+    let parts = "<p>$line</p>".repeat(4)
+    let story = "<div id='kitDescription'>$parts</div>"
+    let tabs = "<div>$DESCRIPTION_TABS<div class='tab-content'>$story</div></div>"
+    let start = "$DESCRIPTION_SEARCH$POSTBACK_START"
+    for inside in ["$tabs$tabs", "<div hidden>$tabs</div>", "<div class='related'>$tabs</div>",
+        "<template>$tabs</template>", "<div data-component='widget'>$tabs</div>",
+        tabs.replace("kitDescription", "items"), tabs.replace("#kitDescription", "#other"),
+        tabs.replace("<ul", "<ul hidden"), tabs.replace("tab-content", "other"),
+        tabs.replace(story, "<div></div>$story"), tabs.replace(story, "$story<input type='hidden'>"),
+        tabs.replace(parts, "<p>$POSTBACK_BODY</p>".repeat(3)), tabs.replace("<p>", "<p aria-hidden='true'>"),
+        tabs.replace(parts, "$parts<p><a href='/read'>Read more</a></p>"),
+        tabs.replace(parts, "$parts<p>Buy now</p>"), tabs.replace("<div id=", "<div tabindex='0' id="),
+        tabs.replace(parts, "$parts<p><object>Draft</object></p>"),
+        tabs.replace(parts, "$parts<p><em><label>Quantity</label></em></p>"),
+        tabs.replace(parts, "$parts<p><span role='textbox'>Draft</span></p>"),
+        tabs.replace(parts, "$parts<p><span onclick='vote()'>Vote</span></p>"),
+        tabs.replace(parts, "$parts<p><button>Go</button></p>"), tabs.replace(parts, "$parts<p hidden>Draft</p>"),
+        "$tabs<input type='text'>", "$tabs<input type='password'>", "$tabs<textarea>Draft</textarea>",
+        "$tabs<select><option>A</option></select>", "$tabs<fieldset></fieldset>", "$tabs<input type='radio'>",
+        "$tabs<div contenteditable>Draft</div>", "$tabs<div class='login'><input type='email'></div>"] {
+        let html = "$start$inside</form>"
+        assert prose_text(html)?.is_empty()
+        assert prose_markdown(html)?.is_empty()
+    }
+    for prefix in ["$DESCRIPTION_SEARCH<form method='post'>", "$DESCRIPTION_SEARCH$start",
+        "<form role='search'><input type='password'></form>$POSTBACK_START",
+        "<form id='siteSearch' method='post'><input type='text'></form>$POSTBACK_START",
+        "<form role='search'></form>$POSTBACK_START", "<form class='login'></form>$POSTBACK_START"] {
+        assert prose_text("$prefix$tabs</form>")?.is_empty()
+    }
+}

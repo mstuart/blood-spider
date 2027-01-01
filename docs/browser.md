@@ -609,7 +609,7 @@ Set `"frames":true` on the plan to allow same-origin subdocuments. To operate in
 A wait follows the selected iframe even when the previous frame stays attached. For example, if a dashboard keeps inactive tabs in memory, use `iframe.active` to wait on the selected tab. A marker on a previously selected tab can no longer finish the wait once Spider detects the switch.
 
 - `timeoutMs` covers finding the frame, loading the child document and meeting the condition across replacements.
-- If the frame changes during a list wait, `stableMs` starts over. Each replacement must be a direct child on the plan origin.
+- If a child document reloads during a list wait, `stableMs` starts over even when the URL, iframe and initial rows look identical. A same-document history update keeps the timer running. Switching to another frame also restarts the timer. Each replacement must be a direct child on the plan origin.
 - A switch away and back between samples can go undetected. The frame can also change between a wait and the next action. Check the child URL and extracted values if the tab can change again.
 
 Spider never repeats clicks, form actions, collections or extractions after a frame detaches.

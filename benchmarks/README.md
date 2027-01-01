@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.58, [check how many unverified prices escaped review](offer_wrappers/), [compare repeated table queries](optional_markup/#measure-repeated-table-queries) and [choose a reader for a mixed collection](prose_regions/). The reader comparison uses previously scored sites.
+
 For 0.57, [compare CSS and XPath on 39 saved examples](optional_markup/#ignore-sample-links-and-separate-nested-prices). Check the timing repeats before budgeting for HTML repair. [Price checks](../scripts/inline_style.py) cover 33 inline styles across four extraction settings.
 
 For 0.56, [check the three pages that changed](reader_throughput/#which-pages-changed-in-056). The reader returned text on all 388 development pages for the first time. Trafilatura still matched more of the reference text on average.

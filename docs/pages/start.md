@@ -131,10 +131,10 @@ This time the witness alone finds `29.00`. The price check reports `candidate`, 
 
 Choose the check that matches your job.
 
-| What should fail the job? | Command |
-| --- | --- |
-| The same saved page now produces different data | `test SNAPSHOT` |
-| A fresh capture differs from the reviewed values | `test SNAPSHOT --against PAGE` |
+| What should fail the job?                              | Command                            |
+| ------------------------------------------------------ | ---------------------------------- |
+| The same saved page now produces different data        | `test SNAPSHOT`                    |
+| A fresh capture differs from the reviewed values       | `test SNAPSHOT --against PAGE`     |
 | A field needs review, even when a new price is allowed | `extract PAGE --baseline SNAPSHOT` |
 
 Use the snapshot shipped with the CLI to test the reader on every build. This runs offline and should exit with `0`.

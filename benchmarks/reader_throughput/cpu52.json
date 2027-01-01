@@ -1,0 +1,271 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rounds": [
+    [
+      [
+        "baseline",
+        1534452447,
+        "f8dbd4dcbeca84ac480b5a69fef62578b2e918ac3c6438b8081bc4ade3b23be4",
+        {
+          "nr_throttled": 13,
+          "throttled_usec": 608524,
+          "worker_ticks": 74,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "spider",
+        871437527,
+        "f8dbd4dcbeca84ac480b5a69fef62578b2e918ac3c6438b8081bc4ade3b23be4",
+        {
+          "nr_throttled": 7,
+          "throttled_usec": 272258,
+          "worker_ticks": 46,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        909851924,
+        "f7b35a1a9d6e3032d51ddcc5a40c5169c248b828fc750661361719e04314f630",
+        {
+          "nr_throttled": 4,
+          "throttled_usec": 163921,
+          "worker_ticks": 49,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "baseline",
+        1204119548,
+        "f7b35a1a9d6e3032d51ddcc5a40c5169c248b828fc750661361719e04314f630",
+        {
+          "nr_throttled": 11,
+          "throttled_usec": 397804,
+          "worker_ticks": 58,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        779119378,
+        "e084ba40d66ece935d64c33445b671396c797cdd97c0548100d6d043e6d9ee8f",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 45,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "spider",
+        1220998726,
+        "e084ba40d66ece935d64c33445b671396c797cdd97c0548100d6d043e6d9ee8f",
+        {
+          "nr_throttled": 7,
+          "throttled_usec": 263643,
+          "worker_ticks": 59,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        995630176,
+        "a3d2d82ffc2563fb1c7153a973d517dc409c53e3a40fb216524b36a70536789f",
+        {
+          "nr_throttled": 5,
+          "throttled_usec": 270435,
+          "worker_ticks": 53,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "baseline",
+        1054575257,
+        "a3d2d82ffc2563fb1c7153a973d517dc409c53e3a40fb216524b36a70536789f",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 59,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        972611138,
+        "6d75ccc270ef76ee1120dfd075b1f62ec38510ad9f93ffe6e6f46f928cbf128b",
+        {
+          "nr_throttled": 4,
+          "throttled_usec": 223684,
+          "worker_ticks": 51,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "spider",
+        1337762959,
+        "6d75ccc270ef76ee1120dfd075b1f62ec38510ad9f93ffe6e6f46f928cbf128b",
+        {
+          "nr_throttled": 4,
+          "throttled_usec": 45589,
+          "worker_ticks": 66,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        911128678,
+        "31fb6a68aab168964ed8b96279efb7ad776aebab36e1c22a330e245c45947807",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 54426,
+          "worker_ticks": 50,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "baseline",
+        1008919771,
+        "31fb6a68aab168964ed8b96279efb7ad776aebab36e1c22a330e245c45947807",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 57,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        848350435,
+        "c525a328561cd04f02bb52b98ef03fe928b201a65081681034f1aee6e5c6b752",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 47,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "spider",
+        912723897,
+        "c525a328561cd04f02bb52b98ef03fe928b201a65081681034f1aee6e5c6b752",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 51,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        930878802,
+        "952d1847140fa126c71e7f634078fc2a7554555a97ee790fea69fdee519bcc07",
+        {
+          "nr_throttled": 5,
+          "throttled_usec": 119707,
+          "worker_ticks": 50,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "baseline",
+        1017108526,
+        "952d1847140fa126c71e7f634078fc2a7554555a97ee790fea69fdee519bcc07",
+        {
+          "nr_throttled": 3,
+          "throttled_usec": 91805,
+          "worker_ticks": 55,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        1111746908,
+        "4f4bc95c8e7fdcdd60a838e40851c81eb94fd600c3a0fafc748ca2a750c74259",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 60,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "spider",
+        995191751,
+        "4f4bc95c8e7fdcdd60a838e40851c81eb94fd600c3a0fafc748ca2a750c74259",
+        {
+          "nr_throttled": 3,
+          "throttled_usec": 140110,
+          "worker_ticks": 57,
+          "clock_hz": 100
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        928979848,
+        "ad7e6be464b8235960fe742dc4bb8ea5711c9f203b1b88b5391131b20e12f3c0",
+        {
+          "nr_throttled": 1,
+          "throttled_usec": 9217,
+          "worker_ticks": 56,
+          "clock_hz": 100
+        }
+      ],
+      [
+        "baseline",
+        728523805,
+        "ad7e6be464b8235960fe742dc4bb8ea5711c9f203b1b88b5391131b20e12f3c0",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0,
+          "worker_ticks": 40,
+          "clock_hz": 100
+        }
+      ]
+    ]
+  ],
+  "summary": {
+    "pages": 388,
+    "versions": {
+      "baseline": "spider 0.50.0",
+      "spider": "spider 0.52.0"
+    },
+    "mixed_sha256": "588196559b0615fc6d060dd37e0ca82418cb9fe5cda33ca091e1b87504a5d056",
+    "observations_sha256": "0a287b8ee51345b24ffcc9be0b617d78fff7f8c81af46c3f4b278a96fa8abadf",
+    "median_wall_ns": {
+      "baseline": 1013014148.5,
+      "spider": 929929325.0
+    },
+    "median_pages_s": {
+      "baseline": 383.02163798179015,
+      "spider": 417.23644373066026
+    },
+    "paired_median_baseline_ns_over_spider_ns": 1.0759181957272639,
+    "spider_faster_rounds": 6,
+    "median_worker_ms": {
+      "baseline": 560.0,
+      "spider": 520.0
+    },
+    "paired_median_worker_ratio": 1.0763157894736843,
+    "spider_less_cpu_rounds": 6,
+    "equal_cpu_rounds": 0
+  }
+}

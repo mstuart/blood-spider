@@ -229,7 +229,7 @@ Plans allow up to 128 KiB and 32 steps, with 512 bytes per selector or regex. HT
 
 ## Read the body of a story
 
-Use `prose` when you want the paragraphs of an article without the headline, photo captions, menu or footer. Use [`article`](articles.md) if you also need metadata such as the title and author. For manuals, schedules and other reference pages, try [main Markdown](#keep-the-main-content) first.
+Use `prose` to read a story as text or Markdown. By default, it skips the headline, photo captions, menu and footer. Add [`--include-title`](#include-the-story-heading) to put the headline above the body. Use [`article`](articles.md) for separate metadata fields such as the title and author. For manuals, schedules and other reference pages, try [main Markdown](#keep-the-main-content) first.
 
 From the repository root, read the [ferry announcement](../examples/prose.html) as plain text or Markdown.
 
@@ -247,6 +247,21 @@ The ferry leaves the **east pier** every half hour.
 
 Check the [timetable](/timetable) before you leave.
 ```
+
+### Include the story heading
+
+```sh
+./spider prose examples/prose.html --include-title
+./spider prose examples/prose.html --include-title --markdown
+```
+
+The first command prints `Crossing times` on its own line immediately above the first paragraph. The second adds `# Crossing times` and a blank line before the Markdown shown above. Spider uses the visible heading text and escapes Markdown punctuation.
+
+Spider looks for one visible, unlinked `h1` before the first selected block in the same `article`, `main` or marked story body. A heading in a `header` or `hgroup` can qualify. A page heading outside a nested article and the HTML `title` element cannot supply the headline.
+
+If the heading is missing, ambiguous, longer than 512 UTF-8 bytes after whitespace cleanup or already present as a body block, you still get the original body. A heading alone produces no output and exit code `1`.
+
+### Check which paragraphs Spider kept
 
 Spider scores sections by how many words appear outside links. It favors a substantial article body over more general containers. A small group of sharing controls, comments or recommendations can drop out even inside the selected section. This can remove useful paragraphs from discussions and omit a story split across several articles. Compare a few pages with the full Markdown output.
 
@@ -302,9 +317,36 @@ Plain `prose` puts those cells on one line. For a calculation, select the column
 ./spider extract examples/prose-table.html --css 'tbody > tr > td:nth-child(2)' --values
 ```
 
-Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A cell can contain inline code or a single paragraph around its value. A short table needs at least two data rows and enough text in the paragraphs immediately before and after it, all directly inside an `article`. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
+Spider looks for a rectangular table with 2 to 16 columns and a first row of `th` cells. A cell can contain inline code or a single paragraph around its value. That paragraph can include a custom element with visible text such as `<local-time>noon</local-time>`. Nested tags or interactive controls inside the custom element rule it out.
 
-A table can also use `<td><strong>Label</strong></td>` for every heading. Spider keeps this layout between substantial article paragraphs, directly under `article` or inside a direct `div.entry-content`. Links and mixed heading formats rule out this fallback. The Markdown table keeps an empty header row because the original cells contain data.
+A short table like the ferry counts needs at least two data rows and substantial paragraphs immediately before and after it, all directly inside an `article`. Tables with [linked row headings](#keep-links-between-paragraphs) can qualify in other story layouts. Larger tables can qualify outside an article with at least eight populated rows and 32 unlinked words or numbers in the body. A table with many links, a caption, merged cells, hidden rows or controls can fall back to individual text blocks. For a missed table, compare `./spider markdown page.html` with the original HTML before relying on row order.
+
+A table can also use `<td><strong>Label</strong></td>` for every heading. Spider keeps this layout between substantial paragraphs under `article`, `article > div.entry-content` or `article > div.entry-body > div.entry-content`. Links and mixed heading formats rule out this fallback. The Markdown table keeps an empty header row because the original cells contain data.
+
+### Keep links between paragraphs
+
+If a story lists destinations or compares them in a table, use `prose --markdown` to keep the links in place. For example, save this fragment as `piers.html` and run `./spider prose piers.html --markdown`.
+
+```html
+<article>
+  <p>We measured each crossing in the morning before the first tour boat arrived.</p>
+  <ul>
+    <li><a href="/east">East Pier</a></li>
+    <li><a href="/west">West Pier</a></li>
+    <li><a href="/old">Old Wharf</a></li>
+  </ul>
+  <p>At sunset we repeated the survey using the same equipment and the same crew.</p>
+</article>
+```
+
+Expect three bullets between the paragraphs, starting with `- [East Pier](/east)`. Plain `prose` prints the three names on separate lines. Moving the list after the final paragraph or wrapping it in a related stories panel can cause Spider to skip it.
+
+To distinguish these blocks from menus, Spider checks for a visible `p` immediately before and after the block. All three must be direct children of an `article`, `main` or marked story body such as `<section itemprop="articleBody">`. Each paragraph needs at least 10 unlinked words and at least four unlinked words per linked word.
+
+- A list of links needs 3 to 12 items, each containing one link with a label of 2 to 12 words.
+- A table with linked row headings can qualify with 3 to 16 columns and 3 to 16 data rows. Each data row starts with a `th` containing one link with a label of 1 to 12 words. The column headings and remaining cells must be populated and unlinked. The data rows need at least as many unlinked words or numbers as linked words.
+
+Both checks require distinct labels and destinations. Fragment-only links such as `#east`, menu markers and interactive controls rule out this placement check.
 
 ### Read a numbered source listing
 
@@ -314,20 +356,24 @@ Spider looks for a `table.code` with a `th.lineno` column, a blank second headin
 
 ### Process multiple stories
 
-Pass one JSON string per line and end the final line with a newline.
+Pass one JSON string per line and end the final line with a newline. Add `--include-title` once to check each page for its own heading.
 
 ```sh
-printf '%s\n' '"<p>The ferry leaves at noon.</p>"' '"<nav>Map</nav>"' | ./spider batch prose
+printf '%s\n' \
+  '"<article><h1>East pier</h1><p>The ferry now leaves from the end of the pier.</p></article>"' \
+  '"<article><h1>West pier</h1></article>"' | ./spider batch prose --include-title
 ```
 
-Expect two replies and exit code `1` because the second input has no prose.
+Expect two replies and exit code `1` because the second input has only a heading.
 
 ```jsonl
-{"ok":true,"text":"The ferry leaves at noon."}
+{"ok":true,"text":"East pier\nThe ferry now leaves from the end of the pier."}
 {"ok":false,"text":""}
 ```
 
-Use `batch prose --markdown` to receive `markdown` instead of `text`. Add `--large-file` for HTML over 2 MiB if the [encoded line fits in 4 MiB](pages/api.md#process-saved-pages-in-a-batch). In Blood, call `spider.prose_text(html)?` or `spider.prose_markdown(html)?`. Neither function fetches resources.
+With `batch prose --include-title --markdown`, the first reply's `markdown` string starts with `# East pier\n\n`. Omit `--include-title` for just the body in either format. Add `--large-file` for HTML over 2 MiB if the [encoded line fits in 4 MiB](pages/api.md#process-saved-pages-in-a-batch).
+
+In Blood, `spider.prose_text(html)?` and `spider.prose_markdown(html)?` return the body without adding a title. Neither function fetches resources.
 
 ## Convert a page to Markdown
 

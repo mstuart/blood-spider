@@ -50,8 +50,8 @@ Read `text` for the joined body, `blocks` for individual passages, `metadata` fo
 | ----------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | HTML or HTM | Static text blocks with an element XPath                                                 | Skips scripts, navigation and common hidden regions. External CSS is unavailable.                                        |
 | PDF         | Text operators grouped by one-based page, plus PDF Info fields                           | Encrypted PDFs are rejected. [OCR](#read-scanned-pdf-pages) is opt-in. Empty pages and form widgets raise review issues. |
-| DOCX        | Body paragraphs including table cells, then referenced footnotes and endnotes            | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.     |
-| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Numeric dates can appear as serial numbers. Cached formulas can be stale. Missing caches and cell errors raise issues.   |
+| DOCX        | Body paragraphs and tables with [formatted values](#read-formatted-values-in-word), then referenced notes | Maps nonbreaking hyphens to `-` and positioned tabs to tab characters. Omits separate headers, footers and comments.     |
+| XLSX        | Stored cells in workbook sheet order with sheet name, part path and cell address         | Dates can appear as serial numbers. Check [cached formula results](#check-cached-formula-results-in-excel) before using them. |
 | PPTX        | Drawing paragraphs and chart data in presentation order, with slide number and part path | Shape order can differ from visual reading order. Speaker notes require `--speaker-notes`.                               |
 
 For PDFs, check glyphs and column order against the original page. Some viewers draw form field values separately from page text. The reader flags pages with form widgets and leaves the form dictionaries out of the report.
@@ -84,6 +84,14 @@ For example, a chart can label points 0 and 3 as **Portland**. If level 2 has **
 
 Office support covers transitional Office Open XML with UTF-8 XML parts. The reader looks for properties such as title, author and date in `docProps/core.xml`. Spreadsheet cells retain leading and trailing spaces. Duplicate addresses in a sheet fail the read. Hidden sheets and slides can contribute text. Keep the report private. Legacy binary Office formats and password-protected packages are unsupported.
 
+### Read formatted values in Word
+
+A [Word table](../benchmarks/office_values/README.md#word-table-values) can store `101±1mm` as two pieces of text separated by a Symbol font character. Dropping the sign would turn the tolerance into `1011mm`. The DOCX reader decodes selected `w:sym` characters in the Symbol font, including `±`, `°`, `≤`, and `×`.
+
+For an unknown font or code in `w:sym`, Spider inserts `[unsupported symbol]` in place of the character. It sets the paragraph's `confidence` to 35, adds its location to `issues`, and exits with code 1. Check that location in the original document before using the value.
+
+Spider also reads superscript and subscript formatting applied directly to a text run (`w:vertAlign`). It uses Unicode for digits, plus and minus signs, equals signs, and parentheses, as in `10⁻¹ m²` and `CH₄`. For other text, it groups the characters in braces, as in `x_{i+1}` or `x^{n}`. Formatting inherited from a style can still appear as ordinary text. [Office Math equations](#check-equations-in-word-documents) use separate rules.
+
 ### Check equations in Word documents
 
 A Word table can store the range **10 ≤ x ≤ 15** as an Office Math equation and **kg** as ordinary text. The DOCX reader keeps both in one block, such as `10≤x≤15 kg`. Check the block's `location` and table coordinates to find the original value. Equations also stay in place in body paragraphs and referenced notes.
@@ -93,6 +101,22 @@ Spider reads equation text, simple fractions, subscripts and superscripts. For e
 If an equation contains an unsupported layout, Spider replaces the entire equation with `[unsupported equation]`, keeps the surrounding text and adds the paragraph location to `issues`. The command exits with code `1`. Review the original before using the result. Examples include matrices, radicals and stacked pairs without a fraction bar. The reader also flags missing operands and nesting beyond eight levels. This check applies to Office Math in Word paragraphs. It can't detect equations saved as pictures.
 
 See the [Word table comparison](../benchmarks/docx_equations.md) to check quantities and ranges with Spider, Pandoc and python-docx.
+
+### Check cached formula results in Excel
+
+An XLSX file can store a placeholder zero until a spreadsheet application recalculates the workbook. Check each cell's `reason` in `blocks`, even when `issues` is empty. Spider reads the saved result without recalculating the formula.
+
+In the [Excel comparison](../benchmarks/office_values/README.md#excel-formula-results), only `Orders!A4` contains the array formula for `A4:C5`. All six cells store zeros. Compare the result in `B4` with two literal zeros outside the range.
+
+| Cell | `text` | `confidence` | `reason` |
+| --- | --- | ---: | --- |
+| `Orders!B4` | `"0"` | 55 | `Cached formula result may be stale` |
+| `Orders!D4` | `"0"` | 85 | `Stored cell value without display formatting` |
+| `Control!B4` | `"0"` | 85 | `Stored cell value without display formatting` |
+
+The same warning applies to ordinary formulas and every stored result in a declared array range. If you need current values, recalculate and save the workbook in a trusted spreadsheet application before reading it again. Spider still labels the results as cached.
+
+If a formula cell lacks a saved result or a cell contains an error, Spider skips the value and records the location in `issues`. Spider skips absent cells within an array. It accepts up to 10,000 array ranges per worksheet and rejects overlapping or invalid ranges, including a formula outside the top-left cell of its declared range.
 
 ### Read scanned PDF pages
 

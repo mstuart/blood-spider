@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.52, [test whether reordered tables can return wrong values](header_controls/), [compare paragraph repair with Cheerio and lxml](optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [check numbered files for lost whitespace](numbered_code/).
+
 For 0.51, [compare ordered crawls with 94 failed requests](rolling_failures/) and [measure a retry on a queue of 49,152 tasks](frontier_retry/). The retry comparison includes the first call on an older database.
 
 [Check the first results on 625 Russian articles](ispras/RESULTS.md) and [see what the prose readers lose when they remove navigation](daniel/LAYOUTS.md#which-words-did-0410-lose). To measure persistent crawling, [compare HTTPS queue workers](frontier_https/).

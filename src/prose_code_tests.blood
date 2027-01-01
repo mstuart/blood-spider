@@ -106,3 +106,17 @@ test "the file viewer exception does not promote navigation or secondary grids" 
         assert prose_markdown(html)?.is_empty()
     }
 }
+
+test "literal and decoded whitespace survive highlighted lines without changing adjacent prose" {
+    let parts = "<span>def</span>   <span>clamp</span>(x, cap):"
+    let table = prose_code_example().replace("def clamp(x, cap):", parts)
+    let line = "<span>&#9;  </span><span>return</span> x<span>  </span>"
+    let code = table.replace("\treturn x  ", line).replace("<td></td>", "<td>  </td>")
+    let source = "def   clamp(x, cap):\n    if x < cap:\n\t  return x  \n  \n    return cap\n  "
+    assert prose_text(code)? == source
+    assert prose_markdown(code)? == "```\n$source\n```\n"
+    let article = "<article><p>Before <em>this</em>   table.</p>$code<p>After.</p></article>"
+    assert prose_text(article)? == "Before this table.\n$source\nAfter."
+    let invalid = table.replace("   <span>clamp", "&#13;<span>clamp")
+    assert !prose_markdown(invalid)?.contains("```")
+}

@@ -65,9 +65,12 @@ priv fn prose_comment_source(html: str, page: bsoup.Soup) -> str {
 
 priv fn parse_prose_html(html: str, large: bool = false) -> bsoup.Soup fails { ExtractError } {
     let page = if large { parse_reader_html(html)? } else { parse_page(html)? }
+    prose_code_spaces(mut page, html)?
     let retry = prose_comment_source(html, page)
     // Check the full selection, including the postback form fallback.
     if retry.is_empty() || !prose_reader_nodes(mut page)?.is_empty() { return move page }
     // The retry is shorter and subject to the same tree and reader limits.
-    parse_reader_html(retry)?
+    let repaired = parse_reader_html(retry)?
+    prose_code_spaces(mut repaired, retry)?
+    move repaired
 }

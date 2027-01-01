@@ -128,6 +128,51 @@ priv fn prose_code_table(page: bsoup.Soup, table: bsoup.Node, mut words: u64) ->
     .Some(parts[1])
 }
 
+// bsoup folds a whitespace-only text node to one space outside PRE.
+// Look for those nodes only inside already verified source cells. The
+// cells cannot contain nested tables, so this visits each run once.
+priv fn prose_code_spaces(mut page: bsoup.Soup, html: str) fails { ExtractError } {
+    if !html.contains("lineno") && !html.contains("&#") { return }
+    let blanks: Vec<bsoup.Node> = []
+    for table in page.select(page.root(), "table.code") ?? fail ExtractError.Html {
+        let words = 0u64
+        let body = prose_code_table(page, table, mut words) ?? continue
+        for row in page.children(body) {
+            if page.name(row) != "tr" { continue }
+            for cell in page.children(row) {
+                if page.name(cell) != "td" { continue }
+                for node in page.descendants(cell) {
+                    if page.kind(node) is .Text && page.data(node) == " " { blanks.push(node) }
+                }
+            }
+        }
+    }
+    if blanks.is_empty() { return }
+    // The prefix changes whitespace handling without changing HTML entity
+    // decoding. Keep the original tree, attributes and source positions.
+    let raw = try { bsoup.Soup.parse("<pre>$html")? } catch { _ => fail ExtractError.Html }
+    let other = raw.first_child(raw.root()) ?? return
+    let cursor = page.root()
+    let index = 0u64
+    while page.next_element(cursor) is .Some(node) {
+        cursor = node
+        other = raw.next_element(other) ?? return
+        if page.kind(node) != raw.kind(other) || page.name(node) != raw.name(other) { return }
+        if node != blanks[index] { continue }
+        let value = raw.data(other)
+        if value != " " {
+            for i in 0..value.len() {
+                if !std.text.is_ascii_space(value.byte(i)) { return }
+            }
+            let fresh = page.new_string(value)
+            try { page.replace_with(node, [fresh])? } catch { _ => fail ExtractError.Html }
+            cursor = fresh
+        }
+        index += 1
+        if index == blanks.len() { return }
+    }
+}
+
 // A row is one line, even when its TD is empty. Include the final line
 // terminator inside a Markdown fence so an empty last row survives.
 priv fn prose_code_text(page: bsoup.Soup, body: bsoup.Node, terminate: bool) -> str fails { ExtractError } {

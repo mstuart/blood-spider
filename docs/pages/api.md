@@ -35,7 +35,8 @@ Blood Spider 0.54.0 targets Blood 0.0.27. Run `spider --help` for a compact comm
 | `query INPUT --query PLAN.json`                                      | [Chain selectors and projections](../query.md)                                                                                                                     |
 | `xpath INPUT --xpath EXPRESSION [--xml]`                             | Return a JSON scalar or node values with [lxml](../xpath.md)                                                                                                       |
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
-| `prose INPUT [--markdown] [--large-file]`                            | [Read a story body](../query.md#read-the-body-of-a-story) as text or Markdown                                                                                      |
+| `prose INPUT [--include-title] [--markdown] [--large-file]`          | [Read a story body](../query.md#read-the-body-of-a-story) as text or Markdown. Add `--output FILE` to save it.                                                     |
+| `batch prose [--include-title] [--markdown] [--large-file]`          | [Read stories from JSON strings](../query.md#process-multiple-stories) on standard input                                                                           |
 | `markdown INPUT [--main] [--large-file]`                             | [Convert a document or its main content](../query.md#keep-the-main-content) to Markdown                                                                            |
 | `fetch URL`                                                          | Decoded page HTML, with optional rendering                                                                                                                         |
 | `extract INPUT`                                                      | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
@@ -54,13 +55,15 @@ Add `--values` to `extract --css` or `extract --xpath` to get a JSON array of st
 
 A direct selector returns one row per match by default. The field is `value`. Add `--attr NAME` to read an attribute and skip elements without it. A schema expects one match per field in a row. `--baseline SNAPSHOT` uses the saved schema and fingerprints to check current HTML. The saved and current sets of keys must agree.
 
-For articles with data tables, [use `prose --markdown` to keep row labels with their values](../query.md#keep-a-table-in-a-story). Use a CSS selector if you need a particular column as data.
+Only `prose` and `batch prose` accept [`--include-title`](../query.md#include-the-story-heading). The flag prepends a unique visible story `h1` to a nonempty body, as a line of text or a level-one Markdown heading. Spider skips the prefix if no heading qualifies or the body already has 20,000 blocks. The prefix counts toward the 4 MiB output limit. Repeating the flag exits with code 2.
+
+Use `prose --markdown` to [keep table rows](../query.md#keep-a-table-in-a-story) and [preserve links between story paragraphs](../query.md#keep-links-between-paragraphs). Use a CSS selector if you need a particular column as data.
 
 ### Process saved pages in a batch
 
-Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`.
+Use `spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`. With `--include-title`, the heading appears in the same string as the body.
 
-Run `spider batch article`, `spider batch collection`, `spider batch jsonld`, or `spider batch markdown` when you already have HTML for many pages. Send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
+For `batch article`, `batch collection`, `batch jsonld`, `batch markdown` and `batch prose`, send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
 ```sh
 python3 -c 'import json, pathlib, sys

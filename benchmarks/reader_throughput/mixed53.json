@@ -7,7 +7,7 @@
     },
     "binary_sha256": {
       "baseline": "b3773781092574626e5891038672361eaf83352508f6a2fff074a7d46b9be3a1",
-      "spider": "7ffa074bfe4d68fd12775c20c9783c186c97ac8a2e500977951d10ec86707dbb"
+      "spider": "ceadbc71753a578753cfb757b566e4584ee5854bf436cccda77f22c005027d00"
     },
     "client_sha256": "1b4b6f1ca95bc4593f87dd009011d966551d67a68fe903626f8a437c136ef618"
   },
@@ -6633,7 +6633,7 @@
       "markdown-it-py": "4.0.0",
       "mdurl": "0.1.2"
     },
-    "observations_sha256": "9b249f7ad817bb91a9aa2c13e7bd2bd17b7705703d6c830ef28252580e5bc044",
+    "observations_sha256": "a3427906eb4850ec885b7884ff793c96f46790011ad8fc7cde965254d2406fb0",
     "all": {
       "pages": 388,
       "sites": 305,

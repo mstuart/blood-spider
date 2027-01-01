@@ -85,40 +85,41 @@ for (const route of routes) {
 }
 
 test("every local link has a destination and each fragment names an element", async ({
-  context,
+  page,
   request,
 }) => {
   const ids = new Map();
   const links = new Set();
   const files = new Set();
-  await Promise.all(
-    routes.map(async (route) => {
-      const page = await context.newPage();
-      await page.goto(route);
-      const { targets, hrefs, sources } = await page.evaluate(() => ({
-        sources: [...document.links]
-          .map((a) => a.href)
-          .filter((url) =>
-            url.startsWith("https://github.com/mstuart/blood-spider/blob/main/")
-          ),
-        targets: [...document.querySelectorAll("[id]")].map(
-          (element) => element.id
+  async function checkRoute(route) {
+    await page.goto(route);
+    const { targets, hrefs, sources } = await page.evaluate(() => ({
+      sources: [...document.links]
+        .map((a) => a.href)
+        .filter((url) =>
+          url.startsWith("https://github.com/mstuart/blood-spider/blob/main/")
         ),
-        hrefs: [...document.links]
-          .map((element) => new URL(element.href))
-          .filter((url) => url.origin === location.origin)
-          .map((url) => url.pathname + url.hash),
-      }));
-      expect(new Set(targets).size, route).toBe(targets.length);
-      ids.set(route, new Set(targets));
-      for (const url of sources) {
-        files.add(new URL(url).pathname.split("/blob/main/")[1]);
-      }
-      for (const href of hrefs) {
-        links.add(href);
-      }
-    })
-  );
+      targets: [...document.querySelectorAll("[id]")].map(
+        (element) => element.id
+      ),
+      hrefs: [...document.links]
+        .map((element) => new URL(element.href))
+        .filter((url) => url.origin === location.origin)
+        .map((url) => url.pathname + url.hash),
+    }));
+    expect(new Set(targets).size, route).toBe(targets.length);
+    ids.set(route, new Set(targets));
+    for (const url of sources) {
+      files.add(new URL(url).pathname.split("/blob/main/")[1]);
+    }
+    for (const href of hrefs) {
+      links.add(href);
+    }
+  }
+  for (const route of routes) {
+    // biome-ignore lint/performance/noAwaitInLoops: Reuse one tab so memory stays bounded as the guide grows.
+    await checkRoute(route);
+  }
   await Promise.all(
     [...files].map((path) => access(new URL(`../../${path}`, import.meta.url)))
   );

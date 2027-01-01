@@ -1,0 +1,224 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rounds": [
+    [
+      [
+        "baseline",
+        1436529695,
+        "b67a5107d3e267c2c576986c4563023d260338d131609f720a2808b5f6c10490",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ],
+      [
+        "spider",
+        649170632,
+        "f8dbd4dcbeca84ac480b5a69fef62578b2e918ac3c6438b8081bc4ade3b23be4",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        1029364068,
+        "f7b35a1a9d6e3032d51ddcc5a40c5169c248b828fc750661361719e04314f630",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ],
+      [
+        "baseline",
+        623772612,
+        "14c20576581fb805b560c92fc924f9c48e2085141a22d5c7dea781392cc6fcf5",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        621239348,
+        "168c0d379bd6ef3dacae54fd322a3a1224ddb61e433aa9b355676a5cb9ef5de8",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ],
+      [
+        "spider",
+        1150921089,
+        "e084ba40d66ece935d64c33445b671396c797cdd97c0548100d6d043e6d9ee8f",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        727466231,
+        "a3d2d82ffc2563fb1c7153a973d517dc409c53e3a40fb216524b36a70536789f",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ],
+      [
+        "baseline",
+        785271087,
+        "1c429fbdeaaa05ff3fecbb32f509255f16077d1d39b0338e46c26f448dcc7533",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        1247341753,
+        "52faa6cc996207e5c4237f6421d9da1986d696dde40e6c9c51f8a9835826a149",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ],
+      [
+        "spider",
+        983449941,
+        "6d75ccc270ef76ee1120dfd075b1f62ec38510ad9f93ffe6e6f46f928cbf128b",
+        {
+          "nr_throttled": 0,
+          "throttled_usec": 0
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        824098059,
+        "31fb6a68aab168964ed8b96279efb7ad776aebab36e1c22a330e245c45947807",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 85068
+        }
+      ],
+      [
+        "baseline",
+        883946480,
+        "2554da5b77001e5f7ee6b1a90c4e749acba9a0b62533340b4de5b98c27baa008",
+        {
+          "nr_throttled": 7,
+          "throttled_usec": 374530
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        855125190,
+        "99bff119f28ead4cd1431b0725b17e88087bc732ec8681cebcc162534fe57b5f",
+        {
+          "nr_throttled": 1,
+          "throttled_usec": 15400
+        }
+      ],
+      [
+        "spider",
+        1265253328,
+        "c525a328561cd04f02bb52b98ef03fe928b201a65081681034f1aee6e5c6b752",
+        {
+          "nr_throttled": 8,
+          "throttled_usec": 379132
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        906068442,
+        "952d1847140fa126c71e7f634078fc2a7554555a97ee790fea69fdee519bcc07",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 30028
+        }
+      ],
+      [
+        "baseline",
+        828953026,
+        "8e2b9f60b2cd43f67c23320d0e2cb6005331974667056951374c3cd5a1c85129",
+        {
+          "nr_throttled": 3,
+          "throttled_usec": 86050
+        }
+      ]
+    ],
+    [
+      [
+        "baseline",
+        854735465,
+        "cc47ccd4f6ccee67fddba324a5a2e92d588fa6524206ee2c0dd7b6a120990ccc",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 41499
+        }
+      ],
+      [
+        "spider",
+        1368074193,
+        "4f4bc95c8e7fdcdd60a838e40851c81eb94fd600c3a0fafc748ca2a750c74259",
+        {
+          "nr_throttled": 6,
+          "throttled_usec": 364788
+        }
+      ]
+    ],
+    [
+      [
+        "spider",
+        862230984,
+        "ad7e6be464b8235960fe742dc4bb8ea5711c9f203b1b88b5391131b20e12f3c0",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 105768
+        }
+      ],
+      [
+        "baseline",
+        814510901,
+        "40257e53f3c813d10227465dd07dbc1484b051e597b678a9bbf60696bba34ae2",
+        {
+          "nr_throttled": 2,
+          "throttled_usec": 60288
+        }
+      ]
+    ]
+  ],
+  "summary": {
+    "pages": 388,
+    "versions": {
+      "baseline": "spider 0.49.0",
+      "spider": "spider 0.50.0"
+    },
+    "mixed_sha256": "e60852cf5f46df7340a06d71798803c9b5e39c51021c087265cab4b9c86b5109",
+    "observations_sha256": "c83cd4fedbe653d62eda688a81c3be9d67d421fe27992b6b966f9cda66e75255",
+    "median_wall_ns": {
+      "baseline": 841844245.5,
+      "spider": 944759191.5
+    },
+    "median_pages_s": {
+      "baseline": 461.0009578049764,
+      "spider": 411.37660379541916
+    },
+    "paired_median_baseline_ns_over_spider_ns": 0.9297725907906171,
+    "spider_faster_rounds": 4
+  }
+}

@@ -274,7 +274,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.49](CHANGELOG.md) | [Separate dropdown groups](benchmarks/optional_markup/#read-a-dropdown-with-several-groups) and [recover articles beside form controls and embedded posts](benchmarks/reader_throughput/#which-forms-and-blog-posts-did-the-reader-recover). |
+| [0.50](CHANGELOG.md) | [Keep row labels and values together in an article](docs/query.md#keep-a-table-in-a-story) and [check table accuracy against Trafilatura](benchmarks/prose_tables/). |
+| [0.49](https://github.com/mstuart/blood-spider/releases/tag/v0.49.0) | [Separate dropdown groups](benchmarks/optional_markup/#read-a-dropdown-with-several-groups) and [recover articles beside form controls and embedded posts](benchmarks/reader_throughput/#which-forms-and-blog-posts-did-the-reader-recover). |
 | [0.48](https://github.com/mstuart/blood-spider/releases/tag/v0.48.0) | [Keep footer totals out of prices](docs/query.md#repair-common-html-omissions-in-saved-pages) and [recover deeply styled articles](benchmarks/reader_throughput/#did-deeper-pages-need-a-different-fix). |
 | [0.47](https://github.com/mstuart/blood-spider/releases/tag/v0.47.0) | [Read a story inside a page-wide form](docs/query.md#read-the-body-of-a-story) and [compare both readers on 388 mixed pages](benchmarks/reader_throughput/#how-often-did-the-form-fallback-help). |
 | [0.46](https://github.com/mstuart/blood-spider/releases/tag/v0.46.0) | [Keep linked lists in rendered articles](benchmarks/technical/), [read deeply styled paragraphs](docs/query.md#read-the-body-of-a-story) and [stop repeated redirects](docs/pages/api.md#network-and-crawl-options). |
@@ -504,7 +505,7 @@ Spider 0.45 returned text on all 625 Russian pages. It scored higher than Trafil
 
 For other replays, see the [article reader on 97 sites](benchmarks/publishers/FOLLOWUP.md), [Markdown panels](benchmarks/webmain/PANELS.md) and [Markdown layouts on 5,593 pages](benchmarks/regions/LAYOUTS.md).
 
-For mixed layouts, [compare warm Python workers on 388 pages](benchmarks/reader_throughput/#how-quickly-did-both-readers-process-all-388-pages). On one logical CPU, Spider 0.49 processed 311 article attempts per second and Trafilatura processed 20. After two passes, the workers retained a median 48.6 MiB and 110.4 MiB respectively, using proportional set size. Spider returned Markdown for 387 pages and Trafilatura for all 388. Word F1 averaged 0.8417 and 0.8623. The empty reply counts toward both the rate and the score.
+For mixed layouts, [compare both Markdown readers on 388 known pages](benchmarks/reader_throughput/#what-did-article-tables-change). On one logical CPU, Spider 0.50 processed 357.7 attempts per second and Trafilatura processed 18.3. After two passes, median retained memory was 50.4 MiB and 62.7 MiB respectively, using proportional set size. Spider returned Markdown on 387 pages and Trafilatura on all 388. Mean word F1 was 0.8445 and 0.8623. The empty reply counts toward both the rate and the score.
 
 ### Article text
 

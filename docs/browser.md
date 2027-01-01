@@ -183,7 +183,7 @@ To wait for a list, use `{"wait":"#results li","minCount":3,"stableMs":200,"time
 
 If the page reloads during a list wait, the new document needs its own full `stableMs` interval. This applies even if the URL and the first row still say the same thing. A history change inside the current document keeps the timer running. The original `timeoutMs` covers both documents. If the page shows a stable “Loading” row, wait for a completion marker or select only rows with data.
 
-Use `minCount` (1 to 1,000), `stableMs` (1 to 5,000 ms), or both. A count alone returns as soon as enough elements match. A stability check alone requires at least one match. These list checks include hidden elements and replace the single-element conditions above. Set `timeoutMs` longer than `stableMs`. Spider samples roughly every 50 ms and can miss brief changes. For pages with an explicit completion marker, prefer a wait on that marker.
+Use `minCount` (1 to 1,000), `stableMs` (1 to 5,000 ms), or both. A count alone succeeds when the browser reports enough elements by the deadline. If a busy page returns the count late, the wait times out even when the list is full. An in-progress browser call can take longer than the timeout to return. A stability check alone requires at least one match. These list checks include hidden elements and replace the single-element conditions above. Set `timeoutMs` longer than `stableMs`. Spider samples roughly every 50 ms and can miss brief changes. For pages with an explicit completion marker, prefer a wait on that marker.
 
 ### Read selected values
 

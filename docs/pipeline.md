@@ -187,6 +187,8 @@ If a connection breaks or a reply ends early, the worker retries a claim, comple
 - For a completion, the worker resends the same batch. The coordinator can confirm a committed result even after lease expiry. A changed batch or another lease can't replace the result.
 - For a failure, the worker resends the same error and retry decision for that lease. If the coordinator already recorded the failure, it confirms the report without restarting the retry delay or changing a later attempt. Each accepted failure report adds one receipt with a 32-byte digest, the seed ID, and the attempt number. SQLite keeps at most `max_attempts` failure receipts per seed.
 
+If a renewal reply breaks or ends early, the worker retries once with the same seed and token while the original lease budget permits. A second accepted renewal can extend the active lease again. It uses no additional attempt and writes no receipt. The worker still schedules the next renewal from the first send time. If the coordinator rejects the token or the deadline passes, the worker discards that attempt’s rows.
+
 If both replies fail, restore the tunnel and restart the worker against the same queue. A restarted worker makes fresh claims. If the worker missed both replies to a successful claim, the lease stays active until it expires and counts toward `max_attempts`. Committed seeds stay complete. A new attempt on an uncommitted seed can repeat external middleware effects, so use an idempotent write or deduplicate by key.
 
 ## Recover an interrupted run

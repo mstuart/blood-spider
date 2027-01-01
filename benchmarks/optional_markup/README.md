@@ -171,6 +171,31 @@ python3 -IB "$d/literal.py" /path/to/spider-0.56 /path/to/spider-0.57 > literal.
 python3 -IB "$d/sections.py" /path/to/spider-0.56 /path/to/spider-0.57 > tables.json
 ```
 
+## Measure repeated table queries
+
+Spider 0.58 checks for a possible literal tag before scanning all attributes. To see how much that mattered, we ran 48 copies of a 1,000-row table through one `batch` process with `--repair-html`. All versions returned the same 1,000 prices in order for every frame. The three pages have explicit closing tags, omitted closing tags or a `title` before the explicit table. A title still requires the full scan in 0.58.
+
+The table shows median paired changes in time from 0.57 to 0.58. Negative means faster. Parentheses count faster pairs out of six. Each [first measurement](steady58.json) and [repeat](repeat58.json) includes 0.56, 0.57 and 0.58 in all six orders after a warm-up batch per build and case. Time includes startup. CPU time counts the child process only. Wall time includes input and output on a shared machine pinned to CPU 2.
+
+| Page | Selector | CPU | CPU repeat | Wall | Wall repeat |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Explicit | CSS | -16.94% (5/6) | -15.53% (4/6) | +9.02% (3/6) | -13.76% (4/6) |
+| Explicit | XPath | -9.87% (5/6) | -7.52% (6/6) | -8.84% (5/6) | -0.43% (3/6) |
+| Omitted | CSS | -27.78% (6/6) | -10.94% (6/6) | -41.43% (5/6) | -9.82% (4/6) |
+| Omitted | XPath | +4.41% (3/6) | -12.40% (5/6) | -1.54% (4/6) | -12.91% (5/6) |
+| Title | CSS | -2.78% (4/6) | -1.92% (3/6) | -12.28% (4/6) | +11.95% (1/6) |
+| Title | XPath | +10.99% (2/6) | +19.04% (1/6) | +19.74% (3/6) | +18.16% (1/6) |
+
+The explicit table used less CPU than 0.57 in both runs for both selectors. The 0.56 reader still used less CPU on that table, but it missed the literal-text cases above. The title with XPath took more CPU and wall time in both runs than 0.57. The results do not support a general speedup.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IBS "$d/test_steady.py"
+python3 -IBS "$d/steady.py" --verify "$d/steady58.json"
+python3 -IBS "$d/steady.py" --verify "$d/repeat58.json"
+python3 -IBS "$d/steady.py" /path/to/spider-0.56 /path/to/spider-0.57 /path/to/spider-0.58 > batch.json
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

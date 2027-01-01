@@ -235,12 +235,16 @@ If the search finds no `data-currency`, Spider can also read `price_currency` fr
 
 ```html
 <article data-sku="A" itemscope itemtype="https://schema.org/Offer">
-  <b class="price" itemprop="price">29.00</b>
+  <div><b class="price" itemprop="price">29.00</b></div>
   <meta itemprop="priceCurrency" content="USD">
 </article>
 ```
 
-Use a single `price` element and a single `meta` with `itemprop="priceCurrency"` as direct children of the same Offer within the row. Spider checks this pairing when you read the price's text, `content`, or `value`. It skips Offers with `itemref` or duplicate properties and keeps nested Offers separate. An empty or invalid `data-currency` blocks this fallback.
+Keep the whole Offer inside the selected row. Use one element with `itemprop="price"` and one `meta` with `itemprop="priceCurrency"`. You can wrap either one or both in a `div`. Spider follows up to 64 parent links from each property to the same Offer. If your row starts at the inner `div`, move it out to the `article` so it includes the owner.
+
+Spider checks this pair when you read the price's text, `content` or `value`. A nested item owns its own properties. Spider skips the fallback for an Offer with `itemref`, duplicate properties or inactive markup along either path. An empty or invalid `data-currency` also blocks the fallback.
+
+Record a page with a verified currency. If the recorded currency later changes or disappears, check the `drift` result before writing the amount. When the original page had no usable currency, this comparison cannot establish the unit of a bare number.
 
 Run `python3 -I -B scripts/price_context.py ./spider` to [check price changes and recovery](../scripts/price_context.py) on synthetic pages. Add `--writer ./older-spider` to create the recordings with an older executable.
 

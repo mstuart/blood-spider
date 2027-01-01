@@ -312,6 +312,13 @@ jobs:
           python3 -IBS "$w/check_sample.py"
           python3 -IBS benchmarks/optional_markup/test_literal.py
           python3 -IBS benchmarks/optional_markup/literal.py --verify benchmarks/optional_markup/literal57.json
+          python3 -IBS benchmarks/optional_markup/test_steady.py
+          python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/steady58.json
+          python3 -IBS benchmarks/optional_markup/steady.py --verify benchmarks/optional_markup/repeat58.json
+          python3 -IBS benchmarks/offer_wrappers/test.py
+          python3 -IBS benchmarks/offer_wrappers/run.py --verify
+          python3 -IBS benchmarks/prose_regions/test_run.py
+          python3 -IBS benchmarks/prose_regions/run.py --verify benchmarks/prose_regions/region56.json
           python3 -IBS benchmarks/optional_markup/test_direct_rows.py
           python3 -IBS benchmarks/optional_markup/direct_rows.py --verify benchmarks/optional_markup/direct_rows55.json
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py

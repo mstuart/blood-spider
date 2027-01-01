@@ -298,7 +298,7 @@ export async function writeReport(repo, report, esc) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Blood Spider 0.12 · Accuracy and speed</title>
 <style>${style}</style></head>
-<body><article><header><span>Blood Spider</span><span>v0.48.0</span></header>
+<body><article><header><span>Blood Spider</span><span>v0.49.0</span></header>
 <h1>How much of an article does Spider keep?</h1>
 ${await qualityOverview(repo)}
 ${articles(quality, link, esc)}
@@ -325,7 +325,7 @@ ${schedules(events, esc)}
 <section><h2>1,000 titles in 0.4</h2><p>Warm median time in milliseconds to parse the same saved HTML and extract all 1,000 titles. Shorter bars mean less time.</p>
 ${timings(report, esc)}
 <p class="small">One shared Linux host, local fixtures and no browser rendering. These tests do not predict accuracy or speed on a different site.</p></section>
-<footer><a href="${repo}/releases/tag/v0.48.0">Download v0.48.0</a><a href="${repo}/tree/v0.48.0/benchmarks">Reproduce the tests</a></footer>
+<footer><a href="${repo}/releases/tag/v0.49.0">Download v0.49.0</a><a href="${repo}/tree/v0.49.0/benchmarks">Reproduce the tests</a></footer>
 </article></body></html>`;
   await writeFile("dist/report.html", html);
 }

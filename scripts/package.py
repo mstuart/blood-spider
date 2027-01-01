@@ -11,7 +11,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.48.0"
+VERSION = "0.49.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",

@@ -693,6 +693,12 @@ aside {
   font-size: 14px;
   color: var(--copy);
 }
+aside .view-markdown,
+article .jump .view-markdown {
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
 aside .eyebrow {
   margin-bottom: 8px;
   color: var(--fg);

@@ -11,6 +11,7 @@ from importlib.metadata import version
 from pathlib import Path
 from statistics import mean
 from tempfile import TemporaryDirectory
+from time import sleep
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -105,7 +106,7 @@ def summarize(current, prior, cohort):
     }
 
 
-def report(name, sha, changes, prior, cohort):
+def report(name, sha, changes, prior, cohort, focus=False):
     require(SPIDER.fullmatch(name), "invalid version")
     require(ex.SHA.fullmatch(sha), "invalid binary digest")
     require(changes.keys() <= prior.keys() == cohort.keys(), "wrong page IDs")
@@ -117,6 +118,7 @@ def report(name, sha, changes, prior, cohort):
             require(row[:3] == current[key][:3], "different counts on identical output")
         current[key] = row
     return {
+        **({"mode": "--focus"} if focus else {}),
         "first_sha256": FIRST,
         "version": name,
         "binary_sha256": sha,
@@ -126,7 +128,32 @@ def report(name, sha, changes, prior, cohort):
     }
 
 
-def measure(binary, full, data, prior):
+def observe_markdown(binary, path, words, md, focus=False):
+    # A host that cannot start a process has no observation. Retry only a
+    # failed launch, never a returned reader error, empty answer or timeout.
+    flags = ["--focus", "--large-file"] if focus else ex.FLAGS
+    try:
+        for attempt in range(5):
+            try:
+                proc = subprocess.run([binary, "markdown", path, *flags],
+                                      capture_output=True, timeout=ex.TIMEOUT, check=False)
+                break
+            except BlockingIOError:
+                if attempt == 4:
+                    raise
+                sleep(0.1 * 2 ** attempt)
+        if proc.returncode:
+            blank = proc.returncode == 1 and not proc.stdout.strip()
+            return ex.counts(words, "", "empty" if blank else "error")
+        result = proc.stdout.decode()
+        return ex.counts(words, result, "ok", md) if result.strip() else ex.counts(words, "", "empty")
+    except subprocess.TimeoutExpired:
+        return ex.counts(words, "", "timeout")
+    except UnicodeError:
+        return ex.counts(words, "", "error")
+
+
+def measure(binary, full, data, prior, focus=False):
     plan = ex.protocol(data)
     require(platform.python_version() == plan["python"], "wrong Python version")
     for package in ("lxml", "markdown-it-py", "mdurl"):
@@ -141,11 +168,11 @@ def measure(binary, full, data, prior):
         for expected, (key, source, words) in zip(prior, ex.inputs(full, data), strict=True):
             require(expected == key, "page order changed")
             path.write_bytes(source.encode())
-            row = ex.observe("candidate", {"candidate": binary}, None, path, words, md)
+            row = observe_markdown(binary, path, words, md, focus)
             if row != prior[key]["candidate"]:
                 changes[key] = row
     require(digest(binary.read_bytes()) == sha, "binary changed")
-    return report(name, sha, changes, prior, data["retained"])
+    return report(name, sha, changes, prior, data["retained"], focus)
 
 
 def main():
@@ -155,6 +182,7 @@ def main():
         mode.add_argument("--" + flag, type=Path, metavar="REPORT")
     parser.add_argument("--spider", type=Path)
     parser.add_argument("--full", type=Path)
+    parser.add_argument("--focus", action="store_true", help="measure or verify --focus instead of --main")
     args = parser.parse_args()
     if args.verify and (args.spider or args.full):
         parser.error("--verify takes only the saved report")
@@ -166,13 +194,13 @@ def main():
     if not args.run:
         saved = json.loads((args.verify or args.replay).read_bytes(), object_pairs_hook=ex.unique)
         expected = report(
-            saved["version"], saved["binary_sha256"], saved["changes"], prior, data["retained"]
+            saved["version"], saved["binary_sha256"], saved["changes"], prior, data["retained"], args.focus
         )
         require(saved == expected, "report drift")
         if args.verify:
             print(json.dumps(saved["summary"], indent=2))
             return
-    now = measure(args.spider.resolve(strict=True), args.full, data, prior)
+    now = measure(args.spider.resolve(strict=True), args.full, data, prior, args.focus)
     if args.replay:
         require(now["changes"] == saved["changes"], "reader status, count or output digest changed")
         print(now["version"], "matched", saved["version"], "on all", len(prior), "pages")

@@ -1,0 +1,98 @@
+namespace spider
+
+// An escaped document tail or a serialized data object can outweigh
+// the entire article. Restrict this check to long, unformatted DIVs.
+// Keep ordinary examples in paragraphs, code blocks and preformatted text.
+priv fn prose_serialized(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let child = page.first_child(node) ?? return false
+    if !(page.kind(child) is .Text) || page.next_sibling(child).is_some() { return false }
+    let raw = page.data(child).trim()
+    if raw.len() < 2048 { return false }
+    if raw.ends_with("</html>") {
+        return raw.contains("</body>") && raw.contains("</div>") && raw.contains("<script")
+    }
+    if !raw.starts_with("{\"") || !raw.ends_with("}") || !raw.contains("\":") { return false }
+    for token in article_marker(page, node).split_whitespace() {
+        if token == "json" || token.ends_with("-json") { return true }
+    }
+    false
+}
+
+// A long carousel or group of previews can be larger than the story
+// above it. Require a run of linked entries and substantial preceding
+// text before overriding the usual size protection for layout wrappers.
+priv fn prose_trailing_panel(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let marked = false
+    for token in article_marker(page, node).split_whitespace() {
+        if token == "recommends" || token == "recommendations" || token == "recommended" ||
+            token == "carousel" || token.ends_with("-carousel") ||
+            token == "preview-list" || token.ends_with("-preview-list") ||
+            token == "preview-container" || token.ends_with("-preview-container") { marked = true; break }
+    }
+    if !marked { return false }
+    // Linked word count alone can come from a single citation.
+    let links = 0u64
+    let visited = 0u64
+    for child in page.descendants(node) {
+        if visited >= 256 { return false }
+        visited += 1
+        if page.kind(child) is .Tag && page.name(child) == "a" &&
+            page.has_attr(child, "href") && !inactive_markup(page, child) {
+            links += 1
+            if links == 3 { return true }
+        }
+    }
+    false
+}
+
+// In a paginated archive the main landmark owns a sequence of posts.
+// Choosing the single longest article would silently drop its peers.
+// Require a plain sequence of direct article siblings and pagination.
+priv fn prose_post_archive(page: bsoup.Soup, main: bsoup.Node) -> bool {
+    let posts = 0u64
+    let paging = false
+    for child in page.children(main) {
+        if page.kind(child) is .Text | .CData && !page.data(child).trim().is_empty() { return false }
+        if !(page.kind(child) is .Tag) || inactive_markup(page, child) { continue }
+        let tag = page.name(child)
+        if tag == "header" && posts == 0 { continue }
+        if tag == "nav" && posts >= 3 {
+            let mark = article_marker(page, child)
+            paging = mark.split_whitespace().any({ token => token == "pagination" || token == "paging-navigation" })
+            continue
+        }
+        if tag != "article" || paging || !prose_column_allowed(page, child) { return false }
+        posts += 1
+    }
+    paging
+}
+
+// A story can have a related column without itself being a related
+// article. Only accept the layout modifier on an explicit body whose
+// entire block sequence is made up of direct substantial paragraphs.
+priv fn prose_layout_brief(page: bsoup.Soup, frame: ProseFrame, scan: ProseScan) -> bool {
+    if scan.blocks.len() - frame.start > 16 ||
+        !prose_column_allowed(page, frame.node, false, false, false, true) { return false }
+    for i in frame.start..scan.blocks.len() {
+        let block = scan.blocks[i]
+        if !block.paragraph || page.parent(block.node) != .Some(frame.node) ||
+            !prose_column_allowed(page, block.node) { return false }
+    }
+    true
+}
+
+// A column of checkbox labels and counts can dwarf the description
+// next to it. Inspect only a paragraph-free cell, never a whole table.
+priv fn prose_filter_cell(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    let choices = 0u64
+    let items = 0u64
+    for child in page.descendants(node) {
+        if !(page.kind(child) is .Tag) { continue }
+        let tag = page.name(child)
+        if tag == "table" || tag == "p" || tag == "pre" || tag == "blockquote" { return false }
+        if tag == "li" { items += 1 }
+        if tag == "input" && signal(page, child, "type", "").eq_ignore_ascii_case("checkbox") &&
+            !inactive_markup(page, child) { choices += 1 }
+    }
+    items >= 8 && choices >= 8 && choices * 2 >= items
+}

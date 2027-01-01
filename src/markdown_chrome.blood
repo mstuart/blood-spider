@@ -7,12 +7,15 @@ priv fn md_chrome_candidate(page: bsoup.Soup, tag: str, part: MdSpan) -> bool {
     if (tag != "div" && tag != "section" && tag != "ul") || part.rank > 0 || part.article ||
         part.story_body || part.bibliography || part.heads > 0 || part.prose >= 3 ||
         part.bytes < 150 || part.links * 5 < part.bytes * 3 { return false }
-    for token in article_marker(page,part.node).split_whitespace() {
-        if !token.contains("-") { continue }
-        for word in token.split("-") {
-            if word == "footer" { return true }
-            if (word == "menu" || word == "nav" || word == "navigation") &&
-                part.links * 4 >= part.bytes * 3 { return true }
+    for key in ["class", "id"] {
+        for token in signal(page,part.node,key,"").split_whitespace() {
+            let i = 0u64
+            while i < token.len() {
+                let word = prose_marker_word(token,mut i)
+                if word == "footer" { return true }
+                if (word == "menu" || word == "nav" || word == "navigation") &&
+                    part.links * 4 >= part.bytes * 3 { return true }
+            }
         }
     }
     false
@@ -38,7 +41,7 @@ priv fn md_chrome_protected(page: bsoup.Soup, node: bsoup.Node, ancestor: bool) 
 
 // Walk without materializing descendants. All candidates on the page
 // share a work budget, including nested wrappers that fail late.
-priv fn md_chrome_links(page: bsoup.Soup, panel: bsoup.Node, mut budget: u64) -> bool {
+priv fn md_chrome_links(page: bsoup.Soup, panel: bsoup.Node, mut budget: u64, minimum: u64 = 8) -> bool {
     let paths = Set.new<str>()
     let cursor = panel
     loop {
@@ -46,7 +49,7 @@ priv fn md_chrome_links(page: bsoup.Soup, panel: bsoup.Node, mut budget: u64) ->
         budget -= 1
         if page.kind(cursor) is .Tag {
             if md_chrome_protected(page,cursor,false) { return false }
-            if paths.len() < 8 && page.name(cursor) == "a" {
+            if paths.len() < minimum && page.name(cursor) == "a" {
                 if page.attr(cursor,"href") is .Some(raw) {
                     let path = raw.trim()
                     if path.len() <= 1024 && !path.starts_with("#") && !path.starts_with("?") &&
@@ -69,7 +72,7 @@ priv fn md_chrome_links(page: bsoup.Soup, panel: bsoup.Node, mut budget: u64) ->
         }
         if cursor == panel { break }
     }
-    paths.len() >= 8
+    paths.len() >= minimum
 }
 
 // Menus often precede the article. Wait for evidence of prose elsewhere

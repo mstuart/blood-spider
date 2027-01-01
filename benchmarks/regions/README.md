@@ -1,5 +1,7 @@
 # Screen WebMainBench HTML regions
 
+For Spider 0.62, [compare the main and focus readers](READERS.md) or [rebuild the layout model](FOCUS.md).
+
 For Spider 0.37, [review the layout changes and lost matches](LAYOUTS.md).
 
 The [first comparison](RESULTS.md) covers 5,593 pages on 4,611 sites. Use the [selection plan](PROTOCOL.md) and steps below to reconstruct the cohort. To verify reader scores or repeat the comparison, follow the [experiment guide](EXPERIMENT.md).

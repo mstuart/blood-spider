@@ -11,7 +11,8 @@ const types = {
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
   ".zip": "application/zip",
-  ".txt": "text/plain",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
 };
 const port = Number(process.env.PORT ?? 4196);
 createServer(async (request, response) => {

@@ -395,6 +395,18 @@ In Blood, `spider.prose_text(html)?` and `spider.prose_markdown(html)?` return t
 ./spider markdown examples/original.html
 ```
 
+### Read a page with tables and unrelated links
+
+Try the experimental `--focus` reader when a menu or recommendation list sits inside the content you want. It uses the surrounding markup, position and links to select text. No model download or API key is needed.
+
+```sh
+./spider markdown examples/harbor-guide.html --focus
+```
+
+Look for `Botanical garden` and `North Pier` in the same row. The `More trips` section should be absent. Check the [same page with three readers](../examples/README.md#compare-readers-on-the-same-page) before choosing one for an archive.
+
+For long tables or pages with short labels, confirm the first and last rows against the source. The reader can miss a label or keep a heading that belongs to a different section. Use [a selector](pages/guide.md) when a particular cell matters. See [how to choose a Markdown reader](pages/api.md#choose-a-markdown-reader) for fallback behavior.
+
 ### Keep the main content
 
 Use `--main` when you need the story or reference material without the site menu, sidebars and footer. For example, this page contains a link in the main section and a catalog menu.

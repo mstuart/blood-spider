@@ -2,7 +2,7 @@
 
 The Python, Node.js and Rust clients run the local Spider CLI. Use a [live crawl](#stream-live-pages) to fetch pages. For saved documents, all three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
 
-Install the native Spider 0.61 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+Install the native Spider 0.62 executable from a [GitHub release](https://github.com/mstuart/blood-spider/releases), [Homebrew](homebrew.md) or a source build. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
@@ -272,8 +272,8 @@ When the site serves several versions of the same page, [review and combine the 
 The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
-asset=blood_spider-0.61.0-py3-none-any.whl
-gh release download v0.61.0 --repo mstuart/blood-spider \
+asset=blood_spider-0.62.0-py3-none-any.whl
+gh release download v0.62.0 --repo mstuart/blood-spider \
   --pattern "$asset" --pattern SHA256SUMS.txt
 grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -
 ```
@@ -282,10 +282,10 @@ Check that the file reports `OK` before installing it. The checksum verifies the
 
 | Client  | Asset                                  | Install from the download directory                                                                            |
 | ------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Python  | `blood_spider-0.61.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
-| Node.js | `blood-spider-0.61.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
-| Rust    | `blood-spider-0.61.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.61.0` directory. |
-| VS Code | `blood-spider-0.61.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
+| Python  | `blood_spider-0.62.0-py3-none-any.whl` | In an active virtual environment, run `python -m pip install "./$asset"`.                                      |
+| Node.js | `blood-spider-0.62.0.tgz`              | In your project, run `npm install "./$asset"` and import from `"blood-spider"`.                                |
+| Rust    | `blood-spider-0.62.0.crate`            | Run `tar -xzf "$asset"` and point your Cargo path dependency at the extracted `blood-spider-0.62.0` directory. |
+| VS Code | `blood-spider-0.62.0.vsix`             | Run `code --install-extension "./$asset"` or select **Install from VSIX**.                                     |
 
 The following sections also show how to install each client directly from a source checkout.
 
@@ -476,6 +476,12 @@ When pages arrive over time, open a session and send one page or a batch at a ti
 
 Use `session.markdown(html)` for a single page. Wait for each call to finish before sending another. A batch preserves order and distinguishes empty output from a rejected input. Check failures before storing results. Closing the session checks the final worker status.
 
+### Read mixed layouts in Python
+
+If a page mixes a guide, a table, and unrelated links, try `client.markdown(html, focus=True)`. The [experimental reader](pages/api.md#choose-a-markdown-reader) selects text using a layout model built into the CLI. Compare a sample with `main=True` before indexing it. Check especially for missing words in links or emphasized text.
+
+For a batch, use `client.markdown_many(pages, focus=True)`. To [reuse the worker](../bindings/python/README.md#read-a-mixed-layout), open `client.markdown_session(focus=True)`. Set the mode when you open the session. Combining `main=True` and `focus=True` raises `ValueError` before Python starts a worker.
+
 ### Keep just the main content or repair saved HTML
 
 If `html` contains `<nav>Menu</nav><main><h1>Routes</h1></main>`, the main content reader returns `# Routes` followed by a newline. The ordinary Markdown call keeps the menu too.
@@ -496,7 +502,7 @@ With VS Code 1.90 or newer and Python 3.10 or newer, package and install the [VS
 
 ```sh
 python3 editors/vscode/package.py
-code --install-extension editors/vscode/blood-spider-0.61.0.vsix
+code --install-extension editors/vscode/blood-spider-0.62.0.vsix
 ```
 
 In a trusted workspace, set **Blood Spider › Executable** in user settings to the absolute CLI path if `spider` is outside PATH. The extension uses this setting independently of the clients.

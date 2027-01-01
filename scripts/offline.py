@@ -44,6 +44,22 @@ class Offline(unittest.TestCase):
         self.write("page.html", A + B)
         self.write("catalog.json", CATALOG)
 
+    def test_harbor_readers(self):
+        page = EXAMPLES / "harbor-guide.html"
+        broad = self.cli("markdown", page, "--main")
+        focus = self.cli("markdown", page, "--focus")
+        story = self.cli("prose", page, "--markdown")
+        for output in (focus, broad):
+            self.assertIn("| Fish market | West Pier |", output)
+            self.assertIn("| Botanical garden | North Pier |", output)
+        self.assertIn("More trips", broad)
+        self.assertNotIn("More trips", focus)
+        self.assertIn("## Where to board", focus)
+        self.assertNotIn("Botanical garden", story)
+        for output in (broad, focus, story):
+            self.assertIn("boarding ramp", output)
+        self.cli("markdown", page, "--main", "--focus", code=2)
+
     def write(self, path, data):
         if not isinstance(data, str):
             data = json.dumps(data, ensure_ascii=False)
@@ -85,6 +101,8 @@ class Offline(unittest.TestCase):
             self.assertIsNone(row["data"]["price"])
             self.assertEqual(row["checks"][-1]["status"], status)
 
+        self.assertEqual(example("extract examples/collection.html --baseline examples/regression.json", code=1), "")
+
         products = json.loads(example("discover examples/discover.html"))["items"]
         self.assertEqual([(p["name"], p["currency"]) for p in products],
                          [("Field Notes", "USD"), ("Pocket Map", "")])
@@ -98,6 +116,33 @@ class Offline(unittest.TestCase):
         self.assertEqual(schedule.strip(), "Ferries\n\nWest Pier 08:30\n\nNorth Pier 09:15")
         urls = json.loads(example("seeds examples/import/pages.csv --from csv"))
         self.assertEqual(urls, ["https://example.org/catalog/a", "https://example.org/catalog/b"])
+
+    @unittest.skipIf(sys.platform == "win32", "The import example uses a POSIX executable path")
+    def test_agent_import_example(self):
+        guide = (EXAMPLES.parent / "docs/agents.md").read_text(encoding="utf-8")
+        source = guide.split("```python\n", 1)[1].split("\n```", 1)[0]
+        self.write("check-price.py", source)
+        (self.folder / "spider").symlink_to(self.binary)
+        shutil.copytree(EXAMPLES, self.folder / "examples")
+        for page, code, diagnostic in (
+            ("original", 0, ""),
+            ("changed", 1, "FN-01 price conflict"),
+            ("moved", 1, "FN-01 price candidate"),
+            ("collection", 1, "no rows matched"),
+            ("missing", 2, "expected a regular file"),
+        ):
+            with self.subTest(page=page):
+                run = subprocess.run(
+                    [sys.executable, "-I", "check-price.py", f"examples/{page}.html"],
+                    cwd=self.folder, timeout=10, capture_output=True, text=True,
+                )
+                self.assertEqual(run.returncode, code, run.stderr)
+                if code:
+                    self.assertEqual(run.stdout, "")
+                    self.assertIn(diagnostic, run.stderr)
+                else:
+                    self.assertEqual(run.stderr, "")
+                    self.assertEqual(json.loads(run.stdout), dict(sku="FN-01", title="Field Notes", price=29))
 
     def test_direct_selectors(self):
         self.write("links.html", '<a>plain</a><a href="/a">A &amp; B</a><a href="/b">二</a>')

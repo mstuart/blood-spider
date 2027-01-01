@@ -26,6 +26,7 @@ const topics = [
   "query",
   "request",
   "browser",
+  "agents",
   "webmcp",
   "jobs",
   "homebrew",
@@ -140,6 +141,43 @@ test("every local link has a destination and each fragment names an element", as
     })
   );
   expect(missing).toEqual([]);
+});
+
+const markdownLink = /\]\((?<file>[a-z0-9-]+\.md)(?:#[a-z0-9-]+)?\)/gu;
+const fencedCode = /^```[^\n]*\n[\s\S]*?^```$/gmu;
+
+test("the agent index links to every Markdown guide and preserves code", async ({
+  request,
+}) => {
+  const response = await request.get("/llms.txt");
+  expect(response.headers()["content-type"]).toContain("text/plain");
+  const index = await response.text();
+  expect(index).toContain("./spider test examples/regression.json");
+  expect(index).toContain("agents.md#handle-the-exit-code");
+  const files = new Set(
+    Array.from(index.matchAll(markdownLink), (link) => link.groups.file)
+  );
+  const pages = ["start.md", "guide.md", "api.md"];
+  const mirrors = topics.map((route) => `${route.slice(1, -5)}.md`);
+  expect([...files].sort()).toEqual(
+    [...pages, "examples.md", ...mirrors].sort()
+  );
+  await Promise.all(
+    [...files].map(async (file) => {
+      const raw = await request.get(`/${file}`);
+      expect(raw.headers()["content-type"]).toContain("text/markdown");
+      let source = file;
+      if (file === "examples.md") {
+        source = "../examples/README.md";
+      } else if (pages.includes(file)) {
+        source = `pages/${file}`;
+      }
+      const input = await readFile(source, "utf8");
+      expect((await raw.text()).match(fencedCode), file).toEqual(
+        input.match(fencedCode)
+      );
+    })
+  );
 });
 
 test("the inspector compares both selectors against each example", async ({

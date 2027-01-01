@@ -128,3 +128,38 @@ test "large batch HTML preserves the normal limit and reader output" {
     let deep = std.json.encode("<div>".repeat(140))
     assert batch_record("markdown", deep, "", .None, .None, BatchFlags { large_file: true }).line == batch_error("limit").line
 }
+
+test "focus is an exclusive Markdown mode for file and batch readers" {
+    assert !read_args(["markdown", "f"])?.focus
+    let cfg = read_args(["markdown", "f", "--focus", "--large-file"])?
+    assert cfg.focus && cfg.large_file && !cfg.main_only
+    assert read_args(["markdown", "f", "--large-file", "--focus"])?.focus
+    let first = batch_reader_flags("markdown", ["--focus", "--large-file"]) ?? fail Usage.Option
+    let last = batch_reader_flags("markdown", ["--large-file", "--focus"]) ?? fail Usage.Option
+    assert first.focus && first.large_file && !first.filtered
+    assert last.focus && last.large_file && !last.filtered
+    assert (try read_args(["markdown", "f", "--focus", "--focus"])) is .Err(Usage.Duplicate)
+    assert batch_reader_flags("markdown", ["--focus", "--focus"]) is .None
+    assert (try read_args(["markdown", "f", "--focus", "--main"])) is .Err(Usage.Option)
+    assert (try read_args(["markdown", "f", "--main", "--focus"])) is .Err(Usage.Option)
+    assert batch_reader_flags("markdown", ["--main", "--focus"]) is .None
+    assert batch_reader_flags("markdown", ["--focus", "--main"]) is .None
+    for mode in ["article", "collection", "prose"] {
+        assert (try read_args([mode.clone(), "f", "--focus"])) is .Err(_)
+        assert batch_reader_flags(mode, ["--focus"]) is .None
+    }
+}
+
+test "focus batches share the public converter and respect the inline size limit" {
+    let page = "<nav>Index</nav><main><h1>Crossings</h1><p>Evening ferries leave from the north pier.</p></main>"
+    let expected = focus_markdown(page)?
+    assert expected.contains("Evening ferries")
+    let flags = batch_reader_flags("markdown", ["--focus"]) ?? fail Usage.Option
+    let row = batch_record("markdown", std.json.encode(page), "", .None, .None, flags)
+    assert row.ok && row.line == "{\"ok\":true,\"markdown\":${std.json.encode(expected)}}\n"
+    let html = "<script>${"x".repeat(2097153 - page.len() - "<script></script>".len())}</script>$page"
+    let raw = std.json.encode(html)
+    assert batch_record("markdown", raw, "", .None, .None, flags).line == batch_error("limit").line
+    let large = batch_reader_flags("markdown", ["--focus", "--large-file"]) ?? fail Usage.Option
+    assert batch_record("markdown", raw, "", .None, .None, large).line == row.line
+}

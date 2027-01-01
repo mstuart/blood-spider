@@ -13,11 +13,12 @@ import development as dev
 def load(path, prior, cohort):
     saved = json.loads(path.read_bytes(), object_pairs_hook=dev.ex.unique)
     changes = saved["changes"]
-    expected = dev.report(saved["version"], saved["binary_sha256"], changes, prior, cohort)
+    expected = dev.report(saved["version"], saved["binary_sha256"], changes, prior, cohort,
+                          focus=saved.get("mode") == "--focus")
     dev.require(saved == expected, f"report drift in {path}")
     # Each patch is relative to the first run, including when a later build reverts a page.
     rows = {k: changes.get(k, page["candidate"]) for k, page in prior.items()}
-    return {field: saved[field] for field in ("version", "binary_sha256", "rows_sha256")}, rows
+    return {field: saved[field] for field in ("version", "binary_sha256", "rows_sha256", "mode") if field in saved}, rows
 
 
 def summarize(deltas, cohort):

@@ -14,7 +14,7 @@ import tarfile
 import tempfile
 import zipfile
 
-VERSION = "0.61.0"
+VERSION = "0.62.0"
 TOOLCHAIN = "0.0.27"
 DIGEST = {
     "linux-x86_64": "cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
@@ -99,6 +99,11 @@ def check_package(binary, windows):
         raise ValueError("Version mismatch")
     run(exe, "test", "examples/regression.json")
     check_price(exe)
+    focus = subprocess.check_output([exe, "markdown", "examples/harbor-guide.html", "--focus"],
+                                    timeout=30).decode()
+    if ("| Fish market | West Pier |" not in focus or "| Botanical garden | North Pier |" not in focus
+            or "More trips" in focus):
+        raise ValueError("The harbor guide lost a boarding point or kept the trip links")
     check_batch(exe, folder)
     run(exe, "discover", "examples/discover.html")
     run(exe, "extract", "examples/original.html", "--schema", "examples/product.json")

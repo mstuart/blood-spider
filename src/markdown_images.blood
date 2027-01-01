@@ -1,0 +1,77 @@
+namespace spider
+
+// An image and its caption can contribute the same label twice. Only
+// compare adjacent text and simple labels in the same parent. In
+// particular, a caption outside a link cannot replace the link's label.
+priv fn md_image_neighbor(page: bsoup.Soup, image: bsoup.Node, before: bool, label: str,
+    mut standalone: bool) -> bool {
+    let cursor = image
+    for _ in 0..8 {
+        let next = if before { page.previous_sibling(cursor) } else { page.next_sibling(cursor) }
+        cursor = next ?? return false
+        if page.kind(cursor) is .Text | .CData {
+            let text = page.data(cursor)
+            if text.len() > 2048 { standalone = false; return false }
+            if text.trim().is_empty() { continue }
+            standalone = false
+            return clean_spaces(text) == label
+        }
+        if !(page.kind(cursor) is .Tag) { continue }
+        let tag = page.name(cursor)
+        if tag == "img" || tag == "br" { return false }
+        if !md_block(tag) { standalone = false }
+        if tag != "figcaption" && tag != "span" && tag != "strong" && tag != "p" &&
+            tag != "h2" && tag != "h3" && tag != "h4" { return false }
+        let text = page.first_child(cursor) ?? return false
+        if !(page.kind(text) is .Text) || page.next_sibling(text) is .Some(_) ||
+            page.data(text).len() > 2048 { return false }
+        return clean_spaces(page.data(text)) == label
+    }
+    standalone = false
+    false
+}
+
+// Never collapse a gallery through links, list entries, figures or
+// table cells. Each of those images can carry its own required label.
+priv fn md_gallery_image(page: bsoup.Soup, image: bsoup.Node, scope: bsoup.Node) -> bool {
+    let cursor = image
+    for _ in 0..32 {
+        cursor = page.parent(cursor) ?? return false
+        if cursor == page.root() { return cursor == scope }
+        let tag = page.name(cursor)
+        if tag != "p" && tag != "div" && tag != "section" && tag != "article" &&
+            tag != "main" && tag != "body" && tag != "html" { return false }
+        if cursor == scope { return true }
+    }
+    false
+}
+
+// Keep the first copy of an identical description used at least three
+// times in the selected region. A pair may be a before/after comparison.
+// Bound the number and size of independent labels retained for this pass.
+priv fn md_image_labels(mut page: bsoup.Soup, scope: bsoup.Node, images: [bsoup.Node]) {
+    let seen = Set.new<str>()
+    let second = Map.new<str, bsoup.Node>()
+    let budget = 1048576u64
+    for image in images {
+        if page.is_decomposed(image) || !md_story_within(page,image,scope) { continue }
+        let alt = page.attr(image,"alt") ?? continue
+        if alt.len() < 8 || alt.len() > 2048 { continue }
+        if budget < alt.len() { break }
+        budget -= alt.len()
+        let label = clean_spaces(alt)
+        if label.len() < 8 { continue }
+        let standalone = true
+        if md_image_neighbor(page,image,true,label,mut standalone) ||
+            md_image_neighbor(page,image,false,label,mut standalone) {
+            page.set_attr(image,"alt","")
+            continue
+        }
+        if !standalone || label.len() < 24 || !md_gallery_image(page,image,scope) { continue }
+        if seen.insert(label.clone()) { continue }
+        if second.get_cloned(label) is .Some(previous) {
+            page.set_attr(previous,"alt","")
+            page.set_attr(image,"alt","")
+        } else { second.insert(move label,image) }
+    }
+}

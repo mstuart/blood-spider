@@ -6,6 +6,7 @@ Find [release notes and downloads](https://github.com/mstuart/blood-spider/relea
 
 | Version | What you can do |
 | --- | --- |
+| [0.62](https://github.com/mstuart/blood-spider/releases/tag/v0.62.0) | [Choose a reader for mixed pages](examples/README.md#compare-readers-on-the-same-page), [compare accuracy and performance](benchmarks/regions/READERS.md) and [check values before an agent imports them](docs/agents.md). |
 | [0.61](https://github.com/mstuart/blood-spider/releases/tag/v0.61.0) | [Match XPath whitespace](benchmarks/xpath_spacing/), [read a story inside a layout table](benchmarks/postback_layouts/) and [retry an empty result](examples/README.md#read-a-mix-of-stories-and-tables). |
 | [0.60](https://github.com/mstuart/blood-spider/releases/tag/v0.60.0) | [Transfer large HTTPS pages](docs/https.md#try-rolling-transfers), [check earlier labels](docs/memory.md#when-every-selector-has-disappeared) and [repair column groups](benchmarks/optional_markup/#separate-column-groups). |
 | [0.59](https://github.com/mstuart/blood-spider/releases/tag/v0.59.0) | [Check a label after it disappears](docs/memory.md#a-label-disappears-and-comes-back), [measure repeated queries](benchmarks/optional_markup/#how-does-a-title-affect-a-repaired-query) and [compare older news stories](benchmarks/legacy_news/). |

@@ -1,0 +1,90 @@
+namespace spider
+
+test "prose rejects escaped document tails and labelled JSON in long plain containers" {
+    let text = "The inspectors met on the island to check the new access road. ".repeat(40)
+    let data = "{\"description\":\"$text\"}"
+    let tail = "$text&lt;/div&gt;&lt;script&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"
+    let page = "<p>Harbor update.</p><div>$tail</div><div class='item-json'>$data</div>"
+    assert prose_text(page)? == "Harbor update."
+    assert prose_markdown(page)? == "Harbor update.\n"
+    assert prose_text("<div>$data</div>")?.contains("inspectors")
+    assert prose_text("<div class='json'><code>$data</code></div>")?.contains("inspectors")
+    assert prose_text("<pre>$tail</pre>")?.contains("</body></html>")
+    assert prose_text("<div>$text&lt;/html&gt;</div>")?.contains("inspectors")
+}
+
+test "a large linked recommendation panel cannot displace a preceding story" {
+    let text = "The inspectors met on the island to check the new access road. ".repeat(6)
+    let story = "<article><p>$text</p></article>"
+    let card = "<p><a href='/more'>Read</a> another report about the river and the crossings on this island. $text</p>"
+    let cards = card.repeat(5)
+    for name in ["carousel", "news-carousel", "recommends", "post-preview-list", "article-preview-container"] {
+        let panel = "<section class='$name'>$cards</section>"
+        assert prose_text("$story$panel")? == text.trim()
+        assert !prose_markdown("$story$panel")?.contains("another report")
+        assert prose_text(panel)?.contains("another report")
+    }
+    let ordinary = "<section class='carousel'><p>$text$text$text$text</p></section>"
+    assert prose_text("$story$ordinary")?.len() > text.len()
+    let single = "<p><a href='/map'>The regional service map</a> $text</p><p>$text</p><p>$text$text</p>"
+    assert prose_text("$story<section class='carousel'>$single</section>")?.contains("service map")
+    assert prose_text("$story<section class='carousel article-body'>$cards</section>")?.contains("another report")
+    assert prose_text("$story<section class='previewing'>$cards</section>")?.contains("another report")
+}
+
+test "paginated archives preserve sibling articles without changing a single story layout" {
+    let text = "The inspectors met on the island to check the new access road. ".repeat(4)
+    let posts = "<article><p>First. $text</p></article><article><p>Next. $text</p></article><article><p>Last. $text</p></article>"
+    let next = "<nav class='pagination'><a href='/more'>Next page</a></nav>"
+    let archive = "<main><header>News</header>$posts$next</main>"
+    let line = text.trim()
+    assert prose_text(archive)? == "First. $line\nNext. $line\nLast. $line"
+    assert !prose_markdown(archive)?.contains("Next page")
+    let longer = "<article><p>Longest. $text$text</p></article>"
+    assert prose_text("<main>$posts$longer</main>")? == "Longest. $line $line"
+    assert !prose_text("<main>$posts$longer<div>Extra</div>$next</main>")?.contains("First.")
+}
+
+test "prose retains labelled records with short fields around a long description" {
+    let field = "<td class='field-label'>Port:</td><td class='field-value'><a href='/bay'>Bay</a></td>"
+    let plain = "<td class='fieldLabel'>Date:</td><td class='fieldValue'>Early spring</td>"
+    let text = "The inspectors met on the island to check the new access road. ".repeat(3)
+    let summary = "<td class='label'>Description:</td><td class='value'>$text</td>"
+    let rows = "<tr>$field</tr><tr>$plain</tr>".repeat(3)
+    let table = "<table><tbody>$rows<tr>$summary</tr></tbody></table>"
+    assert prose_text(table)?.starts_with("Port: Bay Date: Early spring")
+    assert prose_markdown(table)?.contains("| Port: | [Bay](/bay) |")
+    let mixed = "<table><tbody><tr>$field$plain$field$plain</tr><tr>$summary$plain</tr></tbody></table>"
+    assert prose_text(mixed)?.starts_with("Port: Bay Date: Early spring")
+    for invalid in [table.replace("Port:", "Port"), table.replace("fieldLabel", "other"),
+        table.replace("Early spring", "<input>"), table.replace("Early spring", "<span hidden>Draft</span>"),
+        table.replace("<table>", "<table role='presentation'>"), "<div class='sidebar'>$table</div>"] {
+        assert !prose_text(invalid)?.contains("Port:")
+        assert !prose_markdown(invalid)?.contains("Port:")
+    }
+}
+
+test "a marked body can have a related column without becoming a recommendation" {
+    let line = "During the summer the ferry will carry passengers across the river every day between dawn and dusk."
+    let text = "<p>$line</p>".repeat(3)
+    let menu = "<p><a href='/more'>$line</a></p>".repeat(8)
+    let other = "<p>Local weekly announcements about nearby towns and villages in the county.</p>".repeat(24)
+    for name in ["withRelated", "with-related", "with_sidebar"] {
+        let body = "<div class='story-body $name'>$text</div>"
+        assert prose_text("$body$menu$other")? == "$line\n$line\n$line"
+        assert prose_markdown("$body$menu$other")? == "$line\n\n$line\n\n$line\n"
+    }
+    for name in ["withRelated", "story-body related", "story-body withRelated sponsored"] {
+        assert !prose_text("<div class='$name'>$text</div>$menu$other")?.contains("ferry")
+    }
+}
+
+test "prose excludes a column of checkbox filters but keeps prose in a layout cell" {
+    let entry = "<li><input type='checkbox'>Passenger tickets for morning crossings on weekends</li>"
+    let options = "<ul>${entry.repeat(12)}</ul>"
+    let filters = "<table><tr><td>$options</td></tr></table>"
+    assert prose_text("$filters<p>Seasonal service.</p>")? == "Seasonal service."
+    assert prose_markdown("$filters<p>Seasonal service.</p>")? == "Seasonal service.\n"
+    assert prose_text(filters.replace("checkbox", "text"))?.contains("Passenger")
+    assert prose_text(filters.replace("</td>", "<p>Instructions.</p></td>"))?.contains("Instructions.")
+}

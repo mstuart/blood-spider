@@ -1,5 +1,7 @@
 # Compare resident Python Markdown readers
 
+For 0.62, [compare articles and mixed pages](../regions/READERS.md). The report covers text overlap, paired timings, retained memory and page-level regressions.
+
 Measure how quickly a Python application can turn saved HTML into main-content Markdown, and how much of the reference text each reader recovers. We started with 97 mixed pages from 84 sites and [repeated the test on all 388 pages](#how-quickly-did-both-readers-process-all-388-pages) from 305 sites in the [known WebMainBench groups](../webmain/). These pages have already been used for development. The source has no article labels. Results apply to these inputs, reader settings and host.
 
 ## What happened on these pages

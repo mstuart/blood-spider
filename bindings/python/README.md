@@ -1,6 +1,6 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.61 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+Requires Python 3.10+ and a trusted Spider 0.62 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
 
 ```python
 from blood_spider import Spider
@@ -170,6 +170,35 @@ with Spider().markdown_session(main=True) as session:
 ```
 
 Omit `main=True` to include the menu. Close the worker to check its final status.
+
+### Read a mixed layout
+
+Try `focus=True` when a page mixes instructions, tables, and recommendations. The experimental reader uses a layout model built into Spider. For a saved page, it runs offline without extra dependencies.
+
+Run this example from the repository root after installing the client and setting `SPIDER_BIN`.
+
+```python
+from pathlib import Path
+
+from blood_spider import Spider
+
+html = Path("examples/harbor-guide.html").read_text(encoding="utf-8")
+client = Spider()
+print(client.markdown(html, main=True))
+
+with client.markdown_session(focus=True) as session:
+    for result in session.markdown_many([html, ""]):
+        if result.error:
+            print("Rejected", result.error)
+        elif result.ok:
+            print(result.value)
+        else:
+            print("Empty Markdown")
+```
+
+Compare the boarding points in both outputs. The blank page produces `Empty Markdown`. The model can omit image labels or words inside a sentence. If a value matters to your application, extract it with a selector.
+
+Use `client.markdown(html, focus=True)` for a single page or `client.markdown_many(pages, focus=True)` for a batch. Passing both `main=True` and `focus=True` raises `ValueError`.
 
 ## Reuse a link resolver
 

@@ -1,0 +1,142 @@
+namespace spider
+
+@derive(Copy)
+priv struct MdPanel {
+    node: bsoup.Node
+    paths: u64
+}
+
+// A panel can be much larger than the article beside it. Distinguish
+// site controls from columns and feeds, where a name alone is weak
+// evidence. Split words before folding case so "unrelated" stays intact.
+priv fn md_panel_candidate(page: bsoup.Soup, tag: str, part: MdSpan, parent: MdSpan,
+    mut panels: Vec<MdPanel>) {
+    if (tag != "div" && tag != "section" && tag != "ul" && tag != "form" && tag != "header") ||
+        part.rank > 0 || part.heads > 0 || part.story_body || part.bibliography ||
+        part.bytes < 12 || part.bytes > 65536 || part.prose >= 3 { return }
+    let control = false
+    let action = tag == "form"
+    let side = false
+    let feed = false
+    let column = false
+    let menu = false
+    let product = false
+    let footer = false
+    for key in ["class", "id", "aria-label", "data-component"] {
+        let raw = signal(page,part.node,key,"")
+        if raw.is_empty() { continue }
+        for token in raw.split_whitespace() {
+            let name = std.text.ascii_lower_str(token).replace("_","-")
+            if name.starts_with("no-") || name.starts_with("with-") || name.starts_with("has-") ||
+                name.starts_with("tag-") || name.starts_with("category-") { continue }
+            if md_reference_column(name) { return }
+            if md_column_marker(name) { column = true }
+            let i = 0u64
+            while i < token.len() {
+                let word = prose_marker_word(token,mut i)
+                match word {
+                    "newsletter" | "subscribe" | "sharing" | "share" | "social" | "copyright" |
+                    "cookie" | "cookies" | "consent" | "advertisement" | "breadcrumb" |
+                    "breadcrumbs" | "pagination" | "signup" | "captcha" => { control = true },
+                    "tools" | "links" | "icons" | "buttons" | "bar" | "banner" | "popup" |
+                    "notice" | "dialog" | "modal" | "controls" | "form" => { action = true },
+                    "sidebar" | "blogroll" | "widget" | "widgets" | "textwidget" => { side = true },
+                    "footer" | "masthead" => { footer = true },
+                    "dropdown" | "submenu" | "navbar" | "menubar" | "mainmenu" => { menu = true },
+                    "trending" | "popular" | "related" | "relatedposts" | "recommendations" |
+                    "recommend" | "breaking" | "headlines" | "tags" |
+                    "recent" | "suggested" | "similar" => { feed = true },
+                    "product" | "products" => { product = true },
+                    _ => continue,
+                }
+            }
+        }
+    }
+    // Preserve product cards for the separate product-detail checks.
+    if product { return }
+    // A feed can hold full reports. Keep it when multiple paragraphs
+    // stand on their own, even if the titles make up much of the text.
+    if feed && part.prose >= 2 { return }
+    // A social-history essay or a cookie recipe may share a keyword
+    // with the site controls. Require a second signal for those names.
+    let paths = if control && part.bytes <= 2048 && part.prose <= 1 &&
+            (action || part.links * 3 >= part.bytes) { 0u64 }
+        else if footer && !part.article && part.prose == 0 &&
+            (part.links > 0 || part.bytes <= 480) { 0u64 }
+        else if menu && !part.article && part.links * 2 >= part.bytes { 3u64 }
+        else if feed && part.links * 4 >= part.bytes { 3u64 }
+        else if side && !part.article && part.links * 3 >= part.bytes { 4u64 }
+        else if column && !part.article && parent.prose > 0 && parent.links * 2 <= parent.bytes &&
+            part.prose == 0 && part.links * 2 >= part.bytes { 5u64 }
+        else { return }
+    panels.push(MdPanel { node: part.node, paths })
+}
+
+// Assess the selected region, excluding all proposed removals together.
+// Two menus must not supply evidence for removing one another. A heading,
+// a list of links or a set of form labels alone cannot qualify a page.
+priv fn md_panel_body(page: bsoup.Soup, scope: bsoup.Node, skip: Set<bsoup.Node>) -> bool {
+    let cursor = scope
+    let bytes = 0u64
+    let paragraph = false
+    let heading = false
+    let budget = 65536u64
+    loop {
+        if budget == 0 { return false }
+        budget -= 1
+        if page.kind(cursor) is .Text | .CData {
+            bytes += page.data(cursor).trim().len()
+            if bytes >= 160 && (paragraph || heading) { return true }
+        } else if !skip.contains(cursor) {
+            let tag = page.name(cursor)
+            if tag == "h1" { heading = true }
+            if tag == "p" || tag == "pre" { paragraph = true }
+            if tag != "a" && tag != "label" && tag != "textarea" {
+                if page.first_child(cursor) is .Some(child) {
+                    cursor = child
+                    continue
+                }
+            }
+        }
+        while cursor != scope {
+            if page.next_sibling(cursor) is .Some(next) {
+                cursor = next
+                break
+            }
+            cursor = page.parent(cursor) ?? return false
+        }
+        if cursor == scope { break }
+    }
+    false
+}
+
+priv fn md_panel_context(page: bsoup.Soup, node: bsoup.Node, scope: bsoup.Node) -> bool {
+    let cursor = node
+    for _ in 0..32 {
+        cursor = page.parent(cursor) ?? return false
+        if cursor == page.root() { return cursor == scope }
+        let tag = page.name(cursor)
+        if tag != "div" && tag != "section" && tag != "article" && tag != "main" &&
+            tag != "body" && tag != "html" && tag != "form" && tag != "header" { return false }
+        if md_collection_marker(page,cursor) || signal(page,cursor,"role","") == "heading" { return false }
+        if cursor == scope { return true }
+    }
+    false
+}
+
+priv fn md_prune_panels(mut page: bsoup.Soup, scope: bsoup.Node, panels: [MdPanel]) {
+    if panels.is_empty() { return }
+    let budget = 32768u64
+    let remove = Set.new<bsoup.Node>()
+    for i in 0..panels.len() {
+        if budget == 0 { break }
+        let part = panels[panels.len()-1-i]
+        if part.node == scope || page.is_decomposed(part.node) || !md_panel_context(page,part.node,scope) { continue }
+        if md_chrome_links(page,part.node,mut budget,part.paths) { let _ = remove.insert(part.node) }
+    }
+    if remove.is_empty() || !md_panel_body(page,scope,remove) { return }
+    for i in 0..panels.len() {
+        let node = panels[panels.len()-1-i].node
+        if remove.contains(node) && !page.is_decomposed(node) { page.decompose(node) }
+    }
+}

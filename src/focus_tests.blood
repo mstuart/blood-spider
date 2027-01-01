@@ -1,0 +1,29 @@
+namespace spider
+
+test "focus keeps the heading and every row of a short data table" {
+    let lead = "<p>The market ferry leaves from West Pier while crews repair the landing at the clock tower. Follow the blue signs from the station to the temporary boarding ramp.</p>"
+    let table = "<table><tr><th>Destination</th><th>Boarding point</th></tr><tr><td>Fish market</td><td>West Pier</td></tr><tr><td>Botanical garden</td><td>North Pier</td></tr></table>"
+    let end = "<p>If you travel with a bicycle, use the lower entrance beside the ticket office. The upper entrance has stairs and no space to turn a bicycle.</p>"
+    let html = "<html><body><nav><a>All routes</a><a>Tickets</a></nav><main><h1>Crossing the harbor</h1>$lead<h2>Where to board</h2>$table$end</main><footer>Contact</footer></body></html>"
+    let out = focus_markdown(html)?
+    assert out.contains("## Where to board") && out.contains("| Destination | Boarding point |")
+    assert out.contains("| Fish market | West Pier |") && out.contains("| Botanical garden | North Pier |")
+}
+
+test "focus excludes hidden runs even inside a selected paragraph" {
+    let paragraph = "<p>The tide is rising at the old harbor. Check <strong>both</strong> notice boards <span hidden>discard this</span>before you <em>board</em> the evening ferry to the island.</p>"
+    let out = focus_markdown("<main><h1>Ferry update</h1>${paragraph.repeat(3)}<script>discard this</script></main>")?
+    assert out.contains("**both**") && out.contains("*board*") && !out.contains("discard this")
+}
+
+test "focus distinguishes separators and nonbreaking spaces from labels" {
+    assert !focus_has_text("  ,  ")
+    assert !focus_has_text(" | , -- ")
+    assert focus_has_text("9") && focus_has_text("駅") && focus_has_text("ميناء")
+}
+
+test "focus uses the main reader when there is too little evidence" {
+    for text in ["", "<nav>Site</nav><main><p>Hours</p></main>", "<p><img alt='Island ferry'></p>"] {
+        assert focus_markdown(text)? == main_markdown(text)?
+    }
+}

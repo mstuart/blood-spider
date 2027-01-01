@@ -14,7 +14,14 @@ priv fn render_prose(mut doc: Document, as_markdown: bool, include_title: bool =
     if as_markdown { write_prose_markdown(mut doc.page)? } else { prose_plain(mut doc.page)? }
 }
 
-priv fn render_markdown(mut doc: Document, main_only: bool) -> str fails { ExtractError } {
+/// Select content blocks for Markdown using the experimental focus reader.
+pub fn focus_markdown(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    write_focus_markdown(mut page)?
+}
+
+priv fn render_markdown(mut doc: Document, main_only: bool, focus: bool = false) -> str fails { ExtractError } {
+    if focus { return write_focus_markdown(mut doc.page)? }
     if main_only { write_main_markdown(mut doc.page)? } else { doc.markdown()? }
 }
 

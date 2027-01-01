@@ -407,6 +407,13 @@ def _flag(name: str, enabled: bool) -> tuple[str, ...]:
     return ("--" + name.replace("_", "-"),) if enabled else ()
 
 
+def _markdown_options(main: bool, focus: bool, large_file: bool) -> tuple[str, ...]:
+    options = _flag("main", main) + _flag("focus", focus) + _flag("large_file", large_file)
+    if main and focus:
+        raise ValueError("main and focus are mutually exclusive")
+    return options
+
+
 def _extract_options(
     schema: str | os.PathLike[str] | None,
     baseline: str | os.PathLike[str] | None,
@@ -682,14 +689,16 @@ class Spider:
         key = "markdown" if markdown else "text"
         return self._batch("prose", None, pages, _typed(key, _reader_string), options)
 
-    def markdown_session(self, *, main: bool = False, large_file: bool = False) -> MarkdownSession:
+    def markdown_session(
+        self, *, main: bool = False, focus: bool = False, large_file: bool = False
+    ) -> MarkdownSession:
         """Reuse one offline worker with a fixed Markdown mode across batches."""
-        return MarkdownSession(self, main=main, large_file=large_file)
+        return MarkdownSession(self, main=main, focus=focus, large_file=large_file)
 
     def markdown_many(
-        self, pages: Iterable[str], *, main: bool = False, large_file: bool = False
+        self, pages: Iterable[str], *, main: bool = False, focus: bool = False, large_file: bool = False
     ) -> list[Page[str]]:
-        options = _flag("main", main) + _flag("large_file", large_file)
+        options = _markdown_options(main, focus, large_file)
         return self._batch("markdown", None, pages, _typed("markdown", _reader_string), options)
 
     def css(self, html: str, selector: str, *, repair_html: bool = False) -> list[str]:
@@ -721,13 +730,17 @@ class Spider:
         """Read the article body, excluding the headline and surrounding page where possible."""
         return self.prose_many([html], markdown=markdown, large_file=large_file)[0].unwrap()
 
-    def markdown(self, html: str, *, main: bool = False, large_file: bool = False) -> str:
+    def markdown(
+        self, html: str, *, main: bool = False, focus: bool = False, large_file: bool = False
+    ) -> str:
         """Use main=True to omit likely navigation and other surrounding content.
+
+        Use focus=True alone for experimental content block selection.
 
         >>> Spider().markdown("<nav>Home</nav>", main=True)
         ''
         """
-        return self.markdown_many([html], main=main, large_file=large_file)[0].unwrap()
+        return self.markdown_many([html], main=main, focus=focus, large_file=large_file)[0].unwrap()
 
 
 _workers: weakref.WeakSet[_Pipes] = weakref.WeakSet()
@@ -1201,10 +1214,12 @@ class ProseSession(_BatchSession):
 
 
 class MarkdownSession(_BatchSession):
-    """A full-page or main-content converter opened by Spider.markdown_session()."""
+    """A fixed Markdown conversion mode opened by Spider.markdown_session()."""
 
-    def __init__(self, client: Spider, *, main: bool = False, large_file: bool = False):
-        options = _flag("main", main) + _flag("large_file", large_file)
+    def __init__(
+        self, client: Spider, *, main: bool = False, focus: bool = False, large_file: bool = False
+    ):
+        options = _markdown_options(main, focus, large_file)
         super().__init__(client, "markdown", options)
 
     def markdown_many(self, pages: Iterable[str]) -> list[Page[str]]:

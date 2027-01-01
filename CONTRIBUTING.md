@@ -17,7 +17,7 @@ cd docs
 npm ci --ignore-scripts
 ```
 
-The site and the [GitHub documentation index](docs/README.md) share the `pages` and `guideGroups` lists in `docs/build.mjs`. If you change either list, run `node build.mjs --write-index` from `docs/` and commit the updated `docs/README.md`. The site build fails if the index is out of date.
+The site and the [GitHub documentation index](docs/README.md) share the `pages` and `guideGroups` lists in `docs/build.mjs`. If you change either list, run `node build.mjs --write-index` from `docs/` and commit both `docs/README.md` and `docs/llms.txt`. The site build checks both indexes.
 
 Run the checks from `docs/`.
 

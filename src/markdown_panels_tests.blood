@@ -1,0 +1,81 @@
+namespace spider
+
+priv fn md_panel_links() -> str {
+    let links = ""
+    for i in 0..6 {
+        links.push("<a href='/reports/$i'>Regional weather report $i</a>")
+    }
+    move links
+}
+
+test "main Markdown trims site panels on either side of an independent report" {
+    let copy = md_story_copy()
+    let links = md_panel_links()
+    let expected = markdown(copy)?
+    for attrs in ["class='headerDropdown'", "id='site_footer'", "class='stationSidebar'",
+        "aria-label='Popular reports'", "data-component='relatedStories'", "class='recent-updates'"] {
+        let panel = "<div $attrs><h3>Also available</h3>$links</div>"
+        for html in ["<main>$panel$copy</main>", "<main>$copy$panel</main>"] {
+            assert main_markdown(html)? == expected
+            assert markdown(html)?.contains("Regional weather")
+        }
+    }
+    let tools = "<section class='cookieNotice'>Review the privacy settings</section><div id='article-share-tools'>Send a copy by email</div>"
+    assert main_markdown("<article>$tools$copy</article>")? == expected
+}
+
+test "main Markdown distinguishes weak panel names from authored and structured content" {
+    let copy = md_story_copy()
+    let links = md_panel_links()
+    for name in ["unrelated", "with-sidebar", "no-footer", "has-sidebar", "tag-popular",
+        "cookiecutter", "shareholder", "copyrighted", "category-recent", "product-related"] {
+        let html = "<main>$copy<div class='$name'>$links</div></main>"
+        assert main_markdown(html)?.contains("Regional weather")
+    }
+    for name in ["social-history", "cookie-recipe", "share-price", "consent-policy"] {
+        let section = "<section class='$name'><p>Terms of the agreement</p></section>"
+        assert main_markdown("<main>$copy$section</main>")?.contains("Terms of the agreement")
+    }
+    let panel = "<div class='related-links'>$links</div>"
+    for outer in ["class='references'", "role='doc-endnotes'", "class='collection'", "role='heading'"] {
+        assert main_markdown("<main>$copy<section $outer>$panel</section></main>")?.contains("Regional weather")
+    }
+    for extra in ["<figure>Illustration</figure>", "<h1>Forecast</h1>", "<pre>Reading</pre>",
+        "<table><tr><td>Wind</td></tr></table>", "<section role='doc-bibliography'>Details</section>",
+        "<section class='article-body'>Other material</section>"] {
+        let html = "<main>$copy<div class='popular-reports'>$links$extra</div></main>"
+        assert main_markdown(html)?.contains("Regional weather")
+    }
+}
+
+test "main Markdown keeps primary feeds and does not let two panels justify dropping each other" {
+    let links = md_panel_links()
+    let panel = "<div class='recent-updates'>$links</div>"
+    let notice = "<div class='cookie-notice'>${"Review privacy choices. ".repeat(10)}</div>"
+    let heading = "<h1>All reports</h1>"
+    let copy = md_story_copy()
+    for html in ["<main>$heading$panel$notice</main>", "<main>$panel$panel</main>",
+        "<main>$heading<p>Brief lead</p>$panel</main>", "<main>$heading$panel<div hidden>$copy</div></main>",
+        "<main>$copy${panel.replace("/reports/","#local-")}</main>"] {
+        assert main_markdown(html)?.contains("Regional weather")
+    }
+}
+
+test "main Markdown keeps substantial reports inside a link-heavy feed" {
+    let copy = md_story_copy()
+    let links = md_panel_links()
+    let feed = "<div class='recent-updates'>$links$copy$copy</div>"
+    let html = "<main>$copy$feed</main>"
+    assert main_markdown(html)? == markdown(html)?
+}
+
+test "main Markdown requires separate prior prose for a narrow trailing column" {
+    let copy = md_story_copy()
+    let links = md_panel_links()
+    let side = "<div class='col-sm-4'><h3>Additional stations and regional reports</h3>$links</div>"
+    assert main_markdown("<main>$copy$side</main>")? == markdown(copy)?
+    for html in ["<main>$side$copy</main>", "<main>$copy${side.replace("col-sm-4","col-sm-8")}</main>",
+        "<main>$copy${side.replace("col-sm-4","align-right")}</main>"] {
+        assert main_markdown(html)?.contains("Regional weather")
+    }
+}

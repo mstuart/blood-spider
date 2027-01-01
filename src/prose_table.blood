@@ -168,3 +168,57 @@ priv fn prose_data_table(page: bsoup.Soup, table: bsoup.Node, allow_links: bool)
     article && filled >= 2 && plain >= 6 &&
         prose_table_neighbor(page, table, true) && prose_table_neighbor(page, table, false)
 }
+
+// Bibliographic records can have several label/value pairs per row
+// and no header. A link to an author or subject is part of that record.
+// Keep the existing table renderer (including its irregular-row fallback)
+// only for complete, consistently labelled fields with substantial text.
+priv fn prose_record_table(page: bsoup.Soup, table: bsoup.Node) -> bool {
+    let first = page.first_child(table)
+    while first is .Some(part) && !(page.kind(part) is .Tag) { first = page.next_sibling(part) }
+    let body = first ?? return false
+    if page.name(body) != "tbody" { return false }
+    let fields = 0u64
+    let plain = 0u64
+    let links = 0u64
+    let values = 0u64
+    for row in page.children(body) {
+        if page.kind(row) is .Text | .CData && !page.data(row).trim().is_empty() { return false }
+        if !(page.kind(row) is .Tag) { continue }
+        if page.name(row) != "tr" { return false }
+        let label = true
+        let before = fields
+        for cell in page.children(row) {
+            if page.kind(cell) is .Text | .CData && !page.data(cell).trim().is_empty() { return false }
+            if !(page.kind(cell) is .Tag) { continue }
+            if page.name(cell) != "td" || fields >= 128 { return false }
+            let suffix = if label { "label" } else { "value" }
+            let mark = std.text.ascii_lower_str(signal(page, cell, "class", ""))
+            if !mark.split_whitespace().any({ token => token.ends_with(suffix) }) { return false }
+            if label {
+                if !prose_code_inline(page, cell) { return false }
+                let key = page.clean_text(cell)
+                if key.len() > 128 || !key.ends_with(":") || prose_size(key) == 0 { return false }
+            } else {
+                let count = plain
+                if !prose_postback_text(page, cell, 0, false, mut plain, mut links) { return false }
+                if plain > count { values += 1 }
+                fields += 1
+            }
+            label = !label
+        }
+        if !label || fields == before { return false }
+    }
+    if fields < 6 || values < 3 || plain < 32 || links > plain ||
+        !prose_table_context(page, table) || !prose_code_allowed(page, table) ||
+        !prose_cell_wrapper(page, table, "tbody") { return false }
+    for node in page.descendants(table) {
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        if tag != "tbody" && tag != "tr" && tag != "td" && tag != "span" && tag != "br" &&
+            tag != "a" && tag != "strong" && tag != "em" && tag != "i" && tag != "b" &&
+            !(tag.contains("-") && prose_code_inline(page, node) && !page.has_attr(node, "href")) { return false }
+        if !prose_code_allowed(page, node) { return false }
+    }
+    true
+}

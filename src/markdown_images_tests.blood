@@ -1,0 +1,35 @@
+namespace spider
+
+test "main Markdown keeps one copy of a repeated standalone gallery description" {
+    let label = "Archive photographs from the coastal expedition"
+    let photo = "<p><img src='photo.jpg' alt='$label'></p>"
+    let gallery = "<main><h1>Field trip</h1>${photo.repeat(6)}<p>After the trip.</p></main>"
+    assert main_markdown(gallery)? == "# Field trip\n\n$label\n\nAfter the trip.\n"
+    assert markdown(gallery)? == "# Field trip\n\n${"$label\n\n".repeat(6)}After the trip.\n"
+    let pair = "<main>$photo$photo</main>"
+    assert main_markdown(pair)? == markdown(pair)?
+    let different = "<main>$photo${photo.replace("coastal","alpine")}$photo</main>"
+    assert main_markdown(different)? == markdown(different)?
+}
+
+test "main Markdown preserves repeated labels in links cells lists and running text" {
+    let image = "<img alt='Regional weather station on the south coast'>"
+    for part in ["<a href='/map'>$image</a>", "<p>See $image for details.</p>",
+        "<figure>$image</figure>", "<ul><li>$image</li></ul>", "<table><tr><td><p>$image</p></td></tr></table>"] {
+        let page = "<main>${part.repeat(4)}</main>"
+        assert main_markdown(page)? == markdown(page)?
+    }
+}
+
+test "main Markdown keeps an adjacent caption once and retains image-only link labels" {
+    let image = "<img alt='Map of the coast'>"
+    let caption = "<figcaption>Map of the coast</figcaption>"
+    let figure = "<figure>$image$caption</figure>"
+    assert main_markdown(figure)? == "Map of the coast\n"
+    let link = "<a href='/map'>$image<span>Map of the coast</span></a>"
+    assert main_markdown(link)? == "[Map of the coast](/map)\n"
+    let linked = "<figure><a href='/map'>$image</a>$caption</figure>"
+    assert main_markdown(linked)? == markdown(linked)?
+    let other = "<figure>$image<figcaption>Map of the bay</figcaption></figure>"
+    assert main_markdown(other)? == markdown(other)?
+}

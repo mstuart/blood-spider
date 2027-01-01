@@ -1,6 +1,6 @@
 # Moving a scraping workflow to Blood Spider
 
-This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.61.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
+This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree/5ada7ab81b4e82423b78b95f71a716182730f8b8) and Blood Spider 0.62.0. Port the data contract first, then test the fetcher against a site you control. The APIs, scheduling models and failure semantics differ.
 
 | Workflow | Blood Spider entry point | Scope |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ This comparison uses [Scrapling 0.5.4](https://github.com/D4Vinci/Scrapling/tree
 | Export a storefront | [catalog](examples/storefront/) | Walk a public Shopify-compatible collection feed and deduplicate product variants. The store must expose the expected JSON endpoints. |
 | Save results | [Export formats](docs/pages/api.md#exit-codes-and-output) | JSON, streaming JSONL, CSV, XML, Markdown tables and document Markdown. Check the exit code even after receiving rows. |
 | Inspect data from a terminal | [shell](docs/pages/guide.md#explore-a-page-interactively) | CSS, XPath and JSON queries on a single page. The shell has no embedded programming language. |
-| Integrate with an agent | [MCP](docs/webmcp.md) and [skill](agent-skill/SKILL.md) | Stdio with two offline tools. An explicit origin adds single and batch GET tools. The optional bridge serves authenticated Streamable HTTP on loopback and runs a fixed browser plan with a screenshot on request. The [session tool](docs/webmcp.md#control-a-live-page) can keep a page open within a configured origin. It accepts a fixed set of actions. |
+| Integrate with an agent | [MCP](docs/agents.md#connect-an-mcp-client) and [skill](agent-skill/SKILL.md) | Three tools read, extract, and compare supplied HTML over stdio. An [explicit origin](docs/webmcp.md) adds single and batch GET tools. The optional bridge serves authenticated Streamable HTTP on loopback and runs a fixed browser plan with a screenshot on request. The [session tool](docs/webmcp.md#control-a-live-page) can keep a page open within a configured origin. It accepts a fixed set of actions. |
 
 Blood Spider does not implement identity rotation, browser fingerprint impersonation, challenge solving or access-control bypass. Use documented APIs or obtain permission when a site restricts automated access.
 

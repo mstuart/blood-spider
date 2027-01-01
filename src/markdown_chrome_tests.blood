@@ -14,7 +14,7 @@ test "main markdown trims compound menu names before or after independent prose"
     let links = md_column_links()
     let copy = md_story_copy()
     let expected = markdown(copy)?
-    for name in ["main-menu", "open_NAV_panel", "navigation-links", "footer-widgets"] {
+    for name in ["main-menu", "primaryNav", "open_NAV_panel", "navigation-links", "footer-widgets"] {
         let panel = "<div id='$name'><h2>More places</h2>$links</div>"
         for page in ["$panel$copy", "<main>$copy$panel</main>"] {
             assert main_markdown(page)? == expected

@@ -4,9 +4,9 @@ A store redesign leaves the `.price` class on a crossed-out price. Your selector
 
 ## Download the CLI
 
-[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.61.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.62.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
 
-Open a terminal in that folder. Run `./spider --version` and expect `spider 0.61.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
+Open a terminal in that folder. Run `./spider --version` and expect `spider 0.62.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
 
 If you already have the CLI on your `PATH`, use `spider` in place of `./spider` from the directory containing `examples/`.
 
@@ -17,7 +17,7 @@ To build from source on Linux x86-64, install [Blood 0.0.27](https://github.com/
 1. Clone the repository. If you downloaded the source ZIP, open the extracted directory containing `package.blood` and skip to step 2.
 
 ```sh
-git clone --branch v0.61.0 --depth 1 https://github.com/mstuart/blood-spider.git
+git clone --branch v0.62.0 --depth 1 https://github.com/mstuart/blood-spider.git
 cd blood-spider
 ```
 
@@ -29,7 +29,7 @@ blood build --release --frozen -o spider
 ./spider --version
 ```
 
-Expect `spider 0.61.0`. Run the remaining commands from this directory.
+Expect `spider 0.62.0`. Run the remaining commands from this directory.
 
 ## Try one selector
 
@@ -156,6 +156,25 @@ Here, `after` is the text the primary selector found. Use `extract --baseline` t
 | `cannot record unverified fields or multiple rows without a key` | Run `extract --schema` on the same file and inspect `checks`. Use `original.html` for this example. For your own pages, [give each row a unique key](guide.md#define-a-row-and-its-identity) and resolve failed checks before recording again.                               |
 
 See the [exit code reference](api.md#exit-codes-and-output) for other failures.
+
+## Read a page with a table and links
+
+The [harbor guide](../../examples/harbor-guide.html) mixes boarding instructions, a table, and links to other trips. Compare `--main` and the experimental `--focus` reader on this saved page.
+
+```sh
+./spider markdown examples/harbor-guide.html --main
+./spider markdown examples/harbor-guide.html --focus
+```
+
+Both commands keep the boarding instructions. Only `--main` keeps the links under `More trips`. For a [story body](../query.md#read-the-body-of-a-story), use `prose`. [Compare the readers](api.md#choose-a-markdown-reader) before processing a batch.
+
+If you need a specific boarding point, select it directly from the saved page.
+
+```sh
+./spider extract examples/harbor-guide.html --css 'tr:has(td:contains("Botanical garden")) td:last-child' --values
+```
+
+Expect `["North Pier"]`. The selector finds the row containing `Botanical garden` and reads its last cell.
 
 ## Try your own page
 

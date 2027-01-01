@@ -1,6 +1,6 @@
 # Reference
 
-Blood Spider 0.61.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
+Blood Spider 0.62.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
 
 ## CLI commands
 
@@ -37,7 +37,8 @@ Blood Spider 0.61.0 targets Blood 0.0.27. Run the examples from the folder conta
 | `shell INPUT`                                                        | Try CSS, XPath or JSON queries interactively                                                                                                                       |
 | `prose INPUT [--include-title] [--markdown] [--large-file]`          | [Read a story body](../query.md#read-the-body-of-a-story) as text or Markdown. Add `--output FILE` to save it.                                                     |
 | `batch prose [--include-title] [--markdown] [--large-file]`          | [Read stories from JSON strings](../query.md#process-multiple-stories) on standard input                                                                           |
-| `markdown INPUT [--main] [--large-file]`                             | [Convert a document or its main content](../query.md#keep-the-main-content) to Markdown                                                                            |
+| `markdown INPUT [--main \| --focus] [--large-file]`                  | [Choose a Markdown reader](#choose-a-markdown-reader). Add `--output FILE` to save the result.                                                                     |
+| `batch markdown [--main \| --focus] [--large-file]`                  | [Convert HTML strings to Markdown](#process-saved-pages-in-a-batch) using the same mode for each page.                                                             |
 | `fetch URL`                                                          | Decoded page HTML, with optional rendering                                                                                                                         |
 | `extract INPUT`                                                      | Rows selected by one of `--css`, `--xpath`, `--schema` or `--baseline`                                                                                             |
 | `record INPUT --schema FILE`                                         | A verified snapshot containing HTML, schema, fingerprints and expected values                                                                                      |
@@ -59,9 +60,26 @@ Only `prose` and `batch prose` accept [`--include-title`](../query.md#include-th
 
 Use `prose --markdown` to [keep table rows](../query.md#keep-a-table-in-a-story) and [preserve links between story paragraphs](../query.md#keep-links-between-paragraphs). Use a CSS selector if you need a particular column as data.
 
+### Choose a Markdown reader
+
+| If you need                                                                           | Run                                                    |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| The full page, including menus and image alt text                                     | `./spider markdown examples/harbor-guide.html`         |
+| The [main region](../query.md#keep-the-main-content) with headings, tables, and links | `./spider markdown examples/harbor-guide.html --main`  |
+| Text from a page that mixes useful sections with unrelated links                      | `./spider markdown examples/harbor-guide.html --focus` |
+| The [body of a story](../query.md#read-the-body-of-a-story)                           | `./spider prose examples/harbor-guide.html --markdown` |
+
+The experimental `--focus` reader scores each visible text run using its position, surrounding HTML, and nearby links. A run is a stretch of text between tags. The executable includes a layout model trained offline. Processing a saved page requires no model download, external service, or extra dependencies.
+
+The model skips image-only content, including alt text. It can also drop words inside a link or an emphasis tag. Compare the result with full Markdown if a link label, table cell, or part of a sentence is missing. For required fields, use a selector and check the returned value.
+
+Spider falls back to `--main` if it finds fewer than five visible text runs or the model selects no text beyond spaces and ASCII punctuation. It also falls back if the page exceeds the model's limits on nesting depth, elements, or text runs. The usual [page limits](#limits) still apply. You can pass `--focus` or `--main` to either Markdown command. Combining them is an error.
+
 ### Process saved pages in a batch
 
-Use `./spider batch markdown --main` to exclude common page navigation while keeping links, code and table formatting. Use `./spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`./spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`. With `--include-title`, the heading appears in the same string as the body.
+Run `./spider batch markdown --focus` to apply the experimental reader to each page. Switch to `./spider batch markdown --main` to filter by page region.
+
+Use `./spider batch collection --filter-controls` to omit likely menus and filters on every page. Use [`./spider batch prose`](../query.md#process-multiple-stories) to receive the article body in `text`, or add `--markdown` to receive it in `markdown`. With `--include-title`, the heading appears in the same string as the body.
 
 For `batch article`, `batch collection`, `batch jsonld`, `batch markdown` and `batch prose`, send one JSON string per line on standard input. The command treats every string as HTML, so a filename or URL is literal text. It reads no files and makes no requests.
 
@@ -143,7 +161,9 @@ Spider reads `a[href]` and `area[href]` in document order. It honors the first H
 | `1`  | No match, JSON-LD issue, invalid row identity, field needing review, unverified recording or snapshot difference |
 | `2`  | Invalid arguments, URL, schema, snapshot, file, resource limit or operational failure                            |
 
-Read the exit status before consuming an export. An `inspect` run that finds a field needing review writes the report and exits with `1`. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
+For [automated imports](../agents.md#handle-the-exit-code), check the exit code before decoding stdout. With `extract --baseline`, code `1` can mean a field needs review (JSON rows) or that the rows could not be matched by key (empty stdout and a diagnostic on stderr).
+
+An `inspect` run that finds a field needing review writes the report and exits with `1`. A review result can include useful rows. A failure before serialization may leave a previous output file intact.
 
 `extract`, `replay` and `crawl` accept `--format`. JSON is the default.
 
@@ -240,7 +260,7 @@ A fetch or crawl without a cookie jar stops with `CrawlError.Redirect` before se
 
 Cookie jars can change the next request to a URL, so those crawls keep the five-hop limit without the early stop. Explicit request plans and [frontier tasks](../frontier.md) have their own redirect handling.
 
-The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.61.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
+The native HTTP client reuses connections during a crawl of a plain HTTP origin. By default HTTPS, cookie jars and explicit request plans use curl 8.4 or later. For HTTPS crawls without cookies, the [optional worker](../https.md) reuses connections. Their TLS and proxy configuration comes from curl. The native transport connects directly. The user agent is `BloodSpider/0.62.0`. No redirects leave the original origin. The maximum is five hops. The crawler accepts HTML, XHTML and plain text, and rejects partial responses. For pages and robots files it accepts gzip, zlib-wrapped deflate and raw deflate. Both wire and decoded sizes must fit the byte limits. Request plans require an uncompressed body.
 
 | Flag                   | Default | Behavior                                                                                                                                                                                                                         |
 | ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -322,6 +342,7 @@ test "read a heading" {
 | `Document.parse(html)`                                             | Parse once for repeated `css`, `xpath` and `query` calls                                                                |
 | `query_json(html, plan)`                                           | Execute a query plan and return a JSON count and values                                                                 |
 | `markdown(html)` or `main_markdown(html)`                          | Convert an HTML document to Markdown                                                                                    |
+| `focus_markdown(html)`                                             | Use the [experimental Markdown reader](#choose-a-markdown-reader) on supplied HTML.                                     |
 | `sitemap_urls(input, alternates)`                                  | Read sitemap locations and optionally their XHTML language alternatives                                                 |
 | `seed_urls(input, kind)`                                           | Read a list of starting URLs from saved content                                                                         |
 | `feed_urls(input, base_url)`                                       | Import RSS or Atom links from saved content using the feed’s original URL as the outer base.                            |

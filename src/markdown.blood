@@ -264,7 +264,8 @@ priv fn md_charge(size: u64, mut work: u64) fails { ExtractError } {
     if size > 4194304 || work > 33554432 { fail .Limit }
 }
 
-priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64, inline_edges: bool = false) -> str fails { ExtractError } {
+priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mut work: u64,
+    inline_edges: bool = false, compact_links: bool = false) -> str fails { ExtractError } {
     if depth > MD_MAX_DEPTH { fail .Limit }
     let edges = inline_edges || mode is .Cell
     let context = mode
@@ -330,7 +331,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         } else {
             let inline_child = !md_block(tag) && tag != "li" && tag != "td" && tag != "th" &&
                 tag != "html" && tag != "body" && tag != "thead" && tag != "tbody" && tag != "tfoot"
-            item = md_join(page, child, depth+1, context, mut work, inline_child)?
+            item = md_join(page, child, depth+1, context, mut work, inline_child, compact_links)?
             // Collapse whitespace across inline boundaries, keeping any
             // separating space outside the link or emphasis delimiters.
             if inline_child || mode is .Cell {
@@ -360,6 +361,12 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
                         // Keep titles on one line, including in GFM table cells.
                         let value = md_literal(clean_spaces(title)).replace("\"", "\\\"")
                         if !value.is_empty() { suffix = " \"$value\"" }
+                    }
+                    // Blank lines end a CommonMark paragraph and expose the
+                    // URL and title as text. Join the labels of linked cards
+                    // without disturbing fenced examples or table rows.
+                    if compact_links && item.contains("\n\n") && !item.contains("```") && !item.contains("| ---") {
+                        item = item.replace("\n\n"," ")
                     }
                     item = "[$item]($href$suffix)"
                 }

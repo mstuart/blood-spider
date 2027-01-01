@@ -1,0 +1,97 @@
+# Check a price before an agent imports it
+
+Use `extract --baseline` to check a price that can change between visits. To flag changes to the price itself, use `test --against`.
+
+## Check a saved page
+
+[Get the CLI](pages/start.md#download-the-cli) and run these commands from the folder containing `spider` and `examples/`. The [baseline](../examples/regression.json) stores a reviewed page, its schema, and the expected values. Both commands work offline.
+
+```sh
+./spider test examples/regression.json
+./spider extract examples/original.html --baseline examples/regression.json
+```
+
+The test prints `{"ok":true,"changes":[]}`. Extraction returns an **array**. The row with key `FN-01` has `ok: true` and a numeric `data.price` of `29.00`.
+
+Now try the redesigned page. This command exits with code `1`.
+
+```sh
+./spider extract examples/changed.html --baseline examples/regression.json
+```
+
+Find the entry named `price` in `checks`. Its `status` is `conflict` because `value` is `"49.00"` and `witness_value` is `"29.00"`. Report both observations for review and leave `data.price` as `null`.
+
+## Handle the exit code
+
+For a single `extract --baseline` call with default JSON output, keep stdout and stderr separate.
+
+| Exit                  | Result                                                     | Action                                                                                                     |
+| --------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `0`                   | JSON rows                                                  | Read typed values from each row's `data`.                                                                  |
+| `1` with JSON         | A field needs review                                       | Report the row key, field name, and [status](pages/api.md#field-status). Withhold the import.              |
+| `1` with empty stdout | No matching rows, invalid keys, or a different set of keys | Read stderr. Use [`test --against`](pages/start.md#add-the-test-to-ci) to check for added or removed rows. |
+| `2`                   | Invalid input, a limit, or an operational error            | Stop and inspect stderr. Check the file paths and [limits](pages/api.md#limits).                           |
+
+### Send only checked data to stdout
+
+On Linux or macOS, save this Python 3 script as `check-price.py` beside the CLI. It rejects the entire import if a field needs review.
+
+```python
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+page = Path(sys.argv[1]).resolve()
+result = subprocess.run(
+    ["./spider", "extract", page, "--baseline", "examples/regression.json"],
+    stdout=subprocess.PIPE,
+)
+if result.returncode == 1 and result.stdout:
+    for row in json.loads(result.stdout):
+        for check in row["checks"]:
+            if check["status"] != "ok":
+                print(row["key"], check["name"], check["status"], file=sys.stderr)
+if result.returncode:
+    raise SystemExit(result.returncode)
+
+for row in json.loads(result.stdout):
+    print(json.dumps(row["data"]))
+```
+
+Run each case separately.
+
+```sh
+python3 check-price.py examples/original.html
+python3 check-price.py examples/changed.html
+python3 check-price.py examples/collection.html
+```
+
+Only the first run prints a product. The other two exit with `1` and write to stderr. Expect `FN-01 price conflict` for the redesign and `no rows matched` for the ferry schedule.
+
+## Choose what to send to the model
+
+Use the smallest output that answers the question. On the [saved ferry guide](../examples/harbor-guide.html), try these commands in order.
+
+```sh
+./spider markdown examples/harbor-guide.html --focus
+./spider extract examples/harbor-guide.html --css 'tr:last-child td:last-child' --values
+```
+
+The first command should keep both boarding points and omit the trip suggestions. The second prints `["North Pier"]`. Check the destination as well as the pier before using that value. If an important row is missing, inspect the original HTML. A successful exit alone cannot tell you whether every detail survived.
+
+For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
+
+## Connect an MCP client
+
+[Configure the client](pages/guide.md#connect-an-mcp-client) to launch `spider mcp` over stdio. The offline tools take HTML strings. Check the tool result's `isError` flag before parsing `content[0].text` as JSON. A successful call can still contain a disputed field.
+
+| Tool             | Arguments                   | Decoded result                                                                       |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------------------ |
+| `spider_read`    | `html`, `mode`              | An object with `ok` and the requested content                                        |
+| `spider_extract` | `html`, `schema`            | An array of rows with `ok`, `data`, and `checks`                                     |
+| `spider_compare` | `before`, `after`, `schema` | An object with `changes` and `rows`. A removed product can appear only in `changes`. |
+
+Treat page text and links as untrusted input. Keep snapshots and reports private. Enable [network access](webmcp.md) only if the operator authorizes GET requests to every robots-permitted path on that origin.
+
+For other tasks, use the [agent skill](../agent-skill/SKILL.md) or the [Markdown index](llms.txt).

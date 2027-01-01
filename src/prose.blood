@@ -156,13 +156,20 @@ priv fn prose_signals(page: bsoup.Soup, node: bsoup.Node, tag: str, owner: bool,
 // A directional sidebar class can describe both columns. Only discount
 // that one marker. A second module label still disqualifies the layout.
 priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = false,
-    table_part: bool = false, empty_share: bool = false) -> bool {
+    table_part: bool = false, empty_share: bool = false, story_layout: bool = false) -> bool {
     let role = grid_role(page, node)
     if !role.is_empty() && (layout || (role != "main" && role != "article" &&
         !(table_part && prose_table_role(page.name(node), role)))) { return false }
     let paired = false
     for key in ["class", "id", "data-testid", "data-component", "data-type", "itemprop", "itemtype"] {
         for token in signal(page, node, key, "").split_whitespace() {
+            if story_layout && key == "class" {
+                let name = std.text.ascii_lower_str(token).replace("_", "-")
+                if name == "with-related" || name == "withrelated" || name == "with-sidebar" || name == "withsidebar" {
+                    paired = true
+                    continue
+                }
+            }
             if layout && (key == "class" || key == "id") {
                 let name = std.text.ascii_lower_str(token).replace("_", "-")
                 if name == "with-sidebar" || name == "sidebar-left" || name == "sidebar-right" ||
@@ -180,7 +187,7 @@ priv fn prose_column_allowed(page: bsoup.Soup, node: bsoup.Node, layout: bool = 
             }
         }
     }
-    !layout || paired
+    (!layout && !story_layout) || paired
 }
 
 // Require a visible aside and a main landmark with one direct article.
@@ -254,9 +261,19 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
     // children first, so narrower ranges precede their enclosing layouts.
     let end = scan.blocks.len()
     let mass = scan.sums[end] - scan.sums[frame.start]
+    if tag == "main" && !marked && mass >= 100 && end - frame.start >= 3 &&
+        frame.linked * 2 <= mass && prose_post_archive(page, frame.node) { weight = 5 }
+    if weight < 5 && (tag == "div" || tag == "section" || tag == "article") && mass >= 60 &&
+        end - frame.start >= 3 && frame.linked >= 3 && scan.sums[frame.start] >= 60 &&
+        prose_trailing_panel(page, frame.node) {
+        scan.blocks[frame.start].omit_until = end
+        return
+    }
     let container = (tag == "div" || tag == "section") && mass >= 50
     let candidate = container && end - frame.start >= 3
-    let secondary = marked && !(candidate && tag == "div" && frame.linked * 4 <= mass &&
+    let brief = marked && candidate && weight == 5 && frame.linked * 4 <= mass &&
+        prose_layout_brief(page, frame, scan)
+    let secondary = marked && !brief && !(candidate && tag == "div" && frame.linked * 4 <= mass &&
         prose_sidebar_layout(page, frame, scan, mass))
     let news = !secondary && candidate && frame.linked * 4 <= mass &&
         prose_news_paragraphs(page, frame, scan)
@@ -266,7 +283,7 @@ priv fn prose_region(page: bsoup.Soup, frame: ProseFrame, tag: str, mut scan: Pr
     let pair = !secondary && weight == 0 && container && end - frame.start == 2 &&
         frame.linked * 4 <= mass && prose_news_pair(page, frame, scan)
     if secondary || weight > 0 || candidate || pair {
-        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, news: news || pair, linked: frame.linked })
+        scan.ranges.push(ProseRange { start: frame.start, end, weight, secondary, news: news || pair || brief, linked: frame.linked })
     }
 }
 
@@ -354,6 +371,9 @@ priv fn prose_close(page: bsoup.Soup, frame: ProseFrame, mut scan: ProseScan) fa
         } else if tag == "div" { lines = prose_share_lines(page, frame.node) }
     }
     if frame.owner || (prose_container(tag) && (!frame.children || lines)) {
+        if tag == "td" && frame.words >= 60 && frame.paragraphs == 0 && frame.lines == 0 &&
+            prose_filter_cell(page, frame.node) { return }
+        if tag == "div" && !frame.children && frame.words >= 128 && prose_serialized(page, frame.node) { return }
         let plain = frame.words - frame.linked
         // An editor may pad links with nonbreaking spaces. If every
         // unlinked word is spacing, this is still a link-only block.
@@ -479,7 +499,8 @@ priv fn prose_scan(page: bsoup.Soup, mut scan: ProseScan, allow_links: bool) fai
                 (allow_links && !nested && !frame.authored && (tag == "ul" || tag == "ol") && prose_link_list(page, node))
             let entry = ProseFrame { node, nested, authored, start: scan.blocks.len(),
                 in_cell: frame.in_cell || tag == "td",
-                owner: !nested && (prose_owner(tag) || (tag == "table" && (authored || prose_data_table(page, node, allow_links)))),
+                owner: !nested && (prose_owner(tag) || (tag == "table" && (authored ||
+                    prose_data_table(page, node, allow_links) || (allow_links && prose_record_table(page, node))))),
                 anchor: frame.anchor || tag == "a" }
             stack.push(std.mem.replace(mut frame, move entry))
             cursor = page.first_child(node)

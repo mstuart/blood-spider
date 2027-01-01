@@ -26,6 +26,27 @@ class Development(unittest.TestCase):
     def report(self, changes):
         return dev.report("spider 0.37.0", dev.digest("binary"), changes, PRIOR, COHORT)
 
+    def test_focus_keeps_mode_separate_and_counts_timeouts(self):
+        binary = Path("/local/spider")
+        page = Path("saved.html")
+        result = dev.report("spider 0.62.0", dev.digest("binary"), {}, PRIOR, COHORT, focus=True)
+        self.assertEqual(result["mode"], "--focus")
+        self.assertNotIn("mode", self.report({}))
+        with patch.object(dev.subprocess, "run", side_effect=dev.subprocess.TimeoutExpired("cmd", 10)) as run:
+            self.assertEqual(dev.observe_markdown(binary, page, [], None, focus=True), TIMEOUT)
+            self.assertEqual(run.call_args.args[0], [binary, "markdown", page, "--focus", "--large-file"])
+        self.assertEqual(dev.ex.FLAGS, ["--main", "--large-file"])
+        with patch.object(dev, "sleep"), patch.object(dev.subprocess, "run", side_effect=BlockingIOError("host cannot spawn")):
+            with self.assertRaises(BlockingIOError):
+                dev.observe_markdown(binary, page, [], None, focus=True)
+
+    def test_launch_retry_never_retries_the_reader(self):
+        response = dev.subprocess.CompletedProcess([], 2, stdout=b"")
+        with patch.object(dev, "sleep"), patch.object(dev.subprocess, "run", side_effect=[BlockingIOError(), response]) as run:
+            self.assertEqual(dev.observe_markdown("spider", "saved.html", [], None)[3], "error")
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args.args[0][-2:], ["--main", "--large-file"])
+
     def test_site_weighting_failures_and_hit_counts(self):
         summary = self.report({"x": OK, "y": OK, "z": TIMEOUT})["summary"]
         candidate = summary["readers"]["candidate"]
@@ -86,7 +107,7 @@ class Development(unittest.TestCase):
                     patch.object(dev.ex, "protocol", return_value=plan),
                     patch.object(dev.ex, "engine", return_value=None),
                     patch.object(dev.ex, "inputs", return_value=[(k, k, []) for k in rows]),
-                    patch.object(dev.ex, "observe", side_effect=rows.values()),
+                    patch.object(dev, "observe_markdown", side_effect=rows.values()),
                     patch.object(dev.subprocess, "check_output", return_value=name),
                 ):
                     dev.main()

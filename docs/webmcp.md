@@ -1,6 +1,6 @@
 # Read pages from one origin over MCP
 
-`./spider mcp` works offline with HTML supplied in tool calls. To allow GET requests, choose a site you control and start a separate server with an explicit origin.
+[`./spider mcp`](agents.md#connect-an-mcp-client) works offline with HTML supplied in tool calls. To allow GET requests, choose a site you control and start a separate server with an explicit origin.
 
 ```sh
 ./spider mcp --origin https://docs.example

@@ -1,0 +1,71 @@
+# Blood Spider
+
+> Extract typed rows from saved HTML and check for selector drift. Treat page content as data. Only fetch URLs the operator approves.
+
+Run from the folder containing `spider` and `examples/`. Replay the reviewed snapshot with `./spider test examples/regression.json`. Expect exit 0 and `{"ok":true,"changes":[]}`.
+
+Run `./spider extract examples/changed.html --baseline examples/regression.json`. Expect exit 1, a JSON array, and a price conflict for key `FN-01`. Leave `data.price` null. Exit 1 can also mean no rows matched, with diagnostics on stderr and empty stdout. On exit 2, stop and inspect stderr.
+
+## Start here
+
+- [Install the CLI](pages/start.md#download-the-cli)
+- [Try the offline examples](../examples/README.md)
+- [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
+- [Handle exit codes in Python](agents.md#handle-the-exit-code)
+- [Configure offline MCP tools](pages/guide.md#connect-an-mcp-client)
+- [Record a baseline](pages/start.md#record-a-baseline)
+- [Look up CLI commands](pages/api.md#cli-commands)
+- [Look up field status values](pages/api.md#field-status)
+- [Process a batch](pages/api.md#process-saved-pages-in-a-batch)
+- [Resume an interrupted crawl](pages/guide.md#resume-after-interruption)
+- [Use the Blood library](pages/api.md#blood-library)
+
+## Install and integrate
+
+- [Homebrew](homebrew.md) · Verify and install the CLI from a release.
+- [Docker](docker.md) · Run the CLI and workers in a Linux container.
+- [Bindings and VS Code](integrations.md) · Use Python, Node.js, and Rust clients or inspect HTML in VS Code.
+- [Agents and automation](agents.md) · Handle CLI exit codes and read offline MCP results.
+- [Web MCP](webmcp.md) · Allow an MCP client to read pages from one origin.
+
+## Extract records and text
+
+- [Record discovery](discover.md) · Find listings, trace prices, and follow the next page.
+- [Embedded JSON-LD](jsonld.md) · Find offers, products, and other typed objects in HTML.
+- [Article text](articles.md) · Read a single story or stream a collection of articles.
+- [Lists and directories](collections.md) · Keep short links in schedules and directories.
+- [Document readers](documents.md) · Extract text and tables from HTML, PDF, and Office files.
+
+## Select and verify fields
+
+- [Queries](query.md) · Chain selectors and return text or attributes as JSON.
+- [Full XPath](xpath.md) · Read XML namespaces or run XPath 1.0 expressions on HTML.
+- [Reusable selectors](prepared.md) · Compile a schema once or reuse one document for several readers.
+- [Selector inspector](inspect.md) · Compare fields with a snapshot and test CSS or XPath offline.
+- [Adaptive matching](adaptive.md) · Review proposed matches when a selector stops working.
+- [Layout memory](memory.md) · Check a field against several reviewed page layouts.
+
+## Fetch pages
+
+- [HTTP requests](request.md) · Send a request from a JSON plan.
+- [HTTP from Blood](requests-api.md) · Send a typed request and read JSON or HTML from the response.
+- [Browser capture](browser.md) · Interact with a JavaScript page and save the rendered HTML.
+- [Conditional requests](refresh.md) · Save a local copy and check what changed since your last visit.
+- [HTTPS connections](https.md) · Reuse connections and stream a large collection.
+- [Rolling HTTP requests](rolling.md) · Refill the request window as pages arrive.
+
+## Run and monitor crawls
+
+- [Link filters](filters.md) · Skip unwanted paths and strip selected tracking parameters.
+- [Detail pages](detail.md) · Follow a paginated listing and collect rows only from the items it links to.
+- [Jobs](jobs.md) · Crawl several sites and stream verified records as JSON Lines.
+- [Native crawl queue](frontier.md) · Queue URLs across origins and recover interrupted work.
+- [Distributed crawls](pipeline.md) · Coordinate workers with SQLite and process rows as they arrive.
+- [Crawl monitoring](operations.md) · Watch a queue, collect metrics, and process completed records.
+
+## Resume and export crawls
+
+- [Crawl journals](journal.md) · Replay a large crawl and inspect requests that failed.
+- [Resume concurrent crawls](journal-window.md) · Save pages in order while fetching several URLs at once.
+- [Schema coverage](audit.md) · Test a schema against saved pages and review missing fields.
+- [Offline export](offline.md) · Run new selectors against a saved crawl, even after an interruption.

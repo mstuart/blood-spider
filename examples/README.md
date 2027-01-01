@@ -10,7 +10,7 @@ Run the commands from the directory that contains `examples/`.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.61.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.62.0`.
 
 ## Catch a crossed-out price
 
@@ -53,6 +53,16 @@ In [moved.html](moved.html), only the witness still matches. This command also e
 
 The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
 
+## Handle an empty result
+
+Try the same product baseline on a ferry schedule.
+
+```sh
+./spider extract examples/collection.html --baseline examples/regression.json
+```
+
+This command also exits with `1`, but stdout is empty. Spider reports `no rows matched` on stderr. Check for output before decoding JSON. The [Python example](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#send-only-checked-data-to-stdout) handles both kinds of failure.
+
 ## Try another saved page
 
 | Task | Command | What to look for |
@@ -62,6 +72,22 @@ The price check now reports `candidate`. Review the proposed value of `"29.00"` 
 | Read a news story | `./spider article examples/article.html --text` | Two paragraphs about a ferry crossing, without the subscription prompt. |
 | Keep short links in a schedule | `./spider collection examples/collection.html --text` | West Pier at 08:30 and North Pier at 09:15. |
 | [Import URLs](import/README.md) without crawling them | `./spider seeds examples/import/pages.csv --from csv` | Two URLs ending in `/catalog/a` and `/catalog/b`. |
+
+## Compare readers on the same page
+
+The [harbor guide](harbor-guide.html) contains directions, a boarding table, and links to other trips. Run each command from the directory containing `examples/`.
+
+```sh
+./spider markdown examples/harbor-guide.html --main
+./spider markdown examples/harbor-guide.html --focus
+./spider prose examples/harbor-guide.html --markdown
+```
+
+- `markdown --main` keeps the boarding table and the links under `More trips`.
+- `markdown --focus` uses an experimental layout model built into the executable. It keeps the directions and both boarding points and drops the trip links.
+- `prose --markdown` keeps the directions but skips the table on this page.
+
+Before importing the results, check that the fish market still pairs with West Pier and the botanical garden with North Pier. If a table cell is required, select it directly from the HTML.
 
 ## Read a mix of stories and tables
 

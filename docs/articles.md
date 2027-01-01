@@ -1,5 +1,7 @@
 # Extract an article
 
+For the body of a story in Markdown, use [`prose --markdown`](query.md#read-the-body-of-a-story). For pages that combine stories, tables and lists of links, [compare the Markdown readers](pages/api.md#choose-a-markdown-reader). Use `article` for structured metadata and body text together.
+
 For a schedule or link directory, [use the collection reader](collections.md). Use `spider article` when you need the text of a story and sites use different layouts. It reads the HTML and selects a region of prose. You can also [extract embedded JSON-LD](jsonld.md) when a publisher supplies structured data, or use a [schema](pages/guide.md) when each value needs a specific selector and validation.
 
 If the normal pass finds no story or heading, Spider can check for a single article inside a page wrapper labeled as a menu, breadcrumb or promotion. It looks for a matching title or a distinct main column. A collection of independent stories can still return no article.

@@ -51,6 +51,36 @@ class SessionTest(unittest.TestCase):
         with self.spider.markdown_session() as full:
             self.assertEqual(full.markdown(html), "Menu\n\n## Café\n")
 
+    def test_markdown_focus_validates_flags_before_starting_a_worker(self):
+        with patch("subprocess.Popen") as spawn:
+            for method, args in (
+                (self.spider.markdown_session, ()),
+                (self.spider.markdown_many, ([],)),
+                (self.spider.markdown, ("<main>News</main>",)),
+            ):
+                with self.subTest(method=method.__name__):
+                    with self.assertRaisesRegex(TypeError, "focus"):
+                        method(*args, focus=1)
+                    with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+                        method(*args, main=True, focus=True)
+            spawn.assert_not_called()
+
+    def test_markdown_focus_pins_mode_across_pages(self):
+        html = "<nav>Index</nav><main><h1>Crossings</h1><p>Evening ferries leave from the north pier.</p></main>"
+        expected = self.spider.markdown(html, focus=True)
+        self.assertIn("Evening ferries", expected)
+        pages = [html, "", html]
+        batch = self.spider.markdown_many(pages, focus=True)
+        self.assertEqual(batch, [Page(True, expected), Page(False, ""), Page(True, expected)])
+        with patch("subprocess.Popen", wraps=subprocess.Popen) as spawn:
+            with self.spider.markdown_session(focus=True, large_file=True) as session:
+                self.assertEqual(session.markdown_many(pages), batch)
+                self.assertEqual(session.markdown(html), expected)
+            spawn.assert_called_once()
+            self.assertEqual(
+                spawn.call_args.args[0][1:], ["batch", "markdown", "--focus", "--large-file"]
+            )
+
     def test_archive_session_uses_one_worker_and_a_new_base_per_page(self):
         html = '<a href="next#top">東京</a><a href="https://a.test/more">More</a>'
         pages = [{"url": url, "html": html} for url in ("https://a.test/docs/", "offline", "https://b.test/")]

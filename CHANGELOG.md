@@ -1,17 +1,19 @@
-# Blood Spider 0.61.0
+# Blood Spider 0.62.0
 
-## Use spaces in XPath function calls
+## Read a page with more than one useful section
 
-You can now write `//p[last ( )]/@id` and `//p / text ( )`. Spaces in quoted values still matter. With `--repair-html`, Spider normalizes literal line endings and preserves a blank text node in a simple element with an explicit closing tag. See [which spaces Spider keeps](https://github.com/mstuart/blood-spider/blob/v0.61.0/docs/query.md#match-spaces-and-line-breaks).
+A ferry guide can mix directions, a boarding table and unrelated trip suggestions. Try the new experimental reader on the [saved guide](https://github.com/mstuart/blood-spider/blob/v0.62.0/examples/README.md#compare-readers-on-the-same-page).
 
-Spider matched lxml on all [280 targeted checks](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/xpath_spacing), up from 52. A separate three-build test on 8,192 pages favored 0.61 over 0.60 in eight of 12 pairs for each line ending. Results varied across runs. The first short batch with LF lost 12% throughput.
+```sh
+./spider markdown examples/harbor-guide.html --focus
+```
 
-## Read stories inside layout tables
+Look for `Botanical garden` and `North Pier` in the same row. The reader uses a small layout model built into Spider. You can also pass `--focus` to `batch markdown` or `focus=True` to the Python Markdown client. Choose `--main` or `--focus` for a request. Combining them is an error.
 
-If a Web Forms page has no ordinary story, `prose` now checks for a dominant group of paragraphs or quotations in one cell. It recovered all six [sample stories](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/postback_layouts), up from one. It left all 20 ambiguous or interactive examples empty. On 5,593 development pages, one result changed. Spider recovered 6,044 of the 6,070 reference words on that page.
+## Keep article text and check what changed
 
-## Decide when to try a second reader
+The prose reader now distinguishes story text from serialized data, filter controls and some recommendation panels. The main Markdown reader can trim repeated gallery descriptions and keep a linked card's URL out of the visible text. [Compare quality, speed, memory and losses](https://github.com/mstuart/blood-spider/blob/v0.62.0/benchmarks/regions/READERS.md) before changing an import.
 
-The [mixed-page example](https://github.com/mstuart/blood-spider/blob/v0.61.0/examples/README.md#read-a-mix-of-stories-and-tables) runs `markdown --main` only when `prose` returns no text. It warns you before printing the broader result. Processing errors stop the script.
+## Give an agent a checked example
 
-Across [4,611 sites](https://github.com/mstuart/blood-spider/tree/v0.61.0/benchmarks/prose_regions#retry-empty-results-in-061), the second read improved word F1 from 0.7101 to 0.7490. Using `markdown --main` on every page reached 0.7992. Trafilatura 2.4.0 reached 0.8180. These scores measure coverage of annotated regions, which can extend beyond an article.
+The [agent guide](https://github.com/mstuart/blood-spider/blob/v0.62.0/docs/agents.md) walks through a price conflict. It shows how to withhold a disputed value, inspect the exit code and check a table cell. The [agent index](https://github.com/mstuart/blood-spider/blob/v0.62.0/docs/llms.txt) links to Markdown versions of the guides.

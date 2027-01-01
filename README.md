@@ -1,8 +1,8 @@
 # ![Blood Spider](docs/public/cover.svg)
 
-**Blood Spider is a web scraper that catches selectors returning the wrong data.** Extract typed fields, read articles, and resume crawls from the command line or a Blood application.
+**Read articles, extract typed records, and catch broken selectors.** Blood Spider is a web scraper for the command line and Blood applications.
 
-[Get started](docs/pages/start.md) · [Examples](examples/README.md) · [Documentation](docs/README.md) · [API reference](docs/pages/api.md) · [Releases](https://github.com/mstuart/blood-spider/releases)
+[Get started](docs/pages/start.md) · [Examples](examples/README.md) · [Documentation](docs/README.md) · [API reference](docs/pages/api.md) · [For agents](docs/agents.md) · [Releases](https://github.com/mstuart/blood-spider/releases)
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
@@ -10,7 +10,26 @@
 
 [Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.
 
-The store in [this example](examples/changed.html) runs a sale. Its old CSS class now points at the crossed-out price.
+### Read a page
+
+The [harbor guide](examples/harbor-guide.html) mixes ferry directions, a boarding table, and links to other trips. Run this command to keep the directions and both boarding points.
+
+```sh
+./spider markdown examples/harbor-guide.html --focus
+```
+
+The output includes this table.
+
+| Destination | Boarding point |
+| --- | --- |
+| Fish market | West Pier |
+| Botanical garden | North Pier |
+
+Choose [`prose` for a story or `markdown --main` for a broader page](docs/pages/api.md#choose-a-markdown-reader). The experimental `--focus` reader uses a layout model built into the CLI. [Compare all three outputs](examples/README.md#compare-readers-on-the-same-page) before choosing a reader for your pages.
+
+### Catch a stale price
+
+A [store](examples/changed.html) marks a notebook down from `49.00` to `29.00`. The old CSS class now points at the crossed-out price.
 
 ```html
 <s class="price">49.00</s><strong itemprop="price">29.00</strong>
@@ -28,7 +47,7 @@ You get `["49.00"]` and a successful exit. Now check the same page against a [sa
 ./spider extract examples/changed.html --baseline examples/regression.json
 ```
 
-Spider reports `conflict`, sets `data.price` to `null`, and exits with code `1`. The [schema](examples/product.json) checks `.price` against a second selector, `[itemprop=price]`, which found `29.00`. Both observations are in `checks` so you can review the row before importing it.
+Spider exits with code `1`. The [schema](examples/product.json) checks `.price` against a second selector, `[itemprop=price]`, which found `29.00`. In the returned array, the product row has `ok: false` and `data.price` is `null`. The price entry in `checks` reports `conflict` and preserves both observations for review.
 
 Try `original.html` in the second command to see a passing result. [Record your own baseline and run it in CI →](docs/pages/start.md#record-a-baseline)
 
@@ -40,7 +59,8 @@ Try `original.html` in the second command to see a passing result. [Record your 
 | Collect products and prices | [Embedded JSON-LD](docs/jsonld.md) · [Discover records](docs/discover.md) · [Follow detail pages](docs/detail.md) |
 | Handle a redesign | [Inspect a conflict](docs/inspect.md) · [Review suggested selectors](docs/adaptive.md) |
 | Crawl a site you have permission to access | [Resume a crawl](docs/pages/guide.md#resume-after-interruption) · [Render JavaScript](docs/browser.md) · [Export saved pages](docs/offline.md) |
-| Use Spider in an application | [Blood](docs/pages/api.md#blood-library) · [Python, Node.js, and Rust](docs/integrations.md) · [MCP](docs/webmcp.md) |
+| Use Spider in an application | [Blood](docs/pages/api.md#blood-library) · [Python, Node.js, and Rust](docs/integrations.md) |
+| Connect an agent | [Handle exit codes](docs/agents.md#handle-the-exit-code) · [Offline MCP](docs/pages/guide.md#connect-an-mcp-client) · [Web MCP](docs/webmcp.md) · [llms.txt](docs/llms.txt) |
 
 ## Build and run
 

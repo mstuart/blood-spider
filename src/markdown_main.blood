@@ -138,6 +138,8 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
     let candidates: Vec<MdSpan> = []
     let directories: Vec<MdDirectory> = []
     let panels: Vec<MdSpan> = []
+    let widgets: Vec<MdPanel> = []
+    let images: Vec<bsoup.Node> = []
     let samples: Vec<MdSpan> = []
     let wrappers: Vec<bsoup.Node> = []
     let recommendation_budget = 32768u64
@@ -178,6 +180,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
                 continue
             }
             if stack.len() >= 1024 { fail .Limit }
+            if tag == "img" && images.len() < 16384 && page.has_attr(n,"alt") { images.push(n) }
             if stack.len() >= MD_MAX_DEPTH { deep = true }
             if md_emphasis(tag) || (stack.len() >= 24 && md_layout_wrapper(tag)) {
                 wrappers.push(n)
@@ -216,6 +219,7 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
             md_product_grid(page,node,article_marker(page,node))) {
             page.decompose(node)
         } else {
+            md_panel_candidate(page,tag,current,parent,mut widgets)
             parent.bytes += current.bytes
             parent.links += current.links
             parent.prose += current.prose
@@ -263,6 +267,8 @@ priv fn md_scope(mut page: bsoup.Soup, base: bsoup.Node, mut backups: Vec<bsoup.
     // A menu outside the chosen subtree must not change the balance
     // between a title, an introduction and the remaining paragraphs.
     if directories.is_empty() { md_prune_chrome(mut page, current.prose, panels.view_of()) }
+    md_prune_panels(mut page,scope,widgets.view_of())
+    if !images.is_empty() { md_image_labels(mut page,scope,images.view_of()) }
     if deep { md_compact(mut page, scope, wrappers.view_of())? }
     scope
 }
@@ -273,13 +279,13 @@ priv fn write_main_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } 
     let columns: Vec<bsoup.Node> = []
     let root = md_scope(mut page, base, mut backups, mut columns)?
     let work = 0u64
-    let out = md_join(page, root, 0, .Page, mut work)?
+    let out = md_join(page, root, 0, .Page, mut work, false, true)?
     if out.is_empty() && !backups.is_empty() {
         if md_backup(page, backups.view_of()) is .Some(saved) {
             let ignored: Vec<bsoup.Node> = []
             let fallback = md_scope(mut page, saved, mut ignored, mut columns)?
             if md_substantial(page, fallback, page.name(saved) == "aside") {
-                out = md_join(page, fallback, 0, .Page, mut work)?
+                out = md_join(page, fallback, 0, .Page, mut work, false, true)?
             }
         }
     } else if !out.is_empty() && !columns.is_empty() && md_unclaimed(page,base) {
@@ -291,7 +297,7 @@ priv fn write_main_markdown(mut page: bsoup.Soup) -> str fails { ExtractError } 
             let ignored: Vec<bsoup.Node> = []
             let saved = stories[0]
             let _ = md_scope(mut page, saved, mut ignored, mut columns)?
-            if md_column_story(page,saved) { out = md_join(page, saved, 0, .Page, mut work)? }
+            if md_column_story(page,saved) { out = md_join(page, saved, 0, .Page, mut work, false, true)? }
         }
     }
     if !out.is_empty() { out.push("\n") }

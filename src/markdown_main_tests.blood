@@ -94,3 +94,14 @@ test "main markdown prefers a substantial single story to competing menus" {
     assert !main_markdown("$story$noise")?.contains("More X")
     assert main_markdown("$story$noise$story")?.contains("More X")
 }
+
+test "main Markdown keeps multi-block card labels in a single working link" {
+    let card = "<a href='/catalog' title='Product page'><div>Travel <em>bag</em></div><div>Ref 782</div></a>"
+    let page = "<main><ul><li>$card</li></ul></main>"
+    assert main_markdown(page)? == "- [Travel *bag* Ref 782](/catalog \"Product page\")\n"
+    assert markdown(card)? == "[Travel *bag*\n\nRef 782](/catalog \"Product page\")\n"
+    for content in ["North<br>South", "<code>one</code> and two", "<pre>A\n\nB</pre><p>Details</p>"] {
+        let link = "<a href='/more'>$content</a>"
+        assert main_markdown(link)? == markdown(link)?
+    }
+}

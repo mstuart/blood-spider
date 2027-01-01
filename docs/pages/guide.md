@@ -186,7 +186,7 @@ A custom `--renderer` is a trusted Node.js program. It receives one JSON object 
 
 ## Connect an MCP client
 
-Use the absolute path of the built CLI in your client's server configuration.
+Use the absolute path of the built CLI in your client's server configuration. To handle tool errors and field conflicts separately, see the [MCP result formats](../agents.md#connect-an-mcp-client).
 
 ```json
 {

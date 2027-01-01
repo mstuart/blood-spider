@@ -129,6 +129,19 @@ On the longest changed page, the number of matching words rose from 3,516 to 129
 
 In [six separate pairs against Trafilatura](all50.json), Spider finished first in 6 rounds at a median 357.74 attempts per second, compared with 18.34 for Trafilatura. The paired median time ratio was 19.49. Both readers ran in a shared environment that recorded 636 CPU throttling events during this run. Compare the readers within each experiment. Raw rates across runs include variation in available CPU time.
 
+## Did the listing reader change ordinary pages?
+
+All [388 paired results](mixed52.json) matched 0.50. The separate [numbered listing test](../numbered_code/) includes four files and two controls. Use that test to check exact indentation.
+
+In [six warm pairs](all52.json) on one logical CPU, Spider 0.52 finished first six times. The median ratio of Trafilatura time to Spider time was 14.46. The empty Spider reply counts toward throughput and accuracy.
+
+| Reader | Median attempts/s | Returned Markdown | Word F1 | Four-token F1 |
+| --- | ---: | ---: | ---: | ---: |
+| Spider 0.52 | 209.46 | 387 of 388 | 0.8445 | 0.8234 |
+| Trafilatura 2.4.0 | 15.46 | 388 of 388 | 0.8623 | 0.8426 |
+
+We saw no consistent speed advantage between Spider versions. In [ten alternating pairs](paired52.json), 0.52 finished first three times and processed a median 333.58 attempts/s against 395.70 for 0.50. In a [second run](cpu52.json) it finished first six times, at 417.24 against 383.02. Shared host load can change wall times. The repeat also sampled CPU time in each native worker, excluding the Python caller. Median worker time per pass was 520 ms for 0.52 and 560 ms for 0.50. Use `--worker-cpu` with `paired.py` on Linux to collect this diagnostic.
+
 ## How much memory stayed resident?
 
 The [Linux sampler](footprint.py) starts each reader in a fresh Python process, alternates which runs first across four pairs and sends identical HTML from a separate controller. After the first reply, the warmup and the second pass, the controller reads `smaps_rollup` from each live process. The Spider total includes both Python and its native worker. Neither reader retains the controller's corpus. The sampler checks each status and output digest against the timed report.
@@ -144,7 +157,7 @@ Each value below is the median across four fresh processes or process groups, in
 | [0.47](retained47.json) | Spider | 19.5 | 41.3 | 42.0 | 45.4 |
 | 0.47 | Trafilatura | 34.7 | 63.4 | 63.6 | 66.4 |
 
-The [0.48](retained48.json), [0.49](retained49.json) and [0.50](retained50.json) runs used all 388 pages. Compare them separately from the smaller samples.
+The [0.48](retained48.json), [0.49](retained49.json), [0.50](retained50.json) and [0.52](retained52.json) runs used all 388 pages. Compare them separately from the smaller samples.
 
 | Reader on 388 pages | First reply PSS | Warm PSS | Second pass PSS | Second pass RSS |
 | --- | ---: | ---: | ---: | ---: |
@@ -154,6 +167,8 @@ The [0.48](retained48.json), [0.49](retained49.json) and [0.50](retained50.json)
 | Trafilatura 2.4.0 with 0.49 | 33.5 | 131.4 | 110.4 | 115.0 |
 | Spider 0.50 | 18.7 | 48.2 | 50.4 | 54.6 |
 | Trafilatura 2.4.0 with 0.50 | 32.8 | 98.8 | 62.7 | 67.8 |
+| Spider 0.52 | 18.7 | 48.2 | 50.8 | 55.4 |
+| Trafilatura 2.4.0 with 0.52 | 33.2 | 129.7 | 133.5 | 138.8 |
 
 Spider retained less memory in these runs, but it returned fewer articles. A retry with a second reader changes both the memory requirement and the time per page. Background processes and the allocator also affect the samples.
 
@@ -237,6 +252,12 @@ python3 -IBS "$r/mixed.py" --pair 49-50 --verify "$r/mixed50.json"
 python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all50.json"
 python3 -IBS "$r/footprint.py" --report "$r/all50.json" --verify "$r/retained50.json"
 python3 -IBS "$r/paired.py" --mixed "$r/mixed50.json" --pair 49-50 --verify "$r/paired50.json"
+python3 -IBS "$r/mixed.py" --pair 50-52 --verify "$r/mixed52.json"
+python3 -IBS "$r/protocol.py" --prose --all-known --verify "$r/all52.json"
+python3 -IBS "$r/footprint.py" --report "$r/all52.json" --verify "$r/retained52.json"
+for report in paired52 cpu52; do
+  python3 -IBS "$r/paired.py" --mixed "$r/mixed52.json" --pair 50-52 --verify "$r/$report.json"
+done
 python3 -IBS "$r/check_sample.py"
 ```
 

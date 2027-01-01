@@ -280,10 +280,13 @@ jobs:
           python3 -IBS "$w/mixed.py" --pair 50-52 --verify "$w/mixed52.json"
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all52.json"
           python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/cpu52.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/check_sample.py"
           python3 -IBS benchmarks/optional_markup/test_paragraphs.py
           python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
+          python3 -IBS benchmarks/header_controls/test_named.py
+          python3 -IBS benchmarks/header_controls/named.py --verify
           python3 -IBS benchmarks/header_controls/test.py
           python3 -IBS benchmarks/header_controls/run.py --verify benchmarks/header_controls/results.json
           python3 -IBS benchmarks/numbered_code/test.py

@@ -449,6 +449,87 @@ def kill_worker(folder, origin):
     assert [row["values"] for row in rows] == [["Page /slow"], ["Page /other"]], rows
 
 
+def interrupt_second_lease(folder):
+    """Keep a peer's connection open while another worker loses its second lease."""
+    peer_ready = threading.Event()
+    interrupted = threading.Event()
+    resume = threading.Event()
+    visits = Counter()
+
+    class Gated(Site):
+        def do_GET(self):
+            if self.path != "/robots.txt":
+                visits[self.path] += 1
+            if self.path == "/peer":
+                peer_ready.set()
+                if not resume.wait(timeout=20):
+                    self.close_connection = True
+                    return
+            if self.path == "/interrupted" and not interrupted.is_set():
+                interrupted.set()
+                resume.wait(timeout=20)
+                self.close_connection = True
+                return
+            super().do_GET()
+
+    def start(*flags):
+        return subprocess.Popen(
+            [binary, "frontier", "work", folder, "--jobs", "1", "--limit", "2",
+             "--delay-ms", "0", "--retries", "0", *flags],
+            env=local_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+
+    address = ("127.0.0.1", 0)
+    with ThreadingHTTPServer(address, Gated) as other, ThreadingHTTPServer(address, Gated) as site:
+        for server in (other, site):
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+        origin = f"http://127.0.0.1:{site.server_port}"
+        invoke("enqueue", folder=folder, data=f"http://127.0.0.1:{other.server_port}/peer\n")
+        assert not invoke("changes", folder=folder)
+        with start("--timeout-ms", "30000") as peer:
+            try:
+                assert peer_ready.wait(timeout=5), "peer did not start its lease"
+                invoke("enqueue", folder=folder, data=f"{origin}/first\n{origin}/interrupted\n")
+                with start("--lease-ms", "2500") as worker:
+                    try:
+                        assert interrupted.wait(timeout=5), "second lease did not reach the server"
+                        assert worker.poll() is None
+                    finally:
+                        worker.kill()
+                        worker.wait(timeout=5)
+                assert checked_status(folder) == dict(pending=2, leased=2, succeeded=1, failed=0)
+                first = call("export", folder=folder)
+                assert first["id"] == 2 and first["values"] == ["Page /first"]
+                # The peer still owns its lease. Wait for only the interrupted one to expire.
+                deadline = time.monotonic() + 8
+                while call("status", folder=folder)["leased"] == 2:
+                    assert time.monotonic() < deadline, "second lease did not expire"
+                    time.sleep(0.05)
+                assert checked_status(folder) == dict(pending=2, leased=1, succeeded=1, failed=0)
+                assert peer.poll() is None
+                resume.set()
+                output, error = peer.communicate(timeout=8)
+                assert peer.returncode == 0, error
+                assert json.loads(output) == dict(processed=2, failed=0)
+                assert checked_status(folder) == dict(pending=0, leased=0, succeeded=3, failed=0)
+                rows = [json.loads(line) for line in invoke("export", folder=folder).splitlines()]
+                assert rows[1] == first
+                assert [row["values"] for row in rows] == [["Page /peer"], ["Page /first"], ["Page /interrupted"]]
+                changes = invoke("changes", folder=folder).splitlines()
+                assert [json.loads(line)["id"] for line in changes] == [2, 1, 3]
+                assert visits == {"/peer": 1, "/first": 1, "/interrupted": 2}, visits
+                # The second ticket expired. Only the retried task should have a newer one.
+                with closing(sqlite3.connect((folder / "frontier.db").as_uri() + "?mode=ro", uri=True)) as db:
+                    tickets = db.execute("SELECT id,ticket FROM queue ORDER BY id").fetchall()
+                    assert tickets == [(1, 1), (2, 1), (3, 3)], tickets
+            finally:
+                resume.set()
+                if peer.poll() is None:
+                    peer.kill()
+                other.shutdown()
+                site.shutdown()
+
+
 def kill_writer(folder):
     # Keep stdin open so the first chunk commits but the tail cannot commit.
     # An abrupt exit leaves WAL recovery to the next process.
@@ -1124,6 +1205,7 @@ with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1",0),S
     if os.name=="posix":
         queue.chmod(0o755)
         invoke("status",code=2)
+        interrupt_second_lease(Path(tmp) / "second-lease")
         shared_worker(Path(tmp) / "shared-worker", origin)
         shared_worker(Path(tmp) / "replaced-worker", origin, replace=True)
         shared_worker(Path(tmp) / "rollback-worker", origin, rollback=True)

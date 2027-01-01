@@ -277,7 +277,8 @@ blood test --engine native --frozen
 
 | Version | What you can do |
 | --- | --- |
-| [0.54](CHANGELOG.md) | [Keep the story heading and links](benchmarks/block_placement/#what-changes-with-the-headline-included), [read formatted measurements](benchmarks/office_values/#word-table-values) and [check Excel formula results](docs/documents.md#check-cached-formula-results-in-excel) |
+| [0.55](CHANGELOG.md) | [Keep footer totals out of prices](benchmarks/optional_markup/#separate-direct-rows-from-a-footer), [check retry timing](benchmarks/rolling_failures/) and [wait for stable rows](docs/browser.md#collect-a-changing-list) |
+| [0.54](https://github.com/mstuart/blood-spider/releases/tag/v0.54.0) | [Keep the story heading and links](benchmarks/block_placement/#what-changes-with-the-headline-included), [read formatted measurements](benchmarks/office_values/#word-table-values) and [check Excel formula results](docs/documents.md#check-cached-formula-results-in-excel) |
 | [0.53](https://github.com/mstuart/blood-spider/releases/tag/v0.53.0) | [Copy highlighted source](benchmarks/numbered_code/#what-changes-with-highlighting), [recover long articles](benchmarks/reader_throughput/#which-pages-improved-in-053) and [set a request deadline in each client](docs/integrations.md#set-a-request-deadline). |
 | [0.52](https://github.com/mstuart/blood-spider/releases/tag/v0.52.0) | [Detect swapped table values](benchmarks/header_controls/), [keep old prices out of new prices](benchmarks/optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [copy a numbered listing](benchmarks/numbered_code/). |
 | [0.51](https://github.com/mstuart/blood-spider/releases/tag/v0.51.0) | [Keep successful rows when a child request fails](docs/rolling.md#continue-after-a-child-request-fails) and [plan for the first retry on an older queue](docs/frontier.md#plan-for-the-first-retry-on-an-older-queue). |

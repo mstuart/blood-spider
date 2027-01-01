@@ -99,6 +99,32 @@ python3 -IBS "$d/paragraphs.py" --verify /tmp/paragraphs.json
 python3 -IBS "$d/paragraphs.py" --verify "$d/paragraphs52.json"
 ```
 
+## Separate direct rows from a footer
+
+With `--repair-html`, a new `tfoot` or `tbody` can close the previous row even when the file leaves out the opening `tbody`. This matters when a selector asks for the last price. A footer total of 30 after a price of 20 can make that selector return 30 or the combined text `20 Total 30`. [Try it on a local table](../../docs/query.md#keep-a-footer-total-out-of-the-last-price).
+
+The [26 labelled probes](direct_rows55.json) use short generated tables, including fully closed and nested controls. Each score counts exact ordered values. CSS and XPath agreed within every Spider mode.
+
+| Reader | Exact answers |
+| --- | ---: |
+| Spider 0.54 and 0.55, default | 8/26 |
+| Spider 0.54 with repair | 10/26 |
+| Spider 0.55 with repair | 26/26 |
+| lxml | 26/26 |
+| Cheerio | 18/26 |
+
+All 16 changes between the repaired modes improved the answer. Eight filled a previously empty result. The other eight corrected a nonempty result. The labels preserve direct rows under `table`. Cheerio inserts an implicit `tbody`, so a direct-child selector finds a different tree on eight probes. Use `table > tbody > tr` when your input or parser supplies the wrapper.
+
+Run these commands with the same dependencies as the other comparisons. Substitute the two trusted executable paths.
+
+```sh
+d=benchmarks/optional_markup
+python3 -IBS "$d/test_direct_rows.py"
+python3 -IBS "$d/direct_rows.py" --verify "$d/direct_rows55.json"
+python3 -IB "$d/direct_rows.py" /path/to/spider-0.54 ./spider > direct.json
+python3 -IBS "$d/direct_rows.py" --verify direct.json
+```
+
 ## Reproduce
 
 From the repository root use Python 3.12 with lxml 6.2.1, Node.js 24 and the pinned benchmark dependencies. Supply trusted executables to the CLI comparison. The first executable should use the previous default parser.

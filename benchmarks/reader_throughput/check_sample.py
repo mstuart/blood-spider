@@ -56,11 +56,11 @@ def check_all():
     print("Verified both readers on all 388 pages and matched the previous Spider baseline")
 
 
-def check_successor(version):
+def check_successor(previous, version):
     import json
     report = json.loads((HERE / f"mixed{version}.json").read_bytes(), object_pairs_hook=p.unique)
-    mixed.verify(report, mixed.PAIRS[f"{version-1}-{version}"])
-    base = p.read(HERE / f"all{version-1}.json", False)
+    mixed.verify(report, mixed.PAIRS[f"{previous}-{version}"])
+    base = p.read(HERE / f"all{previous}.json", False)
     p.require(report["environment"]["binary_sha256"]["baseline"] == base["environment"]["binary_sha256"],
               "wrong comparison baseline")
     p.require(base["rows"].keys() == report["rows"].keys(), "wrong comparison panel")
@@ -76,11 +76,11 @@ def check_successor(version):
         p.require(row["spider"] == run["rows"][key]["spider"], "timed result drift")
         p.require(run["rows"][key]["trafilatura"] == base["rows"][key]["trafilatura"], "peer drift")
         p.require(row["baseline"] == base["rows"][key]["spider"], "comparison baseline drift")
-    print(f"Verified both timed readers on all 388 pages for Spider 0.{version} and its 0.{version-1} baseline")
+    print(f"Verified both timed readers on all 388 pages for Spider 0.{version} and its 0.{previous} baseline")
 
 
 if __name__ == "__main__":
     crosscheck()
     check_all()
-    for version in (49, 50):
-        check_successor(version)
+    for previous, version in ((48, 49), (49, 50), (50, 52)):
+        check_successor(previous, version)

@@ -64,6 +64,7 @@ jobs:
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts47.json" "$d/layouts48.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts48.json" "$d/layouts49.json"
           python3 -I -B -S "$d/compare_prose.py" "$d/layouts49.json" "$d/layouts50.json"
+          python3 -I -B -S "$d/compare_prose.py" "$d/layouts50.json" "$d/layouts52.json"
           p=benchmarks/publishers
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts41.json" --against "$p/layouts40.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts42.json" --against "$p/layouts41.json"
@@ -75,6 +76,7 @@ jobs:
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts48.json" --against "$p/layouts47.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts49.json" --against "$p/layouts48.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts50.json" --against "$p/layouts49.json"
+          python3 -I -B -S "$p/prose.py" --verify "$p/layouts52.json" --against "$p/layouts50.json"
           python3 -I -B -S "$p/prose.py" --verify "$p/layouts40.json" --against "$p/prose.json"
       - name: Verify Russian news selection, scores and follow-up
         run: |
@@ -94,6 +96,7 @@ jobs:
           python3 -IBS "$r/development.py" --verify "$r/layouts48.json" --against "$r/layouts47.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts49.json" --against "$r/layouts48.json"
           python3 -IBS "$r/development.py" --verify "$r/layouts50.json" --against "$r/layouts49.json"
+          python3 -IBS "$r/development.py" --verify "$r/layouts52.json" --against "$r/layouts50.json"
       - name: Check local HTTPS queue measurements
         run: |
           python3 -IBS benchmarks/frontier_https/test.py
@@ -244,6 +247,7 @@ jobs:
           python3 -IBS "$t/development.py" --verify "$t/layouts48.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts49.json"
           python3 -IBS "$t/development.py" --verify "$t/layouts50.json"
+          python3 -IBS "$t/development.py" --verify "$t/layouts52.json"
       - name: Verify the frozen WebMainBench comparison and all page-level scores
         run: |
           python3 -I -B benchmarks/regions/test_development.py
@@ -273,7 +277,17 @@ jobs:
           python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all50.json"
           python3 -IBS "$w/footprint.py" --report "$w/all50.json" --verify "$w/retained50.json"
           python3 -IBS "$w/paired.py" --mixed "$w/mixed50.json" --pair 49-50 --verify "$w/paired50.json"
+          python3 -IBS "$w/mixed.py" --pair 50-52 --verify "$w/mixed52.json"
+          python3 -IBS "$w/protocol.py" --all-known --prose --verify "$w/all52.json"
+          python3 -IBS "$w/footprint.py" --report "$w/all52.json" --verify "$w/retained52.json"
+          python3 -IBS "$w/paired.py" --mixed "$w/mixed52.json" --pair 50-52 --verify "$w/paired52.json"
           python3 -IBS "$w/check_sample.py"
+          python3 -IBS benchmarks/optional_markup/test_paragraphs.py
+          python3 -IBS benchmarks/optional_markup/paragraphs.py --verify benchmarks/optional_markup/paragraphs52.json
+          python3 -IBS benchmarks/header_controls/test.py
+          python3 -IBS benchmarks/header_controls/run.py --verify benchmarks/header_controls/results.json
+          python3 -IBS benchmarks/numbered_code/test.py
+          python3 -IBS benchmarks/numbered_code/run.py --verify benchmarks/numbered_code/numbered52.json
           grid=benchmarks/prose_tables
           python3 -IBS "$grid/test.py"
           python3 -IBS "$grid/test_timing.py"

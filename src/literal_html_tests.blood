@@ -1,0 +1,70 @@
+namespace spider
+
+test "combined repair keeps fake links in a textarea out of CSS and XPath" {
+    let html = r#"<textarea><a href="/fake">Buy &amp; sell</a></textarea><a href="/real">Read</a>"#
+    assert Document.parse(html)?.css("a")?.len() == 2
+    for mode in [HtmlRepair.Attributes, HtmlRepair.EndTags] {
+        assert Document.parse_compatible(html, mode)?.xpath("//a")?.len() == 2
+    }
+    let doc = Document.parse_compatible(html)?
+    let urls = doc.css("a::attr(href)")?
+    assert urls.len() == 1 && urls[0] == "/real"
+    assert doc.xpath("//a/@href")? == urls
+    assert doc.xpath("//textarea/a")?.is_empty()
+    assert doc.css("textarea")?[0] == r#"<a href="/fake">Buy & sell</a>"#
+    assert doc.xpath("//textarea")? == doc.css("textarea")?
+}
+
+test "literal bodies decode RCDATA once and leave RAWTEXT entities untouched" {
+    let raw = "<b>Été &#x1f642; &amp;lt; &lt; &unknown;</b>"
+    let decoded = "<b>Été 🙂 &lt; < &unknown;</b>"
+    for tag in ["title", "textarea", "iframe", "xmp", "noembed", "noframes"] {
+        let close = std.text.ascii_upper_str(tag)
+        let doc = Document.parse_compatible("<$tag>$raw</$close \t><b>Real</b>")?
+        let text = if tag == "title" || tag == "textarea" { decoded } else { raw }
+        assert doc.css(tag)?[0] == text
+        assert doc.xpath("//$tag")?[0] == text
+        assert doc.css("b")?.len() == 1 && doc.css("b")?[0] == "Real"
+    }
+}
+
+test "literal boundaries skip comments, attributes, scripts, styles and SVG titles" {
+    let fake = "<textarea>x<a>fake</a>"
+    let html = "🎫<!-- $fake --><i title='$fake'>&#120;</i><script>$fake</script><style>$fake</style>"
+    let foreign = "<svg><title><b>Icon</b></title></svg><svg:title><b>Other</b></svg:title>"
+    let real = "<TiTle data-info='> $fake'>Привет <b>文</b></TITLE><textarea>👋</textarea>"
+    let later = "\n🏞 <a HREF='?a&region=us' href='lost'>Read</a>"
+    let doc = Document.parse_compatible("$html$foreign$real$later")?
+    assert doc.css("i::attr(title)")?[0] == fake && doc.css("i")?[0] == "x"
+    assert doc.query([.Css("script")], Projection { get: "direct" })?[0] == fake
+    assert doc.query([.Css("style")], Projection { get: "direct" })?[0] == fake
+    assert doc.css("b")?.len() == 2 && doc.css("svg title b")?[0] == "Icon"
+    assert doc.css("title")?[1] == "Привет <b>文</b>"
+    assert doc.css("textarea")?[0] == "👋"
+    assert doc.xpath("//a/@href")?[0] == "?a&region=us"
+}
+
+test "literal close needs the full name, tolerates attributes and stops at EOF" {
+    let body = "A</textarea2></textarea-x></texta🎫></ textarea><script><a>fake</a>"
+    let end = "</TEXTAREA data-x='>'><a>real</a>"
+    let doc = Document.parse_compatible("<textarea/>$body$end<xmp>&amp;<a>tail</a>")?
+    assert doc.css("textarea")?[0] == body
+    assert doc.css("a")?.len() == 1 && doc.css("a")?[0] == "real"
+    assert doc.css("xmp")?[0] == "&amp;<a>tail</a>"
+    let slash = Document.parse_compatible("<title>A</title/><title>B</title>")?
+    assert slash.css("title")?.len() == 2
+}
+
+test "literal text preserves whitespace after textarea's first line break" {
+    let doc = Document.parse_compatible("<textarea>\r\n\n A\rB </textarea><textarea>&#10; x </textarea><xmp>  </xmp>")?
+    let texts = doc.query([.Css("textarea")], Projection { get: "raw" })?
+    assert texts.len() == 2 && texts[0] == "\n A\nB " && texts[1] == " x "
+    assert doc.query([.Css("xmp")], Projection { get: "raw" })?[0] == "  "
+}
+
+test "literal markup counts as one text node while real nodes stay bounded" {
+    let fake = "<br>".repeat(100001)
+    let doc = Document.parse_compatible("<title>$fake</title>")?
+    assert doc.css("br")?.is_empty()
+    assert (try Document.parse_compatible("<title>x</title>$fake")) is .Err(ExtractError.Limit)
+}

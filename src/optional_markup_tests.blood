@@ -178,3 +178,29 @@ test "duplicate attribute source order survives identical decoded values" {
     let restored = read_snapshot(std.json.encode(recorded))?
     assert restored.expected[0].fields[0].value == text
 }
+
+test "repair HTML closes a trailing paragraph together with its cell and row" {
+    let html = "<table><thead><tr><th><p>Item<th><p>Net<tbody><tr><td><p>Oak<td><p>15<tr><td><p>Pine<td><p>17<tfoot><tr><td><p>Sum<td><p>32</table>"
+    assert Document.parse_compatible(html, .Attributes)?.xpath("//tbody/tr/td[2]")?.is_empty()
+    for mode in [HtmlRepair.EndTags, HtmlRepair.Both] {
+        let doc = Document.parse_compatible(html, mode)?
+        assert doc.css("thead > tr > th:last-child")?[0] == "Net"
+        let prices = doc.xpath("//tbody/tr/td[2]")?
+        assert prices.len() == 2 && prices[0] == "15" && prices[1] == "17"
+        assert doc.css("tfoot > tr > td:nth-child(2) > p")?[0] == "32"
+    }
+}
+
+test "repair HTML keeps adjacent item paragraphs local to each list" {
+    let items = "<ul><li><p>Oak<li><p>Pine<ul><li><p>Red<li><p>White</ul><li><p>Ash</ul>"
+    let doc = Document.parse_compatible(items)?
+    assert doc.xpath("//ul[1]/li[1]/p")?[0] == "Oak"
+    assert doc.css("ul > li > ul > li")?.len() == 2
+    assert doc.css("ul > li > ul > li:first-child")?[0] == "Red"
+    assert doc.css("ul > li:nth-child(3)")?[0] == "Ash"
+    let defs = Document.parse_compatible("<dl><dt><p>City<dd><p>Oslo<dt><p>Port<dd><p>80</dl>")?
+    assert defs.xpath("//dl/dt[2]")?[0] == "Port"
+    assert defs.css("dl > dd:nth-child(2)")?[0] == "Oslo"
+    let wrapped = Document.parse_compatible("<ul><li><div><p>A<li>B</div></li></ul>")?
+    assert wrapped.css("ul > li")?.len() == 1
+}

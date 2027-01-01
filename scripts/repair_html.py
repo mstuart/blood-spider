@@ -10,6 +10,11 @@ BINARY = Path(sys.argv[1]).resolve(strict=True)
 REPAIR = "--repair-html"
 GROUPS = "<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</select>"
 CASES = [
+    ("<ul><li><p>A<li><p>B</ul>", "ul > li", "//ul/li", ["A B"], ["A", "B"]),
+    ("<table><tbody><tr><td><p>Item<td><p>15<tr><td><p>Bar<td><p>17</table>",
+     "tbody > tr > td:nth-child(2)", "//tbody/tr/td[2]", [], ["15", "17"]),
+    ('<textarea><a href="/fake">Buy &amp; sell</a></textarea><a href="/real">Read</a>',
+     "a::attr(href)", "//a/@href", ["/fake", "/real"], ["/real"]),
     (GROUPS, "option", "//option", ["All Oak Pine Ash", "Oak Pine Ash", "Pine Ash", "Ash"],
      ["All", "Oak", "Pine", "Ash"]),
     ("<ol><li>A<li>B</ol>", "li", "//li", ["A B", "B"], ["A", "B"]),

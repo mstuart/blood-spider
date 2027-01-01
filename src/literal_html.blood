@@ -1,0 +1,180 @@
+namespace spider
+
+// bsoup 0.3.3 only enters literal text mode for script and style, and
+// exposes no token callbacks. Protect each other literal body before the
+// parser can turn its contents into nodes or consume the rest as a script.
+priv struct LiteralBody {
+    at: bsoup.Position
+    name: str
+    text: str
+}
+
+// Return the '>' or the slash of '/>'. A slash in an unquoted attribute
+// value belongs to that value. Only a quote starting a value opens a string.
+priv fn literal_tag_end(html: str, from: u64) -> u64 {
+    let bytes: [u8] = html
+    let i = from
+    while i < html.len() {
+        if bytes[i] == '>' || (bytes[i] == '/' && i+1 < html.len() && bytes[i+1] == '>') { return i }
+        if bytes[i] != '=' { i += 1; continue }
+        i += 1
+        while i < html.len() && link_space(bytes[i]) { i += 1 }
+        if i == html.len() { break }
+        let quote = bytes[i]
+        if quote == 34 || quote == 39 {
+            i = std.bytes.find_byte(bytes, i+1, html.len(), quote)
+            if i == html.len() { break }
+            i += 1
+        } else {
+            while i < html.len() && !link_space(bytes[i]) && bytes[i] != '>' { i += 1 }
+        }
+    }
+    html.len()
+}
+
+// bsoup also accepts spaces between the final dashes and the '>'.
+priv fn literal_comment_end(html: str, from: u64) -> u64 {
+    let i = from
+    while std.text.find_sub_in(html, i, html.len(), "--") is .Some(dash) {
+        let gt = dash+2
+        while gt < html.len() && std.text.is_ascii_space(html.byte(gt)) { gt += 1 }
+        if gt < html.len() && html.byte(gt) == '>' { return gt+1 }
+        i = dash+1
+    }
+    html.len()
+}
+
+// Return the body end and advance past the matching close. Check the
+// delimiter before slicing, since a false match may end inside a scalar.
+priv fn literal_close(html: str, name: str, script_style: bool, mut i: u64) -> u64 {
+    while std.text.find_sub_in(html, i, html.len(), "</") is .Some(lt) {
+        i = lt+2
+        if script_style {
+            while i < html.len() && std.text.is_ascii_space(html.byte(i)) { i += 1 }
+        }
+        let end = i+name.len()
+        if end >= html.len() { break }
+        let b = html.byte(end)
+        if b != '>' && b != '/' && !link_space(b) { continue }
+        if !html[i..end].eq_ignore_ascii_case(name) { continue }
+        if script_style {
+            while end < html.len() && std.text.is_ascii_space(html.byte(end)) { end += 1 }
+            if end >= html.len() || html.byte(end) != '>' { continue }
+        } else {
+            end = literal_tag_end(html, end)
+            if end == html.len() { break }
+            if html.byte(end) == '/' { end += 1 }
+        }
+        i = end+1
+        return lt
+    }
+    i = html.len()
+    html.len()
+}
+
+priv fn literal_text(name: str, raw: str) -> str {
+    let text = raw.clone()
+    if text.contains("\r") { text = text.replace("\r\n", "\n").replace("\r", "\n") }
+    if name == "title" || name == "textarea" {
+        if text.contains("&") { text = bsoup.unescape(text) }
+        if name == "textarea" && text.starts_with("\n") { return text[1..text.len()].clone() }
+    }
+    move text
+}
+
+// Keep the position of the opening tag in the shortened input. Matching
+// that exact node, rather than searching for sentinel text, avoids collisions
+// with ordinary strings, character references and foreign titles.
+priv fn literal_position(at: bsoup.Position, chunk: str) -> bsoup.Position {
+    if std.bytes.rfind_byte(chunk, '\n') is .Some(last) {
+        return bsoup.Position { line: at.line + std.bytes.count_byte(chunk, '\n'),
+            column: std.text.char_count(chunk[last+1..chunk.len()]) }
+    }
+    bsoup.Position { line: at.line, column: at.column + std.text.char_count(chunk) }
+}
+
+priv fn parse_literal_html(html: str) -> bsoup.Soup fails { ExtractError } {
+    let bytes: [u8] = html
+    let markup = ""
+    let bodies: Vec<LiteralBody> = []
+    let position = bsoup.Position { line: 1, column: 0 }
+    let previous = 0u64
+    let copied = 0u64
+    let svg = 0u64
+    let i = 0u64
+    while i < html.len() {
+        let lt = std.bytes.find_byte(bytes, i, html.len(), '<')
+        if lt+1 >= html.len() { break }
+        i = lt+1
+        if html.matches_at(lt, "<!--") {
+            i = literal_comment_end(html, lt+4)
+            continue
+        }
+        if html.matches_at(lt, "<![CDATA[") {
+            let end = std.text.find_sub_in(html, lt+9, html.len(), "]]>") ?? break
+            i = end+3
+            continue
+        }
+        if bytes[i] == '/' || bytes[i] == '!' || bytes[i] == '?' {
+            let gt = std.bytes.find_byte(bytes, i+1, html.len(), '>')
+            if gt == html.len() { break }
+            if svg > 0 && bytes[i] == '/' && html[i+1..gt].trim().eq_ignore_ascii_case("svg") { svg -= 1 }
+            i = gt+1
+            continue
+        }
+        if !std.text.is_ascii_alpha(bytes[i]) { continue }
+        let start = i
+        while i < html.len() && !link_space(bytes[i]) && bytes[i] != '/' && bytes[i] != '>' { i += 1 }
+        let name = html[start..i]
+        let end = literal_tag_end(html, i)
+        if end == html.len() { break }
+        let closed = bytes[end] == '/'
+        i = if closed { end+2 } else { end+1 }
+        if name.eq_ignore_ascii_case("svg") && !closed { svg += 1 }
+        if name.eq_ignore_ascii_case("script") || name.eq_ignore_ascii_case("style") {
+            if !closed { let _ = literal_close(html, name, true, mut i) }
+            continue
+        }
+        if svg > 0 || name.len() > 8 { continue }
+        let tag = std.text.ascii_lower_str(name.clone())
+        match tag {
+            "title" | "textarea" | "iframe" | "xmp" | "noembed" | "noframes" => (),
+            _ => continue,
+        }
+        let from = i
+        let stop = literal_close(html, tag, false, mut i)
+        let text = literal_text(tag, html[from..stop].clone())
+        markup.push(html[copied..lt])
+        position = literal_position(position, markup[previous..markup.len()])
+        previous = markup.len()
+        // HTML ignores a self-closing slash on these non-void elements.
+        markup.push(html[lt..end])
+        markup.push(">")
+        if !text.is_empty() {
+            if bodies.len() >= 50000 { fail .Limit }
+            // Exactly one node, even for whitespace. The usual input and
+            // tree limits apply without expanding every '<' or '&'.
+            markup.push("x")
+            bodies.push(LiteralBody { at: position, name: tag.clone(), text: move text })
+        }
+        if stop < html.len() { markup.push("</$tag>") }
+        copied = i
+    }
+    if copied == 0 { return parse_reader_html(html, true)? }
+    markup.push(html[copied..html.len()])
+    let page = parse_reader_html(markup, true)?
+    let cursor = page.root()
+    for body in bodies {
+        loop {
+            cursor = page.next_element(cursor) ?? fail ExtractError.Html
+            if page.position(cursor) == .Some(body.at) { break }
+        }
+        let child = page.first_child(cursor) ?? fail ExtractError.Html
+        let kind = page.kind(child)
+        if page.name(cursor) != body.name || page.next_sibling(child) is .Some(_) ||
+            !(kind is .Text | .Template | .RubyText | .RubyParenthesis) || page.data(child) != "x" { fail .Html }
+        let fresh = page.new_string_of(kind, body.text)
+        try { page.replace_with(child, [fresh])? } catch { _ => fail ExtractError.Html }
+    }
+    move page
+}

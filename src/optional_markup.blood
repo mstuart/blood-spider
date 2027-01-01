@@ -1,17 +1,17 @@
 namespace spider
 
-/// Apply both compatibility changes or select one by name.
+/// Apply all compatibility changes or select one by name.
 @derive(Copy)
 pub enum HtmlRepair { Both, Attributes, EndTags }
 
-/// Parse a saved fragment with first-attribute wins and common optional
-/// end tags. This adds no implicit container such as tbody. Existing
+/// Parse a saved fragment with first-attribute wins, common optional end
+/// tags and literal text bodies. No implicit containers are added. Existing
 /// snapshots and Document.parse keep their original parsing rules.
 pub fn Document.parse_compatible(html: str, repair: HtmlRepair = .Both) -> Document fails { ExtractError } {
     let first_attribute = !(repair is .EndTags)
     let optional_ends = !(repair is .Attributes)
-    if html.len() > 2097152 { fail .Limit }
-    let page = parse_reader_html(html, first_attribute)?
+    if html.len() > PAGE_BYTES { fail .Limit }
+    let page = if repair is .Both { parse_literal_html(html)? } else { parse_reader_html(html, first_attribute)? }
     if optional_ends { optional_siblings(mut page)? }
     Document { page: move page }
 }
@@ -33,8 +33,16 @@ priv fn ends_paragraph(tag: str) -> bool {
 priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
     let tag = page.name(node)
     let parent = page.parent(node) ?? return .None
+    if page.name(parent) == "p" {
+        if ends_paragraph(tag) { return .Some(parent) }
+        // The final paragraph's end tag may be omitted together with
+        // the enclosing item or cell. Look through just that paragraph,
+        // then require the same local boundary as an explicit </p>.
+        if tag != "li" && tag != "dt" && tag != "dd" && tag != "td" &&
+            tag != "th" && tag != "tr" && tag != "tbody" && tag != "tfoot" { return .None }
+        parent = page.parent(parent) ?? return .None
+    }
     let outer = page.name(parent)
-    if outer == "p" && ends_paragraph(tag) { return .Some(parent) }
     let grand = page.parent(parent) ?? return .None
     let container = page.name(grand)
     if tag == "li" && outer == "li" && (container == "ol" || container == "ul" || container == "menu") {

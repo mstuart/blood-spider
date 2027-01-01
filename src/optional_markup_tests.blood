@@ -32,6 +32,28 @@ test "repair HTML treats adjacent cells options and definition items as siblings
     assert page.css("p")?[0] == "North"
 }
 
+test "repair HTML closes options and groups at the next group in a select" {
+    let html = "<select><option>All<optgroup label=A><option>Oak<option>Pine<optgroup label=B><option>Ash</option><optgroup label=C><option>Elm</select>"
+    assert Document.parse(html)?.css("select > optgroup")?.is_empty()
+    assert Document.parse_compatible(html, .Attributes)?.css("select > optgroup")?.is_empty()
+    let doc = Document.parse_compatible(html)?
+    assert doc.css("select > option")?[0] == "All"
+    let labels = doc.css("select > optgroup::attr(label)")?
+    assert labels.len() == 3 && labels[0] == "A" && labels[1] == "B" && labels[2] == "C"
+    let first = doc.xpath("//select/optgroup[1]/option")?
+    assert first.len() == 2 && first[0] == "Oak" && first[1] == "Pine"
+    assert doc.xpath("//select/optgroup[2]/option")?[0] == "Ash"
+    assert doc.xpath("//select/optgroup[3]/option")?[0] == "Elm"
+}
+
+test "repair HTML keeps option group boundaries local" {
+    let fragment = "<div><optgroup><option><optgroup>Fragment</div>"
+    let wrapped = "<select><optgroup><option><span><optgroup>Inline</select>"
+    let doc = Document.parse_compatible("$fragment$wrapped", .EndTags)?
+    assert doc.css("option > optgroup")?[0] == "Fragment"
+    assert doc.css("span > optgroup")?[0] == "Inline"
+}
+
 test "repair HTML separates table headers bodies and footers with open cells" {
     let html = "<table><thead><tr><th>Code<th>Cost<tbody><tr><td>Oak<td>10<tr><td>Pine<td>20<tfoot><tr><td>Total<td>30</table>"
     assert Document.parse(html)?.css("table > tbody")?.is_empty()

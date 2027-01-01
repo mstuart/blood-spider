@@ -32,6 +32,14 @@ priv fn close_optional(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node>
     if tag == "option" && outer == "option" && (container == "select" || container == "optgroup" || container == "datalist") {
         return .Some(parent)
     }
+    if tag == "optgroup" {
+        // A new group can end a standalone option or a group and its last option.
+        if container == "select" && (outer == "option" || outer == "optgroup") { return .Some(parent) }
+        if outer == "option" && container == "optgroup" {
+            let owner = page.parent(grand) ?? return .None
+            if page.name(owner) == "select" { return .Some(grand) }
+        }
+    }
     let cell = outer == "td" || outer == "th"
     if (tag == "td" || tag == "th") && cell && container == "tr" { return .Some(parent) }
     if tag == "tr" {

@@ -79,7 +79,7 @@ If a reader finishes without finding any text, Spider exits with code 1. Python 
 
 Read to the end to check that the crawl succeeded. A later request can fail after several pages arrive. If your application needs a complete catalog, stage the rows until the iterator finishes. Stopping early cancels the CLI and skips the final status check. On Windows, an HTTPS request already running in curl can continue until its deadline.
 
-For HTTPS, install curl 8.4 or later. To resume an interrupted crawl or apply a schema only to linked items, use the [CLI with a journal](detail.md).
+For HTTPS with the default transport, install curl 8.4 or later. To use an HTTPS window, configure the [connection helper](https.md). To resume an interrupted crawl or apply a schema only to linked items, use the [CLI with a journal](detail.md).
 
 ### Schedule concurrent requests
 

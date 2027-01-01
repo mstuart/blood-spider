@@ -148,7 +148,7 @@ The loop prints the seed URL first, then linked URLs in discovery order. Up to f
 
 Choose at most one [rolling mode](https://github.com/mstuart/blood-spider/blob/main/docs/rolling.md). Both require a window. For HTTP, `rolling` shares connections and `rolling_per_worker` lets each worker keep its own connection. Leave both flags false to wait for the full window before receiving its pages.
 
-Every HTTPS window requires a matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). It runs with your permissions, so never accept its path from request data or pages. In the example, use an HTTPS URL and replace `Spider::default()` with `Spider::default().with_https_pool("/usr/local/bin/spider-pool")` using your trusted local path. Increase `window` to `Some(64)` to keep rolling enabled. The configured client skips the helper on HTTP.
+Every HTTPS window requires a matching [HTTPS helper](https://github.com/mstuart/blood-spider/blob/main/docs/https.md). It runs with your permissions, so never accept its path from request data or pages. In the example, use an HTTPS URL and replace `Spider::default()` with `Spider::default().with_https_pool("/usr/local/bin/spider-pool")` using your trusted local path. The configured client skips the helper on HTTP.
 
 ## Read embedded JSON-LD
 

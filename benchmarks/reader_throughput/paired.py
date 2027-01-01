@@ -20,7 +20,7 @@ import protocol as p
 from run import digest, require
 
 NAMES = ("baseline", "spider")
-PAIRS = {"48-49": mixed.PAIRS["48-49"], "49-50": {"baseline": "spider 0.49.0", "spider": "spider 0.50.0"}}
+PAIRS = {key: versions for key, versions in mixed.PAIRS.items() if int(key.split("-")[0]) >= 48}
 COUNTERS = ("nr_throttled", "throttled_usec")
 
 

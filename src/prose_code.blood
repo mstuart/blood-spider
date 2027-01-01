@@ -63,9 +63,35 @@ priv fn prose_code_parts(page: bsoup.Soup, node: bsoup.Node, names: [str]) -> Op
     .Some(move parts)
 }
 
-priv fn prose_code_leaf(page: bsoup.Soup, node: bsoup.Node) -> bool {
+// Accept only presentation spans. Unknown classes can mark hidden content,
+// controls or annotations. Even a known token must have no other attributes.
+priv fn prose_code_span(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    if !(page.kind(node) is .Tag) || page.name(node) != "span" { return false }
+    for attr in page.attrs(node) {
+        if attr.name != "class" { return false }
+        let classes = attr.value.to_text()
+        if classes.len() > 256 { return false }
+        for token in classes.split_whitespace() {
+            match token {
+                "token" | "keyword" | "kw" | "operator" | "op" | "punctuation" | "punct" |
+                "string" | "str" | "number" | "num" | "boolean" | "literal" | "builtin" |
+                "function" | "fn" | "variable" | "var" | "identifier" | "name" | "type" |
+                "k" | "kn" | "kd" | "n" | "nf" | "nb" | "o" | "p" | "s" | "s1" | "s2" | "mi" |
+                "hljs-keyword" | "hljs-string" | "hljs-number" | "hljs-title" | "hljs-params" => continue,
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+// Headers and line links stay text-only. In source cells Soup.text joins
+// these decoded runs in order, without inserting spaces at span boundaries.
+priv fn prose_code_inline(page: bsoup.Soup, node: bsoup.Node, spans: u64 = 0) -> bool {
     for child in page.children(node) {
-        if !(page.kind(child) is .Text | .CData) { return false }
+        if page.kind(child) is .Text | .CData { continue }
+        if spans == 0 || !prose_code_span(page, child) ||
+            !prose_code_inline(page, child, spans - 1) { return false }
     }
     true
 }
@@ -79,8 +105,8 @@ priv fn prose_code_table(page: bsoup.Soup, table: bsoup.Node, mut words: u64) ->
     let head = prose_code_parts(page, parts[0], ["tr"]) ?? return .None
     let titles = prose_code_parts(page, head[0], ["th", "th"]) ?? return .None
     if !signal(page, titles[0], "class", "").split_whitespace().any({ part => part == "lineno" }) ||
-        !prose_code_leaf(page, titles[0]) || !prose_code_leaf(page, titles[1]) ||
-        !page.text(titles[1]).trim().is_empty() { return .None }
+        !prose_code_inline(page, titles[0]) || !prose_code_inline(page, titles[1]) ||
+        !page.clean_text(titles[1]).is_empty() { return .None }
     let number = 0u64
     let filled = 0u64
     for row in page.children(parts[1]) {
@@ -91,8 +117,8 @@ priv fn prose_code_table(page: bsoup.Soup, table: bsoup.Node, mut words: u64) ->
         let cells = prose_code_parts(page, row, ["th", "td"]) ?? return .None
         let link = prose_code_parts(page, cells[0], ["a"]) ?? return .None
         if signal(page, cells[0], "id", "") != "L$number" || signal(page, link[0], "href", "") != "#L$number" ||
-            !prose_code_leaf(page, link[0]) || page.text(link[0]).trim() != "$number" ||
-            !prose_code_leaf(page, cells[1]) { return .None }
+            !prose_code_inline(page, link[0]) || page.text(link[0]).trim() != "$number" ||
+            !prose_code_inline(page, cells[1], 8) { return .None }
         let line = page.text(cells[1])
         if line.contains("\n") || line.contains("\r") { return .None }
         if !line.trim().is_empty() { filled += 1 }

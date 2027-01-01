@@ -329,13 +329,17 @@ If a story lists destinations or compares them in a table, use `prose --markdown
 
 ```html
 <article>
-  <p>We measured each crossing in the morning before the first tour boat arrived.</p>
+  <p>
+    We measured each crossing in the morning before the first tour boat arrived.
+  </p>
   <ul>
     <li><a href="/east">East Pier</a></li>
     <li><a href="/west">West Pier</a></li>
     <li><a href="/old">Old Wharf</a></li>
   </ul>
-  <p>At sunset we repeated the survey using the same equipment and the same crew.</p>
+  <p>
+    At sunset we repeated the survey using the same equipment and the same crew.
+  </p>
 </article>
 ```
 

@@ -1,5 +1,7 @@
 # Benchmark Blood Spider
 
+For 0.54, [compare headlines, article links and related panels](block_placement/#what-changes-with-the-headline-included), [see how table wrappers change two scores](reader_throughput/#how-much-did-table-wrappers-affect-the-score) or [check units in Word and cached results in Excel](office_values/).
+
 For 0.53, [check the three improved articles and the remaining gaps](reader_throughput/#which-pages-improved-in-053) or [compare whitespace in highlighted files](numbered_code/#what-changes-with-highlighting).
 
 For 0.52, [test whether reordered tables can return wrong values](header_controls/), [compare paragraph repair with Cheerio and lxml](optional_markup/#separate-prices-after-an-omitted-paragraph-end) and [check numbered files for lost whitespace](numbered_code/).

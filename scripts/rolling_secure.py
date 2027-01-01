@@ -66,7 +66,7 @@ def check_combined_write():
         assert proc.returncode == 0 and prefix + rest == payload, (prefix, rest, err)
 
 
-def check(binary, pool, folder, site, mode):
+def check(binary, pool, folder, site, mode, window=17):
     site.mode = mode
     site.clients.clear()
     site.release.clear()
@@ -74,7 +74,7 @@ def check(binary, pool, folder, site, mode):
     stats = folder / mode
     stats.write_text("prior")
     cmd = [binary, "crawl", site.url + "/", "--stream", "--depth", "1", "--limit", "18",
-           "--window", "17", "--https-pool", pool, "--jobs", "1", "--delay-ms", "0",
+           "--window", str(window), "--https-pool", pool, "--jobs", "1", "--delay-ms", "0",
            "--rolling", "--retries", "0", "--stats", stats]
     with streamed(cmd, env=environment(CURL_CA_BUNDLE=site.ca)) as proc:
         first = []
@@ -99,7 +99,7 @@ def check(binary, pool, folder, site, mode):
     visits = [path for path, *_ in site.clients]
     assert visits[:2] == ["/robots.txt", "/"]
     assert "/blocked" not in visits
-    if mode in ("backoff", "limit"):
+    if mode == "backoff" or (mode == "limit" and window > 16):
         assert proc.returncode == 2 and stats.read_text() == "prior", (mode, err)
         if mode == "backoff":
             assert visits[2:] == ["/1", "/2", "/3"], visits
@@ -115,6 +115,9 @@ def check(binary, pool, folder, site, mode):
             expected[3] = "/other"
             expected.remove("/5")
             expected.remove("/9")
+        elif mode == "limit":
+            # A fresh frame budget applies to the 17th full-size child.
+            assert all(len(json.loads(line)["html"]) == PAGE for line in rest.splitlines()[1:])
         else:
             assert site.early, "first child appeared only after the last response"
         assert urls == [site.url + p for p in expected], (urls, expected)
@@ -199,4 +202,6 @@ if __name__ == "__main__":
         site.packed = gzip.compress(b"x" * PAGE, compresslevel=1)
         for mode in ("hold", "redirect", "backoff", "limit"):
             check(binary, pool, Path(tmp), site, mode)
+        for mode in ("backoff", "limit"):
+            check(binary, pool, Path(tmp), site, mode, window=16)
     print("Incremental HTTPS output, refill, redirects, backoff and decoded budget passed")

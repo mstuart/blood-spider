@@ -174,6 +174,7 @@ if __name__ == "__main__":
                 with tempfile.TemporaryDirectory() as folder:
                     check(site, binary, pool, schedule, Path(folder))
             if pool:
-                with tempfile.TemporaryDirectory() as folder:
-                    interrupted_https(site, binary, pool, Path(folder))
+                for window in (2, 4, 16, 17):
+                    with tempfile.TemporaryDirectory() as folder:
+                        interrupted_https(site, binary, pool, Path(folder), window)
     print("Window journal recovery, ordering, attempt counts and offline replay passed")

@@ -23,8 +23,8 @@ STORY = f"""<title>Night ferry</title>
 <main><div class="filter-options">Sizes</div>
 <article><p>{"</p><p>".join(PARAGRAPHS)}</p></article></main>"""
 EMPTY = "<nav>Menu</nav>"
-# A full 17-request window exercises the helper's rolling HTTPS protocol.
-CHILDREN = [f"/entry/{i}" for i in range(17)]
+# Fill four slots and hold the last one until the client returns the first row.
+CHILDREN = [f"/entry/{i}" for i in range(4)]
 INDEX = ('<nav><a href="/unused">Other</a><a class="entry" href="/blocked">Blocked</a>'
          + "".join(f'<a class="entry" href="{path}">Read</a>' for path in CHILDREN)
          + "</nav>")

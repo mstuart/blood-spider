@@ -13,7 +13,7 @@ parser.add_argument("pool")
 args = parser.parse_args()
 
 spider = Spider(https_pool=args.pool, timeout=30)
-options = dict(follow="a.entry", depth=1, limit=18, jobs=4, window=17,
+options = dict(follow="a.entry", depth=1, limit=18, jobs=4, window=4,
                delay_ms=0, retries=0, rolling=True)
 if args.reader == "articles":
     stream = spider.crawl_articles(args.url, **options)

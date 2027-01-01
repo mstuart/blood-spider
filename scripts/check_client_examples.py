@@ -272,7 +272,7 @@ def exercise(directory, binary, work, pool=None):
     (work / "src/main.rs").write_text(rust, encoding="utf8")
     (work / "Cargo.toml").write_text(
         '[package]\nname="guide"\nversion="0.1.0"\nedition="2021"\n'
-        f'[dependencies]\nblood-spider = {{ path = "{base}" }}\n', encoding="utf8"
+        f'[dependencies]\nblood-spider = {{ path = "{base}" }}\nserde_json = "1"\n', encoding="utf8"
     )
     shutil.copyfile(crate / "Cargo.lock", work / "Cargo.lock")
     rust_out = run("cargo", "run", "--quiet", "--offline")
@@ -320,7 +320,9 @@ def exercise(directory, binary, work, pool=None):
     if pool is not None:
         sys.path.insert(0, str(ROOT / "scripts"))
         from check_crawl_schedule import examples as schedule_examples
+        from check_crawl_readers import examples as reader_examples
         schedule_examples(work, binary, pool, load_wheel)
+        reader_examples(work, binary, pool, load_wheel)
 
 
 if __name__ == "__main__":

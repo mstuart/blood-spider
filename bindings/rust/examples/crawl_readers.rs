@@ -17,7 +17,7 @@ fn main() -> io::Result<()> {
     };
     let schedule = CrawlSchedule {
         jobs: 4,
-        window: Some(17),
+        window: Some(4),
         delay_ms: 0,
         retries: 0,
         rolling: true,

@@ -7,7 +7,7 @@ if (!["articles", "collections"].includes(reader) || !url || !httpsPool) {
 
 const spider = new Spider({ httpsPool, timeoutMs: 30000 });
 const options = {
-  follow: "a.entry", depth: 1, limit: 18, jobs: 4, window: 17,
+  follow: "a.entry", depth: 1, limit: 18, jobs: 4, window: 4,
   delayMs: 0, retries: 0, rolling: true,
 };
 const stream = reader === "articles"

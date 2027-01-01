@@ -23,7 +23,7 @@ Choose a site that permits concurrent requests without a delay. Run the example 
 
 This run allows four simultaneous requests and ten total attempts, including the seed. To commit whole windows, omit `--rolling`.
 
-Set `--jobs` between 1 and 16. The window must be at least as large as the job count. For HTTP, omit the helper and use a window up to 16. HTTP also supports `--rolling-per-worker`. For HTTPS, use the helper with a window up to 64, or 17 through 64 with `--rolling`.
+Set `--jobs` between 1 and 16. The window must be at least as large as the job count. For HTTP, omit the helper and use a window up to 16. HTTP also supports `--rolling-per-worker`. For HTTPS, use the helper with a window up to 64 for both fixed and rolling requests.
 
 Windows require zero delay and zero retries. Omit `--state`, `--cookies`, and `--auto-throttle`. A positive robots crawl delay forces serial requests.
 

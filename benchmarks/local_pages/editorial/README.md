@@ -53,3 +53,9 @@ Both metrics gave the same winner on each page.
 | --- | --- | --- |
 | Spider led | [Towpath](a-towpath.html), [relay](a-relay.html), [sign painter](a-painted-signs.html), [plotter](a-plotter.html) | [Help desk](m-help-desk.html), [night garden](m-night-garden.html) |
 | Tie | [Seed tin](a-seed-tin.html) | [Ferry](m-ferry.html), [glaze](m-glaze.html), [page index](m-page-index.html) |
+
+The [next development build](supplements.json) dropped the separate booking notice from the theatre review and kept the four paragraphs. That page went from 0.9709 to 1.0000 on words and from 0.9703 to 1.0000 on four-token sequences. The other eleven pages kept the same scores and statuses. A broader check found that this build also dropped a visible citation. The original reports remain available above.
+
+```sh
+python3 -IBS "$d/diff.py" "$d/editorial/terms.json" "$d/editorial/supplements.json"
+```

@@ -1,0 +1,275 @@
+{
+  "python": "3.12.14",
+  "spider_sha256": "855cc7bbad84a5c004a0dd24360eb36c4871622160769a48aef79ad33f3b975a",
+  "resolve_streams": false,
+  "summary": {
+    "article": {
+      "pages": 6,
+      "sites": 6,
+      "paired": {
+        "word": {
+          "wins": 3,
+          "losses": 0,
+          "ties": 3
+        },
+        "four": {
+          "wins": 3,
+          "losses": 0,
+          "ties": 3
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9973375931842385,
+        "four": 0.99728555917481
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9879108271448361,
+        "four": 0.9877026334489742
+      }
+    },
+    "mixed": {
+      "pages": 6,
+      "sites": 6,
+      "paired": {
+        "word": {
+          "wins": 0,
+          "losses": 3,
+          "ties": 3
+        },
+        "four": {
+          "wins": 0,
+          "losses": 3,
+          "ties": 3
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9813176085774322,
+        "four": 0.967098062070028
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9982332155477032,
+        "four": 0.9945848375451264
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "salt-ledgers",
+      "site": "salt-ledgers",
+      "kind": "article",
+      "html_sha256": "b6fdeab00e525adb3523023229e899a05c15489a05b2e8b20af76b138b74f825",
+      "reference_sha256": "9d3dc4d29764f78e5348b361357d32878743e72c688e59cd1fcf033f93563d34",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9770992366412213,
+        "four": 0.9767441860465116,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "underpass",
+      "site": "underpass",
+      "kind": "article",
+      "html_sha256": "e3a3c2eb511cdc924a2e9d9a4a20b047917a450749c4a02720b7f56b6e678e85",
+      "reference_sha256": "45892f165d14c04ab24a3d4992c403bb626be8b679a4ae243d8a890430a4b413",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "quiet-set",
+      "site": "quiet-set",
+      "kind": "article",
+      "html_sha256": "295040653c1933ca3321ee8bc036191d2939c84a35ef84f9e17029ed066ecc89",
+      "reference_sha256": "a015df456e05a075d8c99ff104ec5a8d9811208885295df5e1e4819af52d2949",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "help-around-town",
+      "site": "help-around-town",
+      "kind": "mixed",
+      "html_sha256": "9b4a81e226902fc7812efdf045f7c9868b48806ce33be7e7f20390f584b3ae98",
+      "reference_sha256": "2e294ce1e2fd84be285cc3cd73e699eb47eed071a3f9157b876f9f6f7720845a",
+      "spider": {
+        "word": 0.9764309764309764,
+        "four": 0.9140893470790378,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "potting-tray",
+      "site": "potting-tray",
+      "kind": "mixed",
+      "html_sha256": "42b7122bdb5100266292dc1fb54bcc7d3010de5f0cf2a0350d15ace4dbc2e42d",
+      "reference_sha256": "de556e145e1827729523b706878854d8f003dde401f482cc52d99c3a123eb1dc",
+      "spider": {
+        "word": 0.9621993127147767,
+        "four": 0.9403508771929825,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9893992932862191,
+        "four": 0.9675090252707581,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "locker-faq",
+      "site": "locker-faq",
+      "kind": "mixed",
+      "html_sha256": "5a71f247e7ecaba53f2cd938060ff07e6c7033efaf84885becae0b334f14cb70",
+      "reference_sha256": "059be932ecc255a0f0ef9ed332d2a4a5a306575c6c3a0bfb7eccc9a2eba0ec88",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "wharf",
+      "site": "wharf",
+      "kind": "article",
+      "html_sha256": "0a861ddcd8e143845259b4228180168065fa23e7a68bb313a7889cc7d0abed1b",
+      "reference_sha256": "0b8498a3f2e5e9b462f862f5b88b79f9e88dc8cb93d17b1e7e22986ae9eb263a",
+      "spider": {
+        "word": 0.9840255591054313,
+        "four": 0.9837133550488599,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9655172413793104,
+        "four": 0.9648562300319489,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "kiln",
+      "site": "kiln",
+      "kind": "article",
+      "html_sha256": "3abd72c1d0e659e5d7e4f8e9e53818251991732c6c19e613819d963ce307aadd",
+      "reference_sha256": "3540637c3a260ac139e647d8bf90295da82ec0111ab93d01df5b654bb3b8f459",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "dye",
+      "site": "dye",
+      "kind": "article",
+      "html_sha256": "0c35e876cc449edec1525ecc7ee4b2fcce1472281990c99a01edadca576b8206",
+      "reference_sha256": "29f0ed5c17688b0f263acd62b8064100daf8b67f66066db08dc2269fd87f879d",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9848484848484849,
+        "four": 0.9846153846153847,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "rehearsal",
+      "site": "rehearsal",
+      "kind": "mixed",
+      "html_sha256": "cf310894e1f42bff485f304a2193b2acbf46efde7291c2e8e410cb1883c77f54",
+      "reference_sha256": "46293bf7d03a76ef3a7afd41bfcca0c107ad08d85888473826702a1125f4b937",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "indexer",
+      "site": "indexer",
+      "kind": "mixed",
+      "html_sha256": "db7025d6085bfe0c635f947a7cd3d9f681babc01c61a315e7202e110bce5997d",
+      "reference_sha256": "c104c084172a6c1fdc5faaa96d494b3cc14094d5c9c913496bdd8744f4135fe6",
+      "spider": {
+        "word": 0.9492753623188406,
+        "four": 0.9481481481481482,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "bindery",
+      "site": "bindery",
+      "kind": "mixed",
+      "html_sha256": "b0f455356f3120472a29d2aebdd2cf2bf7dcfed3310bbf2bc83c3808780422d0",
+      "reference_sha256": "1ae1509430b2c2c79a3cf7d73bb5ce1bea9797083e31d01728e1f7a36b39aa54",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    }
+  ],
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  }
+}

@@ -19,6 +19,8 @@ Check `summary.mixed` first. Both readers keep the fares and the rule about chil
 
 For a longer example, [compare twelve pages](editorial/). Check where Spider lost the label for a measurement and where Trafilatura kept a booking notice out of a review.
 
+For a second set of examples, [inspect six articles and six mixed pages](field_notes/). The first comparison shows where the focused reader dropped service names and exit codes.
+
 ## Prepare your own comparison
 
 1. Save HTML files you have permission to evaluate in a folder outside the checkout. Use UTF-8 and keep the JSON string for each page within 4 MiB, counting quotes and escapes.

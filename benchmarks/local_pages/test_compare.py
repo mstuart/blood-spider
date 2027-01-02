@@ -194,10 +194,30 @@ class ComparisonTests(unittest.TestCase):
         for metric in ("word", "four"):
             self.assertGreater(change["after"][metric], change["before"][metric])
         self.assertEqual(change["after"], terms["rows"]["m-satchel"]["trafilatura"])
-        manifest = folder / "manifest.json"
-        actual = compare.measure(manifest, LIVE, False, peers.read_spider, peers.read_trafilatura)
-        self.assertEqual(actual["summary"], terms["summary"])
-        self.assertEqual({row["id"]: row for row in actual["rows"]}, terms["rows"])
+        supplements = diff.load(folder / "supplements.json")
+        self.assertEqual(supplements["spider_sha256"], "855cc7bbad84a5c004a0dd24360eb36c4871622160769a48aef79ad33f3b975a")
+        change, = diff.diff(terms, supplements)["changed"]
+        self.assertEqual(change["id"], "a-folding-chairs")
+        self.assertEqual(change["after"], dict(word=1.0, four=1.0, status="ok"))
+        self.check_local_rows(folder, supplements)
+
+    def check_local_rows(self, folder, expected):
+        actual = compare.measure(folder / "manifest.json", LIVE, False, peers.read_spider, peers.read_trafilatura)
+        self.assertEqual(actual["summary"], expected["summary"])
+        self.assertEqual({row["id"]: row for row in actual["rows"]}, expected["rows"])
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
+    def test_field_notes(self):
+        import diff
+
+        folder = HERE / "field_notes"
+        release = diff.load(folder / "release.json")
+        first = diff.load(folder / "first.json")
+        self.assertEqual(release["spider_sha256"], "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9")
+        self.assertEqual(first["spider_sha256"], "855cc7bbad84a5c004a0dd24360eb36c4871622160769a48aef79ad33f3b975a")
+        self.assertEqual(diff.diff(release, first)["changed"], [])
+        self.assertEqual(len(first["rows"]), 12)
+        self.check_local_rows(folder, first)
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):

@@ -1,0 +1,275 @@
+{
+  "python": "3.12.14",
+  "spider_sha256": "855cc7bbad84a5c004a0dd24360eb36c4871622160769a48aef79ad33f3b975a",
+  "resolve_streams": false,
+  "summary": {
+    "article": {
+      "pages": 6,
+      "sites": 6,
+      "paired": {
+        "word": {
+          "wins": 4,
+          "losses": 0,
+          "ties": 2
+        },
+        "four": {
+          "wins": 4,
+          "losses": 0,
+          "ties": 2
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9902125511152993,
+        "four": 0.9900050384129553
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9738995473203258,
+        "four": 0.968493173960239
+      }
+    },
+    "mixed": {
+      "pages": 6,
+      "sites": 6,
+      "paired": {
+        "word": {
+          "wins": 2,
+          "losses": 0,
+          "ties": 4
+        },
+        "four": {
+          "wins": 2,
+          "losses": 0,
+          "ties": 4
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9868387396814324,
+        "four": 0.9807810919497694
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9674112760664335,
+        "four": 0.9334819051907512
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "a-towpath",
+      "site": "a-dock-bell",
+      "kind": "article",
+      "html_sha256": "891687d3b605177a67ec14b1b3828cc96da9aa82be62cce1b2feec701c74b5b6",
+      "reference_sha256": "748b94dc638d41e02704c2c4459bcee4b22c7c6586818bffff84a9ab8d164fff",
+      "spider": {
+        "word": 0.9787234042553191,
+        "four": 0.9782608695652174,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.968421052631579,
+        "four": 0.967741935483871,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "a-folding-chairs",
+      "site": "a-aisle-nine",
+      "kind": "article",
+      "html_sha256": "cdde2f689c703661094178a4b4ba47d4759b5f8fd6b88f28a1ea84f1a8dbfa65",
+      "reference_sha256": "b655eddf6f80646f16378fd7ae7b85a368468b3746c592443350fe6365f6c6ba",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "a-relay",
+      "site": "a-lane-sheet",
+      "kind": "article",
+      "html_sha256": "815832d6bf0678236972871c34f236ebfa76e5c55361db27f81a5211f1c1e291",
+      "reference_sha256": "a05c85f6565c2dad4739ee84ec45a8c32d02a20940914703fcd5622f0b2016e9",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9466192170818505,
+        "four": 0.9163636363636364,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "a-seed-tin",
+      "site": "a-gatepost-letters",
+      "kind": "article",
+      "html_sha256": "2e1b8e8713e1f53a5bef9bdd5d5f47b12b6336c4fd06e28518eb0c1fe30247d0",
+      "reference_sha256": "b9f35f83c640ff72ad4c8a10ed6fcfa5f02cd988f6e0029c64f3a09e9b898657",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "a-painted-signs",
+      "site": "a-market-voices",
+      "kind": "article",
+      "html_sha256": "64aba52bf0a0e87b6af3a15846bb7d29643bc17a23d1bbb9903a314e2f5974af",
+      "reference_sha256": "1265fdaff0b4dfa4daf33f3059b4ef6be2b12125f58531fb7c5d2dfec057407e",
+      "spider": {
+        "word": 0.9664429530201343,
+        "four": 0.9657534246575342,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9473684210526315,
+        "four": 0.9463087248322147,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "a-plotter",
+      "site": "a-bench-log",
+      "kind": "article",
+      "html_sha256": "37acff8f968d6959d7cf868902adbbb667d3c7db5402c27a556f3f52c97a7748",
+      "reference_sha256": "9af4ae97cfa02ef97129c8db6d854a8297b7955b5dd891cc793b2e07c253a097",
+      "spider": {
+        "word": 0.9961089494163424,
+        "four": 0.9960159362549801,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9809885931558935,
+        "four": 0.980544747081712,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-help-desk",
+      "site": "m-sedgewick-circle",
+      "kind": "mixed",
+      "html_sha256": "1e8a73384226f455c0c91e92b03c391db89c18fd5b1c3a215088b55c79f4baff",
+      "reference_sha256": "7141013aeb3b4f0747d357872dc8a108cf595c792b27cddac201b119fc6a0d05",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9244444444444444,
+        "four": 0.8401826484018264,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-ferry",
+      "site": "m-reedline-boats",
+      "kind": "mixed",
+      "html_sha256": "2e481a539d42987b2ad99442ac835bcbd6a0f023e0828edaf51f76570778bf9c",
+      "reference_sha256": "37cfd35dc949877f6d6755e03399f78896268ca4f07f05163b2e3b54426b6405",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-glaze",
+      "site": "m-willowkiln",
+      "kind": "mixed",
+      "html_sha256": "2981c63b228537c2267e640ee4dff265087ad4b21d80dfbb5aa97a7d7c3921f4",
+      "reference_sha256": "bc60d6d352dd059876fedf9e0a476ce0817ec7f9c8448aa64e9d824a216633cb",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-satchel",
+      "site": "m-ternpatch",
+      "kind": "mixed",
+      "html_sha256": "d1bd50faa18dd9d2268f62411b48b37e696b02fe744fae58802214ecebad1531",
+      "reference_sha256": "3ce0117660b6e037389ba0242426db623962dd4492bda46a03c60e0613a123e6",
+      "spider": {
+        "word": 0.9508196721311475,
+        "four": 0.9152542372881356,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9508196721311475,
+        "four": 0.9152542372881356,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-night-garden",
+      "site": "m-mothwell",
+      "kind": "mixed",
+      "html_sha256": "9dea44d03018cc71eb8a8ea698cfd224c1b34aa7ae0cc4b283c64b36337f184d",
+      "reference_sha256": "2497864da1dffb29bcea29f3adc109d5b02181e2b248a6bd2880e492a909b53e",
+      "spider": {
+        "word": 0.9702127659574468,
+        "four": 0.9694323144104804,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9292035398230089,
+        "four": 0.8454545454545455,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "m-page-index",
+      "site": "m-foliopip",
+      "kind": "mixed",
+      "html_sha256": "321cf8391ad47769669a98fe388d0f0469c5c4d370ae0acd732217d43bc93843",
+      "reference_sha256": "c2248ddfa8df56c3644d2ada63e9d254b01c8b239d2b22f7e337456baaac71e7",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    }
+  ],
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  }
+}

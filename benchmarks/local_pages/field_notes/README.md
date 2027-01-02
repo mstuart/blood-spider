@@ -5,3 +5,24 @@ We fixed the [reader source](https://github.com/mstuart/blood-spider/commit/1ecc
 Each agent wrote three articles and three mixed pages. An article reference includes body text and internal headings, excluding the headline, author and date. A mixed reference includes visible main content in reading order. Both omit navigation, ads and related stories. The [manifest](manifest.json) includes each reference verbatim. We checked that every reference word occurs in order on the corresponding page.
 
 These examples test new layouts. They cannot establish accuracy on independent websites. Keep the first comparison separate from later work on these pages.
+
+## First comparison
+
+The [first reader](first.json) and [0.70 release](release.json) produced identical scores and statuses on all twelve pages. Both Spider builds and Trafilatura 2.4.0 returned text on every page with zero errors. Each page represents a different site. Each group gives all six pages equal weight.
+
+| Group | Spider word F1 | Trafilatura word F1 | Spider four-token F1 | Trafilatura four-token F1 | Spider wins / losses / ties on both measures |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Articles | 0.99734 | 0.98791 | 0.99729 | 0.98770 | 3 / 0 / 3 |
+| Mixed pages | 0.98132 | 0.99823 | 0.96710 | 0.99458 | 0 / 3 / 3 |
+
+Spider led on articles, including the [magazine story with citations](salt-ledgers.html). Trafilatura led on mixed pages. Spider lost three service names on the [town directory](help-around-town.html), two exit codes and their explanations on the [command reference](indexer.html), and included a delivery promotion on the [potting tray page](potting-tray.html). Both readers omitted the purchase button.
+
+To rerun the comparison, [prepare the Python environment](../README.md#try-two-saved-pages) in the repository root. Use a different filename for each result.
+
+```sh
+f=benchmarks/local_pages/field_notes
+"$py" -IB "$d/compare.py" "$f/manifest.json" --spider ./spider > "$work/current.json"
+python3 -IBS "$d/diff.py" "$f/first.json" "$work/current.json"
+```
+
+A new score on these pages is a development result. Compare both metrics for every changed page and check whether a difference came from extra words or missing text.

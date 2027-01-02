@@ -42,6 +42,30 @@ class Comparisons(unittest.TestCase):
             for metric, counts in (("word", words), ("four", sequences)):
                 self.assertEqual((group[metric]["better"], group[metric]["worse"]), counts)
 
+    def test_retry_changes_are_relative_to_the_matching_default(self):
+        groups = changes.articles(HERE / "menus.json", HERE / "guides.json")
+        self.assertEqual(len(groups), 6)
+        self.assertEqual(sum(row["summary"]["changed"] for row in groups.values()), 1)
+        retry = groups["development330_resolve_streams"]
+        delta, = retry["changes"]
+        self.assertEqual(delta["status"], ["abstain", "ok"])
+        self.assertGreater(delta["word"], 0)
+        self.assertGreater(delta["four"], 0)
+        self.assertEqual(groups["development330_default"]["summary"]["changed"], 0)
+
+    def test_article_status_and_score_ties(self):
+        failed = [0, 0, 10, 0, 0, 7, False, 0, 0, "error", "a"]
+        good = [10, 0, 0, 7, 0, 0, True, 0, 0, "ok", "b"]
+        left = {"a": good, "b": failed, "c": good}
+        right = {"a": failed, "b": good, "c": [*good[:-1], "c"]}
+        result = changes.article_delta(left, left, right)
+        self.assertEqual(result["summary"]["changed"], 3)
+        for metric in ("word", "four"):
+            self.assertEqual(result["summary"][metric], dict(better=1, worse=1, tied=1))
+            self.assertEqual([r[metric] for r in result["changes"]], [-1, 1, 0])
+        with self.assertRaisesRegex(ValueError, "different reference"):
+            changes.article_delta(left, left, {**right, "a": [0, 0, 6, *failed[3:]]})
+
     def test_missing_page(self):
         with self.assertRaisesRegex(ValueError, "different pages"):
             changes.compare({"x": []}, {}, {})

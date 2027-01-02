@@ -1,6 +1,7 @@
 """Exercise report storage and consistency checks offline, without running readers."""
 
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -8,9 +9,33 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paired
+from focus_timing import PANELS
 
 
 class PairedTests(unittest.TestCase):
+    def test_verified_json(self):
+        record = paired.HERE / "panels.json"
+        saved = paired.load(record)
+        cmd = [sys.executable, "-IBS", paired.__file__, "--build", PANELS["panels"], "--json", "--file"]
+        result = subprocess.run([*cmd, record], capture_output=True, check=True)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["spider"], saved["spider"])
+        self.assertEqual(report["summaries"], {key: saved[key]["summary"] for key in paired.REPORTS})
+        self.assertEqual(set(report["mixed_intervals"]), {"mixed_sites", "transfer"})
+        for name in paired.REPORTS:
+            if name != "mixed":
+                self.assertIn(f"Verified {name}".encode(), result.stderr)
+
+        # A failure in the last report must leave stdout empty.
+        saved["regions"]["sha256"] = "0" * 64
+        with TemporaryDirectory() as tmp:
+            invalid = Path(tmp) / "invalid.json"
+            invalid.write_text(json.dumps(saved))
+            failed = subprocess.run([*cmd, invalid], capture_output=True, check=False)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertEqual(failed.stdout, b"")
+        self.assertIn(b"regions differs from the measured report", failed.stderr)
+
     def test_original_format(self):
         saved = paired.load(paired.HERE / "paired.json")
         with TemporaryDirectory() as tmp:

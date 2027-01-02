@@ -1,0 +1,394 @@
+{
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.14",
+  "libraries": {
+    "scrapling": "0.5.4",
+    "lxml": "6.2.1",
+    "scrapy": "2.20.0",
+    "trafilatura": "2.4.0",
+    "markdownify": "1.2.4",
+    "cmarkgfm": "2025.10.22",
+    "beautifulsoup4": "4.15.0"
+  },
+  "drivers": {
+    "values.py": "b5e2fec0cecfa3672f5d6818bb0f582d9bd13d0b7df59611c5f6ecbc25fe4e6b",
+    "links.py": "f762e770de35adc923d9818d98419fa50549a399830a50e568b438cbe3978efb",
+    "metadata.py": "b99ec85ece22dac7e62ea260f295e8727118a7ad44c755d9b62857d6e8c86025",
+    "sitemap.py": "3b1731c08921ca5deec94f6618e55bbcd4e65b33dcd06bc45bf0f33f34b93d6d",
+    "tables.py": "74c361bfd43e18f4ffad4c3e1d82dff1d889b78116c6d4a189f8b6b585f54d85",
+    "batch.py": "ee53a2a185c57b2ed7492e7421fcc745d240c5754c9ad7ddf3bcd63cde6fe548"
+  },
+  "rounds": [
+    {
+      "sha256": "168886620471009176a9afae28293b9becbed40940d7d2b0569f92005a13323a",
+      "version": "spider 0.70.0",
+      "values": {
+        "spider": {
+          "exact": 1000,
+          "output_bytes": 357452,
+          "ns": [
+            3299252,
+            3472111,
+            3640312,
+            3762915,
+            3685264,
+            3974341,
+            4342572,
+            3187595,
+            1790687,
+            3946765,
+            25720138,
+            4448760
+          ],
+          "median_ms": 3.7241
+        },
+        "scrapling": {
+          "exact": 1000,
+          "output_bytes": 22781,
+          "ns": [
+            5655424,
+            6134420,
+            24758691,
+            3909684,
+            4959434,
+            5879799,
+            4508329,
+            3757857,
+            7087304,
+            5593071,
+            5349036,
+            24584781
+          ],
+          "median_ms": 5.6242
+        },
+        "lxml": {
+          "exact": 1000,
+          "output_bytes": 22781,
+          "ns": [
+            6390634,
+            6660516,
+            4414640,
+            4282972,
+            3933770,
+            4885423,
+            4146549,
+            3964316,
+            4844432,
+            3849154,
+            5016008,
+            4462601
+          ],
+          "median_ms": 4.4386
+        },
+        "spider_values": {
+          "exact": 1000,
+          "output_bytes": 22782,
+          "ns": [
+            4064877,
+            4461490,
+            4502060,
+            3013605,
+            3489967,
+            3776345,
+            3442846,
+            3601013,
+            3337569,
+            3739890,
+            3506752,
+            4569341
+          ],
+          "median_ms": 3.6705
+        }
+      },
+      "links": {
+        "expected": [
+          "/stock/one",
+          "/sale/two",
+          "/stock/three?q=1&lang=fr",
+          "/stock/four"
+        ],
+        "custom_attribute": true,
+        "scrapy": {
+          "paths": [
+            "/stock/one",
+            "/sale/two",
+            "/stock/three?q=1&lang=fr",
+            "/stock/four"
+          ],
+          "correct": 4,
+          "samples_ns": [
+            733897,
+            4921177,
+            643102,
+            508110,
+            415231,
+            434169,
+            401470
+          ],
+          "median_ms": 0.5081
+        },
+        "spider": {
+          "paths": [
+            "/stock/one",
+            "/sale/two",
+            "/stock/three?q=1&lang=fr",
+            "/stock/four"
+          ],
+          "correct": 4,
+          "samples_ns": [
+            10426807,
+            9145451,
+            8386857,
+            12533726,
+            10124796,
+            31696592,
+            10313216
+          ],
+          "median_ms": 10.3132
+        }
+      },
+      "metadata": {
+        "fields": [
+          "title",
+          "author",
+          "published",
+          "canonical"
+        ],
+        "total": 16,
+        "expected": {
+          "news": [
+            "Rail link opens on Monday",
+            "Alice West",
+            "2024-01-20",
+            "https://example.org/rail"
+          ],
+          "blog_graph": [
+            "Notes from the new station",
+            "María Sol",
+            "2024-02-10",
+            "https://example.org/blog"
+          ],
+          "coauthors": [
+            "Riding the line",
+            "Marie Lee; Adam Reed",
+            "2024-03-23",
+            "https://example.org/ride"
+          ],
+          "html_metadata": [
+            "A year on the rails",
+            "Mia Page",
+            "2025-01-20",
+            "https://example.org/year"
+          ]
+        },
+        "spider": {
+          "correct": 16,
+          "actual": {
+            "news": [
+              "Rail link opens on Monday",
+              "Alice West",
+              "2024-01-20",
+              "https://example.org/rail"
+            ],
+            "blog_graph": [
+              "Notes from the new station",
+              "María Sol",
+              "2024-02-10",
+              "https://example.org/blog"
+            ],
+            "coauthors": [
+              "Riding the line",
+              "Marie Lee; Adam Reed",
+              "2024-03-23",
+              "https://example.org/ride"
+            ],
+            "html_metadata": [
+              "A year on the rails",
+              "Mia Page",
+              "2025-01-20",
+              "https://example.org/year"
+            ]
+          },
+          "samples_ns": [
+            43699974,
+            22114257,
+            25232627,
+            20772151,
+            37226340
+          ],
+          "median_ms": 25.232627
+        },
+        "trafilatura": {
+          "correct": 14,
+          "actual": {
+            "news": [
+              "Rail link opens on Monday",
+              "Alice West",
+              "2024-01-20",
+              ""
+            ],
+            "blog_graph": [
+              "Notes from the new station",
+              "María Sol",
+              "2024-02-10",
+              ""
+            ],
+            "coauthors": [
+              "Riding the line",
+              "Marie Lee; Adam Reed",
+              "2024-03-23",
+              "https://example.org/ride"
+            ],
+            "html_metadata": [
+              "A year on the rails",
+              "Mia Page",
+              "2025-01-20",
+              "https://example.org/year"
+            ]
+          },
+          "samples_ns": [
+            10016368,
+            6459273,
+            2217223,
+            6467465,
+            1970615
+          ],
+          "median_ms": 6.459273
+        },
+        "trafilatura_version": "2.4.0",
+        "spider_batch": {
+          "correct": 16,
+          "actual": {
+            "news": [
+              "Rail link opens on Monday",
+              "Alice West",
+              "2024-01-20",
+              "https://example.org/rail"
+            ],
+            "blog_graph": [
+              "Notes from the new station",
+              "María Sol",
+              "2024-02-10",
+              "https://example.org/blog"
+            ],
+            "coauthors": [
+              "Riding the line",
+              "Marie Lee; Adam Reed",
+              "2024-03-23",
+              "https://example.org/ride"
+            ],
+            "html_metadata": [
+              "A year on the rails",
+              "Mia Page",
+              "2025-01-20",
+              "https://example.org/year"
+            ]
+          },
+          "samples_ns": [
+            5545888,
+            5552037,
+            6303249,
+            8275126,
+            28019342
+          ],
+          "median_ms": 6.303249
+        }
+      },
+      "sitemap": {
+        "task": "sitemap",
+        "cases": 7,
+        "scrapy_version": "2.20.0",
+        "method": "Exact ordered URLs per fixture, deduplicating Scrapy requests by URL. Five samples after one correctness run per batch. 200 rows, 200 default or 600 unique alternate-inclusive URLs. Spider includes process startup, local file I/O and JSON decoding. Scrapy runs in-process from bytes, including spider, response and request construction. No network. These timings measure different interfaces.",
+        "spider": {
+          "correct": 7,
+          "mismatches": [],
+          "samples_ms": [
+            29.993883,
+            6.122069,
+            7.355872,
+            8.285242,
+            2.731682
+          ],
+          "median_ms": 7.355872,
+          "alternates": {
+            "samples_ms": [
+              7.109855,
+              8.675154,
+              28.030818,
+              7.770441,
+              8.352322
+            ],
+            "median_ms": 8.352322
+          }
+        },
+        "scrapy": {
+          "correct": 7,
+          "mismatches": [],
+          "samples_ms": [
+            9.604142,
+            18.364443,
+            37.729897,
+            21.778796,
+            23.357496
+          ],
+          "median_ms": 21.778796,
+          "alternates": {
+            "samples_ms": [
+              69.355213,
+              70.860812,
+              54.749516,
+              85.022255,
+              100.680434
+            ],
+            "median_ms": 70.860812
+          }
+        }
+      },
+      "tables": {
+        "cases": 12,
+        "spider": {
+          "passed": 12,
+          "failed": [],
+          "samples_ns": [
+            95624339,
+            97035218,
+            96466567,
+            92166878,
+            79259824
+          ],
+          "median_ms": 95.624339
+        },
+        "markdownify": {
+          "passed": 8,
+          "failed": [
+            "code",
+            "hidden_blocks",
+            "literal_pipe",
+            "subtotal"
+          ],
+          "samples_ns": [
+            15326803,
+            19411639,
+            49988276,
+            15751088,
+            50981435
+          ],
+          "median_ms": 19.411639
+        },
+        "spider_batch": {
+          "passed": 12,
+          "failed": [],
+          "samples_ns": [
+            6018294,
+            8338971,
+            8674243,
+            25671227,
+            8340242
+          ],
+          "median_ms": 8.340242
+        }
+      }
+    }
+  ]
+}

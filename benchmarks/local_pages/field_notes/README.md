@@ -30,6 +30,8 @@ These [revised scores](revised.json) came from development work on the same exam
 | Potting tray | 0.96220 / 0.98940 | 0.94035 / 0.96751 |
 | All six mixed pages | 0.98132 / 0.99823 | 0.96710 / 0.99458 |
 
+[Check how many sites support the result](../../../docs/agents.md#report-how-many-sites-support-a-result) with the two saved reports. You only need Python 3.12.
+
 ## Run both readers
 
 To rerun the comparison, [prepare the Python environment](../README.md#try-two-saved-pages) in the repository root. Use a different filename for each result.

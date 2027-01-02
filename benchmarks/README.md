@@ -2,7 +2,9 @@
 
 [Score your own saved HTML](local_pages/). Compare Spider and Trafilatura on the same labeled files. Check word and four-token F1, empty answers, and failures for each reader.
 
-[Check whether a measurement kept its label](reader_examples/TERMS.md). Inspect all eleven changed answers and compare the latest reader with Trafilatura and Go Readability.
+[Check which links belong in the answer](reader_examples/SUPPLEMENTS.md). Compare the unreleased reader with Trafilatura on articles, directories and other mixed pages. See how one directory changed the average.
+
+[Check whether a measurement kept its label](reader_examples/TERMS.md). Inspect all eleven answers that changed when the reader started keeping definition lists.
 
 [See when to keep a linked description](reader_examples/CARDS.md). Compare article and mixed-page scores, memory and throughput. Inspect [the first results on twelve new examples](local_pages/editorial/).
 

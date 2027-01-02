@@ -232,6 +232,19 @@ python3 -IBS benchmarks/local_pages/diff.py before.json after.json
 
 Read `changed` before reporting a gain. If an answer moved from `empty` to `ok`, verify the recovered passage. If both scores stayed the same, the wording could still differ. Exit `1` flags errors in either run. Exit `2` means the comparison failed. Check the two manifests and the Trafilatura results before trying again.
 
+### Report how many sites support a result
+
+A higher average can come from one large improvement. Before recommending a reader, check how many pages improved and [how much the result depends on the sites](../benchmarks/local_pages/README.md#check-how-much-the-sites-affect-the-result). Try these two saved reports in the repository root with Python 3.12. This command runs offline.
+
+```sh
+f=benchmarks/local_pages/field_notes
+python3 -IBS benchmarks/local_pages/intervals.py "$f/first.json" "$f/revised.json"
+```
+
+Read `summary.mixed.paired.four`. A useful answer for this example is “Four-token F1 rose by 0.02749. Three pages improved, three tied and none regressed. All six pages were used during development.”
+
+The sample has only six sites, so `interval_95` is `null`. Include the reason in `unavailable`. If an interval includes zero, report the observed difference and explain that a different mix of sites could change which reader leads.
+
 ## Distinguish an announcement from a suggestion
 
 A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.

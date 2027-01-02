@@ -615,6 +615,7 @@ jobs:
           python3 -IBS "$d/focus_timing.py" --cards
           python3 -IBS "$d/focus_timing.py" --terms
           python3 -IBS "$d/focus_timing.py" --supplements
+          python3 -IBS "$d/focus_timing.py" --panels
           python3 -IBS "$d/test_cards.py"
           python3 -IBS benchmarks/reader_examples/article_session.py --verify benchmarks/reader_examples/session.json
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json

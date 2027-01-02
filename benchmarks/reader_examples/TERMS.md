@@ -28,7 +28,7 @@ Only eleven outputs changed across the three mixed groups compared with the [pre
 
 ## How does Spider compare with Trafilatura?
 
-Every group below contains **previously scored pages**. We used the 330 development articles, 253 mixed pages and WebMainBench during development. The other groups are regression checks. We used Murrough Foley's [WCXB](../wcxb/) under CC BY 4.0 and OpenDataLab's [WebMainBench](../webmain/) under Apache 2.0.
+Every group below contains **previously scored pages**. We used the 330 development articles, 253 mixed pages and WebMainBench during development. The other groups are regression checks. We used Murrough Foley's [WCXB](../wcxb/) under CC BY 4.0 and OpenDataLab's [WebMainBench](../regions/) under Apache 2.0.
 
 Each pair gives the revised build first and Trafilatura 2.4.0 second. Each article gets one vote. Each mixed site gets one vote after averaging its pages. The means include empty and failed answers. Neither reader had an error. Neither timed out on WebMainBench. We reran both readers on WCXB and used [archived Trafilatura answers](../regions/READERS69.md#what-changed-on-mixed-pages) on WebMainBench.
 
@@ -53,7 +53,7 @@ We resampled whole sites 10,000 times. These 95% intervals for Spider minus Traf
 
 ## How fast were the readers?
 
-We timed warm workers on one Linux x86-64 CPU per comparison. We rotated worker order for six rounds on WCXB and four rounds on a 128-page WebMainBench sample. Both readers ran live on the timing sample. Rates exclude downloads, rendering, setup and scoring. Memory is median retained proportional set size after each pass. Peak use can be higher.
+We timed warm workers on one Linux x86-64 CPU per comparison. We rotated worker order for six rounds on 775 WCXB articles and both mixed groups. The separate 150-article replay and 128-page WebMainBench sample each used four rounds. Both readers ran live on the timing sample. Rates exclude downloads, rendering, setup and scoring. Memory is median retained proportional set size after each pass. The replay kept three Spider workers and one Trafilatura worker open. PSS divides shared pages between processes. Peak use can be higher.
 
 | Sample | Spider pages/s | Trafilatura pages/s | Spider MiB | Trafilatura MiB |
 | --- | ---: | ---: | ---: | ---: |

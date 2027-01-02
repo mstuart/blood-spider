@@ -1,15 +1,15 @@
 """Compare three focus readers without a Python reader between passes."""
 
 import argparse
-from contextlib import ExitStack
-from itertools import permutations
 import json
 import os
-from pathlib import Path
 import platform
 import signal
-from statistics import median
 import sys
+from contextlib import ExitStack
+from itertools import permutations
+from pathlib import Path
+from statistics import median
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -26,6 +26,9 @@ TERMS = {"baseline": PINS["baseline"], "labels": CARDS["labels"],
          "terms": "4586be31bd203156c3b94c910e2d299634da6ac94446cc02fc89ac81555c9abf"}
 SUPPLEMENTS = {"baseline": PINS["baseline"], "terms": TERMS["terms"],
                "supplements": "d2abb3334b2eff51bebc9b4a426499743f3da244ac91c474cb464ecf1dc56af3"}
+
+PANELS = {"baseline": PINS["baseline"], "supplements": SUPPLEMENTS["supplements"],
+          "panels": "168886620471009176a9afae28293b9becbed40940d7d2b0569f92005a13323a"}
 
 
 def schedule(keys, pins):
@@ -77,7 +80,7 @@ def measure(repo, binaries, sources, pins):
         result[group] = passes
         print("Measured", group, file=sys.stderr, flush=True)
     require(os.sched_getaffinity(0) == affinity, "affinity changed")
-    return dict(pins=pins, cpu=next(iter(affinity)), groups=result)
+    return {"pins": pins, "cpu": next(iter(affinity)), "groups": result}
 
 
 def verify(report, sources, pins):
@@ -119,6 +122,8 @@ def main():
     runs.add_argument("--supplements", action="store_const", dest="study",
                       const=(SUPPLEMENTS, "supplement_repeat.json"),
                       help="compare the release, terms and supplement readers")
+    runs.add_argument("--panels", action="store_const", dest="study", const=(PANELS, "panel_repeat.json"),
+                      help="compare the release, supplement reader and revised card labels")
     cli.set_defaults(study=(PINS, "focus_timing.json"))
     args = cli.parse_args()
     if any(bool(v) != bool(args.measure) for v in (args.wcxb, args.readers)):
@@ -131,10 +136,15 @@ def main():
         report = measure(args.wcxb, binaries, sources, pins)
         require({k: digest(v.read_bytes()) for k, v in binaries.items()} == pins, "executables changed")
     else:
-        if pins == SUPPLEMENTS:
+        if pins in (SUPPLEMENTS, PANELS):
             print("First comparison")
-            verify(paired.load(HERE / "supplement_timing.json"), sources, pins)
+            first = "panel_timing.json" if pins == PANELS else "supplement_timing.json"
+            verify(paired.load(HERE / first), sources, pins)
             print("Repeat")
+        if pins == PANELS:
+            verify(paired.load(HERE / record), sources, pins)
+            print("After the other readers stopped")
+            record = "panel_quiet.json"
         report = paired.load(HERE / record)
     verify(report, sources, pins)
     if args.measure:

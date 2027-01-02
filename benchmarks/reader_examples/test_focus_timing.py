@@ -1,11 +1,11 @@
 """Check timing records without reading a page or launching a worker."""
 
+import sys
+import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
 from io import StringIO
 from pathlib import Path
-import sys
-import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import focus_timing as timing
@@ -36,7 +36,12 @@ class FocusTiming(unittest.TestCase):
             self.check(supplements, timing.SUPPLEMENTS)
             with self.assertRaises(ValueError):
                 self.check(supplements, timing.TERMS)
-        for pins in (timing.CARDS, timing.PINS, timing.TERMS, timing.SUPPLEMENTS):
+        for name in ("panel_timing.json", "panel_repeat.json", "panel_quiet.json"):
+            panels = timing.paired.load(timing.HERE / name)
+            self.check(panels, timing.PANELS)
+            with self.assertRaises(ValueError):
+                self.check(panels, timing.SUPPLEMENTS)
+        for pins in (timing.CARDS, timing.PINS, timing.TERMS, timing.SUPPLEMENTS, timing.PANELS):
             orders = [order for _, order in timing.schedule((), pins)][1:]
             for column in zip(*orders):
                 self.assertEqual([column.count(n) for n in pins], [4, 4, 4])

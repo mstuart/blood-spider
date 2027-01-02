@@ -161,6 +161,8 @@ test("the agent index links to every Markdown guide and preserves code", async (
   expect(index).toContain(
     "agents.md#distinguish-an-announcement-from-a-suggestion"
   );
+  const agents = await request.get("/agents.md");
+  expect(await agents.text()).toContain("benchmarks/local_pages/intervals.py");
   const files = new Set(
     Array.from(index.matchAll(markdownLink), (link) => link.groups.file)
   );

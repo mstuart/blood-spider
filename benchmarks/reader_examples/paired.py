@@ -2,6 +2,7 @@
 
 Use --build SHA256 --file PATH to verify another build. Add --record FOLDER
 to create PATH from the six measured reports after checking each protocol.
+With --json, stdout contains one report only after every check succeeds.
 """
 
 import argparse
@@ -17,9 +18,10 @@ BENCH = HERE.parent
 PRIOR = BENCH / "wcxb/boundaries"
 PIN = "76f6be70c9706e969c4a6f110fe13466feca1837fdd3ac2ab22a2f55a78b235c"
 sys.path.insert(0, str(BENCH))
-from webmain.run import digest, require
-from wcxb.mixed_sites import intervals70, next as mixed
 from regions import efficiency
+from wcxb.mixed_sites import intervals70
+from wcxb.mixed_sites import next as mixed
+from webmain.run import digest, require
 
 REPORTS = ("articles", "mixed", "replay", "go", "efficiency", "regions")
 WITH_CPU = ("articles", "mixed", "go")
@@ -81,7 +83,7 @@ def record(folder, build=PIN):
     result = {"spider": build}
     for name in REPORTS:
         data = load(folder / (name + ".json"))
-        entry = dict(sha256=checksum(data), samples=observations(name, data))
+        entry = {"sha256": checksum(data), "samples": observations(name, data)}
         if name != "regions" or build != PIN:
             entry["summary"] = data["summary"]
         if build != PIN:
@@ -159,14 +161,16 @@ def check_overlap(data):
     require(stamps == data["efficiency"]["spider_changes"], "region timing drift")
 
 
-def verify(data, folder, build=PIN):
+def verify(data, folder, build=PIN, *, progress=None):
     keys = {"spider", *REPORTS}
     if build != PIN:
         keys.add("cpu")
     require(data["spider"] == build and set(data) == keys, "wrong build or report set")
+    summaries = {}
     for name in REPORTS:
         path = folder / (name + ".json")
         report = reconstruct(name, data[name], build, data.get("cpu"))
+        summaries[name] = report["summary"]
         path.write_text(json.dumps(report), encoding="utf-8")
     require(checksum(record(folder, build)) == checksum(data), "unexpected observations")
     if build != PIN:
@@ -175,7 +179,7 @@ def verify(data, folder, build=PIN):
     def check(name, script, *args):
         subprocess.run([sys.executable, "-IBS", BENCH / script, "--verify", folder / (name + ".json"),
                         *args], check=True, stdout=subprocess.DEVNULL)
-        print("Verified", name, flush=True)
+        print("Verified", name, file=progress, flush=True)
 
     check("articles", "wcxb/guides65/article_next.py", "--sha256", build)
     report = load(folder / "mixed.json")
@@ -183,11 +187,13 @@ def verify(data, folder, build=PIN):
     sources = mixed.archive()
     expected = mixed.summarize(report, mixed.identity(build, "0.70.0"), sources)
     require(checksum(summary) == checksum(expected), "mixed summary drift")
-    print(json.dumps(intervals70.compare(report, sources, expected), indent=2), flush=True)
+    intervals = intervals70.compare(report, sources, expected)
+    print(json.dumps(intervals, indent=2), file=progress, flush=True)
     check("replay", "wcxb/readers64/compare.py")
     check("go", "wcxb/guides65/go_peer.py", "--reference", folder / "replay.json")
     check("regions", "regions/development.py", "--focus")
     check("efficiency", "regions/efficiency.py", "--focus", "--reference", BENCH / "regions/focus69.json")
+    return {"spider": build, "summaries": summaries, "mixed_intervals": intervals}
 
 
 def main():
@@ -195,6 +201,7 @@ def main():
     parser.add_argument("--record", type=Path, help="directory with six new reports from the pinned build")
     parser.add_argument("--build", default=PIN, help="expected Spider SHA-256")
     parser.add_argument("--file", type=Path, default=HERE / "paired.json", help="compact report path")
+    parser.add_argument("--json", action="store_true", help="write verified summaries and mixed intervals to stdout")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{64}", args.build):
         parser.error("expected a lowercase SHA-256 digest for --build")
@@ -202,10 +209,12 @@ def main():
         parser.error("use a new --file path")
     data = record(args.record, args.build) if args.record else load(args.file)
     with TemporaryDirectory() as tmp:
-        verify(data, Path(tmp), args.build)
+        result = verify(data, Path(tmp), args.build, progress=sys.stderr if args.json else None)
     if args.record:
         with args.file.open("x", encoding="utf-8") as stream:
             print(json.dumps(data, separators=(",", ":")), file=stream)
+    if args.json:
+        print(json.dumps(result, allow_nan=False, separators=(",", ":")))
 
 
 if __name__ == "__main__":

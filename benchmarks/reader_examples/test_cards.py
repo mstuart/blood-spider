@@ -1,19 +1,21 @@
 """Verify the saved CLI and comparison runs without launching a worker."""
 
 import json
-from pathlib import Path
-from statistics import median
 import sys
 import unittest
+from pathlib import Path
+from statistics import median
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import changes
 from competition import run
-from focus_timing import SUPPLEMENTS
+from focus_timing import PANELS, SUPPLEMENTS
 
 LABELS = "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"
+
+STUDIES = {"labels": LABELS, "supplements": SUPPLEMENTS["supplements"], "panels": PANELS["panels"]}
 
 
 class Comparisons(unittest.TestCase):
@@ -30,6 +32,33 @@ class Comparisons(unittest.TestCase):
             self.assertEqual(totals["changed"], expected)
             for metric in ("word", "four"):
                 self.assertEqual(totals[metric]["tied"], totals["pages"])
+
+    def test_directory_and_endnote_tradeoffs(self):
+        current = HERE / "panels.json"
+        trial = HERE / "supplements.json"
+        mixed = changes.run(trial, current)
+        restored, = mixed["mixed_sites"]["changes"]
+        self.assertEqual((restored["matches"], restored["extras"], restored["sequences"]), (603, 0, 600))
+        self.assertEqual(mixed["transfer"]["changes"], [])
+        self.assertEqual(mixed["webmainbench"]["changes"], [])
+        before = changes.records(HERE / "directory.json")
+        after = changes.records(current)
+        for name in mixed:
+            if name == "webmainbench":
+                self.assertEqual(before["regions"]["rows_sha256"], after["regions"]["rows_sha256"])
+            else:
+                self.assertEqual(before["mixed"]["groups"][name]["changes"], after["mixed"]["groups"][name]["changes"])
+        articles = changes.articles(HERE / "terms.json", current)
+        for name, group in articles.items():
+            if name.startswith("development330_"):
+                note, = group["changes"]
+                self.assertEqual((note["matches"], note["extras"], note["sequences"]), (-40, -2055, 0))
+                self.assertGreater(note["word"], 0)
+                self.assertGreater(note["four"], 0)
+            else:
+                self.assertEqual(group["changes"], [])
+        self.assertEqual(changes.records(current, ("articles",))["articles"]["changes"],
+                         changes.records(trial, ("articles",))["articles"]["changes"])
 
     def test_definition_lists(self):
         results = changes.run(HERE / "labels.json", HERE / "terms.json")
@@ -62,7 +91,7 @@ class Comparisons(unittest.TestCase):
         result = changes.article_delta(left, left, right)
         self.assertEqual(result["summary"]["changed"], 3)
         for metric in ("word", "four"):
-            self.assertEqual(result["summary"][metric], dict(better=1, worse=1, tied=1))
+            self.assertEqual(result["summary"][metric], {"better": 1, "worse": 1, "tied": 1})
             self.assertEqual([r[metric] for r in result["changes"]], [-1, 1, 0])
         with self.assertRaisesRegex(ValueError, "different reference"):
             changes.article_delta(left, left, {**right, "a": [0, 0, 6, *failed[3:]]})
@@ -72,7 +101,7 @@ class Comparisons(unittest.TestCase):
             changes.compare({"x": []}, {}, {})
 
     def test_five_tasks(self):
-        for study, digest in (("labels", LABELS), ("supplements", SUPPLEMENTS["supplements"])):
+        for study, digest in STUDIES.items():
             with self.subTest(study=study):
                 data = json.loads((HERE / f"competition-{study}.json").read_bytes())
                 self.assertEqual(data["drivers"], {
@@ -87,7 +116,7 @@ class Comparisons(unittest.TestCase):
                 self.assertEqual(row["tables"]["markdownify"]["passed"], 8)
 
     def test_link_lists(self):
-        for study, digest in (("labels", LABELS), ("supplements", SUPPLEMENTS["supplements"])):
+        for study, digest in STUDIES.items():
             with self.subTest(study=study):
                 data = json.loads((HERE / f"links-{study}.json").read_bytes())
                 self.assertEqual(data["binary"], digest)
@@ -96,7 +125,7 @@ class Comparisons(unittest.TestCase):
                 self.assertEqual(data["total"], 100)
                 self.assertEqual(data["scores"], {"scrapy": 100, "spider": 100})
                 for key in ("scrapy", "spider"):
-                    run.timing(dict(ns=data["samples_ns"][key], median_ms=data[key + "_ms"]), 7)
+                    run.timing({"ns": data["samples_ns"][key], "median_ms": data[key + "_ms"]}, 7)
 
     def test_local_workers(self):
         path = HERE.parent / "local_pages/timing-labels.json"
@@ -108,7 +137,7 @@ class Comparisons(unittest.TestCase):
                 group = data["summary"][kind][reader]
                 self.assertEqual((group["errors"], group["empty"]), (0, 0))
         for key in ("once", "persistent"):
-            run.timing(dict(ns=data["ns"][key], median_ms=data["median_ms"][key]), 8)
+            run.timing({"ns": data["ns"][key], "median_ms": data["median_ms"][key]}, 8)
             peaks = data["sampled_peak_pss_kib"][key]
             self.assertEqual(len(peaks), 4)
             self.assertTrue(all(type(p) is int and p > 0 for p in peaks))

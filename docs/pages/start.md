@@ -2,15 +2,58 @@
 
 A store redesign leaves the `.price` class on a crossed-out price. Your selector still matches, but it returns `49.00` for a product that costs `29.00`. Use Blood Spider to catch the mismatch and turn the original page into a regression test. All three sample pages work offline.
 
+## Install the CLI
+
+Choose one method. You can run the native CLI without installing the Blood compiler. Linux builds support x86-64 and ARM64. The macOS build requires Apple silicon. The Windows build requires x86-64.
+
+### Homebrew
+
+```sh
+brew tap mstuart/spider https://github.com/mstuart/blood-spider
+brew install mstuart/spider/blood-spider
+```
+
+[Homebrew](../homebrew.md) installs the CLI, the HTTPS worker, and curl. For updates, run `brew update` and then `brew upgrade mstuart/spider/blood-spider`.
+
+### Windows with Scoop
+
+Run this in PowerShell with [Scoop](https://scoop.sh/) installed.
+
+```powershell
+scoop install https://raw.githubusercontent.com/mstuart/blood-spider/main/bucket/blood-spider.json
+```
+
+Scoop checks the ZIP against the [manifest](../../bucket/blood-spider.json) and adds `spider` to your path. Use `scoop update blood-spider` to update or `scoop uninstall blood-spider` to remove it.
+
+### macOS or Linux without Homebrew
+
+[Review the installer](../../install.sh) before running it. It checks the archive's SHA-256 digest, runs `spider --version`, and installs only the CLI. It needs curl, tar, and either `sha256sum` or `shasum`.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mstuart/blood-spider/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Add the `export` line to your shell profile to keep the command available in new terminals. The installer leaves your profile unchanged. It accepts an identical binary and preserves a different file at the same path. To upgrade, move the previous `~/.local/bin/spider` aside and rerun the installer. To uninstall, remove the binary you installed.
+
+### Check the installation
+
+Run these commands from any directory in your shell or PowerShell. The second command sends one HTML string to the CLI without fetching a page.
+
+```sh
+spider --version
+echo '"<h1>Fern</h1>"' | spider batch css h1
+```
+
+Expect `spider 0.70.0` and `{"ok":true,"values":["Fern"]}`. If you get another version, run `command -v spider` or `Get-Command spider` in PowerShell to see which executable your shell picked.
+
+To follow the price tutorial with an installed CLI, [download the tagged source ZIP](https://github.com/mstuart/blood-spider/archive/refs/tags/v0.70.0.zip). Extract it and open the directory containing `examples/`. Use `spider` in place of `./spider` below. [Try one selector](#try-one-selector).
+
 ## Download the CLI
 
-If you're reading a branch ahead of the latest release, choose **Code → Download ZIP** on that branch. Extract the archive and [build the CLI](#build-the-cli) from step 2. This keeps the CLI and examples at the same revision.
-
-[Download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
+For the CLI and examples together, [download a native archive](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) for your platform. Check the archive against `SHA256SUMS.txt` on the release page and extract it. The CLI and `examples/` are in the same folder.
 
 Open a terminal in that folder. Run `./spider --version` and expect `spider 0.70.0`. In PowerShell, use `.\spider.exe` in place of `./spider`. [Try one selector](#try-one-selector) to continue.
-
-If you already have the CLI on your `PATH`, use `spider` in place of `./spider` from the directory containing `examples/`.
 
 ## Build the CLI
 

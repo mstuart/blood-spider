@@ -77,3 +77,20 @@ python3 scripts/webmcp.py ./spider
 The [HTTPS tests](pool/README.md) also cover certificate verification and connection reuse. The network suite starts local servers on ephemeral loopback ports. Tests use [blood-proptest](https://github.com/mstuart/blood-proptest) to check 144 combinations of observed and expected prices.
 
 The optional [MCP bridge tests](docs/webmcp.md#give-an-agent-one-browser-plan) require Node.js 24, Chromium and the locked dependencies in `bridge/` and `renderer/`. For the optional renderer tests, run `npm ci --prefix renderer --ignore-scripts`, then `python3 scripts/render.py ./spider` and `python3 scripts/browser.py ./spider` with a working Chromium sandbox.
+
+## Refresh the CLI installers after a release
+
+Use the published archives. Rebuilding the same tag can produce different checksums. From the checkout that matches the release version in `scripts/package.py`, download all four platforms into a new directory.
+
+```sh
+release=$(mktemp -d)
+version=$(cd scripts && python3 -c 'from package import VERSION; print(VERSION)')
+gh release download "v$version" --repo mstuart/blood-spider --dir "$release" \
+  -p '*.tar.gz' -p '*windows-x86_64.zip' -p SHA256SUMS.txt
+python3 scripts/refresh_installers.py "$release" --write
+python3 scripts/refresh_installers.py "$release"
+sh scripts/test_install.sh
+python3 scripts/test_scoop_manifest.py
+```
+
+Review the changes to [Homebrew](Formula/blood-spider.rb), [Scoop](bucket/blood-spider.json), and [the shell installer](install.sh) together. Submit all three in one commit. The [installation workflow](.github/workflows/install.yml) tests the published binaries on macOS, Linux and Windows. Keep the previous pins until the new archives are public.

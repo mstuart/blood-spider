@@ -6,6 +6,36 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
+## Install the CLI
+
+**Homebrew** on Apple silicon or Linux x86-64 and ARM64
+
+```sh
+brew tap mstuart/spider https://github.com/mstuart/blood-spider
+brew install mstuart/spider/blood-spider
+```
+
+**Windows x86-64** with Scoop
+
+```powershell
+scoop install https://raw.githubusercontent.com/mstuart/blood-spider/main/bucket/blood-spider.json
+```
+
+**macOS or Linux without Homebrew** · [Review the installer](install.sh)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mstuart/blood-spider/main/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Try a selector in your terminal. This works offline from any directory, including in PowerShell.
+
+```sh
+echo '"<h1>Fern</h1>"' | spider batch css h1
+```
+
+Expect `{"ok":true,"values":["Fern"]}`. For upgrades, platform requirements, or the CLI with sample pages, see the [installation guide](docs/pages/start.md#install-the-cli).
+
 ## Give an agent a task
 
 > Save the plant photos from this nursery's catalog. Skip logos and portraits. Download each image once and keep the page it came from.
@@ -14,7 +44,9 @@
 
 ## Try it offline
 
-[Download the native CLI](https://github.com/mstuart/blood-spider/releases/latest) for Linux x86-64 or ARM64, Apple silicon, or Windows x86-64. Verify your archive against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.
+The following examples use saved pages. If you installed the CLI above, [download the examples](https://github.com/mstuart/blood-spider/archive/refs/tags/v0.70.0.zip), open the extracted folder containing `examples/`, and use `spider` in place of `./spider`.
+
+For the CLI and examples together, [download a native archive](https://github.com/mstuart/blood-spider/releases/latest). Verify it against `SHA256SUMS.txt` and extract it. Open the folder containing `spider` and `examples/`. In PowerShell, use `.\spider.exe` in place of `./spider`.
 
 Check `./spider --version` before using examples from a branch. For an exact match, use the examples inside your release archive. To try unreleased changes, choose **Code → Download ZIP** on the branch you're reading and [build the CLI](#build-and-run) in that folder.
 

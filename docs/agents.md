@@ -2,6 +2,8 @@
 
 [Save plant photos](#save-plant-photos-from-a-site) or [check a scraped price](#check-a-saved-page).
 
+Run `spider --version` first. If the command is missing, [install the CLI](pages/start.md#install-the-cli) and verify it with the offline heading example.
+
 ## Save plant photos from a site
 
 Give an agent the goal, the allowed site and a destination. For example, replace the example URL with a catalog you have permission to crawl and download from.

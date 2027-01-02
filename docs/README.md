@@ -15,7 +15,7 @@
 
 ## Install and integrate
 
-- [Homebrew](homebrew.md) · Verify and install the CLI from a release.
+- [Homebrew](homebrew.md) · Install the CLI and HTTPS worker on macOS or Linux.
 - [Docker](docker.md) · Run the CLI and workers in a Linux container.
 - [Bindings and VS Code](integrations.md) · Use Python, Node.js, and Rust clients or inspect HTML in VS Code.
 - [Agents and automation](agents.md) · Handle CLI exit codes and read offline MCP results.

@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-CURRENT = "boundaries"
+CURRENT = "layouts"
 SNAPSHOTS = {
     "0.70": ("reader-0.15.0.json", "450128436334d13498d0c2977864f3bbdf86b65c5a2057bbc60094ac1bbbb40c"),
-    CURRENT: ("reader_examples/release.json", "8b6472ee90e1e27bb8e1ead45c56ba13f4bb9511ffa0e11cadbd9490ed4ed7fb"),
+    CURRENT: ("reader_examples/release-layouts.json", "0023fa1aac42258833a740cd736776ace7828081e4ccf0ec50df0b261aa22dd7"),
+    "boundaries": ("reader_examples/release.json", "8b6472ee90e1e27bb8e1ead45c56ba13f4bb9511ffa0e11cadbd9490ed4ed7fb"),
 }
 
 

@@ -189,7 +189,8 @@ priv fn focus_directory(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut 
 
 // A short, headed list can lose complete pairs near the end of a document.
 // Require an originally selected description and an uninterrupted sequence
-// of direct term/value siblings. Validate the entire list before keeping it.
+// of term/value siblings, either direct or one pair per div. Validate
+// the entire list before keeping it.
 priv fn focus_definition_list(page: bsoup.Soup, scan: FocusPage, heading: u64, index: u64, selected: [u64]) -> bool {
     let head = scan.spans[heading]
     let list = scan.spans[index]
@@ -211,13 +212,21 @@ priv fn focus_definition_list(page: bsoup.Soup, scan: FocusPage, heading: u64, i
     let term = true
     let hit = false
     let pairs = 0u64
+    let container = index
     for i in heading..scan.spans.len() {
         let part = scan.spans[i]
         if i > index && part.depth <= list.depth { break }
         if page.has_attr(part.node,"role") || page.has_attr(part.node,"contenteditable") { return false }
         if i <= index { continue }
         let tag = page.name(part.node)
-        if part.parent != index {
+        if part.parent == index && tag == "div" {
+            if !term || part.first != next || part.end <= next ||
+                (container == index && pairs != 0) { return false }
+            container = i
+            continue
+        }
+        if part.parent != container {
+            if part.parent == index { return false }
             if tag != "p" && !article_list_inline(page,part.node) { return false }
             continue
         }
@@ -227,6 +236,7 @@ priv fn focus_definition_list(page: bsoup.Soup, scan: FocusPage, heading: u64, i
             if tag != "dt" || size > 128 { return false }
         } else {
             if tag != "dd" || size < 16 || size > 256 { return false }
+            if container != index && part.end != scan.spans[container].end { return false }
             if selected[part.end] > selected[next] { hit = true }
             pairs += 1
         }

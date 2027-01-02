@@ -247,6 +247,9 @@ jobs:
       - run: python3 -I -B benchmarks/unseen/body.py --verify
       - run: python3 -IBS benchmarks/reader70.py dragnet
       - run: python3 -IBS benchmarks/reader70.py wcxb
+      - run: python3 -IBS benchmarks/reader70.py dragnet --candidate
+      - run: python3 -IBS benchmarks/reader70.py wcxb --candidate
+      - run: python3 -IBS benchmarks/reader70.py collections --candidate
       - run: python3 -I -B benchmarks/webmain/test.py
       - run: python3 -I -B benchmarks/webmain/run.py --verify benchmarks/webmain/results.json
       - run: python3 -I -B benchmarks/webmain/development.py --verify
@@ -823,6 +826,8 @@ jobs:
       - run: python3 scripts/workflows.py ./spider
       - run: python3 scripts/request.py ./spider
       - run: python3 scripts/query.py ./spider
+      - run: python3 scripts/test_cli_help.py ./spider
+      - run: python3 scripts/test_bookshop.py ./spider
       - run: python3 scripts/webmcp.py ./spider
       - run: python3 scripts/jobs.py ./spider
       - run: python3 scripts/storefront.py ./spider

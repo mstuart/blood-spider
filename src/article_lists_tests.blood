@@ -17,6 +17,24 @@ test "article keeps linked items in order between the introducing and following 
     }
 }
 
+test "article keeps linked and plain entries together in an introduced list" {
+    let start = "<article><p>$ARTICLE_LIST_LEAD</p><ol>"
+    let end = "</ol><p>$ARTICLE_LIST_TAIL</p></article>"
+    let items = ARTICLE_LIST_ITEMS.replace("<a href='/bay'>Mill Bay</a>", "<strong>Mill Bay</strong>")
+    let one_link = items.replace("<a href='/east'>East Point</a>", "East Point")
+    for group in [items.clone(), one_link.replace("<li>", "<li><p>").replace("</li>", "</p></li>")] {
+        let story = article("$start$group$end")?
+        assert story.blocks == 5
+        assert story.text == "$ARTICLE_LIST_LEAD\n\nEast Point\n\nMill Bay\n\nWest Pier\n\n$ARTICLE_LIST_TAIL"
+    }
+    for group in [items.replace("<strong>", "<strong aria-current='page'>"),
+        items.replace("Mill Bay", "Mill Bay<a href='/bay'></a>"),
+        items.replace("Mill Bay", "Read more"), items.replace("/west", "/east")] {
+        assert !article("$start$group$end")?.text.contains("East Point")
+    }
+    assert !article("$start$items</ol></article>")?.text.contains("East Point")
+}
+
 test "article link exceptions require complete ordinary lists without controls or navigation" {
     let list = "<ul>$ARTICLE_LIST_ITEMS</ul>"
     for group in [list.replace("/west", "#west"), list.replace("/west", "/east"),

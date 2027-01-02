@@ -1,0 +1,145 @@
+namespace spider
+
+// Share the global command list, including wrapped lines and repeated forms
+// such as "batch css" and "batch xpath". Only exact command names qualify.
+priv fn command_help(command: str) -> str {
+    let details = command_details(command)
+    if details.is_empty() { return "" }
+    let prefix = "  spider $command"
+    let usage = "Usage\n"
+    let selected = false
+    for line in HELP.split("\n") {
+        if !line.starts_with("    ") {
+            selected = line == prefix || line.starts_with("$prefix ")
+        }
+        if selected { usage.push("$line\n") }
+    }
+    usage.push("\n$details\n")
+    if reader_mode(command) {
+        usage.push("Use --large-file for saved HTML up to 4 MiB without a renderer.\n")
+    }
+    if command == "fetch" || command == "crawl" || command == "extract" || command == "query" {
+        usage.push(r#"
+URL options
+  --timeout-ms N   Request timeout in milliseconds (default 15000)
+  --retries N      Retries for transient failures (default 2)
+  --delay-ms N     Delay between request batches in milliseconds (default 250)
+  --cookies FILE   Persist cookies in a curl cookie jar
+  --https-pool FILE   Use a trusted HTTPS worker without cookies
+"#)
+    }
+    if command == "fetch" || command == "crawl" {
+        usage.push(r#"
+Local example
+  In one terminal, serve the bundled examples.
+    python3 -m http.server 8765 --bind 127.0.0.1 --directory examples
+  In another terminal, run
+"#)
+        if command == "fetch" {
+            usage.push("    spider fetch http://127.0.0.1:8765/original.html\n")
+        } else {
+            usage.push("    spider crawl http://127.0.0.1:8765/original.html --depth 0 --css h1\n")
+        }
+    }
+    move usage
+}
+
+priv fn command_details(command: str) -> str {
+    match command {
+        "query" => r#"Apply the steps in a JSON plan to an HTML file or HTTP(S) URL.
+Each step selects from the previous matches. The result contains count and
+values. Use --output FILE to save the JSON. For saved HTML, --repair-html
+handles duplicate attributes and common missing closing tags.
+
+Example
+  printf '%s\n' '{"steps":[{"css":"article"},{"css":".price"}]}' > plan.json
+  spider query examples/original.html --query plan.json
+
+Expect {"count":1,"values":["29.00"]}. For CSV, see spider extract --help."#,
+        "extract" => r#"Read an HTML file or HTTP(S) URL. Choose one selector, JSON schema,
+recorded snapshot, or approved memory file.
+
+  --css or --xpath     Return one row per match. Add --attr NAME for an attribute.
+  --values             Return a JSON array of strings for a direct selector.
+                       Omit --format with this option.
+  --repair-html        Repair common omissions in saved HTML for a direct selector.
+  --schema FILE        Check named fields. Use type "absolute_url" to resolve
+                       href or src against the page URL. Relative links in saved
+                       files need an absolute <base href>.
+  --format FORMAT      Choose json (default), jsonl, csv, markdown, or xml.
+  --output FILE        Save the result to a file.
+
+Examples
+  spider extract examples/original.html --css h1 --values
+  spider extract examples/original.html --schema examples/product.json --format csv
+
+The CSV includes the sku, title, and price fields from product.json.
+To save one absolute link per product, use a schema like this
+  {"rows":"article","fields":[{"name":"link","css":"h3 a","attr":"href","type":"absolute_url"}]}"#,
+        "crawl" => r#"Follow links on one origin, starting at depth 0. The defaults are
+--depth 2, --limit 50 page attempts, and --jobs 2.
+
+  --format FORMAT   Use json, jsonl, or markdown for pages. With --css, --xpath,
+                    or --schema, you can also choose csv or xml.
+  --schema FILE     Use field type "absolute_url" to resolve href or src against
+                    each page URL.
+  --paginate        Follow the next page. Add --detail CSS and --schema FILE
+                    to extract rows only from linked detail pages.
+  --output FILE     Save results to a file.
+  --stream          Write JSON Lines to stdout. Omit --output.
+  --journal DIR     Save pages with --stream. Use --resume to continue.
+
+See examples/bookshop/books.json for a paginated catalog with absolute links."#,
+        "fetch" => r#"Print the HTML of one HTTP(S) URL. Use --output FILE to save it.
+For inline JavaScript, pass a trusted adapter with --renderer FILE.mjs."#,
+        "batch" => r#"Read one JSON string of HTML per line from stdin. Inspect ok in each
+JSON reply. For batch links without BASE_URL, send objects with url and html.
+Use --large-file in reader modes for HTML over 2 MiB. Each JSON line must
+fit in 4 MiB, including quotes and escapes.
+
+Example
+  printf '%s\n' '"<h1>Fern</h1>"' | spider batch css h1"#,
+        "article" => r#"Read a story from an HTML file or HTTP(S) URL. The default JSON includes
+the body and metadata. Use --text to print the body alone.
+For saved HTML, --resolve-streams retries an empty story using embedded
+fragments without running JavaScript.
+
+Example
+  spider article examples/article.html --text"#,
+        "markdown" => r#"Convert an HTML file or HTTP(S) URL to Markdown. The default includes
+the full page. Choose --main for the main region or --focus to select
+content blocks experimentally. Check for missing links with --focus.
+
+Example
+  spider markdown examples/harbor-guide.html --main"#,
+        "discover" => r#"Find products, listings, and table rows in an HTML file or HTTP(S) URL
+without a schema. Inspect items, pagination, and issues in the JSON result.
+Check each item's evidence before relying on its fields.
+
+Example
+  spider discover examples/discover.html"#,
+        "collection" => "Read a directory or list from an HTML file or URL. Use --text for plain text\nand --filter-controls to omit likely menus, sorting links, and filters.",
+        "prose" => "Read the story body from an HTML file or URL as text or Markdown.\nUse --include-title to add a unique visible story heading when available.",
+        "jsonld" => "Read embedded JSON-LD from an HTML file or URL. Use --type to filter items.",
+        "xpath" => "Evaluate an XPath expression on a file or URL with Python 3 and lxml.\nUse --xml to parse XML. The default parser reads HTML.",
+        "shell" => "Open an HTML file or URL and try css h1, xpath //h1, or a JSON query plan.\nEnter quit to finish.",
+        "request" => "Send the HTTP request in a trusted JSON plan and inspect the response.",
+        "run" => "Crawl the starting URLs in a trusted JSON plan and stream verified rows.",
+        "browser" => "Run a trusted JSON plan in Chromium to interact with a JavaScript page.",
+        "seeds" => "Read URLs from a saved sitemap, feed, or CSV file and print a JSON array.",
+        "catalog" => "Collect product variants from a public storefront and print a JSON array.",
+        "inspect" => "Create an HTML report from a saved page. Optionally check a schema or snapshot.",
+        "worker" => "Read pipeline requests as JSON Lines from stdin. Only use trusted seed URLs.",
+        "frontier" => "Manage a persistent crawl queue. Enqueue one URL per line from stdin,\nrun work to visit queued URLs, then export the results as JSON Lines.",
+        "learn" => "Combine 2 to 8 reviewed version 2 snapshots into a memory file.",
+        "refresh" => "Check a URL for changes using a local cache. Use --output to save the HTML\neven when the server confirms the page is unchanged.",
+        "audit" => "Check a schema against a saved crawl journal offline. Set --min-coverage\nto require a percentage of pages with verified rows.",
+        "export" => "Read a saved crawl journal offline and write JSON Lines to stdout.",
+        "record" => "Save HTML, schema, and verified rows from a file or URL. Snapshots omit the page URL. For absolute_url, use absolute links or an absolute <base href> in the HTML.",
+        "replay" => "Extract rows from a saved snapshot offline. Use --schema to try a new schema.\nChoose --format json|jsonl|csv|markdown|xml or save results with --output FILE.",
+        "test" => "Check expected rows against the snapshot HTML or a new file with --against.\nThe command exits with code 1 if the rows changed.",
+        "diff" => "Compare the schemas and expected rows of two saved snapshots offline.",
+        "mcp" => "Serve offline MCP tools over standard input and output. Use --origin to\nallow GET requests on one origin.",
+        _ => "",
+    }
+}

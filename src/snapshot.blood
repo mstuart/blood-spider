@@ -54,7 +54,7 @@ pub fn read_snapshot(text: str) -> Snapshot fails { InputError } {
 // row label or a different duplicate flag. Replay those rules only to check
 // old evidence. Never use the weaker result for matching the current page.
 priv fn legacy_column_rows(doc: Document, plan: PreparedContract) -> Vec<Row> fails { ExtractError } {
-    resolve_fields(doc.page,plan.spec,plan.compiled,[],0,Map.new(),false,Map.new(),true)?
+    resolve_fields(doc.page,plan.spec,plan.compiled,[],0,"",Map.new(),false,Map.new(),true)?
 }
 
 // Version 1 lacked identity markers and stored projected attributes in

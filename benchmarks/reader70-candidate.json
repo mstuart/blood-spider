@@ -1,0 +1,20 @@
+{
+  "before_sha256": "168886620471009176a9afae28293b9becbed40940d7d2b0569f92005a13323a",
+  "after_sha256": "ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0",
+  "dragnet": {
+    "dev_index": 35,
+    "row": [1000, 17, 64, 0, "ok", "ad1d22b9bcc41c01e720f2a80a9054b8e17c0c2d20da1f88de8fe915d1f80102"],
+    "dev_f1": 0.9520357016719939
+  },
+  "wcxb": {
+    "id": "0233",
+    "row": [3840, 58, 6, 3818, 77, 25, 0, 5, 1, "ok", "cf4d1d70ec474c15d7d63acca0333a10d7924f32c055bf8ee456ce49fcd96abc"],
+    "word_f1": 0.9604937800315966
+  },
+  "collections": {
+    "evaluation_id": "0823",
+    "row": [1151, 300, 2, 1136, 312, 14, 0, 5, 0, "ok", "df1aefb5135ee5fcd5218756ad0f8fb4a2e43d0ba87767a97e9b850cfb77a915"],
+    "article_word_f1": 0.5333282048546888,
+    "article_large_word_f1": 0.5333849521024473
+  }
+}

@@ -58,6 +58,7 @@ priv const HELP: str = r#"spider 0.70.0 — extract web data and detect selector
   spider diff BEFORE AFTER
   spider mcp [--origin URL]
 
+Use spider COMMAND --help or spider help COMMAND for one command.
 INPUT is an HTML file or an HTTP(S) URL. Record saves a self-contained test.
 With --collections, add --filter-controls to omit likely menus, sorting and filters.
 With markdown, --focus selects content blocks experimentally. Use it without --main.

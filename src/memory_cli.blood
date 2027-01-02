@@ -31,7 +31,7 @@ priv fn memory_cli(cfg: Options) -> u8
     let text = read_file(cfg.memory, MEMORY_BYTES)?
     let memory = try { read_memory(text)? } catch { e => fail memory_problem(e) }
     let page = one_page(cfg)?
-    let rows = try { extract_memory(page.html, memory, cfg.recover_at)? } catch {
+    let rows = try { extract_memory(page.html, memory, cfg.recover_at, page.url)? } catch {
         ExtractError.Rows | ExtractError.Key => fail Problem { message: "memory row keys changed, missing or ambiguous", code: 1 },
         e => fail problem("cannot check memory ($e)"),
     }

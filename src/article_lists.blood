@@ -63,7 +63,7 @@ priv fn note_article_list(page: bsoup.Soup, list: bsoup.Node, start: u64, mut li
         if !(page.kind(item) is .Tag) { continue }
         if i == end || page.name(item) != "li" || !article_list_visible(page, item) { return }
         let line = lines[i]
-        if line.links == 0 || line.listed || line.preview || !useful_passage(line, true) || reading_notice(line) { return }
+        if line.listed || line.preview || !useful_passage(line, true) || reading_notice(line) { return }
         let tag = "li"
         let found = false
         for part in page.descendants(item) {
@@ -80,10 +80,12 @@ priv fn note_article_list(page: bsoup.Soup, list: bsoup.Node, start: u64, mut li
             if found || href.contains("#") || !discovery_url(href) || !paths.insert(move href) { return }
             found = true
         }
-        if !found || line.tag != tag { return }
+        // Some entries have no destination. An empty anchor beside plain
+        // text still fails the visible-link check for the whole list.
+        if found != (line.links > 0) || line.tag != tag { return }
         i += 1
     }
-    if i != end { return }
+    if i != end || paths.len() == 0 { return }
     for j in start..end { lines[j].linked_item = true }
 }
 

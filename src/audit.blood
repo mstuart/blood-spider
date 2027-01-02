@@ -43,10 +43,10 @@ priv fn audit_finding(mut field: FieldAudit, status: str) {
     else { field.other += 1 }
 }
 
-priv fn audit_page(plan: PreparedContract, html: str, mut audit: JournalAudit) fails { ExtractError } {
+priv fn audit_page(plan: PreparedContract, html: str, mut audit: JournalAudit, page_url: str = "") fails { ExtractError } {
     let position = audit.pages
     audit.pages += 1
-    let rows = try { plan.extract(html, [])? } catch {
+    let rows = try { plan.extract(html, [], page_url)? } catch {
         ExtractError.Rows => { audit.unmatched += 1; return },
         ExtractError.Key => {
             audit.key_errors += 1
@@ -83,7 +83,7 @@ pub fn audit_journal(dir: str, plan: PreparedContract) -> JournalAudit
     loop {
         let item = reader.next_page()?
         let .Some(page) = item else { break }
-        audit_page(plan, page.html, mut audit)?
+        audit_page(plan, page.html, mut audit, page.url)?
     }
     move audit
 }

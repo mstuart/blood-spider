@@ -1,0 +1,198 @@
+{
+  "articles": {
+    "pages": 181,
+    "output_sha256": "97a020171ce9231b3ab8a55c9ef3909046c5a3e5af467c3aa4a0a62d5efee2ec",
+    "previous_sha256": "97a020171ce9231b3ab8a55c9ef3909046c5a3e5af467c3aa4a0a62d5efee2ec",
+    "non_ok": 0,
+    "status_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "resolved": {},
+    "changes": [],
+    "previous_f1": 0.978746333,
+    "scores": {
+      "f1": 0.978746333,
+      "precision": 0.9706739504,
+      "recall": 0.9869541058,
+      "accuracy": 0.3535911602,
+      "empty": 0,
+      "pages": 181,
+      "abstained": 0,
+      "errors": 0
+    }
+  },
+  "snippets": {
+    "pages": 1018,
+    "output_sha256": "0f82994dcaf02d61199b35491bde8f5a8a05514844d504aa1f2772497807b70e",
+    "previous_sha256": "039fef63aa91dcf4585156a3b708802b406384566f224440473a37d74841a3f7",
+    "non_ok": 5,
+    "status_sha256": "1f2d0ddddc3f7b7edf8808e523f8b2b794554044513dbe4de16804982f600595",
+    "resolved": {
+      "93527797e0ab488f99823606e81da4e4a4cfbbec90587ec00440c2e97272fa0c": "exit 2"
+    },
+    "changes": [
+      {
+        "index": 267,
+        "before": [
+          0,
+          0,
+          3,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "output_sha256": "3dbd247e96732777f96b342c7d04535e5267b717659ee6219a63c7869e5075ae"
+      },
+      {
+        "index": 400,
+        "before": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "output_sha256": "46c1b123d220240b96872e861a9b927f57bf18594500a87338ecae8abd001c64"
+      },
+      {
+        "index": 499,
+        "before": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "output_sha256": "7f897e1810b007e99e8c3b8ae339a8a447c2820974e1959484b614ee7c76678f"
+      },
+      {
+        "index": 851,
+        "before": [
+          1,
+          0,
+          2,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "output_sha256": "71c47842ccc5b0118156731c44619d945b4c46b1d692a2d36856cf642564c83e"
+      },
+      {
+        "index": 891,
+        "before": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          2
+        ],
+        "output_sha256": "cd528ed071f97bbcd72c8e914c57be419b875f77a06ddc9f419823bc217996fc"
+      },
+      {
+        "index": 987,
+        "before": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "after": [
+          3,
+          0,
+          0,
+          3
+        ],
+        "output_sha256": "683553794532dbfc8827e6b2419b62a0c5f00071c457d796d1f8cc69c2d146f9"
+      }
+    ],
+    "previous_f1": 0.9330928173,
+    "scores": {
+      "pages": 1018,
+      "tp": 2850,
+      "fp": 272,
+      "fn": 129,
+      "tn": 2538,
+      "precision": 0.9128763613,
+      "recall": 0.9566968781,
+      "accuracy": 0.9307306961,
+      "f1": 0.93427307,
+      "empty": 5,
+      "abstained": 5,
+      "errors": 0
+    }
+  },
+  "readability": {
+    "pages": 134,
+    "output_sha256": "99649208e32d5a2bc1f54700799537db36354fa204c33e09e5475c4b4de90069",
+    "previous_sha256": "3d5ed57dcf43c6bcb97ed4a95b678349ddf36795cb40c7c202457aed0dde2291",
+    "non_ok": 4,
+    "status_sha256": "c2b467c41d8a422659a4708e91940367de3545f22b6c3f59f5187f9e7ae39174",
+    "resolved": {},
+    "changes": [
+      {
+        "index": 56,
+        "before": [
+          2826,
+          3,
+          10,
+          0
+        ],
+        "after": [
+          2836,
+          0,
+          0,
+          1
+        ],
+        "output_sha256": "b0068b84be348300097067f8863fbd8a0f98fdcf63eb702992372499c50e1081"
+      },
+      {
+        "index": 57,
+        "before": [
+          2826,
+          3,
+          10,
+          0
+        ],
+        "after": [
+          2836,
+          0,
+          0,
+          1
+        ],
+        "output_sha256": "b0068b84be348300097067f8863fbd8a0f98fdcf63eb702992372499c50e1081"
+      }
+    ],
+    "previous_f1": 0.9392923779,
+    "scores": {
+      "f1": 0.9393281611,
+      "precision": 0.9733486143,
+      "recall": 0.9076055574,
+      "accuracy": 0.171641791,
+      "empty": 4,
+      "exact": 23,
+      "abstained": 4,
+      "errors": 0
+    }
+  }
+}

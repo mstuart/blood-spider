@@ -13,6 +13,10 @@ Run `spider --version`. If the command is missing, replace `spider` with [`npx -
 
 For a local checkout, replace `spider` with `./spider` from the project root. Build with Blood 0.0.27 using `blood pkg fetch` and `blood build --release --frozen -o spider`. The library uses the native engine.
 
+## Export a paginated catalog
+
+For an authorized listing, start with `./spider fetch URL`. Inspect a repeated card and the next-page link. The unreleased CLI supports `./spider crawl --help` and the [bookshop schema](https://github.com/mstuart/blood-spider/blob/main/examples/bookshop/books.json). Copy the schema and match its selectors to the page. Use the `absolute_url` type on an attribute to resolve links on each listing. Limit the first crawl to two pages with `--follow 'li.next a' --depth 1 --limit 2` using the site's next-page selector. Save CSV with `--schema books.json --format csv --output books.csv` to a new path. Verify keys, statuses and counts by source. Report the limits and any failed checks. See the [worked example](https://github.com/mstuart/blood-spider/blob/main/examples/README.md#export-a-paginated-catalog).
+
 ## Save a set of photos
 
 For a request like “save all plant photos,” inspect the approved HTML with `./spider fetch URL`. Identify a selector from repeated image markup. Never infer image content from a filename alone. Run `python3 examples/photos.py URL --css 'figure.plant img'` with the actual selector. Check the preview for logos, duplicate subjects and irrelevant images. If the user requested files, repeat with `--output NEW_DIRECTORY`. Verify each file against `manifest.json`. Report the number saved, skipped pages, excluded references, depth and page limit. Flag ambiguous matches and any coverage gaps. Use the [photo guide](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#save-plant-photos-from-a-site) for installation and limits.

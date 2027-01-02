@@ -1,10 +1,27 @@
 # Use Blood Spider with an agent
 
-[Save plant photos](#save-plant-photos-from-a-site), [check a scraped price](#check-a-saved-page), or [rank saved articles for review](#prioritize-files-for-review).
+[Export a catalog](#export-a-paginated-catalog), [save plant photos](#save-plant-photos-from-a-site), [check a scraped price](#check-a-saved-page), or [rank saved articles for review](#prioritize-files-for-review).
 
 Run `spider --version` first. If the command is missing, [install the CLI](pages/start.md#install-the-cli) and verify it with the offline heading example.
 
-For the library, Friday ferry, and article review examples, [build the CLI](pages/start.md#build-the-cli) from the same checkout as the examples. The release and the experimental reader both report `spider 0.70.0`.
+For the bookshop, library, Friday ferry, and article review examples, [build the CLI](pages/start.md#build-the-cli) from the same checkout as the examples. The release and the experimental reader both report `spider 0.70.0`.
+
+## Export a paginated catalog
+
+Give the agent the starting URL, the fields, the page limit and the file you want.
+
+> Use Blood Spider to collect the first two pages of this bookshop. Save each full title, price and absolute detail link to books.csv. Stay on this origin. Read only the listings. Tell me how many rows came from each page and flag any failed checks.
+
+Try the [local bookshop](https://github.com/mstuart/blood-spider/blob/main/examples/README.md#export-a-paginated-catalog) with the unreleased CLI. Start its local server, then run this from the project root.
+
+```sh
+./spider crawl http://127.0.0.1:8765/ --follow 'li.next a' --depth 1 --limit 2 \
+  --schema examples/bookshop/books.json --format csv --output books.csv
+```
+
+Expect two rows from the first listing and one from the second. Check `_source`, `_key` and `_status` before reporting success. The third link should include `/catalogue/` exactly once and end in `?edition=2`. Spider reads the detail URL from the card without visiting it.
+
+For another site, inspect a listing first. Copy the schema and change the selectors to match its HTML. Run `./spider extract --help` for a one-field example. Only the unreleased CLI supports command help and [absolute URL fields](pages/api.md#resolve-relative-links).
 
 ## Save plant photos from a site
 

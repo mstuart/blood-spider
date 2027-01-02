@@ -331,6 +331,7 @@ Run \`./spider extract examples/changed.html --baseline examples/regression.json
 
 - [Install the CLI](${page("start")}#install-the-cli)
 - [Try the offline examples](${page("examples")})
+- [Export a paginated catalog with absolute links (unreleased)](${page("agents")}#export-a-paginated-catalog)
 - [Save plant photos and their sources](${page("agents")}#save-plant-photos-from-a-site)
 - [Choose a Markdown reader](${page("api")}#choose-a-markdown-reader)
 - [Check a price against the service it belongs to](${page("agents")}#keep-a-price-with-its-service)

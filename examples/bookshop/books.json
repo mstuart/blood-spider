@@ -1,0 +1,15 @@
+{
+  "rows": "article.product_pod",
+  "key": "link",
+  "fields": [
+    { "name": "title", "css": "h3 a", "attr": "title" },
+    { "name": "price", "css": ".price_color" },
+    {
+      "name": "link",
+      "css": "h3 a",
+      "attr": "href",
+      "type": "absolute_url",
+      "witness": ".image_container a"
+    }
+  ]
+}

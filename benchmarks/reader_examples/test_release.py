@@ -14,7 +14,7 @@ from time_reader import runner
 
 class ReplayTests(unittest.TestCase):
     def test_reviewed_change(self):
-        old, new = snapshot("0.70"), snapshot()
+        old, new = snapshot("0.70"), snapshot("boundaries")
         for key in ("articles", "readability"):
             self.assertEqual(new[key], old[key])
         a, b = old["snippets"], new["snippets"]
@@ -32,6 +32,23 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(a["scores"][key], b["scores"][key])
         tp, fp, fn = (b["scores"][key] for key in ("tp", "fp", "fn"))
         self.assertEqual(b["scores"]["f1"], round(2 * tp / (2 * tp + fp + fn), 10))
+
+    def test_layout_replay(self):
+        old, new = snapshot("boundaries"), snapshot()
+        for key in ("articles", "snippets"):
+            self.assertEqual(old[key], new[key])
+        a, b = old["readability"], new["readability"]
+        for key in ("pages", "non_ok", "status_sha256", "resolved"):
+            self.assertEqual(a[key], b[key])
+        self.assertEqual([r["index"] for r in b["changes"]], [56, 57])
+        self.assertEqual(len({r["output_sha256"] for r in b["changes"]}), 1)
+        for row in b["changes"]:
+            self.assertEqual(row["before"], [2826, 3, 10, 0])
+            self.assertEqual(row["after"], [2836, 0, 0, 1])
+        self.assertEqual(b["scores"]["exact"], a["scores"]["exact"] + 2)
+        self.assertGreater(b["scores"]["f1"], a["scores"]["f1"])
+        for key in ("empty", "errors"):
+            self.assertEqual(a["scores"][key], b["scores"][key])
 
     def test_timer_checks_the_full_report(self):
         for name, build in (("0.70", "base"), ("boundaries", "combined")):

@@ -32,8 +32,8 @@ priv fn read_spec(text: str) -> Contract fails { Problem } {
     try { parse_contract(text)? } catch { e => fail problem("invalid schema ($e)") }
 }
 
-priv fn checked_rows(html: str, spec: Contract, prior: [Row]) -> Vec<Row> fails { Problem } {
-    try { extract(html, spec, prior)? } catch {
+priv fn checked_rows(html: str, spec: Contract, prior: [Row], source: str) -> Vec<Row> fails { Problem } {
+    try { extract(html, spec, prior, source)? } catch {
         ExtractError.Rows => fail Problem { message: "no rows matched", code: 1 },
         ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
         e => fail problem("cannot extract fields ($e)"),
@@ -91,7 +91,7 @@ priv fn save_fixture(cfg: Options) -> u8
 }
 
 priv fn emit_rows(mut writer: Writer, source: str, html: str, spec: Contract, prior: [Row]) fails { Problem } {
-    let rows = checked_rows(html, spec, prior)?
+    let rows = checked_rows(html, spec, prior, source)?
     if !prior.is_empty() && !same_keys(prior, rows.view_of()) { fail Problem { message: "row keys changed, run test --against to see added and removed rows", code: 1 } }
     for row in rows {
         append_row(mut writer, source, row, spec) ?? fail problem("result too large")
@@ -218,7 +218,7 @@ priv fn run_cli(cfg: Options) -> u8
             let page = one_page(cfg)?
             if cfg.recover_at == 0 { emit_rows(mut writer, page.url, page.html, spec, snap.expected.view_of())? }
             else {
-                let rows = try { recover(page.html, spec, snap.expected.view_of(), cfg.recover_at)? } catch {
+                let rows = try { recover(page.html, spec, snap.expected.view_of(), cfg.recover_at, page.url)? } catch {
                     ExtractError.Rows | ExtractError.Key => fail Problem { message: "row keys changed or missing", code: 1 },
                     e => fail problem("recovery failed ($e)"),
                 }
@@ -248,7 +248,7 @@ priv fn run_cli(cfg: Options) -> u8
             else if selection is .Rows(plan) {
                 // Index pages often have no product rows. Skip those pages only.
                 // A matching row with a failed contract must still fail the run.
-                let rows = try { plan.extract(page.html, [])? } catch {
+                let rows = try { plan.extract(page.html, [], page.url)? } catch {
                     ExtractError.Rows => {
                         if cfg.command == "crawl" { continue }
                         fail Problem { message: "no rows matched", code: 1 }
@@ -278,6 +278,12 @@ priv fn dispatch_cli() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs, std
     while std.sys.Env.arg(args.len()) is .Some(arg) {
         if args.len() >= 144 || arg.len() > 8192 { std.sys.Stdio.eprintln("spider: too many or oversized arguments"); return 2 }
         args.push(arg.clone())
+    }
+    // Match only complete help requests. A positional "help" or "-h" can be a file.
+    if args.len() == 2 && (args[1] == "--help" || args[0] == "help") {
+        let topic = if args[0] == "help" { args[1] } else { args[0] }
+        let text = command_help(topic)
+        if !text.is_empty() { return write_result("", text, 0) ?? 2 }
     }
     if !args.is_empty() && args[0] == "frontier" {
         return provide { http.Client.Reactor(pool_config()) } {

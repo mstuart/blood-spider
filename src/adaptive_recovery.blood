@@ -98,7 +98,7 @@ priv fn label_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, f
             // A wrapper with its own different projected attribute is a
             // competing observation, even if its child looks plausible.
             if !col.attr.is_empty() && page.has_attr(hit, col.attr) &&
-                read_data(page, hit, col.attr)? != read_data(page, node, col.attr)? { return .None }
+                read_data(page, hit, col, labels.base)? != read_data(page, node, col, labels.base)? { return .None }
             evidence.push(", selector moved to parent")
         } else {
             if !col.attr.is_empty() && !page.has_attr(hit, col.attr) { return .None }
@@ -109,11 +109,11 @@ priv fn label_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, f
         }
     }
     if active.len() < hits.len() { evidence.push(", excluded inactive or secondary selector hits") }
-    return corroborate(page, scope, node, field, col, fp, evidence, labels.compact)?
+    return corroborate(page, scope, node, field, col, fp, evidence, labels)?
 }
 
 priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field: Field, col: CompiledField,
-    fp: Fingerprint, reason: str, compact: bool) -> Option<Finding> fails { ExtractError } {
+    fp: Fingerprint, reason: str, labels: Labels) -> Option<Finding> fails { ExtractError } {
     if col.attr.is_empty() && inactive_text(page, node) { return .None }
     let evidence = reason.clone()
     if col.witness is .Some(witness) {
@@ -126,9 +126,9 @@ priv fn corroborate(page: bsoup.Soup, scope: bsoup.Node, node: bsoup.Node, field
         if proof.len() > 1 { evidence.push(", excluded inactive witness copies") }
         evidence.push(", witness selects replacement")
     }
-    let value = read_data(page, node, col.attr)?
+    let value = read_data(page, node, col, labels.base)?
     if !valid_data(field.kind, value) { return .None }
-    if compact {
+    if labels.compact {
         return .Some(Finding { name: field.name.clone(), value: move value, status: "recovered", confidence: 75 })
     }
     let css = suggested_css(page, scope, node, fp)
@@ -164,5 +164,5 @@ priv fn matching_copies(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, nod
     let .Some(next) = page.next_sibling(left) else { return false }
     if next != right && (!(page.kind(next) is .Text) || !page.data(next).to_owned().trim().is_empty() ||
         page.next_sibling(next) != .Some(right)) { return false }
-    read_data(page, node, col.attr)? == read_data(page, other, col.attr)?
+    read_data(page, node, col, labels.base)? == read_data(page, other, col, labels.base)?
 }

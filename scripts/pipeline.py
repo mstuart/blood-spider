@@ -62,6 +62,7 @@ class Fixture(BaseHTTPRequestHandler):
             if path == "/a":
                 text += '<a href="/blocked">No</a><a href="/drop">Skip</a>'
             if path == "/custom":
+                text = text.replace("</article>", '<img src="./photo.jpg"></article>')
                 text += ('<a class="page" href="/wrong" data-url="/chosen">Next</a>'
                          '<a class="page" href="/fallback">Missing</a>'
                          '<a data-url="/ignored">Other</a>')
@@ -1050,6 +1051,9 @@ async def process(data, source, key):
         # One-shot and persistent workers must honor the same attribute.
         # Missing data-url never falls back to href.
         plan["crawl"] = dict(crawl, follow=".page", follow_attr="data-url")
+        plan["schema"]["fields"].append({
+            "name": "photo", "css": "img::attr(src)", "type": "absolute_url", "required": False,
+        })
         for mode in ([], ["--persistent"]):
             db = Path(directory, "custom-persistent.db" if mode else "custom.db")
             before = left.counts.copy()
@@ -1057,7 +1061,10 @@ async def process(data, source, key):
             run("work", db, "--spider", exe, "--workers", "1", *mode)
             records = [json.loads(line) for line in run("export", db).splitlines()]
             assert [r["key"] for r in records] == ["CHOSEN", "CUSTOM"], records
+            assert records[0]["data"]["photo"] is None
+            assert records[1]["data"]["photo"] == left.url + "/photo.jpg"
             assert left.counts - before == Counter({"/robots.txt": 1, "/custom": 1, "/chosen": 1})
+        plan["schema"]["fields"].pop()
         plan["crawl"] = crawl
 
         db = Path(directory, "claims.db")

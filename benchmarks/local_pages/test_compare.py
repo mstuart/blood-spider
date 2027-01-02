@@ -208,6 +208,22 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual({row["id"]: row for row in actual["rows"]}, expected["rows"])
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
+    def test_layouts(self):
+        import diff
+
+        folder = HERE / "layouts"
+        before, after = (diff.load(folder / name) for name in ("before.json", "after.json"))
+        self.assertEqual(before["spider_sha256"], "168886620471009176a9afae28293b9becbed40940d7d2b0569f92005a13323a")
+        self.assertEqual(after["spider_sha256"], "ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0")
+        changed = diff.diff(before, after)["changed"]
+        self.assertEqual({c["id"] for c in changed}, {"villages-mixed-links", "lamp-grouped"})
+        for row in changed:
+            self.assertEqual(row["after"], {"status": "ok", "word": 1.0, "four": 1.0})
+            for metric in ("word", "four"):
+                self.assertLess(row["before"][metric], row["after"][metric])
+        self.check_local_rows(folder, after)
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_field_notes(self):
         import diff
 

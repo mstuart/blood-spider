@@ -12,6 +12,7 @@ Run `./spider extract examples/changed.html --baseline examples/regression.json`
 
 - [Install the CLI](pages/start.md#install-the-cli)
 - [Try the offline examples](../examples/README.md)
+- [Export a paginated catalog with absolute links (unreleased)](agents.md#export-a-paginated-catalog)
 - [Save plant photos and their sources](agents.md#save-plant-photos-from-a-site)
 - [Choose a Markdown reader](pages/api.md#choose-a-markdown-reader)
 - [Check a price against the service it belongs to](agents.md#keep-a-price-with-its-service)

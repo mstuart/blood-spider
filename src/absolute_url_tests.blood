@@ -1,0 +1,60 @@
+namespace spider
+
+test "absolute_url resolves per page and projection without changing raw fields" {
+    let plan = parse_prepared(r#"{"fields":[{"name":"link","css":"a::attr(href)","type":"absolute_url"},{"name":"photo","xpath":"//img/@src","type":"absolute_url"},{"name":"raw","css":"a","attr":"href"},{"name":"legacy","css":"a","attr":"href","type":"url"}]}"#)?
+    let html = "<a href='/p?x=1&amp;y=2#part'>Item</a><img src='../pic.png'>"
+    let rows = plan.extract(html, [], "https://SHOP.test:443/list/items/page")?
+    assert verified(rows.view_of())
+    assert rows[0].fields[0].value == "https://shop.test/p?x=1&y=2"
+    assert rows[0].fields[1].value == "https://shop.test/list/pic.png"
+    assert rows[0].fields[2].value == "/p?x=1&y=2#part"
+    assert rows[0].fields[3].value == rows[0].fields[2].value
+    let next = plan.extract(html, [], "http://other.test/a/b")?
+    assert next[0].fields[1].value == "http://other.test/pic.png"
+    assert plan.extract(html, [])?[0].fields[0].status == "invalid"
+}
+
+test "absolute_url uses the first HTML base and compares normalized keys and witnesses" {
+    let plan = parse_prepared(r#"{"rows":"li","key":"link","fields":[{"name":"link","css":"a","attr":"href","witness":"span","type":"absolute_url"}]}"#)?
+    let base = "<base href='../items/'><base href='https://ignored.test/'>"
+    let row = "<li><a href='./1'>item</a><span href='/items/1'></span></li>"
+    let url = "https://shop.test/a/page"
+    let saved = plan.extract("$base$row", [], url)?
+    assert saved[0].key == "https://shop.test/items/1"
+    let again = row.replace("./1", "https://shop.test:443/items/1#section")
+    assert plan.recover(again, saved.view_of(), 75, url)?[0].key == saved[0].key
+    assert (try plan.extract("$base$row$again", [], url)) is .Err(ExtractError.Key)
+    assert (try plan.extract(row, [], url)) is .Err(ExtractError.Key)
+}
+
+test "absolute_url rejects unsupported, ambiguous and unresolvable references" {
+    let field = Field { name: "link", css: "a::attr(href)", kind: "absolute_url" }
+    let plan = prepare(Contract { fields: [field.clone()] })?
+    assert (try prepare_field(Field { name: "link", css: "a", kind: "absolute_url" })) is .Err(ExtractError.Contract)
+    let url = "https://shop.test/items/1"
+    for ref in ["", "javascript:void(0)", "data:,x", "mailto:x", "http:bad", "//u@host.test",
+        "https://u:p@host.test/", "https://host.test:0/", "///bad", "/bad%QQ", "/bad%QQ/../ok", "item#%Q", "a\\b"] {
+        let result = plan.extract("<a href='$ref'>link</a>", [], url)?
+        assert result[0].fields[0].status == "invalid" && result[0].fields[0].value.is_empty()
+    }
+    let html = "<a href='item'>link</a>"
+    assert (try select_values(html, field)) is .Err(ExtractError.Value)
+    assert (try select_values("<base href='data:,x'>$html", field, url)) is .Err(ExtractError.Value)
+    assert select_values("<a href='//cdn.test/item'></a>", field, url)?[0] == "https://cdn.test/item"
+    assert select_values("<a href='?page=2'></a>", field, url)?[0] == "https://shop.test/items/1?page=2"
+}
+
+test "absolute_url snapshot replay requires self-contained values and resolves recovery candidates" {
+    let schema = r#"{"fields":[{"name":"link","css":"a.item","attr":"href","type":"absolute_url"}]}"#
+    let link = "<a class=item id=sku href='item'>link</a>"
+    let rejected: Option<Snapshot> = try record(link, schema)
+    assert rejected is .None
+    let snap = record("<base href='https://shop.test/p/'>$link", schema)?
+    let saved = read_snapshot(std.json.encode(snap))?
+    assert saved.expected[0].fields[0].value == "https://shop.test/p/item"
+    let moved = "<a id=sku href='./next'>link</a>"
+    let spec = parse_contract(schema)?
+    let rows = recover(moved, spec, saved.expected.view_of(), 75, "https://shop.test/q/list")?
+    assert rows[0].fields[0].status == "recovered"
+    assert rows[0].fields[0].value == "https://shop.test/q/next"
+}

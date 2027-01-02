@@ -2,6 +2,7 @@
 
 Choose a task and run it on the saved HTML. The commands work offline.
 
+- [Export a paginated catalog](#export-a-paginated-catalog) with full titles, prices and absolute links.
 - [Catch a crossed-out price](#catch-a-crossed-out-price) when a selector still matches.
 - [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
 - [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
@@ -18,9 +19,45 @@ Run the commands from the directory that contains `examples/`. If you use npm, P
 
 - If you downloaded the native CLI archive, it already contains the sample files. Extract it and open the folder that contains the executable.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
-- For the unreleased reader, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#build-the-cli) in the same checkout as the examples. Use this build for the library, Friday ferry, saved shoreline guide, and article review examples.
+- For the unreleased reader, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#build-the-cli) in the same checkout as the examples. Use this build for the bookshop, library, Friday ferry, saved shoreline guide, and article review examples.
 
 In PowerShell, replace `./spider` with `.\spider.exe`. Run `./spider --version` to check your setup. The release and the experimental build both report `spider 0.70.0`.
+
+## Export a paginated catalog
+
+Save three books from two listings in one CSV. Use the **unreleased build** and Python 3 to serve the example locally. The published 0.70.0 CLI doesn't support the `absolute_url` field yet.
+
+Start the bookshop in one terminal. Leave it running while you crawl the catalog.
+
+```sh
+python3 -m http.server 8765 --bind 127.0.0.1 --directory examples/bookshop
+```
+
+In a second terminal at the project root, run the crawl. Choose a new output name if you already have a `books.csv`.
+
+```sh
+./spider crawl http://127.0.0.1:8765/ \
+  --follow 'li.next a' --depth 1 --limit 2 \
+  --schema examples/bookshop/books.json --format csv --output books.csv
+```
+
+Open `books.csv`. Expect three rows with `_status` set to `ok`. Here are the three fields from [books.json](bookshop/books.json).
+
+| Title | Price | Link |
+| --- | --- | --- |
+| Field Notes from the Estuary | £18.50 | `http://127.0.0.1:8765/catalogue/estuary.html` |
+| Reading Lights | £9.75 | `http://127.0.0.1:8765/catalogue/lights.html` |
+| Tides, Second Edition | £12.00 | `http://127.0.0.1:8765/catalogue/tides.html?edition=2` |
+
+Check `_source` on the third row. It ends in `/catalogue/page-2.html`, so Spider resolves `tides.html` inside `/catalogue/`. The query stays in the link. The first row's `#cover` fragment drops out. Each `_key` is the resolved link. Stop the server with Ctrl+C.
+
+### Adapt the crawl to another catalog
+
+1. Inspect an authorized listing with `./spider fetch URL`. Find the repeated card, its title link, the price and the next-page link.
+2. Change `rows` and the field selectors in a copy of the schema. In this example, the visible titles end in an ellipsis. The `title` attribute contains the full name. The `witness` checks that the preview link leads to the same book. Remove it if the site has no second link.
+3. Set `--follow` to the next-page selector. Only that link gets followed. Start with two pages and inspect both sources before raising the limits.
+
+A missing or duplicate key stops extraction. If the preview and title disagree, inspect the field checks in JSON before using the row. For more options, run `./spider crawl --help`.
 
 ## Catch a crossed-out price
 

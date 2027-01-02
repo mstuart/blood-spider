@@ -156,7 +156,7 @@ priv fn run_seed(seed: JobSeed, deduplicate: bool, worker_id: u64, mut seen: std
         let item = try { stream.next_page()? } catch { e => fail problem("crawl failed ($e)") }
         let .Some(page) = item else { break }
         stats.pages += 1
-        let rows = try { extract(page.html, seed.schema, [])? } catch {
+        let rows = try { extract(page.html, seed.schema, [], page.url)? } catch {
             ExtractError.Rows => continue,
             ExtractError.Key => fail Problem { message: "missing, ambiguous or duplicate key", code: 1 },
             e => fail problem("cannot extract fields ($e)"),

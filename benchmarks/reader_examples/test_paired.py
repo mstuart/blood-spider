@@ -53,6 +53,13 @@ class PairedTests(unittest.TestCase):
             reports[name]["cpu"] = 4
         reports["articles"]["changes"]["default"].pop("0027")
         reports["mixed"]["groups"]["mixed_sites"]["changes"]["after"].clear()
+        # One changed article occurs in all three matched measurements.
+        page = reports["replay"]["ids"][0]
+        row = list(reports["replay"]["rows"]["article"][0])
+        row[-1] = "a" * 64
+        reports["articles"]["changes"]["default"][page] = row
+        for name in ("replay", "go"):
+            reports[name]["rows"]["article"][0] = row
         regions = reports["regions"]
         first = paired.load(paired.BENCH / "regions/results.json")["rows"]
         sample = set(paired.efficiency.sample(first))
@@ -73,6 +80,12 @@ class PairedTests(unittest.TestCase):
             self.assertEqual(saved["cpu"], 4)
             self.assertEqual(saved["regions"]["changes"], {changed: rows[changed], reverted: None})
             paired.check_overlap(saved)
+            for name in ("replay", "go"):
+                delta = saved[name].pop("article_changes")
+                self.assertEqual(delta, {page: row})
+                with self.assertRaisesRegex(ValueError, "article replay drift"):
+                    paired.check_overlap(saved)
+                saved[name]["article_changes"] = delta
             for name, report in reports.items():
                 self.assertEqual(paired.reconstruct(name, saved[name], build, saved["cpu"]), report)
                 with self.assertRaisesRegex(ValueError, "differs from the measured report"):

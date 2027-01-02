@@ -1,0 +1,30 @@
+[
+  {
+    "id": "villages-mixed-links",
+    "site": "waterway",
+    "kind": "article",
+    "html": "villages-mixed-links.html",
+    "reference": "We stopped at three villages along the waterway:\nGlen Park\nOld Mill\nSouth Bay\nWe took a water sample at each stop to compare with our survey last May."
+  },
+  {
+    "id": "villages-all-links",
+    "site": "waterway",
+    "kind": "article",
+    "html": "villages-all-links.html",
+    "reference": "We stopped at three villages along the waterway:\nGlen Park\nOld Mill\nSouth Bay\nWe took a water sample at each stop to compare with our survey last May."
+  },
+  {
+    "id": "lamp-grouped",
+    "site": "lantern-library",
+    "kind": "mixed",
+    "html": "lamp-grouped.html",
+    "reference": "Charging a lamp\nSlide the lamp into the cradle with the handle facing you. The light above the handle tells you when the battery is ready.\nIndicator lights\nAmber\nLeave the lamp in place.\nGreen\nLift the lamp by its handle.\nFlashing red\nAsk staff for a new battery."
+  },
+  {
+    "id": "lamp-flat",
+    "site": "lantern-library",
+    "kind": "mixed",
+    "html": "lamp-flat.html",
+    "reference": "Charging a lamp\nSlide the lamp into the cradle with the handle facing you. The light above the handle tells you when the battery is ready.\nIndicator lights\nAmber\nLeave the lamp in place.\nGreen\nLift the lamp by its handle.\nFlashing red\nAsk staff for a new battery."
+  }
+]

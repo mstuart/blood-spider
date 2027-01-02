@@ -153,6 +153,7 @@ test("the agent index links to every Markdown guide and preserves code", async (
   expect(response.headers()["content-type"]).toContain("text/plain");
   const index = await response.text();
   expect(index).toContain("./spider test examples/regression.json");
+  expect(index).toContain("agents.md#export-a-paginated-catalog");
   expect(index).toContain("agents.md#handle-the-exit-code");
   expect(index).toContain("agents.md#prioritize-files-for-review");
   expect(index).toContain("agents.md#find-a-button-missing-from-markdown");
@@ -519,6 +520,9 @@ test("downloadable examples and source contain the documented files", async ({
         expect.arrayContaining([
           "LICENSE",
           "examples/README.md",
+          "examples/bookshop/books.json",
+          "examples/bookshop/index.html",
+          "examples/bookshop/catalogue/page-2.html",
           "examples/changed.html",
           "examples/product.json",
         ])

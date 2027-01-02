@@ -78,7 +78,7 @@ priv fn problem_field(field: Field, status: str, detail: str) -> Finding {
 priv fn candidate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, node: bsoup.Node, field: Field,
     col: CompiledField, confidence: u64, why: str, prior: Option<Fingerprint>, minimum: u64) -> Finding fails { ExtractError } {
     let fp = identify(page, labels, scope, node, col.attr)
-    let value = read_data(page, node, col.attr)?
+    let value = read_data(page, node, col, labels.base)?
     if !valid_data(field.kind, value) {
         return problem_field(field, "invalid", "proposed value fails field validation")
     }
@@ -138,7 +138,7 @@ priv fn relocate(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, field: Fie
                 let proposal = candidate(page, labels, scope, node, field, col, score, "different element resembles baseline", .Some(old.clone()), 0)?
                 if proposal.status != "candidate" { return move proposal }
                 return Finding { name: field.name.clone(), status: "conflict", confidence: 0,
-                    value: read_data(page, previous, col.attr)?, witness_value: move proposal.value,
+                    value: read_data(page, previous, col, labels.base)?, witness_value: move proposal.value,
                     detail: move proposal.detail, fingerprint: identify(page, labels, scope, previous, col.attr) }
             }
         } else {

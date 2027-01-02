@@ -213,17 +213,17 @@ priv fn memory_field(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, memory
 
 /// Check the latest contract and all approved layouts in the same keyed
 /// row. Set minimum to 0 for review only or 75..100 to accept replacements.
-pub fn extract_memory(html: str, memory: Memory, minimum: u64) -> Vec<Row> fails { ExtractError } {
+pub fn extract_memory(html: str, memory: Memory, minimum: u64, page_url: str = "") -> Vec<Row> fails { ExtractError } {
     check_memory_threshold(minimum)?
     let doc = Document.parse(html)?
-    doc.extract_memory(memory, minimum)?
+    doc.extract_memory(memory, minimum, page_url)?
 }
 
 priv fn check_memory_threshold(minimum: u64) fails { ExtractError } {
     if minimum != 0 && (minimum < 75 || minimum > 100) { fail .Contract }
 }
 
-pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> Vec<Row> fails { ExtractError } {
+pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64, page_url: str = "") -> Vec<Row> fails { ExtractError } {
     check_memory_threshold(minimum)?
     let page = doc.page
     let latest = memory.revisions[memory.revisions.len()-1]
@@ -232,6 +232,7 @@ pub fn Document.extract_memory(doc: Document, memory: Memory, minimum: u64) -> V
     if scopes.is_empty() { fail .Rows }
     if scopes.len() != latest.rows.len() { fail .Key }
     let labels = index_labels(page)
+    if compiled.columns.any({ c => c.absolute_url }) { labels.base = field_base(page, page_url)? }
     let allow_columns = minimum == 75 && mixed_columns(page,scopes.view_of(),memory)
     let seen = Set.new<str>()
     let out: Vec<Row> = []

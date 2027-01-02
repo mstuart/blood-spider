@@ -62,7 +62,7 @@ priv fn web_query(origin: str, name: str, args: str) -> WebQuery fails { InputEr
 priv fn web_result(query: WebQuery, page: Page) -> str fails { ExtractError, InputError } {
     let prefix = "{\"url\":${std.json.encode(page.url)},\"status\":${page.status}"
     if query.schema is .Some(spec) {
-        let rows = extract(page.html, spec, [])?
+        let rows = extract(page.html, spec, [], page.url)?
         let result = export_rows(page.url, rows.view_of(), spec, .Json)?
         return "$prefix,\"rows\":$result}"
     }

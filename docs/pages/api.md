@@ -2,6 +2,8 @@
 
 Blood Spider 0.70.0 targets Blood 0.0.27. Run the examples from the folder containing the [downloaded CLI](start.md#download-the-cli) or your [local build](start.md#build-the-cli). Run `./spider --help` to list commands. If `spider` is on your `PATH`, use `spider` in place of `./spider`. The [guide](guide.md) covers worked examples.
 
+In the **unreleased build**, use `./spider crawl --help` or `./spider help crawl` for one command. Replace `crawl` with any command below.
+
 ## CLI commands
 
 `INPUT` is a local UTF-8 HTML file or an HTTP(S) URL. A `SNAPSHOT` is a JSON file made by `record`. Spider reads [version 1 and 2 snapshots](../adaptive.md#use-existing-snapshots) and writes version 2. For commands that support it, `--output FILE` replaces the destination file. Omit it to write to stdout. Diagnostics go to stderr.
@@ -229,10 +231,31 @@ The [sample schema](../../examples/product.json) is a JSON object. Unknown and d
 | `css` or `xpath` | Supply exactly one query. CSS `:scope` alone and XPath `.` select the current row             |
 | `attr`           | Read a trimmed attribute instead of cleaned text                                              |
 | `witness`        | Optional independent CSS check in the same row                                                |
-| `type`           | `text` by default. Also `integer`, `number`, `boolean` or `url`                               |
+| `type`           | `text` by default. Also `integer`, `number`, `boolean`, `url` or `absolute_url` (unreleased)  |
 | `required`       | Defaults to `true`. An absent optional field yields `null`. Invalid present values still fail |
 
-Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither permits thousands separators, a leading plus sign, units or exponents. Boolean values must be `true` or `false`. URL fields accept HTTP(S) without credentials and root-relative paths. Use `checks[].value` when you need original decimal precision. Use `text` for values like account codes.
+Integers fit in a signed 64-bit value. Numbers are finite decimals. Neither permits thousands separators, a leading plus sign, units or exponents. Boolean values must be `true` or `false`. `url` fields accept HTTP(S) without credentials and root-relative paths. Use `checks[].value` when you need original decimal precision. Use `text` for values like account codes.
+
+### Resolve relative links
+
+In the **unreleased build**, use `absolute_url` for an attribute that should become an HTTP(S) URL. For example, extract the detail link on each book card.
+
+```json
+{
+  "rows": "article.product_pod",
+  "fields": [
+    { "name": "link", "css": "h3 a", "attr": "href", "type": "absolute_url" }
+  ]
+}
+```
+
+On `https://shop.example/books/page-2`, a link to `item?edition=2#cover` becomes `https://shop.example/books/item?edition=2`. Spider uses the first `<base href>` if present. It keeps the query and removes the fragment. A link may point to a different origin. Extracting a field never visits the destination.
+
+- Select an attribute with `attr`, CSS `::attr(href)` or XPath `/@href`. To keep the original spelling, use `text`. Use `url` to validate an absolute or root-relative URL without resolving it.
+- For saved files, batch HTML strings and snapshots, use absolute links or include an absolute `<base href>`. A snapshot omits the page URL even when you run `record` on a URL. A crawl journal retains it for export and audit.
+- If the link cannot resolve, the field is invalid. Keys and witnesses use the resolved value. Two links that differ only by a fragment collide as keys.
+
+Try the [bookshop crawl](../agents.md#export-a-paginated-catalog) to see how links change across pages.
 
 ### XPath coverage
 
@@ -316,6 +339,8 @@ Use `--follow-attr NAME` with `--follow CSS` to read links from a [custom attrib
 ## Blood library
 
 The [consumer tests](../../examples/client/client_tests.blood) import the `spider` package. Use the native engine with Blood 0.0.27. The extraction API takes strings and performs no file or network operations.
+
+In the unreleased build, pass the page URL as the last argument to `extract`, `recover`, `select_values` or `extract_memory` when a schema includes relative links. For example, `spider.extract(html, spec, [], "https://shop.example/books/")` resolves `item` to `https://shop.example/books/item`. Pass each page's own URL when you reuse a prepared selector. If you omit the argument, the HTML needs to supply its own base for relative links.
 
 ```blood
 namespace examples

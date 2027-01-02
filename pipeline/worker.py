@@ -96,7 +96,7 @@ def valid_observation(row, check, field, key):
                 and raw == "" and value is None)
     if check["status"] != "ok" or not isinstance(raw, str) or not raw:
         return False
-    # Native keys preserve the original spelling, even for typed projections.
+    # Match the native field value before JSON numeric conversion.
     if name == key and raw != row["key"]:
         return False
     kind = field.get("type", "text")
@@ -111,6 +111,8 @@ def valid_observation(row, check, field, key):
         return (type(value) is (float if "." in raw else int) and math.isfinite(value)
                 and re.fullmatch(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", raw)
                 and decode(raw) == value)
+    if kind == "absolute_url":
+        return value == raw and normalize(raw)[1] == raw
     return kind in ("text", "url") and value == raw
 
 

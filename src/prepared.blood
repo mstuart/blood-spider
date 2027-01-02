@@ -18,25 +18,25 @@ pub fn PreparedContract.contract(plan: PreparedContract) -> Contract {
     plan.spec.clone()
 }
 
-pub fn PreparedContract.extract(plan: PreparedContract, html: str, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
+pub fn PreparedContract.extract(plan: PreparedContract, html: str, baseline: [Row], page_url: str = "") -> Vec<Row> fails { ExtractError } {
     let doc = Document.parse(html)?
-    doc.extract(plan, baseline)?
+    doc.extract(plan, baseline, page_url)?
 }
 
-pub fn Document.extract(doc: Document, plan: PreparedContract, baseline: [Row]) -> Vec<Row> fails { ExtractError } {
-    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, 0)?
+pub fn Document.extract(doc: Document, plan: PreparedContract, baseline: [Row], page_url: str = "") -> Vec<Row> fails { ExtractError } {
+    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, 0, page_url)?
 }
 
-pub fn PreparedContract.recover(plan: PreparedContract, html: str, baseline: [Row], minimum: u64)
+pub fn PreparedContract.recover(plan: PreparedContract, html: str, baseline: [Row], minimum: u64, page_url: str = "")
     -> Vec<Row> fails { ExtractError } {
     check_recovery(baseline, minimum)?
-    resolve_fields(parse_page(html)?, plan.spec, plan.compiled, baseline, minimum)?
+    resolve_fields(parse_page(html)?, plan.spec, plan.compiled, baseline, minimum, page_url)?
 }
 
-pub fn Document.recover(doc: Document, plan: PreparedContract, baseline: [Row], minimum: u64)
+pub fn Document.recover(doc: Document, plan: PreparedContract, baseline: [Row], minimum: u64, page_url: str = "")
     -> Vec<Row> fails { ExtractError } {
     check_recovery(baseline, minimum)?
-    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, minimum)?
+    resolve_fields(doc.page, plan.spec, plan.compiled, baseline, minimum, page_url)?
 }
 
 /// A direct selector returns every match and cannot have a witness.
@@ -50,10 +50,10 @@ pub fn prepare_field(field: Field) -> PreparedField fails { ExtractError } {
     PreparedField { col: compile_field(field)?, kind: field.kind.clone() }
 }
 
-pub fn PreparedField.select_values(field: PreparedField, html: str) -> Vec<str> fails { ExtractError } {
-    select_html(field, html, false)?
+pub fn PreparedField.select_values(field: PreparedField, html: str, page_url: str = "") -> Vec<str> fails { ExtractError } {
+    selection_document(html, false)?.select(field, page_url)?
 }
 
-pub fn Document.select(doc: Document, field: PreparedField) -> Vec<str> fails { ExtractError } {
-    selected_values(doc.page, field.col, field.kind)?
+pub fn Document.select(doc: Document, field: PreparedField, page_url: str = "") -> Vec<str> fails { ExtractError } {
+    selected_values(doc.page, field.col, field.kind, page_url)?
 }

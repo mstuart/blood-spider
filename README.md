@@ -72,6 +72,10 @@ Expect `{"ok":true,"values":["Fern"]}`. For upgrades, platform requirements, or 
 
 [Try the photo workflow](docs/agents.md#save-plant-photos-from-a-site) with a site you can use. The agent finds the image selector in the HTML. Spider crawls the pages and a [Python helper](examples/photos.py) saves the files and a source manifest. The helper works with the 0.70.0 CLI and ships separately from that release.
 
+> Get the first two pages of books. Save the full titles, prices and links to a CSV. Skip the detail pages.
+
+[Try the bookshop example](examples/README.md#export-a-paginated-catalog) with the **unreleased build**. One crawl reads both listings and resolves each link against the page it came from. The [agent guide](docs/agents.md#export-a-paginated-catalog) shows how to check the result.
+
 ## Try it offline
 
 The following examples use saved pages. If you installed the CLI above, [download the examples](https://github.com/mstuart/blood-spider/archive/refs/tags/v0.70.0.zip), open the extracted folder containing `examples/`, and use `spider` in place of `./spider`.

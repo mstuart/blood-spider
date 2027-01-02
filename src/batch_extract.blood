@@ -48,9 +48,9 @@ priv fn batch_extract_command(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Std
 priv fn batch_fields(html: str, rule: BatchExtraction) -> BatchReply {
     let rows = try {
         match rule.source {
-            .Plan(plan) => resolve_fields(parse_page(html)?, plan.spec, plan.compiled, [], 0, Map.new(), true)?,
+            .Plan(plan) => resolve_fields(parse_page(html)?, plan.spec, plan.compiled, [], 0, "", Map.new(), true)?,
             .Saved(saved) => resolve_fields(parse_page(html)?, saved.plan.spec, saved.plan.compiled,
-                saved.rows.view_of(), rule.minimum, saved.positions, true, rule.header_keys)?,
+                saved.rows.view_of(), rule.minimum, "", saved.positions, true, rule.header_keys)?,
             .Layouts(memory) => extract_memory(html, memory, rule.minimum)?,
         }
     } catch {

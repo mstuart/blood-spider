@@ -18,6 +18,10 @@ BENCH = HERE.parent
 PRIOR = BENCH / "wcxb/boundaries"
 PIN = "76f6be70c9706e969c4a6f110fe13466feca1837fdd3ac2ab22a2f55a78b235c"
 sys.path.insert(0, str(BENCH))
+# The archived WCXB scripts share short module names. Import the article
+# protocol first, in the same order as the standalone comparison.
+sys.path.insert(0, str(BENCH / "wcxb/guides65"))
+import article_next
 from regions import efficiency
 from wcxb.mixed_sites import intervals70
 from wcxb.mixed_sites import next as mixed
@@ -93,6 +97,13 @@ def record(folder, build=PIN):
                         "invalid or inconsistent CPU")
             if name == "articles":
                 entry["changes"] = {k: data["changes"][k] for k in ("default", "resolve_streams")}
+            elif name in ("replay", "go"):
+                baseline = prior(name)
+                require(data["ids"] == baseline["ids"], "replay pages changed")
+                rows = zip(data["ids"], baseline["rows"]["article"], data["rows"]["article"], strict=True)
+                delta = {key: new for key, old, new in rows if new != old}
+                if delta:
+                    entry["article_changes"] = delta
             elif name == "mixed":
                 entry["changes"] = {k: g["changes"]["after"] for k, g in data["groups"].items()}
             elif name == "regions":
@@ -113,6 +124,13 @@ def reconstruct(name, entry, build=PIN, cpu=None):
         if name == "articles":
             for mode in ("default", "resolve_streams"):
                 report["changes"][mode] = entry["changes"][mode]
+        elif name in ("replay", "go"):
+            changes = entry.get("article_changes", {})
+            require(changes.keys() <= set(report["ids"]), "unknown replay page")
+            rows = report["rows"]["article"]
+            for i, key in enumerate(report["ids"]):
+                if key in changes:
+                    rows[i] = changes[key]
         elif name == "regions":
             report["rows_sha256"] = entry["rows_sha256"]
             for key, row in entry["changes"].items():
@@ -139,10 +157,15 @@ def reconstruct(name, entry, build=PIN, cpu=None):
 
 
 def check_overlap(data):
-    # Replay and Go reuse the archived 150 article rows. The larger run must agree.
-    old = prior("articles")["changes"]["default"]
-    new = data["articles"]["changes"]["default"]
-    require(all(old.get(k) == new.get(k) for k in prior("replay")["ids"]), "article replay drift")
+    # Check the full row, including the output digest. A reversion in the
+    # 775-page report means restoring the 0.69 row, not the replay row.
+    _, baseline, _ = article_next.archive()
+    expected = baseline["default"] | data["articles"]["changes"]["default"]
+    for name in ("replay", "go"):
+        report = prior(name)
+        rows = dict(zip(report["ids"], report["rows"]["article"], strict=True))
+        delta = {key: expected[key] for key, row in rows.items() if expected[key] != row}
+        require(delta == data[name].get("article_changes", {}), "article replay drift")
 
     # Timing uses the same 128 focus outputs as the full regional run.
     first = load(BENCH / "regions/results.json")["rows"]

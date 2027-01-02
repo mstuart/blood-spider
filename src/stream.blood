@@ -76,7 +76,7 @@ priv fn emit_page(page: Page, spec: Contract, selection: CliSelection, mut any: 
     if selection is .Direct(direct) { emit_values(mut writer, page, spec, direct)? }
     else if selection is .Pages { writer.text = "${std.json.encode(page)}\n" }
     else if selection is .Rows(plan) {
-        let rows = try { plan.extract(page.html, [])? } catch {
+        let rows = try { plan.extract(page.html, [], page.url)? } catch {
             ExtractError.Rows => return,
             ExtractError.Key => {
                 if position is .Some(index) {

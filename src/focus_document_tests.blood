@@ -48,6 +48,24 @@ test "focus completes a short headed list from a selected description" {
     assert out.contains("Green") && out.contains("Proceed along the track.")
 }
 
+test "focus accepts one complete term and description per definition group" {
+    let first = "<div><dt>Amber</dt><dd><p>Prepare to slow down.</p></dd></div>"
+    let term = "<dt><code>Red</code></dt>"
+    let value = "<dd>Stop before the crossing.</dd>"
+    let last = "<div>$term$value</div>"
+    let start = "<main><h2>Signal colours</h2><dl>"
+    let end = "</dl></main>"
+    assert document_expands("$start$first$last$end",1)?
+    assert !document_expands("$start$first$last$end",0)?
+    for bad in ["$term$value", "<div>$term</div><div>$value</div>", "<div>$term$value$term$value</div>",
+        "<div>$term$value extra</div>", "<div>extra$term$value</div>", "<div></div>$last",
+        "<div role='navigation'>$term$value</div>", "<div class='related'>$term$value</div>",
+        "<div>$term<dd><button>Stop before the crossing.</button></dd></div>"] {
+        assert !document_expands("$start$first$bad$end",1)?
+    }
+    assert !document_expands("$start$term$value$first$end",1)?
+}
+
 test "focus rejects interrupted pairs and controls throughout a headed list" {
     let lead = "<dt>North</dt><dd><p>Follow the abandoned railway.</p></dd>"
     let rest = "<dt>South</dt><dd>Cross the wooden bridge.</dd>"

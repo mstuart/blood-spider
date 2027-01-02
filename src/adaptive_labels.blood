@@ -10,6 +10,7 @@ priv struct ColumnSource {
 }
 
 priv struct Labels {
+    base: Option<std.url.Url> = .None
     // Batch output omits diagnostic fingerprints and suggested selectors.
     compact: bool = false
     has_skus: bool = false
@@ -495,7 +496,7 @@ priv fn column_replacement(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, 
     if old.context != fp.context || changed_label(old, fp) || changed_relationship(old, fp) ||
         old.anchor != fp.anchor || (marked(old) && !same_identity(old, fp)) ||
         repeated_identity(page, labels, scope, node, old) { return .None }
-    return corroborate(page, scope, node, field, col, fp, "unique column header and tag", labels.compact)?
+    return corroborate(page, scope, node, field, col, fp, "unique column header and tag", labels)?
 }
 
 // Generated IDs can change on every render. Only relax the reference
@@ -522,7 +523,7 @@ priv fn renewed_reference(page: bsoup.Soup, labels: Labels, scope: bsoup.Node, n
         if repeated_identity(page, labels, scope, node, old) { return .None }
         updated.markers[i].value = move next
         if !same_identity(updated, fp) { return .None }
-        return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID", labels.compact)?
+        return corroborate(page, scope, node, field, col, fp, "unique accessible name survived a new reference ID", labels)?
     }
     .None
 }

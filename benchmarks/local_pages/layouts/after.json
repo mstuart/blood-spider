@@ -1,0 +1,139 @@
+{
+  "python": "3.12.14",
+  "spider_sha256": "ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0",
+  "resolve_streams": false,
+  "summary": {
+    "article": {
+      "pages": 2,
+      "sites": 1,
+      "paired": {
+        "word": {
+          "wins": 2,
+          "losses": 0,
+          "ties": 0
+        },
+        "four": {
+          "wins": 2,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9508196721311475,
+        "four": 0.9454545454545454
+      }
+    },
+    "mixed": {
+      "pages": 2,
+      "sites": 1,
+      "paired": {
+        "word": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 2
+        },
+        "four": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 2
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "villages-mixed-links",
+      "site": "waterway",
+      "kind": "article",
+      "html_sha256": "c642dc6d4d3c91316aed57c21af0629f9122f7a3d3391095f05e3b11e3bdbc1f",
+      "reference_sha256": "3086e10179f8b869f995e7d0b3e5de89e6525ce977fdaa5fa9f098db5e1df7ef",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9508196721311475,
+        "four": 0.9454545454545454,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "villages-all-links",
+      "site": "waterway",
+      "kind": "article",
+      "html_sha256": "a232e85b8eec67f048b33b78efc7db5990059689b714e1df96efd91752da7bbc",
+      "reference_sha256": "3086e10179f8b869f995e7d0b3e5de89e6525ce977fdaa5fa9f098db5e1df7ef",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9508196721311475,
+        "four": 0.9454545454545454,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "lamp-grouped",
+      "site": "lantern-library",
+      "kind": "mixed",
+      "html_sha256": "3e10d8ef899633d5b55c843d99b4b79ff1feeb03d2a0b6846ae7dace1089a848",
+      "reference_sha256": "e6ab35a2e77088bf5ad1c5635644578b8f17abe21060382808410a614e415c10",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "lamp-flat",
+      "site": "lantern-library",
+      "kind": "mixed",
+      "html_sha256": "e4ca358d849f1c295f8c512d61b5c200a4dfd1c7904d1be80ba879a4b148dd92",
+      "reference_sha256": "e6ab35a2e77088bf5ad1c5635644578b8f17abe21060382808410a614e415c10",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    }
+  ],
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  }
+}

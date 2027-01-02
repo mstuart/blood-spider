@@ -2,14 +2,34 @@
 
 The Python, Node.js and Rust clients run the local Spider CLI. Use a [live crawl](#stream-live-pages) to fetch pages. For saved documents, all three take HTML strings and use the [offline batch protocol](pages/api.md#process-saved-pages-in-a-batch). A URL or file name passed as HTML stays literal. Read a file in your program before calling a client.
 
-[Install the native CLI](pages/start.md#install-the-cli) and run `spider --version` before installing a client. The examples below use files from the repository's `examples/` directory. If your executable is in the checkout, run this from the repository root.
+## Install the CLI and client together
+
+Choose the [0.70.0 release](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) package for your language. For a one-time command, [use npx or uvx](pages/start.md#run-once-with-npx-or-uvx). The CLI packages include the native executable. They work offline after installation for saved pages. HTTPS requests need curl 8.4 or later.
+
+For Node.js 20 or later, run these commands in your project.
+
+```sh
+npm install https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz
+npx blood-spider --version
+```
+
+For Python 3.10 or later, run these commands inside a virtual environment. The release also contains a client-only wheel. Check that the selected file matches your [platform](pages/start.md#install-the-cli).
+
+```sh
+python -m pip install --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider==0.70.0
+blood-spider --version
+```
+
+Expect `spider 0.70.0`. Both packages also expose the command as `spider`. The npm archive includes all four binaries. Each platform wheel includes one. For manual verification, compare your download with [CLI-SHA256SUMS.txt](https://github.com/mstuart/blood-spider/releases/download/v0.70.0/CLI-SHA256SUMS.txt).
+
+## Choose a different executable
+
+The Python and Node.js clients use an explicit binary path first, then `SPIDER_BIN`, then the bundled executable. Source checkouts, client-only packages and Rust require a [separate CLI](pages/start.md#install-the-cli) on your path or an explicit location. The examples below use the repository's `examples/` directory. To use a local build, run this from the repository root.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
 "$SPIDER_BIN" --version
 ```
-
-An explicit binary path takes precedence over `SPIDER_BIN`. The default is `spider` on PATH. Install only the client you need. None of the packages bundles the CLI.
 
 Point `SPIDER_BIN` directly at the CLI. If you need a shell wrapper, finish it with `exec` so the CLI replaces the shell. This example forwards all arguments and leaves no shell waiting for the result.
 
@@ -269,7 +289,7 @@ When the site serves several versions of the same page, [review and combine the 
 
 ## Install a release asset
 
-The [native distribution workflow](../.github/workflows/release.yml) packages the clients alongside the CLI on GitHub. It does not publish to language registries or the VS Code Marketplace. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
+The original 0.70.0 client archives below need a separate CLI. For a bundled CLI, [use the newer packages](#install-the-cli-and-client-together) on the same release. Download the asset for your client and `SHA256SUMS.txt` from the same release. This example uses GitHub CLI and the Python wheel. For another client, set `asset` to its filename from the table.
 
 ```sh
 asset=blood_spider-0.70.0-py3-none-any.whl
@@ -525,4 +545,4 @@ To explore a page without a schema, use **Blood Spider: Inspect HTML**. The [ins
 
 On Linux with the three language toolchains available, run `python3 scripts/bindings.py ./spider`. Cargo fetches its locked dependencies on the first run. To exercise the interactive webview too, install the docs dependencies with `npm ci --prefix docs --ignore-scripts` and set `CHROMIUM_PATH` to the Chrome or Chromium executable before testing. The tests use local fixtures, a simulated VS Code host and the built Spider CLI.
 
-To build the four release assets locally, run `python3.12 scripts/package_clients.py dist` from the repository root. The script needs Python with `venv` and pip, npm and Cargo. It installs a pinned wheel builder in a temporary environment, builds the crate with its lockfile and checks the packaged source files before copying the four archives into `dist/`. The GitHub bundle job also tests the clients against the Linux release executable and adds all four archives to `SHA256SUMS.txt`.
+To build the four release assets locally, put all four native archives in `dist/` and run `python3.12 scripts/package_clients.py dist` from the repository root. The script needs Python with `venv` and pip, npm and Cargo. It installs a pinned wheel builder in a temporary environment, builds the crate with its lockfile and checks the packaged source files before copying the four archives into `dist/`. The GitHub bundle job also tests the clients against the Linux release executable and adds all four archives to `SHA256SUMS.txt`.

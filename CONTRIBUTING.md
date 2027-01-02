@@ -94,3 +94,25 @@ python3 scripts/test_scoop_manifest.py
 ```
 
 Review the changes to [Homebrew](Formula/blood-spider.rb), [Scoop](bucket/blood-spider.json), and [the shell installer](install.sh) together. Submit all three in one commit. The [installation workflow](.github/workflows/install.yml) tests the published binaries on macOS, Linux and Windows. Keep the previous pins until the new archives are public.
+
+## Publish the npm package and Python wheels
+
+Run [Registry packages](https://github.com/mstuart/blood-spider/actions/workflows/publish.yml) on `main` after updating the [installer pins](#refresh-the-cli-installers-after-a-release). Choose `check` to build and test without publishing. The workflow downloads the four released executables, verifies the pins, builds one npm archive and four Python wheels, and exercises both CLIs and clients on each supported platform.
+
+Review the minimum OS versions in [the package builder](scripts/registry.py) when changing toolchains. For Linux, check the glibc symbol versions on both architectures. On macOS, check the Mach-O deployment target. Keep the binary, notices, and matching client together.
+
+Choose a destination only after the checks pass.
+
+- `github` attaches the CLI archive, wheels, and `CLI-SHA256SUMS.txt` to the existing native release. It leaves existing assets intact.
+- `pypi` uses a [trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the `blood-spider` project. Use owner `mstuart`, repository `blood-spider`, file `publish.yml` and environment `pypi`.
+- `npm` uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the existing package with the same owner, repository and workflow, and environment `npm`. The maintainer must publish the first tested tarball with an authenticated npm account before configuring trust.
+
+For a local build, use the release directory from the previous section. Install Node.js 24 and Python 3.12 with setuptools 80.9.0. Build into an empty directory.
+
+```sh
+packages=$(mktemp -d)
+python3 scripts/registry.py "$release" "$packages"
+python3 scripts/check_registry.py "$packages"
+```
+
+The install check uses local files with the package indexes disabled. Each client must read a heading even when no other Spider executable is on its search path.

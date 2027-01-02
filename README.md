@@ -6,6 +6,24 @@
 
 [![Blood checks](https://github.com/mstuart/blood-spider/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/mstuart/blood-spider/actions/workflows/check.yml) [![Latest release](https://img.shields.io/github/v/release/mstuart/blood-spider?color=dc460f&label=release)](https://github.com/mstuart/blood-spider/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-282828)](LICENSE)
 
+## Try it with npx or uvx
+
+Read a heading from a line of HTML. Pick one command. Each downloads the CLI from the [0.70.0 release](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) and runs it without a global install.
+
+**Node.js 20+**
+
+```sh
+echo '"<h1>Fern</h1>"' | npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz batch css h1
+```
+
+**Python 3.10+ with uv**
+
+```sh
+echo '"<h1>Fern</h1>"' | uvx --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider batch css h1
+```
+
+Expect `{"ok":true,"values":["Fern"]}`. For a shorter command on repeated runs, install `spider` below.
+
 ## Install the CLI
 
 **Homebrew** on Apple silicon or Linux x86-64 and ARM64

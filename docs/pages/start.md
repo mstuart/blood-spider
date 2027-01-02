@@ -4,7 +4,25 @@ A store redesign leaves the `.price` class on a crossed-out price. Your selector
 
 ## Install the CLI
 
-Choose one method. You can run the native CLI without installing the Blood compiler. Linux builds support x86-64 and ARM64. The macOS build requires Apple silicon. The Windows build requires x86-64.
+Choose one method. You can run the native CLI without installing the Blood compiler. The 0.70.0 packages support Linux x86-64 and ARM64 with glibc 2.38 or newer, macOS 15 or newer on Apple silicon, and Windows x86-64.
+
+### Run once with npx or uvx
+
+These commands run the CLI from a GitHub release. Both print `spider 0.70.0`. The first run needs a network connection. Neither adds `spider` to your shell's search path.
+
+With Node.js 20 or later, run this command.
+
+```sh
+npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz --version
+```
+
+With [uv](https://docs.astral.sh/uv/) and Python 3.10 or later, let uv select your platform's wheel.
+
+```sh
+uvx --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider --version
+```
+
+Replace `--version` with any CLI arguments, such as `extract page.html --css h1 --values`. To keep the CLI and the client in a project, [install a bundled package](../integrations.md#install-the-cli-and-client-together).
 
 ### Homebrew
 

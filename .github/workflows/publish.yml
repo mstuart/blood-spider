@@ -54,7 +54,9 @@ jobs:
           python -m pip install 'setuptools==80.9.0' 'twine==6.2.0'
           python scripts/registry.py archives dist
           python -m twine check --strict dist/*.whl
-          npm publish --dry-run --ignore-scripts --access public ./dist/*.tgz
+          # A publish dry run rejects versions that already exist on npm.
+          # Inspect the tarball offline on every build, including release replays.
+          npm pack --offline --dry-run --ignore-scripts ./dist/*.tgz
           node --test bindings/javascript/cli.test.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -119,6 +121,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
+      - run: npm publish --dry-run --ignore-scripts --access public ./dist/*.tgz
       - run: npm publish --provenance --access public --ignore-scripts ./dist/*.tgz
 
   release-assets:

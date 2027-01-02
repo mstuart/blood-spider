@@ -99,6 +99,8 @@ Review the changes to [Homebrew](Formula/blood-spider.rb), [Scoop](bucket/blood-
 
 Run [Registry packages](https://github.com/mstuart/blood-spider/actions/workflows/publish.yml) on `main` after updating the [installer pins](#refresh-the-cli-installers-after-a-release). Choose `check` to build and test without publishing. The workflow downloads the four released executables, verifies the pins, builds one npm archive and four Python wheels, and exercises both CLIs and clients on each supported platform.
 
+You can rerun `check` after a release. It inspects the npm archive offline with `npm pack --dry-run`. Only the `npm` destination checks that the version is available for publication. It runs `npm publish --dry-run` before uploading the archive.
+
 Review the minimum OS versions in [the package builder](scripts/registry.py) when changing toolchains. For Linux, check the glibc symbol versions on both architectures. On macOS, check the Mach-O deployment target. Keep the binary, notices, and matching client together.
 
 Choose a destination only after the checks pass.

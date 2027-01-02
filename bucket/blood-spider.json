@@ -1,0 +1,13 @@
+{
+    "version": "0.70.0",
+    "description": "Extract structured data from HTML and check selectors for drift",
+    "homepage": "https://github.com/mstuart/blood-spider",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-0.70.0-windows-x86_64.zip",
+            "hash": "ec9718a05fb9bd006ec042e8f59cad4adc7218039d5963cec84604440567ca78"
+        }
+    },
+    "bin": "spider.exe"
+}

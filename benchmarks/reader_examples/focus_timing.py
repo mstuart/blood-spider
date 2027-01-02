@@ -24,6 +24,8 @@ CARDS = {"guides": PINS["guides"],
          "labels": "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"}
 TERMS = {"baseline": PINS["baseline"], "labels": CARDS["labels"],
          "terms": "4586be31bd203156c3b94c910e2d299634da6ac94446cc02fc89ac81555c9abf"}
+SUPPLEMENTS = {"baseline": PINS["baseline"], "terms": TERMS["terms"],
+               "supplements": "d2abb3334b2eff51bebc9b4a426499743f3da244ac91c474cb464ecf1dc56af3"}
 
 
 def schedule(keys, pins):
@@ -114,6 +116,9 @@ def main():
                       help="compare guides, grids and labels")
     runs.add_argument("--terms", action="store_const", dest="study", const=(TERMS, "term_timing.json"),
                       help="compare the release, labels and terms")
+    runs.add_argument("--supplements", action="store_const", dest="study",
+                      const=(SUPPLEMENTS, "supplement_repeat.json"),
+                      help="compare the release, terms and supplement readers")
     cli.set_defaults(study=(PINS, "focus_timing.json"))
     args = cli.parse_args()
     if any(bool(v) != bool(args.measure) for v in (args.wcxb, args.readers)):
@@ -126,6 +131,10 @@ def main():
         report = measure(args.wcxb, binaries, sources, pins)
         require({k: digest(v.read_bytes()) for k, v in binaries.items()} == pins, "executables changed")
     else:
+        if pins == SUPPLEMENTS:
+            print("First comparison")
+            verify(paired.load(HERE / "supplement_timing.json"), sources, pins)
+            print("Repeat")
         report = paired.load(HERE / record)
     verify(report, sources, pins)
     if args.measure:

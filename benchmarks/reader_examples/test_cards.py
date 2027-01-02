@@ -11,6 +11,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import changes
 from competition import run
+from focus_timing import SUPPLEMENTS
 
 LABELS = "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"
 
@@ -71,27 +72,31 @@ class Comparisons(unittest.TestCase):
             changes.compare({"x": []}, {}, {})
 
     def test_five_tasks(self):
-        data = json.loads((HERE / "competition-labels.json").read_bytes())
-        self.assertEqual(data["drivers"], {
-            name + ".py": run.digest(run.HERE / (name + ".py"))
-            for name in (*run.TASKS, "batch")
-        })
-        row, = data["rounds"]
-        self.assertEqual(row["sha256"], LABELS)
-        run.check(row)
-        self.assertEqual(run.scores(row), [1000, 4, 16, 7, 12])
-        self.assertEqual(row["metadata"]["trafilatura"]["correct"], 14)
-        self.assertEqual(row["tables"]["markdownify"]["passed"], 8)
+        for study, digest in (("labels", LABELS), ("supplements", SUPPLEMENTS["supplements"])):
+            with self.subTest(study=study):
+                data = json.loads((HERE / f"competition-{study}.json").read_bytes())
+                self.assertEqual(data["drivers"], {
+                    name + ".py": run.digest(run.HERE / (name + ".py"))
+                    for name in (*run.TASKS, "batch")
+                })
+                row, = data["rounds"]
+                self.assertEqual(row["sha256"], digest)
+                run.check(row)
+                self.assertEqual(run.scores(row), [1000, 4, 16, 7, 12])
+                self.assertEqual(row["metadata"]["trafilatura"]["correct"], 14)
+                self.assertEqual(row["tables"]["markdownify"]["passed"], 8)
 
     def test_link_lists(self):
-        data = json.loads((HERE / "links-labels.json").read_bytes())
-        self.assertEqual(data["binary"], LABELS)
-        self.assertEqual(data["driver"], run.digest(HERE.parent / "iterations/links.py"))
-        self.assertEqual(data["version"], "2.20.0")
-        self.assertEqual(data["total"], 100)
-        self.assertEqual(data["scores"], {"scrapy": 100, "spider": 100})
-        for key in ("scrapy", "spider"):
-            run.timing(dict(ns=data["samples_ns"][key], median_ms=data[key + "_ms"]), 7)
+        for study, digest in (("labels", LABELS), ("supplements", SUPPLEMENTS["supplements"])):
+            with self.subTest(study=study):
+                data = json.loads((HERE / f"links-{study}.json").read_bytes())
+                self.assertEqual(data["binary"], digest)
+                self.assertEqual(data["driver"], run.digest(HERE.parent / "iterations/links.py"))
+                self.assertEqual(data["version"], "2.20.0")
+                self.assertEqual(data["total"], 100)
+                self.assertEqual(data["scores"], {"scrapy": 100, "spider": 100})
+                for key in ("scrapy", "spider"):
+                    run.timing(dict(ns=data["samples_ns"][key], median_ms=data[key + "_ms"]), 7)
 
     def test_local_workers(self):
         path = HERE.parent / "local_pages/timing-labels.json"

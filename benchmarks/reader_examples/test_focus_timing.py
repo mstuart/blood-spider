@@ -31,7 +31,12 @@ class FocusTiming(unittest.TestCase):
         self.check(terms, timing.TERMS)
         with self.assertRaises(ValueError):
             self.check(terms, timing.CARDS)
-        for pins in (timing.CARDS, timing.PINS, timing.TERMS):
+        for name in ("supplement_timing.json", "supplement_repeat.json"):
+            supplements = timing.paired.load(timing.HERE / name)
+            self.check(supplements, timing.SUPPLEMENTS)
+            with self.assertRaises(ValueError):
+                self.check(supplements, timing.TERMS)
+        for pins in (timing.CARDS, timing.PINS, timing.TERMS, timing.SUPPLEMENTS):
             orders = [order for _, order in timing.schedule((), pins)][1:]
             for column in zip(*orders):
                 self.assertEqual([column.count(n) for n in pins], [4, 4, 4])

@@ -3,7 +3,7 @@ namespace spider
 // A return fragment can use a number or a separated identifier. An
 // unrelated destination such as #refunds is not a note reference.
 priv fn article_note_return(href: str) -> bool {
-    for prefix in ["#ref", "#fnref", "#cite_ref"] {
+    for prefix in ["#refmark", "#ref", "#fnref", "#cite_ref"] {
         if !href.starts_with(prefix) || href.len() <= prefix.len() { continue }
         let c = href.byte(prefix.len())
         return std.text.is_ascii_digit(c) ||
@@ -18,7 +18,8 @@ priv fn article_note_return(href: str) -> bool {
 // may be part of a printed reference list, so keep the entire list.
 priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool {
     if count < 2 || count > 256 || page.has_attr(list, "itemprop") { return false }
-    let seen = 0u64
+    let items = 0u64
+    let passages = 0u64
     let budget = 2048u64
     for item in page.children(list) {
         if budget == 0 { return false }
@@ -27,14 +28,21 @@ priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool
         if !(page.kind(item) is .Tag) { continue }
         if page.name(item) != "li" || !page.has_attr(item, "id") ||
             page.has_attr(item, "itemprop") || inactive_markup(page, item) { return false }
+        items += 1
+        if items > 256 { return false }
         let id = reading_attr(page, item, "id")
         if id.is_empty() || (!id.starts_with("footnote-") && !id.starts_with("fn-") &&
             !id.starts_with("fn:") && !id.starts_with("cite_note-") &&
             signal(page, item, "role", "") != "doc-endnote") { return false }
         let back = false
+        let content = false
         for child in page.descendants(item) {
             if budget == 0 { return false }
             budget -= 1
+            if page.kind(child) is .Text | .CData {
+                if !page.data(child).trim().is_empty() { content = true }
+                continue
+            }
             if !(page.kind(child) is .Tag) { continue }
             // The article walk folds an inline break into its item. It
             // does not introduce a second passage or a new list entry.
@@ -56,9 +64,11 @@ priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool
             }
         }
         if !back { return false }
-        seen += 1
+        // An empty item with a valid return link has no reading passage.
+        // Validate its markup but never count it as evidence of prose.
+        if content { passages += 1 }
     }
-    seen == count
+    passages == count
 }
 
 // Treat a compact, labeled booking panel after the story as a separate

@@ -12,6 +12,11 @@ test "article separates linked endnotes from a story and retains the next paragr
     assert article(html)?.text == "$lead\n\nSurvey. $lead\n\n$end"
     assert article(html.replace("#ref-1", "#ref1"))?.text == "$lead\n\nSurvey. $lead\n\n$end"
     assert markdown(html)?.contains(note)
+    let empty = "<li id='fn-2'><a href='#refmark-2'></a></li>"
+    let gap = html.replace("$first$second", "$first$empty$second")
+    assert article(gap)?.text == "$lead\n\nSurvey. $lead\n\n$end"
+    assert article(gap.replace("#refmark-2", "#refunds-2"))?.text.contains(note)
+    assert article(gap.replace("#refmark-2", "/notes"))?.text.contains(note)
     let wrapped = html.replace("$note<a", "$note<br>See also the map.<a")
     assert article(wrapped)?.text == "$lead\n\nSurvey. $lead\n\n$end"
     for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),

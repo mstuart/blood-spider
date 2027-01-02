@@ -2,7 +2,7 @@
 
 Use --build SHA256 --file PATH to verify another build. Add --record FOLDER
 to create PATH from the six measured reports after checking each protocol.
-With --json, stdout contains one report only after every check succeeds.
+With --json or --markdown, stdout contains one report only after every check succeeds.
 """
 
 import argparse
@@ -224,7 +224,9 @@ def main():
     parser.add_argument("--record", type=Path, help="directory with six new reports from the pinned build")
     parser.add_argument("--build", default=PIN, help="expected Spider SHA-256")
     parser.add_argument("--file", type=Path, default=HERE / "paired.json", help="compact report path")
-    parser.add_argument("--json", action="store_true", help="write verified summaries and mixed intervals to stdout")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--markdown", action="store_true", help="write verified comparison tables to stdout")
+    output.add_argument("--json", action="store_true", help="write verified summaries and mixed intervals to stdout")
     args = parser.parse_args()
     if not re.fullmatch("[0-9a-f]{64}", args.build):
         parser.error("expected a lowercase SHA-256 digest for --build")
@@ -232,12 +234,16 @@ def main():
         parser.error("use a new --file path")
     data = record(args.record, args.build) if args.record else load(args.file)
     with TemporaryDirectory() as tmp:
-        result = verify(data, Path(tmp), args.build, progress=sys.stderr if args.json else None)
+        result = verify(data, Path(tmp), args.build, progress=sys.stderr if args.json or args.markdown else None)
     if args.record:
         with args.file.open("x", encoding="utf-8") as stream:
             print(json.dumps(data, separators=(",", ":")), file=stream)
     if args.json:
         print(json.dumps(result, allow_nan=False, separators=(",", ":")))
+    elif args.markdown:
+        from reader_examples.reader_tables import markdown
+
+        print(markdown(result))
 
 
 if __name__ == "__main__":

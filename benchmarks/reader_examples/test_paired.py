@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paired
+from reader_tables import markdown
 from focus_timing import PANELS
 
 
@@ -25,6 +26,21 @@ class PairedTests(unittest.TestCase):
         for name in paired.REPORTS:
             if name != "mixed":
                 self.assertIn(f"Verified {name}".encode(), result.stderr)
+
+        # Render the same verified data in both formats. Check that each
+        # article has one vote even on the separately timed replay subset.
+        table = subprocess.run([*cmd[:5], "--markdown", "--file", record], capture_output=True, check=True)
+        self.assertEqual(table.stdout.decode().rstrip(), markdown(report))
+        self.assertIn(b"Verified efficiency", table.stderr)
+        self.assertIn(b"0.94655 / 0.95752", table.stdout)
+        self.assertIn(b"46 / 56 / 0", table.stdout)
+        self.assertIn(b"5,593 WebMainBench pages", table.stdout)
+        self.assertIn(b"3 / 0 | 0 / 0", table.stdout)
+        # Errors and timeouts must remain visible when nonzero.
+        region = report["summaries"]["regions"]["readers"]["candidate"]
+        region["statuses"].update(error=2, timeout=1)
+        row = next(line for line in markdown(report).splitlines() if "5,593 WebMainBench" in line)
+        self.assertIn("| 0 / 1 | 3 / 0 |", row)
 
         # A failure in the last report must leave stdout empty.
         saved["regions"]["sha256"] = "0" * 64

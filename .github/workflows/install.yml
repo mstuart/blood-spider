@@ -1,0 +1,87 @@
+name: Install the CLI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &install_paths
+      - .github/workflows/install.yml
+      - Formula/blood-spider.rb
+      - bucket/blood-spider.json
+      - install.sh
+      - scripts/formula.py
+      - scripts/refresh_installers.py
+      - scripts/scoop_manifest.py
+      - scripts/test_install.sh
+      - scripts/test_scoop_manifest.py
+  pull_request:
+    paths: *install_paths
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          sh scripts/test_install.sh
+          python3 scripts/test_scoop_manifest.py
+      - name: Compare all three installers with the published archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version=//p' install.sh)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "v$version" --repo mstuart/blood-spider --dir "$RUNNER_TEMP/release" \
+            -p '*.tar.gz' -p '*windows-x86_64.zip' -p SHA256SUMS.txt
+          python3 scripts/refresh_installers.py "$RUNNER_TEMP/release"
+      - name: Install into a clean directory and read a heading
+        run: |
+          export SPIDER_INSTALL_DIR="$RUNNER_TEMP/Spider bin"
+          sh < install.sh
+          export PATH="$SPIDER_INSTALL_DIR:$PATH"
+          test "$(echo '"<h1>Fern</h1>"' | spider batch css h1)" = '{"ok":true,"values":["Fern"]}'
+  homebrew:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install the formula from this checkout
+        run: |
+          brew tap mstuart/spider "$GITHUB_WORKSPACE"
+          brew install mstuart/spider/blood-spider
+          brew test mstuart/spider/blood-spider
+          test -x "$(command -v spider-pool)"
+          spider --version
+  scoop:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ScoopInstaller/Scoop
+          ref: fdd8f6a77e42e9650a53b0a6f033b92f263e6dc5
+          path: scoop/apps/scoop/current
+          persist-credentials: false
+      - name: Install the manifest and check the command shim
+        shell: pwsh
+        run: |
+          $env:SCOOP = "$PWD\scoop"
+          $env:PATH = "$env:SCOOP\shims;$env:PATH"
+          & "$env:SCOOP\apps\scoop\current\bin\scoop.ps1" install --no-update-scoop "$PWD\bucket\blood-spider.json"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw bucket/blood-spider.json | ConvertFrom-Json).version
+          if ((spider --version) -ne "spider $version") { throw "Unexpected Spider version" }
+          if (('"<h1>Fern</h1>"' | spider batch css h1) -ne '{"ok":true,"values":["Fern"]}') {
+            throw "Could not read a heading"
+          }

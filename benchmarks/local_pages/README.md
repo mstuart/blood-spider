@@ -70,6 +70,29 @@ Use the same steps to compare two builds. Change `--spider` in the second comman
 - The command matches pages by ID, so file order can differ. It checks site labels, page kinds, HTML and reference hashes, package and Python versions, and Trafilatura's scores and statuses. If a control changes or a summary disagrees with its rows, it exits with `2` and prints no report.
 - Exit `1` keeps the comparison and flags a reader error in either run. Exit `0` allows empty results.
 
+## Check how much the sites affect the result
+
+A few large gains can raise the average even when another reader wins on more pages. To see both, run this offline check on the JSON report. It uses Python 3.12 and the standard library.
+
+```sh
+python3.12 -IBS "$d/intervals.py" "$work/report.json"
+```
+
+With one report, `difference` is Spider's F1 minus Trafilatura's. With two reports, the command checks the [same inputs and control](#check-what-a-retry-changes) and subtracts the first Spider result from the second. Try the [saved examples](field_notes/) from the repository root.
+
+```sh
+d=benchmarks/local_pages
+f=$d/field_notes
+python3.12 -IBS "$d/intervals.py" "$f/first.json"
+python3.12 -IBS "$d/intervals.py" "$f/first.json" "$f/revised.json"
+```
+
+Read `summary.mixed.paired.four`. Spider trailed Trafilatura by 0.02749 on the first run. The revision gained 0.02749 over the first build, improving three pages and tying on three. Each group has only six sites, so `interval_95` is `null`. Check `unavailable` for the reason.
+
+For groups with at least ten sites, the command draws 10,000 samples of whole sites with replacement. Each draw keeps both readers' answers together, including errors and empty answers. Articles keep one vote per page. Mixed pages keep one vote per site. If the 95% interval includes zero, a different mix of sites could reverse the lead. Resampling pages you used during development cannot tell you how the readers will perform on new sites.
+
+The command accepts regular reports up to 16 MiB each and up to 10,000 sites per group. Exit code `1` keeps the results and flags a reader error. Exit code `2` means the comparison failed.
+
 ## Reuse Spider across files
 
 For a folder of short pages, add `--persistent` to either comparison command. Spider opens workers as it needs them for ordinary articles, large articles, and mixed pages. Each page keeps its own status. The command checks the executable hash before the first page and after the last. Keep the binary fixed throughout the run. If the hashes differ, it discards the report. After a connection failure the next page starts a new worker for that mode. If a worker's final exit disagrees with its answers, the command exits with `2` and withholds the report.
@@ -105,6 +128,7 @@ Run the tests from the repository root in the same shell.
 python3.12 -IBS "$d/test_score.py"
 python3.12 -IBS "$d/test_peers.py"
 python3.12 -IBS "$d/test_diff.py"
+python3.12 -IBS "$d/test_intervals.py"
 "$py" -IB "$d/test_compare.py" ./spider
 ```
 

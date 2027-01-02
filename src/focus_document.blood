@@ -156,7 +156,10 @@ priv fn focus_directory(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut 
         if first-h > 12 || (flags & (2 | 4 | 8 | 64 | 128 | 512 | 1024)) != 0 { return }
         if (flags & 1) != 0 { break }
         // An explicit heading can introduce a separate set of suggestions.
-        if (flags & 32) != 0 && focus_secondary_label(std.text.ascii_lower_str(page.data(scan.runs[first].node))) { return }
+        if (flags & 32) != 0 {
+            let heading = page.data(scan.runs[first].node)
+            if heading.len() > 256 || focus_secondary_label(std.text.ascii_lower_str(heading.to_owned())) { return }
+        }
         if (flags & 256) != 0 && selected[first+1] > selected[first] &&
             scan.sums[first+1].long > scan.sums[first].long { prose = true }
         first += 1

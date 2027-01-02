@@ -8,7 +8,7 @@ Choose one method. You can run the native CLI without installing the Blood compi
 
 ### Run once with npx or uvx
 
-These commands run the CLI from a GitHub release. Both print `spider 0.70.0`. The first run needs a network connection. Neither adds `spider` to your shell's search path.
+Choose one command to print the CLI version. The first run needs a network connection. Neither command adds `spider` to your shell's search path.
 
 With Node.js 20 or later, run this command.
 
@@ -16,10 +16,10 @@ With Node.js 20 or later, run this command.
 npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz --version
 ```
 
-With [uv](https://docs.astral.sh/uv/) and Python 3.10 or later, let uv select your platform's wheel.
+With [uv](https://docs.astral.sh/uv/) and Python 3.10 or later, run the CLI from [PyPI](https://pypi.org/project/blood-spider/).
 
 ```sh
-uvx --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider --version
+uvx blood-spider --version
 ```
 
 Replace `--version` with any CLI arguments, such as `extract page.html --css h1 --values`. To keep the CLI and the client in a project, [install a bundled package](../integrations.md#install-the-cli-and-client-together).

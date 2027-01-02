@@ -8,7 +8,7 @@
 
 ## Try it with npx or uvx
 
-Read a heading from a line of HTML. Pick one command. Each downloads the CLI from the [0.70.0 release](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) and runs it without a global install.
+Extract a heading from HTML without a global install. Choose one command for your environment.
 
 **Node.js 20+**
 
@@ -16,10 +16,10 @@ Read a heading from a line of HTML. Pick one command. Each downloads the CLI fro
 echo '"<h1>Fern</h1>"' | npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz batch css h1
 ```
 
-**Python 3.10+ with uv**
+**Python 3.10+ with [uv](https://docs.astral.sh/uv/)**
 
 ```sh
-echo '"<h1>Fern</h1>"' | uvx --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider batch css h1
+echo '"<h1>Fern</h1>"' | uvx blood-spider batch css h1
 ```
 
 Expect `{"ok":true,"values":["Fern"]}`. For a shorter command on repeated runs, install `spider` below.
@@ -31,6 +31,12 @@ Expect `{"ok":true,"values":["Fern"]}`. For a shorter command on repeated runs, 
 ```sh
 brew tap mstuart/spider https://github.com/mstuart/blood-spider
 brew install mstuart/spider/blood-spider
+```
+
+**Python 3.10+** in a virtual environment · [PyPI](https://pypi.org/project/blood-spider/)
+
+```sh
+python -m pip install blood-spider
 ```
 
 **Windows x86-64** with Scoop

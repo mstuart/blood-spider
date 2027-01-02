@@ -4,7 +4,7 @@ The Python, Node.js and Rust clients run the local Spider CLI. Use a [live crawl
 
 ## Install the CLI and client together
 
-Choose the [0.70.0 release](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0) package for your language. For a one-time command, [use npx or uvx](pages/start.md#run-once-with-npx-or-uvx). The CLI packages include the native executable. They work offline after installation for saved pages. HTTPS requests need curl 8.4 or later.
+Choose the package for your language and [platform](pages/start.md#install-the-cli). For a one-time command, [use npx or uvx](pages/start.md#run-once-with-npx-or-uvx). The CLI packages include the native executable. They work offline after installation for saved pages. HTTPS requests need curl 8.4 or later.
 
 For Node.js 20 or later, run these commands in your project.
 
@@ -13,14 +13,16 @@ npm install https://github.com/mstuart/blood-spider/releases/download/v0.70.0/bl
 npx blood-spider --version
 ```
 
-For Python 3.10 or later, run these commands inside a virtual environment. The release also contains a client-only wheel. Check that the selected file matches your [platform](pages/start.md#install-the-cli).
+For Python 3.10 or later, install from [PyPI](https://pypi.org/project/blood-spider/) inside a virtual environment.
 
 ```sh
-python -m pip install --no-index --find-links https://github.com/mstuart/blood-spider/releases/expanded_assets/v0.70.0 blood-spider==0.70.0
+python -m pip install blood-spider
 blood-spider --version
 ```
 
-Expect `spider 0.70.0`. Both packages also expose the command as `spider`. The npm archive includes all four binaries. Each platform wheel includes one. For manual verification, compare your download with [CLI-SHA256SUMS.txt](https://github.com/mstuart/blood-spider/releases/download/v0.70.0/CLI-SHA256SUMS.txt).
+Both packages also expose the command as `spider`. The npm archive includes all four binaries. Each platform wheel includes one.
+
+If you download a CLI package from the [0.70.0 GitHub release](https://github.com/mstuart/blood-spider/releases/tag/v0.70.0), verify it against [CLI-SHA256SUMS.txt](https://github.com/mstuart/blood-spider/releases/download/v0.70.0/CLI-SHA256SUMS.txt).
 
 ## Choose a different executable
 

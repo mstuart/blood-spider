@@ -1,5 +1,7 @@
 # Contribute to Blood Spider
 
+For a possible security issue, [request a private reporting channel](SECURITY.md#report-a-security-issue) before sharing details.
+
 [Build Spider](README.md#build-and-run) and run `python3 scripts/offline.py ./spider` to check the CLI on local examples. For a bug report, include the Spider version, the command, and a small HTML fixture that reproduces the result. Remove personal information, cookies, and private URLs.
 
 ## Change the scraper

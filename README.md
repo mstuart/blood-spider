@@ -102,6 +102,19 @@ blood build --release --frozen -o spider
 
 Expect `{"ok":true,"changes":[]}`. See [Homebrew](docs/homebrew.md) or [Docker](docs/docker.md) for other installation options.
 
+## Which tools does Spider run?
+
+Reading saved HTML with `article`, `markdown`, or CSS selectors works with the native CLI alone. For other tasks, install only the tools you need.
+
+| Task | What Spider starts |
+| --- | --- |
+| Fetch HTTPS pages, use a cookie jar, or run a request plan | curl 8.4 or later |
+| [Reuse HTTPS connections](docs/https.md) with `--https-pool` | The executable you select, normally `spider-pool` built with libcurl |
+| [Run full XPath](docs/xpath.md) with `spider xpath` | `python3` with lxml in isolated mode |
+| [Render HTML](docs/pages/guide.md#render-inline-javascript) with `--renderer` or run a [browser plan](docs/browser.md) | Node.js with the selected adapter or the bundled browser driver |
+
+Use trusted programs on your `PATH`. Choose helper paths and browser plans yourself. Never take them from scraped pages. See the [security policy](SECURITY.md) for how Spider handles HTTPS, crawl state, and private reports.
+
 ## Project
 
 [Contribute](CONTRIBUTING.md) · [Benchmarks](benchmarks/README.md) · [Scrapling comparison](CAPABILITIES.md) · [Release history](HISTORY.md) · [Agent skill](agent-skill/SKILL.md)

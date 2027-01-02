@@ -6,10 +6,10 @@ The Python, Node.js and Rust clients run the local Spider CLI. Use a [live crawl
 
 Choose the package for your language and [platform](pages/start.md#install-the-cli). For a one-time command, [use npx or uvx](pages/start.md#run-once-with-npx-or-uvx). The CLI packages include the native executable. They work offline after installation for saved pages. HTTPS requests need curl 8.4 or later.
 
-For Node.js 20 or later, run these commands in your project.
+For Node.js 20 or later, install from [npm](https://www.npmjs.com/package/blood-spider) in your project.
 
 ```sh
-npm install https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz
+npm install blood-spider
 npx blood-spider --version
 ```
 

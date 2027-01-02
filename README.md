@@ -10,10 +10,10 @@
 
 Extract a heading from HTML without a global install. Choose one command for your environment.
 
-**Node.js 20+**
+**Node.js 20+** · [npm](https://www.npmjs.com/package/blood-spider)
 
 ```sh
-echo '"<h1>Fern</h1>"' | npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz batch css h1
+echo '"<h1>Fern</h1>"' | npx --yes blood-spider batch css h1
 ```
 
 **Python 3.10+ with [uv](https://docs.astral.sh/uv/)**

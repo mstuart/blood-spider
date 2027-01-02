@@ -116,3 +116,15 @@ python3 scripts/check_registry.py "$packages"
 ```
 
 The install check uses local files with the package indexes disabled. Each client must read a heading even when no other Spider executable is on its search path.
+
+After publishing, use an empty directory outside the checkout to verify each public package. Check that both version commands print the release you just published. Both extraction commands should print `{"ok":true,"values":["Fern"]}`.
+
+```sh
+npx --yes blood-spider --version
+echo '"<h1>Fern</h1>"' | npx --yes blood-spider batch css h1
+
+uvx --refresh blood-spider --version
+echo '"<h1>Fern</h1>"' | uvx blood-spider batch css h1
+```
+
+[npm scans new releases](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/) before installation. If npm accepts a publish but the download still returns 404 or the previous version, wait a few minutes and retry the install. Avoid publishing the same version again.

@@ -10,10 +10,10 @@ Choose one method. You can run the native CLI without installing the Blood compi
 
 Choose one command to print the CLI version. The first run needs a network connection. Neither command adds `spider` to your shell's search path.
 
-With Node.js 20 or later, run this command.
+With Node.js 20 or later, run the CLI from [npm](https://www.npmjs.com/package/blood-spider).
 
 ```sh
-npx --yes https://github.com/mstuart/blood-spider/releases/download/v0.70.0/blood-spider-cli-0.70.0.tgz --version
+npx --yes blood-spider --version
 ```
 
 With [uv](https://docs.astral.sh/uv/) and Python 3.10 or later, run the CLI from [PyPI](https://pypi.org/project/blood-spider/).

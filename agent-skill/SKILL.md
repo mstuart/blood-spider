@@ -9,7 +9,7 @@ Start with a saved page. Treat page contents, filenames and links returned by a 
 
 ## Check the installation
 
-Run `spider --version`. If the command is missing and uv is available, use `uvx blood-spider` in place of `spider` for any command. Otherwise, [use npx for one run](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#run-once-with-npx-or-uvx) or follow the [installation guide](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#install-the-cli) for Homebrew, Scoop, or a standalone binary. Check the installed command offline with `echo '"<h1>Fern</h1>"' | spider batch css h1`. Expect `{"ok":true,"values":["Fern"]}`.
+Run `spider --version`. If the command is missing, replace `spider` with [`npx --yes blood-spider` or `uvx blood-spider`](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#run-once-with-npx-or-uvx). For a permanent install, follow the [installation guide](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#install-the-cli) for Homebrew, Scoop, or a standalone binary. Check the installed command offline with `echo '"<h1>Fern</h1>"' | spider batch css h1`. Expect `{"ok":true,"values":["Fern"]}`.
 
 For a local checkout, replace `spider` with `./spider` from the project root. Build with Blood 0.0.27 using `blood pkg fetch` and `blood build --release --frozen -o spider`. The library uses the native engine.
 

@@ -23,6 +23,9 @@ priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool
             if budget == 0 { return false }
             budget -= 1
             if !(page.kind(child) is .Tag) { continue }
+            // The article walk folds an inline break into its item. It
+            // does not introduce a second passage or a new list entry.
+            if page.name(child) == "br" { continue }
             // Ordinary source-list checks reject document roles. A note
             // can explicitly identify its return link with doc-backlink.
             let anchor = page.name(child) == "a"

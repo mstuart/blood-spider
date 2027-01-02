@@ -11,6 +11,8 @@ test "article separates linked endnotes from a story and retains the next paragr
     let html = "$intro$list<p>$end</p></article>"
     assert article(html)?.text == "$lead\n\nSurvey. $lead\n\n$end"
     assert markdown(html)?.contains(note)
+    let wrapped = html.replace("$note<a", "$note<br>See also the map.<a")
+    assert article(wrapped)?.text == "$lead\n\nSurvey. $lead\n\n$end"
     for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),
         list.replace("doc-endnote", "listitem"), list.replace("doc-backlink", "link"),
         list.replace("href='#here'", "hidden href='#here'"),

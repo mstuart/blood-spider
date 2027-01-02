@@ -13,6 +13,7 @@ test "article separates linked endnotes from a story and retains the next paragr
     assert markdown(html)?.contains(note)
     for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),
         list.replace("doc-endnote", "listitem"), list.replace("doc-backlink", "link"),
+        list.replace("href='#here'", "hidden href='#here'"),
         list.replace("<ol>", "<ol itemprop='articleBody'>"), list.replace(second, ""),
         list.replace("</ol>", "<li>More reading from our library</li></ol>")] {
         assert article("$intro$other</article>")?.text.contains(note)

@@ -128,7 +128,9 @@ test "focus leaves secondary or interrupted directory links alone" {
     for attr in ["role='navigation'","role='dialog'","class='related-posts'","class='share'"] {
         assert !document_expands("$intro<section $attr>$cards</section>",1)?
     }
+    assert !document_expands("$intro<section class='popular-posts'>$cards</section>",1)?
     for grid in [cards.replace("/lake","/river"),cards.replace("/ridge","#ridge"),
+        cards.replace("<div><h3>","<div class='related-posts'><h3>"),
         cards.replace("<div>The accessible","<div hidden>The accessible"),
         cards.replace("<a href='/lake'","Notice<a href='/lake'")] {
         assert !document_expands("$intro$grid",1)?

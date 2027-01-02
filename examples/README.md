@@ -14,13 +14,13 @@ To collect images from a live site, use the [photo helper](https://github.com/ms
 
 ## Set up the CLI
 
-Run the commands from the directory that contains `examples/`.
+Run the commands from the directory that contains `examples/`. If you use npm, PyPI, Homebrew or Scoop, [install the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) and use `spider` in place of `./spider`.
 
 - If you downloaded the native CLI archive, it already contains the sample files. Extract it and open the folder that contains the executable.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
 - For the unreleased reader, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#build-the-cli) in the same checkout as the examples. Use this build for the library, Friday ferry, saved shoreline guide, and article review examples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. The release and the experimental build both report `spider 0.70.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. Run `./spider --version` to check your setup. The release and the experimental build both report `spider 0.70.0`.
 
 ## Catch a crossed-out price
 

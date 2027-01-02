@@ -22,12 +22,19 @@ priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool
             if budget == 0 { return false }
             budget -= 1
             if !(page.kind(child) is .Tag) { continue }
-            if !article_list_inline(page, child) { return false }
-            if page.name(child) != "a" { continue }
+            // Ordinary source-list checks reject document roles. A note
+            // can explicitly identify its return link with doc-backlink.
+            let anchor = page.name(child) == "a"
+            let backlink = anchor && signal(page, child, "role", "") == "doc-backlink"
+            if backlink {
+                if inactive_markup(page, child) || md_offscreen(page, child) ||
+                    page.has_attr(child, "aria-controls") || page.has_attr(child, "aria-haspopup") { return false }
+            } else if !article_list_inline(page, child) { return false }
+            if !anchor { continue }
             let href = reading_attr(page, child, "href")
             if href.len() < 2 || !href.starts_with("#") { continue }
             if href.starts_with("#ref") || href.starts_with("#fnref") ||
-                href.starts_with("#cite_ref") || signal(page, child, "role", "") == "doc-backlink" {
+                href.starts_with("#cite_ref") || backlink {
                 back = true
             }
         }

@@ -62,6 +62,17 @@ def check_sessions(binary):
         ]
 
 
+def check_client_origin(binary):
+    with patch.dict(sys.modules, {"blood_spider": Mock(__file__="/elsewhere/__init__.py")}):
+        before = sys.path.copy()
+        try:
+            with review.persistent_readers(binary):
+                raise AssertionError("accepted a different installed package")
+        except ValueError as exc:
+            assert "matching local client" in str(exc)
+        assert sys.path == before
+
+
 def check_worker_failure():
     class WorkerError(RuntimeError):
         page_error = None
@@ -133,6 +144,7 @@ if __name__ == "__main__":
     binary = Path(sys.argv[1]).resolve(strict=True)
     check_replies()
     check_sessions(binary)
+    check_client_origin(binary)
     check_worker_failure()
     check_missing_client()
     check_cli(binary)

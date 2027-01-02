@@ -115,12 +115,17 @@ priv fn focus_directory_entry(page: bsoup.Soup, scan: FocusPage, at: u64) -> Opt
     for j in title.end..link.end {
         if (scan.spans[scan.runs[j].span].flags & (2 | 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024)) != 0 { return .None }
     }
-    let scope = link
+    // A secondary label may belong to the heading's inner wrapper,
+    // the link or a surrounding carousel. Check the whole path.
+    let scope = scan.spans[scan.runs[at].span]
     loop {
         let role = grid_role(page,scope.node)
         if md_omit(page.name(scope.node),role) || role == "button" || role == "listbox" { return .None }
         let mark = article_marker(page,scope.node)
-        if md_secondary(mark) || md_recommendation_marker(mark) { return .None }
+        if md_secondary(mark) || md_recommendation_marker(mark) ||
+            focus_has(mark,["popular","latest","read-next","more-posts","suggested","advert","sidenav","menu-"]) {
+            return .None
+        }
         if scope.parent == 0 { break }
         scope = scan.spans[scope.parent]
     }

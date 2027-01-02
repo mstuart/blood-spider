@@ -77,20 +77,28 @@ def worker(start, extract, spider_error):
 
 @contextmanager
 def persistent_readers(binary):
-    # Load only this checkout's client, including under python -IBS.
-    from runpy import run_path
-
-    path = Path(__file__).resolve().parents[1] / "bindings/python/blood_spider/__init__.py"
+    # The package imports its CLI helper. Loading __init__.py as an
+    # isolated script would lose that sibling under python -IBS.
+    source = Path(__file__).resolve().parents[1] / "bindings/python"
+    package = source / "blood_spider"
     requirement = "--persistent requires the matching local client in bindings/python/blood_spider"
-    if not path.is_file() or path.resolve() != path:
+    files = (package / "__init__.py", package / "_cli.py")
+    if not all(path.is_file() and path.resolve() == path for path in files):
         raise ValueError(requirement)
+    sys.path.insert(0, str(source))
     try:
-        module = run_path(str(path))
-        client = module["Spider"](binary, timeout=15)
-        error = module["SpiderError"]
+        import blood_spider
+        from blood_spider import _cli
+
+        if (Path(blood_spider.__file__).resolve(), Path(_cli.__file__).resolve()) != files:
+            raise ValueError(requirement)
+        client = blood_spider.Spider(binary, timeout=15)
+        error = blood_spider.SpiderError
         article_session, prose_session = client.article_session, client.prose_session
-    except (ImportError, KeyError, AttributeError) as exc:
+    except (ImportError, AttributeError) as exc:
         raise ValueError(requirement) from exc
+    finally:
+        sys.path.pop(0)
     try:
         with (
             worker(article_session, lambda s, html: s.article(html).text, error) as article,

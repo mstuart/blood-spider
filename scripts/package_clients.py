@@ -12,6 +12,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from package import VERSION
+from registry import pack_npm
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = ROOT / "bindings/python"
@@ -80,21 +81,13 @@ def build(work, output):
     )
     wheel = work / f"blood_spider-{VERSION}-py3-none-any.whl"
     check_files(
-        wheel, "", PYTHON, ["blood_spider/__init__.py", "blood_spider/py.typed"]
+        wheel, "", PYTHON, ["blood_spider/__init__.py", "blood_spider/_cli.py", "blood_spider/py.typed"]
     )
 
-    run(
-        "npm",
-        "pack",
-        "--offline",
-        "--ignore-scripts",
-        "--pack-destination",
-        work,
-        cwd=NODE,
-    )
-    npm = work / f"{BASE}.tgz"
+    npm = pack_npm(output, work)
     check_files(
-        npm, "package/", NODE, ["package.json", "index.js", "index.d.ts", "LICENSE"]
+        npm, "package/", NODE,
+        ["package.json", "index.js", "binary.js", "cli.js", "index.d.ts", "LICENSE"],
     )
 
     # Cargo verifies the packaged sources by compiling the extracted crate.

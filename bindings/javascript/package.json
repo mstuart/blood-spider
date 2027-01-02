@@ -1,13 +1,27 @@
 {
   "name": "blood-spider",
   "version": "0.70.0",
-  "description": "Node.js client for offline extraction and live crawling with the Blood Spider CLI",
+  "description": "Blood Spider CLI and Node.js client for offline HTML extraction and live web crawling",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mstuart/blood-spider.git",
+    "directory": "bindings/javascript"
+  },
+  "homepage": "https://github.com/mstuart/blood-spider#readme",
+  "bugs": "https://github.com/mstuart/blood-spider/issues",
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
+  "bin": {
+    "blood-spider": "cli.js",
+    "spider": "cli.js"
+  },
   "files": [
+    "binary.js",
+    "cli.js",
     "index.js",
-    "index.d.ts"
+    "index.d.ts",
+    "native/"
   ],
   "license": "MIT",
   "engines": {

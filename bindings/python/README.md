@@ -1,6 +1,8 @@
 # Blood Spider for Python
 
-Requires Python 3.10+ and a trusted Spider 0.69 executable. From the Blood Spider repository root, run `python3 -m pip install ./bindings/python` in a virtual environment. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+The platform wheels include the native CLI and the Python client. Use Python 3.10 or later. Run `blood-spider --version` and try the example below.
+
+For a source checkout or the portable `py3-none-any` client wheel, [install Spider separately](https://github.com/mstuart/blood-spider#install-the-cli). Pass `binary=` to `Spider` or set `SPIDER_BIN` to override the default executable.
 
 ```python
 from blood_spider import Spider

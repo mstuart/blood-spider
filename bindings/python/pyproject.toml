@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=65"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,10 +8,16 @@ version = "0.70.0"
 description = "Python client for offline extraction and live crawling with the Blood Spider CLI"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+Homepage = "https://github.com/mstuart/blood-spider"
+Documentation = "https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md"
 
 [tool.setuptools]
 packages = ["blood_spider"]
+include-package-data = false
 
 [tool.setuptools.package-data]
-blood_spider = ["py.typed"]
+blood_spider = ["py.typed", "native/*", "native/notices/*"]

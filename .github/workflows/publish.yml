@@ -1,0 +1,122 @@
+name: Registry packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: Check only, or publish the tested packages to one registry
+        type: choice
+        required: true
+        default: check
+        options: [check, pypi, npm]
+  push:
+    branches: [main]
+    paths: &registry_paths
+      - .github/workflows/publish.yml
+      - bindings/javascript/**
+      - bindings/python/**
+      - scripts/registry*.py
+      - scripts/check_registry.py
+      - scripts/refresh_installers.py
+      - Formula/blood-spider.rb
+      - bucket/blood-spider.json
+      - install.sh
+  pull_request:
+    paths: *registry_paths
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Fetch the reviewed native release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version=//p' install.sh)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "v$version" --repo mstuart/blood-spider --dir archives \
+            -p '*.tar.gz' -p '*windows-x86_64.zip' -p SHA256SUMS.txt
+      - name: Build and inspect the CLI packages
+        run: |
+          python -m pip install 'setuptools==80.9.0' 'twine==6.2.0'
+          python scripts/registry.py archives dist
+          python -m twine check --strict dist/*.whl
+          npm publish --dry-run --ignore-scripts --access public dist/*.tgz
+          node --test bindings/javascript/cli.test.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: registry
+          path: |
+            dist/*.tgz
+            dist/*.whl
+          if-no-files-found: error
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: registry
+          path: dist
+      - run: python scripts/check_registry.py dist
+  pypi:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'pypi'
+    needs: install
+    environment: pypi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: registry
+          path: dist
+      - run: mkdir wheels && mv dist/*.whl wheels/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: wheels/
+  npm:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'npm'
+    needs: install
+    environment: npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: registry
+          path: dist
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - run: npm publish --provenance --access public --ignore-scripts dist/*.tgz

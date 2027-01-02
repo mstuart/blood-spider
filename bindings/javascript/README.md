@@ -1,6 +1,8 @@
 # Blood Spider for Node.js
 
-Requires Node.js 20+ and a trusted Spider 0.69 executable. Install the package with `npm install /absolute/path/to/blood-spider/bindings/javascript`. Set `SPIDER_BIN` to the absolute CLI path or put `spider` on PATH.
+The CLI package includes the native executable and the JavaScript client. Use Node.js 20 or later. Run `npx blood-spider --version` from a project that has the package installed. Both `blood-spider` and `spider` start the same CLI.
+
+For the source checkout or a client-only archive, [install Spider separately](https://github.com/mstuart/blood-spider#install-the-cli). Pass `binary` to the JavaScript client or set `SPIDER_BIN` to override the default executable.
 
 ```js
 import { Spider } from "blood-spider";

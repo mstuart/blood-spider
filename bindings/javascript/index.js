@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import events from "node:events";
 import { isIPv4 } from "node:net";
+import { defaultBinary } from "./binary.js";
 
 export class SpiderError extends Error {
   name = "SpiderError";
@@ -420,7 +421,7 @@ export class Spider {
   #httpsPool;
 
   constructor(options = {}) {
-    const { binary = process.env.SPIDER_BIN ?? "spider", timeoutMs = 30000 } = options;
+    const { binary = process.env.SPIDER_BIN ?? defaultBinary(), timeoutMs = 30000 } = options;
     const httpsPool = Object.hasOwn(options, "httpsPool") ? options.httpsPool : undefined;
     if (typeof binary !== "string" || !binary || binary.includes("\0")) {
       throw new TypeError("Invalid Spider executable");

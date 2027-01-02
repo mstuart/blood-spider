@@ -23,6 +23,8 @@ from ipaddress import IPv4Address, IPv6Address
 from typing import IO, Generic, Literal, TypedDict, TypeVar
 from urllib.parse import unquote, urlsplit
 
+from blood_spider._cli import default_binary as _default_binary
+
 __all__ = [
     "ArchivePage", "ArchiveSession", "Article", "ArticleStream", "Collection", "CollectionStream",
     "CrawlArticle", "CrawlCollection", "CrawlPage", "CrawlStream",
@@ -476,7 +478,7 @@ class Spider:
         self.binary = (
             os.fspath(binary)
             if binary is not None
-            else os.getenv("SPIDER_BIN", "spider")
+            else os.getenv("SPIDER_BIN", _default_binary())
         )
         if not self.binary or "\0" in self.binary:
             raise ValueError("invalid Spider executable")

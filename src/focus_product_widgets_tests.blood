@@ -79,3 +79,15 @@ test "focus protects image directories, captions, links and isolated fields" {
     }
     assert focus_markdown("<main><dl class='hide'>$group</dl></main>")?.contains("thumbnail-copper")
 }
+
+test "focus separates a shop promotion from the product offer" {
+    let promo = "<p class='announcement-bar'>Spring shipping offers end on Thursday evening.</p>"
+    let header = "<header>Workshop</header><nav>Shop and services</nav>"
+    let detail = focus_clock_detail()
+    let price = "<p class='offer'>The clock costs twenty pounds with the case.</p>"
+    let product = "<main itemscope itemtype='https://schema.org/Product'>$detail$price</main>"
+    let out = focus_markdown("$promo$header$product")?
+    assert out.contains("brass travel clock") && !out.contains("Spring shipping")
+    let protected = product.replace("<h1", "$promo<h1")
+    assert focus_markdown("$header$protected")?.contains("Spring shipping")
+}

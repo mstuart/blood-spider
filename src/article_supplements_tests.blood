@@ -4,8 +4,8 @@ test "article separates linked endnotes from a story and retains the next paragr
     let lead = corridor_text()
     let intro = "<article><h1>Repair log</h1><p>$lead</p><p>Survey. $lead</p>"
     let note = "Detailed source material and figures from the annual maintenance report."
-    let first = "<li id='footnote-1'>$note<a href='#ref-1'>Return</a></li>"
-    let second = "<li role='doc-endnote' id='second'>$note<a role='doc-backlink' href='#here'>Return</a></li>"
+    let first = "<li id='footnote-1'>$note<a href='#ref-1'></a></li>"
+    let second = "<li role='doc-endnote' id='second'>$note<a role='doc-backlink' href='#here'></a></li>"
     let list = "<ol>$first$second</ol>"
     let end = "The next train arrives just after sunrise tomorrow."
     let html = "$intro$list<p>$end</p></article>"
@@ -14,6 +14,7 @@ test "article separates linked endnotes from a story and retains the next paragr
     for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),
         list.replace("doc-endnote", "listitem"), list.replace("doc-backlink", "link"),
         list.replace("href='#here'", "hidden href='#here'"),
+        list.replace("</a>", "Return</a>"), list.replace("</a>", "<span>↩</span></a>"),
         list.replace("<ol>", "<ol itemprop='articleBody'>"), list.replace(second, ""),
         list.replace("</ol>", "<li>More reading from our library</li></ol>")] {
         assert article("$intro$other</article>")?.text.contains(note)

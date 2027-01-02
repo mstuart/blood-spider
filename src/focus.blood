@@ -328,7 +328,7 @@ priv fn focus_complete(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
         let a = span.first
         let b = span.end
         if b <= a || b-a > 8 || b >= scan.spans[span.parent].end || !keep[b] { continue }
-        if scan.sums[b].linked != scan.sums[a].linked { continue }
+        if scan.sums[b].linked != scan.sums[a].linked && !focus_list_title(page,scan,index,selected) { continue }
         for i in a..b { keep[i] = true }
     }
 }

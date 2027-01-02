@@ -49,6 +49,37 @@ priv fn focus_list_scope(page: bsoup.Soup, scan: FocusPage, list: FocusSpan) -> 
     main
 }
 
+// A directory item can start with a linked title that scores like a menu.
+// Require one destination and independent evidence from the paragraph
+// immediately following it. A selected sibling item cannot supply that evidence.
+priv fn focus_list_title(page: bsoup.Soup, scan: FocusPage, index: u64, selected: [u64]) -> bool {
+    let head = scan.spans[index]
+    let a = head.first
+    let b = head.end
+    if (head.flags & 32) == 0 || scan.sums[b].bytes-scan.sums[a].bytes > 128 { return false }
+    let item = scan.spans[head.parent]
+    if item.first != a || page.name(item.node) != "li" { return false }
+    let list = scan.spans[item.parent]
+    let tag = page.name(list.node)
+    if (tag != "ul" && tag != "ol") || (list.flags & (64 | 128)) != 0 { return false }
+    let next = focus_document_next(scan,index) ?? return false
+    let body = scan.spans[next]
+    if page.name(body.node) != "p" || body.end-b > 48 || selected[body.end] == selected[b] ||
+        scan.sums[body.end].linked != scan.sums[b].linked || focus_document_controls(scan,a,a,body.end) { return false }
+    let bytes = 0u64
+    for j in b..body.end {
+        if selected[j+1] > selected[j] && focus_has_text(page.data(scan.runs[j].node)) {
+            bytes += scan.sums[j+1].bytes-scan.sums[j].bytes
+        }
+    }
+    if bytes < 64 { return false }
+    let link = focus_list_peer(scan,index,a)
+    if link.parent != index || page.name(link.node) != "a" || link.end != b ||
+        page.has_attr(link.node,"role") || !focus_list_scope(page,scan,link) { return false }
+    let href = md_link(signal(page,link.node,"href",""))
+    !href.is_empty() && !href.starts_with("#")
+}
+
 // A short term may score poorly on its own. Restore only the label of
 // an originally selected definition, never the rest of the list.
 priv fn focus_definition_term(page: bsoup.Soup, scan: FocusPage, index: u64, selected: [u64]) -> bool {

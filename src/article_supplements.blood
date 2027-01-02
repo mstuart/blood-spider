@@ -2,7 +2,8 @@ namespace spider
 
 // Endnotes can appear as a bare list when an unmatched closing tag
 // separates the list from its heading. Require both an identified note
-// and a local return link in every item. Keep ordinary bibliographies.
+// and an empty local return anchor in every item. A visible backlink
+// may be part of a printed reference list, so keep the entire list.
 priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool {
     if count < 2 || count > 256 || page.has_attr(list, "itemprop") { return false }
     let seen = 0u64
@@ -35,6 +36,7 @@ priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool
             if href.len() < 2 || !href.starts_with("#") { continue }
             if href.starts_with("#ref") || href.starts_with("#fnref") ||
                 href.starts_with("#cite_ref") || backlink {
+                if page.first_child(child) is .Some(_) { return false }
                 back = true
             }
         }

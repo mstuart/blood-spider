@@ -44,6 +44,35 @@ priv fn focus_repeated_widget(page: bsoup.Soup, scan: FocusPage, index: u64, foo
     if footer { slides >= 3 } else { links >= 3 && heads >= 3 }
 }
 
+// A shop-wide offer before the site header is separate from the
+// actual product price. Keep offers inside main and product metadata.
+priv fn focus_store_banner(page: bsoup.Soup, scan: FocusPage, title: FocusSpan, mut keep: Vec<bool>) {
+    let h = title.first
+    if h < 2 || h > 48 || (title.flags & 2048) == 0 || !keep[0] { return }
+    let first = scan.spans[scan.runs[0].span]
+    if first.end != 1 || (first.flags & (1 | 2 | 4 | 8 | 512 | 1024 | 2048)) != 0 ||
+        scan.sums[1].bytes > 160 || page.name(first.node) != "p" ||
+        page.has_attr(first.node,"itemprop") || page.has_attr(first.node,"role") { return }
+    let banner = article_marker(page,first.node).split_whitespace().any({ word =>
+        word == "offer" || word == "promo-banner" || word == "announcement-bar"
+    })
+    if !banner { return }
+    let main = scan.spans[title.parent]
+    if page.name(main.node) != "main" || main.first != h || main.parent != first.parent ||
+        !page.has_attr(main.node,"itemscope") { return }
+    let kind = signal(page,main.node,"itemtype","")
+    if kind != "https://schema.org/Product" && kind != "http://schema.org/Product" { return }
+    for i in 1..h {
+        if (scan.spans[scan.runs[i].span].flags & (2 | 4)) == 0 { return }
+    }
+    for i in title.end..main.end {
+        if keep[i] && scan.sums[i+1].long > scan.sums[i].long {
+            keep[0] = false
+            return
+        }
+    }
+}
+
 // Only after a marked product title and retained description. Avoid
 // treating prose in the first recommendation panel as the description.
 // Preorder lets us inspect disjoint candidates in one bounded pass.
@@ -53,6 +82,7 @@ priv fn focus_product_widgets(page: bsoup.Soup, scan: FocusPage, mut keep: Vec<b
     let title = scan.spans[scan.runs[h].span]
     if (title.flags & 16) == 0 || (title.flags & (1 | 2 | 4 | 8 | 64 | 128 | 512)) != 0 { return }
     while page.name(title.node) != "h1" { title = scan.spans[title.parent] }
+    focus_store_banner(page,scan,title,mut keep)
     if !article_marker(page,title.node).split_whitespace().any({ word => word == "product-title" }) { return }
     let stop = title.end
     let footer_end = 0u64

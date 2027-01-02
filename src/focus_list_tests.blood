@@ -49,7 +49,7 @@ test "focus requires local evidence before restoring an unlinked list" {
 }
 
 // Select one value independently of the model, then inspect all kept runs.
-priv fn focus_definition_runs(html: str) -> str fails { ExtractError } {
+priv fn focus_list_runs(html: str, seed: str) -> str fails { ExtractError } {
     let page = parse_page(html)?
     let scan = FocusPage {}
     let skipped: Vec<bsoup.Node> = []
@@ -58,7 +58,7 @@ priv fn focus_definition_runs(html: str) -> str fails { ExtractError } {
     let selected: Vec<u64> = [0u64]
     let hits = 0u64
     for run in scan.runs {
-        let take = page.data(run.node) == "Granite"
+        let take = page.data(run.node) == seed
         if take { hits += 1 }
         keep.push(take)
         selected.push(hits)
@@ -69,6 +69,44 @@ priv fn focus_definition_runs(html: str) -> str fails { ExtractError } {
         if keep[i] { out.push(page.data(scan.runs[i].node)) }
     }
     move out
+}
+
+priv fn focus_definition_runs(html: str) -> str fails { ExtractError } {
+    focus_list_runs(html,"Granite")?
+}
+
+test "focus restores only the linked list title introducing selected prose" {
+    let description = "The first workshop covers drawing the outline in charcoal before applying any paint."
+    let other = "<li><h3><a href='/ink'>Ink</a></h3><p>Use a fine nib to mark the centre line and add the shadows with a small brush.</p></li>"
+    let title = "<h3><a href='/watercolour'>Water<em>colour</em><span hidden>Draft</span></a></h3>"
+    let item = "<li>$title<p><span>$description</span></p><a href='/book'>Book now</a></li>"
+    let html = "<article><ol>$other$item$other</ol></article>"
+    assert focus_list_runs(html,description)? == "Watercolour$description"
+}
+
+test "focus leaves linked list titles out of menus and unrelated selections" {
+    let description = "The first workshop covers drawing the outline in charcoal before applying any paint."
+    let title = "<h2><a href='/oil'>Painting</a></h2>"
+    let intro = "<h1>Workshops</h1><p>Bookings open soon.</p><p>See the full programme below.</p>"
+    let list = "<ul><li>$title<p>$description</p></li></ul>"
+    let html = "<main>$intro$list</main>"
+    assert focus_list_runs(html,description)? == "Painting$description"
+    for tag in ["nav","aside","footer","form"] {
+        assert focus_list_runs("<main>$intro<$tag>$list</$tag></main>",description)? == description
+    }
+    for attr in ["role='navigation'","class='related'","class='menu'","role='dialog'"] {
+        assert focus_list_runs("<main>$intro<section $attr>$list</section></main>",description)? == description
+    }
+    for changed in [list.replace("/oil","#oil"),list.replace("href","data-href"),list.replace("href","role='button' href"),
+        list.replace("Painting","Painting</a><a href='/ink'>Ink"),
+        list.replace("<p>","</li><li><p>"),list.replace("<p>","<span>Other</span><p>"),
+        list.replace(description,"<a href='/book'>$description</a>"),"<ol><li>$list</li></ol>"] {
+        assert focus_list_runs("<main>$intro$changed</main>",description)? == description
+    }
+    assert focus_list_runs("$intro$list",description)? == description
+    assert focus_list_runs(html.replace(description,"Details"),"Details")? == "Details"
+    let split = html.replace(description,"<b>Details</b>$description")
+    assert focus_list_runs(split,"Details")? == "Details$description"
 }
 
 test "focus restores only the short term of a selected definition" {

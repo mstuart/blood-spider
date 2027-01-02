@@ -32,6 +32,43 @@ priv fn document_expands(html: str, limit: u64) -> bool fails { ExtractError } {
     false
 }
 
+test "focus completes a short headed list from a selected description" {
+    let lead = "<dt>Amber</dt><dd><p>Prepare to slow down.</p></dd>"
+    let rest = "<dt><strong>Red</strong></dt><dd>Stop before the crossing.</dd><dt>Green</dt><dd>Proceed along the track.</dd>"
+    let list = "<dl>$lead$rest</dl>"
+    let block = "<h2>Signal colours</h2>$list"
+    assert document_expands("<main>$block</main>",1)?
+    assert !document_expands("<main>$block</main>",0)?
+    assert !document_expands("<main><p>Introduction</p>$block</main>",1)?
+    assert !document_expands("<main>$list</main>",1)?
+    let links = "<a href='/route'>Check route</a>".repeat(2)
+    let intro = focus_trail_intro().repeat(2)
+    let out = focus_markdown("<nav>$links</nav><main><h1>Railway guide</h1>$intro$block</main><footer>$links</footer>")?
+    assert out.contains("## Signal colours") && out.contains("Stop before the crossing.")
+    assert out.contains("Green") && out.contains("Proceed along the track.")
+}
+
+test "focus rejects interrupted pairs and controls throughout a headed list" {
+    let lead = "<dt>North</dt><dd><p>Follow the abandoned railway.</p></dd>"
+    let rest = "<dt>South</dt><dd>Cross the wooden bridge.</dd>"
+    let block = "<h3>Directions</h3><dl>$lead$rest</dl>"
+    assert document_expands("<article>$block</article>",1)?
+    assert !document_expands("<div>$block</div>",1)?
+    for tag in ["nav","aside","form","footer"] {
+        assert !document_expands("<main><$tag>$block</$tag></main>",1)?
+    }
+    for attr in ["role='navigation'","role='button'","class='related'","contenteditable"] {
+        assert !document_expands("<main><section $attr>$block</section></main>",1)?
+    }
+    for label in ["<a href='/map'>South</a>","<button>South</button>","<span role='button'>South</span>"] {
+        let changed = block.replace("South",label)
+        assert !document_expands("<main>$changed</main>",1)?
+    }
+    for gap in ["Notice","<dd></dd>","<dt>East</dt>","</dl><dl>"] {
+        assert !document_expands("<main><h3>Paths</h3><dl>$lead$gap$rest</dl></main>",1)?
+    }
+}
+
 test "focus requires contiguous definitions with independent prose evidence" {
     let heading = "<h2 id='track'>Track</h2>"
     let text = "The two rails are kept a fixed distance apart by sleepers laid across the track bed."

@@ -15,7 +15,8 @@ PIN66 = "a70e851867c9843417999ec759299497e2fa0df531684165b36ec7157eae78e4"
 PIN67 = "784a0f07111e1dfc01b45d1610af651632b14d40fc208b93b65a8c00622870a3"
 PIN69 = "b926bee89ac11f7d8d412861ac5875a8ffd53302793a146ef2feedfcf7616aab"
 PIN70 = "ea99f8bbe283ce110d5b8aa0dd890ebf4025561649a13cb05058b91727cd476a"
-CURRENT_PIN = "d5017975a8d638632523b8fd3604fabc093af8bc0c0ace34a56706ce93e736ea"
+GRID_PIN = "d5017975a8d638632523b8fd3604fabc093af8bc0c0ace34a56706ce93e736ea"
+CURRENT_PIN = "613a7a2b887b308c6d8c1f0cd95d66b29f6484ba70cc85020a23e5e91302db06"
 MENU_PIN = "c2d409915e0a17c3207b4ed52a9839ca53fb98fc73644d7e1836bcf9178ee31e"
 BOUNDARY_PIN = "e5a39e0ab0351df36e7f08f8cb64d53fc9bf9c455993f983225826d1b90e1529"
 
@@ -85,7 +86,7 @@ if __name__ == "__main__":
     mode.add_argument("--verify", action="store_true")
     archive = parser.add_mutually_exclusive_group()
     archive.add_argument("--historical", action="store_true", help="replay the original figure baseline through 0.64")
-    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69", "0.70", "boundaries", "menus"), help="replay an earlier baseline (default: current reader)")
+    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69", "0.70", "boundaries", "menus", "grids"), help="replay an earlier baseline (default: current reader)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wcxb", type=Path)
     parser.add_argument("--benchmarks", type=Path, default=HERE.parent)
@@ -124,11 +125,12 @@ if __name__ == "__main__":
                     break
             else:
                 verify(report, prior)
-                for name, pin in (("boundaries", BOUNDARY_PIN), ("menus", MENU_PIN), ("grids", CURRENT_PIN)):
+                for name, pin in (("boundaries", BOUNDARY_PIN), ("menus", MENU_PIN),
+                                  ("grids", GRID_PIN), ("supplements", CURRENT_PIN)):
                     current = (HERE / f"results-{name}.json").read_bytes()
                     wcxb.require(wcxb.digest(current) == pin, f"changed {name} snapshot")
                     report = json.loads(current)
-                    if args.snapshot == name or name == "grids":
+                    if args.snapshot == name or name == "supplements":
                         break
                     verify(report, prior)
     verify(report, prior)

@@ -19,7 +19,9 @@ To check a release against all 480 previously scored inputs, use the [pinned WCX
 python3 -I -B benchmarks/figures/run.py --replay ./spider --wcxb "$work/wcxb"
 ```
 
-Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [grid snapshot](results-grids.json) changes two development pages. It drops 462 extra words without losing any reference words or four-token matches. The other 328 development pages and all 150 comparison pages match the previous snapshot.
+Expect `480 pages matched`. Spider checks the output hash, status, and counts on every page. The [endnote snapshot](results-supplements.json) changes one development article. An empty note with a return link interrupted a long list. Spider now checks every item's markup and counts only notes with text against the extracted passages. It dropped 2,055 extra words and lost 40 matching words. Word F1 rose from 0.827 to 0.976. It removed 2,095 extra four-token sequences and lost no matching sequences. The other 329 development pages and all 150 comparison pages matched the grid snapshot.
+
+Use `--snapshot grids` to check the previous reader. The [grid snapshot](results-grids.json) changes two development pages. It drops 462 extra words without losing any reference words or four-token matches. The other 328 development pages and all 150 comparison pages match the previous snapshot.
 
 Use `--snapshot menus` for the guide reader. Its [menu snapshot](results-menus.json) differs from the previous one on a single development page. Removing a repeated menu raised word F1 from 0.764 to 0.992. Spider dropped 1,944 extra words and lost 15 matched words. All 150 comparison outputs stayed identical.
 

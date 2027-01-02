@@ -208,6 +208,25 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual({row["id"]: row for row in actual["rows"]}, expected["rows"])
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
+    def test_first_read(self):
+        import diff
+
+        folder = HERE / "first_read"
+        release, first, revised = (diff.load(folder / name) for name in ("release.json", "first.json", "revised.json"))
+        self.assertEqual(release["spider_sha256"], "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9")
+        self.assertEqual(first["spider_sha256"], "ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0")
+        self.assertEqual(revised["spider_sha256"], "3ed8dd1b168208bb8ce1854a74fdf0e10047199289305542ab10def57353b1dd")
+        self.assertEqual(len(first["rows"]), 8)
+        changed, = diff.diff(release, first)["changed"]
+        self.assertEqual(changed["id"], "place-class")
+        changes = diff.diff(first, revised)["changed"]
+        self.assertEqual({row["id"] for row in changes}, {"story-01", "place-class"})
+        for row in changes:
+            for key in ("word", "four"):
+                self.assertGreater(row["after"][key], row["before"][key])
+        self.check_local_rows(folder, revised)
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_layouts(self):
         import diff
 

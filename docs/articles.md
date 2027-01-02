@@ -53,9 +53,21 @@ The article names Mina Vale in `author`. Its two paragraphs describe a sailing f
 
 Spider can omit a secondary Schema.org `Person` panel marked as the author when the story has a heading and two substantial paragraphs elsewhere. It looks for a description and an image or profile link in the author’s own scope. A profile that contains another story or a heading can stay in the text. Inspect the source when attribution matters.
 
+### Check a dated byline
+
+In the **unreleased build**, try the [clock story](../benchmarks/local_pages/first_read/story-01.html) from the project root.
+
+```sh
+./spider article benchmarks/local_pages/first_read/story-01.html
+```
+
+Look for `Jo Tyler` in `author` and `2025-04-23` in `published`. The body begins with “For six weeks”. Spider can read a standalone author link and date immediately after the headline in an opening article header. Existing publisher metadata takes priority. A sentence that mentions a person and a date can still belong to the story.
+
 ## Check a list of links
 
 When a paragraph introduces a list and the story continues below it, `article` can keep the link labels as separate blocks. It can also skip an embedded signup form when its controls and surrounding paragraphs identify it as an interruption. Both checks apply automatically in Spider 0.70.
+
+In the **unreleased build**, the list can mix linked and unlinked entries. In [the village survey](../benchmarks/local_pages/layouts/villages-mixed-links.html), all three places belong to one finding. Check the introduction and the sentence after the list before quoting it.
 
 Try the [shorebird survey](../examples/README.md#check-a-list-against-the-story). The linked places tell you where people looked. The next paragraph tells you where they found nesting pairs.
 

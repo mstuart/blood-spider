@@ -1,0 +1,30 @@
+namespace spider
+
+test "article keeps a dated header credit as a last metadata fallback" {
+    let credit = "<p>By <a href='/mia' rel='me AUTHOR'>Mia   Chen</a> | <time datetime='2024-09-08'>8 September</time></p>"
+    let lead = "The library reopened its upstairs reading room on Sunday."
+    let html = "<article> <header><h1>Library news</h1> $credit</header><p>$lead</p></article>"
+    let story = article(html)?
+    assert story.title == "Library news" && story.author == "Mia Chen" && story.published == "2024-09-08"
+    assert story.text == lead && story.blocks == 1
+    let head = "<head><meta name='parsely-author' content='City Desk'><meta name='parsely-pub-date' content='2024-09-07'></head>"
+    let edited = article("$head$html")?
+    assert edited.author == "City Desk" && edited.published == "2024-09-07" && edited.text == lead
+}
+
+test "article preserves header prose and credits outside the headline" {
+    let credit = "<p>By <a href='/jan' rel='author'>Jan Lee</a> · <time datetime='2024-01-01'>New Year's Day</time></p>"
+    let lead = "<p>Local runners will meet at the south gate on Monday.</p>"
+    let title = "<h1>Winter race</h1>"
+    for header in ["$title<p>By noon the streets were empty.</p>",
+        "$title$credit".replace("author", "coauthor"),
+        "$title$credit".replace("</time>", "</time> the trail was clear."),
+        "$title$credit".replace(" · ", " the race began on "),
+        "$credit$title"] {
+        let read = article("<article><header>$header</header>$lead</article>")?
+        assert read.blocks == 2 && read.text.starts_with("By ")
+        assert read.author.is_empty() && read.published.is_empty()
+    }
+    let profile = article("<article><header>$title</header>$lead$credit</article>")?
+    assert profile.blocks == 2 && profile.text.contains("By Jan Lee") && profile.author.is_empty()
+}

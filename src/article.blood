@@ -60,6 +60,7 @@ priv struct Reading {
     citation: PublicationMeta = PublicationMeta {}
     dublin: PublicationMeta = PublicationMeta {}
     parsely: PublicationMeta = PublicationMeta {}
+    header_credit: PublicationMeta = PublicationMeta {}
     parsely_link: str = ""
     parsely_nonpost: bool = false
     lines: Vec<Passage> = []
@@ -685,6 +686,9 @@ priv fn read_blocks(page: bsoup.Soup, mut state: Reading, scope: Option<bsoup.No
                     if !state.retry_layout { continue }
                 }
             }
+            if tag == "p" && frame.block && frame.tag == "header" && !frame.linked && !photos &&
+                state.story_depth == 1 && frame.headlines == 0 && state.headlines == 1 &&
+                article_byline(page, frame.node, child, mut state.header_credit) { continue }
             entry.gallery = photos
             entry.linked = frame.linked || tag == "a"
             if tag == "a" && state.previews.parent is .Some(_) && discovery_url(reading_attr(page, child, "href")) {
@@ -998,6 +1002,9 @@ priv fn article_tree(doc: Document, metadata: bool) -> Article fails { ArticleLi
         if !state.parsely_nonpost {
             publication_fallback(state.parsely, mut state.story)
             if state.story.canonical.is_empty() { state.story.canonical = state.parsely_link.clone() }
+        }
+        if state.article_count == 1 && state.page_headings == 1 {
+            publication_fallback(state.header_credit, mut state.story)
         }
     }
     if state.story.title.is_empty() { state.story.title = state.title.clone() }

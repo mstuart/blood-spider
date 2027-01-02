@@ -13,6 +13,12 @@ The page ordering was the same on both measures. Neither worker returned an empt
 
 The [0.70 release](release.json) scored lower on the class page and matched the other seven scores. The previous development build and the first run had identical scores on all eight. Reusing workers produced the same report as separate processes. Retrying empty articles changed no scores.
 
+## What changed after review?
+
+The [development rerun](revised.json) changed two pages. Spider moved the clock story’s byline out of its body and recovered the class availability. It still omitted the booking link. Word and four-token F1 reached 1.00000 and 1.00000 on the four articles, and 0.99586 and 0.99571 on the four mixed pages. Neither reader returned an empty answer or an error.
+
+To [check the missing link](../../../docs/agents.md#find-a-button-missing-from-markdown), ask for the booking label directly.
+
 ## Repeat the comparison
 
 [Set up the local comparison](../) first. From the project root, point `SPIDER` at the executable and use the Python environment from that guide.

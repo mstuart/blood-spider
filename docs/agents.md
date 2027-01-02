@@ -197,6 +197,19 @@ The second command reads the button in the purchase section directly from the HT
 
 For another site, inspect the HTML and choose a selector inside the relevant product. If you find no matches, report that the selector found none. If you find several, identify which product or variant each belongs to before answering. A label alone cannot tell you whether the button works.
 
+### Check availability and the booking label
+
+On [this workshop page](../benchmarks/local_pages/first_read/place-class.html), the agent needs two facts. How many places are left? What does the booking link say?
+
+```sh
+page=benchmarks/local_pages/first_read/place-class.html
+./spider markdown "$page" --focus
+./spider extract "$page" --css '[role="main"] dl dt:last-of-type + dd' --values
+./spider extract "$page" --css '[role="main"] a.button' --values
+```
+
+The unreleased reader keeps **Places left** and **3 of 8** together. Inspect the last term before relying on its position. The selectors return `["3 of 8"]` and `["Book a place"]`. The booking link can disappear from focused Markdown. Report the count as of the saved page. No reservation has been made.
+
 ## Check a measurement against its label
 
 The [library stand](../examples/articles/library-equipment.html) has three dimensions in centimeters. To check whether it fits through a doorway, look up its width. Keep the unit and the measurement points in your answer.

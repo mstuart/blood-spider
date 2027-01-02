@@ -49,7 +49,7 @@ test "focus requires local evidence before restoring an unlinked list" {
 }
 
 // Select one value independently of the model, then inspect all kept runs.
-priv fn focus_list_runs(html: str, seed: str) -> str fails { ExtractError } {
+priv fn focus_list_runs(html: str, seed: str, omit: bool = false) -> str fails { ExtractError } {
     let page = parse_page(html)?
     let scan = FocusPage {}
     let skipped: Vec<bsoup.Node> = []
@@ -58,7 +58,7 @@ priv fn focus_list_runs(html: str, seed: str) -> str fails { ExtractError } {
     let selected: Vec<u64> = [0u64]
     let hits = 0u64
     for run in scan.runs {
-        let take = page.data(run.node) == seed
+        let take = (page.data(run.node) == seed) != omit
         if take { hits += 1 }
         keep.push(take)
         selected.push(hits)
@@ -117,6 +117,44 @@ test "focus restores only the short term of a selected definition" {
     let styled = pair.replace("Rock","Rock<strong>type</strong>")
     let grouped = "<dl><div>$other</div><div>$styled</div><div>$other</div></dl>"
     assert focus_definition_runs("<article>$grouped</article>")? == "RocktypeGranite"
+}
+
+test "focus restores a short field and inline time after selected prose" {
+    let header = "<header><a href='/'>River Lab</a><nav><a href='/a'>Exhibits</a> <a href='/b'>Guides</a> <a href='/c'>Schedule</a> <a href='/d'>Travel</a></nav></header>"
+    let intro = focus_trail_intro()
+    let first = "<dt>Start</dt><dd><time>Saturday morning, 9 September</time> at noon</dd>"
+    let route = "<dt>Route</dt><dd>East bank and the old quarry</dd>"
+    let gear = "<dt>Supplies</dt><dd>Waders and measuring rods</dd>"
+    let facts = "<dl>$first$route$gear<dt>Teams</dt><dd>4</dd></dl>"
+    let body = "<div role='main'><h1>Field survey</h1>$intro$facts<h2>Clothing</h2>$intro<a href='/join'>Sign up</a></div>"
+    let aside = "<aside><strong>Other courses</strong><ul><li><a href='/birds'>Bird migration</a></li><li><a href='/plants'>Collecting seeds</a></li></ul></aside>"
+    let footer = "<footer><a href='/terms'>Legal</a> · <a href='/contact'>Contact</a> · <a href='/updates'>Receive quarterly updates</a><p>River Lab project</p></footer>"
+    let out = focus_markdown("$header$body$aside$footer")?
+    assert out.contains("9 September at noon") && out.contains("Teams\n\n4\n\n## Clothing")
+    assert !out.contains("Sign up") && !out.contains("Bird migration")
+}
+
+test "focus requires adjacent prose and selected facts outside controls" {
+    let intro = focus_trail_intro()
+    let route = "<dt>Route</dt><dd>East bank and the old quarry</dd>"
+    let gear = "<dt>Supplies</dt><dd>Waders and measuring rods</dd>"
+    let end = "<dt>Teams</dt><dd>4</dd>"
+    let list = "<dl>$route$gear$end</dl>"
+    let body = "$intro$list"
+    assert focus_list_runs("<main>$body</main>","4",true)?.contains("4")
+    for tag in ["div","aside","nav","form","footer"] {
+        assert !focus_list_runs("<$tag>$body</$tag>","4",true)?.contains("4")
+    }
+    for attr in ["role='button'","class='widget'","class='hidden'","aria-label='Promotions'","contenteditable"] {
+        let marked = list.replace("<dl>","<dl $attr>")
+        assert !focus_list_runs("<main>$intro$marked</main>","4",true)?.contains("4")
+    }
+    for bad in ["<p>Notice</p>$list","$intro<p>Notice</p>$list","$intro<dl>$route$end</dl>",
+        "$intro<dl>$route$gear</dl><dl>$end</dl>", "$intro<dl>$route$gear$end$end</dl>",
+        body.replace("Teams","<a href='/join'>Teams</a>"), body.replace("Teams","<button>Teams</button>"),
+        body.replace("Teams","<strong role='button'>Teams</strong>"), body.replace("Teams","Teams</dt><dt>")] {
+        assert !focus_list_runs("<main>$bad</main>","4",true)?.contains("4")
+    }
 }
 
 test "focus avoids restoring unrelated labels and definition list controls" {

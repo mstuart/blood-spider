@@ -1,0 +1,56 @@
+namespace spider
+
+priv fn byline_prior(page: bsoup.Soup, node: bsoup.Node) -> Option<bsoup.Node> {
+    let prior = page.previous_sibling(node) ?? return .None
+    if page.kind(prior) is .Text && page.data(prior).trim().is_empty() {
+        return page.previous_sibling(prior)
+    }
+    .Some(prior)
+}
+
+// Only a standalone credit immediately after the opening headline.
+// Account for every child so a linked name and date inside prose, or a
+// biography with nested markup, cannot remove the surrounding paragraph.
+priv fn article_byline(page: bsoup.Soup, header: bsoup.Node, paragraph: bsoup.Node,
+    mut credit: PublicationMeta) -> bool {
+    let parent = page.parent(header) ?? return false
+    if page.name(parent) != "article" || byline_prior(page, header) is .Some(_) { return false }
+    let heading = byline_prior(page, paragraph) ?? return false
+    if page.name(heading) != "h1" || inactive_markup(page, heading) ||
+        page.has_attr(paragraph, "itemscope") || page.has_attr(paragraph, "itemprop") { return false }
+    let author = ""
+    let date = ""
+    for node in page.children(paragraph) {
+        if page.kind(node) is .Text {
+            let label = page.data(node).trim()
+            if label.is_empty() { continue }
+            if author.is_empty() {
+                if !label.eq_ignore_ascii_case("by") { return false }
+            } else if !date.is_empty() || (label != "·" && label != "|" && label != "•" &&
+                label != "—" && label != "–" && label != "-" && label != ",") { return false }
+            continue
+        }
+        if !(page.kind(node) is .Tag) || inactive_markup(page, node) { return false }
+        let leaf = page.first_child(node) ?? return false
+        if !(page.kind(leaf) is .Text) || page.next_sibling(leaf) is .Some(_) ||
+            page.data(leaf).len() > 128 || page.data(leaf).trim().is_empty() { return false }
+        if page.name(node) == "a" && author.is_empty() {
+            let rel = reading_attr(page, node, "rel")
+            if !rel.split_whitespace().any({ token => token.eq_ignore_ascii_case("author") }) ||
+                !discovery_url(reading_attr(page, node, "href")) { return false }
+            author = clean_spaces(page.data(leaf))
+        } else if page.name(node) == "time" && !author.is_empty() && date.is_empty() {
+            let prop = signal(page, node, "itemprop", "")
+            if !prop.is_empty() && prop != "datePublished" { return false }
+            date = reading_attr(page, node, "datetime")
+            if date.len() < 10 || date.byte(4) != '-' || date.byte(7) != '-' { return false }
+            for i in 0..10 {
+                if i != 4 && i != 7 && !std.text.is_ascii_digit(date.byte(i)) { return false }
+            }
+        } else { return false }
+    }
+    if date.is_empty() { return false }
+    credit.author = move author
+    credit.date = move date
+    true
+}

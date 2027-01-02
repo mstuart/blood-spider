@@ -78,7 +78,10 @@ jobs:
         run: |
           $env:SCOOP = "$PWD\scoop"
           $env:PATH = "$env:SCOOP\shims;$env:PATH"
-          & "$env:SCOOP\apps\scoop\current\bin\scoop.ps1" install --no-update-scoop "$PWD\bucket\blood-spider.json"
+          foreach ($dir in 'shims', 'buckets', 'cache', 'persist') {
+            New-Item -ItemType Directory -Path "$env:SCOOP\$dir" -Force | Out-Null
+          }
+          pwsh -NoProfile -File "$env:SCOOP\apps\scoop\current\bin\scoop.ps1" install --no-update-scoop "$PWD\bucket\blood-spider.json"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $version = (Get-Content -Raw bucket/blood-spider.json | ConvertFrom-Json).version
           if ((spider --version) -ne "spider $version") { throw "Unexpected Spider version" }

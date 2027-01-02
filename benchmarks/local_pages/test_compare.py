@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -226,6 +227,15 @@ class ComparisonTests(unittest.TestCase):
             for metric in ("word", "four"):
                 self.assertGreater(change["after"][metric], change["before"][metric])
         self.check_local_rows(folder, revised)
+
+    @unittest.skipUnless(LIVE, "pass the Spider binary to run the agent example")
+    def test_product_button(self):
+        page = HERE / "field_notes" / "potting-tray.html"
+        result = subprocess.run(
+            [LIVE, "extract", page, "--css", "main .buy button", "--values"],
+            check=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(json.loads(result.stdout), ["Add to bag"])
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):

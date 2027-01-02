@@ -166,6 +166,20 @@ Answer **20 cents per page at the public computers**. Cite the saved file and `/
 
 If extraction exits with `1`, hold the answer for review. Two paragraphs under one service make the description ambiguous. Two links with the same destination can fail the entire command before it prints any rows. Check the exit code before parsing stdout.
 
+## Find a button missing from Markdown
+
+What does the purchase button say on this [saved product page](../benchmarks/local_pages/field_notes/potting-tray.html)? Start in the repository root. The first command shows the tray, its price and the finish. It can skip the button label.
+
+```sh
+page=benchmarks/local_pages/field_notes/potting-tray.html
+./spider markdown "$page" --focus
+./spider extract "$page" --css 'main .buy button' --values
+```
+
+The second command reads the button in the purchase section directly from the HTML. It returns `["Add to bag"]`. Report **Add to bag** and cite the saved file. Reading the label leaves the cart unchanged.
+
+For another site, inspect the HTML and choose a selector inside the relevant product. If you find no matches, report that the selector found none. If you find several, identify which product or variant each belongs to before answering. A label alone cannot tell you whether the button works.
+
 ## Check a measurement against its label
 
 The [library stand](../examples/articles/library-equipment.html) has three dimensions in centimeters. To check whether it fits through a doorway, look up its width. Keep the unit and the measurement points in your answer.

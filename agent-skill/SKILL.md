@@ -24,6 +24,7 @@ For a request like “save all plant photos,” inspect the approved HTML with `
 | Read a story | `spider prose page.html --markdown` | Check the first and last paragraphs. Empty output means the reader abstained. |
 | Read a page with directions, tables and unrelated links | `spider markdown page.html --focus` | Compare key rows with the source. This experimental mode can omit short labels. |
 | Keep a discussion or reference page | `spider markdown page.html --main` | Check for missing replies, tables and headings. |
+| Check a button label | `spider extract page.html --css 'main .buy button' --values` | Match the selector to the HTML. Confirm the product and the number of matches. Missing text in Markdown cannot establish that a control is absent. |
 | Verify a known layout | `spider extract page.html --baseline approved.json` | Inspect the row key and every field check before importing values. |
 
 For one baseline extraction, keep stdout separate from stderr. Exit `0` returns checked rows. On `1`, report conflicts or missing keys and withhold the import. On `2`, read stderr and resolve the input or execution error before retrying. Never promote a candidate to a verified value.

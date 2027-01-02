@@ -334,6 +334,7 @@ Run \`./spider extract examples/changed.html --baseline examples/regression.json
 - [Save plant photos and their sources](${page("agents")}#save-plant-photos-from-a-site)
 - [Choose a Markdown reader](${page("api")}#choose-a-markdown-reader)
 - [Check a price against the service it belongs to](${page("agents")}#keep-a-price-with-its-service)
+- [Find a button missing from Markdown](${page("agents")}#find-a-button-missing-from-markdown)
 - [Rank saved files for review](${page("agents")}#prioritize-files-for-review)
 - [Score a saved page against expected text](${page("agents")}#score-a-saved-page-against-expected-text)
 - [Check a recovered article against the saved page](${page("agents")}#check-a-saved-article-before-answering)

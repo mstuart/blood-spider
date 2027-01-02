@@ -1,0 +1,207 @@
+{
+  "python": "3.12.14",
+  "spider_sha256": "7c93d5d1265981f6bae3432dda66d6689438f5e1a714ede3c1a781cfb41e66e9",
+  "resolve_streams": false,
+  "summary": {
+    "article": {
+      "pages": 4,
+      "sites": 4,
+      "paired": {
+        "word": {
+          "wins": 3,
+          "losses": 0,
+          "ties": 1
+        },
+        "four": {
+          "wins": 3,
+          "losses": 0,
+          "ties": 1
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9940476190476191,
+        "four": 0.9939024390243902
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9481161643442092,
+        "four": 0.9280672212078177
+      }
+    },
+    "mixed": {
+      "pages": 4,
+      "sites": 4,
+      "paired": {
+        "word": {
+          "wins": 2,
+          "losses": 1,
+          "ties": 1
+        },
+        "four": {
+          "wins": 2,
+          "losses": 1,
+          "ties": 1
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9841040462427746,
+        "four": 0.9476047904191617
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9628476154796846,
+        "four": 0.9304204961563645
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "story-01",
+      "site": "harrowick-post",
+      "kind": "article",
+      "html_sha256": "d87e93a26972779755245e5ec304023a5920206346efb4934ecf36d4305168cc",
+      "reference_sha256": "f0da5f076b162f4ebf3cceee93341ffd31aec596edeadd8e620b123e0b71d40f",
+      "spider": {
+        "word": 0.9761904761904762,
+        "four": 0.975609756097561,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9609375,
+        "four": 0.96,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "story-02",
+      "site": "small-repairs",
+      "kind": "article",
+      "html_sha256": "53b2db3b81e6a09783f087ecae361f78026fb328bba4ef842e3efcb014d89658",
+      "reference_sha256": "a88bc9d098089b0bdd02501cea54569d56aa25e2ef73fe220b213a454754f613",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9754385964912281,
+        "four": 0.974910394265233,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "story-03",
+      "site": "cue-lamp",
+      "kind": "article",
+      "html_sha256": "f8da6bf9f2404941393a234df41bf8877bbbd5cce920ef524cef56b5299b574e",
+      "reference_sha256": "12ead8e3a527c0f052041650aafa66d85f05ec6761adef8649c6f9c1487ccccf",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.8560885608856088,
+        "four": 0.7773584905660378,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "story-04",
+      "site": "alder-run-field-station",
+      "kind": "article",
+      "html_sha256": "2f7f974d708e828674a1f4ccecd762465c12b1550b4ca619b50b5a4e39eccc9d",
+      "reference_sha256": "95bfc11343f498d73db2679dfc01f31783b0f05b5052a05643932827f2fc8292",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "place-class",
+      "site": "dovetail-print-rooms",
+      "kind": "mixed",
+      "html_sha256": "6c115335305dcdb1c5544772f329df910d19f16f79eab5a8026d485cc011a285",
+      "reference_sha256": "872764381ea507fda58a36b4f6c85c80ce23b1723728e848a15cda689dcc904b",
+      "spider": {
+        "word": 0.9364161849710982,
+        "four": 0.7904191616766467,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9662921348314607,
+        "four": 0.9302325581395349,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "place-ferry",
+      "site": "loopwater-ferries",
+      "kind": "mixed",
+      "html_sha256": "ea26a270f06210ec447650259177073d30469353e02ca32912469d20ea826cb1",
+      "reference_sha256": "032536fabc64449c8841e1265e4f306a517e6ab105471728fa79b903cf8ba7a2",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9060773480662984,
+        "four": 0.8571428571428571,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "place-store",
+      "site": "alder-and-pin",
+      "kind": "mixed",
+      "html_sha256": "5b0f2aeb3967eaee789ae35c8c1e6f19811e5e01c7434d863b0d898e6daf7527",
+      "reference_sha256": "f100d9d5ded48458a40c91fc2c918e51d3a2d7c5055f41a513051d7552868a42",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 0.9790209790209791,
+        "four": 0.9343065693430657,
+        "status": "ok"
+      }
+    },
+    {
+      "id": "place-repair",
+      "site": "patchbay-tool-library",
+      "kind": "mixed",
+      "html_sha256": "162d12af742a219cca8008eff20e9af87492aeb13278a9f16fbd979636fb0090",
+      "reference_sha256": "e7827600d597ec35924e95c4e9fdd78f6a1f0a623f9e191128f4bdf0512629f1",
+      "spider": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      },
+      "trafilatura": {
+        "word": 1.0,
+        "four": 1.0,
+        "status": "ok"
+      }
+    }
+  ],
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  }
+}

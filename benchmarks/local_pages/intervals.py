@@ -12,7 +12,6 @@ from collections import defaultdict
 from math import fsum
 from pathlib import Path
 from random import Random
-from statistics import quantiles
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import diff
@@ -22,7 +21,9 @@ DRAWS = 10_000
 MIN_SITES = 10
 MAX_SITES = 10_000
 MAX_BYTES = 16 * 1024**2
-SEEDS = {"article": 1400, "mixed": 6600}
+# Match the WCXB reader comparisons in guides65/stream_intervals.py
+# and mixed_sites/compare.py so the same set of sites has the same draws.
+SEEDS = {"article": 6800, "mixed": 6600}
 METRICS = ("word", "four")
 
 
@@ -57,12 +58,8 @@ def bootstrap(kind, sites):
 
     result = {}
     for metric, draws in values.items():
-        if kind == "article":
-            bounds = quantiles(draws, n=40, method="inclusive")
-            result[metric] = [bounds[0], bounds[-1]]
-        else:
-            draws.sort()
-            result[metric] = [draws[249], draws[9749]]
+        draws.sort()
+        result[metric] = [draws[DRAWS // 40 - 1], draws[DRAWS - DRAWS // 40 - 1]]
     return result
 
 

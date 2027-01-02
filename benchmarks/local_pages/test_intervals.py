@@ -44,12 +44,7 @@ def expected(kind, seed):
     word = sorted(j / 16 - 0.5 for j in means)
     four = sorted((11 - j) / 16 - 0.25 for j in means)
     for values in (word, four):
-        if kind == "article":
-            # Inclusive linear interpolation at 0.025 and 0.975 of 9,999.
-            yield [values[249] * .025 + values[250] * .975,
-                   values[9749] * .975 + values[9750] * .025]
-        else:
-            yield [values[249], values[9749]]
+        yield [values[249], values[9749]]
 
 
 class IntervalTests(unittest.TestCase):
@@ -78,7 +73,7 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(output, self.run_cli(report(rows[::-1])))
         self.assertEqual(output["comparison"], "spider_minus_trafilatura")
         self.assertEqual(output["draws"], 10_000)
-        for kind, seed, mean_j in (("article", 1400, 4), ("mixed", 6600, 3.25)):
+        for kind, seed, mean_j in (("article", 6800, 4), ("mixed", 6600, 3.25)):
             group = output["summary"][kind]
             self.assertEqual((group["pages"], group["sites"], group["seed"]), (55, 10, seed))
             self.assertIsNone(group["unavailable"])

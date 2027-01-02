@@ -91,6 +91,8 @@ Read `summary.mixed.paired.four`. Spider trailed Trafilatura by 0.02749 on the f
 
 For groups with at least ten sites, the command draws 10,000 samples of whole sites with replacement. Each draw keeps both readers' answers together, including errors and empty answers. Articles keep one vote per page. Mixed pages keep one vote per site. If the 95% interval includes zero, a different mix of sites could reverse the lead. Resampling pages you used during development cannot tell you how the readers will perform on new sites.
 
+For reproducibility, the command sorts sites by label and uses the same random seeds and percentiles as the WCXB [article](../wcxb/guides65/stream_intervals.py) and [mixed](../wcxb/mixed_sites/compare.py) comparisons. It takes the 250th and 9,750th sorted differences. Changing a site label can change which sites appear together in a draw.
+
 The command accepts regular reports up to 16 MiB each and up to 10,000 sites per group. Exit code `1` keeps the results and flags a reader error. Exit code `2` means the comparison failed.
 
 ## Reuse Spider across files

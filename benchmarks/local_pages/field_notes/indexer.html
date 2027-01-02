@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>sprig index – Sprigbox manual</title></head>
+<body>
+<header><a href="/">Sprigbox</a> <a href="/releases">Release notes</a> <a href="/help">Community help</a></header>
+<div class="layout">
+<nav aria-label="Commands"><h2>Command line</h2><a href="/init">sprig init</a> <a href="/index">sprig index</a> <a href="/find">sprig find</a></nav>
+<main id="manual">
+<h1>sprig index</h1>
+<p>Build a searchable list of field notes in a local folder. The index records the title, observation date and tags from each note. It leaves the original files untouched.</p>
+<h2>Usage</h2>
+<pre><code>sprig index [OPTIONS] DIRECTORY</code></pre>
+<p>Supply one directory. The command reads plain text files with a <code>.leaf</code> extension and skips folders whose names begin with a dot.</p>
+<h2>Options</h2>
+<table>
+<thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td><code>--deep</code></td><td>Include notes in subdirectories. By default only the top level is scanned.</td></tr>
+<tr><td><code>--out FILE</code></td><td>Write the index to FILE instead of the default <code>notes.idx</code> in the current directory.</td></tr>
+<tr><td><code>--check</code></td><td>List unreadable notes without writing an index.</td></tr>
+</tbody>
+</table>
+<h2>Example</h2>
+<p>Collect observations from every plot in the orchard and save the result in a separate file.</p>
+<pre><code>sprig index --deep --out trees.idx orchard/</code></pre>
+<h2>Exit status</h2>
+<dl><dt>0</dt><dd>All notes were read successfully.</dd><dt>1</dt><dd>At least one note was skipped.</dd><dt>2</dt><dd>The directory could not be opened.</dd></dl>
+</main>
+</div>
+<footer><a href="/edit">Suggest an edit</a> · <a href="/license">Documentation license</a></footer>
+</body></html>

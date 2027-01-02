@@ -10,10 +10,12 @@ test "article separates linked endnotes from a story and retains the next paragr
     let end = "The next train arrives just after sunrise tomorrow."
     let html = "$intro$list<p>$end</p></article>"
     assert article(html)?.text == "$lead\n\nSurvey. $lead\n\n$end"
+    assert article(html.replace("#ref-1", "#ref1"))?.text == "$lead\n\nSurvey. $lead\n\n$end"
     assert markdown(html)?.contains(note)
     let wrapped = html.replace("$note<a", "$note<br>See also the map.<a")
     assert article(wrapped)?.text == "$lead\n\nSurvey. $lead\n\n$end"
     for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),
+        list.replace("#ref-1", "#refunds-1"), list.replace("<li id", "<li itemprop='articleBody' id"),
         list.replace("doc-endnote", "listitem"), list.replace("doc-backlink", "link"),
         list.replace("href='#here'", "hidden href='#here'"),
         list.replace("</a>", "Return</a>"), list.replace("</a>", "<span>↩</span></a>"),
@@ -30,7 +32,11 @@ test "article omits a short booking action but preserves the review's event deta
     let detail = "Reserve your seats at the theatre desk before the doors open."
     let panel = "<div class='ticket-info'><strong>Tickets</strong> $detail</div>"
     assert article("$start$panel</article>")?.text == "$lead\n\nSaturday. $lead"
+    assert article("$start<section>$panel</section></article>")?.text == "$lead\n\nSaturday. $lead"
+    let plain = start.replace("<article>", "<div>")
+    assert article("$plain<section>$panel</section><p>Later. $lead</p></div>")?.text.contains(detail)
     for keep in ["$panel<p>Later. $lead</p>", panel.replace("ticket-info", "event"), panel.replace("Tickets", "Availability"),
+        "<section>$panel</section><p>Later. $lead</p>", "<div itemprop='articleBody'>$panel</div>",
         panel.replace("<div", "<div itemprop='articleBody'"), panel.replace(detail, "<p>$detail</p>"),
         panel.replace("<strong>", "The new policy says <strong>")] {
         assert article("$start$keep</article>")?.text.contains(detail)

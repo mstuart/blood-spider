@@ -128,7 +128,8 @@ test "focus requires adjacent linked cards in the same main region" {
     for tag in ["nav","aside","article","header","footer","form"] {
         assert !document_expands("<main>$lead<$tag>$cards</$tag></main>",1)?
     }
-    for attr in ["role='dialog'","role='navigation'","class='related'","class='share'"] {
+    for attr in ["role='dialog'","role='navigation'","class='related'","class='share'",
+        "aria-label='Related stories'","aria-label='More posts'"] {
         assert !document_expands("<main>$lead<div $attr>$cards</div></main>",1)?
     }
     for changed in [last.replace("href","data-href"),last.replace("/reef","#reef"),
@@ -151,6 +152,7 @@ test "focus restores a directory of individually wrapped links after a selected 
     let cards = focus_directory_grid()
     let html = "$intro<section>$cards</section>"
     assert document_expands(html,1)?
+    assert document_expands("$intro<section aria-label='Walking routes'>$cards</section>",1)?
     assert !document_expands(html,0)?
     let out = focus_markdown(html)?
     assert out.contains("Walk to the valley") && out.contains("trail to the river") && out.contains("Map](/river)")
@@ -162,10 +164,13 @@ test "focus leaves secondary or interrupted directory links alone" {
     for tag in ["nav","aside","article","header","footer","form"] {
         assert !document_expands("$intro<$tag>$cards</$tag>",1)?
     }
-    for attr in ["role='navigation'","role='dialog'","class='related-posts'","class='share'"] {
+    for attr in ["role='navigation'","role='dialog'","class='related-posts'","class='share'",
+        "aria-label='RELATED stories'","aria-label='More stories'","class='promo'","class='more-stories'"] {
         assert !document_expands("$intro<section $attr>$cards</section>",1)?
     }
     assert !document_expands("$intro<section class='popular-posts'>$cards</section>",1)?
+    assert !document_expands("$intro<h2>Related stories</h2>$cards",1)?
+    assert document_expands("$intro<h2>Find a walk</h2>$cards",1)?
     for grid in [cards.replace("/lake","/river"),cards.replace("/ridge","#ridge"),
         cards.replace("<div><h3>","<div class='related-posts'><h3>"),
         cards.replace("<div>The accessible","<div hidden>The accessible"),

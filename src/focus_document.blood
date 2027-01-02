@@ -22,6 +22,20 @@ priv fn focus_document_controls(scan: FocusPage, first: u64, list: u64, end: u64
     false
 }
 
+// Recommendation carousels often have an accessible name but no class.
+// Check the accessible name on every wrapper along the link path.
+priv fn focus_secondary_label(mark: str) -> bool {
+    md_secondary(mark) || md_recommendation_marker(mark) ||
+        focus_has(mark,["popular","latest","read-next","more-posts","more-stories","suggested",
+            "advert","sidenav","menu-","promo","read next","more stories","more posts"])
+}
+
+priv fn focus_secondary_cards(page: bsoup.Soup, node: bsoup.Node) -> bool {
+    focus_secondary_label(article_marker(page,node)) ||
+        (page.has_attr(node,"aria-label") &&
+            focus_secondary_label(std.text.ascii_lower_str(signal(page,node,"aria-label",""))))
+}
+
 // A directory can link a whole card, including its heading and description.
 // Require a short heading and a closing paragraph in the same wrapper.
 // A badge between them may contribute one more text run.
@@ -49,6 +63,7 @@ priv fn focus_document_card(page: bsoup.Soup, scan: FocusPage, part: FocusSpan, 
         let role = grid_role(page,scope.node)
         let tag = page.name(scope.node)
         if md_omit(tag,role) || role == "button" || role == "listbox" { return .None }
+        if focus_secondary_cards(page,scope.node) { return .None }
         if tag == "main" {
             if selected[scope.end] == selected[scope.first] ||
                 scan.sums[scope.end].long == scan.sums[scope.first].long { return .None }
@@ -121,11 +136,7 @@ priv fn focus_directory_entry(page: bsoup.Soup, scan: FocusPage, at: u64) -> Opt
     loop {
         let role = grid_role(page,scope.node)
         if md_omit(page.name(scope.node),role) || role == "button" || role == "listbox" { return .None }
-        let mark = article_marker(page,scope.node)
-        if md_secondary(mark) || md_recommendation_marker(mark) ||
-            focus_has(mark,["popular","latest","read-next","more-posts","suggested","advert","sidenav","menu-"]) {
-            return .None
-        }
+        if focus_secondary_cards(page,scope.node) { return .None }
         if scope.parent == 0 { break }
         scope = scan.spans[scope.parent]
     }
@@ -144,6 +155,8 @@ priv fn focus_directory(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut 
         let flags = scan.spans[scan.runs[first].span].flags
         if first-h > 12 || (flags & (2 | 4 | 8 | 64 | 128 | 512 | 1024)) != 0 { return }
         if (flags & 1) != 0 { break }
+        // An explicit heading can introduce a separate set of suggestions.
+        if (flags & 32) != 0 && focus_secondary_label(std.text.ascii_lower_str(page.data(scan.runs[first].node))) { return }
         if (flags & 256) != 0 && selected[first+1] > selected[first] &&
             scan.sums[first+1].long > scan.sums[first].long { prose = true }
         first += 1

@@ -275,6 +275,20 @@ Read `summary.mixed.paired.four`. A useful answer for this example is “Four-to
 
 The sample has only six sites, so `interval_95` is `null`. Include the reason in `unavailable`. If an interval includes zero, report the observed difference and explain that a different mix of sites could change which reader leads.
 
+### Check a published comparison
+
+To answer “Which reader was faster on the article set?”, use the checked-in measurements. From the repository root with Python 3.12, run this offline.
+
+```sh
+d=benchmarks/reader_examples
+python3 -IBS "$d/paired.py" --file "$d/credits.json" --json \
+  --build 3ed8dd1b168208bb8ce1854a74fdf0e10047199289305542ab10def57353b1dd
+```
+
+Wait for exit code 0. Read `summaries.articles.timing.workers` for the warm worker rates and retained memory. For F1 on the same 775 articles, use `summaries.articles.pooled.readers`. The 150 replay articles are a subset. Adding them to the total would count them twice.
+
+Replace `--json` with `--markdown` to generate the [published comparison tables](../benchmarks/reader_examples/LAYOUTS.md#how-accurate-were-the-readers). Keep stderr separate from stdout. Include empty answers, failures and losing samples when quoting a score.
+
 ## Distinguish an announcement from a suggestion
 
 A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.

@@ -17,7 +17,7 @@ The [0.70 release](release.json) scored lower on the class page and matched the 
 
 The [development rerun](revised.json) changed two pages. Spider moved the clock story’s byline out of its body and recovered the class availability. It still omitted the booking link. Word and four-token F1 reached 1.00000 and 1.00000 on the four articles, and 0.99586 and 0.99571 on the four mixed pages. Neither reader returned an empty answer or an error.
 
-To [check the missing link](../../../docs/agents.md#find-a-button-missing-from-markdown), ask for the booking label directly.
+To [check the missing link](../../../docs/agents.md#check-availability-and-the-booking-label), ask for the booking label directly.
 
 ## Repeat the comparison
 

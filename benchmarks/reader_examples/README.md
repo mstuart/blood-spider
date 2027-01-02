@@ -4,7 +4,7 @@ If a saved page has a headline and byline but no story, try [`article --resolve-
 
 The [marsh update](../../examples/marsh-update.html) has an empty loading box followed by the story. Our second example splits that box into two siblings, one for the headline and one for the body. The experimental retry recovered all 84 reference words from both layouts. The default reader returned no story for either layout. The retry still rejects placeholders with controls or visible text and stops at 16 empty boxes in total.
 
-[Compare the latest article and directory results](SUPPLEMENTS.md), [check definition lists](TERMS.md), [compare linked services](CARDS.md) or [review the earlier guide retry](GUIDES.md). The measurements below cover the earlier loading-box change.
+[Compare the latest readers](LAYOUTS.md), [check directory results](SUPPLEMENTS.md), [check definition lists](TERMS.md), [compare linked services](CARDS.md) or [review the earlier guide retry](GUIDES.md). The measurements below cover the earlier loading-box change.
 
 On the [larger comparison](#did-the-new-layout-change-results-on-larger-samples), the new layout changed no answers. The retry still recovered one of five empty articles. [Compare Python call costs](#when-should-i-keep-a-python-worker-open) or [verify the results](#check-the-measurements-offline).
 

@@ -11,11 +11,12 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import changes
 from competition import run
-from focus_timing import PANELS, SUPPLEMENTS
+from focus_timing import CREDITS, LAYOUTS, PANELS, SUPPLEMENTS
 
 LABELS = "1b7eea66da794ee1acdc0547d29ccb5e9b50076337c9010d5656d5eedec47e9a"
 
-STUDIES = {"labels": LABELS, "supplements": SUPPLEMENTS["supplements"], "panels": PANELS["panels"]}
+STUDIES = {"labels": LABELS, "supplements": SUPPLEMENTS["supplements"],
+           "panels": PANELS["panels"], "layouts": LAYOUTS["layouts"], "credits": CREDITS["credits"]}
 
 
 class Comparisons(unittest.TestCase):
@@ -32,6 +33,27 @@ class Comparisons(unittest.TestCase):
             self.assertEqual(totals["changed"], expected)
             for metric in ("word", "four"):
                 self.assertEqual(totals[metric]["tied"], totals["pages"])
+
+    def test_list_and_header_changes(self):
+        before, after = HERE / "panels.json", HERE / "layouts.json"
+        articles = changes.articles(before, after)
+        for mode in ("default", "resolve_streams"):
+            self.assertEqual(articles["development330_" + mode]["changes"], [])
+            comparison = articles["comparison295_" + mode]["changes"]
+            replay = articles["replay150_" + mode]["changes"]
+            self.assertEqual((len(comparison), len(replay)), (1, 2))
+            rows = comparison + replay
+            self.assertEqual([sum(r[k] for r in rows) for k in ("matches", "extras", "sequences")], [13, 1, 29])
+            self.assertTrue(all(r["word"] > 0 and r["four"] > 0 for r in rows))
+        for group in changes.run(before, after).values():
+            self.assertEqual(group["changes"], [])
+
+    def test_credit_regressions(self):
+        first, current = HERE / "layouts.json", HERE / "credits.json"
+        for group in changes.run(first, current).values():
+            self.assertEqual(group["changes"], [])
+        for group in changes.articles(first, current).values():
+            self.assertEqual(group["changes"], [])
 
     def test_directory_and_endnote_tradeoffs(self):
         current = HERE / "panels.json"

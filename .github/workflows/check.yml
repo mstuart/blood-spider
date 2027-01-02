@@ -613,13 +613,25 @@ jobs:
           python3 -IBS "$d/paired.py" --build 4586be31bd203156c3b94c910e2d299634da6ac94446cc02fc89ac81555c9abf --file "$d/terms.json"
           python3 -IBS "$d/paired.py" --build a989485183382dcf6327206ee5906d87dd64ccec125225f98150d05cea153343 --file "$d/directory.json"
           python3 -IBS "$d/paired.py" --build d2abb3334b2eff51bebc9b4a426499743f3da244ac91c474cb464ecf1dc56af3 --file "$d/supplements.json"
+          python3 -IBS "$d/paired.py" --build ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0 --file "$d/layouts.json"
+          python3 -IBS "$d/paired.py" --build 3ed8dd1b168208bb8ce1854a74fdf0e10047199289305542ab10def57353b1dd --file "$d/credits.json" --markdown > "$RUNNER_TEMP/credits.md"
           python3 -IBS "$d/test_focus_timing.py"
           python3 -IBS "$d/focus_timing.py"
           python3 -IBS "$d/focus_timing.py" --cards
           python3 -IBS "$d/focus_timing.py" --terms
           python3 -IBS "$d/focus_timing.py" --supplements
           python3 -IBS "$d/focus_timing.py" --panels
+          python3 -IBS "$d/focus_timing.py" --layouts
+          python3 -IBS "$d/focus_timing.py" --credits
           python3 -IBS "$d/test_cards.py"
+          python3 -IBS - "$RUNNER_TEMP/credits.md" "$d/LAYOUTS.md" <<'PY'
+          import sys
+          from pathlib import Path
+
+          table = Path(sys.argv[1]).read_text()
+          if not table.strip() or table not in Path(sys.argv[2]).read_text():
+              raise SystemExit("Rebuild the published comparison with paired.py --markdown")
+          PY
           python3 -IBS benchmarks/reader_examples/article_session.py --verify benchmarks/reader_examples/session.json
           python3 -IBS benchmarks/postback_layouts/run.py --verify benchmarks/postback_layouts/results.json
           python3 -IBS scripts/read_mixed.py ./spider

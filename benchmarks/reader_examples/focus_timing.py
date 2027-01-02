@@ -29,6 +29,11 @@ SUPPLEMENTS = {"baseline": PINS["baseline"], "terms": TERMS["terms"],
 
 PANELS = {"baseline": PINS["baseline"], "supplements": SUPPLEMENTS["supplements"],
           "panels": "168886620471009176a9afae28293b9becbed40940d7d2b0569f92005a13323a"}
+LAYOUTS = {"baseline": PINS["baseline"], "panels": PANELS["panels"],
+           "layouts": "ad9ed82826e4566538c796409a5062c025761828159ec3830a1538fed3d161f0"}
+
+CREDITS = {"baseline": PINS["baseline"], "layouts": LAYOUTS["layouts"],
+           "credits": "3ed8dd1b168208bb8ce1854a74fdf0e10047199289305542ab10def57353b1dd"}
 
 
 def schedule(keys, pins):
@@ -124,6 +129,10 @@ def main():
                       help="compare the release, terms and supplement readers")
     runs.add_argument("--panels", action="store_const", dest="study", const=(PANELS, "panel_repeat.json"),
                       help="compare the release, supplement reader and revised card labels")
+    runs.add_argument("--layouts", action="store_const", dest="study", const=(LAYOUTS, "layout_timing.json"),
+                      help="compare the release, panels and layouts")
+    runs.add_argument("--credits", action="store_const", dest="study", const=(CREDITS, "credit_timing.json"),
+                      help="compare the release, layouts and header credits")
     cli.set_defaults(study=(PINS, "focus_timing.json"))
     args = cli.parse_args()
     if any(bool(v) != bool(args.measure) for v in (args.wcxb, args.readers)):

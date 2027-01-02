@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       destination:
-        description: Check only, or publish the tested packages to one registry
+        description: Check only, or publish the tested packages to one destination
         type: choice
         required: true
         default: check
-        options: [check, pypi, npm]
+        options: [check, github, pypi, npm]
   push:
     branches: [main]
     paths: &registry_paths
@@ -120,3 +120,30 @@ jobs:
         with:
           node-version: 24
       - run: npm publish --provenance --access public --ignore-scripts ./dist/*.tgz
+
+  release-assets:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.destination == 'github'
+    needs: install
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: registry
+          path: dist
+      - name: Attach the CLI packages without replacing earlier downloads
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archives=(blood-spider-*.tgz)
+          [[ ${#archives[@]} == 1 && "${archives[0]}" =~ ^blood-spider-([0-9]+\.[0-9]+\.[0-9]+)\.tgz$ ]]
+          version=${BASH_REMATCH[1]}
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null
+          mv "${archives[0]}" "blood-spider-cli-$version.tgz"
+          echo "# Packaging source $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" > CLI-SHA256SUMS.txt
+          sha256sum *.tgz *.whl >> CLI-SHA256SUMS.txt
+          gh release upload "v$version" --repo "$GITHUB_REPOSITORY" *.tgz *.whl CLI-SHA256SUMS.txt

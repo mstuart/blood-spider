@@ -1,0 +1,82 @@
+namespace spider
+
+// A pasted widget can contain several complete copies of a menu and
+// its descriptions in one paragraph. Use equally spaced links to find
+// the period, then check every line rather than sampling a refrain.
+priv fn repeated_menu(page: bsoup.Soup, node: bsoup.Node, text: str, breaks: u64) -> bool {
+    if text.len() < 2048 || text.len() > 65536 || page.has_attr(node, "itemprop") ||
+        page.has_attr(node, "role") { return false }
+    // Avoid lists, quotations, tables and preformatted examples.
+    let parent = page.parent(node)
+    while parent is .Some(box) {
+        let tag = page.name(box)
+        if tag == "article" { break }
+        if tag != "div" && tag != "section" { return false }
+        parent = page.parent(box)
+    }
+    let destination = ""
+    let label = ""
+    let copies = 0u64
+    let offset = 0u64
+    let previous = 0u64
+    let period = 0u64
+    let nodes = 0u64
+    let cursor = page.first_child(node)
+    while cursor is .Some(child) {
+        cursor = page.next_sibling(child)
+        nodes += 1
+        if nodes > 1200 { return false }
+        if page.kind(child) is .Text { continue }
+        if !(page.kind(child) is .Tag) || inactive_markup(page, child) { return false }
+        let tag = page.name(child)
+        if tag == "br" { offset += 1; continue }
+        if tag != "a" || copies == 8 { return false }
+        let .Some(part) = page.first_child(child) else { return false }
+        if !(page.kind(part) is .Text) || page.next_sibling(part) is .Some(_) { return false }
+        let href = reading_attr(page, child, "href")
+        let name = page.data(part)
+        if copies == 0 {
+            if !discovery_url(href) || name.len() > 128 || name.trim().is_empty() { return false }
+            destination = move href
+            label = name.to_owned()
+        } else {
+            if href != destination || name != label { return false }
+            if copies == 1 { period = offset - previous }
+            if period < 16 || offset - previous != period { return false }
+        }
+        previous = offset
+        copies += 1
+    }
+    if copies < 3 || offset != breaks || breaks + 1 > copies * period ||
+        breaks + 2 < copies * period { return false }
+    let lines = text.split("\n")
+    if lines.len() != breaks + 1 { return false }
+    // The first copy may have a short breadcrumb prefix. Preserve any
+    // other unique text, including a change in the very last copy.
+    let first = lines[0]
+    let next = lines[period]
+    if next.is_empty() || !first.ends_with(next) || first.len() > next.len() + 160 { return false }
+    if first != next {
+        let separators = 0u64
+        for i in 0..first.len()-next.len() {
+            if first.byte(i) == 124 { separators += 1 }
+        }
+        if separators < 2 { return false }
+    }
+    for i in period+1..lines.len() {
+        if lines[i] != lines[i-period] { return false }
+    }
+    // Require both prose and a duplicated set of short navigation labels
+    // inside each copy. Repeated verse or long rows alone do not suffice.
+    let labels = Set.new<str>()
+    let short = 0u64
+    let long = 0u64
+    for i in 1..period {
+        let line = lines[i].trim()
+        if line.len() >= 120 { long += 1 }
+        if line.len() < 2 || line.len() > 28 || line.split_whitespace().len() > 2 { continue }
+        short += 1
+        let _ = labels.insert(line.clone())
+    }
+    long >= 2 && short * 2 >= period && labels.len() >= 8 && short >= labels.len() + 8
+}

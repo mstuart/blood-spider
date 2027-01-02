@@ -400,19 +400,34 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     let headlines = frame.headlines
     let before = frame.before
     let cost = frame.cost
+    let menu = tag == "p" && state.breaks >= 64 && state.breaks <= 512 && state.linked > 0 &&
+        state.story_depth == 1 && !frame.gallery && !frame.linked && state.previews.parent is .None &&
+        start == state.lines.len() && repeated_menu(page, child, state.buffer, state.breaks)
     finish_passage(mut state, tag)?
+    if menu && state.lines.len() == start + 1 {
+        // Defer exclusion until the selected region has independent prose.
+        state.lines[start].listed = true
+        state.lines[start].preview = true
+        state.previews.found = true
+    }
     if (tag == "ul" || tag == "ol") && !frame.gallery && !frame.linked && state.previews.parent is .None {
         note_article_list(page, child, start, mut state.lines)
     }
     if tag == "article" { state.story_depth -= 1 }
-    if tag == "div" && !frame.gallery && !frame.linked && mark.contains("post-list") {
-        note_post_list(page, child, start, mut state)
+    if tag == "div" && !frame.gallery && !frame.linked && mark.contains("list") {
+        if mark.contains("post-list") { note_post_list(page, child, start, mut state) }
+        if preview_grid(mark) { note_preview_grid(page, child, start, mut state) }
     }
     if (tag == "section" || tag == "div") && !frame.gallery && !frame.linked &&
         articles == state.article_count && headlines == state.headlines && start < state.lines.len() &&
         (page.has_attr(child, "x-data") || page.has_attr(child, "data-ga-module") ||
             page.has_attr(child, "data-component")) {
         note_signup_panel(page, child, start, mut state)
+    }
+    if (tag == "section" || tag == "div") && prose > 0 && !frame.gallery && !frame.linked &&
+        articles == state.article_count && headlines == state.headlines && start < state.lines.len() &&
+        !state.heading.is_empty() && page.has_attr(child, "itemscope") {
+        note_author_profile(page, child, start, mut state)
     }
     if state.previews.parent is .Some(list) {
         if child == list { state.previews.parent = .None }

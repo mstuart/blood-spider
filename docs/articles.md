@@ -34,6 +34,25 @@ The JSON includes a title, the publisher's metadata, the body and the number of 
 
 The second command prints the two paragraphs as plain text. Use `--output story.txt` with `--text` to save them. You can pass an HTTP(S) URL in place of the file. The [network options](pages/api.md#network-and-crawl-options) apply to a fetched page.
 
+## Check a batch before importing it
+
+[Find the right library fee](../examples/README.md#find-the-right-library-fee) on two pages with linked cards. In an article, Spider can omit a grid of thumbnail previews when at least two substantial paragraphs remain. A standalone list keeps its previews. On a service directory, try `markdown --focus` to keep a run of three or more linked headings and descriptions together. Check the surrounding text before using a price. Recommendations can have the same layout as a directory.
+
+[Choose articles to review](../examples/README.md#choose-articles-to-review) with a fixed budget. The example compares word counts from `article` and `prose` on the same saved file. A large gap can point to duplicated text or a missing table. Read the original before choosing either answer.
+
+## Keep the byline separate from the biography
+
+The [Friday ferry notice](../examples/friday-ferry.html) includes a biography below the story. Compare the two outputs.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider extract examples/friday-ferry.html --css '[itemprop=description]' --values
+```
+
+The article names Mina Vale in `author`. Its two paragraphs describe a sailing from South Pier. The second command returns a biography about her reporting at East Pier.
+
+Spider can omit a secondary Schema.org `Person` panel marked as the author when the story has a heading and two substantial paragraphs elsewhere. It looks for a description and an image or profile link in the author’s own scope. A profile that contains another story or a heading can stay in the text. Inspect the source when attribution matters.
+
 ## Check a list of links
 
 When a paragraph introduces a list and the story continues below it, `article` can keep the link labels as separate blocks. It can also skip an embedded signup form when its controls and surrounding paragraphs identify it as an interruption. Both checks apply automatically in Spider 0.70.
@@ -60,15 +79,37 @@ The first command reports `"blocks":0` and exits with code `1`. Retry the same f
 
 Look for the volunteers’ bird count in the third paragraph. A separate hidden note stays out of the result. Omit `--text` to check the author and block count.
 
-The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. For an empty result, Spider can recognize a limited set of React placement instructions in saved HTML. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
+The flag keeps successful results from the ordinary reader, including its existing handling of detached articles. When the body is empty, check what the saved file contains.
 
-A retry needs one substantial headline that agrees with the page title, at least four substantial paragraphs, and a common source for the selected text. A missing instruction, ambiguous heading, or unsupported script can leave the body empty. Keep the original file for review. Use a browser to save the rendered page if the body arrives in a later request.
+**The file still has placement instructions.** Spider recognizes a limited set of React instructions. It checks the templates, fragment IDs, and placement order, then joins the fragments in a private copy of the page. It never runs JavaScript or fetches more HTML.
+
+If the saved page contains loading boxes, look between the template and its closing marker. In this checkout, the retry accepts up to 16 empty `div` elements in that space, including nested boxes and siblings. The boxes can have a class. Text, a button or an ID in any box stops the retry. For example, a headline placeholder followed by an empty body placeholder can resolve, but a visible **Retry** button means the page needs review.
+
+The headline must agree with the page title. An ambiguous heading, a missing instruction or an unsupported script can leave the body empty.
+
+**The archive removed scripts and comments.** In this checkout, the retry can also read a saved guide if the file has all of these clues.
+
+- A template points to a single saved fragment. The next `main` contains only empty loading boxes, including at least two marked `animate-pulse`.
+- The fragment has a matching `main` with the same classes. It contains a single headline followed by a marked article body.
+- A `meta` element named `script:ld+json` in the original head declares a Schema.org article. Its headline matches the saved headline exactly. Spider uses that headline for the recovered title.
+
+Try the [shoreline guide](../examples/articles/saved-guide.html) with the experimental build.
+
+```sh
+./spider article examples/articles/saved-guide.html --resolve-streams
+```
+
+Expect the title “How to photograph a changing shoreline” and four blocks. The editor’s note stays hidden. Without the flag, the title is “Field notes from the harbor” and the body is empty.
+
+Both paths require at least four substantial paragraphs and a common source for the selected text. In a saved guide, a long callout with complete sentences and no links can help identify the body. Four callouts alone won’t recover a guide. Keep the original file for review. A recovered fragment can differ from the page a visitor would see. If the story arrives in a later request, save the rendered page in a browser.
 
 | Input                            | How to opt in                            |
 | -------------------------------- | ---------------------------------------- |
 | Saved UTF-8 HTML                 | `spider article FILE --resolve-streams`  |
 | One JSON string of HTML per line | `spider batch article --resolve-streams` |
 | Blood string                     | `spider.stream_article(html)?`           |
+
+In Python, [open an article session](integrations.md#reuse-an-article-worker-in-python) with `resolve_streams=True` to read multiple groups of files.
 
 The CLI accepts a file up to 2 MiB. Add `--large-file` for up to 4 MiB, including the encoded JSON line in batch mode. The flag cannot be combined with a URL or renderer. Crawls and MCP requests use the default reader.
 

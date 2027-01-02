@@ -46,3 +46,36 @@ test "focus protects product descriptions and primary collections" {
     let short = focus_markdown("<h1 class='product-title'>Travel clock</h1>$offers$footer")?
     assert short.contains("matching oak") && short.contains("Visitors")
 }
+
+priv fn focus_clock_image() -> str {
+    "<dt>Image code</dt><dd>https://img.example.org/illustrations/large/clock-series/dial-and-casing-front-thumbnail-copper.jpg</dd>"
+}
+
+test "focus removes repeated concealed image fields but retains adjacent specifications" {
+    let lead = focus_clock_detail()
+    let group = focus_clock_image().repeat(3)
+    let specs = "<dt>Finish</dt><dd>Brushed copper</dd>"
+    for mark in ["hide","hidden"] {
+        let fields = "<dl class='spec $mark'>$group$specs$group</dl>"
+        let out = focus_markdown("<main>$lead$fields</main>")?
+        assert out.contains("brass travel clock") && out.contains("Brushed copper")
+        assert !out.contains("thumbnail-copper") && !out.contains("Image code")
+    }
+}
+
+test "focus protects image directories, captions, links and isolated fields" {
+    let lead = focus_clock_detail()
+    let image = focus_clock_image()
+    let group = image.repeat(4)
+    for mark in ["gallery","hide-on-mobile","visually-hidden"] {
+        assert focus_markdown("<main>$lead<dl class='$mark'>$group</dl></main>")?.contains("thumbnail-copper")
+    }
+    let caption = group.replace("https://","Photo from https://")
+    let linked = group.replace("<dd>","<dd><a href='/photo'>").replace("</dd>","</a></dd>")
+    let mixed = "${image.repeat(2)}<dt>Material</dt><dd>Oak</dd>${image.repeat(2)}"
+    for fields in [caption, linked, mixed, group.replace(".jpg",".pdf")] {
+        let details = "<dt>Finish</dt><dd>Brushed copper</dd>$fields<dt>Detail</dt><dd>Old brass and wood</dd>"
+        assert focus_markdown("<main>$lead<dl class='hide'>$details</dl></main>")?.contains("thumbnail-copper")
+    }
+    assert focus_markdown("<main><dl class='hide'>$group</dl></main>")?.contains("thumbnail-copper")
+}

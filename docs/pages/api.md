@@ -76,6 +76,8 @@ The experimental `--focus` reader scores each visible text run using its positio
 
 After selecting a long paragraph, Spider can keep up to three following paragraphs in the same container. It can also omit long lists of buttons that submit a single form field when other prose remains. If you need the available choices, select the buttons directly and check their `value` attributes.
 
+When a main region contains an explicitly marked story body followed by a comments section, `--focus` can omit a list of three or more marked replies. The reader must keep substantial text from at least two paragraphs in the story. It can still include an author biography. If replies or answers matter, compare the result with plain `markdown` or [select the replies directly](../../examples/README.md#separate-an-announcement-from-replies).
+
 The model skips image-only content, including alt text. It can also drop words inside a link or an emphasis tag. Compare the result with full Markdown if a link label, table cell, or part of a sentence is missing. For required fields, use a selector and check the returned value.
 
 Spider falls back to `--main` if it finds fewer than five visible text runs or the model selects no text beyond spaces and ASCII punctuation. It also falls back if the page exceeds the model's limits on nesting depth, elements, or text runs. The usual [page limits](#limits) still apply. You can pass `--focus` or `--main` to either Markdown command. Combining them is an error.

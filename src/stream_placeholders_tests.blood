@@ -54,3 +54,25 @@ test "a class hint cannot suppress a twice identified article body or admit comm
         assert stream_article(bad)?.text.is_empty()
     }
 }
+
+test "a single fallback budget covers both sibling and nested loading boxes" {
+    let source = wetland_stream()
+    let original = stream_article(source)?
+    let blank = "<div></div>"
+    let row = "<div class='headline'></div>\n<div class='body'><div></div></div>"
+    let siblings = blank.repeat(16)
+    let mixed = "$row${blank.repeat(13)}"
+    for layout in [row.clone(), siblings.clone(), mixed.clone()] {
+        let html = source.replace(blank, layout)
+        assert article(html)?.text.is_empty()
+        let recovered = stream_article(html)?
+        assert recovered.blocks == 4 && recovered.text == original.text
+        assert recovered.title == original.title && recovered.author == original.author
+        assert recovered.canonical == original.canonical && recovered.published == original.published
+    }
+    for extra in ["$mixed$blank", "$siblings$blank", "$blank<div id='story'></div>",
+        "$blank<div><button></button></div>", "$blank<div><div>Loading</div></div>",
+        "$blank<div><!--$$?--></div>", "$blank<div hidden></div>"] {
+        assert stream_article(source.replace(blank, extra))?.text.is_empty()
+    }
+}

@@ -19,7 +19,7 @@ const examples = [
     status: "Candidate",
     outcome:
       "Only the witness finds a price. Spider reports a candidate, sets <code>data.price</code> to <code>null</code>, and exits with code <code>1</code>.",
-    detail: "Only the witness finds 29.00. Verify the match.",
+    detail: "Only the second selector finds 29.00. Review the match.",
     symbol: "move",
   },
   {
@@ -28,7 +28,7 @@ const examples = [
     status: "Conflict",
     outcome:
       "The selectors disagree. Spider reports a conflict, sets <code>data.price</code> to <code>null</code>, and exits with code <code>1</code>.",
-    detail: "The old selector picks the crossed-out price.",
+    detail: "The old selector reads 49.00. The current price is 29.00.",
     symbol: "warn",
   },
 ];
@@ -119,8 +119,8 @@ export async function home(icon, block, pages, groups) {
   return `<div class="hero">
    <section class="intro">
      <div class="eyebrow"><span class="slashes"></span> Blood library &amp; CLI</div>
-     <h1>Scrape HTML.<br><em>Catch drift.</em></h1>
-     <p>Extract typed data from web pages. Compare two selectors to spot when a redesign points your scraper at the wrong price.</p>
+     <h1>Web scraping<br><em>with tests.</em></h1>
+     <p>Your selector still matches. The price is wrong. Compare two selectors and catch the mismatch before you import the row.</p>
      <div class="ctas"><a class="primary" href="start.html">Get started ${icon("arrow")}</a><a class="secondary" href="blood-spider-0.70.0.zip" download>${icon("download")}Download source</a></div>
    </section>
    <section id="inspector" aria-label="Inspect a product page">
@@ -135,7 +135,7 @@ export async function home(icon, block, pages, groups) {
    <div class="instructions">
     <div class="eyebrow"><span class="slashes"></span> Offline example</div>
     <h2>Check the price</h2>
-    <p>A second selector, called a <em>witness</em>, checks the price independently of <code>${price.css}</code>. <a class="inline-link" href="inspect-demo.html">Try the selector inspector</a>.</p>
+    <p>Switch between Original, Moved, and Conflict. A second selector, called a <em>witness</em>, checks the value found by <code>${price.css}</code>. <a class="inline-link" href="inspect-demo.html">Try the selector inspector</a>.</p>
     <p><a class="inline-link" href="start.html">Get Spider</a> and run both commands from the folder containing <code>examples/</code>. ${outcomes}</p>
     <a class="text-link" href="blood-spider-examples-0.70.0.zip" download>${icon("download")}Download examples</a>
    </div>

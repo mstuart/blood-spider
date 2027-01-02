@@ -5,6 +5,9 @@ from pathlib import Path
 import sys
 
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "benchmarks"))
+from reader_snapshots import verify_replay
+
 sys.path.insert(0, str(root / "benchmarks/articles"))
 import throughput as runner
 
@@ -34,13 +37,16 @@ def main():
             parser.error("supply the corpus, --spider, --replay and --output")
         info = runner.binary_info(args.spider.resolve(strict=True))
     replay = json.loads(args.replay.read_text())
-    for label, sample in (("articles", data["live"]["article"]),
-                          ("snippets", paired["snippets"]["live"]["article"]),
-                          ("readability", fresh["readers"]["spider"])):
-        issues = (len(sample["failures"]) if "failures" in sample else
-                  sum(status != "ok" for status in sample["status"]))
-        if replay[label] != dict(pages=len(sample["rows"]), non_ok=issues, output_sha256=sample["output_sha256"]):
-            raise ValueError(f"{label} output changed")
+    if args.verify:
+        for label, sample in (("articles", data["live"]["article"]),
+                              ("snippets", paired["snippets"]["live"]["article"]),
+                              ("readability", fresh["readers"]["spider"])):
+            issues = (len(sample["failures"]) if "failures" in sample else
+                      sum(status != "ok" for status in sample["status"]))
+            if replay[label] != dict(pages=len(sample["rows"]), non_ok=issues, output_sha256=sample["output_sha256"]):
+                raise ValueError(f"{label} output changed")
+    else:
+        verify_replay(replay, info)
     reference = data["live"][runner.ARTICLE]
     if info != replay["executable"] or replay["articles"]["output_sha256"] != reference["output_sha256"]:
         raise ValueError("First replay this build with benchmarks/replay_reader.py")

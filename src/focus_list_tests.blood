@@ -47,3 +47,55 @@ test "focus requires local evidence before restoring an unlinked list" {
     assert !focus_list_expands("<main>$intro$links$end</main>")?
     assert !focus_list_expands("<main>$intro$controls$end</main>")?
 }
+
+// Select one value independently of the model, then inspect all kept runs.
+priv fn focus_definition_runs(html: str) -> str fails { ExtractError } {
+    let page = parse_page(html)?
+    let scan = FocusPage {}
+    let skipped: Vec<bsoup.Node> = []
+    if !focus_scan(page,mut scan,mut skipped) { return "" }
+    let keep: Vec<bool> = []
+    let selected: Vec<u64> = [0u64]
+    let hits = 0u64
+    for run in scan.runs {
+        let take = page.data(run.node) == "Granite"
+        if take { hits += 1 }
+        keep.push(take)
+        selected.push(hits)
+    }
+    focus_complete(page,scan,selected.view_of(),mut keep)
+    let out = ""
+    for i in 0..scan.runs.len() {
+        if keep[i] { out.push(page.data(scan.runs[i].node)) }
+    }
+    move out
+}
+
+test "focus restores only the short term of a selected definition" {
+    let other = "<dt>Era</dt><dd>Jurassic</dd>"
+    let pair = "<dt>Rock<span hidden>Secret</span></dt><dd><em>Granite</em></dd>"
+    let fields = "$other$pair$other"
+    assert focus_definition_runs("<main><dl>$fields</dl></main>")? == "RockGranite"
+    let styled = pair.replace("Rock","Rock<strong>type</strong>")
+    let grouped = "<dl><div>$other</div><div>$styled</div><div>$other</div></dl>"
+    assert focus_definition_runs("<article>$grouped</article>")? == "RocktypeGranite"
+}
+
+test "focus avoids restoring unrelated labels and definition list controls" {
+    let other = "<dt>Era</dt><dd>Jurassic</dd>"
+    let fields = "$other<dt>Rock</dt><dd>Granite</dd>$other"
+    for label in ["<a href='/rocks'>Rock</a>", "<button>Rock</button>", "x".repeat(129)] {
+        let linked = fields.replace("Rock",label)
+        assert focus_definition_runs("<main><dl>$linked</dl></main>")? == "Granite"
+    }
+    for gap in ["<dd></dd>", "Unrelated", "</dl><dl>"] {
+        let split = fields.replace("<dd>Granite","$gap<dd>Granite")
+        assert focus_definition_runs("<main><dl>$split</dl></main>")? == "Granite"
+    }
+    for attr in ["role='navigation'", "class='related'", "role='dialog'"] {
+        assert focus_definition_runs("<main><dl $attr>$fields</dl></main>")? == "Granite"
+    }
+    assert focus_definition_runs("<main><aside><dl>$fields</dl></aside></main>")? == "Granite"
+    let link = fields.replace("Granite","<a>Granite</a>")
+    assert focus_definition_runs("<main><dl>$link</dl></main>")? == "Granite"
+}

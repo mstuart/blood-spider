@@ -316,6 +316,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
             continue
         }
         let item = ""
+        let card = false
         let trailing = false
         if tag == "hr" { item = "---" }
         else if tag == "pre" || tag == "code" {
@@ -366,6 +367,14 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
                     // URL and title as text. Join the labels of linked cards
                     // without disturbing fenced examples or table rows.
                     if compact_links && item.contains("\n\n") && !item.contains("```") && !item.contains("| ---") {
+                        // A heading inside a label renders its hashes as literal
+                        // text. Source hashes already carry an escape from md_literal.
+                        let hashes = 0u64
+                        while hashes < 6 && hashes < item.len() && item.byte(hashes) == '#' { hashes += 1 }
+                        if hashes > 0 && hashes+1 < item.len() && item.byte(hashes) == ' ' {
+                            card = true
+                            item = item[hashes+1..item.len()].clone()
+                        }
                         item = item.replace("\n\n"," ")
                     }
                     item = "[$item]($href$suffix)"
@@ -382,7 +391,7 @@ priv fn md_join(page: bsoup.Soup, node: bsoup.Node, depth: u64, mode: MdMode, mu
         // Separate fallback rows as paragraphs. A block in a cell (e.g. a
         // code fence) must also end its line before another cell starts.
         let cell = tag == "td" || tag == "th"
-        let block = md_block(tag) || (cell && item.contains("\n"))
+        let block = card || md_block(tag) || (cell && item.contains("\n"))
         if !out.is_empty() {
             if tag == "li" || ((tag == "ul" || tag == "ol") && page.name(node) == "li") {
                 gap = "\n"

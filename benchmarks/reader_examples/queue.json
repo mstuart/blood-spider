@@ -1,0 +1,61 @@
+{
+  "python": "3.12.14",
+  "system": "Linux",
+  "arch": "x86_64",
+  "binary": "76f6be70c9706e969c4a6f110fe13466feca1837fdd3ac2ab22a2f55a78b235c",
+  "inputs": {
+    "examples/article.html": "043f15dcc910d69dea6ded8d4f1df87f77e4250aab382ce687418b1d795b00cb",
+    "examples/browser-api.html": "5f6248c94e3851ba487ae0269e575875fcf1a7d8cd58d0407a3afd135b73820e",
+    "examples/browser-collection.html": "bed19d52cbdc82ea10f0eff989bc72e397f63fa5e1b52f7a292423eb017f09d0",
+    "examples/browser-rows.html": "9e35fe17b8a8c09ebbbeafd909adb28956571e70c5b0d0680f45f1839a9f48a2",
+    "examples/catalog-controls.html": "27b338766141ae3e357f1d44fc6f77150a29e8326d8f91b6e6dfb16d23f4d875",
+    "examples/changed.html": "a0d5f5b8366bfac7133ec53aba5d28e902652e09611f99f7158669f1d8175837",
+    "examples/collection.html": "f1e2b97c15dda522d041ed04dea880b889e2a89646a0fa4354b3dae83a599c31",
+    "examples/connection-table.html": "f1be6fb42e1a669e5f34ee599e99bedd1a83dcc2fadfd5329de65819f7571049",
+    "examples/discover-table.html": "8129afde65ab7678af6d44b70790c1e6c7df7cfb7db5049bad410bdc0bef608b",
+    "examples/discover.html": "1c6dea2c1d976d38e6522e50ab805ac9fc280ff91f1a7dfe679999eb1ae23ad5",
+    "examples/friday-ferry.html": "7a67177987d2e43ce4699adbafcf8c8a7b720b232689b61fbd046faba89a0061",
+    "examples/harbor-glossary.html": "c94cb608848090bb8f39ab2b984a4b90dbcb7dbc3970f4972246e932640b1fd8",
+    "examples/harbor-guide.html": "0427c5af25bd4be16bea17b1e1009fd8db1852c35a0305fb4603c9e60331dd56",
+    "examples/harbor-notice.html": "fd4963ec92f956b863bdf1d66808b2de8f6591f66d4a35a3027a400550f1084b",
+    "examples/jsonld.html": "fcf76c776eb17bbe8239af6dc1f9d8a92f42d498d017455d22fa9ad35f21df5d",
+    "examples/live.html": "388000dde3a4d40ed90b6b6ba212da2c841e5f9bed042df048736657154c6908",
+    "examples/marsh-update.html": "d95bf76d49ef98f1c244a161150d5c4e93cca615cfe8162459d2664dd4f026ec",
+    "examples/moved.html": "88f38634a423b8dde952c1025d4b41f077ccb797746915206d435ad9c551ae7f",
+    "examples/original.html": "ab4118d1bcc3686f432f727ac67d4fc46c8c1bb2e5f9bbc240cde669b6792da6",
+    "examples/pier-walk.html": "6fde6b5deda6600d45ef2eea73bea615f4e6d3168bc42822a80bd202fff06aff",
+    "examples/prose-table.html": "f10d34084020e096496d229d1c32d01aaff675b85a8cd8ffd6073ab87776ff9e",
+    "examples/prose.html": "fa127fc734c4aeca0fdca509e6924bc34e45956872af0b421f4c3808c015481d",
+    "examples/responsive.html": "dd3faeeb3c444f5be2adb4e758adc47d41cb8b00450d8514a14391ca462dee4b",
+    "examples/shore-survey.html": "ab331f6ef3c2dc1bb2871c48e4b07aece52c5835cae0572ca99bcecd7bb48dd5"
+  },
+  "exit": 1,
+  "stdout_sha256": "c004da4623468ae03d2c989a05b5dac8c6ee3e12c22fe93746773d41821471e2",
+  "stderr": "3 more files had errors or empty results beyond the budget.\n",
+  "ns": {
+    "once": [
+      183337324,
+      175921492,
+      232418848,
+      267714492,
+      240444292,
+      225528688,
+      238091260,
+      216804569
+    ],
+    "persistent": [
+      101546692,
+      134400730,
+      115896524,
+      117957010,
+      117030067,
+      114378384,
+      132483673,
+      122975446
+    ]
+  },
+  "median_ms": {
+    "once": 228.973768,
+    "persistent": 117.4935385
+  }
+}

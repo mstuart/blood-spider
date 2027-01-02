@@ -1,6 +1,16 @@
 # Blood Spider examples
 
-See how a store redesign can give your scraper the wrong price even when the CSS selector still matches. The saved-page examples work offline. The [photo helper](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#save-plant-photos-from-a-site) visits an approved site and saves matching images with their sources.
+Choose a task and run it on the saved HTML. The commands work offline.
+
+- [Catch a crossed-out price](#catch-a-crossed-out-price) when a selector still matches.
+- [Compare three readers](#compare-readers-on-the-same-page) on a guide with a table and links.
+- [Check which places a story mentions](#check-a-list-against-the-story) before reporting a finding.
+- [Separate an announcement from replies](#separate-an-announcement-from-replies) before quoting a time.
+- [Find the right library fee](#find-the-right-library-fee) when linked cards contain several prices.
+- [Choose articles to review](#choose-articles-to-review) when you can only inspect a few files.
+- [Reuse a worker](#read-several-pages-with-one-worker) across a batch of files.
+
+To collect images from a live site, use the [photo helper](https://github.com/mstuart/blood-spider/blob/main/docs/agents.md#save-plant-photos-from-a-site). It visits a site you have permission to crawl and saves matching images with their source URLs.
 
 ## Set up the CLI
 
@@ -8,9 +18,136 @@ Run the commands from the directory that contains `examples/`.
 
 - If you downloaded the native CLI archive, it already contains the sample files. Extract it and open the folder that contains the executable.
 - If you downloaded just the examples ZIP, unzip it and get the CLI for your platform from [GitHub Releases](https://github.com/mstuart/blood-spider/releases). Place the executable beside the `examples/` directory.
-- If you have a source checkout, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md) in the project root. The source already includes the samples.
+- For the unreleased reader, [build the CLI](https://github.com/mstuart/blood-spider/blob/main/docs/pages/start.md#build-the-cli) in the same checkout as the examples. Use this build for the library, Friday ferry, saved shoreline guide, and article review examples.
 
-In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. These examples use `spider 0.70.0`.
+In PowerShell, replace `./spider` with `.\spider.exe`. If you installed Spider on your `PATH`, use `spider`. Run `./spider --version` to check your setup. The release and the experimental build both report `spider 0.70.0`.
+
+## Catch a crossed-out price
+
+### 1. Try the same selector on two pages
+
+```sh
+./spider extract examples/original.html --css .price --values
+./spider extract examples/changed.html --css .price --values
+```
+
+Both commands exit with code `0`. The first prints `["29.00"]` and the second prints `["49.00"]`. In [changed.html](changed.html), the store now uses `.price` for the old price.
+
+```html
+<s class="price">49.00</s><strong itemprop="price">29.00</strong>
+```
+
+### 2. Check the price with a second selector
+
+The [product schema](product.json) uses `[itemprop=price]` as a *witness*, a second selector that should find the same price. The [saved baseline](regression.json) includes that schema, the original HTML, and the expected values. Replay it to verify the original page.
+
+```sh
+./spider test examples/regression.json
+```
+
+Expect `{"ok":true,"changes":[]}`. Now check the redesigned page against the same baseline. This command intentionally exits with code `1`.
+
+```sh
+./spider extract examples/changed.html --baseline examples/regression.json
+```
+
+Find the entry named `price` in the row's `checks` array. Its status is `conflict`. The selector found `"49.00"` in `value`, and the witness found `"29.00"` in `witness_value`. Spider sets `ok` to `false` and `data.price` to `null`. Skip this row when importing prices.
+
+### 3. Check what happens when the class disappears
+
+In [moved.html](moved.html), only the witness still matches. This command also exits with code `1`.
+
+```sh
+./spider extract examples/moved.html --baseline examples/regression.json
+```
+
+The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+
+## Find the right library fee
+
+Use the [experimental reader built from this checkout](#set-up-the-cli) for both examples.
+
+**How much does it cost to replace a lost library card?** The [announcement](articles/library-news.html) includes three linked previews between the opening and closing paragraphs.
+
+```sh
+./spider article examples/articles/library-news.html --text
+```
+
+The two paragraphs say the card is **free from Monday**. The reader skips the preview about printing. If you want to check the unrelated prices, run the same file through `./spider markdown examples/articles/library-news.html`.
+
+**How much does it cost to print in color?** On the [services page](articles/library-services.html), the prices and booking instructions are inside links. Keep the descriptions with their destinations.
+
+```sh
+./spider markdown examples/articles/library-services.html --focus
+```
+
+Check the first link in the output.
+
+```md
+[Print a document Color printing costs 20 cents a page at the public computers.](/printing)
+```
+
+Each service gets its own line. The five-dollar charge belongs to `/bags`. The room link gives a booking window and no price. [Check the price against a single link](../docs/agents.md#keep-a-price-with-its-service) before an agent uses it.
+
+**How wide is the library's display stand?** [Check a measurement against its label](../docs/agents.md#check-a-measurement-against-its-label) before you answer. All three dimensions use the same unit.
+
+## Choose articles to review
+
+If you have time to check two of three saved pages, start with the files where the article and prose readers disagree most about the length of the story. Run the [review script](review_articles.py) with Python 3.10 or later and the CLI from the same checkout.
+
+```sh
+python3 -IBS examples/review_articles.py --budget 2 \
+  examples/article.html examples/harbor-guide.html examples/responsive.html
+```
+
+The script prints one JSON object per selected file. It reads every input, even when the budget is smaller than the number of files. Set `SPIDER_BIN` if your executable is elsewhere.
+
+| Check first | Article words | Prose words | What to inspect |
+| --- | ---: | ---: | --- |
+| `responsive.html` | 66 | 89 | Check whether instructions appear twice in the desktop and mobile layouts. |
+| `harbor-guide.html` | 68 | 59 | Check the boarding points in the table. |
+
+The third file has 23 words in each result. Equal counts can hide different text. To inspect the first file, compare both answers with the [saved page](responsive.html).
+
+```sh
+./spider article examples/responsive.html --text
+./spider prose examples/responsive.html
+```
+
+The `gap` field divides the difference in word counts by the larger count. Errors come first, then files where neither reader found words. Both cases have a null gap. Other files follow in descending order of gap. Ties keep input order. The script leaves both answers unchanged.
+
+Use local UTF-8 HTML files up to 2 MiB each. The encoded JSON line must fit in 4 MiB. The command exits with `2` for any error, `1` if a reader found no words and there were no errors, or `0` otherwise. It warns on stderr about incomplete results beyond the budget.
+
+For a folder of saved pages, add `--persistent` to reuse one worker per reader. Run this from a source checkout with the matching [Python client](../bindings/python/). The default command works with the CLI alone.
+
+```sh
+python3 -IBS examples/review_articles.py --persistent --budget 8 examples/*.html
+```
+
+The sample folder includes pages with no article. Expect exit code `1`. Increase the budget to see every incomplete result. Both modes keep at most eight ranked records for this command.
+
+## Separate an announcement from replies
+
+When does the last ferry leave on Friday? The [notice](friday-ferry.html) mentions two times and two piers. Use the CLI built from the same checkout as this example.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider markdown examples/friday-ferry.html --focus
+```
+
+Both results include **20:15 at South Pier**. The article JSON names Mina Vale and keeps two paragraphs. Focused Markdown also includes her biography. East Pier appears in that biography because she covered a trial there last summer.
+
+Check where each statement comes from.
+
+```sh
+./spider extract examples/friday-ferry.html --css '#article-body p' --values
+./spider extract examples/friday-ferry.html --css '.comments li' --values
+./spider extract examples/friday-ferry.html --css '[itemprop=description]' --values
+```
+
+The selectors return two announcement paragraphs, three replies and one biography. A passenger asks for a **21:00** sailing in the first reply. The operator hasn't announced that time. To read the whole exchange in context, run `./spider markdown examples/friday-ferry.html` without flags.
+
+Keep each quote with its selector when you send the results to an agent. Only the announcement supports a claim about the schedule. [Compare the readers](../benchmarks/wcxb/boundaries/) on saved articles and mixed pages.
 
 ## Check a list against the story
 
@@ -54,46 +191,15 @@ python3 examples/verify_story.py examples/marsh-update.html
 
 Expect `status` to be `recovered`. Compare the original empty article with the third paragraph in `retry.excerpt`. For an ordinary story, try `examples/article.html`. Its report has `status` set to `ordinary` and `retry` set to `null`.
 
-## Catch a crossed-out price
+### Check a saved page with no scripts
 
-### 1. Try the same selector on two pages
-
-```sh
-./spider extract examples/original.html --css .price --values
-./spider extract examples/changed.html --css .price --values
-```
-
-Both commands exit with code `0`. The first prints `["29.00"]` and the second prints `["49.00"]`. In [changed.html](changed.html), the store now uses `.price` for the old price.
-
-```html
-<s class="price">49.00</s><strong itemprop="price">29.00</strong>
-```
-
-### 2. Check the price with a second selector
-
-The [product schema](product.json) uses `[itemprop=price]` as a *witness*, a second selector that should find the same price. The [saved baseline](regression.json) includes that schema, the original HTML, and the expected values. Replay it to verify the original page.
+The [shoreline guide](articles/saved-guide.html) has a loading screen and a saved story. Try the experimental reader from this branch.
 
 ```sh
-./spider test examples/regression.json
+python3 examples/verify_story.py examples/articles/saved-guide.html
 ```
 
-Expect `{"ok":true,"changes":[]}`. Now check the redesigned page against the same baseline. This command intentionally exits with code `1`.
-
-```sh
-./spider extract examples/changed.html --baseline examples/regression.json
-```
-
-Find the entry named `price` in the row's `checks` array. Its status is `conflict`. The selector found `"49.00"` in `value`, and the witness found `"29.00"` in `witness_value`. Spider sets `ok` to `false` and `data.price` to `null`. Skip this row when importing prices.
-
-### 3. Check what happens when the class disappears
-
-In [moved.html](moved.html), only the witness still matches. This command also exits with code `1`.
-
-```sh
-./spider extract examples/moved.html --baseline examples/regression.json
-```
-
-The price check now reports `candidate`. Review the proposed value of `"29.00"` against the page before changing your selector. The exported `data.price` stays `null`.
+Expect `original.exit` to be `1` and `retry.blocks` to be `4`. Check that the excerpt starts with “Choose a spot” and leaves out the editor’s reminder. Compare the headline in the page metadata with the `h1` in the saved story before you quote it.
 
 ## Handle an empty result
 

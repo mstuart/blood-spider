@@ -14,7 +14,10 @@ PIN65 = "7e8417c95f0c4407b44bfe192bfdb09a78cec1ab12fe2e2aaeb0ed8ff804e045"
 PIN66 = "a70e851867c9843417999ec759299497e2fa0df531684165b36ec7157eae78e4"
 PIN67 = "784a0f07111e1dfc01b45d1610af651632b14d40fc208b93b65a8c00622870a3"
 PIN69 = "b926bee89ac11f7d8d412861ac5875a8ffd53302793a146ef2feedfcf7616aab"
-CURRENT_PIN = "ea99f8bbe283ce110d5b8aa0dd890ebf4025561649a13cb05058b91727cd476a"
+PIN70 = "ea99f8bbe283ce110d5b8aa0dd890ebf4025561649a13cb05058b91727cd476a"
+CURRENT_PIN = "d5017975a8d638632523b8fd3604fabc093af8bc0c0ace34a56706ce93e736ea"
+MENU_PIN = "c2d409915e0a17c3207b4ed52a9839ca53fb98fc73644d7e1836bcf9178ee31e"
+BOUNDARY_PIN = "e5a39e0ab0351df36e7f08f8cb64d53fc9bf9c455993f983225826d1b90e1529"
 
 
 def baseline():
@@ -82,7 +85,7 @@ if __name__ == "__main__":
     mode.add_argument("--verify", action="store_true")
     archive = parser.add_mutually_exclusive_group()
     archive.add_argument("--historical", action="store_true", help="replay the original figure baseline through 0.64")
-    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69", "0.70"), help="replay an approved baseline (default 0.70)")
+    archive.add_argument("--snapshot", choices=("0.65", "0.66", "0.67", "0.69", "0.70", "boundaries", "menus"), help="replay an earlier baseline (default: current reader)")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--wcxb", type=Path)
     parser.add_argument("--benchmarks", type=Path, default=HERE.parent)
@@ -112,13 +115,22 @@ if __name__ == "__main__":
         wcxb.require(wcxb.digest(raw) == PIN, "archived results changed")
         report = json.loads(raw)
         if not args.historical:
-            for number, pin in (("65", PIN65), ("66", PIN66), ("67", PIN67), ("69", PIN69), ("70", CURRENT_PIN)):
+            for number, pin in (("65", PIN65), ("66", PIN66), ("67", PIN67), ("69", PIN69), ("70", PIN70)):
                 verify(report, prior)
                 current = (HERE / f"results{number}.json").read_bytes()
                 wcxb.require(wcxb.digest(current) == pin, f"0.{number} results changed")
                 report = json.loads(current)
                 if args.snapshot == f"0.{number}":
                     break
+            else:
+                verify(report, prior)
+                for name, pin in (("boundaries", BOUNDARY_PIN), ("menus", MENU_PIN), ("grids", CURRENT_PIN)):
+                    current = (HERE / f"results-{name}.json").read_bytes()
+                    wcxb.require(wcxb.digest(current) == pin, f"changed {name} snapshot")
+                    report = json.loads(current)
+                    if args.snapshot == name or name == "grids":
+                        break
+                    verify(report, prior)
     verify(report, prior)
     if args.replay:
         live = compare(args.replay.resolve(strict=True), args.wcxb, prior)

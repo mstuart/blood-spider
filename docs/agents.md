@@ -1,12 +1,14 @@
 # Use Blood Spider with an agent
 
-[Save plant photos](#save-plant-photos-from-a-site) or [check a scraped price](#check-a-saved-page).
+[Save plant photos](#save-plant-photos-from-a-site), [check a scraped price](#check-a-saved-page), or [rank saved articles for review](#prioritize-files-for-review).
 
 Run `spider --version` first. If the command is missing, [install the CLI](pages/start.md#install-the-cli) and verify it with the offline heading example.
 
+For the library, Friday ferry, and article review examples, [build the CLI](pages/start.md#build-the-cli) from the same checkout as the examples. The release and the experimental reader both report `spider 0.70.0`.
+
 ## Save plant photos from a site
 
-Give an agent the goal, the allowed site and a destination. For example, replace the example URL with a catalog you have permission to crawl and download from.
+Give the agent a goal, an allowed site, and a destination. Replace the URL below with a catalog you have permission to crawl and download from.
 
 > Save the plant photos from https://nursery.example/ to a new folder called plant-photos. Skip logos, portraits and duplicates. Use Blood Spider and its photo helper. Stay on this origin. Preview the matches first. Keep the source links and tell me what you could have missed.
 
@@ -46,6 +48,12 @@ Open `plant-photos/manifest.json` to match each numbered file to its URL and sou
 
 ## Check a saved page
 
+A scraper can return a valid number from the wrong element. Choose the check before the agent writes to a database.
+
+- **Prices can change.** Run `extract PAGE --baseline SNAPSHOT`. Read the typed price only if the row passes the checks.
+- **Prices must match the reviewed page.** Run `test SNAPSHOT --against PAGE`. Report any differences.
+- **The two selectors disagree.** Withhold the row. Include the row key, field, status, and both observations in the review. Never pick the lower number just because it looks like a sale price.
+
 [Get the CLI](pages/start.md#download-the-cli) and run these commands from the folder containing `spider` and `examples/`. The [baseline](../examples/regression.json) stores a reviewed page, its schema, and the expected values. Both commands work offline.
 
 ```sh
@@ -62,6 +70,10 @@ Now try the redesigned page. This command exits with code `1`.
 ```
 
 Find the entry named `price` in `checks`. Its `status` is `conflict` because `value` is `"49.00"` and `witness_value` is `"29.00"`. Report both observations for review and leave `data.price` as `null`.
+
+For the sample page, a review message could read like this.
+
+> I skipped product FN-01. The price selector found 49.00 and the product attribute showed 29.00. I left the price unset. Review the two elements before importing this row.
 
 ## Handle the exit code
 
@@ -130,6 +142,50 @@ Answer **North Pier** only if the array contains exactly two values and the firs
 
 For story text, use `prose --markdown`. For conflicting or missing fields, report the discrepancy and leave the field unset. See [how to choose a reader](pages/api.md#choose-a-markdown-reader).
 
+## Keep a price with its service
+
+The [library directory](../examples/articles/library-services.html) lists two prices and a booking window. To answer “How much does color printing cost?”, read the descriptions first. Then [extract one row per link](../examples/articles/services.json). Both commands use the saved page.
+
+```sh
+page=examples/articles/library-services.html
+./spider markdown "$page" --focus
+./spider extract "$page" --schema examples/articles/services.json
+```
+
+After a successful extraction, find the row with `key` equal to `/printing`. Check that `ok` is `true` and read the service and description from that row's `data`.
+
+```json
+{
+  "destination": "/printing",
+  "service": "Print a document",
+  "description": "Color printing costs 20 cents a page at the public computers."
+}
+```
+
+Answer **20 cents per page at the public computers**. Cite the saved file and `/printing`. The five-dollar price belongs to `/bags`. The directory gives no price for `/rooms`, so leave the room price unknown.
+
+If extraction exits with `1`, hold the answer for review. Two paragraphs under one service make the description ambiguous. Two links with the same destination can fail the entire command before it prints any rows. Check the exit code before parsing stdout.
+
+## Check a measurement against its label
+
+The [library stand](../examples/articles/library-equipment.html) has three dimensions in centimeters. To check whether it fits through a doorway, look up its width. Keep the unit and the measurement points in your answer.
+
+[Set up Python and lxml](xpath.md#read-values-from-html) before running the XPath query.
+
+```sh
+page=examples/articles/library-equipment.html
+./spider markdown "$page" --focus
+./spider xpath "$page" --xpath '//main/dl/dt[normalize-space(.)="Width"]/following-sibling::*[1][self::dd]'
+```
+
+The XPath expression matches the exact label `Width` and takes the next element only if it is a definition. It skips `Width when folded` and won't jump over another label.
+
+```json
+["90 cm between the outside edges of the frame"]
+```
+
+Use this query for a list with one definition per label. If you get zero or multiple answers, or the page groups several values under one label, inspect the list. The page describes the open stand. It gives no dimensions for the carry case.
+
 ## Keep a source for each batch result
 
 [Read several pages with one worker](../examples/README.md#read-several-pages-with-one-worker) to get one record per file. Check the exit code before importing any results. The Python example uses its own status fields.
@@ -141,6 +197,39 @@ For story text, use `prose --markdown`. For conflicting or missing fields, repor
 | `error`        | Record the diagnostic and retry the affected file after fixing the input.                           |
 
 An exit code of `1` allows you to inspect individual records. With code `2`, the stream can end early. Stop the import and check the worker or input files.
+
+## Prioritize files for review
+
+When you can inspect only a few saved pages, [rank them by reader disagreement](../examples/README.md#choose-articles-to-review). Keep the filename, both word counts and the status. If the command reports an error or an empty result outside the budget, keep those files pending. Check the original markup before quoting either reader. A longer answer can repeat an entire mobile layout.
+
+When you run the review script from a source checkout, add `--persistent` to reuse the two readers. Check the exit code even when the script returns a full queue. Code `1` means at least one reader found no words. With code `2`, inspect stderr and any error records before retrying. A worker shutdown failure can leave the queue empty.
+
+## Score a saved page against expected text
+
+If you have a reviewed answer, [compare Spider and Trafilatura on the saved HTML](../benchmarks/local_pages/README.md). Keep the reference fixed for both readers. Check the page ID, input hash, and reference hash before you compare runs.
+
+Read the exit code first. Code `0` can include empty answers. On code `1`, keep the report and flag the failed rows. On code `2`, discard the output and fix the inputs or setup. A higher average alone doesn't tell you which reader got a particular price or date right. Check that field against the saved page.
+
+To compare two [local reports](../benchmarks/local_pages/README.md#check-what-a-retry-changes), run the following command in the source checkout. Replace both filenames with the saved reports.
+
+```sh
+python3 -IBS benchmarks/local_pages/diff.py before.json after.json
+```
+
+Read `changed` before reporting a gain. If an answer moved from `empty` to `ok`, verify the recovered passage. If both scores stayed the same, the wording could still differ. Exit `1` flags errors in either run. Exit `2` means the comparison failed. Check the two manifests and the Trafilatura results before trying again.
+
+## Distinguish an announcement from a suggestion
+
+A passenger asks when and where to board on Friday. The [saved page](../examples/friday-ferry.html) includes a notice, comments and an author profile.
+
+```sh
+./spider article examples/friday-ferry.html
+./spider extract examples/friday-ferry.html --css '.comments li' --values
+```
+
+Report **20:15 at South Pier**, citing the opening sentence of the notice. A passenger proposes 21:00 in the first comment. East Pier appears in a biography about a past trial. Neither changes the announced departure.
+
+If the question is about passenger feedback, use the replies. If the sources disagree about the schedule and you can't identify the operator's statement, quote each source and leave the departure unconfirmed.
 
 ## Check which items a finding covers
 

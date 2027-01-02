@@ -18,8 +18,8 @@ priv struct StreamEdit {
     segment: bsoup.Node
 }
 
-// Some loading indicators contain nested boxes. Allow at most 16
-// textless DIVs with classes only. Never cross another opening comment.
+// A loading indicator may have separate rows or one wrapper. The whole
+// fallback shares a budget of 16 empty DIVs with optional class names.
 priv fn stream_skeleton(page: bsoup.Soup, node: bsoup.Node) -> bool {
     if page.name(node) != "div" { return false }
     let attrs = page.attrs(node)
@@ -27,20 +27,19 @@ priv fn stream_skeleton(page: bsoup.Soup, node: bsoup.Node) -> bool {
 }
 
 priv fn stream_close(page: bsoup.Soup, slot: bsoup.Node) -> Option<bsoup.Node> {
-    let empty = false
+    let count = 0u64
     let node = slot
     while page.next_sibling(node) is .Some(child) {
         node = child
         if page.kind(child) is .Comment && page.data(child) == "/$$" { return .Some(child) }
         if page.kind(child) is .Text && page.data(child).trim().is_empty() { continue }
-        if empty || !stream_skeleton(page, child) { return .None }
-        let count = 1u64
+        if count >= 16 || !stream_skeleton(page, child) { return .None }
+        count += 1
         for box in page.descendants(child) {
             if page.kind(box) is .Text && page.data(box).trim().is_empty() { continue }
             if count >= 16 || !stream_skeleton(page, box) { return .None }
             count += 1
         }
-        empty = true
     }
     .None
 }

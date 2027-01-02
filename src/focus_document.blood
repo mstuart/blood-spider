@@ -22,6 +22,69 @@ priv fn focus_document_controls(scan: FocusPage, first: u64, list: u64, end: u64
     false
 }
 
+// A directory can link a whole card, including its heading and description.
+// Require a short heading and a closing paragraph in the same wrapper.
+// A badge between them may contribute one more text run.
+priv fn focus_document_card(page: bsoup.Soup, scan: FocusPage, part: FocusSpan, selected: [u64]) -> Option<FocusSpan> {
+    let a = part.first
+    let b = part.end
+    let owner = scan.spans[part.parent]
+    if a == owner.first || b != owner.end || b-owner.first > 16 ||
+        scan.sums[b].bytes-scan.sums[a].bytes < 32 || scan.sums[b].bytes-scan.sums[owner.first].bytes > 512 ||
+        page.name(part.node) != "p" { return .None }
+    let title = focus_list_peer(scan,part.parent,owner.first)
+    if title.parent != part.parent || title.end > a || a-title.end > 1 ||
+        (title.flags & 32) == 0 || scan.sums[a].bytes-scan.sums[owner.first].bytes > 128 ||
+        focus_document_controls(scan,owner.first,b,b) { return .None }
+    let link = owner
+    while page.name(link.node) != "a" {
+        if link.parent == 0 { return .None }
+        link = scan.spans[link.parent]
+    }
+    if link.first != owner.first || link.end != b { return .None }
+    let href = md_link(signal(page,link.node,"href",""))
+    if href.is_empty() || href.starts_with("#") { return .None }
+    let scope = link
+    loop {
+        let role = grid_role(page,scope.node)
+        let tag = page.name(scope.node)
+        if md_omit(tag,role) || role == "button" || role == "listbox" { return .None }
+        if tag == "main" {
+            if selected[scope.end] == selected[scope.first] ||
+                scan.sums[scope.end].long == scan.sums[scope.first].long { return .None }
+            return .Some(link)
+        }
+        if scope.parent == 0 { return .None }
+        scope = scan.spans[scope.parent]
+    }
+}
+
+// Keep consecutive sibling cards together. An intervening text run, a
+// different parent or a missing destination breaks the sequence.
+priv fn focus_document_cards(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
+    let first = 0u64
+    let end = 0u64
+    let owner = 0u64
+    let count = 0u64
+    for i in scan.units {
+        let part = scan.spans[i]
+        if part.first == part.end || (part.flags & (1 | 2048)) != (1u64 | 2048) ||
+            (part.flags & (2 | 4 | 8 | 64 | 128 | 512 | 1024 | 65536 | 131072)) != 0 { continue }
+        let card = focus_document_card(page,scan,part,selected) ?? continue
+        if owner != card.parent || end != card.first {
+            first = card.first
+            owner = card.parent
+            count = 0
+        }
+        count += 1
+        end = card.end
+        if count >= 3 {
+            for j in first..end { keep[j] = true }
+            first = end
+        }
+    }
+}
+
 // Reference pages often repeat an anchored term, a definition and a short
 // list of links. Individual links look like navigation to the run classifier.
 // Require several adjacent entries and original prose hits in at least two.
@@ -31,6 +94,7 @@ priv fn focus_document(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
     let owner = 0u64
     let count = 0u64
     let hits = 0u64
+    focus_document_cards(page,scan,selected,mut keep)
     if scan.headings.len() < 3 { return }
     for i in scan.headings {
         let head = scan.spans[i]

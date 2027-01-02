@@ -1,0 +1,114 @@
+{
+  "python": "3.12.14",
+  "packages": {
+    "trafilatura": "2.4.0",
+    "markdown-it-py": "4.0.0",
+    "mdurl": "0.1.2",
+    "lxml": "6.2.1"
+  },
+  "binary": "74883b3cbb6ffc43cbd1b13925b26492ec1aa0935cbdd8911396cfb19e304edd",
+  "arch": "x86_64",
+  "report_sha256": "5169ac5923aa89c5b580aa95ba5ca509b43f96322f2985e157c0939486c52bcb",
+  "summary": {
+    "article": {
+      "pages": 32,
+      "sites": 1,
+      "paired": {
+        "word": {
+          "wins": 32,
+          "losses": 0,
+          "ties": 0
+        },
+        "four": {
+          "wins": 32,
+          "losses": 0,
+          "ties": 0
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 0.9661016949152542,
+        "four": 0.9642857142857143
+      }
+    },
+    "mixed": {
+      "pages": 32,
+      "sites": 1,
+      "paired": {
+        "word": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 32
+        },
+        "four": {
+          "wins": 0,
+          "losses": 0,
+          "ties": 32
+        }
+      },
+      "spider": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      },
+      "trafilatura": {
+        "errors": 0,
+        "empty": 0,
+        "word": 1.0,
+        "four": 1.0
+      }
+    }
+  },
+  "ns": {
+    "once": [
+      1037892497,
+      1511498017,
+      1055796548,
+      979072454,
+      1631724636,
+      862766583,
+      1055216336,
+      1480132046
+    ],
+    "persistent": [
+      953988388,
+      703071095,
+      993858092,
+      640482702,
+      836028699,
+      925915771,
+      674316094,
+      631379734
+    ]
+  },
+  "sampled_peak_pss_kib": {
+    "once": [
+      37090,
+      31378,
+      33272,
+      32099
+    ],
+    "persistent": [
+      38029,
+      37820,
+      37564,
+      35853
+    ]
+  },
+  "median_ms": {
+    "once": 1055.506442,
+    "persistent": 769.549897
+  },
+  "median_sampled_peak_mib": {
+    "once": 31.91943359375,
+    "persistent": 36.80859375
+  }
+}

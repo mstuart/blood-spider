@@ -1,8 +1,22 @@
 # Blood Spider for Python
 
-The platform wheels include the native CLI and the Python client. Use Python 3.10 or later. Run `blood-spider --version` and try the example below.
+Use Python 3.10 or later in a virtual environment. The platform wheels include the Python client and the native CLI.
 
-For a source checkout or the portable `py3-none-any` client wheel, [install Spider separately](https://github.com/mstuart/blood-spider#install-the-cli). Pass `binary=` to `Spider` or set `SPIDER_BIN` to override the default executable.
+```sh
+python -m pip install blood-spider
+blood-spider --version
+```
+
+For the portable `py3-none-any` client wheel, [install the CLI](https://github.com/mstuart/blood-spider#install-the-cli) from the same release and put `spider` on your `PATH`.
+
+For unreleased features such as [article sessions](#reuse-an-article-worker), [build the CLI](https://github.com/mstuart/blood-spider#build-and-run) and install the client from the same checkout. Run these commands from the repository root in a fresh virtual environment.
+
+```sh
+python -m pip install ./bindings/python
+export SPIDER_BIN="$PWD/spider"
+```
+
+Use a trusted executable. To override `SPIDER_BIN` for one client, pass its absolute path to `Spider(binary=...)`. Try the client on a saved HTML string.
 
 ```python
 from blood_spider import Spider
@@ -40,6 +54,30 @@ When a single-page call or `page.unwrap()` raises `SpiderError`, check `error.pa
 For saved pages with different base URLs, call `spider.archive_links(pages)` with dictionaries with exactly two strings, `url` and `html`. Each result contains same-origin links or a page error in input order. Spider resolves links offline.
 
 Run `python3 -m unittest discover -s tests` from this directory. See the [integration guide](https://github.com/mstuart/blood-spider/blob/main/docs/integrations.md) for examples and limits.
+
+## Reuse an article worker
+
+Use `article_many` for one group of saved pages. If you have several groups, open `article_session` once. Run this example from the repository root with the Python client and CLI from this checkout.
+
+```python
+from pathlib import Path
+from blood_spider import Spider
+
+html = Path("examples/marsh-update.html").read_text(encoding="utf-8")
+with Spider().article_session(resolve_streams=True) as reader:
+    print(reader.article(html).author)
+    for page in reader.article_many(["", html]):
+        if page.error:
+            print("Rejected", page.error)
+        elif page.ok:
+            print(page.unwrap().blocks)
+        else:
+            print("No story")
+```
+
+Expect `Rowan Reed`, `No story` and `4` on separate lines. The first item in the batch has an empty body. The second has four paragraphs.
+
+`resolve_streams=True` retries empty bodies using fragments in the saved HTML. It runs no JavaScript. You can use the same option on `Spider().article` and `Spider().article_many`. The default is off. Choose options when you open the session. The `with` block closes the worker.
 
 ## Stream live pages
 

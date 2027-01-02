@@ -161,3 +161,92 @@ priv fn exclude_previews(mut lines: Vec<Passage>, span: Region) {
         if lines[i].preview { lines[i].card = true }
     }
 }
+
+// A grid or slider can be an editorial list. Require a list marker on the
+// same component and check the structure of every card before excluding it.
+priv fn preview_grid(mark: str) -> bool {
+    for token in mark.split_whitespace() {
+        let layout = false
+        let list = false
+        for part in token.split("-") {
+            if part == "grid" || part == "slider" || part == "carousel" { layout = true }
+            if part == "list" { list = true }
+        }
+        if layout && list { return true }
+    }
+    false
+}
+
+// Require a thumbnail and a link directly inside the card's H2 or H3.
+// Category and image links alone cannot establish the destination.
+priv fn grid_preview_path(page: bsoup.Soup, card: bsoup.Node) -> str {
+    let nodes = 0u64
+    let photo = false
+    let heading: Option<bsoup.Node> = .None
+    let path = ""
+    for node in page.descendants(card) {
+        nodes += 1
+        if nodes > 64 { return "" }
+        if !(page.kind(node) is .Tag) { continue }
+        let tag = page.name(node)
+        // A fallback image can follow the thumbnail but cannot supply it.
+        if tag == "noscript" && photo { continue }
+        if inactive_markup(page, node) || page.has_attr(node, "role") || page.has_attr(node, "itemprop") { return "" }
+        match tag {
+            "img" => { photo = true },
+            "h2" | "h3" => {
+                if heading is .Some(_) { return "" }
+                heading = .Some(node)
+            },
+            "a" => {
+                if heading is .Some(title) && page.parent(node) == .Some(title) {
+                    if !path.is_empty() { return "" }
+                    path = reading_attr(page, node, "href")
+                    if !discovery_url(path) { return "" }
+                }
+            },
+            "div" | "span" | "h5" | "p" | "time" | "picture" | "source" | "figure" |
+            "em" | "strong" | "b" | "i" => continue,
+            _ => return "",
+        }
+    }
+    if !photo { return "" }
+    move path
+}
+
+priv fn note_preview_grid(page: bsoup.Soup, grid: bsoup.Node, start: u64, mut state: Reading) {
+    let end = state.lines.len()
+    if end - start < 6 || end - start > 128 || page.has_attr(grid, "role") ||
+        page.has_attr(grid, "itemprop") { return }
+    let paths = Set.new<str>()
+    let i = start
+    for card in page.children(grid) {
+        if page.kind(card) is .Text | .CData && !page.data(card).trim().is_empty() { return }
+        if !(page.kind(card) is .Tag) { continue }
+        if page.name(card) != "div" || inactive_markup(page, card) || page.has_attr(card, "role") ||
+            page.has_attr(card, "itemprop") { return }
+        let path = grid_preview_path(page, card)
+        if path.is_empty() || !paths.insert(move path) { return }
+        // Allow a short category and reading time before the headline.
+        let first = i
+        while i < end && i - first < 2 {
+            let label = state.lines[i]
+            if (label.tag != "h5" && label.tag != "div") || label.text.len() > 64 { break }
+            i += 1
+        }
+        if i + 1 >= end { return }
+        let title = state.lines[i]
+        let summary = state.lines[i+1]
+        if (title.tag != "h2" && title.tag != "h3") || title.text.len() < 8 ||
+            title.text.len() > 240 || title.links * 4 < title.text.len() * 3 ||
+            (summary.tag != "p" && summary.tag != "div") || summary.text.len() < 40 ||
+            summary.text.len() > 320 || summary.links != 0 { return }
+        i += 2
+    }
+    if paths.len() < 3 || i != end { return }
+    for j in start..end {
+        state.lines[j].listed = true
+        state.lines[j].preview = true
+    }
+    state.previews.found = true
+}

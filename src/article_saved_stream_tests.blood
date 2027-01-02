@@ -1,0 +1,67 @@
+namespace spider
+
+priv fn saved_wetland_story() -> str {
+    let title = "The river returns to the western marsh"
+    let schema = "{\"@type\":\"Article\",\"@context\":\"https://schema.org\",\"headline\":\"$title\"}"
+    let meta = "<meta name='script:ld+json' content='$schema'>"
+    let head = "<head><title>Weekly notes from the reserve</title>$meta</head>"
+    let box = "<div class='animate-pulse'></div>"
+    let slot = "<template id='B:2'></template><main class='reader'>$box$box</main>"
+    let paragraphs = wetland_paragraphs()
+    let body = "<header><h1>$title</h1></header><div class='article-content'>$paragraphs</div>"
+    let saved = "<div hidden id='S:2'><main class='reader'>$body</main></div>"
+    "<html>$head<body>$slot$saved</body></html>"
+}
+
+test "a scriptless saved stream needs an independent article declaration and a matching landmark" {
+    let source = saved_wetland_story()
+    assert article(source)?.text.is_empty()
+    let result = stream_article(source)?
+    assert result.title == "The river returns to the western marsh"
+    let paragraphs = wetland_paragraphs()
+    assert result.blocks == 4 && result.text == article("<article>$paragraphs</article>")?.text
+    let doc = article_input(source, true)?
+    assert doc.css("div[hidden] p")?.len() == 4
+    assert doc.article()?.text == result.text
+    assert doc.css("body > main p")?.is_empty()
+}
+
+test "ambiguous or inactive saved streams stay empty" {
+    let source = saved_wetland_story()
+    for input in [
+        source.replace("S:2", "S:3"),
+        source.replace("B:2", "B:3"),
+        source.replace("hidden id", "hidden='until-found' id"),
+        source.replace("<body>", "<body><script></script>"),
+        source.replace("<body>", "<body><!--nothing-->"),
+        source.replace("<body>", "<body><template id='P:8'></template>"),
+        source.replace("</body>", "<div hidden id='S:2'></div></body>"),
+        source.replace("</body>", "<main></main></body>"),
+        source.replace("</template>", "</template><div></div>"),
+        source.replace("><header>", "><header hidden>"),
+        source.replace("<h1>The", "<h1>Our"),
+        source.replace("<header>", "<header><h1>Other</h1>"),
+        source.replace("<p>Early", "<p hidden>Early"),
+        source.replace("article-content", "ordinary"),
+        source.replace("article-content'", "article-content' inert"),
+        source.replace("</head>", "<meta name='script:ld+json' content='{}'></head>"),
+        source.replace("https://schema.org", "https://example.org"),
+        source.replace("Article", "Product"),
+        source.replace("reader'><header>", "other'><header>"),
+        source.replace("reader'><div", "reader'><button></button><div"),
+        source.replace("animate-pulse", "placeholder"),
+    ] { assert stream_article(input)?.text.is_empty() }
+}
+
+test "plain callouts support a saved guide without replacing its paragraphs" {
+    let source = saved_wetland_story()
+    let line = "Small islands in the reserve shelter new birds until the water recedes in spring, when the wardens check the old channel for signs of erosion"
+    let notes = "<div>North. $line.</div><div>South. $line.</div><div>West. $line.</div><div>East. $line.</div><div>Center. $line.</div>"
+    let guide = source.replace("</div></main></div>", "$notes</div></main></div>")
+    assert article(guide)?.text.is_empty()
+    let result = stream_article(guide)?
+    assert result.blocks == 9 && result.text.contains("South.") && result.text.contains("Center.")
+    assert stream_article(guide.replace("erosion.", "erosion"))?.text.is_empty()
+    assert stream_article(guide.replace("<p>Early", "<p hidden>Early"))?.text.is_empty()
+    assert stream_article(guide.replace("<p>", "<div>").replace("</p>", "</div>"))?.text.is_empty()
+}

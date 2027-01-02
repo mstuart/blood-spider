@@ -1,10 +1,13 @@
 namespace spider
 
-// Keep at most one retry source. The IE repair takes precedence. Only an
-// unfiltered reader with both literal markers needs its own HTML copy.
+// Keep at most one retry source. The IE repair takes precedence. Only the
+// opt-in unfiltered reader can retain a stream source.
 priv fn article_document(html: str, move page: bsoup.Soup) -> Document {
     let retry = article_retry_source(html, page)
-    if retry.is_empty() && html.contains("<!--$$?-->") && html.contains("$$RC") {
+    let placement = html.contains("<!--$$?-->") && html.contains("$$RC")
+    let saved = !placement && html.contains("script:ld+json") && html.contains("animate-pulse") &&
+        html.contains("B:") && !html.contains("<!--")
+    if retry.is_empty() && (placement || saved) {
         return Document { page: move page, article_retry: html.clone(), article_stream: true }
     }
     Document { page: move page, article_retry: move retry }
@@ -180,7 +183,8 @@ priv fn stream_headline(page: bsoup.Soup, node: bsoup.Node, roots: Map<bsoup.Nod
     true
 }
 
-priv fn stream_story(page: bsoup.Soup, state: Reading, roots: Map<bsoup.Node, u64>) -> bool {
+priv fn stream_story(page: bsoup.Soup, state: Reading, roots: Map<bsoup.Node, u64>,
+    saved: bool = false) -> bool {
     let heading = state.stream.heading ?? return false
     if !stream_headline(page, heading, roots) || state.stream.lines.len() != state.lines.len() { return false }
     let chain = stream_origin(page, heading, roots, .None) ?? return false
@@ -191,6 +195,7 @@ priv fn stream_story(page: bsoup.Soup, state: Reading, roots: Map<bsoup.Node, u6
     }
     let count = 0u64
     let mass = 0u64
+    let supporting = 0u64
     for i in 0..state.lines.len() {
         let evidence = state.stream.lines[i]
         let line = state.lines[i]
@@ -210,9 +215,16 @@ priv fn stream_story(page: bsoup.Soup, state: Reading, roots: Map<bsoup.Node, u6
         if strong {
             count += 1
             mass += std.num.min<u64>(line.text.len() - line.links, 800) + 50
+        } else if saved && line.tag == "div" && line.links == 0 && line.text.len() >= 120 &&
+            !line.listed && !line.preview && useful_passage(line) && !reading_notice(line) &&
+            (line.text.ends_with(".") || line.text.ends_with("!") || line.text.ends_with("?") ||
+            line.text.ends_with("。") || line.text.ends_with("！") || line.text.ends_with("？")) {
+            // Guides can mix paragraphs with plain-text callouts. They must
+            // supply their own sentences and cannot replace any required P.
+            supporting += std.num.min<u64>(line.text.len(), 800)
         }
     }
-    count >= 4 && mass * 2 > state.mass
+    count >= 4 && (mass + std.num.min<u64>(mass, supporting)) * 2 > state.mass
 }
 
 priv fn recover_stream(doc: Document, mut story: Article) fails { ArticleLimit } {
@@ -221,6 +233,10 @@ priv fn recover_stream(doc: Document, mut story: Article) fails { ArticleLimit }
     let page = try { parse_reader_html(doc.article_retry, false, false, true)? } catch {
         ExtractError.Html => return,
         _ => fail ArticleLimit.Nodes,
+    }
+    if !doc.article_retry.contains("<!--") {
+        recover_saved_story(page, mut story)?
+        return
     }
     let roots = Map.new<bsoup.Node, u64>()
     if !stream_assemble_roots(mut page, mut roots) { return }

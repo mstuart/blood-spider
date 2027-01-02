@@ -104,3 +104,50 @@ test "article preserves standalone news lists and incomplete or unrelated groups
         assert story.text.contains("northern platform")
     }
 }
+
+priv fn route_preview(route: str) -> str {
+    let photo = "<picture><img src='/tram.jpg'></picture>"
+    let meta = "<div><a href='/features'>Features</a></div><div>Five minutes</div>"
+    let title = "<h3><a href='/$route'>$route services</a></h3>"
+    let copy = "The $route line reopens in August after a month of work replacing the overhead wires."
+    "<div class='card'>$photo<div>$meta$title<div>$copy</div></div></div>"
+}
+
+test "article filters linked thumbnail grids and sliders alongside independent prose" {
+    let lead = corridor_text()
+    let end = "Next spring. $lead"
+    let a = route_preview("east")
+    let b = route_preview("west")
+    let c = route_preview("north")
+    let grid = "<div class='feature-list-grid'>$a$b$c</div>"
+    let slider = grid.replace("feature-list-grid", "post_slider_list")
+        .replace("picture", "figure").replace("h3", "h2")
+        .replace("<div><a href='/features'>Features</a></div><div>Five minutes</div>", "<h5>Transit</h5>")
+        .replace("<div>The ", "<p>The ").replace("wires.</div>", "wires.</p>")
+    for group in [grid, slider] {
+        let page = "<article><h1>Station</h1><p>$lead</p>$group<p>$end</p></article>"
+        let story = article(page)?
+        assert story.blocks == 2 && story.text == "$lead\n\n$end"
+        assert article("<main><h1>Routes</h1><p>$lead</p>$group</main>")?.text.contains("overhead wires")
+        assert markdown(page)?.contains("overhead wires")
+    }
+}
+
+test "article preserves incomplete grids, unlinked headings and editorial lists" {
+    let lead = corridor_text()
+    let a = route_preview("east")
+    let b = route_preview("west")
+    let c = route_preview("north")
+    let grid = "<div class='feature-list-grid'>$a$b$c</div>"
+    for other in [grid.replace("feature-list-grid", "feature-grid"), grid.replace("list-grid", "playlist-grid"),
+        grid.replace("feature-list-grid'", "feature-list-grid' itemprop='articleBody'"),
+        grid.replace(c, ""), grid.replace(c, b), grid.replace(c, "<hr>$c"),
+        grid.replace("/north", "#north"), grid.replace("<img ", "<img hidden "),
+        grid.replace("<img src='/tram.jpg'>", ""), grid.replace("<h3>", "<h3 hidden>"),
+        grid.replace("<picture>", "<noscript>").replace("</picture>", "</noscript>"),
+        grid.replace("wires.", "wires.</div><p>$lead</p><div>"),
+        grid.replace("wires.", "<a href='/tram'>wires.</a>")] {
+        let html = "<article><h1>Transit</h1><p>$lead</p>$other<p>$lead</p></article>"
+        assert article(html)?.text.contains("overhead wires")
+    }
+}

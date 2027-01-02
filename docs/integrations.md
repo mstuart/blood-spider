@@ -26,7 +26,9 @@ If you download a CLI package from the [0.70.0 GitHub release](https://github.co
 
 ## Choose a different executable
 
-The Python and Node.js clients use an explicit binary path first, then `SPIDER_BIN`, then the bundled executable. Source checkouts, client-only packages and Rust require a [separate CLI](pages/start.md#install-the-cli) on your path or an explicit location. The examples below use the repository's `examples/` directory. To use a local build, run this from the repository root.
+The Python and Node.js clients use an explicit binary path first, then `SPIDER_BIN`, then the bundled executable. Source checkouts, client-only packages, and Rust need a [separate CLI](pages/start.md#install-the-cli) on your `PATH` or an explicit path. Use a client from the same [release](https://github.com/mstuart/blood-spider/releases) as the executable. If you use [Homebrew](homebrew.md), check `spider --version` before choosing a client.
+
+The examples below use files from the repository's `examples/` directory. For unreleased features such as [Python article sessions](#reuse-an-article-worker-in-python), [build the CLI](pages/start.md#build-the-cli) and [install the client](#python) from the same checkout. From the repository root, point the client at your build.
 
 ```sh
 export SPIDER_BIN="$PWD/spider"
@@ -485,6 +487,43 @@ For a batch of news stories, these examples return the body of each story as Mar
 | Rust    | `client.large_file().prose_markdown_many(&pages)?`                 | `client.large_file().prose_markdown_session()?`          |
 
 Read the [Python](../bindings/python/README.md), [Node.js](../bindings/javascript/README.md) and [Rust](../bindings/rust/README.md) examples for handling empty bodies and closing sessions. A rejected page can have an error even when the next page succeeds.
+
+### Reuse an article worker in Python
+
+If you have all the HTML, call `Spider().article_many(pages)` once. When files arrive in groups, open an article session to keep one process running. Use the Python package and CLI from the same checkout.
+
+Run this example from the repository root. It reads a streamed story, an empty page and a second story without fetching a URL.
+
+```python
+from pathlib import Path
+from blood_spider import Spider
+
+def saved(name):
+    return Path("examples", name + ".html").read_text(encoding="utf-8")
+
+with Spider().article_session(resolve_streams=True) as reader:
+    for page in reader.article_many([saved("marsh-update"), ""]):
+        if page.error:
+            print("Rejected", page.error)
+        elif page.ok:
+            story = page.unwrap()
+            print(story.author, story.blocks)
+        else:
+            print("No story")
+    print(reader.article(saved("friday-ferry")).title)
+```
+
+Expected output
+
+```text
+Rowan Reed 4
+No story
+Friday ferry moves to South Pier
+```
+
+Set `resolve_streams=True` to [retry an empty body from saved fragments](articles.md#recover-a-story-split-across-saved-html). You can also pass it to `Spider().article(html)` or `Spider().article_many(pages)`. The default is off. Choose `large_file=True` when you open the session for [larger saved pages](#read-larger-saved-pages).
+
+A page with no body can still have a title or byline. A rejected page has an error and no article. Finish one call before starting the next. The `with` block closes the worker and checks its exit status.
 
 ### Reuse a Markdown worker
 

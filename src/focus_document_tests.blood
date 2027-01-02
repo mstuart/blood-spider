@@ -153,6 +153,10 @@ test "focus restores a directory of individually wrapped links after a selected 
     let html = "$intro<section>$cards</section>"
     assert document_expands(html,1)?
     assert document_expands("$intro<section aria-label='Walking routes'>$cards</section>",1)?
+    let themed = cards.replace("<div><a", "<div class='promo'><a class='promo-card'")
+    assert document_expands("$intro<section class='promo-grid'>$themed</section>",1)?
+    assert !document_expands("$intro<section aria-label='Promotions'>$themed</section>",1)?
+    assert !document_expands("$intro<section class='promos'>$themed</section>",1)?
     assert !document_expands(html,0)?
     let out = focus_markdown(html)?
     assert out.contains("Walk to the valley") && out.contains("trail to the river") && out.contains("Map](/river)")

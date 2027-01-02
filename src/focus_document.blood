@@ -27,13 +27,22 @@ priv fn focus_document_controls(scan: FocusPage, first: u64, list: u64, end: u64
 priv fn focus_secondary_label(mark: str) -> bool {
     md_secondary(mark) || md_recommendation_marker(mark) ||
         focus_has(mark,["popular","latest","read-next","more-posts","more-stories","suggested",
-            "advert","sidenav","menu-","promo","read next","more stories","more posts"])
+            "advert","sidenav","menu-","read next","more stories","more posts"])
 }
 
-priv fn focus_secondary_cards(page: bsoup.Soup, node: bsoup.Node) -> bool {
-    focus_secondary_label(article_marker(page,node)) ||
-        (page.has_attr(node,"aria-label") &&
-            focus_secondary_label(std.text.ascii_lower_str(signal(page,node,"aria-label",""))))
+priv fn focus_secondary_cards(page: bsoup.Soup, scope: FocusSpan, link: FocusSpan) -> bool {
+    let mark = article_marker(page,scope.node)
+    if focus_secondary_label(mark) { return true }
+    // A theme can call each individual card a promo. Only use an
+    // explicit group label to reject an otherwise valid directory.
+    if scope.first < link.first || scope.end > link.end {
+        for word in mark.split_whitespace() {
+            if word == "promo" || word == "promos" || word == "promotions" { return true }
+        }
+    }
+    if !page.has_attr(scope.node,"aria-label") { return false }
+    let label = std.text.ascii_lower_str(signal(page,scope.node,"aria-label",""))
+    focus_secondary_label(label) || label.contains("promo")
 }
 
 // A directory can link a whole card, including its heading and description.
@@ -63,7 +72,7 @@ priv fn focus_document_card(page: bsoup.Soup, scan: FocusPage, part: FocusSpan, 
         let role = grid_role(page,scope.node)
         let tag = page.name(scope.node)
         if md_omit(tag,role) || role == "button" || role == "listbox" { return .None }
-        if focus_secondary_cards(page,scope.node) { return .None }
+        if focus_secondary_cards(page,scope,link) { return .None }
         if tag == "main" {
             if selected[scope.end] == selected[scope.first] ||
                 scan.sums[scope.end].long == scan.sums[scope.first].long { return .None }
@@ -136,7 +145,7 @@ priv fn focus_directory_entry(page: bsoup.Soup, scan: FocusPage, at: u64) -> Opt
     loop {
         let role = grid_role(page,scope.node)
         if md_omit(page.name(scope.node),role) || role == "button" || role == "listbox" { return .None }
-        if focus_secondary_cards(page,scope.node) { return .None }
+        if focus_secondary_cards(page,scope,link) { return .None }
         if scope.parent == 0 { break }
         scope = scan.spans[scope.parent]
     }

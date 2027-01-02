@@ -217,7 +217,15 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(first["spider_sha256"], "855cc7bbad84a5c004a0dd24360eb36c4871622160769a48aef79ad33f3b975a")
         self.assertEqual(diff.diff(release, first)["changed"], [])
         self.assertEqual(len(first["rows"]), 12)
-        self.check_local_rows(folder, first)
+        revised = diff.load(folder / "revised.json")
+        self.assertEqual(revised["spider_sha256"], "a989485183382dcf6327206ee5906d87dd64ccec125225f98150d05cea153343")
+        changes = diff.diff(first, revised)["changed"]
+        self.assertEqual({c["id"] for c in changes}, {"help-around-town", "indexer", "potting-tray"})
+        for change in changes:
+            self.assertEqual(change["after"], revised["rows"][change["id"]]["trafilatura"])
+            for metric in ("word", "four"):
+                self.assertGreater(change["after"][metric], change["before"][metric])
+        self.check_local_rows(folder, revised)
 
     @unittest.skipUnless(LIVE, "pass the Spider binary to run both readers")
     def test_live(self):

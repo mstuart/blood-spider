@@ -17,6 +17,21 @@ The [first reader](first.json) and [0.70 release](release.json) produced identic
 
 Spider led on articles, including the [magazine story with citations](salt-ledgers.html). Trafilatura led on mixed pages. Spider lost three service names on the [town directory](help-around-town.html), two exit codes and their explanations on the [command reference](indexer.html), and included a delivery promotion on the [potting tray page](potting-tray.html). Both readers omitted the purchase button.
 
+## After reviewing the misses
+
+The [revised reader](https://github.com/mstuart/blood-spider/commit/4a9c9fd412ddf7110b53a6d1c6ae6d5e15c32c11) matched Trafilatura on **all six mixed pages**. It kept linked names with their service descriptions, restored all three exit codes and skipped a promotion above the product. Both readers still missed the purchase button. The article scores stayed the same. Neither reader returned an empty answer or an error.
+
+These [revised scores](revised.json) came from development work on the same examples. They show which omissions changed. They cannot predict the result on another site.
+
+| Mixed page | Word F1 before / after | Four-token F1 before / after |
+| --- | ---: | ---: |
+| Town directory | 0.97643 / 1.00000 | 0.91409 / 1.00000 |
+| Command reference | 0.94928 / 1.00000 | 0.94815 / 1.00000 |
+| Potting tray | 0.96220 / 0.98940 | 0.94035 / 0.96751 |
+| All six mixed pages | 0.98132 / 0.99823 | 0.96710 / 0.99458 |
+
+## Run both readers
+
 To rerun the comparison, [prepare the Python environment](../README.md#try-two-saved-pages) in the repository root. Use a different filename for each result.
 
 ```sh

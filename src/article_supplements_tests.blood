@@ -1,0 +1,34 @@
+namespace spider
+
+test "article separates linked endnotes from a story and retains the next paragraph" {
+    let lead = corridor_text()
+    let intro = "<article><h1>Repair log</h1><p>$lead</p><p>Survey. $lead</p>"
+    let note = "Detailed source material and figures from the annual maintenance report."
+    let first = "<li id='footnote-1'>$note<a href='#ref-1'>Return</a></li>"
+    let second = "<li role='doc-endnote' id='second'>$note<a role='doc-backlink' href='#here'>Return</a></li>"
+    let list = "<ol>$first$second</ol>"
+    let end = "The next train arrives just after sunrise tomorrow."
+    let html = "$intro$list<p>$end</p></article>"
+    assert article(html)?.text == "$lead\n\nSurvey. $lead\n\n$end"
+    assert markdown(html)?.contains(note)
+    for other in [list.replace("#ref-1", "/sources"), list.replace("footnote-1", "step-1"),
+        list.replace("doc-endnote", "listitem"), list.replace("doc-backlink", "link"),
+        list.replace("<ol>", "<ol itemprop='articleBody'>"), list.replace(second, ""),
+        list.replace("</ol>", "<li>More reading from our library</li></ol>")] {
+        assert article("$intro$other</article>")?.text.contains(note)
+    }
+    assert article("<article><h1>Notes</h1><p>$lead</p>$list</article>")?.text.contains(note)
+}
+
+test "article omits a short booking action but preserves the review's event details" {
+    let lead = corridor_text()
+    let start = "<article><h1>City weekends</h1><p>$lead</p><p>Saturday. $lead</p>"
+    let detail = "Reserve your seats at the theatre desk before the doors open."
+    let panel = "<div class='ticket-info'><strong>Tickets</strong> $detail</div>"
+    assert article("$start$panel</article>")?.text == "$lead\n\nSaturday. $lead"
+    for keep in ["$panel<p>Later. $lead</p>", panel.replace("ticket-info", "event"), panel.replace("Tickets", "Availability"),
+        panel.replace("<div", "<div itemprop='articleBody'"), panel.replace(detail, "<p>$detail</p>"),
+        panel.replace("<strong>", "The new policy says <strong>")] {
+        assert article("$start$keep</article>")?.text.contains(detail)
+    }
+}

@@ -1,0 +1,73 @@
+namespace spider
+
+// Endnotes can appear as a bare list when an unmatched closing tag
+// separates the list from its heading. Require both an identified note
+// and a local return link in every item. Keep ordinary bibliographies.
+priv fn article_endnotes(page: bsoup.Soup, list: bsoup.Node, count: u64) -> bool {
+    if count < 2 || count > 256 || page.has_attr(list, "itemprop") { return false }
+    let seen = 0u64
+    let budget = 2048u64
+    for item in page.children(list) {
+        if budget == 0 { return false }
+        budget -= 1
+        if page.kind(item) is .Text | .CData && !page.data(item).trim().is_empty() { return false }
+        if !(page.kind(item) is .Tag) { continue }
+        if page.name(item) != "li" || !page.has_attr(item, "id") || inactive_markup(page, item) { return false }
+        let id = reading_attr(page, item, "id")
+        if id.is_empty() || (!id.starts_with("footnote-") && !id.starts_with("fn-") &&
+            !id.starts_with("fn:") && !id.starts_with("cite_note-") &&
+            signal(page, item, "role", "") != "doc-endnote") { return false }
+        let back = false
+        for child in page.descendants(item) {
+            if budget == 0 { return false }
+            budget -= 1
+            if !(page.kind(child) is .Tag) { continue }
+            if !article_list_inline(page, child) { return false }
+            if page.name(child) != "a" { continue }
+            let href = reading_attr(page, child, "href")
+            if href.len() < 2 || !href.starts_with("#") { continue }
+            if href.starts_with("#ref") || href.starts_with("#fnref") ||
+                href.starts_with("#cite_ref") || signal(page, child, "role", "") == "doc-backlink" {
+                back = true
+            }
+        }
+        if !back { return false }
+        seen += 1
+    }
+    seen == count
+}
+
+// Treat a compact, labeled booking panel after the story as a separate
+// action. Keep event details inside paragraphs and any annotated body.
+priv fn article_booking(page: bsoup.Soup, node: bsoup.Node, mark: str, text: str) -> bool {
+    if text.len() > 240 || page.has_attr(node, "itemprop") || page.has_attr(node, "itemscope") { return false }
+    let marked = for token in mark.split_whitespace() {
+        if token == "booking" || token == "ticket-info" || token == "box-office" ||
+            token == "booking-info" { break true }
+    } else { false }
+    if !marked { return false }
+    // A panel between blocks may introduce the next part of the story.
+    let tail = page.next_sibling(node)
+    if tail is .Some(space) {
+        if !(page.kind(space) is .Text) || !page.data(space).trim().is_empty() ||
+            page.next_sibling(space) is .Some(_) { return false }
+    }
+    let label = false
+    let count = 0u64
+    for child in page.children(node) {
+        count += 1
+        if count > 16 { return false }
+        if page.kind(child) is .Text | .CData {
+            if !label && !page.data(child).trim().is_empty() { return false }
+            continue
+        }
+        if !(page.kind(child) is .Tag) { continue }
+        if label || (page.name(child) != "b" && page.name(child) != "strong") ||
+            inactive_markup(page, child) { return false }
+        let title = std.text.ascii_lower_str(page.text(child).trim())
+        if title != "tickets" && title != "box office" && title != "booking" &&
+            title != "book tickets" { return false }
+        label = true
+    }
+    label
+}

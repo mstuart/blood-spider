@@ -85,6 +85,78 @@ priv fn focus_document_cards(page: bsoup.Soup, scan: FocusPage, selected: [u64],
     }
 }
 
+// A directory may wrap each link in its own column and omit main.
+// Require a heading and substantial description in the same link,
+// allowing one short action label after the description.
+priv fn focus_directory_entry(page: bsoup.Soup, scan: FocusPage, at: u64) -> Option<FocusSpan> {
+    let title = scan.spans[scan.runs[at].span]
+    if (title.flags & (1 | 32)) != (1u64 | 32) || (title.flags & (2 | 4 | 8 | 64 | 128 | 512 | 1024)) != 0 {
+        return .None
+    }
+    while page.name(title.node) != "h2" && page.name(title.node) != "h3" {
+        if title.parent == 0 { return .None }
+        title = scan.spans[title.parent]
+    }
+    if title.first != at || title.end >= scan.runs.len() || scan.sums[title.end].bytes-scan.sums[at].bytes > 128 {
+        return .None
+    }
+    let body = focus_list_peer(scan,title.parent,title.end)
+    let tag = page.name(body.node)
+    if body.parent != title.parent || (tag != "p" && tag != "div") ||
+        scan.sums[body.end].bytes-scan.sums[title.end].bytes < 80 { return .None }
+    let link = title
+    while page.name(link.node) != "a" {
+        if link.parent == 0 { return .None }
+        link = scan.spans[link.parent]
+    }
+    if link.first != at || link.end < body.end || link.end-body.end > 1 || link.end-at > 12 ||
+        scan.sums[link.end].bytes-scan.sums[body.end].bytes > 64 ||
+        scan.sums[link.end].bytes-scan.sums[at].bytes > 768 { return .None }
+    for j in title.end..link.end {
+        if (scan.spans[scan.runs[j].span].flags & (2 | 4 | 8 | 16 | 32 | 64 | 128 | 512 | 1024)) != 0 { return .None }
+    }
+    let scope = link
+    loop {
+        let role = grid_role(page,scope.node)
+        if md_omit(page.name(scope.node),role) || role == "button" || role == "listbox" { return .None }
+        let mark = article_marker(page,scope.node)
+        if md_secondary(mark) || md_recommendation_marker(mark) { return .None }
+        if scope.parent == 0 { break }
+        scope = scan.spans[scope.parent]
+    }
+    .Some(link)
+}
+
+// Only consider the first linked sequence after a short introduction
+// containing originally selected prose. Never restart after an interruption.
+priv fn focus_directory(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut keep: Vec<bool>) {
+    if scan.headings.len() < 7 { return }
+    let h = scan.heading ?? return
+    if h >= scan.runs.len() || (scan.spans[scan.runs[h].span].flags & 16) == 0 { return }
+    let first = h
+    let prose = false
+    while first < scan.runs.len() {
+        let flags = scan.spans[scan.runs[first].span].flags
+        if first-h > 12 || (flags & (2 | 4 | 8 | 64 | 128 | 512 | 1024)) != 0 { return }
+        if (flags & 1) != 0 { break }
+        if (flags & 256) != 0 && selected[first+1] > selected[first] &&
+            scan.sums[first+1].long > scan.sums[first].long { prose = true }
+        first += 1
+    }
+    if !prose || first == scan.runs.len() { return }
+    let paths = Set.new<str>()
+    let end = first
+    while end < scan.runs.len() {
+        let link = focus_directory_entry(page,scan,end) ?? break
+        let href = md_link(signal(page,link.node,"href",""))
+        if href.is_empty() || href.starts_with("#") || !paths.insert(move href) { break }
+        end = link.end
+    }
+    if paths.len() >= 6 {
+        for j in first..end { keep[j] = true }
+    }
+}
+
 // Reference pages often repeat an anchored term, a definition and a short
 // list of links. Individual links look like navigation to the run classifier.
 // Require several adjacent entries and original prose hits in at least two.
@@ -95,6 +167,7 @@ priv fn focus_document(page: bsoup.Soup, scan: FocusPage, selected: [u64], mut k
     let count = 0u64
     let hits = 0u64
     focus_document_cards(page,scan,selected,mut keep)
+    focus_directory(page,scan,selected,mut keep)
     if scan.headings.len() < 3 { return }
     for i in scan.headings {
         let head = scan.spans[i]

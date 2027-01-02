@@ -413,6 +413,19 @@ priv fn close_block(page: bsoup.Soup, frame: ReadingFrame, mut state: Reading) f
     if (tag == "ul" || tag == "ol") && !frame.gallery && !frame.linked && state.previews.parent is .None {
         note_article_list(page, child, start, mut state.lines)
     }
+    // Mark only a complete supplement. The selected region must still
+    // contain two independent paragraphs before exclude_previews runs.
+    if prose >= 2 && !frame.gallery && !frame.linked && start < state.lines.len() &&
+        !state.heading.is_empty() && articles == state.article_count && headlines == state.headlines &&
+        ((tag == "ol" && article_endnotes(page, child, state.lines.len() - start)) ||
+         (tag == "div" && state.lines.len() == start + 1 && !mark.is_empty() &&
+            article_booking(page, child, mark, state.lines[start].text))) {
+        for i in start..state.lines.len() {
+            state.lines[i].listed = true
+            state.lines[i].preview = true
+        }
+        state.previews.found = true
+    }
     if tag == "article" { state.story_depth -= 1 }
     if tag == "div" && !frame.gallery && !frame.linked && mark.contains("list") {
         if mark.contains("post-list") { note_post_list(page, child, start, mut state) }

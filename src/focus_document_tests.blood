@@ -99,3 +99,39 @@ test "focus requires adjacent linked cards in the same main region" {
         assert !document_expands("<main>$lead$pair$changed</main>",1)?
     }
 }
+
+priv fn focus_directory_grid() -> str {
+    let cards = ""
+    for place in ["valley","ridge","lake","summit","falls","river"] {
+        let description = "The accessible trail to the $place follows the old railway line from the station to the observation deck."
+        cards.push("<div><a href='/$place'><div><h3><span>Walk to the $place</span></h3><div>$description</div><span>Map</span></div></a></div>")
+    }
+    move cards
+}
+
+test "focus restores a directory of individually wrapped links after a selected introduction" {
+    let intro = "<h1>Public walks</h1>${focus_trail_intro()}"
+    let cards = focus_directory_grid()
+    let html = "$intro<section>$cards</section>"
+    assert document_expands(html,1)?
+    assert !document_expands(html,0)?
+    let out = focus_markdown(html)?
+    assert out.contains("Walk to the valley") && out.contains("trail to the river") && out.contains("Map](/river)")
+}
+
+test "focus leaves secondary or interrupted directory links alone" {
+    let intro = "<h1>Public walks</h1>${focus_trail_intro()}"
+    let cards = focus_directory_grid()
+    for tag in ["nav","aside","article","header","footer","form"] {
+        assert !document_expands("$intro<$tag>$cards</$tag>",1)?
+    }
+    for attr in ["role='navigation'","role='dialog'","class='related-posts'","class='share'"] {
+        assert !document_expands("$intro<section $attr>$cards</section>",1)?
+    }
+    for grid in [cards.replace("/lake","/river"),cards.replace("/ridge","#ridge"),
+        cards.replace("<div>The accessible","<div hidden>The accessible"),
+        cards.replace("<a href='/lake'","Notice<a href='/lake'")] {
+        assert !document_expands("$intro$grid",1)?
+    }
+    assert !document_expands("$intro<a href='/map'>Map</a>$cards",1)?
+}
